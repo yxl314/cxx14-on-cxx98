@@ -67,6 +67,93 @@ struct concurrency_native_types
 // 2. 差异操作（当前构建选中的一套；实现体按归一化宏收口）
 struct concurrency_ops : public concurrency_native_types
 {
+  /* 后端纳秒表示上限（int64 纳秒 ≈ 292 年）。 */
+  static ::cxx14::chrono::nanoseconds
+  _M_backend_max_ns ()
+  {
+    return (::cxx14::chrono::nanoseconds::max) ();
+  }
+
+  /* 后端绝对时刻的安全余量：后端原语（pthread timed* / futex）吃 CLOCK_REALTIME
+   * 绝对时刻，贴近 int64 上限的取值会经其内部「绝对→相对」换算放大成边界
+   * 数值；因此等待上限只取表示空间的一半（离上限约 146 年），既保证加法不
+   * 溢出、又避免后端把极值当特殊值处理。 */
+  static ::cxx14::chrono::nanoseconds
+  _M_backend_max_room_ns (const ::cxx14::chrono::nanoseconds &__now)
+  {
+    const ::cxx14::chrono::nanoseconds __max = _M_backend_max_ns ();
+    if (__now > __now.zero ())
+      return (__max - __now) / 2;
+    return __max / 2;
+  }
+
+  /* 相对时长（任意 rep/period）→ 纳秒相对量，饱和到 [0, 后端上限]：
+   *   * 非正相对量归零（公开层据此立即尝试/立即超时，不多等）；
+   *   * 换算结果超过纳秒上限时返回上限；先按 long double 估算再决定是否
+   *     duration_cast，避免极值输入在「先乘后除」阶段就发生 int64 溢出。 */
+  template<typename _Duration>
+  static ::cxx14::chrono::nanoseconds
+  to_backend_rel_ns_saturated (const _Duration &__d)
+  {
+    typedef ::cxx14::chrono::nanoseconds __ns;
+    if (__d <= __d.zero ())
+      return (__ns::zero) ();
+    const long double __approx
+	= (long double)__d.count () * (long double)_Duration::period::num
+	  / (long double)_Duration::period::den * (long double)1000000000;
+    const long double __cap
+	= (long double)(__ns::max)().count ();
+    /* 预留上限 1/2^20 的余量（≈ 2.7 小时）：浮点舍入不会把「略超上限」
+     * 判成可精确换算，duration_cast 内部的乘积因此不会溢出。 */
+    if (!(__approx <= __cap - __cap / 1048576.0L))
+      return (__ns::max) ();
+    return ::cxx14::chrono::duration_cast<__ns> (__d);
+  }
+
+  /* 相对时长（任意 duration）→ 安全纳秒相对量；公开头用它把 wait_for/
+   * try_lock_for 的相对量折成截止时刻，极值入参不再先溢出。 */
+  template<typename _Rep, typename _Period>
+  static ::cxx14::chrono::nanoseconds
+  to_backend_rel_ns (const ::cxx14::chrono::duration<_Rep, _Period> &__rtime)
+  {
+    return to_backend_rel_ns_saturated (__rtime);
+  }
+
+  /* 绝对时间点 → 「距该 Clock 当前时刻的相对纳秒」，饱和到 [0, 后端上限]；
+   * 已过期/相等的时刻返回 0。先在该 Clock 自身的时间点域比较，过期时刻不
+   * 参与减法（time_point::min() 这类极值与 now() 相减会 int64 溢出）。 */
+  template<typename _Clock, typename _Duration>
+  static ::cxx14::chrono::nanoseconds
+  to_backend_rel_ns_until (
+      const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
+  {
+    typedef ::cxx14::chrono::nanoseconds __ns;
+    const typename _Clock::time_point __clock_now = _Clock::now ();
+    if (!(__clock_now < __atime))
+      return (__ns::zero) ();
+    return to_backend_rel_ns_saturated (__atime - __clock_now);
+  }
+
+  /* 以 _Clock 当前时刻为基准构造安全截止时刻：相对量先饱和为纳秒、再钳制到
+   * 该时钟表示空间的一半余量，保证 now + rel 不溢出。极值相对时长因此表现
+   * 为「有效无限等待」（约 146 年），而不是回绕成过去时刻立即超时。 */
+  template<typename _Clock, typename _Rep, typename _Period>
+  static typename _Clock::time_point
+  to_backend_deadline_from_now (
+      const ::cxx14::chrono::duration<_Rep, _Period> &__rtime)
+  {
+    typedef ::cxx14::chrono::nanoseconds __ns;
+    typedef typename _Clock::duration __clock_dur;
+    typedef typename _Clock::time_point __time_point;
+    const __ns __rel = to_backend_rel_ns (__rtime);
+    const __ns __now = ::cxx14::chrono::duration_cast<__ns>(
+	_Clock::now ().time_since_epoch ());
+    const __ns __room = _M_backend_max_room_ns (__now);
+    const __ns __safe = __rel < __room ? __rel : __room;
+    return __time_point (
+	::cxx14::chrono::duration_cast<__clock_dur> (__now + __safe));
+  }
+
   /* 唯一「chrono 时间点 → 后端绝对时间」转换入口（chrono ↔ 平台边界）。
    * 公开头（mutex / recursive_mutex / timed_mutex / recursive_timed_mutex /
    * condition_variable / shared_mutex）只传 chrono::time_point（任意 Clock）；
@@ -78,6 +165,9 @@ struct concurrency_ops : public concurrency_native_types
    *     time_since_epoch 直接当 CLOCK_REALTIME；
    *   * atime 已过（剩余量 <= 0）：返回后端当前时刻，后端按“立即超时”处理，
    *     不会误等（try_lock 语义仍由后端 trylock 快速路径保证）；
+   *   * 极值剩余量饱和到纳秒上限（约 146 年有效等待）：超过阈值时若直接
+   *     `__now + __rel` 会 int64 回绕为负的绝对时刻，后端判为已过期 →
+   *     wait_until/try_lock_until 立即返回超时（std 语义为正常等待）；
    *   * 只有本入口知道“纳秒/绝对时间”，公开层与平台后端之间不再暴露该表示。
    * B 边界（与 pthread timed* 同口径）：后端原语按 CLOCK_REALTIME 绝对时刻
    * 判定，等待期间系统时间被调整仍会改变实际等待长度；try_lock_for 的相对量
@@ -86,11 +176,15 @@ struct concurrency_ops : public concurrency_native_types
   static ::cxx14::chrono::nanoseconds
   to_backend_abs_ns (const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
   {
-    const ::cxx14::chrono::nanoseconds __rel
-      = ::cxx14::chrono::duration_cast< ::cxx14::chrono::nanoseconds>(
-	  __atime - _Clock::now ());
-    const ::cxx14::chrono::nanoseconds __now = _M_now_realtime_ns ();
-    return __rel <= __rel.zero () ? __now : __now + __rel;
+    typedef ::cxx14::chrono::nanoseconds __ns;
+    const __ns __now = _M_now_realtime_ns ();
+    const __ns __rel = to_backend_rel_ns_until (__atime);
+    if (__rel <= __rel.zero ())
+      return __now;
+    const __ns __room = _M_backend_max_room_ns (__now);
+    if (__rel > __room)
+      return __now + __room;
+    return __now + __rel;
   }
 
   // 初始化/销毁（统一 C API；仅 recursive_mutex 的 init 在 SINGLE 有差异）
@@ -295,6 +389,19 @@ private:
       {
 	__rem += (__rep)1000000000;
 	--__sec;
+      }
+    /* time_t 比纳秒 rep 窄（32 位 time_t 平台）时，超范围绝对秒会截断成
+     * 负数/过去时刻，后端原语按 EINVAL/立即超时处理；钳到 time_t 上限让
+     * 等待回到“有效无限”（32 位 time_t 本身无法表达 2038 之后）。 */
+    if (sizeof(::std::time_t) < sizeof(__rep))
+      {
+	const __rep __tmax = static_cast<__rep>(
+	    (::cxx14::numeric_limits< ::std::time_t>::max) ());
+	if (__sec > __tmax)
+	  {
+	    __sec = __tmax;
+	    __rem = 0;
+	  }
       }
     __ts->tv_sec = static_cast< ::std::time_t> (__sec);
     __ts->tv_nsec = static_cast<long> (__rem);

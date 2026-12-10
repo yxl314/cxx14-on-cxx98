@@ -193,10 +193,16 @@ public:
   unlock()
   { _Base::unlock(); }
 
+  // 相对量经胶水饱和/钳制后折成绝对时刻：极值相对时长不会在 now()+rel 处
+  // int64 溢出而立即返回失败。
   template <typename _Rep, typename _Period>
   bool
   try_lock_for(const chrono::duration<_Rep, _Period> &__rel_time)
-  { return try_lock_until(__wait_for_clock_t::now() + __rel_time); }
+  {
+    return try_lock_until(detail::concurrency::native_backend::
+			      to_backend_deadline_from_now<__wait_for_clock_t>(
+				  __rel_time));
+  }
 
   // 共享所有权
   void
@@ -214,7 +220,11 @@ public:
   template <typename _Rep, typename _Period>
   bool
   try_lock_shared_for(const chrono::duration<_Rep, _Period> &__rel_time)
-  { return try_lock_shared_until(__wait_for_clock_t::now() + __rel_time); }
+  {
+    return try_lock_shared_until(
+	detail::concurrency::native_backend::
+	  to_backend_deadline_from_now<__wait_for_clock_t>(__rel_time));
+  }
 
   // try_lock_until / try_lock_shared_until 按**传入 Clock**计算；时间点直接交给
   // 胶水唯一换算入口。

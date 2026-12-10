@@ -124,6 +124,23 @@ struct __alloc_traits : cxx14::detail::container::allocator_traits<_Alloc>
     value_type;
   typedef value_type&		reference;
   typedef const value_type&	const_reference;
+
+  // GCC __alloc_traits 的分配器传播判据/钩子（容器拷贝赋值据此传播实例，
+  // 见 [container.requirements.general]/9）。
+  static bool _S_propagate_on_copy_assign()
+  {
+    return cxx14::detail::container::allocator_traits<_Alloc>::
+      propagate_on_container_copy_assignment::value;
+  }
+
+  static bool _S_always_equal()
+  {
+    return cxx14::detail::container::allocator_traits<_Alloc>::
+      is_always_equal::value;
+  }
+
+  static void _S_on_copy(_Alloc& __one, const _Alloc& __two)
+  { ::cxx14::detail::container::__alloc_on_copy(__one, __two); }
 };
 
 template <typename _ForwardIterator, typename _Alloc>
@@ -2225,6 +2242,11 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void
       _M_default_initialize();
 
+      // POC-CA=true 且分配器实例不等时的拷贝赋值：先按源实例构造完整副本，
+      // 再释放旧存储（旧实例），最后传播实例并接管副本存储。
+      void
+      _M_replace_map_copy(const deque& __x);
+
       template<typename _Integer>
         void
         _M_assign_dispatch(_Integer __n, _Integer __val, true_type)
@@ -2492,12 +2514,44 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     { __x.swap(__y); }
 
   template <typename _Tp, typename _Alloc>
+    void
+    deque<_Tp, _Alloc>::
+    _M_replace_map_copy(const deque& __x)
+    {
+      // 先按源实例构造完整副本：分配失败/元素拷贝抛异常时本容器不变。
+      deque __newobj(__x, __x.get_allocator());
+      // 旧存储只能由旧实例释放：元素析构 + 节点/map 释放。
+      this->_M_erase_at_end(this->_M_impl._M_start);
+      _M_deallocate_node(*this->begin()._M_node);
+      _M_deallocate_map(this->_M_impl._M_map, this->_M_impl._M_map_size);
+      this->_M_impl._M_map = _Map_pointer();
+      this->_M_impl._M_map_size = 0;
+      // 传播实例后再接管副本存储：异常时本容器保持有效空状态。
+      _Alloc_traits::_S_on_copy(_M_get_Tp_allocator(),
+				__x._M_get_Tp_allocator());
+      this->_M_impl._M_swap_data(__newobj._M_impl);
+    }
+
+  template <typename _Tp, typename _Alloc>
     deque<_Tp, _Alloc>&
     deque<_Tp, _Alloc>::
     operator=(const deque& __x)
     {
       if (&__x != this)
 	{
+	  // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
+	  // 实例不等时旧存储只能由旧实例释放，走整体替换。
+	  if (_Alloc_traits::_S_propagate_on_copy_assign())
+	    {
+	      if (!_Alloc_traits::_S_always_equal()
+		  && _M_get_Tp_allocator() != __x._M_get_Tp_allocator())
+		{
+		  _M_replace_map_copy(__x);
+		  return *this;
+		}
+	      _Alloc_traits::_S_on_copy(_M_get_Tp_allocator(),
+					__x._M_get_Tp_allocator());
+	    }
 	  const size_type __len = size();
 	  if (__len >= __x.size())
 	    _M_erase_at_end(cxx14::copy(__x.begin(), __x.end(),

@@ -241,6 +241,312 @@ struct tuple_arity
 {
 };
 
+/* ------------------------------------------------------------------ */
+/* HUNT-R2-E-02：[tuple.cnstr] 逐元素 SFINAE 参与约束的 C++98 落地。     */
+/*                                                                      */
+/* C++14 的转换构造/赋值/转发构造按 is_constructible / is_convertible /  */
+/* is_assignable 逐元素约束参与（GCC 6.4 的 _TC::_ConstructibleTuple /    */
+/* _MoveConstructibleTuple 与各 operator= 的 enable_if）；C++98 无变参    */
+/* 展开，这里按 typelist 递归逐元素求值。元素级判据优先复用 pair 模块    */
+/* 已验证的 detail 探针（唯一实现，见 detail/container/pair.hpp）。      */
+/*                                                                      */
+/* 编译器能力分档（B 类近似，tuple.md 登记）：                            */
+/*   * 精确档（有 __is_constructible/__is_assignable 内建：GCC 10+/新     */
+/*     Clang/MSVC）：复用 pair 的直接初始化/赋值探针，trait 与 std 对齐； */
+/*   * 老编译器档（无内建：GCC 4.4–9 / 老 Clang）：pair 的直接初始化表达   */
+/*     式探针在“同型源 = 私有拷贝构造”形态会硬错误（pair.hpp 已登记该 B   */
+/*     类风险，而 tuple 的转换构造在无关重载决议中也会被实例化），故只对  */
+/*     非类目标使用库内 is_constructible / is_assignable 近似；类/联合    */
+/*     目标（及引用到类、tag 赋值）退化为宽松判真（等价修复前行为，假阳  */
+/*     性优先、绝不硬错误）。                                            */
+/* 与 std 的差异：条件 explicit 的两套重载仍按“恒非 explicit”近似（       */
+/* tuple.md T-01/T-02 已登记），本约束只做“参与/不参与”。                */
+/* ------------------------------------------------------------------ */
+
+/* 单个元素“直接初始化”探针（对应 C++14 is_constructible<_To, _Arg>）。 */
+#if defined(CXX14_TT_CONSTRUCTIBLE)
+template <typename _To, typename _Arg>
+struct __tuple_direct_init : __pair_direct_init<_To, _Arg>
+{
+};
+#else
+/* 老编译器档的安全判定：只对**非类、非数组/函数**的（含引用）目标使用库内
+   is_constructible 近似（标量/指针/枚举/内建引用目标实测与 std 一致）；
+   **类/联合目标**（含指向它们的引用）不实例化近似探针——目标类若含“私有构造
+   且带默认实参”形态（如 functional::reference_wrapper 的内部控权构造），
+   近似探针在 GCC 4.4 上会触发访问硬错误（而 tuple 的转换构造会在无关重载
+   决议中被实例化）。类目标退化为宽松判真（等价修复前行为，B 类近似）。 */
+template <typename _To>
+struct __tuple_safe_probe_target
+    : integral_constant<
+          bool,
+          !is_class<typename remove_cv<
+              typename remove_reference<_To>::type>::type>::value &&
+              !is_array<typename remove_cv<
+                  typename remove_reference<_To>::type>::type>::value &&
+              !is_function<typename remove_cv<
+                  typename remove_reference<_To>::type>::type>::value>
+{
+};
+
+template <typename _To, typename _Arg,
+          bool = __tuple_safe_probe_target<_To>::value>
+struct __tuple_direct_init : true_type
+{
+};
+
+template <typename _To, typename _Arg>
+struct __tuple_direct_init<_To, _Arg, true> : is_constructible<_To, _Arg>
+{
+};
+#endif
+
+/* _To 可由 const _From& 构造（引用元素按 __pair_param 折叠，与 std 的
+   is_constructible<To, const From&> 同口径）。 */
+template <typename _To, typename _From>
+struct __tuple_constructible_from
+    : __tuple_direct_init<_To, typename __pair_param<_From>::type>
+{
+};
+
+/* _To 可由 const tag<From>&（C++14 的 From&& 移动形态）直接初始化。 */
+template <typename _To, typename _From>
+struct __tuple_tag_constructible_from
+    : __tuple_direct_init<
+          _To, const tag<typename remove_reference<_From>::type> &>
+{
+};
+
+/* 单个元素“可赋值”探针（对应 C++14 is_assignable<To&, const From&>）。 */
+#if defined(CXX14_TT_ASSIGNABLE)
+template <typename _To, typename _From>
+struct __tuple_assignable_from : __pair_assignable_from<_To, _From>
+{
+};
+#else
+/* 老编译器档：只对非类（含内建引用）目标使用库内 is_assignable 近似；类/联合
+   目标与引用到类的目标（tie/ignore、reference_wrapper 等）退化为宽松判真，
+   避免近似探针的访问硬错误与假阴性误删（等价修复前行为，B 类近似）。 */
+template <typename _To>
+struct __tuple_safe_assign_target
+    : integral_constant<bool,
+                        __tuple_safe_probe_target<_To>::value &&
+                            !is_reference<_To>::value>
+{
+};
+
+template <typename _To, typename _From,
+          bool = __tuple_safe_assign_target<_To>::value>
+struct __tuple_assignable_from : true_type
+{
+};
+
+template <typename _To, typename _From>
+struct __tuple_assignable_from<_To, _From, true>
+    : is_assignable<_To &, typename __pair_param<_From>::type>
+{
+};
+#endif
+
+/* 类型表逐元素“目标元素可由源元素构造”（长度不一致保守判假）。 */
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_constructible_list : false_type
+{
+};
+
+template <>
+struct __tuple_constructible_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_constructible_list<typelist<_TH, _TT>, typelist<_SH, _ST> >
+    : integral_constant<bool,
+                        __tuple_constructible_from<_TH, _SH>::value &&
+                            __tuple_constructible_list<_TT, _ST>::value>
+{
+};
+
+/* 目标元素可由 tag 载体（源元素的“右值”形态）移动构造：
+     - 引用元素：tag::get() 返回源 referent 左值，按 __pair_param 折叠判定
+       绑定可行性（与 C++14 is_constructible<T&, U&&> 的折叠口径对齐）；
+     - 值元素：移动路径（tag<From> 直接初始化，元素有 tag 构造）或拷贝
+       回退路径（const From&）任一可行；
+     - const 值元素：与 pair 的 __pair_tag_ctor_ok 同口径宽松判真（老编译器
+       对 const 目标的 constructible 探针会产生误判/硬错误，pair 侧已登记）。 */
+template <typename _To, typename _From,
+          bool _IsRef = is_reference<_To>::value>
+struct __tuple_tag_constructible_elem
+    : integral_constant<
+          bool,
+          __tuple_constructible_from<_To, _From>::value ||
+              __tuple_tag_constructible_from<_To, _From>::value ||
+              (is_same<typename remove_cv<_To>::type,
+                       typename remove_cv<typename remove_reference<
+                           _From>::type>::type>::value &&
+               move_detail::has_tag_ctor<
+                   typename remove_cv<_To>::type>::value) ||
+              (is_const<_To>::value &&
+               is_same<typename remove_cv<_To>::type,
+                       typename remove_cv<typename remove_reference<
+                           _From>::type>::type>::value)>
+{
+};
+
+template <typename _To, typename _From>
+struct __tuple_tag_constructible_elem<_To, _From, true>
+    : __tuple_constructible_from<_To, _From>
+{
+};
+
+/* 类型表逐元素“目标元素可由 tag 源元素移动构造”。 */
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_tag_constructible_list : false_type
+{
+};
+
+template <>
+struct __tuple_tag_constructible_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_tag_constructible_list<typelist<_TH, _TT>,
+                                      typelist<_SH, _ST> >
+    : integral_constant<bool,
+                        __tuple_tag_constructible_elem<_TH, _SH>::value &&
+                            __tuple_tag_constructible_list<_TT, _ST>::value>
+{
+};
+
+/* 类型表逐元素“目标元素可由源元素赋值”（对应 C++14
+   is_assignable<Ti&, const Ui&>）。 */
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_assignable_list : false_type
+{
+};
+
+template <>
+struct __tuple_assignable_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_assignable_list<typelist<_TH, _TT>, typelist<_SH, _ST> >
+    : integral_constant<bool,
+                        __tuple_assignable_from<_TH, _SH>::value &&
+                            __tuple_assignable_list<_TT, _ST>::value>
+{
+};
+
+/* 目标元素可由 tag 源元素移动赋值（对应 C++14 is_assignable<Ti&, Ui&&>）：
+   move_if_noexcept 实际交付 tag<From>（可移动）或 const From&（拷贝回退），
+   按两条路径均可行做宽松判定（tuple 的 tag 赋值是库内 C++11 移动赋值的
+   载体，语义边界同 move.hpp）。 */
+#if defined(CXX14_TT_ASSIGNABLE)
+template <typename _To, typename _From, bool _IsRef = is_reference<_To>::value>
+struct __tuple_tag_assignable_elem
+    : integral_constant<
+          bool,
+          __tuple_assignable_from<_To, _From>::value ||
+              (is_same<typename remove_cv<_To>::type,
+                       typename remove_cv<typename remove_reference<
+                           _From>::type>::type>::value &&
+               __pair_tag_assign_ok<typename remove_cv<_To>::type>::value) ||
+              is_assignable<
+                  _To &, const tag<typename remove_reference<_From>::type>
+                              &>::value>
+{
+};
+
+template <typename _To, typename _From>
+struct __tuple_tag_assignable_elem<_To, _From, true>
+    : integral_constant<
+          bool,
+          __tuple_assignable_from<_To, _From>::value ||
+              (is_same<typename remove_cv<
+                           typename remove_reference<_To>::type>::type,
+                       typename remove_cv<typename remove_reference<
+                           _From>::type>::type>::value &&
+               __pair_tag_assign_ok<typename remove_cv<
+                   typename remove_reference<_To>::type>::type>::value) ||
+              is_assignable<
+                  typename remove_reference<_To>::type &,
+                  const tag<typename remove_reference<_From>::type> &>::value>
+{
+};
+#else
+/* 老编译器档：is_assignable 近似对类/tag 赋值会假阴性（move-only 元素的
+   tag 赋值实测被误判），误删合法 tag 赋值 -> 回退路径体内硬错。退化为宽松
+   （等价修复前行为；该档 trait 精度按 B 类近似登记）。 */
+template <typename _To, typename _From,
+          bool _IsRef = is_reference<_To>::value>
+struct __tuple_tag_assignable_elem : true_type
+{
+};
+#endif
+
+/* 类型表逐元素“目标元素可由 tag 源元素移动赋值”。 */
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_tag_assignable_list : false_type
+{
+};
+
+template <>
+struct __tuple_tag_assignable_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_tag_assignable_list<typelist<_TH, _TT>, typelist<_SH, _ST> >
+    : integral_constant<bool,
+                        __tuple_tag_assignable_elem<_TH, _SH>::value &&
+                            __tuple_tag_assignable_list<_TT, _ST>::value>
+{
+};
+
+/* 转发构造的单个实参形态：tag<X>/rvalue<X>（C++14 实参 X&& 的 C++98 载体）
+   按“移动标记”判定，其余按 const 引用（tuple_forward 的归一）判定。 */
+template <typename _To, typename _Arg,
+          bool _IsTagForm = move_detail::is_tag_impl<_Arg>::value>
+struct __tuple_forward_arg_constructible
+    : __tuple_constructible_from<_To, _Arg>
+{
+};
+
+template <typename _To, typename _X>
+struct __tuple_forward_arg_constructible<_To, tag<_X>, true>
+    : __tuple_tag_constructible_elem<_To, _X>
+{
+};
+
+template <typename _To, typename _X>
+struct __tuple_forward_arg_constructible<_To, rvalue<_X>, true>
+    : __tuple_tag_constructible_elem<_To, _X>
+{
+};
+
+/* 类型表逐元素“目标元素可由第 i 个转发实参构造”。 */
+template <typename _TargetTL, typename _ArgTL>
+struct __tuple_forward_constructible_list : false_type
+{
+};
+
+template <>
+struct __tuple_forward_constructible_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _AH, typename _AT>
+struct __tuple_forward_constructible_list<typelist<_TH, _TT>,
+                                          typelist<_AH, _AT> >
+    : integral_constant<
+          bool,
+          __tuple_forward_arg_constructible<_TH, _AH>::value &&
+              __tuple_forward_constructible_list<_TT, _AT>::value>
+{
+};
+
 /* [tuple.elem] 20.4.2.6/4：get<T>(tuple) 要求 T 在元素类型表
    中**恰好出现一次**。GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 在
    返回类型推导阶段硬错；C++98 没有 static_assert，这里用 SFINAE 在 get 的
@@ -1338,6 +1644,14 @@ class tuple
 
 public:
     // GCC: constexpr tuple() : _Inherited() { }
+    // HUNT-R2-E-02 边界（B 类）：C++14 默认构造按 is_default_constructible<
+    // _Elements> 约束参与（GCC 6.4 _TC2），C++98 无法表达：
+    //   * 函数模板默认模板实参是 C++11 特性，不能给 tuple() 写 enable_if；
+    //   * 退化为「类类型形参默认实参」时，条件为假的默认实参表达式不合法，
+    //     GCC 在 __is_constructible 探针里按不可行处理，但 Clang 按标准把
+    //     默认实参实例化错误判为**硬错误**（非立即上下文）→ 不可移植。
+    // 故保持无约束默认构造（is_default_constructible<tuple<NoDef>> 仍为 1，
+    // 与 std 的 0 不一致），契约需登记该 B 边界。
     tuple() : _Inherited() {}
 
     // GCC: tuple(const _Elements&... __elements)（1 元短路构造）
@@ -1390,56 +1704,104 @@ public:
 
     // GCC: tuple(_UElements&&... __elements)（1 元转发构造；C++98 入口）
     template <typename _A0>
-    tuple(_A0 __a0)
+    tuple(_A0 __a0,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, null_type > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（2 元转发构造；C++98 入口）
     template <typename _A0, typename _A1>
-    tuple(_A0 __a0, _A1 __a1)
+    tuple(_A0 __a0, _A1 __a1,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, null_type > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（3 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（4 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2, typename _A3>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（5 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（6 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（7 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（8 元转发构造；C++98 入口）
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
+    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value,
+              int>::type * = 0)
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6), detail::tuple_forward<_A7>::get(__a7))
     {
     }
@@ -1449,8 +1811,11 @@ public:
     tuple(const tuple<_U0> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other))
     {
     }
@@ -1460,8 +1825,11 @@ public:
     tuple(const tag<tuple<_U0> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get())))
     {
     }
@@ -1471,8 +1839,11 @@ public:
     tuple(const tuple<_U0, _U1> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other))
     {
     }
@@ -1482,8 +1853,11 @@ public:
     tuple(const tag<tuple<_U0, _U1> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get())))
     {
     }
@@ -1493,8 +1867,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other))
     {
     }
@@ -1504,8 +1881,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get())))
     {
     }
@@ -1515,8 +1895,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other))
     {
     }
@@ -1526,8 +1909,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get())))
     {
     }
@@ -1537,8 +1923,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other))
     {
     }
@@ -1548,8 +1937,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get())))
     {
     }
@@ -1559,8 +1951,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other))
     {
     }
@@ -1570,8 +1965,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get())))
     {
     }
@@ -1581,8 +1979,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other))
     {
     }
@@ -1592,8 +1993,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get())))
     {
     }
@@ -1603,8 +2007,11 @@ public:
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                          detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other))
     {
     }
@@ -1614,8 +2021,11 @@ public:
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
                   typename cxx14::enable_if<
                       detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8,
-                      int>::type * = 0)
+                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                          detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+                                            int>::type * = 0)
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get())))
     {
     }
@@ -1626,7 +2036,10 @@ public:
     tuple(const pair<_U1, _U2> &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
-                           detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
+                           detail::tuple_arity<_U1, _U2>::value == 2 &&
+                           detail::__tuple_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U1, _U2>::type>::value, int>::type * = 0)
         : _Inherited(__pair_in.first, __pair_in.second)
     {
     }
@@ -1635,8 +2048,17 @@ public:
     tuple(const tag<pair<_U1, _U2> > &__pair_in,
                    typename cxx14::enable_if<
                        detail::tuple_arity<_T0, _T1>::value == 2 &&
-                           detail::tuple_arity<_U1, _U2>::value == 2, int>::type * = 0)
-        : _Inherited(cxx14::move(__pair_in.get().first), cxx14::move(__pair_in.get().second))
+                           detail::tuple_arity<_U1, _U2>::value == 2 &&
+                           detail::__tuple_tag_constructible_list<
+                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                              typename detail::tuple_types<_U1, _U2>::type>::value, int>::type * = 0)
+        /* HUNT-R2-E-01：不能直接 cxx14::move(__pair_in.get().first)——对非 const
+           引用元素 cxx14::move 命中平凡入口①返回副本，_Head_base<T&> 无法由
+           const int& 初始化（硬错误）。与同型/转换 tuple tag ctor 一致，改用
+           detail::tuple_move_marker（引用元素转发 tag<E>、值元素 move_if_noexcept）：
+           tuple<int&,int&> t(cxx14::move(make_pair(ref(x),ref(y)))) 绑定并写穿 referent。 */
+        : _Inherited(detail::tuple_move_marker<_T0>::make(__pair_in.get().first),
+                     detail::tuple_move_marker<_T1>::make(__pair_in.get().second))
     {
     }
 
@@ -1661,7 +2083,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0>
-    typename cxx14::enable_if<detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0>::type>::value, tuple &>::type
     operator=(const tuple<_U0> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other);
@@ -1670,7 +2092,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0>::value, tuple &>::type
+        detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get()));
@@ -1680,7 +2102,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other);
@@ -1689,7 +2111,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get()));
@@ -1699,7 +2121,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other);
@@ -1708,7 +2130,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get()));
@@ -1718,7 +2140,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2, _U3> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other);
@@ -1727,7 +2149,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2, _U3> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get()));
@@ -1737,7 +2159,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2, _U3, _U4> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other);
@@ -1746,7 +2168,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get()));
@@ -1756,7 +2178,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other);
@@ -1765,7 +2187,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get()));
@@ -1775,7 +2197,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other);
@@ -1784,7 +2206,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get()));
@@ -1794,7 +2216,7 @@ public:
 
     // GCC: template<typename... _UElements> tuple& operator=(const tuple<_UElements...>&)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+    typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value, tuple &>::type
     operator=(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other)
     {
         static_cast<_Inherited &>(*this) = static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other);
@@ -1803,7 +2225,7 @@ public:
     // GCC: template<typename... _UElements> tuple& operator=(tuple<_UElements...>&& __pair_in)
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     typename cxx14::enable_if<
-        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value, tuple &>::type
+        detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value, tuple &>::type
     operator=(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other)
     {
         static_cast<_Inherited &>(*this) = cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get()));
@@ -1815,7 +2237,7 @@ public:
     template <typename _U1, typename _U2>
     typename cxx14::enable_if<
         detail::tuple_arity<_T0, _T1>::value == 2 &&
-            detail::tuple_arity<_U1, _U2>::value == 2, tuple &>::type
+            detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple &>::type
     operator=(const pair<_U1, _U2> &__pair_in)
     {
         this->_M_head(*this) = __pair_in.first;
@@ -1826,7 +2248,7 @@ public:
     template <typename _U1, typename _U2>
     typename cxx14::enable_if<
         detail::tuple_arity<_T0, _T1>::value == 2 &&
-            detail::tuple_arity<_U1, _U2>::value == 2, tuple &>::type
+            detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple &>::type
     operator=(const tag<pair<_U1, _U2> > &__pair_in)
     {
         this->_M_head(*this) = cxx14::move_if_noexcept(__pair_in.get().first);

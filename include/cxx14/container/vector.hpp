@@ -318,6 +318,20 @@ __vector_assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
 			__vector_has_tag_assign<_Tp>::value != 0>());
 }
 
+// 插入实参的预构造判据：tag 载体的末尾赋值可能经 T(tag) 构造（有 tag 移动
+// 赋值时是直接移动赋值，但两者在 C++98 下无法可靠区分——tag 可隐式转换为 T
+// 后落入拷贝赋值），因此凡 tag 实参都先把新值构造到临时对象再搬移；const T&
+// 实参的末尾赋值不需要再构造，保持原求值顺序。
+template <typename _Tp, typename _Arg>
+struct __vector_insert_arg_needs_temp : cxx14::false_type
+{
+};
+
+template <typename _Tp>
+struct __vector_insert_arg_needs_temp<_Tp, cxx14::tag<_Tp> > : cxx14::true_type
+{
+};
+
 // 适配层 6：__normal_iterator（GCC: bits/stl_iterator.h 的扩展命名空间版本）
 // 容器 iterator / const_iterator 的基底；保留 GCC 的随机访问语义。
 template <typename _Iterator, typename _Container>
@@ -2139,6 +2153,16 @@ __vector_shrink_to_fit(_Vector &__v)
       template <typename _Arg>
       void _M_insert_aux_arg(iterator __position, const _Arg& __arg);
 
+      // _M_insert_aux_arg 的原地插入（有备容量）分支：按是否需要先把新值
+      // 构造到临时对象分派（见 __vector_insert_arg_needs_temp）。
+      template <typename _Arg>
+      void _M_insert_aux_arg_spare(iterator __position, const _Arg& __arg,
+				   cxx14::false_type);
+
+      template <typename _Arg>
+      void _M_insert_aux_arg_spare(iterator __position, const _Arg& __arg,
+				   cxx14::true_type);
+
       // emplace_back 的扩容路径（_Ctor 携带定长实参，在新存储上就地
       // 构造新元素）。
       template <typename _Ctor>
@@ -2878,6 +2902,34 @@ template<typename _Alloc>
     {
       if (&__x == this)
 	return *this;
+      // [container.requirements.general]/9：POC-CA=true 时传播分配器实例；
+      // 实例不等时旧位图只能由旧实例释放，先按源实例构造副本再接管。
+      typedef detail::container::__alloc_traits<
+	  typename _Base::_Bit_alloc_type> _Prop_traits;
+      if (_Prop_traits::_S_propagate_on_copy_assign())
+	{
+	  if (!_Prop_traits::_S_always_equal()
+	      && _M_get_Bit_allocator() != __x._M_get_Bit_allocator())
+	    {
+	      vector __tmp(__x, __x.get_allocator());
+	      this->_M_deallocate();
+	      this->_M_impl._M_start = iterator();
+	      this->_M_impl._M_finish = iterator();
+	      this->_M_impl._M_end_of_storage = _Bit_pointer();
+	      _Prop_traits::_S_on_copy(_M_get_Bit_allocator(),
+				       __x._M_get_Bit_allocator());
+	      this->_M_impl._M_start = __tmp._M_impl._M_start;
+	      this->_M_impl._M_finish = __tmp._M_impl._M_finish;
+	      this->_M_impl._M_end_of_storage
+		= __tmp._M_impl._M_end_of_storage;
+	      __tmp._M_impl._M_start = iterator();
+	      __tmp._M_impl._M_finish = iterator();
+	      __tmp._M_impl._M_end_of_storage = _Bit_pointer();
+	      return *this;
+	    }
+	  _Prop_traits::_S_on_copy(_M_get_Bit_allocator(),
+				   __x._M_get_Bit_allocator());
+	}
       if (__x.size() > capacity())
 	{
 	  this->_M_deallocate();
@@ -3470,7 +3522,60 @@ template<typename _Alloc>
     {
       if (&__x != this)
 	{
+	  // [container.requirements.general]/9：POC-CA=true 时拷贝赋值传播分配器
+	  // 实例。实例不等时旧存储只能由旧实例释放：先按源实例构造完整副本，再
+	  // 析构/释放旧存储，最后传播实例并接管新块（拷贝抛异常时容器不变）。
+	  typedef detail::container::__alloc_traits<_Tp_alloc_type>
+	    _Prop_traits;
 	  const size_type __xlen = __x.size();
+	  if (_Prop_traits::_S_propagate_on_copy_assign())
+	    {
+	      if (!_Prop_traits::_S_always_equal()
+		  && _M_get_Tp_allocator() != __x._M_get_Tp_allocator())
+		{
+		  _Tp_alloc_type __new_alloc(__x._M_get_Tp_allocator());
+		  pointer __tmp = pointer();
+		  if (__xlen != 0)
+		    __tmp = _Alloc_traits::allocate(__new_alloc, __xlen);
+		  try
+		    {
+		      detail::container::__uninitialized_copy_a(
+			  __x.begin(), __x.end(), __tmp, __new_alloc);
+		    }
+		  catch(...)
+		    {
+		      if (__tmp != pointer())
+			_Alloc_traits::deallocate(__new_alloc, __tmp, __xlen);
+		      throw;
+		    }
+		  detail::container::__vector_destroy(
+		      this->_M_impl._M_start, this->_M_impl._M_finish,
+		      _M_get_Tp_allocator());
+		  _M_deallocate(this->_M_impl._M_start,
+				this->_M_impl._M_end_of_storage
+				- this->_M_impl._M_start);
+		  this->_M_impl._M_start = pointer();
+		  this->_M_impl._M_finish = pointer();
+		  this->_M_impl._M_end_of_storage = pointer();
+		  try
+		    {
+		      _Prop_traits::_S_on_copy(_M_get_Tp_allocator(),
+					       __x._M_get_Tp_allocator());
+		    }
+		  catch(...)
+		    {
+		      if (__tmp != pointer())
+			_Alloc_traits::deallocate(__new_alloc, __tmp, __xlen);
+		      throw;
+		    }
+		  this->_M_impl._M_start = __tmp;
+		  this->_M_impl._M_finish = __tmp + __xlen;
+		  this->_M_impl._M_end_of_storage = __tmp + __xlen;
+		  return *this;
+		}
+	      _Prop_traits::_S_on_copy(_M_get_Tp_allocator(),
+				       __x._M_get_Tp_allocator());
+	    }
 	  if (__xlen > capacity())
 	    {
 	      pointer __tmp = _M_allocate_and_copy(__xlen, __x.begin(),
@@ -3687,8 +3792,11 @@ template<typename _Alloc>
     {
       if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
 	{
-	  _M_insert_aux_grow_one();
+	  // 先拷贝新值再搬移：拷贝构造抛异常时尾部元素标记/已有元素都未被
+	  // 改动（强异常保证，[vector.modifiers]/1）；且实参可能引用本容器
+	  // 元素（insert(p, v[i])），拷贝必须发生在右移之前。
 	  _Tp __x_copy = __x;
+	  _M_insert_aux_grow_one();
 	  _M_insert_aux_shift_right(__position);
 	  *__position = __x_copy;
 	}
@@ -4092,13 +4200,56 @@ template<typename _Alloc>
       _M_insert_aux_arg(iterator __position, const _Arg& __arg)
       {
 	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  _M_insert_aux_arg_spare(
+	      __position, __arg,
+	      cxx14::integral_constant<
+		  bool,
+		  detail::container::
+		      __vector_insert_arg_needs_temp<_Tp, _Arg>::value>());
+	else
+	  _M_realloc_insert(__position, __arg);
+      }
+
+  // 原地插入（有备容量）普通路径：末尾赋值不需要再构造新值，保持原顺序。
+  template<typename _Tp, typename _Alloc>
+    template<typename _Arg>
+      void
+      vector<_Tp, _Alloc>::
+      _M_insert_aux_arg_spare(iterator __position, const _Arg& __arg,
+			      cxx14::false_type)
+      {
+	_M_insert_aux_grow_one();
+	_M_insert_aux_shift_right(__position);
+	detail::container::__vector_assign_arg(*__position, __arg);
+      }
+
+  // 原地插入（有备容量）tag 载体路径：末尾赋值可能经 T(tag) 构造（可能抛
+  // 异常），先把新值构造到临时对象；构造抛异常时容器 size/布局/元素值均不变
+  // （强异常保证）。
+  template<typename _Tp, typename _Alloc>
+    template<typename _Arg>
+      void
+      vector<_Tp, _Alloc>::
+      _M_insert_aux_arg_spare(iterator __position, const _Arg& __arg,
+			      cxx14::true_type)
+      {
+	cxx14::move_detail::aligned_buffer<_Tp> __buf;
+	_Tp* __tmp = __buf._M_ptr();
+	detail::container::__vector_construct_arg<_Tp_alloc_type>(
+	    this->_M_impl, __tmp, __arg);
+	try
 	  {
 	    _M_insert_aux_grow_one();
 	    _M_insert_aux_shift_right(__position);
-	    detail::container::__vector_assign_arg(*__position, __arg);
+	    detail::container::__vector_assign_arg(
+		*__position, cxx14::tag<_Tp>(*__tmp));
 	  }
-	else
-	  _M_realloc_insert(__position, __arg);
+	catch(...)
+	  {
+	    _Alloc_traits::destroy(this->_M_impl, __tmp);
+	    throw;
+	  }
+	_Alloc_traits::destroy(this->_M_impl, __tmp);
       }
 
   template<typename _Tp, typename _Alloc>
