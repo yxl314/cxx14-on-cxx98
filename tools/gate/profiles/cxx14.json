@@ -18,6 +18,7 @@
     "unit_dir": "tests/unit",
     "integration_dir": "tests/integration",
     "negative_dir": "tests/negative",
+    "regression_dir": "tests/regression",
     "purity_capability_guards": ["CXX14_CHRONO_HAS_STEADY_CLOCK"],
     "target_prefix": "cxx14_test_",
     "repro_prefix": "cxx14_repro_",

@@ -9,6 +9,7 @@
 
         tests/unit/<module>/<name>_test.cpp   → CTest cxx14_test_unit_<module>_<name>_test
         tests/integration/<name>_test.cpp     → CTest cxx14_test_integration_<name>_test
+        tests/regression/<module>/<name>_test.cpp → CTest cxx14_test_regression_<module>_<name>_test
         tests/negative/**/*.cpp               → 由 negative_tests 单例门禁覆盖
 
     因此本门禁只做两件事：从源码推导「应登记的用例集合」，与构建目录里
@@ -18,7 +19,8 @@
 
 检查项
   A. 构建目录/登记数：构建目录必须有根 CTestTestfile.cmake；登记用例数 > 0。
-  B. 源 → 登记：每个单元/集成 `*_test.cpp` 的期望目标必须已登记（缺登记 FAIL）。
+  B. 源 → 登记：每个单元/集成/回归 `*_test.cpp` 的期望目标必须已登记
+     （缺登记 FAIL；回归目录同样纳入，不允许成为被静默丢弃的「第五类」）。
   C. 登记 → 源：登记集合中带项目测试前缀（profile `test.target_prefix`）的目标
      必须在期望集合里（幽灵登记 FAIL）。
   D. infra 打开时（CMakeCache `test.infra_cache_option`），profile
@@ -59,6 +61,7 @@ PROF = profile.load()
 
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
+REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
 TARGET_PREFIX = PROF.test("target_prefix", "test_")
 INFRA_CACHE_OPTION = PROF.test("infra_cache_option", "")
 INFRA_GATE_TESTS = PROF.test("infra_gate_tests", [])
@@ -107,9 +110,10 @@ class Guard(Checker):
         return TARGET_PREFIX + name
 
     def expected_targets(self):
-        """从 tests/unit/**、tests/integration/** 的 *_test.cpp 推导期望集合。"""
+        """从 tests/unit/**、tests/integration/**、tests/regression/** 的
+        *_test.cpp 推导期望集合（辅助 TU 不是用例，不进期望集合）。"""
         out = set()
-        for sub in (UNIT_DIR, INTEGRATION_DIR):
+        for sub in (UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR):
             base = os.path.join(self.src, sub)
             pattern = os.path.join(base, "**", "*" + GTEST_SUFFIX)
             for path in glob.glob(pattern, recursive=True):
@@ -167,8 +171,8 @@ class Guard(Checker):
         self.expected = self.expected_targets()
 
         self.check(len(self.expected) > 0,
-                   "单元/集成测试源为 0（%s、%s 下没有 *_test.cpp）"
-                   % (UNIT_DIR, INTEGRATION_DIR))
+                   "单元/集成/回归测试源为 0（%s、%s、%s 下没有 *_test.cpp）"
+                   % (UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR))
         self.check(len(self.registered) > 0,
                    "CTest 登记用例数为 0（全绿是假绿）")
 
@@ -211,11 +215,8 @@ class Guard(Checker):
 # ---------------------------------------------------------------------------
 # selftest：合成仓库 + 合成构建目录，证明门禁能真实判 FAIL
 # ---------------------------------------------------------------------------
-def _fixture(base, name, with_unit=True, register=True, testfile=True,
-             infra=False, infra_gates=True, phantom=None, aux_tu=True,
-             with_build=True):
-    """合成树：include/cxx14 + cmake 标记 + 一个单元测试（可选辅助 TU）。"""
-    root = os.path.join(base, name)
+def _fixture_sources(root, with_unit, aux_tu, with_regression):
+    """写合成测试源树（可选单元/辅助 TU/回归用例）。"""
     write_text(os.path.join(root, "include/cxx14/cxx14.hpp"), "// umbrella\n")
     write_text(os.path.join(root, "cmake/.keep"), "")
     if with_unit:
@@ -225,14 +226,14 @@ def _fixture(base, name, with_unit=True, register=True, testfile=True,
             # 辅助 TU 不是用例：被链接进测试目标，不得出现在期望集合。
             write_text(os.path.join(root, "tests/unit/demo/demo_smoke_tu1.cpp"),
                    "int demo_aux = 0;\n")
-    if not with_build:
-        return root, os.path.join(root, "build")
-    build = os.path.join(root, "build")
-    tests = []
-    if with_unit and register:
-        tests.append('add_test(cxx14_test_unit_demo_demo_smoke_test "x")')
-    if phantom:
-        tests.append('add_test(%s "x")' % phantom)
+    if with_regression:
+        write_text(os.path.join(
+            root, "tests/regression/demo/hunt_r1_c1_01_test.cpp"),
+            "#include <cxx14/cxx14.hpp>\n")
+
+
+def _fixture_build(build, tests, testfile, infra, infra_gates):
+    """写合成构建目录（CTest 登记 + CMakeCache infra 开关）。"""
     if testfile:
         write_text(os.path.join(build, "CTestTestfile.cmake"),
                'subdirs("tests")\n' + "\n".join(tests) + "\n")
@@ -244,86 +245,122 @@ def _fixture(base, name, with_unit=True, register=True, testfile=True,
                  'add_test(tools_audit_guard "x")']
         write_text(os.path.join(build, "CTestTestfile.cmake"),
                'subdirs("tests")\n' + "\n".join(tests + extra) + "\n")
+
+
+def _fixture(base, name, with_unit=True, register=True, testfile=True,
+             infra=False, infra_gates=True, phantom=None, aux_tu=True,
+             with_build=True, with_regression=False, register_regression=None):
+    """合成树：include/cxx14 + cmake 标记 + 一个单元测试（可选辅助 TU / 回归用例）。
+
+    register_regression 为 None 时跟随 register；显式 False 用于构造
+    「回归源存在但未登记」的反例。
+    """
+    root = os.path.join(base, name)
+    _fixture_sources(root, with_unit, aux_tu, with_regression)
+    build = os.path.join(root, "build")
+    if not with_build:
+        return root, build
+    if register_regression is None:
+        register_regression = register
+    tests = []
+    if with_unit and register:
+        tests.append('add_test(cxx14_test_unit_demo_demo_smoke_test "x")')
+    if with_regression and register_regression:
+        tests.append(
+            'add_test(cxx14_test_regression_demo_hunt_r1_c1_01_test "x")')
+    if phantom:
+        tests.append('add_test(%s "x")' % phantom)
+    _fixture_build(build, tests, testfile, infra, infra_gates)
     return root, build
+
+
+def _run_guard(root, build):
+    guard = Guard(root, build)
+    return guard.run(), guard.violations
+
+
+def _selftest_positive(base, checks):
+    """合规树（infra OFF/ON）：辅助 TU 不被期望，回归用例进期望且已登记。"""
+    for infra in (False, True):
+        root, build = _fixture(base, "good_%d" % infra, infra=infra,
+                               with_regression=True)
+        rc, bad = _run_guard(root, build)
+        checks.expect("合规合成树（infra=%s，含回归用例）PASS"
+                      % ("ON" if infra else "OFF"),
+                      rc == 0 and not bad,
+                      "rc=%d violations=%s" % (rc, bad[:3]))
+
+
+def _selftest_missing(base, checks):
+    """源未登记 / 回归源未登记 / 幽灵登记都必须真实 FAIL。"""
+    cases = (
+        ("unregistered", {"register": False}, "未登记",
+         "源存在但未登记被判 FAIL"),
+        ("regression_unregistered",
+         {"register_regression": False, "with_regression": True},
+         "未登记", "回归用例源存在但未登记被判 FAIL"),
+        ("phantom", {"phantom": "cxx14_test_unit_demo_ghost_test"},
+         "幽灵", "幽灵登记被判 FAIL"),
+    )
+    for name, kwargs, keyword, title in cases:
+        root, build = _fixture(base, name, **kwargs)
+        rc, bad = _run_guard(root, build)
+        checks.expect(title, rc == 1 and any(keyword in x for x in bad),
+                      "rc=%d violations=%s" % (rc, bad[:3]))
+
+
+def _selftest_env(base, checks):
+    """0 个测试源 / 缺 CTestTestfile / 缺 build-dir / infra 门禁缺登记。"""
+    root, build = _fixture(base, "empty", with_unit=False, register=False,
+                           phantom="coverage_gate")
+    rc, bad = _run_guard(root, build)
+    checks.expect("测试源为 0 被判 FAIL",
+                  rc == 1 and any("测试源为 0" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "notestfile", testfile=False)
+    rc, _bad = _run_guard(root, build)
+    checks.expect("缺根 CTestTestfile 报环境错误 2", rc == 2, "rc=%d" % rc)
+    rc, _bad = _run_guard(root, None)
+    checks.expect("缺 --build-dir 报环境错误 2", rc == 2, "rc=%d" % rc)
+    root, build = _fixture(base, "infra_missing", infra=True,
+                           infra_gates=False)
+    rc, bad = _run_guard(root, build)
+    checks.expect("infra 门禁用例未登记被判 FAIL",
+                  rc == 1 and any("门禁用例未登记" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+
+
+def _selftest_exclude(base, checks):
+    """--exclude：只排除显式登记的 TU，不掩盖其它「源未登记」。"""
+    root, build = _fixture(base, "exclude_ok")
+    write_text(os.path.join(root, "tests/unit/demo/demo_extra_test.cpp"),
+               "#include <cxx14/cxx14.hpp>\n")
+    guard = Guard(root, build, excludes=["unit/demo/demo_extra_test.cpp"])
+    rc = guard.run()
+    checks.expect("--exclude 的 TU 不进入期望集合（不误报未登记）",
+                  rc == 0 and not guard.violations,
+                  "rc=%d violations=%s" % (rc, guard.violations[:3]))
+    guard = Guard(root, build)
+    rc = guard.run()
+    checks.expect("--exclude 不掩盖未排除的“源未登记”",
+                  rc == 1 and any("未登记" in x or "静默丢弃" in x
+                                  for x in guard.violations),
+                  "rc=%d violations=%s" % (rc, guard.violations[:3]))
 
 
 def run_selftest():
     """返回退出码；每条反例都必须真实 FAIL（或环境错误退出 2）。"""
     base = tempfile.mkdtemp(prefix="fake-green-selftest-")
     checks = SelfChecks()
-
-    def run_guard(root, build):
-        guard = Guard(root, build)
-        rc = guard.run()
-        return rc, guard.violations
-
     try:
-        # 合规树（infra OFF / ON 各一）：辅助 TU 不得被期望。
-        for infra in (False, True):
-            root, build = _fixture(base, "good_%d" % infra, infra=infra)
-            rc, bad = run_guard(root, build)
-            checks.expect("合规合成树（infra=%s）PASS" % ("ON" if infra else "OFF"),
-                   rc == 0 and not bad, "rc=%d violations=%s" % (rc, bad[:3]))
-
-        # 源未登记：被静默丢弃。
-        root, build = _fixture(base, "unregistered", register=False)
-        rc, bad = run_guard(root, build)
-        checks.expect("源存在但未登记被判 FAIL",
-               rc == 1 and any("未登记" in x or "静默丢弃" in x for x in bad),
-               "rc=%d violations=%s" % (rc, bad[:3]))
-
-        # 幽灵登记：登记了不存在的目标。
-        root, build = _fixture(base, "phantom",
-                               phantom="cxx14_test_unit_demo_ghost_test")
-        rc, bad = run_guard(root, build)
-        checks.expect("幽灵登记被判 FAIL",
-               rc == 1 and any("幽灵" in x or "不存在" in x for x in bad),
-               "rc=%d violations=%s" % (rc, bad[:3]))
-
-        # 0 个源（全绿是假绿）。
-        root, build = _fixture(base, "empty", with_unit=False, register=False,
-                               phantom="coverage_gate")
-        rc, bad = run_guard(root, build)
-        checks.expect("测试源为 0 被判 FAIL",
-               rc == 1 and any("测试源为 0" in x for x in bad),
-               "rc=%d violations=%s" % (rc, bad[:3]))
-
-        # 缺 CTestTestfile / build-dir 缺失 → 环境错误 2。
-        root, build = _fixture(base, "notestfile", testfile=False)
-        rc, _bad = run_guard(root, build)
-        checks.expect("缺根 CTestTestfile 报环境错误 2", rc == 2, "rc=%d" % rc)
-        rc, _bad = run_guard(root, None)
-        checks.expect("缺 --build-dir 报环境错误 2", rc == 2, "rc=%d" % rc)
-
-        # infra 打开但门禁用例未登记。
-        root, build = _fixture(base, "infra_missing", infra=True,
-                               infra_gates=False)
-        rc, bad = run_guard(root, build)
-        checks.expect("infra 门禁用例未登记被判 FAIL",
-               rc == 1 and any("门禁用例未登记" in x for x in bad),
-               "rc=%d violations=%s" % (rc, bad[:3]))
-
-        # --exclude：只排除显式登记的 TU（CXX14_SANITIZER_SAFE 同步），
-        # 未被排除的“源未登记”仍必须 FAIL（不能把排除当放行通道）。
-        root, build = _fixture(base, "exclude_ok")
-        write_text(os.path.join(root, "tests/unit/demo/demo_extra_test.cpp"),
-                   "#include <cxx14/cxx14.hpp>\n")
-        guard = Guard(root, build, excludes=["unit/demo/demo_extra_test.cpp"])
-        rc = guard.run()
-        checks.expect("--exclude 的 TU 不进入期望集合（不误报未登记）",
-               rc == 0 and not guard.violations,
-               "rc=%d violations=%s" % (rc, guard.violations[:3]))
-        guard = Guard(root, build)
-        rc = guard.run()
-        checks.expect("--exclude 不掩盖未排除的“源未登记”",
-               rc == 1 and any("未登记" in x or "静默丢弃" in x
-                               for x in guard.violations),
-               "rc=%d violations=%s" % (rc, guard.violations[:3]))
+        _selftest_positive(base, checks)
+        _selftest_missing(base, checks)
+        _selftest_env(base, checks)
+        _selftest_exclude(base, checks)
     finally:
         shutil.rmtree(base, ignore_errors=True)
-
-    return checks.report("合规树 PASS；源未登记/幽灵登记/0 源/infra 缺登记 "
-                         "均真实 FAIL；缺 build-dir/CTestTestfile 报 2")
+    return checks.report("合规树 PASS；源未登记/回归用例未登记/幽灵登记/0 源/"
+                         "infra 缺登记均真实 FAIL；缺 build-dir/CTestTestfile 报 2")
 
 
 def main():
@@ -342,8 +379,8 @@ def main():
                      do_compile=not args.no_compile, excludes=args.exclude)
 
     return guard_main(
-        "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration 测试源对账"
-        "（infra 打开时校验门禁用例已登记）",
+        "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration|regression "
+        "测试源对账（infra 打开时校验门禁用例已登记）",
         make_guard, run_selftest, setup)
 
 
