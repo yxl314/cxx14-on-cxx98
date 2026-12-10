@@ -206,26 +206,36 @@ namespace
   };
 
   // 记录 allocate(n, hint) 两参重载是否被调用、hint 是否原样转发。
+  // 计数放函数局部静态对象里（每个实例化唯一）：不用命名空间/类静态可变量，
+  // 语义一致且不触发“全局变量只写不读”类告警。
   template <typename T>
   struct HintAlloc
   {
     typedef T value_type;
-    static int hint_calls;
-    static const void *last_hint;
+
+    struct counters
+    {
+      int hint_calls;
+      const void *last_hint;
+      counters() : hint_calls(0), last_hint(0) { }
+    };
+    static counters &count()
+    {
+      static counters c;
+      return c;
+    }
     T *allocate(std::size_t n)
     {
       return static_cast<T *>(::operator new(n * sizeof(T)));
     }
     T *allocate(std::size_t n, const void *hint)
     {
-      ++hint_calls;
-      last_hint = hint;
+      ++count().hint_calls;
+      count().last_hint = hint;
       return static_cast<T *>(::operator new(n * sizeof(T)));
     }
     void deallocate(T *p, std::size_t) { ::operator delete(p); }
   };
-  template <typename T> int HintAlloc<T>::hint_calls = 0;
-  template <typename T> const void *HintAlloc<T>::last_hint = 0;
 
   // 0~8 元构造的载体：记录收到的元数与和。
   struct ArgPack
@@ -591,21 +601,21 @@ TEST(MemoryAllocatorTraits, AllocateForwardsHintWhenSupported)
 {
   typedef cxx14::allocator_traits<HintAlloc<int> > Traits;
   HintAlloc<int> alloc;
-  HintAlloc<int>::hint_calls = 0;
-  HintAlloc<int>::last_hint = 0;
+  HintAlloc<int>::count().hint_calls = 0;
+  HintAlloc<int>::count().last_hint = 0;
 
   const int marker = 0;
   const void *hint = &marker;
   Traits::pointer p = Traits::allocate(alloc, 2, hint);
   ASSERT_TRUE(p != 0);
-  EXPECT_EQ(1, HintAlloc<int>::hint_calls);
-  EXPECT_EQ(hint, HintAlloc<int>::last_hint);   // hint 原样转发
+  EXPECT_EQ(1, HintAlloc<int>::count().hint_calls);
+  EXPECT_EQ(hint, HintAlloc<int>::count().last_hint);   // hint 原样转发
   Traits::deallocate(alloc, p, 2);
 
   // 无 hint 的两参调用仍走单参 allocate，不增加 hint 计数。
   Traits::pointer q = Traits::allocate(alloc, 1);
   ASSERT_TRUE(q != 0);
-  EXPECT_EQ(1, HintAlloc<int>::hint_calls);
+  EXPECT_EQ(1, HintAlloc<int>::count().hint_calls);
   Traits::deallocate(alloc, q, 1);
 }
 

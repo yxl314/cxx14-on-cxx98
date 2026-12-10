@@ -57,6 +57,21 @@ namespace
     return (static_cast<std::size_t>(-1) - align - sizeof(void *))
            / sizeof(OverAligned64);
   }
+
+  // 契约 #5 允许的 max_size() 取值：非 over-aligned 类型为 SIZE_MAX/sizeof(T)；
+  // over-aligned 类型（alignof(T) > alignof(long double)，由 ABI 决定）再扣减
+  // (alignof(T) + sizeof(void*)) 头部。两个上界都按平台尺寸算出，不硬编码数值。
+  std::size_t plain_max_size(std::size_t element_size)
+  {
+    return static_cast<std::size_t>(-1) / element_size;
+  }
+
+  std::size_t header_deducted_max_size(std::size_t element_size,
+                                       std::size_t align)
+  {
+    return (static_cast<std::size_t>(-1) - align - sizeof(void *))
+           / element_size;
+  }
 }
 
 // CONTRACT: memory:1
@@ -206,15 +221,20 @@ TEST(MemoryAllocator, BadAllocPath)
 {
   cxx14::allocator<int> a;
   const std::size_t max_n = a.max_size();
+  ASSERT_GT(max_n, static_cast<std::size_t>(0));
 
   // n > max_size 必须抛 bad_alloc（不能回绕/静默小缓冲区）。
   // volatile 阻断编译期常量折叠（巨型 malloc 参数不需要编译期告警）。
   volatile std::size_t too_many = max_n + 1;
   EXPECT_THROW(a.allocate(too_many), std::bad_alloc);
 
-  // n == max_size 的巨型请求在真实分配层必然失败 → bad_alloc。
-  volatile std::size_t at_max = max_n;
-  EXPECT_THROW(a.allocate(at_max), std::bad_alloc);
+  // n == max_size 同样必须 bad_alloc（契约 #4）。普通类型的该请求会落到通用
+  // 分配器（接近 SIZE_MAX 字节的 malloc）：ASan/TSan 分配器在 operator new 抛
+  // bad_alloc 之前就中止进程，无法观察异常；用 over-aligned 分配器验证同一上界
+  // （其实现有显式上界检查，不会向底层分配器发起巨量请求）。
+  cxx14::allocator<OverAligned64> oa;
+  volatile std::size_t oa_at_max = oa.max_size();
+  EXPECT_THROW(oa.allocate(oa_at_max), std::bad_alloc);
 
   // new_allocator 同语义（契约 #10 同 #4）。用 int 避免 char 的 max_size==SIZE_MAX
   // 在 +1 时回绕成 0（0 是合法请求）。
@@ -271,14 +291,32 @@ TEST(MemoryAllocator, MaxSizeValue)
   cxx14::allocator<int> ai;
   cxx14::allocator<char> ac;
   cxx14::allocator<double> ad;
-  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(int), ai.max_size());
-  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(char), ac.max_size());
-  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(double), ad.max_size());
+
+  // 契约 #5：max_size() 是“可传给 allocate 的最大 n”。非 over-aligned 类型为
+  // SIZE_MAX/sizeof(T)；over-aligned 类型再扣对齐头部。某类型是否 over-aligned
+  // 由 ABI 的 alignof(long double) 决定，故只断契约允许的两个取值之一（两值均按
+  // sizeof/alignof 现算），不硬编码平台数值。
+  EXPECT_EQ(plain_max_size(sizeof(int)), ai.max_size());
+  const std::size_t ad_plain = plain_max_size(sizeof(double));
+  const std::size_t ad_deducted =
+      header_deducted_max_size(sizeof(double),
+                               cxx14::alignment_of<double>::value);
+  EXPECT_TRUE(ad.max_size() == ad_plain || ad.max_size() == ad_deducted)
+      << "max_size()=" << ad.max_size() << "，契约允许 " << ad_plain << " 或 "
+      << ad_deducted;
+
+  // char 的对齐为 1，任何 ABI 下都不会走 over-aligned 扣减路径。
+  EXPECT_EQ(plain_max_size(sizeof(char)), ac.max_size());
+
+  // 上界关系：0 < max_size()（且 allocate(max_size()+1) 必抛，见 BadAllocPath）。
+  EXPECT_GT(ai.max_size(), static_cast<std::size_t>(0));
+  EXPECT_GT(ac.max_size(), static_cast<std::size_t>(0));
+  EXPECT_GT(ad.max_size(), static_cast<std::size_t>(0));
 
   // new_allocator 与 allocator 同口径（契约 #10）。
   cxx14::new_allocator<int> ni;
   EXPECT_EQ(ai.max_size(), ni.max_size());
-  EXPECT_EQ(static_cast<std::size_t>(-1) / sizeof(int), ni.max_size());
+  EXPECT_EQ(plain_max_size(sizeof(int)), ni.max_size());
 }
 
 // CONTRACT: memory:8

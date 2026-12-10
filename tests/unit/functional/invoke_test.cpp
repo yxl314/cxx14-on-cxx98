@@ -309,7 +309,7 @@ TEST(FunctionalInvoke, TemporaryAndConstCallables)
   EXPECT_EQ(2, cxx14::invoke(functional_test::Unary(), temp_arg));
 
   int a1 = 5;
-  const functional_test::Unary const_unary;
+  const functional_test::Unary const_unary = functional_test::Unary();
   EXPECT_EQ(6, cxx14::invoke(const_unary, a1));
 
   // B 类边界：无 result_type 的**类函数对象**不能作为 invoke 目标（返回类型

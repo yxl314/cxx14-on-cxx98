@@ -389,6 +389,15 @@ struct atomic_ops;
 template <typename T>
 struct atomic_ops<atomic_backend_atomic, T>
 {
+	/* BUG-atomic-007：__atomic_* 的 -Watomic-alignment 以**指针实参的
+	 * 类型对齐**判定，经本原语表的 `T*` 形参转发会丢掉存储对象的对齐
+	 * 承诺（ILP32 上 8 字节原子存储由 CXX14_ATOMIC_BASE 的 _M_aligner
+	 * 抬到 8 字节对齐，但 `long long*` 的 ABI 对齐仍是 4）。转发点用
+	 * CXX14_ALIGNED_TYPE 重新声明该存储承诺：实际对象确实按 sizeof(T)
+	 * 对齐（存储侧保证），语义与 libstdc++ 的 aligned 成员一致。 */
+	typedef CXX14_ALIGNED_TYPE(T, sizeof(T)) _Aligned;
+	typedef CXX14_ALIGNED_TYPE(const T, sizeof(T)) _ConstAligned;
+
 	static T load(const T* address)
 	{
 		/* GCC >= 12（14/15 复现、11 不复现）在 -O2/-O3 下对这里内联的 8 字节
@@ -398,7 +407,9 @@ struct atomic_ops<atomic_backend_atomic, T>
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wstringop-overflow"
 #endif
-		return CXX14_ATOMIC_RAW_LOAD_N(const_cast<T*>(address), __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_LOAD_N(
+		    reinterpret_cast<_ConstAligned*>(const_cast<T*>(address)),
+		    __ATOMIC_SEQ_CST);
 #if CXX14_COMPILER_GNU_AT_LEAST_12000
 # pragma GCC diagnostic pop
 #endif
@@ -406,55 +417,65 @@ struct atomic_ops<atomic_backend_atomic, T>
 
 	static void store(T* address, T value)
 	{
-		CXX14_ATOMIC_RAW_STORE_N(address, value, __ATOMIC_SEQ_CST);
+		CXX14_ATOMIC_RAW_STORE_N(reinterpret_cast<_Aligned*>(address), value,
+		                         __ATOMIC_SEQ_CST);
 	}
 
 	static T exchange(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_EXCHANGE_N(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_EXCHANGE_N(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static bool compare_exchange(T* address, T& expected, T desired)
 	{
-		return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(address, &expected, desired, 0,
-		                                   __ATOMIC_SEQ_CST,
-		                                   __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_COMPARE_EXCHANGE_N(
+		    reinterpret_cast<_Aligned*>(address),
+		    reinterpret_cast<_Aligned*>(&expected), desired, 0,
+		    __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_add(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_FETCH_ADD(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_ADD(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_sub(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_FETCH_SUB(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_SUB(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_and(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_FETCH_AND(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_AND(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_or(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_FETCH_OR(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_OR(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static T fetch_xor(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_FETCH_XOR(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_FETCH_XOR(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 
 	static T add_fetch(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_ADD_FETCH(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_ADD_FETCH(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 
 	static T sub_fetch(T* address, T value)
 	{
-		return CXX14_ATOMIC_RAW_SUB_FETCH(address, value, __ATOMIC_SEQ_CST);
+		return CXX14_ATOMIC_RAW_SUB_FETCH(
+		    reinterpret_cast<_Aligned*>(address), value, __ATOMIC_SEQ_CST);
 	}
 };
 #endif // CXX14_HAS_ATOMIC_BUILTINS
@@ -1211,8 +1232,24 @@ using namespace detail::atomic_builtin_shim;
       typedef _ITp 	__int_type;
       typedef detail::atomic_ops<detail::selected_backend<_ITp>::value, _ITp> _M_ops;
 
-      /* 纯 C++98 档取消 alignas：1/2/4/8 字节标量的自然对齐已满足 __atomic_* 内建要求。 */
-      __int_type _M_i;
+      /* C++98 无 alignas：不能写 `alignas(8)`。但 8 字节整型在 ILP32
+       * （i386 SysV）上的 ABI 自然对齐只有 4，而 __atomic_* 对 8 字节宽度
+       * 要求 8 字节对齐（clang -m32 报 -Watomic-alignment，且真实的多核
+       * 原子性在未对齐时无保证）。用平台层的 CXX14_ALIGNAS 把存储抬到
+       * sizeof(_ITp) 对齐：1/2/4 字节类型上该属性是 no-op，只有 8 字节
+       * 类型在 32 位目标上从 4 抬到 8。对齐器与 _M_i 同宽，union 的
+       * sizeof 仍等于 sizeof(_ITp)（std/本库契约：atomic<T> 的尺寸即 T 的
+       * 尺寸），alignof(atomic<T>) 在 32 位 8 字节类型上变为 8，与 std 一致。 */
+      struct CXX14_ALIGNAS(sizeof(__int_type)) _M_aligner
+      {
+	char _M_pad[sizeof(__int_type)];
+      };
+
+      union
+      {
+	__int_type _M_i;
+	_M_aligner _M_align;
+      };
 
     public:
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧自研版已公开、

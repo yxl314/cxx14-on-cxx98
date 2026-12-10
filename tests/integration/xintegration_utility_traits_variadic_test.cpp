@@ -217,8 +217,10 @@ TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)
   EXPECT_TRUE((cxx14::is_integral<int>::value));
   EXPECT_FALSE((cxx14::is_integral<double>::value));
   // integral_constant 的类成员面：value_type 别名 + 转换算子 + operator()。
+  // 显式值初始化：C++98 的 `const T x;` 在无用户提供默认构造时被老编译器
+  // 判为 ill-formed（GCC 4.4 / Clang 3.4 的 uninitialized const 硬错误）。
   typedef cxx14::integral_constant<int, 3> three_constant;
-  const three_constant three;
+  const three_constant three = three_constant();
   EXPECT_EQ(3, static_cast<int>(three));
   EXPECT_EQ(3, three());
   EXPECT_TRUE((cxx14::is_same<int, three_constant::value_type>::value));

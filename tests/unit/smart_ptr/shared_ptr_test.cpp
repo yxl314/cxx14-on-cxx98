@@ -10,21 +10,17 @@
 
 #include "unit/smart_ptr/support_smart_ptr_types.hpp"
 
-#include <cstdlib>
 #include <new>
+
+// 控制块分配失败注入（全局 operator new/delete 替换 + 守卫）定义在独立辅助 TU
+// shared_ptr_test_allocation.cpp：替换函数体与库头内联的 delete 表达式同 TU 会
+// 被 GCC 的 -Wmismatched-new-delete 误配（new 的内存交给替换 delete 里的 free），
+// 严格档 -Werror 下中断构建。语义：打开守卫后下一次分配抛 std::bad_alloc，
+// 用于验证 shared_ptr(Y*) 的强保证「构造抛 bad_alloc 时 delete p」。
+bool& allocation_failure_armed();
 
 namespace
 {
-
-// 控制块分配失败注入：替换全局 operator new，只在测试显式升起标志的瞬间抛
-// std::bad_alloc（其余时间转发 malloc），用于验证 shared_ptr(Y*) 的强保证
-// 「构造抛 bad_alloc 时 delete p」（公开头声明文档化承诺）。
-bool& allocation_failure_armed()
-{
-  static bool armed = false;
-  return armed;
-}
-
 
 using smart_ptr_test_support::array_element;
 using smart_ptr_test_support::del_stats;
@@ -34,24 +30,6 @@ using smart_ptr_test_support::derived;
 using smart_ptr_test_support::tracked;
 
 } // namespace
-
-void* operator new(std::size_t size) throw(std::bad_alloc)
-{
-  if (allocation_failure_armed())
-    {
-      allocation_failure_armed() = false;
-      throw std::bad_alloc();
-    }
-  void* memory = std::malloc(size == 0 ? 1 : size);
-  if (memory == 0)
-    throw std::bad_alloc();
-  return memory;
-}
-
-void operator delete(void* pointer) throw()
-{
-  std::free(pointer);
-}
 
 // CONTRACT: smart_ptr:S1
 // shared_ptr()：空、use_count()==0、get()==0、operator bool 为假。

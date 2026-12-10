@@ -25,32 +25,24 @@
 namespace
 {
 
-// 前两次取字符返回 '1'，之后抛异常：用于覆盖提取器 try/catch(...) → badbit 分支。
-// 第一次取字符发生在 sentry 跳过空白时，后两次进入提取循环。
+// 任何一次底层取字符都抛异常：用于覆盖提取器内 catch(...) → badbit 分支。
+// 不假设 sentry/提取循环各读几次字符（libc++ 与 libstdc++ 的 sentry 读取时机不同），
+// 只要求「提取期间底层流抛出的异常被接住并置 badbit」这一契约语义。
 class throwing_streambuf : public std::streambuf
 {
 public:
-  throwing_streambuf() : calls_(0) {}
+  throwing_streambuf() {}
 
 protected:
   virtual int_type underflow()
   {
-    ++calls_;
-    if (calls_ > 2)
-      throw std::runtime_error("throwing_streambuf");
-    return traits_type::to_int_type('1');
+    throw std::runtime_error("throwing_streambuf");
   }
 
   virtual int_type uflow()
   {
-    ++calls_;
-    if (calls_ > 2)
-      throw std::runtime_error("throwing_streambuf");
-    return traits_type::to_int_type('1');
+    throw std::runtime_error("throwing_streambuf");
   }
-
-private:
-  int calls_;
 };
 
 } // namespace

@@ -75,18 +75,23 @@ TEST(TypeTraitsConstant, IntegralConstantMembers)
       cxx14::is_same<five_type::type, cxx14::integral_constant<int, 5> >::value>();
   ttfix::static_check<cxx14::is_same<cxx14::true_type::value_type, bool>::value>();
 
-  const five_type five;
+  // 显式值初始化：C++98 的 `const T x;` 在「T 无用户提供默认构造」时被老
+  // 编译器判为 ill-formed（CWG 253 前的口径；GCC 4.4 / Clang 3.4 报
+  // uninitialized const）。`= T()` 是同一语义的可移植写法。
+  const five_type five = five_type();
   const int converted = five;             // operator value_type()
   EXPECT_EQ(5, converted);
   EXPECT_EQ(5, five());                   // operator()()（C++14 可调用语义）
   EXPECT_EQ(5, five_type::value);         // 静态常量成员
 
-  const cxx14::integral_constant<bool, true> yes;
+  typedef cxx14::integral_constant<bool, true> yes_type;
+  const yes_type yes = yes_type();
   const bool yes_value = yes;
   EXPECT_TRUE(yes_value);
   EXPECT_TRUE(yes());
 
-  const cxx14::integral_constant<bool, false> no;
+  typedef cxx14::integral_constant<bool, false> no_type;
+  const no_type no = no_type();
   const bool no_value = no;
   EXPECT_FALSE(no_value);
   EXPECT_FALSE(no());

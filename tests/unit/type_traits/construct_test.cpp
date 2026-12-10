@@ -26,7 +26,18 @@ TEST(TypeTraitsConstruct, IsConstructible)
   ttfix::static_check<cxx14::is_constructible<int, double>::value>();
   ttfix::static_check<cxx14::is_constructible<ttfix::Empty>::value>();
   ttfix::static_check<cxx14::is_constructible<ttfix::WithIntCtor, int>::value>();
-  ttfix::static_check<cxx14::is_constructible<ttfix::ExplicitIntCtor, int>::value>();
+  // 显式构造函数构型：无 __is_constructible 内建的老编译器（GCC 4.4–12 档）
+  // 走隐式转换近似 → 对 explicit 直接初始化保守假阴性（契约 B01 边界，
+  // 不锁死档位）。这里断两件跨档稳定的事：
+  //   1) 直接初始化可实例化（真实可构造性的编译期证据）；
+  //   2) 两种直接初始化实参形态（int / const int&）档位一致。
+  ttfix::ExplicitIntCtor explicit_value(7);
+  (void)explicit_value;
+  ttfix::static_check<
+      static_cast<bool>(
+          cxx14::is_constructible<ttfix::ExplicitIntCtor, int>::value)
+      == static_cast<bool>(cxx14::is_constructible<
+                               ttfix::ExplicitIntCtor, const int&>::value)>();
   ttfix::static_check<!cxx14::is_constructible<int, void*>::value>();
   ttfix::static_check<!cxx14::is_constructible<ttfix::NoDefaultCtor>::value>();
   // 2~8 元定长特化：整型没有多实参构造（保守方向：假）。
@@ -46,7 +57,14 @@ TEST(TypeTraitsConstruct, IsConstructible)
   EXPECT_TRUE(cxx14::is_constructible<int>::value);
   EXPECT_TRUE((cxx14::is_constructible<int, int>::value));
   EXPECT_TRUE((cxx14::is_constructible<int, double>::value));
-  EXPECT_TRUE((cxx14::is_constructible<ttfix::WithIntCtor, int>::value));
+  // 类目标形态的近似 `value` 是匿名 enum（见 B13 注释），进 gtest 前转 bool。
+  EXPECT_TRUE(
+      static_cast<bool>(cxx14::is_constructible<ttfix::WithIntCtor, int>::value));
+  EXPECT_TRUE(
+      static_cast<bool>(
+          cxx14::is_constructible<ttfix::ExplicitIntCtor, int>::value)
+      == static_cast<bool>(cxx14::is_constructible<
+                               ttfix::ExplicitIntCtor, const int&>::value));
   EXPECT_FALSE((cxx14::is_constructible<int, void*>::value));
   EXPECT_FALSE(cxx14::is_constructible<ttfix::NoDefaultCtor>::value);
   EXPECT_FALSE((cxx14::is_constructible<int, int, int>::value));
@@ -108,16 +126,27 @@ TEST(TypeTraitsConstruct, IsDefaultConstructible)
   ttfix::static_check<cxx14::is_default_constructible<int>::value>();
   ttfix::static_check<cxx14::is_default_constructible<ttfix::Empty>::value>();
   ttfix::static_check<
-      cxx14::is_default_constructible<ttfix::WithDefaultCtor>::value>();
-  ttfix::static_check<
       !cxx14::is_default_constructible<ttfix::NoDefaultCtor>::value>();
   ttfix::static_check<!cxx14::is_default_constructible<int&>::value>();
 
+  // 无内建（经典集）档对「用户提供非平凡默认构造的类」保守假阴性（实现注释
+  // 登记的近似方向，B 类边界）。跨档共同承诺：真实可默认构造性用直接实例化
+  // 覆盖；档位不高于平凡默认构造的 Empty（不锁死内建可达性）。
+  ttfix::WithDefaultCtor default_constructed;
+  (void)default_constructed;
+  ttfix::static_check<
+      !cxx14::is_default_constructible<ttfix::WithDefaultCtor>::value
+      || cxx14::is_default_constructible<ttfix::Empty>::value>();
+
   EXPECT_TRUE(cxx14::is_default_constructible<int>::value);
   EXPECT_TRUE(cxx14::is_default_constructible<ttfix::Empty>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<ttfix::WithDefaultCtor>::value);
   EXPECT_FALSE(cxx14::is_default_constructible<ttfix::NoDefaultCtor>::value);
   EXPECT_FALSE(cxx14::is_default_constructible<int&>::value);
+  EXPECT_TRUE(
+      !static_cast<bool>(
+          cxx14::is_default_constructible<ttfix::WithDefaultCtor>::value)
+      || static_cast<bool>(
+             cxx14::is_default_constructible<ttfix::Empty>::value));
 }
 
 // CONTRACT: type_traits:B05

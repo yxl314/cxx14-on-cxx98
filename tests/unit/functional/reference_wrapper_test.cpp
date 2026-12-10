@@ -114,7 +114,7 @@ TEST(FunctionalReferenceWrapper, CallableWrappers)
   EXPECT_EQ(8, cxx14::ref(octonary)(a1, a2, a3, a4, a5, a6, a7, a8));
 
   // const 可调用体经 cref 包装后仍可调用。
-  const functional_test::Unary const_unary;
+  const functional_test::Unary const_unary = functional_test::Unary();
   EXPECT_EQ(6, cxx14::cref(const_unary)(a5));
 
   // 无 result_type 的 wrapper 目标返回 void（弱结果边界），副作用可观察。

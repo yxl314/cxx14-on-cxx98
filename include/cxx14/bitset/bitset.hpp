@@ -27,6 +27,16 @@
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/error/error.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 /* BITS_PER_WORD/WORDS/BITS_PER_ULL：GCC 用内建宏，C++98 改用 <climits> 的 CHAR_BIT
  * 与 sizeof 常量表达式（均可用作数组界/模板实参）。 */
@@ -1360,10 +1370,16 @@ struct __shift_position<0>
       typedef typename _Traits::int_type __int_type;
       __string_type __tmp;
       typename ::std::ios_base::iostate __state = ::std::ios_base::goodbit;
-      const typename ::std::basic_istream<_CharT, _Traits>::sentry __sentry(__is);
-      if (__sentry)
+      /* A-7 / R20：sentry 构造必须在 try 内。标准 [istream.formatted.reqmts]
+       * 要求「输入期间抛出异常就把 badbit 置位」；libc++ 的
+       * basic_istream::sentry 构造会为跳过空白调用 rdbuf()->sgetc()，底层流
+       * 抛异常时异常从 sentry 构造逸出。sentry 放在 try 外时该异常无人捕获
+       * （libstdc++ 的 sentry 不读字符，故只在 libc++ 上暴露）。移入 try 后
+       * 两端行为一致：异常一律转成 badbit。 */
+      try
 	{
-	  try
+	  const typename ::std::basic_istream<_CharT, _Traits>::sentry __sentry(__is);
+	  if (__sentry)
 	    {
 	      /* `__i < _Nb` 在 _Nb == 0 时恒假（GCC 4.4 -Wtype-limits）。
 		 `__i != _Nb` 语义等价（__i 从 0 递增到 _Nb，无回绕风险：
@@ -1395,10 +1411,10 @@ struct __shift_position<0>
 		    }
 		}
 	    }
-	  catch( ...)
-	    {
-	      __is.setstate(::std::ios_base::badbit);
-	    }
+	}
+      catch( ...)
+	{
+	  __is.setstate(::std::ios_base::badbit);
 	}
       if (__tmp.empty() && _Nb)
 	__state |= ::std::ios_base::failbit;
@@ -1454,4 +1470,5 @@ template<>
 #undef CXX14_BITSET_BITS_PER_WORD
 #undef CXX14_BITSET_BITS_PER_ULL
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_BITSET_BITSET_HPP

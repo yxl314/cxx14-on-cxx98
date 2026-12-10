@@ -46,6 +46,12 @@ struct steal_violator
 	steal_violator(const steal_violator& other) : value(other.value) { ++live(); }
 	~steal_violator() { --live(); }
 
+	/* 类级 operator delete 必须与类级 operator new 配对：只给 delete 会让
+	   GCC 14+ 的 -Wmismatched-new-delete 把 new 表达式判为「分配函数不匹配」。 */
+	static void* operator new(std::size_t size)
+	{
+		return ::operator new(size);
+	}
 	static void operator delete(void* raw)
 	{
 		++heap_deletes();
@@ -101,6 +107,11 @@ struct destroy_violator
 	}
 	~destroy_violator() { --live(); }
 
+	/* 同 steal_violator：类级 new/delete 成对声明（-Wmismatched-new-delete）。 */
+	static void* operator new(std::size_t size)
+	{
+		return ::operator new(size);
+	}
 	static void operator delete(void* raw)
 	{
 		++heap_deletes();

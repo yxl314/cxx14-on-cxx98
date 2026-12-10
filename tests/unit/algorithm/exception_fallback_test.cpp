@@ -2,67 +2,39 @@
 // algorithm.md 第 51/56/67 行 + 各行「异常保证」承诺）。
 //
 // 为确定性触发「临时缓冲区分配失败」契约（stable_sort/stable_partition/
-// inplace_merge 承诺失败时回退原地分治、不抛 bad_alloc），本 TU 临时替换全局
-// operator new：仅在 RAII 守卫作用域内让分配抛 std::bad_alloc，作用域外立即
-// 恢复，不依赖平台/编译器分支。
+// inplace_merge 承诺失败时回退原地分治、不抛 bad_alloc），本目标的全局
+// operator new/delete 替换（成对、C++98 标准签名）放在
+// exception_fallback_test_allocation.cpp（helper TU），只在本 TU 的 RAII 守卫
+// 作用域内让分配抛 std::bad_alloc，作用域外立即恢复，不依赖平台/编译器分支。
 #include <gtest/gtest.h>
 
-#include <cstdlib>
-#include <new>
+#include <cstddef>
 
+#include "unit/algorithm/exception_fallback_test_allocation.hpp"
 #include "unit/algorithm/support_algorithm_fixtures.hpp"
 
 namespace
 {
 
-bool g_fail_allocations = false;
-std::size_t g_fail_min_bytes = 0;   // 0 = 所有分配都失败；否则只让 >= 该字节数的分配失败
-
 struct allocation_failure_guard
 {
   explicit allocation_failure_guard(std::size_t min_bytes = 0)
-    : previous_flag(g_fail_allocations), previous_min(g_fail_min_bytes)
+    : previous_flag(algorithm_test_allocation::failure_enabled()),
+      previous_min(algorithm_test_allocation::failure_min_bytes())
   {
-    g_fail_allocations = true;
-    g_fail_min_bytes = min_bytes;
+    algorithm_test_allocation::failure_enabled() = true;
+    algorithm_test_allocation::failure_min_bytes() = min_bytes;
   }
   ~allocation_failure_guard()
   {
-    g_fail_allocations = previous_flag;
-    g_fail_min_bytes = previous_min;
+    algorithm_test_allocation::failure_enabled() = previous_flag;
+    algorithm_test_allocation::failure_min_bytes() = previous_min;
   }
   bool previous_flag;
   std::size_t previous_min;
 };
 
 } // namespace
-
-// 全局分配器替换（C++98 标准签名）：守卫关闭时等价于 ::operator new/delete。
-void* operator new(std::size_t size) throw(std::bad_alloc)
-{
-  if (g_fail_allocations && size >= g_fail_min_bytes) throw std::bad_alloc();
-  void* memory = std::malloc(size == 0 ? 1 : size);
-  if (memory == 0) throw std::bad_alloc();
-  return memory;
-}
-
-void operator delete(void* memory) throw()
-{
-  std::free(memory);
-}
-
-void* operator new[](std::size_t size) throw(std::bad_alloc)
-{
-  if (g_fail_allocations && size >= g_fail_min_bytes) throw std::bad_alloc();
-  void* memory = std::malloc(size == 0 ? 1 : size);
-  if (memory == 0) throw std::bad_alloc();
-  return memory;
-}
-
-void operator delete[](void* memory) throw()
-{
-  std::free(memory);
-}
 
 namespace
 {
@@ -95,16 +67,20 @@ bool is_ascending(const int* values, int count)
   return true;
 }
 
-int checksum(const int* values, int count)
+// 多重集不变量的校验和：无符号模 2^N 算术（溢出是定义行为），与排列顺序
+// 无关；避免原实现的 int 乘法有符号溢出 UB（UBSan 命中 exception_fallback_
+// test.cpp:107）。
+unsigned long checksum(const int* values, int count)
 {
-  int sum = 0;
-  int square_sum = 0;
+  unsigned long sum = 0;
+  unsigned long square_sum = 0;
   for (int i = 0; i < count; ++i)
     {
-      sum += values[i];
-      square_sum += values[i] * values[i];
+      const unsigned long value = static_cast<unsigned long>(values[i]);
+      sum += value;
+      square_sum += value * value;
     }
-  return sum * 100003 + square_sum;
+  return sum * 100003u + square_sum;
 }
 
 void fill_throwing_copy(throwing_copy* values, int count, int* budget,
@@ -125,7 +101,7 @@ TEST(AlgorithmExceptionFallback, StableSortFallsBackWithoutBufferAllocation)
   const int n = 64;
   int values[64];
   fill_pseudo_random(values, n, 20240301u);
-  int checksum_before = checksum(values, n);
+  unsigned long checksum_before = checksum(values, n);
 
   {
     allocation_failure_guard guard;
@@ -277,7 +253,7 @@ TEST(AlgorithmExceptionFallback, StableSortUsesSmallerBufferWhenLargeOneFails)
   const int n = 64;
   int values[64];
   fill_pseudo_random(values, n, 20240305u);
-  int checksum_before = checksum(values, n);
+  unsigned long checksum_before = checksum(values, n);
 
   {
     allocation_failure_guard guard(128);   // >= 128 字节的分配失败，16 个 int 可成功

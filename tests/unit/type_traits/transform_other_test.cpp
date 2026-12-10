@@ -192,6 +192,9 @@ TEST(TypeTraitsTransformOther, UnderlyingTypeCxx98HonestFailureBoundary)
   EXPECT_TRUE(cxx14::is_enum<ttfix::BigEnum>::value);
   // 档位一致性：两种不同枚举在同一编译器上「同有/同无」::type
   // （不硬编码内建可达性，只断言档位不随枚举种类变化）。
-  EXPECT_EQ(static_cast<bool>(has_underlying_type<ttfix::Color>::value),
-            static_cast<bool>(has_underlying_type<ttfix::BigEnum>::value));
+  // 用 EXPECT_TRUE(a == b) 而非 EXPECT_EQ(bool, bool)：gtest 1.8 的 EXPECT_EQ
+  // 对首实参做 null 字面量探针，`false`（bool 零值）会被老 GCC 报
+  // -Wconversion-null（转指针形参）；显式 bool 比较无此问题且强度不变。
+  EXPECT_TRUE(static_cast<bool>(has_underlying_type<ttfix::Color>::value)
+              == static_cast<bool>(has_underlying_type<ttfix::BigEnum>::value));
 }

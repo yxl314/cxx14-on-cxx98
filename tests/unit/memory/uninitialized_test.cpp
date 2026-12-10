@@ -310,6 +310,9 @@ TEST(MemoryUninitialized, DestroyRangeAndDestroyN)
   cxx14::destroy(dst, dst);
   EXPECT_EQ(3, Tracked::destroyed);
 
+  // 析构后归还原始存储（只 destroy 不释放会泄漏）。
+  release_storage(dst);
+
   // destroy_n 返回推进 n 后的迭代器。
   Tracked::reset();
   Tracked *dst2 = raw_storage(3);

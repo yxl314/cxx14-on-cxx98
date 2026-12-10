@@ -111,10 +111,16 @@ struct is_pointer_formable
 	template <typename U>
 	static char (&test(...))[2];
 
-	/* 旧 g++（如 5.4 / 4.4.7）在 -O0 下对 `static const bool` 成员做 ODR 使用时
-	 * 需要类外定义；这里用 enum 常量避免未定义引用（a375b1b 修复，六机预验证）。 */
-	enum { value = ((sizeof(test<T>(0)) == 1) ? 1 : 0) };
+	/* value 必须是 bool（std 的 integral_constant 语义）：匿名 enum 常量被
+	 * 模板实参推导/跨实例 EXPECT_EQ 比较时会触发 -Wunnamed-type-template-args
+	 * 与 -Wenum-compare（旧 gcc 4.4.7 / clang 3.4/3.8 实测）。旧 g++ 在 -O0 下
+	 * 对 `static const bool` 成员做 ODR 使用需要类外定义，故在类后给出模板
+	 * 定义（见 integral_constant 同一做法）。 */
+	static const bool value = (sizeof(test<T>(0)) == 1);
 };
+
+template <typename T>
+const bool is_pointer_formable<T>::value;
 
 /* cv/ref 限定函数类型（C++11 术语 abominable function）的签名形态匹配。
    形态无关判定「T* 能否构成」在多数编译器可用，但个别老编译器在模板实参
@@ -1802,10 +1808,13 @@ struct copy_construct_probe
 	template <typename T2>
 	static char (&test(...))[2];
 
-	/* 旧 g++ -O0 下 gtest EXPECT_EQ 以 const& 绑定 ::value → ODR 使用 → 需类外
-	 * 定义；用 enum 常量避免未定义引用（同 is_pointer_formable 修复，08fb4e7）。 */
-	enum { value = ((sizeof(test<T>(0)) == 1) ? 1 : 0) };
+	/* bool 化的 value（同 is_pointer_formable）：消除匿名 enum 作模板实参的
+	 * -Wunnamed-type-template-args；类外定义避免旧 g++ -O0 的 ODR 未定义引用。 */
+	static const bool value = (sizeof(test<T>(0)) == 1);
 };
+
+template <typename T>
+const bool copy_construct_probe<T>::value;
 #else
 	: true_type
 {
@@ -1870,9 +1879,14 @@ struct constructible_ref_probe
 
 	static char (&test(...))[2];
 
-	/* enum 常量：避免旧 g++ -O0 下 gtest const& 绑定 ::value 的 ODR 未定义引用。 */
-	enum { value = ((sizeof(test(declval<From>())) == 1) ? 1 : 0) };
+	/* bool 化的 value（同 is_pointer_formable）：匿名 enum 常量在旧编译器上作
+	 * 模板实参/跨实例比较会触发 -Wunnamed-type-template-args / 无匹配
+	 * AssertionResult；类外定义避免旧 g++ -O0 的 ODR 未定义引用。 */
+	static const bool value = (sizeof(test(declval<From>())) == 1);
 };
+
+template <typename From, typename To>
+const bool constructible_ref_probe<From, To>::value;
 
 namespace detail
 {
@@ -2979,9 +2993,14 @@ struct assign_probe
 	template <typename T2, typename U2>
 	static char (&test(...))[2];
 
-	/* enum 常量：避免旧 g++ -O0 下 gtest const& 绑定 ::value 的 ODR 未定义引用。 */
-	enum { value = ((sizeof(test<T, U>(0)) == 1) ? 1 : 0) };
+	/* bool 化的 value（同 is_pointer_formable）：消除匿名 enum 作模板实参的
+	 * -Wunnamed-type-template-args / -Wenum-compare；类外定义避免旧 g++ -O0
+	 * 的 ODR 未定义引用。 */
+	static const bool value = (sizeof(test<T, U>(0)) == 1);
 };
+
+template <typename T, typename U>
+const bool assign_probe<T, U>::value;
 #else
 	: false_type
 {
@@ -4027,12 +4046,17 @@ struct aligned_storage_impl<Len, ALIGN>                                       \
 {                                                                             \
 	/* 标准要求 Len > 0；用负数组尺寸在编译期拒绝，报错落在本头内。 */          \
 	typedef char _cxx14_size_check[(Len > 0) ? 1 : -1];                        \
+	/* R18（C4324）：对齐器与 data 都声明为「按 ALIGN 补齐的整块字节」，        \
+	 * 使 union 两个成员同尺寸同对齐 —— 既满足 aligned_storage 的            \
+	 * 「size = round_up(Len, Align)、alignment = Align」语义（尺寸与改写前     \
+	 * 逐字节一致），又不产生「由于对齐说明符，结构被填充」的 C4324 告警。     \
+	 * 原先对齐器只有一个 char，MSVC /W4 会报 aligner 与外层 union 被填充。 */ \
 	union type                                                                 \
 	{                                                                          \
-		unsigned char data[Len];                                               \
-		struct CXX14_ALIGNAS(ALIGN) aligner                         \
+		unsigned char data[Len > ALIGN ? Len : ALIGN];                         \
+		struct CXX14_ALIGNAS(ALIGN) aligner                                 \
 		{                                                                      \
-			char _cxx14_pad;                                                   \
+			char _cxx14_pad[ALIGN];                                            \
 		} helper;                                                              \
 	};                                                                         \
 };
