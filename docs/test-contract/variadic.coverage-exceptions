@@ -1,25 +1,11 @@
-# variadic 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# variadic 模块覆盖率例外登记（v9 审计收口；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
-# 共 18 条。
-
-## cxx14/variadic/variadic.hpp
-cxx14/variadic/variadic.hpp:160 sha=1537de65e247 [EH] construct 0 元 apply 的 new 表达式异常清理边（T 构造/分配抛异常时执行；Row35 已覆盖，gcov EH 边无独立可执行行）
-cxx14/variadic/variadic.hpp:167 sha=7506b8b474f5 [EH] construct 0 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:185 sha=f7e4d3d63818 [EH] construct 1 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:190 sha=8f0e098c4647 [EH] construct 1 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:209 sha=3cdca356d3da [EH] construct 2 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:214 sha=9a9ea349dcab [EH] construct 2 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:235 sha=60465f2c8685 [EH] construct 3 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:240 sha=2a9f3f2eab40 [EH] construct 3 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:263 sha=90150da084ff [EH] construct 4 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:269 sha=d2c55937e678 [EH] construct 4 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:296 sha=223573914053 [EH] construct 5 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:302 sha=db2f9e097c1e [EH] construct 5 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:330 sha=bd2221cfb40e [EH] construct 6 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:336 sha=a5e7382a095f [EH] construct 6 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:366 sha=593fce655501 [EH] construct 7 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:372 sha=4eb3ebb79274 [EH] construct 7 元 in_place 的 placement new 异常清理边（同上）
-cxx14/variadic/variadic.hpp:404 sha=f669a080e79b [EH] construct 8 元 apply 的 new 表达式异常清理边（同上）
-cxx14/variadic/variadic.hpp:411 sha=4d6a12521191 [EH] construct 8 元 in_place 的 placement new 异常清理边（同上）
+# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
+#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+#   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
+# 本文件共 0 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。

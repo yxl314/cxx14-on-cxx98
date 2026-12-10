@@ -264,6 +264,16 @@ TEST(WeakPtr, enable_shared_from_this_raw_and_const)
   EXPECT_EQ(9, from_const->value);
 }
 
+// CONTRACT: smart_ptr:S19
+// enable_shared_from_this：从 null 裸指针构造 shared_ptr 时，控制块不绑定弱引用
+// （__enable_shared_from_this_helper 的 __pe==0 防御臂；空 owner 保持空）。
+TEST(WeakPtr, enable_shared_from_this_null_raw_pointer)
+{
+  cxx14::shared_ptr<esft_owner> empty((esft_owner*)0);
+  EXPECT_EQ(static_cast<esft_owner*>(0), empty.get());
+  EXPECT_FALSE(static_cast<bool>(empty));
+}
+
 // CONTRACT: smart_ptr:S16
 // 初始化顺序边（文档化已知行为）：未绑定 owner 的对象调用 shared_from_this 抛
 // bad_weak_ptr，而不是返回空 shared_ptr。

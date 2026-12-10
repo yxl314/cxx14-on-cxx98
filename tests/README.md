@@ -41,9 +41,20 @@ C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译
 
 - 单元测试对**公开接口**（`include/cxx14/<module>/` 下非 `detail/` 的头）达到
   **100% 行覆盖 + 100% 分支覆盖**（`tools/coverage_report.py --module <m> --gate`）。
-- 编译期不可达的防御分支、平台限定分支：登记到
-  `docs/test-contract/<module>.coverage-exceptions`（`<相对路径>:<行号> sha=<12hex> [分类] 理由`，
-  锚点由 `tools/coverage_report.py` 逐条校验）；禁止只改行号、禁止登记可达分支。
+- 例外口径（审计收口后）：只允许登记**真正不可达/平台限定/测量伪影**，逐条分类为
+  `EH`（可抛函数签名行、收尾 landing-pad、调用点异常清理边等 gcov 记账伪影）、
+  `defensive`（合法前置条件下不可达的防御分支）、`platform`（本平台未编译/未实例化的
+  平台后端，或 OS 调用失败才可达的错误路径）、`UB`（违反公开前置条件才可达）、
+  `measurement`（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda 等
+  测量伪影）、`nondeterministic`（仅并发竞争可达、确定性用例无法构造的重试臂）。
+  **可达未覆盖路径必须补测试，禁止用例外掩盖**。
+- 例外登记在 `docs/test-contract/<module>.coverage-exceptions`
+  （`<相对路径>:<行号> sha=<12hex> [分类] 理由`，锚点由
+  `tools/coverage_report.py` 逐条校验，0 失效才允许合并）；禁止只改行号、禁止登记可达分支。
+- 当前共 **321 条**（2026-12 例外审计收口：423 → 321；删除 102 条 = 88 条已被测试覆盖的
+  stale 条目 + 4 条无效果条目 + 9 条重复登记 + 1 条新增用例覆盖后删除；逐条见
+  `docs/test-contract/*.coverage-exceptions` 与 `.comment-clean/coverage-exception-audit.md`）。
+  数字由 `tools/coverage_report.py --gate` 维护，随代码/测试变化更新。
 - 覆盖率构建：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`，
   先跑对应模块测试产 `.gcda`，再跑 `ctest -L cxx14_coverage`。
 

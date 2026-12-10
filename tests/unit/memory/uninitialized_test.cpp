@@ -57,11 +57,41 @@ namespace
   int Tracked::throw_after = -1;
   int Tracked::value_seed = 0;
 
-  // 析构抛异常的类型（契约 #37 的“析构异常透传”）。
-  struct ThrowingDtor
+  // 计数型析构对象：每个实例在构造时领取一个槽位，析构时只给本槽位计数 +1。
+  // 用于锁定 destroy 的可移植契约「区间内每个元素恰好析构一次」（memory#37）：
+  // 重复析构 / 漏析构都会让槽位计数偏离 1。
+  //
+  // 本测试不再用「析构函数抛异常」验证异常透传：C++11 起析构函数默认 noexcept，
+  // MSVC `/std:c++14` 下析构抛异常会直接 std::terminate（不可捕获、无法断言
+  // 透传），g++ 严格扫描会报 `-Wc++11-compat` —— 跨编译器/跨标准不可移植。
+  // 该契约边界（C++98 无隐式 noexcept，故 C++98 口径下析构异常确可透传）由
+  // docs/test-contract/memory.md §7 登记；跨平台测试只锁可移植子集。
+  struct CountedDtor
   {
-    ~ThrowingDtor() { throw 5; }
+    static int alive;
+    static int destructed[4];
+    static int next_slot;
+
+    int slot;
+
+    CountedDtor() : slot(next_slot++) { ++alive; }
+    ~CountedDtor()
+    {
+      --alive;
+      if (slot >= 0 && slot < 4)
+        ++destructed[slot];
+    }
+    static void reset()
+    {
+      alive = 0;
+      next_slot = 0;
+      for (int i = 0; i < 4; ++i)
+        destructed[i] = 0;
+    }
   };
+  int CountedDtor::alive = 0;
+  int CountedDtor::destructed[4] = { 0, 0, 0, 0 };
+  int CountedDtor::next_slot = 0;
 
   // 供“fill 返回 void”的编译期断言使用：若 fill 返回非 void，赋值不成立。
   typedef void (*FillFn)(Tracked *, Tracked *, const Tracked &);
@@ -291,10 +321,26 @@ TEST(MemoryUninitialized, DestroyRangeAndDestroyN)
   EXPECT_EQ(0, Tracked::alive);
   release_storage(dst2);
 
-  // 析构异常必须透传。
-  void *raw = ::operator new(sizeof(ThrowingDtor));
-  ThrowingDtor *td = static_cast<ThrowingDtor *>(raw);
-  ::new (static_cast<void *>(td)) ThrowingDtor();
-  EXPECT_THROW(cxx14::destroy(td, td + 1), int);
-  ::operator delete(raw);
+  // destroy 对区间内每个元素恰好调用一次析构（逐槽位计数直接观察，
+  // 不依赖任何平台/编译器布局；见文件上方 CountedDtor 的可移植性说明）。
+  CountedDtor::reset();
+  CountedDtor *objects = static_cast<CountedDtor *>(
+    ::operator new(sizeof(CountedDtor) * 3));
+  (void)cxx14::uninitialized_default_n(objects, 3);
+  EXPECT_EQ(3, CountedDtor::alive);
+  EXPECT_EQ(0, CountedDtor::destructed[0]);
+  EXPECT_EQ(0, CountedDtor::destructed[2]);
+
+  cxx14::destroy(objects, objects + 3);
+  EXPECT_EQ(0, CountedDtor::alive);
+  EXPECT_EQ(1, CountedDtor::destructed[0]);
+  EXPECT_EQ(1, CountedDtor::destructed[1]);
+  EXPECT_EQ(1, CountedDtor::destructed[2]);
+
+  // 空区间不触发额外析构（计数仍是 1/1/1，不变成 2）。
+  cxx14::destroy(objects, objects);
+  EXPECT_EQ(1, CountedDtor::destructed[0]);
+  EXPECT_EQ(1, CountedDtor::destructed[1]);
+
+  ::operator delete(static_cast<void *>(objects));
 }

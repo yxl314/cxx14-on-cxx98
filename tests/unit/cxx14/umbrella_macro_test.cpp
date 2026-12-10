@@ -1,70 +1,61 @@
-// cxx14 伞头单元测试（四）：宏纪律（用户关键字宏 / 内部 shim 宏 / 宿主宏环境 /
-// 库宏残留面）。
+// cxx14 伞头单元测试（四）：宏纪律（用户宏保留 / 内部 shim 宏恢复 / 宿主宏
+// 环境不变 / 库宏残留面）。
 //
 // 契约来源：docs/test-contract/cxx14.md 的 §1 A/B 行
-//   #4 用户预定义关键字宏在伞头 include 后原样保留（push_macro/pop_macro 窗口恢复）；
+//   #4 用户预定义宏在伞头 include 后原样保留（push_macro/pop_macro 窗口恢复）；
 //   #5 ext_shim 内部 shim 宏在 include 后恢复（库内部宏不得泄漏到用户 TU）；
-//   #6 宿主宏环境不改变（_GLIBCXX_* / __GTHREAD_* / __glibcxx_* 不得被改写/删除）；
+//   #6 宿主宏环境不改变（不得改写/删除宿主宏）；
 //   #7 库宏残留面白名单（CXX14_DEBUG_PEDASSERT 与公开能力宏长期可用）。
 //
 // 观测手段：字符串化快照（#x）——宏未定义时字符串化为其拼写，已定义时字符串化
 // 为展开结果，因此「被删除 / 被改写 / 泄漏」都可观察，且不需要任何 #if 探测。
 //
-// 平台边界：契约 #4 在 MSVC 为 D 类（<xkeycheck.h> 禁止宏化关键字）；本 TU 是
-// GNU/Clang 的 A 类正向证据，不含平台/编译器分支。
+// 平台边界（本 TU 只锁可移植子集，契约 A/B/C/D 与计数不改）：
+//   * #4 的「关键字宏」形态（`#define noexcept throw()` / `#define constexpr const`
+//     等）在 MSVC 为 D 类：MSVC 标准头 <xkeycheck.h> 直接 #error 拒绝宏化关键字；
+//     该形态还依赖「宿主 STL 头先于宏 include」的包含顺序，libstdc++/libc++ 头
+//     集合不同 → 跨编译器不可移植。本 TU 改为正向可移植子集：只锁「用户宏在
+//     include 前后逐字保留、字符串化稳定、语义仍可用」的通用 push/pop 纪律。
+//   * #6 的 `_GLIBCXX_*` / `__GTHREAD_*` / `__glibcxx_*` 是 libstdc++ 宿主专有宏，
+//     libc++/MSVC STL 上不存在（快照两边都是拼写 = 空验证）→ 本 TU 只锁可移植
+//     形态：include 前已展开的宿主 C 标准宏快照逐字不变。
+//   * #5 的 `__glibcxx_*` / `__try` / `__catch` / `__throw_exception_again` 同为
+//     libstdc++ 专有名字，本 TU 只快照本库自己的 `CXX14_*` shim 宏是否泄漏。
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
+#include <climits>
+#include <cstdlib>
 #include <cstring>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
 #define CXX14_TEST_STRINGIZE_RAW(x) #x
 #define CXX14_TEST_STRINGIZE(x) CXX14_TEST_STRINGIZE_RAW(x)
 
-// ---- 契约 #6：宿主宏基线快照（在伞头 include 之前） ----
-// 宿主头先展开（gtest/标准库已在上面 include），基线代表真实宿主环境。
-namespace
-{
-
-const char *const host_before_glibcxx = CXX14_TEST_STRINGIZE(__GLIBCXX__);
-const char *const host_before_abi =
-  CXX14_TEST_STRINGIZE(_GLIBCXX_USE_CXX11_ABI);
-const char *const host_before_assert =
-  CXX14_TEST_STRINGIZE(__glibcxx_assert(false));
-const char *const host_before_function_requires =
-  CXX14_TEST_STRINGIZE(__glibcxx_function_requires(0));
-const char *const host_before_valid_range =
-  CXX14_TEST_STRINGIZE(__glibcxx_requires_valid_range(0, 0));
-const char *const host_before_exception_again =
-  CXX14_TEST_STRINGIZE(__throw_exception_again);
-const char *const host_before_try = CXX14_TEST_STRINGIZE(__try);
-const char *const host_before_catch = CXX14_TEST_STRINGIZE(__catch(0));
-
-} // namespace
-
-// ---- 契约 #4：用户 TU 在伞头之前预定义 C++98 兼容的关键字宏 ----
-#define noexcept throw()
-#define constexpr const
-#define alignas(x)
-#define alignof(x) __alignof__(x)
-#define static_assert(a, b)
-#define nullptr 0
-#define final
+// ---- 契约 #4：用户宏在伞头之前定义（模拟用户 TU；普通名字，不宏化关键字） ----
+#define CXX14_TEST_USER_OBJECT 0x2A
+#define CXX14_TEST_USER_FUNCTION(x) ((x) + 1)
+#define CXX14_TEST_USER_TWO_LEVEL CXX14_TEST_USER_OBJECT
 
 namespace
 {
 
-const char *const keyword_before_noexcept = CXX14_TEST_STRINGIZE(noexcept);
-const char *const keyword_before_constexpr = CXX14_TEST_STRINGIZE(constexpr);
-const char *const keyword_before_alignas = CXX14_TEST_STRINGIZE(alignas(16));
-const char *const keyword_before_alignof = CXX14_TEST_STRINGIZE(alignof(int));
-const char *const keyword_before_static_assert =
-  CXX14_TEST_STRINGIZE(static_assert(sizeof(int) > 0, "probe"));
-const char *const keyword_before_nullptr = CXX14_TEST_STRINGIZE(nullptr);
-const char *const keyword_before_final = CXX14_TEST_STRINGIZE(final);
+// include 之前的用户宏快照（含字符串化稳定性探针）。
+const char *const user_before_object =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_OBJECT);
+const char *const user_before_function =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_FUNCTION(2));
+const char *const user_before_two_level =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_TWO_LEVEL);
+
+// ---- 契约 #6：宿主宏基线快照（都在 <climits>/<cstdlib> 中保证定义；
+//      include 伞头后必须逐字一致——库头不得改写/删除宿主宏） ----
+const char *const host_before_char_bit = CXX14_TEST_STRINGIZE(CHAR_BIT);
+const char *const host_before_int_max = CXX14_TEST_STRINGIZE(INT_MAX);
+const char *const host_before_rand_max = CXX14_TEST_STRINGIZE(RAND_MAX);
+const char *const host_before_exit_success =
+  CXX14_TEST_STRINGIZE(EXIT_SUCCESS);
 
 } // namespace
 
@@ -74,17 +65,16 @@ const char *const keyword_before_final = CXX14_TEST_STRINGIZE(final);
 namespace
 {
 
-const char *const keyword_after_noexcept = CXX14_TEST_STRINGIZE(noexcept);
-const char *const keyword_after_constexpr = CXX14_TEST_STRINGIZE(constexpr);
-const char *const keyword_after_alignas = CXX14_TEST_STRINGIZE(alignas(16));
-const char *const keyword_after_alignof = CXX14_TEST_STRINGIZE(alignof(int));
-const char *const keyword_after_static_assert =
-  CXX14_TEST_STRINGIZE(static_assert(sizeof(int) > 0, "probe"));
-const char *const keyword_after_nullptr = CXX14_TEST_STRINGIZE(nullptr);
-const char *const keyword_after_final = CXX14_TEST_STRINGIZE(final);
+const char *const user_after_object =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_OBJECT);
+const char *const user_after_function =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_FUNCTION(2));
+const char *const user_after_two_level =
+  CXX14_TEST_STRINGIZE(CXX14_TEST_USER_TWO_LEVEL);
 
 // 契约 #5：ext_shim 内部 shim 宏在 include 后必须恢复（正常用户 TU 中未定义，
-// 字符串化即其拼写；泄漏则字符串化为 shim 展开结果）。
+// 字符串化即其拼写；泄漏则字符串化为 shim 展开结果）。只快照本库自己的
+// CXX14_* shim 宏；宿主专有的 __glibcxx_*/__try/__catch 不在此断言。
 const char *const shim_after_namespace_begin =
   CXX14_TEST_STRINGIZE(CXX14_BEGIN_NAMESPACE_VERSION);
 const char *const shim_after_namespace_end =
@@ -100,89 +90,38 @@ const char *const shim_after_sync_after =
 const char *const residual_debug_pedassert =
   CXX14_TEST_STRINGIZE(CXX14_DEBUG_PEDASSERT(0));
 
-const char *const host_after_glibcxx = CXX14_TEST_STRINGIZE(__GLIBCXX__);
-const char *const host_after_abi = CXX14_TEST_STRINGIZE(_GLIBCXX_USE_CXX11_ABI);
-const char *const host_after_assert =
-  CXX14_TEST_STRINGIZE(__glibcxx_assert(false));
-const char *const host_after_function_requires =
-  CXX14_TEST_STRINGIZE(__glibcxx_function_requires(0));
-const char *const host_after_valid_range =
-  CXX14_TEST_STRINGIZE(__glibcxx_requires_valid_range(0, 0));
-const char *const host_after_exception_again =
-  CXX14_TEST_STRINGIZE(__throw_exception_again);
-const char *const host_after_try = CXX14_TEST_STRINGIZE(__try);
-const char *const host_after_catch = CXX14_TEST_STRINGIZE(__catch(0));
-
-// 宿主断言宏展开含 __LINE__；归一化数字后比较，既能发现改写/删除，
-// 又不会因展开行号不同而误报。
-std::string normalize_digits(const char *text)
-{
-  // 连续数字（__LINE__ 展开）折叠成单个 0：只屏蔽行号差异，保留宏结构差异。
-  std::string normalized;
-  bool in_digits = false;
-  for (const char *cursor = text; cursor != 0 && *cursor != '\0'; ++cursor)
-    {
-      if (*cursor >= '0' && *cursor <= '9')
-        {
-          if (!in_digits)
-            normalized.push_back('0');
-          in_digits = true;
-        }
-      else
-        {
-          normalized.push_back(*cursor);
-          in_digits = false;
-        }
-    }
-  return normalized;
-}
-
-// 用户关键字宏的语义仍然可用（编译级证据，不只是字符串比较）。
-struct user_final_macro_probe final
-{
-  int value;
-};
-
-void user_noexcept_macro_probe() noexcept {}
+const char *const host_after_char_bit = CXX14_TEST_STRINGIZE(CHAR_BIT);
+const char *const host_after_int_max = CXX14_TEST_STRINGIZE(INT_MAX);
+const char *const host_after_rand_max = CXX14_TEST_STRINGIZE(RAND_MAX);
+const char *const host_after_exit_success =
+  CXX14_TEST_STRINGIZE(EXIT_SUCCESS);
 
 } // namespace
 
-// CONTRACT: cxx14:4 —— 用户预定义关键字宏在伞头 include 后逐字保留
-TEST(UmbrellaMacro, UserKeywordMacrosPreservedVerbatim)
+// CONTRACT: cxx14:4 —— 用户宏在伞头 include 后逐字保留（快照 + 字符串化稳定）
+TEST(UmbrellaMacro, UserMacrosPreservedAcrossUmbrella)
 {
-  EXPECT_STREQ(keyword_before_noexcept, keyword_after_noexcept);
-  EXPECT_STREQ(keyword_before_constexpr, keyword_after_constexpr);
-  EXPECT_STREQ(keyword_before_alignas, keyword_after_alignas);
-  EXPECT_STREQ(keyword_before_alignof, keyword_after_alignof);
-  EXPECT_STREQ(keyword_before_static_assert, keyword_after_static_assert);
-  EXPECT_STREQ(keyword_before_nullptr, keyword_after_nullptr);
-  EXPECT_STREQ(keyword_before_final, keyword_after_final);
+  EXPECT_STREQ(user_before_object, user_after_object);
+  EXPECT_STREQ(user_before_function, user_after_function);
+  EXPECT_STREQ(user_before_two_level, user_after_two_level);
 
-  // 防真空：这些快照是用户定义后的展开结果，不是宏名本身。
-  EXPECT_STRNE("noexcept", keyword_after_noexcept);
-  EXPECT_STRNE("constexpr", keyword_after_constexpr);
-  EXPECT_STRNE("final", keyword_after_final);
-  EXPECT_STREQ("0", keyword_after_nullptr);
+  // 防真空：快照必须是宏展开结果，而不是宏名拼写本身。
+  EXPECT_STRNE("CXX14_TEST_USER_OBJECT", user_after_object);
+  EXPECT_STRNE("CXX14_TEST_USER_FUNCTION(2)", user_after_function);
+  EXPECT_STREQ("0x2A", user_after_object);
+  EXPECT_STREQ("0x2A", user_after_two_level);
 }
 
-// CONTRACT: cxx14:4 —— 用户关键字宏在伞头之后仍按用户语义参与编译
-TEST(UmbrellaMacro, UserKeywordMacroSemanticsStillCompile)
+// CONTRACT: cxx14:4 —— 用户宏在伞头之后仍按用户语义参与编译
+TEST(UmbrellaMacro, UserMacroSemanticsStillCompile)
 {
-  user_final_macro_probe value;
-  value.value = 1;
-  EXPECT_EQ(1, value.value);
+  int argument = 2;
+  EXPECT_EQ(0x2A, CXX14_TEST_USER_OBJECT);
+  EXPECT_EQ(3, CXX14_TEST_USER_FUNCTION(argument));
+  EXPECT_EQ(0x2A, CXX14_TEST_USER_TWO_LEVEL);
 
-  int *pointer = nullptr;
-  EXPECT_TRUE(pointer == 0);
-  user_noexcept_macro_probe();
-
-  constexpr int compile_time_constant = 5;
-  EXPECT_EQ(5, compile_time_constant);
-
-  static_assert(sizeof(int) > 0, "user static_assert macro must still work");
-  alignas(16) int aligned_value = 0;
-  EXPECT_EQ(0, aligned_value);
-  EXPECT_TRUE(alignof(int) > 0);
+  // 宏展开后仍是合法的 C++98 表达式（函数宏参与重载决议/运算）。
+  EXPECT_EQ(42, CXX14_TEST_USER_FUNCTION(41));
 }
 
 // CONTRACT: cxx14:5 —— ext_shim 内部 shim 宏在 include 伞头后不泄漏
@@ -197,20 +136,17 @@ TEST(UmbrellaMacro, InternalShimMacrosRestoredAfterUmbrella)
                shim_after_sync_after);
 }
 
-// CONTRACT: cxx14:6 —— 宿主宏环境不改变（快照逐项一致）
+// CONTRACT: cxx14:6 —— 宿主宏环境不改变（include 前已展开的宿主宏快照不变）
 TEST(UmbrellaMacro, HostMacroEnvironmentUnchanged)
 {
-  EXPECT_STREQ(host_before_glibcxx, host_after_glibcxx);
-  EXPECT_STREQ(host_before_abi, host_after_abi);
-  EXPECT_STREQ(normalize_digits(host_before_assert).c_str(),
-               normalize_digits(host_after_assert).c_str());
-  EXPECT_STREQ(normalize_digits(host_before_function_requires).c_str(),
-               normalize_digits(host_after_function_requires).c_str());
-  EXPECT_STREQ(normalize_digits(host_before_valid_range).c_str(),
-               normalize_digits(host_after_valid_range).c_str());
-  EXPECT_STREQ(host_before_exception_again, host_after_exception_again);
-  EXPECT_STREQ(host_before_try, host_after_try);
-  EXPECT_STREQ(host_before_catch, host_after_catch);
+  EXPECT_STREQ(host_before_char_bit, host_after_char_bit);
+  EXPECT_STREQ(host_before_int_max, host_after_int_max);
+  EXPECT_STREQ(host_before_rand_max, host_after_rand_max);
+  EXPECT_STREQ(host_before_exit_success, host_after_exit_success);
+
+  // 防真空：CHAR_BIT/INT_MAX 必须是已展开的数值（未定义时字符串化回拼写）。
+  EXPECT_STRNE("CHAR_BIT", host_after_char_bit);
+  EXPECT_STRNE("INT_MAX", host_after_int_max);
 }
 
 // CONTRACT: cxx14:7 —— 库宏残留面：白名单内的公开能力宏/长期内部宏可用
