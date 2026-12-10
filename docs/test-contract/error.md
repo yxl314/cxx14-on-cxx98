@@ -40,7 +40,7 @@ python3 tools/test_purity.py --repo .
 | 4 | `cxx14::exception_ptr`（类整体：ABI 委托壳） | B | `[exception_ptr]` 18.8.5 | 持有/传递/重抛任意异常的不透明指针；空值语义 | **B 边界**：所有操作经 `detail/platform` 分派到宿主 ABI（Itanium：宿主 libstdc++ CXXABI_1.3.3 入口；MSVC：vcruntime `__ExceptionPtr*`）；不支持 ABI 的后端（`CXX14_ABI_ITANIUM_EH_AVAILABLE==0 && CXX14_ABI_MSVC_EH_AVAILABLE==0`）整族不提供 | 所有成员 `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)`；`integration/xintegration_error_future_test.cpp:TEST(IntegrationErrorFuture, ExceptionPtrIdentityAcrossTranslationUnits)` | `[x]` |
 | 5 | `exception_ptr::exception_ptr()` / 拷贝构造 / 拷贝赋值 / 析构 | A | 18.8.5 | 默认=空；拷贝=同一异常对象；析构释放引用 | ABI 引用计数在 detail 层 | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, CopySemantics)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, MultipleOwnersSurvive)`；`integration/xintegration_error_future_test.cpp:TEST(IntegrationErrorFuture, ExceptionPtrIdentityAcrossTranslationUnits)` | `[x]` |
 | 6 | `exception_ptr(const cxx14::tag<exception_ptr>&)` / `operator=(const tag&)` | B | —（扩展） | C++14 `exception_ptr(exception_ptr&&)` 语义的 C++98 载体：把源搬空 | **B 边界**：std API 无此重载；C++98 用 `cxx14::move(p)` 调用（`tag<T>` 载体） | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, TagMoveEmptiesSource)` | `[x]` |
-| 7 | `exception_ptr(__safe_bool)` / `operator __safe_bool` / `operator!` | B | 18.8.5（`operator bool`） | C++11 `explicit operator bool` → C++98 安全 bool；空=假 | **B 边界**：安全 bool 允许 `bool b = p;` 隐式转 bool（C++11 `explicit operator bool` 的 C++98 载体），与 C++14 explicit 语义有差异；`__safe_bool` 为公开 typedef。**空值比较契约按 std 语义**：`p == 0`（以及 C++11/14 消费方言下的 `p == nullptr`；标准由 `operator==(exception_ptr, exception_ptr)` + 空指针常量转换成立）应可编译——当前实现存在重载二义（`HUNT-R1-C7-01`，仅 `exception_ptr` 与空指针常量比较；修复由独立缺陷任务落地，修复前该写法不承诺） | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)` | `[x]` |
+| 7 | `exception_ptr(__safe_bool)` / `operator __safe_bool` / `operator!` | B | 18.8.5（`operator bool`） | C++11 `explicit operator bool` → C++98 安全 bool；空=假 | **B 边界**：安全 bool 允许 `bool b = p;` 隐式转 bool（C++11 `explicit operator bool` 的 C++98 载体），与 C++14 explicit 语义有差异；`__safe_bool` 为公开 typedef。**空值比较契约按 std 语义（`HUNT-R1-C7-01` 已修复并随基线合入）**：`p == 0` / `0 == p` / `p != 0` / `0 != p`（以及 C++11/14 消费方言下的 `p == nullptr`；标准由 `operator==(exception_ptr, exception_ptr)` + 空指针常量转换成立）均**可编译且语义为空判断**；回归用例 `tests/regression/error/hunt_r1_c7_01_test.cpp:TEST(ErrorRegression, HuntR1C701ExceptionPtrNullComparison)` 锁定四方向 + `NULL` 形态 | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, DefaultIsNullAndSafeBool)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, ConstructFromZeroIsNull)`；`unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)`；`regression/error/hunt_r1_c7_01_test.cpp:TEST(ErrorRegression, HuntR1C701ExceptionPtrNullComparison)` | `[x]` |
 | 8 | `exception_ptr::swap` / `cxx14::__exception_ptr::swap`（ADL 自由函数） | A | 18.8.5 | 交换两个指针（含非空↔非空） | 自由 swap 在 `cxx14::__exception_ptr`，经 ADL 可见 | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, SwapKeepsIdentity)` | `[x]` |
 | 9 | `operator==` / `operator!=`（exception_ptr） | A | 18.8.5 | 比较是否指向**同一异常对象** | — | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, EqualityComparesExceptionIdentity)`；`integration/xintegration_error_future_test.cpp:TEST(IntegrationErrorFuture, ExceptionPtrIdentityAcrossTranslationUnits)` | `[x]` |
 | 10 | `exception_ptr::CXX14_EXCEPTION_TYPE_CXA()` | B | —（扩展；对应 libstdc++ 私有 `__cxa_exception_type`） | 返回动态类型 `const std::type_info*`；空指针→null | **B 边界**：std C++14 无公开等价物；GNU 宿主委托 `_ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv`；MSVC 研究回退返回 null（`detail/platform/abi/msvc.hpp` 文档化） | `throw()` | O(1) | `unit/error/error_exception_ptr_test.cpp:TEST(ErrorExceptionPtr, MakeExceptionPtrAndType)` | `[x]` |
@@ -139,11 +139,19 @@ python3 tools/test_purity.py --repo .
      make_error_condition(errc::no_such_file_or_directory)` 仍为 true。
 - **历史记录**：旧版本文档中“保持红色/3 绿 + 1 红”的表述已随修复删除（见 git 历史）。
 
+### HUNT-R1-C7-01（已修复，随基线 `88741a7` 合入；2026-12-11 R2 契约同步）
+
+- **原缺陷**：`exception_ptr` 的 `__safe_bool` 同时是转换来源（`operator __safe_bool`）与转换目标（非 explicit 的 `exception_ptr(__safe_bool)` 构造），`p == 0` 在内建成员指针比较与 `operator==(exception_ptr, exception_ptr)` 之间**重载二义**（编译失败）。
+- **标准语义**：C++14 `[exception_ptr]` 18.8.5 由 `operator==(const exception_ptr&, const exception_ptr&)` + 空指针常量到 `exception_ptr` 的转换成立；契约 #7 承诺空值比较可编译且为空判断。
+- **修复状态（已合入基线）**：`exception_ptr` 与空指针常量的比较路径已消除二义（实现见 `include/cxx14/error/exception.hpp`）；实测 `g++/clang++ -std=c++98/11/14/17` 下 `p == 0`、`0 == p`、`p != 0`、`0 != p`、`p == nullptr`（C++11+）全部可编译且语义正确。
+- **回归证据**：`tests/regression/error/hunt_r1_c7_01_test.cpp`（`// REGRESSION: HUNT-R1-C7-01`）断言四种方向 + `NULL` 形态，并核对与 `!p`、`bool`、`== exception_ptr()` 的既有语义一致；CTest 目标 `cxx14_test_regression_error_hunt_r1_c7_01_test`。
+- **契约同步**：#7 的「边界 / 近似说明」与测试用例列已改回「可编译且语义为空判断」，删除旧「修复前该写法不承诺」的过时表述。
+
 ### 其它已文档化边界（非本模块缺陷）
 
 1. **私有派生自 `nested_exception` 的类型**：`throw_with_nested`/`rethrow_if_nested` 的 SFINAE 守卫需要 `is_base_of`/`is_convertible`；cxx14 的 `is_base_of` 对「私有/歧义基类」是**回退路径的已文档化硬错误边界**（实现注释见 `include/cxx14/type_traits/type_traits.hpp` 的 `is_base_of`「已知局限」；契约边界见 `type_traits.md` §7 #4）。有 `__is_base_of` 内建的现代编译器（实测 g++ 15.2 / clang 22.1 / MSVC）走精确路径、**不硬错误**，私有派生类型的 `throw_with_nested`/`rethrow_if_nested` 与 std 一致（原样 throw / 无效果；`HUNT-R1-C7-M2` 复核并更新了旧「一律硬错误」的过时陈述）。`is_convertible` 自第四轮 A-R4-TRAITS-001 起对同一形态改为**假阳性优先、绝不硬错误**（有内建精确、无内建判真；契约 `type_traits.md` §2.2 #3/#4）。本模块继承该边界，不重复登记。
 2. **`errc` 的 scoped-enum 模拟**：见 #17，负向 #12 锁定。
-3. **安全 bool**：见 #7/#22，`bool b = ec;` / `bool b = p;` 可编译属 B 类边界（C++98 无 explicit operator bool）；`exception_ptr` 与空指针常量的比较另有实现二义缺陷（#7、`HUNT-R1-C7-01`，修复由独立任务落地）。
+3. **安全 bool**：见 #7/#22，`bool b = ec;` / `bool b = p;` 可编译属 B 类边界（C++98 无 explicit operator bool）；`exception_ptr` 与空指针常量比较的旧二义缺陷（`HUNT-R1-C7-01`）**已修复并随基线合入**，回归用例 `tests/regression/error/hunt_r1_c7_01_test.cpp` 锁定（详见 §7「HUNT-R1-C7-01（已修复）」）。
 4. **`message()` 文本**：宿主 `strerror` 实现定义（Linux glibc / MSVC `strerror_s` 的文本表不同），oracle 只做非空/自洽断言。
 5. **`exception_ptr` 扩展**：`tag` 移动、`CXX14_EXCEPTION_TYPE_CXA`、`__safe_bool` 构造均为 B 类扩展（#6/#7/#10）。
 6. **`system_category().default_error_condition` 的域映射**（平台/参考实现定义）：
@@ -182,6 +190,15 @@ python3 tools/test_purity.py --repo .
     std C++14 的 `throw_with_nested(_Tp&&)` 衰变为 `int*`。因此 `catch (int*)`
     在 cxx14 捕不到、需 `catch (const int*)`。属签名替代的已知副作用，登记为
     B 类窄边界（不承诺与 std 同型）；非数组的非类类型（如 `int`）不受影响。
+13. **`system_error::what()` 对零值的拼接策略（`HUNT-R2-F-S4`，跨平台文本边界，非缺陷）**：
+    `what()` 文案标准未规定（实现定义 NTBS）。libc++（macOS）对 `value()==0` 的
+    `system_error::what()` **不拼接** `message()`（`"ctx"`），本库按 libstdc++ 结构
+    **恒拼接**（`"ctx: " + message()`；0 值的 message 文本来自宿主 `strerror(0)`，
+    macOS 上为 `"Undefined error: 0"`）；Linux/libstdc++ 两侧一致（`"ctx: Success"`）。
+    该差异只在**零值**（非 errno 域）出现，且同一程序在 macOS 上
+    `generic_category().message(0)` 文本两侧相同 —— 差异在 `what()` 的拼接结构而非
+    message 文本。契约 #26 只承诺 `what = what 参数 + ": " + message`（按本库结构），
+    不承诺跨实现逐字节等于宿主 std；平台矩阵见 §9.2/§9.3。
 
 ## 8. `-fno-exceptions` 降级证据（B 类编译开关边界）
 
@@ -227,5 +244,27 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 | Linux gcc 15 / 11 | 全部相等 | errno 域→generic 同值；越界值 std→system（实现定义） | libstdc++：多次捕获相等 |
 | Linux gcc 5.4（ubuntu16） | 全部相等 | 全部→system（旧 libstdc++ 无 POSIX 映射） | 相等 |
 | Linux gcc 4.4.7（centos6） | cxx98 模式无 std oracle（无 C++11 `<system_error>`） | cxx14 固定 generic 同值 | —（无 C++11 exception_ptr oracle） |
-| macOS AppleClang 17（libc++） | 全部相等 | errno 域→generic 同值 | libc++：多次捕获相等 |
+| macOS AppleClang 17（libc++） | errno 域消息全部相等；**零值 `system_error::what()` 拼接差异见 §9.3** | errno 域→generic 同值 | libc++：多次捕获相等 |
 | Windows MSVC 19.51 x64/Win32 | **26/34 不等**（cxx14=strerror 文本，std=Win32 FormatMessage 文本） | MSVC 重映射 errno→errc 值（12/34） | MSVC：多次捕获**不等**（平台语义，见 §7.7） |
+
+### 9.3 libc++ 零值 `system_error::what()` 文本边界（`HUNT-R2-F-S4`）
+
+- **现象**（macOS AppleClang/libc++ 实测，2026-12-11 R2 簇 F）：
+  - 宿主 std（libc++）：`std::system_error(std::error_code(0, std::generic_category()), "ctx").what()`
+    为 **`"ctx"`** —— libc++ 对 `value()==0` **不拼接** `message()`；
+  - 本库：`cxx14::system_error(cxx14::error_code(0, cxx14::generic_category()), "ctx").what()`
+    为 **`"ctx: Undefined error: 0"`** —— 按 libstdc++ 结构**恒拼接** `message()`，
+    0 值文本取自宿主 `strerror(0)`；
+  - 同一程序在 Linux（libstdc++）上两侧一致（`"ctx: Success"`）；macOS 上
+    `generic_category().message(0)` 文本两侧相同（`strerror(0)`），差异只在
+    `system_error::what()` 对零值的拼接策略。
+- **判定**：`what()` 文案标准未规定（实现定义 NTBS），不构成代码缺陷；属跨平台文本边界。
+- **契约口径**：#26 的 `what()` 承诺为「带 what 参数时 `what + ": " + message`（按本库
+  结构恒拼接）」，**不承诺**逐字节等于宿主 std；#20 的 message 文本仍是 B 类宿主
+  `strerror` 边界。即 §9.2 的「errno 域消息全部相等」只描述 `message()` 文本，
+  不得外推为 `what()` 逐字节相等（尤其 0 值/非 errno 域）。
+- **最小核对**：macOS 上分别用 `-std=c++14`（std）与 `-std=c++98 -I include`（cxx14）
+  编译同一段 `printf("%s", system_error(error_code(0, generic_category()), "ctx").what())` 对比。
+- **影响面**：仅在 macOS/libc++ 上对**零值** `system_error` 的 `what()` 文本观察；
+  错误码语义（`code()`/比较/`default_error_condition`）不受影响。测试侧不断言该文本
+  （避免把实现定义文案写死）。

@@ -39,7 +39,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 | 1 | `cxx14::allocator<T>`（`value_type/pointer/const_pointer/reference/const_reference/size_type/difference_type` + `rebind<U>::other`） | A | `[default.allocator]` 20.6.9 | 标准默认分配器类型/嵌套类型/rebind | C++98 口径按 GCC 6.4 `bits/allocator.h` C++98 分支落实体（保留 `address/construct/destroy/max_size` 成员） | — | — | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, MemberTypesAndRebind)` | `[x]` |
 | 2 | `allocator()` / `allocator(const allocator&)` / `template<class U> allocator(const allocator<U>&)` / `~allocator()` | A | 20.6.9 | 可默认/拷贝/跨 value_type 构造 | `allocator<U>`→`allocator<T>` 模板转换构造；无状态 | `throw()` | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, CrossTypeConstructionAndEquality)` | `[x]` |
 | 3 | `allocator::address(reference)` / `address(const_reference)` | A（C++14 保留成员，C++17 起废弃） | 20.6.9 | 返回对象真实地址（绕过重载 `operator&`） | 直接 `cxx14::addressof` 转发 | `throw()` | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, AddressConstructDestroy)` | `[x]` |
-| 4 | `allocator::allocate(n)` / `deallocate(p,n)` | A | 20.6.9 / `[allocator.requirements]` | 分配 n 个 T 的未构造存储；释放；`n==0` 合法 | **B 边界（P0 BUG-MEMORY-001 修复）**：over-aligned（`alignof(T) > alignof(long double)`）类型走 `__aligned_alloc` 手工对齐路径，`max_size()` 按 `(SIZE_MAX - align - sizeof(void*))/sizeof(T)` 扣减头部；`allocate(max_size())` 必抛 bad_alloc（修前回绕成小缓冲区并堆越界写） | `bad_alloc`（`n > max_size`、over-aligned 上界、malloc 失败） | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, AllocateDeallocateRoundTrip)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, BadAllocPath)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, OverAlignedAllocation)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)` | `[x]` |
+| 4 | `allocator::allocate(n)` / `deallocate(p,n)` | A | 20.6.9 / `[allocator.requirements]` | 分配 n 个 T 的未构造存储；释放；`n==0` 合法 | **B 边界（P0 BUG-MEMORY-001 修复）**：over-aligned（`alignof(T) > alignof(long double)`）类型走 `__aligned_alloc` 手工对齐路径，`max_size()` 按 `(SIZE_MAX - align - sizeof(void*))/sizeof(T)` 扣减头部；`allocate(max_size())` 必抛 bad_alloc（修前回绕成小缓冲区并堆越界写）。**诊断面 B 边界（`R2-S1`）**：`allocate(max_size())` 合法且运行期抛 `bad_alloc`，但 `-O1`/`-O2` 下常量折叠进 `::operator new(__n * sizeof(_Tp))` 会触发 `-Werror=alloc-size-larger-than=` 编译诊断（宿主 `std::allocator` 因 libstdc++ 头 `system_header` 抑制诊断而无告警）；仓库测试用 `volatile std::size_t at_max = a.max_size();` 阻断折叠，契约只承诺运行期语义 | `bad_alloc`（`n > max_size`、over-aligned 上界、malloc 失败） | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, AllocateDeallocateRoundTrip)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, BadAllocPath)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, OverAlignedAllocation)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)` | `[x]` |
 | 5 | `allocator::max_size()` | B | 20.6.9 / LWG3190 | 可传给 allocate 的最大 n | **B 边界**：非 over-aligned = `SIZE_MAX/sizeof(T)`（GCC 6.4 口径；GCC15 std 已按 LWG3190 改 `PTRDIFF_MAX/sizeof`，见 §2 已知差异 K1）；over-aligned 扣减对齐头部（cxx14 扩展，K2） | `throw()` | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)`；`unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, MaxSizeValue)` | `[x]` |
 | 6 | `allocator::construct(p, const T&)` / `destroy(p)` | A（C++14 保留成员，C++17 起废弃） | 20.6.9 / LWG402 | placement-new 拷贝构造 / 显式析构 | 单参版本；变参构造由 `allocator_traits::construct` 0~8 元承载 | 构造/析构异常透传 | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, AddressConstructDestroy)` | `[x]` |
 | 7 | `allocator` 比较：`operator==/!=`（同/跨 value_type） | A | 20.6.9 | 所有 `allocator<T>` 实例互等 | — | `throw()` | O(1) | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, CrossTypeConstructionAndEquality)` | `[x]` |
@@ -142,6 +142,25 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 ## 7. 已知差异、未解决项与备注
 
 - **已知差异 K1/K2/K3** 见 §2（双向锁定，非缺陷）。
+- **`-Werror=alloc-size-larger-than=` 诊断面（`R2-S1`，P3，仅编译期诊断、非语义缺陷）**：
+  `allocator<T>::allocate(max_size())` 的契约语义是「合法且抛 `bad_alloc`」（#4/#5，运行期实测正确）；
+  但 `-O1/-O2` 下 `max_size()` 被常量折叠，实参 `18446744073709551608 > PTRDIFF_MAX` 触发
+  GCC/Clang 的 `-Walloc-size-larger-than=`，在 `-Werror` 下变编译错误。宿主 `std::allocator`
+  同调用不告警只是因为它位于 libstdc++ 的 `system_header` 中（诊断被抑制），**不是**行为差异。
+  仓库自身测试用 `volatile std::size_t at_max = a.max_size();` 阻断常量折叠
+  （`tests/unit/memory/memory_allocator_test.cpp`）；消费者若需「零告警 + 运行抛 bad_alloc」，
+  同样应阻断折叠（volatile/运行期值）或局部关闭该诊断。契约只承诺运行期抛 `bad_alloc`，
+  不承诺「以编译期常量 `max_size()` 直接调用在严格 `-Werror` 档零告警」。证据：R2 簇 C
+  `logs/probe_alloc_max-O0/O1/O2.log`。
+- **C++98 无 `noexcept` 的跨库分叉（`R2-S2`，文档化 B 类）**：C++14 std 对大量操作标注
+  `noexcept`（如 `unique_ptr` 移动构造、`shared_ptr(raw, deleter)` 的控制块删除器构造），
+  本库在 C++98 无该语法、以**文档化异常保证**替代（见 §0 与 smart_ptr 契约 §0）。后果是同一段
+  「删除器/可调用体拷贝抛异常」的代码在 std 下 `terminate`、在本库下按契约传播异常——
+  **跨库移植时行为分叉**，测试矩阵无法两侧同构（R2 簇 C 的 `fz_except` 家族 3/4 对 std 侧做
+  `skipped(noexcept)` 门控）。memory 侧相关面：`pointer_traits::pointer_to`、`get_pointer_safety`
+  等空函数在 std 中 `noexcept`、本库只能保证「不抛」而非 noexcept 类型特征；`destroy/destroy_n`
+  的析构异常在 C++98 口径可透传、C++11 起 std 析构默认 `noexcept` → terminate（见上方 §7 第 4 条）。
+  `allocator`/`allocator_traits` 的成员中本库能以 `throw()` 表达的（#2/#3/#5/#7 等）已标注 `throw()`。
 - **[util.dynamic.safety] 的 C++98 载体差异（#45，非缺陷）**：C++14 为 scoped
   enum `enum class pointer_safety` + `noexcept`；C++98 无 scoped enum/noexcept
   → 库内 enum-class 模拟惯例（`struct` + 内层 `enum _enum` + 内层 enum 隐式

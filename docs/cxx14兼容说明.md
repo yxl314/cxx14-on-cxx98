@@ -298,3 +298,8 @@ over-aligned 1..256 支持，>256 或非法对齐在实例化期编译期拒绝�
 | 平台后端 | win11/MinGW 走 winpthreads；MSVC 局部类 `type_index` 为 B；macOS `exception_ptr` 需 `-lc++abi` | §10 |
 | 语言标准 | 库只承诺 C++98；C++11/14/17 编译器可编译本库，但不提供基于 C++11 的精确语义 | §2 |
 | 混合标准 TU | 不承诺；库头零标准分支（任何 `-std` 下执行同一份 C++98 实现） | §10 |
+| `noexcept` 跨库分叉 | C++98 无 `noexcept` 语法：std 中 `noexcept` 的操作（如 `unique_ptr` 移动构造、`shared_ptr(raw,deleter)` 控制块删除器构造）在本库以文档化异常保证替代 → 「删除器/可调用体拷贝抛异常」在 std 下 `terminate`、本库传播；不可跨库逐字节迁移 | 契约 `smart_ptr.md` §7-6、`memory.md` §7 |
+| 极值时间输入 | R2 已修复（`3bc3e80`）：`time_point::max()`/超大相对时长**饱和钳制**为「有效无限等待」（不溢出、不立即超时、不忙等；安全余量约 146 年）；32 位 `time_t` 平台钳到 `time_t` 上限（2038），语义为有效无限但不精确 | 契约 `concurrency.md` §7.2 |
+| `allocator::allocate(max_size())` | 运行期合法（抛 `bad_alloc`），但 `-O1/-O2` 常量折叠可能触发 `-Werror=alloc-size-larger-than=` 编译诊断（`std::allocator` 因宿主 `system_header` 不告警）；契约只承诺运行期语义 | 契约 `memory.md` §7 |
+| 宿主派生迭代器 tag | R2 已修复（`c05a58a`）：「派生自 `std::*_iterator_tag` 的宿主迭代器按类别归一化」，算法 tag 分派与 `distance/advance` 一致可用（反向「宿主算法吃本库迭代器」仍为 B）；修复前 12 个算法入口拒绝派生 tag | 契约 `iterator.md` §6-11、`algorithm.md` §7 |
+| tuple 构造性 trait | R2 已修复（`c05a58a`）转换构造/赋值/1~8 元转发构造的 `[tuple.cnstr]` SFINAE 参与约束（现代档与 std 对齐）；**默认构造 trait 仍 B 分档**（`is_default_constructible<tuple<NoDef>>` 本库 1 / std 0，C++98 无法约束零参 ctor 参与）；老编译器档为宽松近似、同型短路 `is_constructible<tuple<int,int>, int>` 残留 1/0 | 契约 `tuple.md` §7.2 K7 |
