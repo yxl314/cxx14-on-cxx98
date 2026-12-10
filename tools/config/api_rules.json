@@ -59,10 +59,10 @@
     {
       "id": "std_addressof_direct",
       "symbol": "std::__addressof / std::__allocate_guarded",
-      "reason": "宿主 libstdc++ 内部设施只允许 ext_shim 兼容层提供/使用；业务头应用 cxx14::addressof / __allocated_ptr",
+      "reason": "本库不依赖宿主 libstdc++ 内部设施；等价实现（__addressof/__allocated_ptr）统一由容器/内存支撑层提供，业务头不得直呼宿主内部名",
       "owner_paths": [
-        "cxx14/detail/ext_shim.hpp",
-        "cxx14/detail/container/memory.hpp"
+        "cxx14/detail/container/",
+        "cxx14/detail/memory/"
       ],
       "queries": [
         {"label": "resolved", "matcher": "callExpr(callee(functionDecl(matchesName(\"std::__addressof|std::__allocate_guarded\"))))"},
