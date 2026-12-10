@@ -1,16 +1,11 @@
-// ===========================================================================
 // tests/unit/functional/functional_mem_fn_test.cpp
 //
 // 契约簇：cxx14::mem_fn（[func.memfn] 20.9.10 / GCC 6.4 functional 662-676）
-// 标准依据：C++14 [func.memfn]：mem_fn(pm) 返回一个包装 pm 的可调用对象，
+// 标准依据：C++14 [func.memfn]：mem_fn(pm) 返回包装 pm 的可调用对象，
 //           operator() 按 INVOKE(pm, args...) 语义调用；成员数据返回引用。
-// 覆盖已知逃逸点：
-//   * BUG-FUNCTIONAL-005：临时 reference_wrapper 作对象；
-//   * BUG-FUNCTIONAL-006：const 对象/const 指针访问成员数据返回 const R&；
-//   * BUG-FUNCTIONAL-007：变参成员函数；
-//   * 复合残留 R2（task-101）：右值/临时量实参与临时对象（C++98 用 const 引用
-//     族承接；临时对象 + 非 const 成员函数仍为文档化边界）。
-// ===========================================================================
+// 已知边界：临时 reference_wrapper 作对象；const 对象 / const 指针访问成员数据
+// 返回 const R&；变参成员函数；右值 / 临时量实参与临时对象（C++98 用 const
+// 引用族承接；临时对象 + 非 const 成员函数仍为文档化边界）。
 
 #include <gtest/gtest.h>
 
@@ -25,7 +20,7 @@ namespace
 int pick_ref(int &) { return 0; }
 int pick_ref(const int &) { return 1; }
 
-// 判定期：mem_fn 结果对象是否有 result_type（弱结果类型，BUG-FUNCTIONAL-009）
+// 判定期：mem_fn 结果对象是否有 result_type（弱结果类型）
 template <typename _Tp>
 struct has_result_type
 {
@@ -49,9 +44,7 @@ int mem_fn_has_result_type(const _Tp &)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 成员函数：0~4 元 + 对象形态（左值/指针/const/refwrap/智能指针）
-// ---------------------------------------------------------------------------
 TEST(FunctionalMemFn, MemberFunctionBasic)
 {
   fntest::widget __w(10);
@@ -74,7 +67,7 @@ TEST(FunctionalMemFn, MemberFunctionBasic)
   cxx14::mem_fn(&fntest::widget::set)(__w, 99);
   EXPECT_EQ(99, __w.m);
 
-  // reference_wrapper 对象（具名 + 临时，BUG-FUNCTIONAL-005）
+  // reference_wrapper 对象（具名 + 临时）
   EXPECT_EQ(99, cxx14::mem_fn(&fntest::widget::get)(cxx14::ref(__w)));
   EXPECT_EQ(100, cxx14::mem_fn(&fntest::widget::add)(cxx14::ref(__w), 1));
 
@@ -82,7 +75,7 @@ TEST(FunctionalMemFn, MemberFunctionBasic)
   fntest::widget_derived __dw(7);
   EXPECT_EQ(7, cxx14::mem_fn(&fntest::widget::get)(__dw));
 
-  // 智能指针对象（COMPOSITE-002）
+  // 智能指针对象
   cxx14::shared_ptr<fntest::widget> __sp =
       cxx14::make_shared<fntest::widget>(3);
   EXPECT_EQ(3, cxx14::mem_fn(&fntest::widget::get)(__sp));
@@ -91,9 +84,7 @@ TEST(FunctionalMemFn, MemberFunctionBasic)
   EXPECT_EQ(4, cxx14::mem_fn(&fntest::widget::get)(__up));
 }
 
-// ---------------------------------------------------------------------------
 // 成员数据：返回引用（const 语义）
-// ---------------------------------------------------------------------------
 TEST(FunctionalMemFn, MemberData)
 {
   fntest::widget __w(10);
@@ -105,7 +96,7 @@ TEST(FunctionalMemFn, MemberData)
   EXPECT_EQ(0, pick_ref(cxx14::mem_fn(&fntest::widget::m)(__w)));
   EXPECT_EQ(0, pick_ref(cxx14::mem_fn(&fntest::widget::m)(&__w)));
 
-  // const 对象 / const 指针：返回 const int&（BUG-FUNCTIONAL-006）
+  // const 对象 / const 指针：返回 const int&
   const fntest::widget __cw(30);
   EXPECT_EQ(1, pick_ref(cxx14::mem_fn(&fntest::widget::m)(__cw)));
   EXPECT_EQ(1, pick_ref(cxx14::mem_fn(&fntest::widget::m)(&__cw)));
@@ -124,9 +115,7 @@ TEST(FunctionalMemFn, MemberData)
   EXPECT_EQ(3, cxx14::mem_fn(&fntest::widget::m)(__up));
 }
 
-// ---------------------------------------------------------------------------
-// R2：右值/临时量实参与临时对象
-// ---------------------------------------------------------------------------
+// 右值/临时量实参与临时对象
 TEST(FunctionalMemFn, RvalueArgumentsAndTemporaryObject)
 {
   // 1) 临时对象 + 右值实参（const 成员函数）
@@ -148,7 +137,7 @@ TEST(FunctionalMemFn, RvalueArgumentsAndTemporaryObject)
     EXPECT_EQ(5, __w.m);
   }
 
-  // 5) 非 const 左值实参保持引用语义（老路径，不受 R2 干扰）
+  // 5) 非 const 左值实参保持引用语义
   {
     fntest::widget __w(1);
     int __d = 5;
@@ -206,9 +195,7 @@ TEST(FunctionalMemFn, RvalueArgumentsAndTemporaryObject)
   }
 }
 
-// ---------------------------------------------------------------------------
-// cv 成员函数与变参/8 元档位（BUG-FUNCTIONAL-007）
-// ---------------------------------------------------------------------------
+// cv 成员函数与变参/8 元档位
 TEST(FunctionalMemFn, CvVarargAndArity8)
 {
   fntest::cv_holder __h(7);
@@ -234,11 +221,9 @@ TEST(FunctionalMemFn, CvVarargAndArity8)
                      __a[6]));
 }
 
-// ---------------------------------------------------------------------------
 // _Mem_fn 的弱结果类型：成员函数提供 result_type；成员数据没有（C++14
-// std::mem_fn 同样不给 result_type；BUG-FUNCTIONAL-009 的 R& 由 bind 的成员
+// std::mem_fn 同样不给；R& 由 bind 的成员
 // 指针包装路径提供）。
-// ---------------------------------------------------------------------------
 TEST(FunctionalMemFn, ResultTypeTraits)
 {
   EXPECT_EQ(1, mem_fn_has_result_type(cxx14::mem_fn(&fntest::widget::get)));
@@ -248,9 +233,7 @@ TEST(FunctionalMemFn, ResultTypeTraits)
                    cxx14::mem_fn(&fntest::vararg_holder::vsum)));
 }
 
-// ---------------------------------------------------------------------------
 // mem_fn 结果对象可拷贝/可作 function 目标
-// ---------------------------------------------------------------------------
 TEST(FunctionalMemFn, CopyAndFunctionInterop)
 {
   int (fntest::widget::*__pmf)(int) const = &fntest::widget::add;

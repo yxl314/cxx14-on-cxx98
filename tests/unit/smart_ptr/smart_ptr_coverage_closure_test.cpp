@@ -1,19 +1,8 @@
-// ===========================================================================
 // smart_ptr_coverage_closure_test.cpp
 //
-// task-72：smart_ptr 决策点/收尾行覆盖收口。
-//   1. `_Sp_counted_base<_Lp>::_M_destroy()` 默认体 `{ delete this; }`
-//      （shared_ptr_base.hpp:298-299）：所有公开路径都用覆写版本，默认体只能由
-//      「不覆写 _M_destroy 的内部子类」经虚派发到达；此处以测试子类显式验证
-//      默认体语义（删除自身），锁定基类防御性默认实现。
-//   2. `__make_shared` / `__allocate_shared` 的备选锁策略实例化
-//      （_S_single/_S_mutex）：默认策略只实例化 _S_atomic，补测备选策略的
-//      0~4 元入口（生产代码路径相同，仅控制块锁策略不同）。
-//   3. 聚合头 `<cxx14/smart_ptr/smart_ptr.hpp>` 自足性冒烟（此前无测试 TU
-//      直接包含聚合头 → 覆盖率“无数据”）。
-//
-// 不改 include/：仅测试侧覆盖内部防御性/备选策略入口。
-// ===========================================================================
+// smart_ptr 内部防御性 / 备选策略入口覆盖：_Sp_counted_base 默认 _M_destroy 体、
+// __make_shared / __allocate_shared 的 _S_single/_S_mutex 锁策略实例化、聚合头自足。
+// 仅测试侧覆盖，不改 include/。
 
 #include <gtest/gtest.h>
 
@@ -63,9 +52,8 @@ TEST(SmartPtrCoverageClosure, BaseCountedDefaultDestroyDeletesSelf)
   MinCounted<cxx14::__gnu_cxx::_S_atomic>* p
       = new MinCounted<cxx14::__gnu_cxx::_S_atomic>(new int(7));
   cxx14::_Sp_counted_base<cxx14::__gnu_cxx::_S_atomic>* base = p;
-  /* 真实 shared_ptr 路径是 _M_release → _M_dispose → _M_destroy；本用例只测
-   * 基类默认 `delete this` 臂，须先 dispose（释放 ptr），否则内部 int 泄漏
-   * （v8.3.1 修正测试资产：LSan 实测 4B leak）。 */
+/* 真实 shared_ptr 路径是 _M_release → _M_dispose → _M_destroy；本用例只测基类
+* 默认 delete this 臂，须先 dispose（释放 ptr），否则内部 int 泄漏。 */
   p->_M_dispose();
   base->_M_destroy(); // 虚派发到基类默认体：delete this
   SUCCEED();
@@ -138,10 +126,9 @@ TEST(SmartPtrCoverageClosure, AllocateSharedAlternateLockPolicies)
 
 TEST(SmartPtrCoverageClosure, MakeAllocateSharedDiscardedTemporaries)
 {
-  /* inline 返回临时量的 } 行（gcov 记为返回/清理合并块）只有在调用点
-     丢弃返回值（临时量立即析构）时才被记为执行；绑定到具名对象会走调用点
-     析构路径、callee 的 } 块保持 0。此处对 0~4 元 × 三档锁策略全部以
-     丢弃临时量形态调用，收口 shared_ptr_base.hpp 2096~2186 的 } 行。 */
+/* inline 返回临时量的 } 行（gcov 记为返回/清理合并块）只有在调用点丢弃返回值
+* （临时量立即析构）时才被记为执行；绑定到具名对象会走调用点析构路径、callee 的
+* } 块保持 0。此处对 0~4 元 × 三档锁策略全部以丢弃临时量形态调用。 */
   typedef cxx14::allocator<Wide> AllocWide;
 
   (void)cxx14::__make_shared<int, cxx14::__gnu_cxx::_S_single>();
@@ -180,10 +167,9 @@ TEST(SmartPtrCoverageClosure, MakeAllocateSharedDiscardedTemporaries)
 
 TEST(SmartPtrCoverageClosure, MakeAllocateSharedThrowUnwindsThroughFunctionBraces)
 {
-  /* __allocate_shared/__make_shared 是内部自由函数（公开 make_shared 走
-     shared_ptr 的 tag 构造，不经它们）；其 } 行（2096~2186）只在元素构造
-     抛异常、异常展开穿过该函数时作为清理 landing pad 执行。对 0~4 元各档
-     用构造必抛类型驱动一次。 */
+/* __allocate_shared/__make_shared 是内部自由函数（公开 make_shared 走 shared_ptr
+* 的 tag 构造，不经它们）；其 } 行只在元素构造抛异常、异常展开穿过该函数时作为
+* 清理 landing pad 执行。对 0~4 元各档用构造必抛类型驱动一次。 */
   typedef cxx14::allocator<Throw0> A0;
 
   try { (void)cxx14::__allocate_shared<Throw0, cxx14::__gnu_cxx::_S_single>(A0()); } catch (...) { }
@@ -210,8 +196,8 @@ TEST(SmartPtrCoverageClosure, BoolDummyBodyCallableThroughConversionPointer)
 {
   /* C++98 安全布尔惯用法：`operator _UnspecifiedBoolType_()` 返回成员指针
      `&__shared_ptr::_M_bool_dummy`（该 typedef/桩函数在 __shared_ptr 的
-     public 区）。经该成员指针调用空桩函数体，覆盖 shared_ptr_base.hpp:1407
-     实现行；同时验证成员指针非空/空两种转换语义（B 类边界）。 */
+     public 区）。经该成员指针调用空桩函数体，覆盖该实现行
+     实现行。 */
   typedef cxx14::__shared_ptr<int, cxx14::__gnu_cxx::_S_atomic> SP;
   SP sp = cxx14::__make_shared<int, cxx14::__gnu_cxx::_S_atomic>(7);
   SP::_UnspecifiedBoolType_ b = sp;

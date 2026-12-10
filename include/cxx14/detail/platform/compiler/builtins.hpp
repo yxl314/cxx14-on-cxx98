@@ -1,33 +1,20 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_BUILTINS_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/compiler/builtins.hpp —— 内建函数/分支提示适配（P4a）
+// cxx14/detail/platform/compiler/builtins.hpp —— 内建函数/分支提示适配
 //
-// 平台层差异优化方案 P4a：GNU/Clang 的 __builtin_* 与 __has_builtin 探测在
-// MSVC 上的等价物集中在本文件。宏名/展开值/退化语义与 P1 前的
-// detail/compiler/compiler.hpp **逐字一致**（所有调用点不受影响）。
-//
-//   __has_builtin(x)               GCC 10+/Clang 透传；MSVC 19.51 未定义 → 0
-//   __builtin_expect(x, c)         MSVC → (x)（无分支提示）
-//   __builtin_unreachable()        MSVC → __assume(0)
-//   __builtin_abort()              MSVC → std::abort()
-//   __builtin_memset/ceil          MSVC → std::memset/std::ceil
-//   __builtin_constant_p(x)        MSVC → 0
-//   __builtin_clz/clzl/ctzl/popcountl  MSVC → 内联循环（见文件末）
-//
-// 使用约定（沿用旧头）：
-//   1) 使用前后不要再手写 __builtin_*；改用这里的宏，这样新增编译器后端只改
-//      平台层 compiler 轴。
-//   2) 宏名统一 CXX14_ 前缀；CXX14_BUILTIN_* 一律为「函数式宏」。
-//   3) 本文件不定义 C++ 类型/函数接口（MSVC 分支的 C 库头与其辅助函数只为给
-//      宏提供等价实现），对 C++98 调用方无侵入。
-//   4) 不覆盖/不清理宿主宏；MSVC 分支需要 <cstring>/<cmath>/<cstdlib> 提供
-//      memset/ceil/abort，故在这些后端上多拉三个 C 标准头（GNU 分支零额外
-//      依赖，保持 C++98 老环境干净）。
-//   5) CXX14_HAS_BUILTIN 用 #ifndef 保护：atomic/atomic.hpp 也定义了同名宏，
-//      两者共存时以先出现者为准（token 一致时重定义也合法）。
-// ===========================================================================
+// GNU/Clang 的 __builtin_* 与 __has_builtin 探测在 MSVC 上的等价物集中在本
+// 文件；宏名/展开值/退化语义与平台层既有实现逐字一致（调用点不受影响）：
+//   __has_builtin(x)：GCC 10+/Clang 透传；MSVC 未定义 → 0
+//   __builtin_expect(x, c) → (x)；__builtin_unreachable() → __assume(0)
+//   __builtin_abort() → std::abort()；__builtin_memset/ceil → std::memset/ceil
+//   __builtin_constant_p(x) → 0；__builtin_clz/clzl/ctzl/popcountl → 内联循环
+// 使用约定：不要手写 __builtin_*，改用这里的 CXX14_ 宏（新增编译器只改平台层
+// compiler 轴）；CXX14_BUILTIN_* 一律为函数式宏；本文件不定义 C++ 类型/函数
+// 接口（MSVC 分支的 C 库头与其辅助函数只为给宏提供等价实现）。
+// 不覆盖/不清理宿主宏；MSVC 分支多拉 <cstring>/<cmath>/<cstdlib>，GNU 分支
+// 零额外依赖。CXX14_HAS_BUILTIN 用 #ifndef 保护：与 atomic/atomic.hpp 同名宏
+// 共存时以先出现者为准。
 
 #include <cxx14/detail/platform/compiler/version.hpp>
 

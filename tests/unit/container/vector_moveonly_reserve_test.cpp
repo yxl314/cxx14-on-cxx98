@@ -1,20 +1,8 @@
-// ===========================================================================
-// vector_moveonly_reserve_test.cpp —— vector reserve/shrink_to_fit 的
-// move-aware 回归（第三轮 A 类缺陷 A-CONTAINER-W2-001）
-//
-// 缺陷（基线 v6 79e493f）：reserve 扩容走 _M_allocate_and_copy ->
-// __uninitialized_copy_a（拷贝构造），对 move-only 元素（unique_ptr 等）
-// 硬编译失败；C++14 [vector.capacity]/reserve 要求元素按 MoveInsertable
-// 搬移。修复后：reserve 走 __uninitialized_move_if_noexcept_a（有 tag 移动
-// 构造则移动，否则拷贝回退），shrink_to_fit 内部 reserve 同步修复。
-//
-// 覆盖：
-//   * vector<unique_ptr<int>>：push×3 -> reserve(100) 值正确；
-//     shrink_to_fit() 后值正确且容量收敛；
-//   * 搬移计数：可 tag 移动类型 reserve/shrink 应 move（copy 计数=0）；
-//   * copy-only 类型语义不回归：reserve 仍拷贝；
-//   * reserve(n <= capacity) 不搬移。
-// ===========================================================================
+// vector reserve/shrink_to_fit 的 move-aware 回归：C++14 [vector.capacity]/
+// reserve 要求元素按 MoveInsertable 搬移；reserve 走
+// __uninitialized_move_if_noexcept_a（有 tag 移动构造则移动，否则拷贝回退），
+// shrink_to_fit 内部 reserve 同步。覆盖 vector<unique_ptr> 扩容/shrink 值正确、
+// 搬移计数、copy-only 类型仍拷贝、reserve(n <= capacity) 不搬移。
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 

@@ -1,15 +1,6 @@
-/* ===========================================================================
- * move 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/move.md §1 的 A/B 契约行变成「可编译的精确签名
- * 检查 + 真实调用」。行为正确性由 tag_test/move_entries_test/swap_test 等保证；
- * 本文件锁定接口存在性/签名/重载/模板实例化（tag<T>、rvalue<T>、move 八入口、
- * move_if_noexcept、fwd/forward、swap 类/数组、exchange 两入口、move_traits）。
- *
- * 门禁：tools/conformance_guard.py 强制每条 A/B 行有
- * `// CONFORMANCE-ROW: move:<行号>` 标记且块内至少一个 CXX14_CONFORMANCE_* 宏；
- * 探针文件禁止条件编译。宏全部 C++98 语法。
- * =========================================================================== */
+/* move 公开接口签名级一致性探针：把 docs/test-contract/move.md §1 的 A/B 契约行变成
+ * 可编译的精确签名检查 + 真实调用，锁定接口存在性/签名/重载/模板实例化（tag/rvalue/
+ * move 八入口/move_if_noexcept/fwd/swap/exchange/move_traits）。禁止条件编译。 */
 
 #include <cxx14/move/move.hpp>
 
@@ -88,7 +79,7 @@ struct ThrowingMove
   }
 };
 
-// 重载一元 operator&（BUG-MOVE-001 回归形态：tag 必须走 addressof）。
+// 重载一元 operator&（tag 必须走 addressof，不得被用户 operator& 骗）。
 struct TrickyAddr
 {
   int v;
@@ -105,7 +96,7 @@ typedef int (*fn_ptr_t)(int);
 namespace cxx14
 {
 
-// 公开定制点特化（契约 #32）：派生 move_traits_base 只覆盖 nothrow_move。
+// 公开定制点特化：派生 move_traits_base 只覆盖 nothrow_move。
 template <>
 struct move_traits< ::ThrowingMove> : move_traits_base< ::ThrowingMove>
 {
@@ -124,7 +115,6 @@ typedef cxx14::rvalue<Counted> RvCounted;
 
 } // namespace
 
-// #1 tag<T>
 TEST(ApiConformanceMove, TagClass)
 {
   // CONFORMANCE-ROW: move:1
@@ -139,7 +129,7 @@ TEST(ApiConformanceMove, TagClass)
   EXPECT_EQ(42, v);
 }
 
-// #2 tag<T> 取地址绕过用户 operator&（BUG-MOVE-001 回归）
+// tag<T> 取地址绕过用户 operator&。
 TEST(ApiConformanceMove, TagAddressOfBypass)
 {
   // CONFORMANCE-ROW: move:2
@@ -151,7 +141,7 @@ TEST(ApiConformanceMove, TagAddressOfBypass)
   EXPECT_EQ(6, obj.v);
 }
 
-// #3 tag<T&> 引用标签（BUG-MOVE-005 回归）
+// tag<T&> 引用标签（引用归一化，无「引用的引用」）。
 TEST(ApiConformanceMove, TagReferenceNormalization)
 {
   // CONFORMANCE-ROW: move:3
@@ -168,7 +158,6 @@ TEST(ApiConformanceMove, TagReferenceNormalization)
   EXPECT_EQ(9, tcr.get());
 }
 
-// #4 rvalue<T> 持有式载体
 TEST(ApiConformanceMove, RvalueCarrier)
 {
   // CONFORMANCE-ROW: move:4
@@ -193,7 +182,7 @@ TEST(ApiConformanceMove, RvalueCarrier)
   delete back;
 }
 
-// #5 rvalue<T> 窃取路径异常安全（正常路径 + 类型面锁定；异常注入见行为测试）
+// rvalue<T> 窃取路径异常安全（正常路径 + 类型面锁定；异常注入见行为测试）
 TEST(ApiConformanceMove, RvalueStealExceptionSafety)
 {
   // CONFORMANCE-ROW: move:5
@@ -205,7 +194,7 @@ TEST(ApiConformanceMove, RvalueStealExceptionSafety)
   EXPECT_FALSE(ra.empty());
 }
 
-// #6 rvalue<T> destroy 违约兜底（类型面 + 正常析构路径）
+// rvalue<T> destroy 违约兜底（类型面 + 正常析构路径）
 TEST(ApiConformanceMove, RvalueDestroyGuarantee)
 {
   // CONFORMANCE-ROW: move:6
@@ -219,7 +208,6 @@ TEST(ApiConformanceMove, RvalueDestroyGuarantee)
   EXPECT_EQ(before, Counted::live); // 未消费载体析构回收，不泄漏/不双删
 }
 
-// #7 make_rvalue / make_rvalue_copy
 TEST(ApiConformanceMove, MakeRvalueFactories)
 {
   // CONFORMANCE-ROW: move:7
@@ -235,7 +223,6 @@ TEST(ApiConformanceMove, MakeRvalueFactories)
   EXPECT_TRUE(null_carrier.empty());
 }
 
-// #8 move_traits<T> / move_traits_base<T>
 TEST(ApiConformanceMove, MoveTraitsCustomizationPoint)
 {
   // CONFORMANCE-ROW: move:8
@@ -257,7 +244,6 @@ TEST(ApiConformanceMove, MoveTraitsCustomizationPoint)
   cxx14::move_traits<Counted>::destroy(&local);
 }
 
-// #9 is_tag<T> / is_rvalue<T>
 TEST(ApiConformanceMove, IsTagIsRvalueTraits)
 {
   // CONFORMANCE-ROW: move:9
@@ -271,7 +257,6 @@ TEST(ApiConformanceMove, IsTagIsRvalueTraits)
   EXPECT_FALSE(cxx14::is_rvalue<TagInt>::value);
 }
 
-// #10 move(T&) ① 平凡类型 -> 副本
 TEST(ApiConformanceMove, MoveTrivialReturnsCopy)
 {
   // CONFORMANCE-ROW: move:10
@@ -285,7 +270,6 @@ TEST(ApiConformanceMove, MoveTrivialReturnsCopy)
   EXPECT_EQ(3, fp2(2));
 }
 
-// #11 move(T&) ② 非平凡资源左值 -> tag<T>
 TEST(ApiConformanceMove, MoveNonTrivialReturnsTag)
 {
   // CONFORMANCE-ROW: move:11
@@ -297,7 +281,6 @@ TEST(ApiConformanceMove, MoveNonTrivialReturnsTag)
   EXPECT_EQ(9, c.v); // move() 只打标记，不窃取
 }
 
-// #12 move(const tag<T>&) ③ 幂等
 TEST(ApiConformanceMove, MoveTagIdempotent)
 {
   // CONFORMANCE-ROW: move:12
@@ -308,7 +291,6 @@ TEST(ApiConformanceMove, MoveTagIdempotent)
   EXPECT_EQ(&v, &t2.get());
 }
 
-// #13 move(const rvalue<T>&) ④ 载体 -> tag
 TEST(ApiConformanceMove, MoveRvalueToTag)
 {
   // CONFORMANCE-ROW: move:13
@@ -321,7 +303,6 @@ TEST(ApiConformanceMove, MoveRvalueToTag)
   EXPECT_FALSE(r.empty()); // 转移仍发生在消费点
 }
 
-// #14 move(T(&)[N]) ⑤ 数组（四 cv 形态）
 TEST(ApiConformanceMove, MoveArraysAllCvForms)
 {
   // CONFORMANCE-ROW: move:14
@@ -340,7 +321,6 @@ TEST(ApiConformanceMove, MoveArraysAllCvForms)
   EXPECT_TRUE((const volatile void*)&cva[0] == (const volatile void*)&rcva[0]);
 }
 
-// #15 move(T&) ⑥ const 左值 -> const T&
 TEST(ApiConformanceMove, MoveConstLvalue)
 {
   // CONFORMANCE-ROW: move:15
@@ -351,7 +331,6 @@ TEST(ApiConformanceMove, MoveConstLvalue)
   EXPECT_EQ(&c, &cr);
 }
 
-// #16 move(T&) ⑦ volatile 左值 -> volatile T&
 TEST(ApiConformanceMove, MoveVolatileLvalue)
 {
   // CONFORMANCE-ROW: move:16
@@ -362,7 +341,6 @@ TEST(ApiConformanceMove, MoveVolatileLvalue)
   EXPECT_TRUE((const volatile void*)&c == (const volatile void*)&vr);
 }
 
-// #17 move(T&) ⑧ 函数左值 -> 函数引用
 TEST(ApiConformanceMove, MoveFunctionLvalue)
 {
   // CONFORMANCE-ROW: move:17
@@ -371,7 +349,6 @@ TEST(ApiConformanceMove, MoveFunctionLvalue)
   EXPECT_EQ(3, fref(2));
 }
 
-// #18 move_if_noexcept(T&)
 TEST(ApiConformanceMove, MoveIfNoexcept)
 {
   // CONFORMANCE-ROW: move:18
@@ -387,7 +364,6 @@ TEST(ApiConformanceMove, MoveIfNoexcept)
   EXPECT_EQ(2, cref.v);
 }
 
-// #19 fwd / forward
 TEST(ApiConformanceMove, FwdForwardSingleHop)
 {
   // CONFORMANCE-ROW: move:19
@@ -406,7 +382,6 @@ TEST(ApiConformanceMove, FwdForwardSingleHop)
   EXPECT_EQ(4, cf.v);
 }
 
-// #20 swap(T&,T&) 类/联合
 TEST(ApiConformanceMove, SwapClass)
 {
   // CONFORMANCE-ROW: move:20
@@ -418,7 +393,6 @@ TEST(ApiConformanceMove, SwapClass)
   EXPECT_EQ(1, b.v);
 }
 
-// #21 swap(T(&)[N], T(&)[N])
 TEST(ApiConformanceMove, SwapArray)
 {
   // CONFORMANCE-ROW: move:21
@@ -434,7 +408,6 @@ TEST(ApiConformanceMove, SwapArray)
   EXPECT_EQ(1, b[0].v);
 }
 
-// #22 exchange(T&, const T&)
 TEST(ApiConformanceMove, ExchangeCopyEntry)
 {
   // CONFORMANCE-ROW: move:22
@@ -447,7 +420,6 @@ TEST(ApiConformanceMove, ExchangeCopyEntry)
   EXPECT_EQ(2, obj.v);
 }
 
-// #23 exchange(T&, const tag<T>&)
 TEST(ApiConformanceMove, ExchangeTagEntry)
 {
   // CONFORMANCE-ROW: move:23
@@ -461,15 +433,15 @@ TEST(ApiConformanceMove, ExchangeTagEntry)
   EXPECT_EQ(-1, nv.v); // tag 赋值搬空源
 }
 
-// #24 rvalue<T&>（C 类，不提供）——无探针；本行由负向用例锁定。
+// rvalue<T&>（C 类，不提供）——无探针；本行由负向用例锁定。
 
-// #25 move(裸临时量)（C 类，不提供）——无探针。
+// move(裸临时量)（C 类，不提供）——无探针。
 
-// #26 forward<T> 任意类型（C 类，不提供）——无探针。
+// forward<T> 任意类型（C 类，不提供）——无探针。
 
-// #27 swap 标量/指针（C 类，不提供）——无探针。
+// swap 标量/指针（C 类，不提供）——无探针。
 
-// #28 tag<T> 隐式转换（普通左值 -> tag）禁止
+// tag<T> 隐式转换（普通左值 -> tag）禁止
 TEST(ApiConformanceMove, TagExplicitCtor)
 {
   // CONFORMANCE-ROW: move:28
@@ -479,9 +451,9 @@ TEST(ApiConformanceMove, TagExplicitCtor)
   EXPECT_EQ(&v, &t.get());
 }
 
-// #29 swap const/volatile（C 类，不参与重载）——无探针。
+// swap const/volatile（C 类，不参与重载）——无探针。
 
-// #30 tag 生命周期（一条完整表达式内借用凭证）
+// tag 生命周期（一条完整表达式内借用凭证）
 TEST(ApiConformanceMove, TagLifetimeSingleExpression)
 {
   // CONFORMANCE-ROW: move:30
@@ -492,7 +464,7 @@ TEST(ApiConformanceMove, TagLifetimeSingleExpression)
   EXPECT_EQ(-1, src.v);
 }
 
-// #31 移动后源对象状态（有效但未指定；本库搬空哨兵）
+// 移动后源对象状态（有效但未指定；本库搬空哨兵）
 TEST(ApiConformanceMove, MovedFromSourceState)
 {
   // CONFORMANCE-ROW: move:31
@@ -505,7 +477,7 @@ TEST(ApiConformanceMove, MovedFromSourceState)
   EXPECT_EQ(7, src.v);
 }
 
-// #32 move_traits<T> 定制点：nothrow_move=0 使 move_if_noexcept 拷贝回退
+// move_traits<T> 定制点：nothrow_move=0 使 move_if_noexcept 拷贝回退
 TEST(ApiConformanceMove, CustomNothrowMoveZero)
 {
   // CONFORMANCE-ROW: move:32
@@ -519,7 +491,7 @@ TEST(ApiConformanceMove, CustomNothrowMoveZero)
   EXPECT_EQ(3, tm.v); // 拷贝回退：源不变
 }
 
-// #33 rvalue<T> 对齐存储（载体 get() 地址满足元素对齐，不额外堆分配）
+// rvalue<T> 对齐存储（载体 get() 地址满足元素对齐，不额外堆分配）
 TEST(ApiConformanceMove, RvalueAlignedStorage)
 {
   // CONFORMANCE-ROW: move:33
@@ -531,7 +503,7 @@ TEST(ApiConformanceMove, RvalueAlignedStorage)
   EXPECT_EQ(std::size_t(0), addr % sizeof(Counted));
 }
 
-// #34 rvalue<T> 未被消费时析构回收
+// rvalue<T> 未被消费时析构回收
 TEST(ApiConformanceMove, RvalueDestructorRecycles)
 {
   // CONFORMANCE-ROW: move:34
@@ -545,7 +517,7 @@ TEST(ApiConformanceMove, RvalueDestructorRecycles)
   EXPECT_EQ(before, Counted::live);
 }
 
-// #35 move_traits_base<T> 默认协议异常路径（签名面 + 正常路径）
+// move_traits_base<T> 默认协议异常路径（签名面 + 正常路径）
 TEST(ApiConformanceMove, MoveTraitsBaseProtocol)
 {
   // CONFORMANCE-ROW: move:35
@@ -559,7 +531,7 @@ TEST(ApiConformanceMove, MoveTraitsBaseProtocol)
   Counted* heap = cxx14::move_traits_base<Counted>::move_to_heap(src);
   EXPECT_EQ(9, heap->v);
   /* 契约 row 8：destroy 只调 T 析构（不负责释放 move_to_heap 的堆内存）；
-   * 堆对象由调用方 delete 回收（v8.3.1 修正测试资产：原用例只 destroy → LSan 泄漏）。 */
+   * 堆对象由调用方 delete 回收。 */
   delete heap;
   Counted local(5);
   cxx14::move_traits_base<Counted>::destroy(&local);

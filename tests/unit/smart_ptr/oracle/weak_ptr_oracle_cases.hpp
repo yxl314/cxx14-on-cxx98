@@ -1,20 +1,13 @@
-/* ===========================================================================
- * tests/unit/smart_ptr/oracle/weak_ptr_oracle_cases.hpp
- *
- * 双标准 oracle 差分（weak_ptr / owner_less / enable_shared_from_this /
- * shared_ptr 原子自由函数组）共享用例表。
- * 两侧分别定义 `namespace ct = std;` / `namespace ct = cxx14;`，只经 `ct::`。
- * 断言对象：[util.smartptr.weak] 过期/锁定/计数、[util.smartptr.ownerless]、
- * [util.smartptr.enab]、[util.smartptr.shared.atomic]。
- * =========================================================================== */
+/* 双标准 oracle 差分（weak_ptr / owner_less / enable_shared_from_this / shared_ptr
+ * 原子自由函数组）共享用例表：两侧分别定义 `namespace ct = std/cxx14`，只经 ct::。
+ * 断言对象：[util.smartptr.weak]/[ownerless]/[enab]/[shared.atomic]。 */
 #ifndef CXX14_TESTS_SMART_PTR_WEAK_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_WEAK_PTR_ORACLE_CASES_HPP 1
 
-/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
- * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
- * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
- * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
- * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+/* ODR 卫生：用例函数改 static inline（TU 内链接）——两侧 TU 以不同侧别名实例化
+ * 同一头，用例函数同名不同体，全局 inline 违反 ODR 且判定受链接顺序/内联影响。
+ * 本文件内的共享计数/辅助设施保持 inline（同名同体、函数内 static 跨 TU 共用是
+ * 设计语义），不在此列；避免把「共用计数」误改成每 TU 一份。*/
 
 struct SP_WEAK_ORACLE_CASE
 {
@@ -35,9 +28,8 @@ struct WK_ORACLE_TRACKED
   ~WK_ORACLE_TRACKED() { ++wk_oracle_dtor(); }
 };
 
-/* task-184（ODR 卫生）：同 shared_ptr_oracle_cases.hpp —— 两侧 ct 别名不同，
- * 同名 struct 不同基类定义违反 ODR。按 WK_ORACLE_USE_STD 按侧改名隔离，
- * 两侧只用 TU 内 typedef 别名 WK_ORACLE_ESFT 引用。*/
+/* ODR 卫生：两侧 ct 别名不同，同名 struct 不同基类定义违反 ODR。按
+ * WK_ORACLE_USE_STD 按侧改名隔离，两侧只用 TU 内 typedef 别名 WK_ORACLE_ESFT 引用。*/
 #ifdef WK_ORACLE_USE_STD
 struct WK_ORACLE_ESFT_STD : ct::enable_shared_from_this<WK_ORACLE_ESFT_STD>
 {

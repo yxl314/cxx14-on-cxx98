@@ -1,11 +1,8 @@
-// ===========================================================================
-// sequence_forward_list_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
+// sequence_forward_list_test.cpp —— cxx14 序列容器契约测试（forward_list 半区）
 //
 // 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
-// 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
-// cppreference C++14 页面，不读实现细节。
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// 期望值来自 C++14 [container.requirements] / 各容器条款与 cppreference C++14
+// 页面，不读实现细节。契约文件：docs/test-contract/container-sequences.md
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -23,11 +20,7 @@
 #pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
 #endif
 
-
-
-// ---------------------------------------------------------------------------
 // 计数分配器
-// ---------------------------------------------------------------------------
 static long g_alloc_count = 0;
 static long g_dealloc_count = 0;
 
@@ -80,9 +73,7 @@ operator==(const CountingAlloc<_T> &, const CountingAlloc<_T> &)
   return true;
 }
 
-// ---------------------------------------------------------------------------
 // 测试类型
-// ---------------------------------------------------------------------------
 struct ThrowCopy
 {
   static int live;
@@ -180,9 +171,7 @@ struct MoveOnlyEven
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1. 公开接口逐项断言
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardList, basic_api)
 {
   typedef cxx14::forward_list<int> List;
@@ -368,9 +357,7 @@ TEST(SequenceForwardList, basic_api)
   EXPECT_TRUE(!c1.empty());
 }
 
-// ---------------------------------------------------------------------------
 // 2. 迭代器稳定性
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardList, iterator_stability)
 {
   typedef cxx14::forward_list<int> List;
@@ -439,9 +426,7 @@ TEST(SequenceForwardList, iterator_stability)
   EXPECT_TRUE(*third == 2);
 }
 
-// ---------------------------------------------------------------------------
 // 3. 异常安全 + 分配计数
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardList, exception_and_alloc)
 {
   g_alloc_count = 0;
@@ -536,9 +521,7 @@ TEST(SequenceForwardList, exception_and_alloc)
   EXPECT_TRUE(ThrowCopy::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 4. move-only 元素
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardList, move_only)
 {
   typedef cxx14::forward_list<MoveOnly> List;
@@ -626,9 +609,7 @@ TEST(SequenceForwardList, move_only)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 5. 与 std::list 模型的随机差分
-// ---------------------------------------------------------------------------
 template <typename _Iter>
 static _Iter
 advance_it(_Iter __it, long __n)
@@ -861,5 +842,3 @@ TEST(SequenceForwardList, random_diff)
     }
   EXPECT_TRUE(same_as_std(A, B));
 }
-
-

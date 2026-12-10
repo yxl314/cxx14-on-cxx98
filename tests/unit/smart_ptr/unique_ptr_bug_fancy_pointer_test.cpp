@@ -1,31 +1,6 @@
-// ===========================================================================
-// tests/unit/smart_ptr/unique_ptr_bug_fancy_pointer_test.cpp
-//
-// 缺陷回归：pointer 为“类类型花式指针”时 unique_ptr 无法使用。
-//
-// 缺陷（修复前）：
-//   GCC 6.4 的空值判定写作 `if (__ptr != nullptr)`。C++98 侧 nullptr 是
-//   cxx14::_Nullptr_obj 常量对象，只提供到“指针类型”的转换；当 pointer 是
-//   类类型（花式指针，GCC 6.4 支持 `D::pointer` 为满足 NullablePointer 的类）
-//   时，`__ptr != nullptr` 无可行 operator!= → 析构函数实例化即编译失败，
-//   任何 unique_ptr<..., 类花式指针删除器> 都不可用。
-//
-// 修复：析构函数 / 数组 reset 的空值判定改用 `pointer()`（与主模板 reset、
-//   安全布尔的既有写法一致）。对裸指针语义完全不变，对类类型 pointer 语义正确。
-//   注：`u < 0` / `u > 0` 这类“与 nullptr 做关系比较”对类类型 pointer 仍不
-//   支持（std::less 需要 pointer 自身与 nullptr 可比），属已知边界。
-//
-// 本 TU 覆盖：
-//   * 类类型花式指针的构造、析构、operator* / operator->、get / release；
-//   * reset(pointer) / reset() / swap / 移动构造 / 移动赋值；
-//   * 花式指针的 == / != / < 与空值比较（u == 0 / 0 == u，经安全布尔）；
-//   * element_type 非 int 的类花式指针；
-//   * D::pointer 为裸 char* 的“花式指针”类型（GCC 6.4 requirements/
-//     pointer_type[_array].cc 适配）：typedef 与默认可析构性。
-//
-// 编译（C++98，三端 0 警告）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I include <本文件>
-// ===========================================================================
+// unique_ptr 缺陷回归：pointer 为类类型“花式指针”时析构/数组 reset 的空值
+// 判定必须走 pointer()（与主模板 reset、安全布尔一致），裸指针语义不变；
+// 已知边界：`u < 0` / `u > 0` 这类与 nullptr 的关系比较对类类型 pointer 不支持。
 
 #include <gtest/gtest.h>
 #include <cstddef>

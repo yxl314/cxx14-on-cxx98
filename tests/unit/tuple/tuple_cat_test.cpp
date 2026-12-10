@@ -1,11 +1,7 @@
 // tuple_cat 组合矩阵 + 元素类型保留（C++98 黑盒；[tuple.creation] 20.4.2.4）。
-//
-// 覆盖契约：
-//   * 单源 0~8 元 + 双源 1~8 元且总和 <= 8 的 **54 种组合矩阵**（BUG-TUPLE-007：
-//     空源重载缺失；54 = 9 单源 + 45 双源）；
-//   * 结果元素类型 = 源 tuple 的 tuple_element（不 decay）：引用/顶层 const 保留，
-//     写结果即写源对象（BUG-TUPLE-001 的写穿证据）；
-//   * 值正确性、总元数、空源语义。
+// 契约：单源 0~8 元 + 双源 1~8 元且总和 <= 8 的 54 种组合矩阵（54 = 9 单源 +
+// 45 双源）；结果元素类型 = 源 tuple 的 tuple_element（不 decay），引用/顶层
+// const 保留，写结果即写源对象；空源重载与值正确性。
 #include <cxx14/tuple/tuple.hpp>
 
 #include <gtest/gtest.h>
@@ -226,14 +222,13 @@ struct AllPairs<9>
 
 TEST(TupleCat, Matrix54Combinations)
 {
-  // 54 种组合：单源 0~8（9）+ 双源 a+b<=8（45）
   Singles<0>::run();
   AllPairs<0>::run();
 }
 
 TEST(TupleCat, KeepsReferenceAndConstElementTypes)
 {
-  // BUG-TUPLE-001：单源 tuple<int&> 结果仍为 tuple<int&>，写结果即写源
+  // 单源 tuple<int&> 结果仍为 tuple<int&>，写结果即写源
   int x = 1;
   cxx14::tuple<int &> tr(x);
   cxx14::tuple<int &> r = cxx14::tuple_cat(tr);
@@ -277,7 +272,7 @@ TEST(TupleCat, KeepsReferenceAndConstElementTypes)
 
 TEST(TupleCat, EmptySources)
 {
-  // BUG-TUPLE-007：空源 10 个重载
+  // 空源 10 个重载
   cxx14::tuple<> e;
   cxx14::tuple<> r00 = cxx14::tuple_cat(e, e);
   EXPECT_TRUE((cxx14::tuple_size<cxx14::tuple<> >::value == 0));

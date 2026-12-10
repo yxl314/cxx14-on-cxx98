@@ -1,23 +1,6 @@
-// ===========================================================================
-// unordered_map_test.cpp —— cxx14::unordered_map 自测
-// （GCC 6.4 bits/unordered_map.h 的 C++98 改造版，底层 _Hashtable）
-//
-// 覆盖：
-//   1. 类型别名 / 默认构造 / empty/size/max_size
-//   2. 构造族（n/hf/eq/a、range、copy、tag 移动、allocator 形态）与赋值
-//   3. insert（value/hint/range/tag）与唯一键语义
-//   4. emplace 0~8 / emplace_hint
-//   5. at / operator[]（插入默认值、覆盖、越界抛 out_of_range、tag 键）
-//   6. 迭代器：全元素遍历、find/count/equal_range、const 形态
-//   7. bucket 接口：bucket_count/bucket/bucket_size/local begin/end 覆盖完整
-//   8. load_factor/max_load_factor/rehash/reserve 语义与不变量
-//   9. 有状态哈希器/相等谓词（hash_function/key_eq 保留状态）
-//  10. erase（pos/range/key）、clear、swap、==/!=
-//  11. 分配计数（alloc == dealloc）
-//  12. 异常安全：元素拷贝抛出时容器不变且不泄漏
-//  13. rehash 不失效引用/指针（标准保证），但迭代器失效后重新取
-//  14. 随机操作序列与 std::map 模型对照（唯一键、值、size）
-// ===========================================================================
+// cxx14::unordered_map 自测（GCC 6.4 bits/unordered_map.h 的 C++98 改造版，
+// 底层 _Hashtable）。覆盖类型别名/构造族/insert/emplace/at/operator[]/迭代器/
+// bucket 接口/负载因子/谓词/erase/异常安全/随机模型对照。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -542,7 +525,7 @@ TEST(ContainerUnorderedMap, main_cases)
     M m3(m2);
     EXPECT_TRUE(m3.hash_function().state == 123);
 
-    // 拷贝赋值：hasher/key_equal 随容器复制（task-30 新 hashtable 语义）
+    // 拷贝赋值：hasher/key_equal 随容器复制（hashtable 语义）
     M m4;
     m4 = m3;
     EXPECT_TRUE(m4.hash_function().state == 123 && m4.key_eq().mod == 9);
@@ -755,7 +738,7 @@ TEST(ContainerUnorderedMap, main_cases)
     EXPECT_TRUE(Counted::live == 0);
   }
 
-  // 16. std 类型回归（ADL：__addressof 曾被 std::__addressof 二义阻断）
+  // 16. std 类型回归（ADL：__addressof 与 std::__addressof 的二义）
   {
     cxx14::unordered_map<int, std::string> m;
     m.insert(cxx14::make_pair(1, std::string("a")));
@@ -768,4 +751,3 @@ TEST(ContainerUnorderedMap, main_cases)
 
 
 }
-

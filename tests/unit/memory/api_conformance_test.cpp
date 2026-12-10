@@ -1,14 +1,6 @@
-/* ===========================================================================
- * memory 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸 / task-67）
- *
- * 把 docs/test-contract/memory.md §1 的每条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。标记格式：
- *   // CONFORMANCE-ROW: memory:<行号>
- * 标记块内至少一个 CXX14_CONFORMANCE_* 宏（门禁硬性要求），且 TEST 真实调用。
- *
- * 说明：本模块公开头（memory.hpp/allocator.hpp）为纯 include/using 转发
- * （0 可执行行），实体在 detail/ 子目录；探针用顶层公开名锁定承诺面。
- * =========================================================================== */
+/* memory 模块 · 公开接口签名级一致性探针：把 docs/test-contract/memory.md §1 的每条
+ * A/B 契约行变成「可编译的精确签名检查 + 真实调用」。本模块公开头为纯 include/using
+ * 转发（0 可执行行），实体在 detail/，探针用顶层公开名锁定承诺面。 */
 
 #include <cxx14/memory/memory.hpp>
 
@@ -44,9 +36,6 @@ struct UsesAlloc
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. allocator<T> 嵌套类型 + rebind<U>::other
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R1_AllocatorMemberTypesAndRebind)
 {
   // CONFORMANCE-ROW: memory:1
@@ -63,9 +52,6 @@ TEST(ApiConformanceMemory, R1_AllocatorMemberTypesAndRebind)
   (void)a;
 }
 
-// ---------------------------------------------------------------------------
-// 2. allocator 构造：默认/拷贝/跨 value_type/析构
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R2_AllocatorConstructors)
 {
   // CONFORMANCE-ROW: memory:2
@@ -78,9 +64,6 @@ TEST(ApiConformanceMemory, R2_AllocatorConstructors)
   (void)c; (void)x;
 }
 
-// ---------------------------------------------------------------------------
-// 3. allocator::address(reference / const_reference)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R3_AllocatorAddressMembers)
 {
   // CONFORMANCE-ROW: memory:3
@@ -94,9 +77,6 @@ TEST(ApiConformanceMemory, R3_AllocatorAddressMembers)
   EXPECT_EQ(cp, &v);
 }
 
-// ---------------------------------------------------------------------------
-// 4. allocator::allocate(n) / deallocate(p, n)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R4_AllocateDeallocate)
 {
   // CONFORMANCE-ROW: memory:4
@@ -112,9 +92,6 @@ TEST(ApiConformanceMemory, R4_AllocateDeallocate)
   a.deallocate(p, 3);
 }
 
-// ---------------------------------------------------------------------------
-// 5. allocator::max_size()
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R5_MaxSize)
 {
   // CONFORMANCE-ROW: memory:5
@@ -124,9 +101,6 @@ TEST(ApiConformanceMemory, R5_MaxSize)
   EXPECT_GT(n, static_cast<std::size_t>(0));
 }
 
-// ---------------------------------------------------------------------------
-// 6. allocator::construct(p, const T&) / destroy(p)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R6_AllocatorConstructDestroyMembers)
 {
   // CONFORMANCE-ROW: memory:6
@@ -141,9 +115,6 @@ TEST(ApiConformanceMemory, R6_AllocatorConstructDestroyMembers)
   ::operator delete(raw);
 }
 
-// ---------------------------------------------------------------------------
-// 7. allocator 比较（同/跨 value_type）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R7_AllocatorComparison)
 {
   // CONFORMANCE-ROW: memory:7
@@ -159,9 +130,6 @@ TEST(ApiConformanceMemory, R7_AllocatorComparison)
   CXX14_CONFORMANCE_TYPE(AllocInt);
 }
 
-// ---------------------------------------------------------------------------
-// 8. propagate_on_container_move_assignment / is_always_equal 成员
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R8_PropagateAndAlwaysEqual)
 {
   // CONFORMANCE-ROW: memory:8
@@ -173,9 +141,6 @@ TEST(ApiConformanceMemory, R8_PropagateAndAlwaysEqual)
   CXX14_CONFORMANCE_TYPE(AllocInt);
 }
 
-// ---------------------------------------------------------------------------
-// 9. allocator<void> 类型（无 allocate 成员）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R9_VoidAllocatorTypes)
 {
   // CONFORMANCE-ROW: memory:9
@@ -189,9 +154,6 @@ TEST(ApiConformanceMemory, R9_VoidAllocatorTypes)
   CXX14_CONFORMANCE_TYPE(AllocVoid);
 }
 
-// ---------------------------------------------------------------------------
-// 10. new_allocator<T> 全成员
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R10_NewAllocator)
 {
   // CONFORMANCE-ROW: memory:10
@@ -216,9 +178,6 @@ TEST(ApiConformanceMemory, R10_NewAllocator)
   na.deallocate(p, 2);
 }
 
-// ---------------------------------------------------------------------------
-// 11. allocator_traits<A>::allocator_type / value_type
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R11_TraitsTypes)
 {
   // CONFORMANCE-ROW: memory:11
@@ -233,9 +192,6 @@ TEST(ApiConformanceMemory, R11_TraitsTypes)
   CXX14_CONFORMANCE_TYPE(TraitsInt);
 }
 
-// ---------------------------------------------------------------------------
-// 12. allocator_traits 传播 traits（pocca/pocma/pocs）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R12_TraitsPropagateTypes)
 {
   // CONFORMANCE-ROW: memory:12
@@ -248,9 +204,6 @@ TEST(ApiConformanceMemory, R12_TraitsPropagateTypes)
   CXX14_CONFORMANCE_TYPE(TraitsInt);
 }
 
-// ---------------------------------------------------------------------------
-// 13. allocator_traits 传播 traits 覆写（自定义成员透传）
-// ---------------------------------------------------------------------------
 namespace
 {
 struct PoccaAlloc
@@ -276,9 +229,6 @@ TEST(ApiConformanceMemory, R13_TraitsPropagateOverrides)
   CXX14_CONFORMANCE_TYPE(cxx14::allocator_traits<PoccaAlloc>);
 }
 
-// ---------------------------------------------------------------------------
-// 14. allocator_traits<A>::is_always_equal
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R14_TraitsIsAlwaysEqual)
 {
   // CONFORMANCE-ROW: memory:14
@@ -286,9 +236,6 @@ TEST(ApiConformanceMemory, R14_TraitsIsAlwaysEqual)
   CXX14_CONFORMANCE_TYPE(TraitsInt);
 }
 
-// ---------------------------------------------------------------------------
-// 15. allocator_traits<A>::rebind_traits<U>
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R15_TraitsRebindTraits)
 {
   // CONFORMANCE-ROW: memory:15
@@ -298,9 +245,6 @@ TEST(ApiConformanceMemory, R15_TraitsRebindTraits)
   CXX14_CONFORMANCE_TYPE(Rebound);
 }
 
-// ---------------------------------------------------------------------------
-// 16. allocator_traits<A>::allocate(a, n) / deallocate(a, p, n)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R16_TraitsAllocateDeallocate)
 {
   // CONFORMANCE-ROW: memory:16
@@ -315,9 +259,6 @@ TEST(ApiConformanceMemory, R16_TraitsAllocateDeallocate)
   TraitsInt::deallocate(a, p, 2);
 }
 
-// ---------------------------------------------------------------------------
-// 17. allocator_traits<A>::allocate(a, n, hint)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R17_TraitsAllocateHint)
 {
   // CONFORMANCE-ROW: memory:17
@@ -331,9 +272,6 @@ TEST(ApiConformanceMemory, R17_TraitsAllocateHint)
   TraitsInt::deallocate(a, p, 2);
 }
 
-// ---------------------------------------------------------------------------
-// 19. allocator_traits<A>::max_size(a)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R19_TraitsMaxSize)
 {
   // CONFORMANCE-ROW: memory:19
@@ -345,9 +283,6 @@ TEST(ApiConformanceMemory, R19_TraitsMaxSize)
   EXPECT_GT(TraitsInt::max_size(a), static_cast<std::size_t>(0));
 }
 
-// ---------------------------------------------------------------------------
-// 20. allocator_traits<A>::select_on_container_copy_construction(a)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R20_TraitsSelectOnCopy)
 {
   // CONFORMANCE-ROW: memory:20
@@ -360,9 +295,6 @@ TEST(ApiConformanceMemory, R20_TraitsSelectOnCopy)
   (void)b;
 }
 
-// ---------------------------------------------------------------------------
-// 21. allocator_traits<A>::construct(a, p, args.../destroy(a, p)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R21_TraitsConstructDestroyArities)
 {
   // CONFORMANCE-ROW: memory:21
@@ -386,9 +318,6 @@ TEST(ApiConformanceMemory, R21_TraitsConstructDestroyArities)
   ::operator delete(p);
 }
 
-// ---------------------------------------------------------------------------
-// 22. allocator_traits<A>::rebind_traits<U> 结果可用（rebind 语义）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R22_TraitsRebindUsable)
 {
   // CONFORMANCE-ROW: memory:22
@@ -400,9 +329,6 @@ TEST(ApiConformanceMemory, R22_TraitsRebindUsable)
   CXX14_CONFORMANCE_TYPE(Rebound);
 }
 
-// ---------------------------------------------------------------------------
-// 23. cxx14::__alloc_rebind<A,U>::type
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R23_PublicRebindAlias)
 {
   // CONFORMANCE-ROW: memory:23
@@ -411,9 +337,6 @@ TEST(ApiConformanceMemory, R23_PublicRebindAlias)
   CXX14_CONFORMANCE_TYPE(ReboundLong);
 }
 
-// ---------------------------------------------------------------------------
-// 24. cxx14::__alloc_traits<A> / __alloc_rebind_traits<A,U>
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R24_PublicTraitsAliases)
 {
   // CONFORMANCE-ROW: memory:24
@@ -423,9 +346,6 @@ TEST(ApiConformanceMemory, R24_PublicTraitsAliases)
   CXX14_CONFORMANCE_TYPE(cxx14::__alloc_traits<AllocInt>);
 }
 
-// ---------------------------------------------------------------------------
-// 25. pointer_traits<P> 全成员（花式指针 + 内建指针）
-// ---------------------------------------------------------------------------
 namespace
 {
 struct FancyPtr
@@ -452,9 +372,6 @@ TEST(ApiConformanceMemory, R25_PointerTraitsMembers)
   CXX14_CONFORMANCE_TYPE(FP);
 }
 
-// ---------------------------------------------------------------------------
-// 26. pointer_traits<T*> 偏特化
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R26_PointerTraitsBuiltin)
 {
   // CONFORMANCE-ROW: memory:26
@@ -468,9 +385,6 @@ TEST(ApiConformanceMemory, R26_PointerTraitsBuiltin)
   CXX14_CONFORMANCE_TYPE(PtrTraitsInt);
 }
 
-// ---------------------------------------------------------------------------
-// 27. pointer_traits<const T*> / cv 组合
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R27_PointerTraitsConst)
 {
   // CONFORMANCE-ROW: memory:27
@@ -482,9 +396,6 @@ TEST(ApiConformanceMemory, R27_PointerTraitsConst)
   CXX14_CONFORMANCE_TYPE(CP);
 }
 
-// ---------------------------------------------------------------------------
-// 28. pointer_traits 无 element_type 模板指针的 C++98 边界（K3）
-// ---------------------------------------------------------------------------
 namespace
 {
 template<class T, class U = int>
@@ -500,14 +411,11 @@ TEST(ApiConformanceMemory, R28_PointerTraitsTemplateBoundary)
   typedef cxx14::pointer_traits<TemplatePtr<int> > TP;
   CXX14_CONFORMANCE_TYPE(TP);
   CXX14_CONFORMANCE_SAME(TP::pointer, TemplatePtr<int>);
-  /* K3：element_type 不是首模板实参 int，仍须是可实例化类型（内部占位）。 */
+  /* element_type 不是首模板实参 int，仍须是可实例化类型（内部占位）。 */
   TP::element_type* ep = 0;
   (void)ep;
 }
 
-// ---------------------------------------------------------------------------
-// 29. cxx14::__ptr_rebind<P,T>::type
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R29_PtrRebindAlias)
 {
   // CONFORMANCE-ROW: memory:29
@@ -517,9 +425,6 @@ TEST(ApiConformanceMemory, R29_PtrRebindAlias)
   CXX14_CONFORMANCE_TYPE(FancyRebindLong);
 }
 
-// ---------------------------------------------------------------------------
-// 30. cxx14::align(alignment, size, void*&, size_t&)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R30_Align)
 {
   // CONFORMANCE-ROW: memory:30
@@ -535,9 +440,6 @@ TEST(ApiConformanceMemory, R30_Align)
   ::operator delete(buf);
 }
 
-// ---------------------------------------------------------------------------
-// 31. cxx14::addressof(T&)
-// ---------------------------------------------------------------------------
 namespace
 {
 struct EvilAddress
@@ -561,9 +463,6 @@ TEST(ApiConformanceMemory, R31_Addressof)
   EXPECT_EQ(1, p->v);
 }
 
-// ---------------------------------------------------------------------------
-// 32. uninitialized_copy
-// ---------------------------------------------------------------------------
 namespace
 {
 struct Counted
@@ -597,9 +496,6 @@ TEST(ApiConformanceMemory, R32_UninitializedCopy)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 33. uninitialized_copy_n
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R33_UninitializedCopyN)
 {
   // CONFORMANCE-ROW: memory:33
@@ -618,9 +514,6 @@ TEST(ApiConformanceMemory, R33_UninitializedCopyN)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 34. uninitialized_fill
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R34_UninitializedFill)
 {
   // CONFORMANCE-ROW: memory:34
@@ -637,9 +530,6 @@ TEST(ApiConformanceMemory, R34_UninitializedFill)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 35. uninitialized_fill_n
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R35_UninitializedFillN)
 {
   // CONFORMANCE-ROW: memory:35
@@ -656,9 +546,6 @@ TEST(ApiConformanceMemory, R35_UninitializedFillN)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 36. uninitialized_default_n
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R36_UninitializedDefaultN)
 {
   // CONFORMANCE-ROW: memory:36
@@ -673,9 +560,6 @@ TEST(ApiConformanceMemory, R36_UninitializedDefaultN)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 37. destroy / destroy_n
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R37_DestroyRangeAndN)
 {
   // CONFORMANCE-ROW: memory:37
@@ -693,9 +577,6 @@ TEST(ApiConformanceMemory, R37_DestroyRangeAndN)
   ::operator delete(dst);
 }
 
-// ---------------------------------------------------------------------------
-// 38. uses_allocator<T, Alloc>
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R38_UsesAllocator)
 {
   // CONFORMANCE-ROW: memory:38
@@ -710,9 +591,6 @@ TEST(ApiConformanceMemory, R38_UsesAllocator)
   EXPECT_FALSE((cxx14::uses_allocator<int, AllocInt>::value));
 }
 
-// ---------------------------------------------------------------------------
-// 39. allocator_arg_t / allocator_arg
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R39_AllocatorArgTag)
 {
   // CONFORMANCE-ROW: memory:39
@@ -723,9 +601,6 @@ TEST(ApiConformanceMemory, R39_AllocatorArgTag)
 
 }
 
-// ---------------------------------------------------------------------------
-// 40. cxx14::memory:: 命名空间别名
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R40_MemoryNamespaceAliases)
 {
   // CONFORMANCE-ROW: memory:40
@@ -746,9 +621,6 @@ TEST(ApiConformanceMemory, R40_MemoryNamespaceAliases)
   CXX14_CONFORMANCE_TYPE(MemRebindLong);
 }
 
-// ---------------------------------------------------------------------------
-// 41. default_delete / make_unique 经 memory.hpp 可达
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R41_DefaultDeleteAndMakeUniqueReachable)
 {
   // CONFORMANCE-ROW: memory:41
@@ -759,9 +631,6 @@ TEST(ApiConformanceMemory, R41_DefaultDeleteAndMakeUniqueReachable)
   EXPECT_EQ(12, *u);
 }
 
-// ---------------------------------------------------------------------------
-// 42. 聚合头自足性
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R42_AggregationHeaderWorks)
 {
   // CONFORMANCE-ROW: memory:42
@@ -773,9 +642,6 @@ TEST(ApiConformanceMemory, R42_AggregationHeaderWorks)
   a.deallocate(p, 1);
 }
 
-// ---------------------------------------------------------------------------
-// 44. 被禁止/无效用法（约束）：allocator<void>::allocate 不存在等
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R44_ConstraintsPositiveSide)
 {
   // CONFORMANCE-ROW: memory:44
@@ -786,9 +652,6 @@ TEST(ApiConformanceMemory, R44_ConstraintsPositiveSide)
   CXX14_CONFORMANCE_SAME(AllocVoid::rebind<int>::other, cxx14::allocator<int>);
 }
 
-// ---------------------------------------------------------------------------
-// 45. pointer_safety / get_pointer_safety / declare_* / undeclare_*
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceMemory, R45_PointerSafety)
 {
   // CONFORMANCE-ROW: memory:45

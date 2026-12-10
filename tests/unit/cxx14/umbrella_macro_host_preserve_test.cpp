@@ -1,18 +1,6 @@
-/* ===========================================================================
- * 宿主宏环境契约（cxx14 伞头模块 task-63）—— BUG-CXX14-001/002 回归面
- *
- * 契约：include 伞头**不得改变**宿主标准库/编译器的宏环境：
- *   ① 值不得被改写（如 __glibcxx_assert 被换成空实现 → 宿主断言静默失效）；
- *   ② 不得删除已有宏；
- *   ③ 不得引入 _GLIBCXX_ 前缀 / __GTHREAD_ 前缀 / __glibcxx_ 前缀的新宏；
- *   ④ 未定义的关键字兼容宏（noexcept/constexpr/alignas/alignof/nullptr/final）
- *      在 include 伞头后仍未被定义/污染。
- *
- * 做法：在 include 伞头前，把宿主宏当前展开**stringize 成常量字符串**；include
- * 伞头后再 stringize 一次；运行期逐项比较（同一 TU 内的 preprocessor 快照）。
- * _GLIBCXX_ASSERTIONS 由本 TU 自己定义（libstdc++ 专用；其它宿主无影响），
- * 以便覆盖 BUG-CXX14-001 的 __glibcxx_assert 逃逸点。
- * =========================================================================== */
+/* 宿主宏环境契约：include cxx14 伞头不得改写/删除宿主宏，也不得引入 _GLIBCXX_/
+ * __GTHREAD_/__glibcxx_ 前缀宏或污染 noexcept/constexpr/alignas/alignof/nullptr/final
+ * 关键字宏。做法：include 前后各 stringize 一次宏快照，运行期逐项比较。 */
 
 #define _GLIBCXX_ASSERTIONS 1
 
@@ -23,16 +11,14 @@
 #define CXX14_UMB_STR2(x) #x
 #define CXX14_UMB_STR(x) CXX14_UMB_STR2(x)
 
-/* ---- include 伞头之前的宿主宏快照 ---- */
 static const char *const umb_before_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_before_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_before_assert = CXX14_UMB_STR(__glibcxx_assert(false));
 #if defined(__GLIBCXX__)
 static const char *const umb_before_assert_fail = CXX14_UMB_STR(_GLIBCXX_ASSERT_FAIL(false));
 #endif
-/* BUG-CXX14-003 回归快照（task-127）：cxx98_vocab 自备的 libstdc++ 词汇宏
- * （GNU 宿主由 libstdc++ 提供；libc++/MSVC 宿主原本不存在，伞头 include 后
- * 必须恢复原状，不得泄漏本库定义）。 */
+/* libc++/MSVC 宿主原本不存在 cxx98_vocab 自备的 libstdc++ 词汇宏，伞头 include 后
+ * 必须恢复原状，不得泄漏本库定义。 */
 static const char *const umb_before_vocab_throw_again =
     CXX14_UMB_STR(__throw_exception_again);
 static const char *const umb_before_vocab_class_requires =
@@ -58,7 +44,6 @@ static const char *const umb_before_keyword_final = CXX14_UMB_STR(final);
 
 #include <cxx14/cxx14.hpp>
 
-/* ---- include 伞头之后的宿主宏快照 ---- */
 static const char *const umb_after_glibcxx = CXX14_UMB_STR(__GLIBCXX__);
 static const char *const umb_after_abi = CXX14_UMB_STR(_GLIBCXX_USE_CXX11_ABI);
 static const char *const umb_after_assert = CXX14_UMB_STR(__glibcxx_assert(false));
@@ -157,25 +142,22 @@ TEST(UmbrellaMacroHostPreserve, HostAssertMacroNotClobbered)
 	}
 # endif
 #else
-	/* B 类平台边界（task-122，libc++ 宿主实测）：宿主不是 libstdc++ 时不存在
-	 * __glibcxx_assert 宿主宏；cxx14 的 C++98 兼容层为让 GCC 源码原样保留，
-	 * 会在非 GCC 宿主提供 GCC 词汇宏（__glibcxx_assert 等），属移植层设计而非
-	 * “改写/删除宿主宏”→ 本测试的宿主宏不变式只对真正有 libstdc++ 宏的宿主
-	 * 成立。登记见 git 历史归档（test-found-bugs.md） BUG-CXX14-003。 */
+	/* B 类平台边界：宿主不是 libstdc++ 时不存在 __glibcxx_assert 宿主宏；cxx14 的
+	 * C++98 兼容层为让 GCC 源码原样保留，会在非 GCC 宿主提供 GCC 词汇宏
+	 * （__glibcxx_assert 等），属移植层设计而非「改写/删除宿主宏」→ 本测试的宿主宏
+	 * 不变式只对真正有 libstdc++ 宏的宿主成立。 */
 	EXPECT_TRUE(std::strlen(umb_before_assert) > 0);
 	EXPECT_TRUE(std::strlen(umb_after_assert) > 0);
 #endif
 }
 #endif /* !_MSC_VER：MSVC 无 libstdc++ 宿主断言宏 */
 
-/* BUG-CXX14-003 回归锁（task-127）：cxx98_vocab 自备的整套 libstdc++ 词汇宏
- * 不得在伞头 include 后泄漏 —— 非 GNU 宿主上它们原本未定义，伞头结束后必须
- * 仍是未定义 token（修复前 libc++/MSVC 上 __glibcxx_assert 等被永久定义）。
+/* cxx98_vocab 自备的整套 libstdc++ 词汇宏不得在伞头 include 后泄漏：非 GNU 宿主上
+ * 它们原本未定义，伞头结束后必须仍是未定义 token。
  *
- * 平台分档：libstdc++ 宿主（__GLIBCXX__）上这些宏本就是宿主词汇（release 构建
- * 会由 <debug/assertions.h> 等定义、且本库修复前就对缺失项永久补齐）——本任务
- * 契约明确「GNU 宿主行为不变」，故该宿主不做“必须不存在”断言（其宏形态/语义
- * 由上面的 HostAssertMacroNotClobbered 与 -D_GLIBCXX_ASSERTIONS 行为回归覆盖）。 */
+ * 平台分档：libstdc++ 宿主（__GLIBCXX__）上这些宏本就是宿主词汇，契约明确「GNU 宿主
+ * 行为不变」，故该宿主不做“必须不存在”断言（其形态/语义由 HostAssertMacroNotClobbered
+ * 与 -D_GLIBCXX_ASSERTIONS 行为回归覆盖）。 */
 #if !defined(__GLIBCXX__)
 TEST(UmbrellaMacroHostPreserve, HostVocabMacrosNotIntroduced)
 {
@@ -193,8 +175,7 @@ TEST(UmbrellaMacroHostPreserve, HostVocabMacrosNotIntroduced)
 #endif /* !__GLIBCXX__ */
 
 #if defined(__GLIBCXX__) && defined(__glibcxx_assert)
-/* BUG-CXX14-001 的**行为**回归：宿主断言在 include 伞头后仍然生效（中止进程）。
-   旧缺陷把 __glibcxx_assert 永久替换成 no-op，本用例会因「未中止」而 FAIL。
+/* 行为回归：宿主断言在 include 伞头后仍然生效（中止进程）。
    平台边界：libstdc++ < GCC 6.1 没有 _GLIBCXX_ASSERTIONS 机制，宿主宏本身即
    no-op（包含伞头前后都相同）——此时退化为「no-op 语义未被伞头改变」。 */
 TEST(UmbrellaMacroHostPreserve, HostAssertStillFiresAfterUmbrella)

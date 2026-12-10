@@ -1,21 +1,12 @@
-// ===========================================================================
-// vector_deque_tag_assign_trait_test.cpp —— tag 赋值检测 trait + 中段 insert
-// 回归（第三轮 A 类缺陷 A-CONTAINER-W2-002）
+// vector_deque_tag_assign_trait_test.cpp —— tag 赋值检测 trait + 中段 insert 回归
 //
-// 缺陷（基线 v6 79e493f）：vector.hpp:222 / deque.hpp:191 用
-//   enum { value = sizeof(test<_Tp>(0)) == sizeof(cxx14::true_type) };
-// 但 cxx14::true_type / false_type 的 sizeof 均为 1 → value 恒真，false 分支
-// 死代码。导致「explicit tag 构造 + 无 tag 赋值」的类型中段 insert 走
-// `__dst = tag<T>` → 硬编译失败（std C++14 等价程序合法）。
+// 背景：tag 赋值检测 trait 若用 sizeof 比较 true_type/false_type 会恒真（两者
+// sizeof 均为 1），false 分支成死代码；于是「explicit tag 构造 + 无 tag 赋值」
+// 的类型中段 insert 走 `__dst = tag<T>` → 硬编译失败（std C++14 等价程序合法）。
 //
-// 修复后覆盖：
-//   * trait 矩阵：Plain=false / NoTagCtor=false / WithTagAssign=true /
-//     unique_ptr=true（vector 与 deque 两处）；
-//   * explicit tag ctor + copy assign（W）的 vector/deque 中段 insert 编译+运行；
-//   * unique_ptr 中段 insert 仍 move-aware（不回归）；
-//   * 有 tag 赋值的类型走 true 分支（值正确）；
-//   * copy-only Plain 中段 insert 走拷贝路径。
-// ===========================================================================
+// 覆盖：trait 矩阵 Plain/NoTagCtor/WithTagAssign/unique_ptr（vector 与 deque）；
+// explicit tag ctor + copy assign 的中段 insert；unique_ptr 中段 insert 仍
+// move-aware；有 tag 赋值走 true 分支；copy-only Plain 走拷贝路径。
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 
@@ -56,7 +47,7 @@ struct WithTagAssign
   { v = o.get().v; o.get().v = -1; return *this; }
 };
 
-// A-002 主场景：explicit tag 构造 + 普通拷贝赋值、无 tag 赋值（false 分支）。
+// 主场景：explicit tag 构造 + 普通拷贝赋值、无 tag 赋值（false 分支）。
 struct W
 {
   int v;
@@ -169,12 +160,8 @@ TEST(VectorDequeTagAssignTrait, CopyOnlyMiddleInsertStillCopies)
   EXPECT_EQ(2, v[2].v);
 }
 
-// ---------------------------------------------------------------------------
-// A-CONTAINER-W2-002 覆盖补强：容量已预留时的**就地** insert（不触发扩容），
-// 走 __vector_assign_arg 赋值分派（trait 三分支的真实执行入口）。此前用例
-// 都触发扩容路径 _M_realloc_insert（uninitialized 构造），trait 赋值分支未被
-// 覆盖（D10 门禁可见）。
-// ---------------------------------------------------------------------------
+// 覆盖补强：容量已预留时的**就地** insert（不触发扩容），
+// 走 __vector_assign_arg 赋值分派（trait 三分支的真实执行入口）。
 TEST(VectorDequeTagAssignTrait, VectorInPlaceInsertAssignPath)
 {
   // W：trait=false + has_tag_ctor=true -> __vector_assign_tag_impl2(true_type)

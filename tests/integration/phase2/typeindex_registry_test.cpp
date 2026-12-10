@@ -1,13 +1,6 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 9：typeindex + unordered 容器
- *
- * 真实场景：插件注册表/工厂——以 type_index 为键登记工厂对象，按类型创建
- * 实例、按类型名查找、动态转换校验。调用链跨 5 个模块：
- *   typeindex（type_index/hash_code/before/type_info） + container（map/
- *   unordered_map） + functional（function 存工厂） + smart_ptr（shared_ptr
- *   实例生命周期） + type_traits（is_base_of/is_same 插件约束）
- * 黑盒：只 include 伞头（含宿主 <typeinfo> 用于 typeid）。
- * =========================================================================== */
+/* Phase 2 集成测试 · 日常调用线 9：typeindex + unordered 容器——插件注册表/工厂
+ *（以 type_index 为键登记工厂对象，按类型创建实例、按类型名查找、动态转换校验），跨
+ * typeindex/container/functional/smart_ptr/type_traits 五模块；黑盒只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

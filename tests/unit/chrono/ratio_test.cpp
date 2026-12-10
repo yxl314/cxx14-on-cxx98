@@ -1,12 +1,7 @@
 /* ===========================================================================
  * chrono 契约测试：<ratio>（[time.ratio] 20.11.4 / [ratio] 20.4）。
- *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>（ratio.hpp 经它导出）。
- * 覆盖契约（docs/test-contract/chrono.md §1.1 #1~#9）：
- *   归一化/符号/type、SI 前缀、6 个比较、四则精确值与约分、::type 身份、
- *   大整数接受集合（中间量超宽、最终可表示）、intmax 定宽类型、static 成员 ODR。
- * 历史逃逸回归：BUG-CHRONO-001（窄 rep 公共类型）、BUG-CHRONO-002（类外定义）、
- *               BUG-CHRONO-004（3+ 元 common_type 截断）。
+ * 契约：docs/test-contract/chrono.md §1.1 #1~#9。
  * =========================================================================== */
 
 #include <cxx14/chrono/chrono.hpp>
@@ -35,22 +30,17 @@ static const cxx14::intmax_t k_near_max = k_intmax - 1;
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. ratio 归一化、符号与 type（[ratio] 20.4/1；GCC <ratio> 文档示例）      */
-/* ------------------------------------------------------------------------- */
+/* [ratio] 20.4/1：归一化、符号与 type（GCC <ratio> 文档示例） */
 TEST(ChronoRatio, NormalizationSymbolAndType)
 {
-	/* 符号归一：分母的负号移到分子 */
 	EXPECT_TRUE((cxx14::ratio<7, -21>::num == -1));
 	EXPECT_TRUE((cxx14::ratio<7, -21>::den == 3));
 	EXPECT_TRUE((cxx14::ratio<-4, -8>::num == 1));
 	EXPECT_TRUE((cxx14::ratio<-4, -8>::den == 2));
-	/* 约分 */
 	EXPECT_TRUE((cxx14::ratio<4, 8>::num == 1));
 	EXPECT_TRUE((cxx14::ratio<4, 8>::den == 2));
 	EXPECT_TRUE((cxx14::ratio<100, 250>::num == 2));
 	EXPECT_TRUE((cxx14::ratio<100, 250>::den == 5));
-	/* 零与默认分母 */
 	EXPECT_TRUE((cxx14::ratio<0, 5>::num == 0));
 	EXPECT_TRUE((cxx14::ratio<0, 5>::den == 1));
 	EXPECT_TRUE((cxx14::ratio<5>::den == 1));
@@ -65,9 +55,7 @@ TEST(ChronoRatio, NormalizationSymbolAndType)
 	EXPECT_TRUE((cxx14::ratio<k_near_max, k_near_max>::den == 1));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 定宽类型面：intmax_t/uintmax_t/int64_t/uint64_t（契约 #9，B 类）       */
-/* ------------------------------------------------------------------------- */
+/* 定宽类型面：intmax_t/uintmax_t/int64_t/uint64_t（契约 #9，B 类） */
 TEST(ChronoRatio, IntmaxWidths)
 {
 	EXPECT_TRUE((sizeof(cxx14::intmax_t) == 8));
@@ -80,9 +68,7 @@ TEST(ChronoRatio, IntmaxWidths)
 	EXPECT_TRUE((cxx14::uintmax_t(k_intmax) == (cxx14::uintmax_t(-1) >> 1)));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. SI 前缀 16 个（[ratio.si] 20.4/2）：num/den 与标准表一致               */
-/* ------------------------------------------------------------------------- */
+/* SI 前缀 16 个（[ratio.si] 20.4/2）：num/den 与标准表一致 */
 TEST(ChronoRatio, SiPrefixes)
 {
 	/* 小于 1 的前缀：den 精确，用比值形式避免 1e18 超 int 可表示范围 */
@@ -107,7 +93,6 @@ TEST(ChronoRatio, SiPrefixes)
 	EXPECT_TRUE((cxx14::milli::den == 1000));
 	EXPECT_TRUE((cxx14::centi::den == 100));
 	EXPECT_TRUE((cxx14::deci::den == 10));
-	/* 大于 1 的前缀 */
 	EXPECT_TRUE((cxx14::deca::num == 10));
 	EXPECT_TRUE((cxx14::deca::den == 1));
 	EXPECT_TRUE((cxx14::hecto::num == 100));
@@ -120,14 +105,11 @@ TEST(ChronoRatio, SiPrefixes)
 			   * cxx14::intmax_t(1000000000)));
 	EXPECT_TRUE((cxx14::exa::num == big_1e18()));
 	EXPECT_TRUE((cxx14::exa::den == 1));
-	/* 前缀间关系：exa/giga = 1e9 */
 	EXPECT_TRUE((cxx14::ratio_divide<cxx14::exa, cxx14::giga>::num == 1000000000));
 	EXPECT_TRUE((cxx14::ratio_divide<cxx14::exa, cxx14::giga>::den == 1));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. 比较 6 个（[ratio.comparison] 20.4/4）：正/负/零/边界                   */
-/* ------------------------------------------------------------------------- */
+/* 比较 6 个（[ratio.comparison] 20.4/4）：正/负/零/边界 */
 TEST(ChronoRatio, Comparisons)
 {
 	EXPECT_TRUE(!!(cxx14::ratio_equal<cxx14::ratio<1, 2>,
@@ -154,7 +136,6 @@ TEST(ChronoRatio, Comparisons)
 			   cxx14::ratio<k_intmax, 5> >::value));
 	EXPECT_TRUE(!!(cxx14::ratio_less<cxx14::ratio<k_intmax, k_near_max>,
 			   cxx14::ratio<k_intmax, k_intmax - 2> >::value));
-	/* less_equal/greater/greater_equal 语义 */
 	EXPECT_TRUE(!!(cxx14::ratio_less_equal<cxx14::ratio<1, 2>,
 				 cxx14::ratio<2, 4> >::value));
 	EXPECT_TRUE(!!(cxx14::ratio_less_equal<cxx14::ratio<1, 3>,
@@ -167,12 +148,9 @@ TEST(ChronoRatio, Comparisons)
 			     cxx14::ratio<3, 4> >::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 四则：精确值、约分、::type 身份（[ratio.arithmetic] 20.4/3）           */
-/* ------------------------------------------------------------------------- */
+/* 四则：精确值、约分、::type 身份（[ratio.arithmetic] 20.4/3） */
 TEST(ChronoRatio, Arithmetic)
 {
-	/* ratio_add */
 	EXPECT_TRUE((cxx14::ratio_add<cxx14::ratio<1, 3>,
 				cxx14::ratio<1, 6> >::num == 1));
 	EXPECT_TRUE((cxx14::ratio_add<cxx14::ratio<1, 3>,
@@ -190,7 +168,6 @@ TEST(ChronoRatio, Arithmetic)
 	EXPECT_TRUE((cxx14::ratio_add<cxx14::ratio<1, 2>,
 				cxx14::ratio<-1, 3> >::den == 6));
 	EXPECT_TRUE((cxx14::ratio_add<cxx14::ratio<0>, cxx14::ratio<0> >::num == 0));
-	/* ratio_subtract */
 	EXPECT_TRUE((cxx14::ratio_subtract<cxx14::ratio<1, 2>,
 				cxx14::ratio<1, 3> >::num == 1));
 	EXPECT_TRUE((cxx14::ratio_subtract<cxx14::ratio<1, 2>,
@@ -205,7 +182,6 @@ TEST(ChronoRatio, Arithmetic)
 				cxx14::ratio<1, 2> >::den == 1));
 	EXPECT_TRUE((cxx14::ratio_subtract<cxx14::ratio<-1, 3>,
 				cxx14::ratio<-1, 6> >::num == -1));
-	/* ratio_multiply */
 	EXPECT_TRUE((cxx14::ratio_multiply<cxx14::ratio<2, 3>,
 				cxx14::ratio<3, 4> >::num == 1));
 	EXPECT_TRUE((cxx14::ratio_multiply<cxx14::ratio<2, 3>,
@@ -219,7 +195,6 @@ TEST(ChronoRatio, Arithmetic)
 	EXPECT_TRUE((cxx14::ratio_multiply<cxx14::ratio<1000000000, 1>,
 				cxx14::ratio<1000000, 1> >::num
 		     == cxx14::intmax_t(1000000000) * cxx14::intmax_t(1000000)));
-	/* ratio_divide */
 	EXPECT_TRUE((cxx14::ratio_divide<cxx14::ratio<1, 2>,
 				cxx14::ratio<1, 4> >::num == 2));
 	EXPECT_TRUE((cxx14::ratio_divide<cxx14::ratio<1, 2>,
@@ -246,12 +221,8 @@ TEST(ChronoRatio, Arithmetic)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. ratio_add/subtract 大整数路径（任意精度中间量）                        */
-/*                                                                           */
-/* 契约（§1.1 #4/#5）：只在最终结果不可表示时拒绝；中间量超 intmax_t 但最终   */
-/* 可表示的实例必须接受（与 GCC 6.4 <ratio> 原文及 std::ratio 一致）。        */
-/* ------------------------------------------------------------------------- */
+/* ratio_add/subtract 大整数路径：契约（§1.1 #4/#5）只在最终结果不可表示时拒绝，
+   中间量超 intmax_t 但最终可表示的实例必须接受（与 GCC <ratio> / std::ratio 一致）。 */
 TEST(ChronoRatio, AddSubtractBigIntegerBoundary)
 {
 	/* max/1 + (-max/2) = max/2：中间量 2*max 超宽 */
@@ -306,9 +277,7 @@ TEST(ChronoRatio, AddSubtractBigIntegerBoundary)
 	EXPECT_TRUE((__j::den == 2));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 7. static 数据成员 ODR（BUG-CHRONO-002 回归面；-O0 取址链接）             */
-/* ------------------------------------------------------------------------- */
+/* static 数据成员 ODR：取址/绑定引用是 ODR-use，无类外定义时 -O0 链接失败。 */
 TEST(ChronoRatio, StaticMembersHaveOutOfClassDefinitions)
 {
 	/* 取地址是 ODR-use：没有类外定义时 -O0 链接失败 */
@@ -332,9 +301,6 @@ TEST(ChronoRatio, StaticMembersHaveOutOfClassDefinitions)
 	EXPECT_TRUE((sizeof(*pnum) == sizeof(cxx14::intmax_t)));
 }
 
-// ---------------------------------------------------------------------------
-// 补强 hunt2 变异真空洞：ratio/duration 编译期判据边界（chrono.hpp:169/173/209/420）
-// ---------------------------------------------------------------------------
 namespace
 {
 

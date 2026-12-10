@@ -1,6 +1,3 @@
-// ===========================================================================
-// tests/unit/variadic/variadic_construct_test.cpp
-//
 // 契约簇：variadic::construct<T, TL>（[temp.variadic] 14.5.3 的 C++98 编码 +
 // 本库 scoped 承诺，见 variadic.hpp §4）：
 //   * 0~8 元固定分派：apply 返回 new T(args...) 的结果，逐档值正确；
@@ -9,7 +6,6 @@
 //     不额外分配；0~8 元逐档；
 //   * 0 元 = new T()（值初始化/默认构造），N 元最多 8；
 //   * 类型表元数与实参数必须一致（不一致由重载决议/无匹配特化拒绝，负向固化）。
-// ===========================================================================
 
 #include <cxx14/variadic/variadic.hpp>
 
@@ -31,10 +27,9 @@ typedef ::cxx14::null_type null_type;
 
 // 逐档 apply：一条宏 = 一个元数，调用点只写本档实参（避免模板 switch 把
 // 所有档位都实例化到每个元数上）。
-/* 固定元数宏族（V-01 修复）：不再定义任何匿名变参宏，也不使用空 __VA_ARGS__。
-   宏的公共体通过 CALL 参数接收“已展开的调用表达式”，因此宏本身全部是固定元数
-   定义；-std=c++98 -Wall -Wextra -pedantic 下 GCC 4.4~15 / clang 全档 0 告警，
-   不再需要任何 -Wvariadic-macros/-Wpedantic pragma 豁免。 */
+/* 固定元数宏族：不定义任何匿名变参宏，也不使用空 __VA_ARGS__；宏的公共体通过
+   CALL 参数接收“已展开的调用表达式”，因此宏本身全部是固定元数定义（C++98 各档
+   无需 -Wvariadic-macros/-Wpedantic 豁免）。 */
 #define CHECK_APPLY_IMPL(N, EXPECTED, CALL)                                    \
   do                                                                           \
     {                                                                          \
@@ -87,9 +82,7 @@ typedef ::cxx14::null_type null_type;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 0~8 元 apply / in_place 矩阵
-// ---------------------------------------------------------------------------
 TEST(VariadicConstruct, ArityMatrixApply)
 {
   CHECK_APPLY_0();
@@ -116,9 +109,7 @@ TEST(VariadicConstruct, ArityMatrixInPlace)
   CHECK_IN_PLACE_8(1, 2, 3, 4, 5, 6, 7, 8);
 }
 
-// ---------------------------------------------------------------------------
 // 元数据类型（value_type / typelist_type / arity / paramN）
-// ---------------------------------------------------------------------------
 TEST(VariadicConstruct, MetaTypes)
 {
   typedef vtest::all_ints<3>::type tl3;
@@ -145,9 +136,7 @@ TEST(VariadicConstruct, MetaTypes)
   EXPECT_TRUE((vtest::same<p3, const int &>::value));
 }
 
-// ---------------------------------------------------------------------------
 // 混合类型与 0 元默认构造
-// ---------------------------------------------------------------------------
 TEST(VariadicConstruct, MixedAndZero)
 {
   typedef CXX14_TYPELIST(int, char, const char *, bool) tl4;
@@ -171,10 +160,8 @@ TEST(VariadicConstruct, MixedAndZero)
   delete __z;
 }
 
-// ---------------------------------------------------------------------------
 // 堆分配失败/异常：operator new 抛异常时 construct::apply 透传
-// ---------------------------------------------------------------------------
-/* 固定元数异常透传宏（V-01）：arity 1..8 每档一条，无变参宏/空实参。 */
+/* 固定元数异常透传宏：arity 1..8 每档一条，无变参宏/空实参。 */
 #define CHECK_THROW_IMPL(N, CALL)                                              \
   do                                                                           \
     {                                                                          \
@@ -254,10 +241,8 @@ TEST(VariadicConstruct, CtorExceptionPropagates)
   EXPECT_TRUE(__caught);
 }
 
-// ---------------------------------------------------------------------------
-// V-02 回归：in_place 存储的超对齐（long double，x86-64 alignof=16；
-// 修复前 vtest::storage<T> union 最大对齐 8 → placement new 未对齐 UB）。
-// ---------------------------------------------------------------------------
+// 超对齐回归：in_place 存储 long double（x86-64 alignof=16）；vtest::storage<T>
+// 的 union 最大对齐必须足够，否则 placement new 未对齐 UB。
 #if defined(_MSC_VER)
 # define VTEST_ALIGNOF(T) __alignof(T)
 #else

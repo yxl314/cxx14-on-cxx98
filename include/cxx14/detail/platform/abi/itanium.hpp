@@ -1,35 +1,16 @@
 // -*- C++ -*-
-// ===========================================================================
 // cxx14/detail/platform/abi/itanium.hpp —— Itanium C++ ABI（异常）后端
 //
-// 平台层差异优化方案 P4b：本文件是 Itanium EH 的 ABI 收拢点，内容自
-// <cxx14/detail/exception/abi.hpp> **逐段迁移**（P4b 前该头是 detail 层的
-// 自包含 ABI 声明；迁移只换位置/选择边界，布局/原型/符号声明逐字保留）：
-//
-//   * _Unwind_* 最小布局（libgcc unwinder 头 / Itanium C++ ABI §2.2.1）；
-//   * __cxa_exception / __cxa_refcounted_exception / __cxa_eh_globals 布局
-//     （libsupc++/unwind-cxx.h，GCC 6.4 C++14 分支；含 libc++abi 变体）；
-//   * __cxa_allocate_exception/__cxa_free_exception/__cxa_throw/
-//     __cxa_get_globals 等 C linkage 运行库原型（自声明，不 include ABI 头）；
-//   * primary exception class（"GNUCC++\0"/"CLNGC++\0"）与引用计数/类型查询
-//     辅助；
-//   * 宿主 libstdc++ 的 C++11 exception_ptr ABI 入口声明（CXXABI_1.3.3 起；
-//     符号前缀/调用约定差异见 abi/symbols.hpp）；
-//   * exception_ptr ABI 操作原语（select/exception_ops.hpp 的接口实现）。
-//
-// 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
-// CXX14_HAS_ITANIUM_EH==1 时 include（旧 detail/exception/abi.hpp 兼容转发
-// 已在 P6b 删除）。兼容宏 CXX14_HAS_ITANIUM_EH 的探测在 abi/select.hpp
-// （语义不变，仍支持 -D 覆盖）。
-//
-// P17 起本后端**只提供 ABI 事实与原语**（布局/符号/引用计数辅助 /
-// exception_ptr_abi_* 原语 / exception_ptr_abi_storage 存储适配类型），
-// 不再有公开 exception_ptr/nested_exception 类：唯一公开壳在
-// <cxx14/error/exception.hpp>，经 exception_ptr_ops 调用本后端原语。
+// 本文件是 Itanium EH 的 ABI 收拢点：_Unwind_* 最小布局、__cxa_exception /
+// __cxa_refcounted_exception / __cxa_eh_globals 布局（含 libc++abi 变体）、
+// __cxa_* C linkage 运行库原型（自声明，不 include 编译器私有 ABI 头）、
+// primary exception class 与引用计数/类型查询辅助、宿主 libstdc++ 的
+// exception_ptr ABI 入口、exception_ptr ABI 操作原语。
+// 选择边界：CXX14_HAS_ITANIUM_EH==1 时由 abi/eh.hpp include；本后端只提供
+// ABI 事实与原语，公开 exception_ptr/nested_exception 壳在 error/exception.hpp。
 //
 // 版权与许可 —— 本文件内容改造自 GCC 6.4 libstdc++ 的 ABI 相关声明（third_party
 // 只读参考），属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-//
 // // Copyright (C) 2008-2016 Free Software Foundation, Inc.
 // This file is part of the GNU ISO C++ Library.  This library is free
 // software; you can redistribute it and/or modify it under the
@@ -52,7 +33,6 @@
 // <http://www.gnu.org/licenses/>.
 //
 // 该头是 detail 内部实现，不承诺兼容；只允许库头包含（check_layout L5）。
-// ===========================================================================
 
 #ifndef CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP
 #define CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP 1
@@ -87,20 +67,12 @@
 
 #include <cxx14/detail/platform/compiler/atomicity.hpp>
 
-// ---------------------------------------------------------------------------
-// 异常运行库 ABI 变体（深度扫描：支持 libc++/libc++abi）
-//
-// Itanium C++ ABI 只规定了异常**语义**，运行库可以有两种实现布局：
-//   * GNU C++ 运行库（libsupc++/libstdc++）：__cxa_exception 无前置字段，
-//     exception_ptr 的引用计数放在单独的 __cxa_refcounted_exception 头里；
-//   * LLVM C++ 运行库（libc++abi，libc++ 使用）：__cxa_exception **前面**多了
-//     reserve + referenceCount 两个字段（LP64），引用计数内嵌，并通过
-//     __cxa_increment/decrement_exception_refcount / __cxa_rethrow_primary_exception
-//     提供异常对象引用计数原语。
-// 两者对象-头部指针运算都要求本头的 __cxa_exception **尺寸/布局与对应运行库
-// 完全一致**，否则 exception_ptr 会读写错位（libc++ 实测段错误）。故按
-// _LIBCPP_VERSION（libc++ 的 <__config> 定义）分支。
-// ---------------------------------------------------------------------------
+// 异常运行库 ABI 变体：Itanium ABI 只规定异常语义，运行库有两种布局 ——
+// GNU（libsupc++）__cxa_exception 无前置字段、引用计数在单独的
+// __cxa_refcounted_exception 头里；libc++abi 的 __cxa_exception 前面多
+// reserve + referenceCount 两字段（LP64）、引用计数内嵌。本头 __cxa_exception
+// 的尺寸/布局必须与对应运行库完全一致，否则 exception_ptr 读写错位，故按
+// _LIBCPP_VERSION 分支。
 #ifndef CXX14_ABI_LIBCXXABI
 # if defined(_LIBCPP_VERSION) || defined(__LLVM_LIBCPP_VERSION__)
 #  define CXX14_ABI_LIBCXXABI 1
@@ -109,37 +81,19 @@
 # endif
 #endif
 
-// ---------------------------------------------------------------------------
 // GNU 运行库：exception_ptr 委托宿主运行库（CXX14_ABI_GNU_HOST_EP，默认 1）
 //
-// C++98 没有 exception_ptr API，若自行复刻 libsupc++ 内部布局
-// （__cxa_exception / __cxa_refcounted_exception），就把「宿主运行库内部异常
-// 布局 = 目标版本 GCC 6.4」写死成隐式契约：GCC 4.x 老运行库（如 el6 的
-// libstdc++.so.6.0.13）布局不同，引用计数会落错位置 → 跨线程重抛 UAF。
-//
-// 托管模式改为绑定宿主 libstdc++ **导出的 C++11 稳定 ABI 入口**
-// （CXXABI_1.3.3 起）：
-//   _ZSt17current_exceptionv                                      std::current_exception
-//   _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE   std::rethrow_exception
-//   _ZNSt15__exception_ptr13exception_ptrC1ERKS0_                 exception_ptr 拷贝构造
-//   _ZNSt15__exception_ptr13exception_ptrD1Ev                     exception_ptr 析构
-//   _ZNKSt15__exception_ptr13exception_ptr20__cxa_exception_typeEv
-// 这些是运行库为**用户代码**链接而导出、带 CXXABI 版本节点的入口（不是内部
-// 实现细节），GCC 4.6+ / 现代 libstdc++ / MinGW libstdc++ 均提供；由运行库
-// 自己按它的内部布局完成引用计数与 dependent exception 处理，本库不再碰布局。
-//
+// 自行复刻 libsupc++ 内部布局会把「宿主运行库布局 = GCC 6.4」写死成隐式契约：
+// GCC 4.x 老运行库布局不同，引用计数落错位置 → 跨线程重抛 UAF。故托管模式
+// 绑定宿主 libstdc++ 导出的 C++11 稳定 ABI 入口（CXXABI_1.3.3 起：
+// std::current_exception / std::rethrow_exception 与 exception_ptr 的拷贝/
+// 析构/__cxa_exception_type），由运行库自己按内部布局处理引用计数与
+// dependent exception。
 // 布局前提：libstdc++ 的 exception_ptr 自 4.4.7 到 15 都是“单个 void* 成员、
 // 无虚函数”，本库 exception_ptr 同样单指针，故按 void* 传址调用等价。
-//
-// 设 CXX14_ABI_GNU_HOST_EP=0 可回退旧的“按 GCC 6.4 布局自管引用计数”实现
-// （仅研究/对照用；旧运行库上不安全）。libc++abi 分支不受影响。
-//
-// BUG-ERROR-006：回退模式此前的 current_exception/rethrow_exception 自管实现
-// 在「重抛后 catch 外 current_exception」会读到运行库残留的 caughtExceptions
-// 记账（悬挂非空指针 → 析构 UAF，valgrind Invalid read）。现 current/rethrow
-// **两种 GNU 模式都委托宿主 ABI 入口**（宿主自行处理 dependent exception 与
-// 引用计数）；回退模式只保留 copy/destroy/type 的自管布局镜像作研究对照。
-// ---------------------------------------------------------------------------
+// 设 CXX14_ABI_GNU_HOST_EP=0 可回退按 GCC 6.4 布局自管引用计数的实现（仅研究/
+// 对照用，旧运行库上不安全）；回退模式的 current/rethrow 也委托宿主 ABI 入口
+// （自管实现会在重抛后 catch 外读到运行库残留记账 → 析构 UAF）。
 #ifndef CXX14_ABI_GNU_HOST_EP
 # if CXX14_ABI_LIBCXXABI
 #  define CXX14_ABI_GNU_HOST_EP 0
@@ -148,26 +102,15 @@
 # endif
 #endif
 
-// ---------------------------------------------------------------------------
-// libc++/libc++abi：std::rethrow_exception 的 ABI 代次选择（P1 macOS 修复）
+// libc++/libc++abi：std::rethrow_exception 的 ABI 代次选择
 //
-// libc++ 有两代 exception_ptr mangling：
-//   * 旧 ABI（< LLVM 19）：std::__exception_ptr::exception_ptr，
-//       std::rethrow_exception(std::__exception_ptr::exception_ptr) →
-//       _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE
-//   * 新 ABI（LLVM 19+，如 AppleClang 17 / libc++ 19）：class 直接在 std，
-//       std::rethrow_exception(std::exception_ptr) →
-//       _ZSt17rethrow_exceptionSt13exception_ptr
-//
-// 检测方式（按优先级）：
-//   1) 用户显式覆盖：-DCXX14_ABI_LIBCXX_EP_ABI=0（旧）/1（新）；
-//   2) libc++ 19 起头文件布局为 <__exception/exception_ptr.h>（旧版为
-//      <__exception_ptr/exception_ptr.h>）——与该 ABI 断代一致，用
-//      __has_include 精确探测；
-//   3) 回退：_LIBCPP_VERSION >= 190000 判新 ABI，否则旧 ABI。
-// 注意：两代 mangled 名不同、彼此不兼容，必须编译期二选一（不能用弱导入：
-// Mach-O 的 weak_import 对“没有 dylib 提供”的符号仍会链接报错）。
-// ---------------------------------------------------------------------------
+// libc++ 有两代 exception_ptr mangling：旧 ABI（< LLVM 19）为
+// std::__exception_ptr::exception_ptr（_ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE）；
+// 新 ABI（LLVM 19+）class 直接在 std（_ZSt17rethrow_exceptionSt13exception_ptr）。
+// 检测：-DCXX14_ABI_LIBCXX_EP_ABI 显式覆盖 > __has_include 头文件布局
+// （<__exception/exception_ptr.h> 为新）> _LIBCPP_VERSION >= 190000 回退。
+// 两代 mangled 名不同、彼此不兼容，必须编译期二选一（不能用弱导入：Mach-O 的
+// weak_import 对“没有 dylib 提供”的符号仍会链接报错）。
 #ifndef CXX14_ABI_LIBCXX_EP_ABI
 # if defined(__has_include)
 #  if __has_include(<__exception/exception_ptr.h>)
@@ -185,7 +128,6 @@
 # endif
 #endif
 
-// ===========================================================================
 // 一、运行库原型（Itanium C++ ABI，C linkage 全局符号）
 //
 // 与 libstdc++ 的 C++ ABI 头/cxxabi 初始化头声明**同名同型**：
@@ -193,7 +135,6 @@
 //   * 若本 TU 之后包含该 ABI 头，其声明与本节的类型一致（合法共存）；
 //   * __cxa_eh_globals 只做前置声明：真正的布局见本头的 cxx14 内部同名
 //     struct（该 ABI 头亦只前置声明该类型，二者不冲突）。
-// ===========================================================================
 namespace __cxxabiv1
 {
 
@@ -243,7 +184,6 @@ namespace detail
 namespace exception
 {
 
-// ===========================================================================
 // 二、_Unwind_* 最小布局（libgcc unwinder 头，Itanium C++ ABI §2.2.1）
 //
 // 位宽与 libgcc 的 mode 属性等价：
@@ -251,7 +191,6 @@ namespace exception
 //   _Unwind_Exception_Class  = 固定 8 字节（__mode__(__DI__)）
 // 用 __SIZEOF_POINTER__ 选择与 __mode__(__unwind_word__/__pointer__) 等价的
 // 整型；long long 用 __extension__ 抑制 C++98 -pedantic 告警。
-// ===========================================================================
 #if defined(__SIZEOF_POINTER__) && (__SIZEOF_POINTER__ == 8)
 __extension__ typedef unsigned long long _Unwind_Word;
 __extension__ typedef unsigned long long _Unwind_Ptr;
@@ -306,10 +245,8 @@ struct _Unwind_Exception
      provide the maximum alignment required by any type for the machine.  */
 } __attribute__ ((__aligned__));
 
-// ===========================================================================
 // 三、__cxa_* 布局（libsupc++/unwind-cxx.h，GCC 6.4 C++14 分支；仅取
 // exception_ptr 需要的字段）。布局必须与运行库一致，故整体拷贝并标注来源。
-// ===========================================================================
 struct __cxa_exception
 {
 #if CXX14_ABI_LIBCXXABI
@@ -462,7 +399,6 @@ __exception_type_of(void *__obj) throw()
   return __get_exception_header_from_obj (__obj)->exceptionType;
 }
 
-
 // Clang + libc++abi 用 "CLNGC++\0" 作为 primary exception class（GCC 用
 // "GNUCC++\0"）。两者的字节序构造方式相同（高字节起存字符串，内存中为逆序），
 // 以便 exception_ptr 的 current_exception 同时接受两种运行库抛出的异常。
@@ -497,7 +433,6 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 }
 
 #if CXX14_ABI_LIBCXXABI
-// ---------------------------------------------------------------------------
 // libc++/libc++abi：宿主 std::rethrow_exception 的稳定 ABI 入口
 //
 // P1（macOS 链接缺陷修复）：libc++abi 的 `__cxa_rethrow_primary_exception`
@@ -509,7 +444,6 @@ __is_gxx_exception_class(_Unwind_Exception_Class c)
 // 形参的调用约定为“实参按地址传”（与本库 GNU_HOST_EP 托管方式相同），
 // storage 内单指针即 libc++ exception_ptr 的 `__ptr_`（native exception
 // pointer），语义完全兼容。ABI 代次选择见上文 CXX14_ABI_LIBCXX_EP_ABI。
-// ---------------------------------------------------------------------------
 extern "C" {
 # if CXX14_ABI_LIBCXX_EP_ABI
 // 新 libc++ ABI（LLVM 19+）：std::rethrow_exception(std::exception_ptr)
@@ -523,7 +457,6 @@ void _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE(void *);
 #endif
 
 #if !CXX14_ABI_LIBCXXABI
-// ---------------------------------------------------------------------------
 // 宿主 libstdc++ 的 exception_ptr 标准 ABI 入口（GNU 运行库；托管模式使用，
 // BUG-ERROR-006 后 current/rethrow 在研究回退模式也使用）
 //
@@ -536,7 +469,6 @@ void _ZSt17rethrow_exceptionNSt15__exception_ptr13exception_ptrE(void *);
 // 隐藏返回指针 callee-pops）统一由 <cxx14/detail/platform/abi/symbols.hpp>
 // 归一化为 CXX14_ABI_ASM_SYMBOL / CXX14_ABI_THIS_CALL / CXX14_ABI_SRET_CALLEE_POPS。
 // 因此无需知道宿主内部类型名/布局，只依赖其导出的带版本 ABI 符号。
-// ---------------------------------------------------------------------------
 #if defined(__aarch64__)
 /* AAPCS64 的间接返回地址在 x8，而不是第一个整型参数。声明一个带非平凡
    析构的 8 字节返回类型，强制编译器按 sret 调用宿主 current_exception；
@@ -588,7 +520,6 @@ __host_exception_ptr_type(const void *__this)
 } // namespace exception
 } // namespace detail
 
-// ===========================================================================
 // 四、exception_ptr ABI 原语（Itanium EH 实现）
 //
 // select/exception_ops.hpp 声明接口、exception_ptr_ops<platform_id> 按
@@ -599,7 +530,6 @@ __host_exception_ptr_type(const void *__this)
 // P17：唯一的公开 exception_ptr/nested_exception 壳在
 // <cxx14/error/exception.hpp>，壳内全部操作经 exception_ptr_ops 分发到本节
 // 原语；本后端只认「存储适配类型 + 原语」，不含任何公共类定义。
-// ===========================================================================
 namespace detail
 {
 namespace platform

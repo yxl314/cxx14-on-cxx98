@@ -27,18 +27,14 @@
  *  Do not attempt to use it directly. @headername{unordered_multimap}
  */
 
-// ===========================================================================
 // cxx14/container/unordered_multimap.hpp —— std::unordered_multimap 的 C++98 改造版
 //
-// 来源：GCC 6.4 libstdc++ `bits/unordered_map.h`（1793 行；该头在 1087 行起定义
-// unordered_multimap，本文件只实现其中的 multimap 部分）。底层复用 task-23 的
-// `_Hashtable`（只读使用），支撑层复用 task-22 的 detail/container/*。保留 GCC
-// 的类名、成员 `_M_h`、公开接口顺序与文档注释结构。
-//
-// GCC 6.4 的 unordered_multimap 以 `_Hashtable` 为基类并通过 `_Map_base` 等 mixin
-// 提供接口；本移植的 C++98 `_Hashtable` 不含 mixin，因此本类改为「持有
-// `_Hashtable _M_h` 成员 + 直接包一层」的等价结构（成员名、算法与公开语义保持
-// GCC 一致）。
+// 来源：GCC 6.4 libstdc++ `bits/unordered_map.h`（1087 行起定义 unordered_multimap，
+// 本文件只实现其中的 multimap 部分）。底层只读复用 `_Hashtable`，支撑层复用
+// detail/container/*；保留 GCC 的类名、成员 `_M_h`、公开接口顺序与文档注释结构。
+// GCC 用基类 + `_Map_base` 等 mixin 提供接口；本移植的 C++98 `_Hashtable` 不含
+// mixin，故改为「持有 `_Hashtable _M_h` 成员 + 直接包一层」的等价结构（成员名、
+// 算法与公开语义保持 GCC 一致）。
 //
 // 与 unordered_map 的唯一区别（标准规定）：
 //   - 哈希表 traits 的 unique_keys 置 false（`_Hashtable_traits<true,false,false>`），
@@ -46,32 +42,25 @@
 //   - insert/emplace/emplace_hint 返回 iterator（没有 pair<iterator,bool>）；
 //   - 没有 operator[] / at（multimap 允许等价键，无法定义唯一取值语义）。
 //
-// C++11/14/17 设施处理（与全库容器任务一致）：
-//   - 右值引用/完美转发 → cxx14::tag<T> + cxx14::move；
-//     哈希器/相等谓词/分配器状态随 `_M_h.swap` 一起转移；
-//   - 变参 emplace → 0~8 元定长重载（B 类边界，超出 8 元必须显式构造 value_type）；
-//   - constexpr/noexcept/=delete/using 别名/auto/decltype → C++98 改写；
-//   - initializer_list 构造/插入不实现（C 类，C++98 无语法）；
-//   - C++17 try_emplace/insert_or_assign/merge/extract/node handle、C++20
-//     contains/erase_if 不实现；C++14 透明查找（is_transparent）不实现
-//     （unordered 容器在 C++14 标准中也没有透明查找重载，此项仅有序关联容器有）。
-//   - GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取
-//     “缓存 hash code”（_Hashtable_traits<true,false,false>）——语义不变，只是
-//     节点多存一份 hash code，文档化差异；与 unordered_set/multiset 及 GCC 6.4
-//     基线（非 fast hash 时 __cache_default 为 true）一致。建表时每元素只算
-//     一次用户 hash，rehash 只搬运节点、不重算 hash（D-001）。
+// C++11/14/17 设施处理（与全库容器任务一致）：右值引用/完美转发 → cxx14::tag<T> +
+// cxx14::move（哈希器/相等谓词/分配器状态随 `_M_h.swap` 一起转移）；变参 emplace
+// → 0~8 元定长重载；constexpr/noexcept/=delete/using 别名/auto/decltype → C++98
+// 改写；initializer_list 构造/插入、C++17 try_emplace/insert_or_assign/merge/
+// extract/node handle、C++20 contains/erase_if 均不实现；C++14 透明查找
+// （is_transparent）不实现（unordered 容器在 C++14 标准中也没有该重载）。
+// GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取“缓存 hash
+// code”——语义不变，只是节点多存一份 hash code（建表时每元素只算一次用户 hash，
+// rehash 只搬运节点、不重算 hash），文档化差异。
 //
-// B 类边界（必须按此使用，否则不可移植）：
-//   1) emplace 族最多 8 个实参（0~8），第 9 个实参必须编译失败（负向用例固化）；
-//   2) 右值重载必须经 cxx14::tag 载体：调用点写 cxx14::move(x)，否则按拷贝处理；
-//   3) 哈希器/相等谓词状态在 swap/移动后随容器转移；本包装层不做额外约束。
+// B 类边界（必须按此使用，否则不可移植）：emplace 族最多 8 个实参（0~8），第 9 个
+// 实参必须编译失败（负向用例固化）；右值重载必须经 cxx14::tag 载体：调用点写
+// cxx14::move(x)，否则按拷贝处理；哈希器/相等谓词状态在 swap/移动后随容器转移，
+// 本包装层不做额外约束。
 //
-// 默认哈希/相等：cxx14::hash<_Key> / cxx14::equal_to<_Key>（支撑层提供）；
-// 默认分配器：detail::container::allocator<pair<const _Key, _Tp> >。
-//
+// 默认哈希/相等：cxx14::hash<_Key> / cxx14::equal_to<_Key>（支撑层提供）；默认
+// 分配器：detail::container::allocator<pair<const _Key, _Tp> >。
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
 // 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
-// ===========================================================================
 #ifndef CXX14_CONTAINER_UNORDERED_MULTIMAP_HPP
 #define CXX14_CONTAINER_UNORDERED_MULTIMAP_HPP 1
 
@@ -197,9 +186,9 @@ template<typename _Key, typename _Tp,
     : _M_h(__x._M_h) { }
 
     /// C++14 unordered_multimap(unordered_multimap&&) 的 C++98 载体形态（O(1) 接管）。
-    /// task-30 重做后的 _Hashtable::swap 已按 GCC C++14 语义同时交换
-    /// 桶/节点/哈希器/相等谓词/分配器；这里按源容器的哈希器/谓词/分配器
-    /// 初始化以支持哈希器不可默认构造的类型（swap 后两边状态一致）。
+    /// _Hashtable::swap 按 GCC C++14 语义同时交换桶/节点/哈希器/相等谓词/分配器；
+    /// 这里按源容器的哈希器/谓词/分配器初始化以支持哈希器不可默认构造的类型
+    /// （swap 后两边状态一致）。
     unordered_multimap(const cxx14::tag<unordered_multimap>& __x)
     : _M_h(0, __x.get()._M_h.hash_function(), __x.get()._M_h.key_eq(),
 	   __x.get()._M_h.get_allocator())
@@ -216,7 +205,6 @@ template<typename _Key, typename _Tp,
 
     /// Copy constructor with allocator argument.
     /// C++14 [unord.multimap.cons]：用传入的 `__a` 分配桶/节点并逐元素复制。
-    /// A-R4-CONTAINER-003 修复。
     unordered_multimap(const unordered_multimap& __x, const allocator_type& __a)
     : _M_h(0, __x._M_h.hash_function(), __x._M_h.key_eq(), __a)
     { _M_h.insert(__x.begin(), __x.end()); }
@@ -226,7 +214,7 @@ template<typename _Key, typename _Tp,
     /// allocator 相等 → O(1) 接管源桶/节点（源变空）；不等 → 用传入的
     /// `__a` 分配新桶/节点、逐元素移动后清空源（源节点由源 allocator
     /// 释放，禁止跨 allocator deallocate 的 UB）。判据=运行期 allocator
-    /// 相等性。A-R4-CONTAINER-002 修复。
+    /// 相等性。
     unordered_multimap(const cxx14::tag<unordered_multimap>& __x,
 		  const allocator_type& __a)
     : _M_h(0, __x.get()._M_h.hash_function(), __x.get()._M_h.key_eq(), __a)
@@ -286,7 +274,7 @@ template<typename _Key, typename _Tp,
 	  else
 	    {
 	      // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的
-	      // 节点后清空源（A-011 同族修复：避免跨 allocator 释放）。
+	      // 节点后清空源（避免跨 allocator 释放）。
 	      clear();
 	      for (iterator __i = __x.get().begin();
 	           __i != __x.get().end(); ++__i)

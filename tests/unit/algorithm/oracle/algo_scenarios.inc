@@ -260,7 +260,7 @@ static int scen_includes()
 	int b[3] = {2, 2, 5};
 	int out[4];
 	out[0] = (int)ALG::includes(a, a + 5, b, b + 3);
-	// SD-04b（同类）：includes(comp) 的 [first,last) 必须按 comp 有序；TTDescCmp
+	// includes(comp) 的 [first,last) 必须按 comp 有序；TTDescCmp
 	// 是降序比较器，用升序数组会违反前置条件（_GLIBCXX_DEBUG 直接中止）。
 	// 换一组降序有序数组，覆盖“带比较器重载”的意图不变。
 	int da[5] = {5, 3, 2, 2, 1};

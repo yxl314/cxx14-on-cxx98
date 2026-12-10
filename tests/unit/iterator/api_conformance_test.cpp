@@ -1,7 +1,6 @@
 /* ===========================================================================
- * iterator 模块 · 公开接口签名级一致性探针（v8.3 / task-67）
- * 契约：docs/test-contract/iterator.md §1 的 35 条 A/B 行。
- * 标记：// CONFORMANCE-ROW: iterator:<行号>；每块至少一个 CXX14_CONFORMANCE_*。
+ * iterator 模块 · 公开接口签名级一致性探针。
+ * 契约：docs/test-contract/iterator.md §1 的 A/B 契约行。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>
@@ -49,9 +48,6 @@ typedef std::list<int> IntList;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. input_iterator_tag / output_iterator_tag
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R1_Tags)
 {
   // CONFORMANCE-ROW: iterator:1
@@ -64,9 +60,6 @@ TEST(ApiConformanceIterator, R1_Tags)
   (void)in; (void)out;
 }
 
-// ---------------------------------------------------------------------------
-// 2/3/4. 标签派生层次
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R2_ForwardTagDerivation)
 {
   // CONFORMANCE-ROW: iterator:2
@@ -100,9 +93,6 @@ TEST(ApiConformanceIterator, R4_RandomAccessTagDerivation)
   CXX14_CONFORMANCE_TYPE(cxx14::random_access_iterator_tag);
 }
 
-// ---------------------------------------------------------------------------
-// 6. iterator_traits 通用转发
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R6_TraitsForwarding)
 {
   // CONFORMANCE-ROW: iterator:6
@@ -116,9 +106,6 @@ TEST(ApiConformanceIterator, R6_TraitsForwarding)
   CXX14_CONFORMANCE_TYPE(T);
 }
 
-// ---------------------------------------------------------------------------
-// 7. iterator_traits<T*>
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R7_PointerTraits)
 {
   // CONFORMANCE-ROW: iterator:7
@@ -132,9 +119,6 @@ TEST(ApiConformanceIterator, R7_PointerTraits)
   CXX14_CONFORMANCE_TYPE(T);
 }
 
-// ---------------------------------------------------------------------------
-// 8. iterator_traits<const T*>
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R8_ConstPointerTraits)
 {
   // CONFORMANCE-ROW: iterator:8
@@ -148,9 +132,6 @@ TEST(ApiConformanceIterator, R8_ConstPointerTraits)
   CXX14_CONFORMANCE_TYPE(T);
 }
 
-// ---------------------------------------------------------------------------
-// 9. distance(first, last)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R9_Distance)
 {
   // CONFORMANCE-ROW: iterator:9
@@ -162,9 +143,6 @@ TEST(ApiConformanceIterator, R9_Distance)
   EXPECT_EQ(3, cxx14::distance(arr, arr + 3));
 }
 
-// ---------------------------------------------------------------------------
-// 10. advance(i, n)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R10_Advance)
 {
   // CONFORMANCE-ROW: iterator:10
@@ -180,9 +158,6 @@ TEST(ApiConformanceIterator, R10_Advance)
   EXPECT_EQ(arr + 1, p);
 }
 
-// ---------------------------------------------------------------------------
-// 11. next(x) / prev(x)
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R11_NextPrev)
 {
   // CONFORMANCE-ROW: iterator:11
@@ -199,9 +174,6 @@ TEST(ApiConformanceIterator, R11_NextPrev)
   EXPECT_EQ(arr, cxx14::prev(p));
 }
 
-// ---------------------------------------------------------------------------
-// 12. reverse_iterator 类型/构造/base()
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R12_ReverseIteratorConstruction)
 {
   // CONFORMANCE-ROW: iterator:12
@@ -217,9 +189,6 @@ TEST(ApiConformanceIterator, R12_ReverseIteratorConstruction)
   (void)copy;
 }
 
-// ---------------------------------------------------------------------------
-// 13. reverse_iterator::operator*
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R13_ReverseIteratorDeref)
 {
   // CONFORMANCE-ROW: iterator:13
@@ -232,9 +201,6 @@ TEST(ApiConformanceIterator, R13_ReverseIteratorDeref)
   EXPECT_EQ(7, r[1]);
 }
 
-// ---------------------------------------------------------------------------
-// 14. reverse_iterator::operator->
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R14_ReverseIteratorArrow)
 {
   // CONFORMANCE-ROW: iterator:14
@@ -245,9 +211,6 @@ TEST(ApiConformanceIterator, R14_ReverseIteratorArrow)
   EXPECT_EQ(9, *(r.operator->()));
 }
 
-// ---------------------------------------------------------------------------
-// 15. reverse_iterator 算术
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R15_ReverseIteratorArithmetic)
 {
   // CONFORMANCE-ROW: iterator:15
@@ -271,9 +234,6 @@ TEST(ApiConformanceIterator, R15_ReverseIteratorArithmetic)
   EXPECT_EQ(4, *n);
 }
 
-// ---------------------------------------------------------------------------
-// 16. reverse_iterator 比较/差
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R16_ReverseIteratorComparisons)
 {
   // CONFORMANCE-ROW: iterator:16
@@ -297,9 +257,6 @@ TEST(ApiConformanceIterator, R16_ReverseIteratorComparisons)
   EXPECT_TRUE(a == c);
 }
 
-// ---------------------------------------------------------------------------
-// 17. make_reverse_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R17_MakeReverseIterator)
 {
   // CONFORMANCE-ROW: iterator:17
@@ -313,9 +270,6 @@ TEST(ApiConformanceIterator, R17_MakeReverseIterator)
   EXPECT_EQ(5, *r);
 }
 
-// ---------------------------------------------------------------------------
-// 18. back_insert_iterator / back_inserter
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R18_BackInserter)
 {
   // CONFORMANCE-ROW: iterator:18
@@ -331,9 +285,6 @@ TEST(ApiConformanceIterator, R18_BackInserter)
   EXPECT_EQ(4, v[1]);
 }
 
-// ---------------------------------------------------------------------------
-// 19. front_insert_iterator / front_inserter
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R19_FrontInserter)
 {
   // CONFORMANCE-ROW: iterator:19
@@ -348,9 +299,6 @@ TEST(ApiConformanceIterator, R19_FrontInserter)
   EXPECT_EQ(2, l.front());
 }
 
-// ---------------------------------------------------------------------------
-// 20. insert_iterator / inserter
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R20_Inserter)
 {
   // CONFORMANCE-ROW: iterator:20
@@ -364,9 +312,6 @@ TEST(ApiConformanceIterator, R20_Inserter)
   EXPECT_EQ(7, v[0]);
 }
 
-// ---------------------------------------------------------------------------
-// 21. move_iterator 类型/base/算术/比较
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R21_MoveIterator)
 {
   // CONFORMANCE-ROW: iterator:21
@@ -387,9 +332,6 @@ TEST(ApiConformanceIterator, R21_MoveIterator)
   CXX14_CONFORMANCE_TYPE(MoveConstMoveOnly);
 }
 
-// ---------------------------------------------------------------------------
-// 22. move_iterator<const 类*>::reference 边界（tag<T>）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R22_MoveIteratorConstReferenceBoundary)
 {
   // CONFORMANCE-ROW: iterator:22
@@ -398,9 +340,6 @@ TEST(ApiConformanceIterator, R22_MoveIteratorConstReferenceBoundary)
   CXX14_CONFORMANCE_TYPE(MoveConstMoveOnly);
 }
 
-// ---------------------------------------------------------------------------
-// 23. make_move_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R23_MakeMoveIterator)
 {
   // CONFORMANCE-ROW: iterator:23
@@ -414,9 +353,6 @@ TEST(ApiConformanceIterator, R23_MakeMoveIterator)
   EXPECT_EQ(arr, m.base());
 }
 
-// ---------------------------------------------------------------------------
-// 24. istream_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R24_IstreamIterator)
 {
   // CONFORMANCE-ROW: iterator:24
@@ -433,9 +369,6 @@ TEST(ApiConformanceIterator, R24_IstreamIterator)
   EXPECT_TRUE(it == end);
 }
 
-// ---------------------------------------------------------------------------
-// 25. ostream_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R25_OstreamIterator)
 {
   // CONFORMANCE-ROW: iterator:25
@@ -448,9 +381,6 @@ TEST(ApiConformanceIterator, R25_OstreamIterator)
   EXPECT_EQ("3", out.str());
 }
 
-// ---------------------------------------------------------------------------
-// 26. istreambuf_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R26_IstreambufIterator)
 {
   // CONFORMANCE-ROW: iterator:26
@@ -465,9 +395,6 @@ TEST(ApiConformanceIterator, R26_IstreambufIterator)
   EXPECT_EQ('b', *it);
 }
 
-// ---------------------------------------------------------------------------
-// 27. ostreambuf_iterator
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R27_OstreambufIterator)
 {
   // CONFORMANCE-ROW: iterator:27
@@ -481,9 +408,6 @@ TEST(ApiConformanceIterator, R27_OstreambufIterator)
   EXPECT_FALSE(it.failed());
 }
 
-// ---------------------------------------------------------------------------
-// 28. begin/end（容器/数组）
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R28_BeginEnd)
 {
   // CONFORMANCE-ROW: iterator:28
@@ -502,9 +426,6 @@ TEST(ApiConformanceIterator, R28_BeginEnd)
   EXPECT_EQ(2, ce - cb);
 }
 
-// ---------------------------------------------------------------------------
-// 29. cbegin/cend
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R29_CBeginCEnd)
 {
   // CONFORMANCE-ROW: iterator:29
@@ -519,9 +440,6 @@ TEST(ApiConformanceIterator, R29_CBeginCEnd)
   EXPECT_EQ(2, ae - ab);
 }
 
-// ---------------------------------------------------------------------------
-// 30. rbegin/rend
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R30_RBeginREnd)
 {
   // CONFORMANCE-ROW: iterator:30
@@ -541,9 +459,6 @@ TEST(ApiConformanceIterator, R30_RBeginREnd)
   EXPECT_EQ(2, are - arb);
 }
 
-// ---------------------------------------------------------------------------
-// 31. crbegin/crend
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R31_CRBeginCREnd)
 {
   // CONFORMANCE-ROW: iterator:31
@@ -557,9 +472,6 @@ TEST(ApiConformanceIterator, R31_CRBeginCREnd)
   EXPECT_EQ(4, *ab);
 }
 
-// ---------------------------------------------------------------------------
-// 32. valarray range access
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R32_ValarrayRangeAccess)
 {
   // CONFORMANCE-ROW: iterator:32
@@ -574,9 +486,6 @@ TEST(ApiConformanceIterator, R32_ValarrayRangeAccess)
   EXPECT_EQ(10, va[0]);
 }
 
-// ---------------------------------------------------------------------------
-// 35. 宿主 std 迭代器 → cxx14 distance/advance/next/prev
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R35_HostStdIteratorInterop)
 {
   // CONFORMANCE-ROW: iterator:35
@@ -594,9 +503,6 @@ TEST(ApiConformanceIterator, R35_HostStdIteratorInterop)
   CXX14_CONFORMANCE_TYPE(IntVec::iterator);
 }
 
-// ---------------------------------------------------------------------------
-// 36. cxx14::iterator_traits<宿主迭代器> 转发
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R36_HostStdIteratorTraits)
 {
   // CONFORMANCE-ROW: iterator:36
@@ -608,9 +514,6 @@ TEST(ApiConformanceIterator, R36_HostStdIteratorTraits)
   CXX14_CONFORMANCE_TYPE(T);
 }
 
-// ---------------------------------------------------------------------------
-// 37. cxx14 适配器迭代器的 traits/五件套
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R37_AdapterIteratorTraits)
 {
   // CONFORMANCE-ROW: iterator:37
@@ -628,16 +531,12 @@ TEST(ApiConformanceIterator, R37_AdapterIteratorTraits)
   CXX14_CONFORMANCE_TYPE(RT);
 }
 
-// ---------------------------------------------------------------------------
-// 38. 反向互操作边界（B）：host std 设施只读五件套
-// ---------------------------------------------------------------------------
 TEST(ApiConformanceIterator, R38_ReverseHostInterop)
 {
   // CONFORMANCE-ROW: iterator:38
-  // 契约 #38 是 B 类边界：宿主 std::iterator_traits 的五件套回退依赖宿主实现
-  // （libstdc++ C++98 主模板有成员回退；libc++/macOS 无 → 实测 macOS 失败）。
-  // 跨平台可编译、可断言的契约面是 cxx14::iterator_traits 本身；host-std 互操作
-  // 按平台实测登记在契约 §1 #38 的 B 类边界列，不进无条件编译探针。
+  // 契约 #38 是 B 类边界：host std 的 std::iterator_traits 五件套回退依赖宿主实现
+  // （libstdc++ C++98 主模板有成员回退，libc++/macOS 无）。跨平台可断言的面是
+  // cxx14::iterator_traits 本身；host-std 互操作按平台登记在契约 §1 #38，不进探针。
   typedef cxx14::iterator_traits<RevInt> ST;
   CXX14_CONFORMANCE_SAME(ST::value_type, int);
   CXX14_CONFORMANCE_SAME(ST::difference_type, std::ptrdiff_t);

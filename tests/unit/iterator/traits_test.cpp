@@ -1,19 +1,8 @@
-/* ===========================================================================
- * iterator_traits / 迭代器标签契约（[iterator.traits] 24.4、[iterator.tags]）
- *
- * 覆盖：
- *   - 5 个标签类型的派生关系（forward←input，bidi←forward，random←bidi）；
- *   - iterator_traits<Iterator> 通用转发（完整五件套的自定义迭代器）；
- *   - 指针偏特化 iterator_traits<T*> 与 const 指针偏特化 iterator_traits<const T*>
- *     （value_type 去 const、reference 为 const T&、category=random_access）；
- *   - 宿主 std 迭代器（std::vector/list/istream_iterator）经 cxx14::iterator_traits
- *     转发宿主五件套（A 类互操作）；
- *   - cxx14 适配器迭代器（reverse_iterator/move_iterator/插入迭代器/流迭代器）的
- *     traits 五件套形态（含流迭代器的 value_type=void 等）；
- *   - B 类边界（docs/test-contract/iterator.md §6）：宿主 std::iterator_traits
- *     对 cxx14 适配器的反向转发不是可移植契约（libstdc++ 宽松暴露，libc++ 不
- *     暴露），测试不依赖它；cxx14 适配器自身五件套用 cxx14::iterator_traits 断言。
- * =========================================================================== */
+/* iterator_traits / 迭代器标签契约（[iterator.traits] 24.4、[iterator.tags]）：
+ * 标签派生关系、通用转发、指针与 const 指针偏特化、宿主 std 迭代器与各适配器的
+ * 五件套形态。B 类边界（docs/test-contract/iterator.md §6）：宿主
+ * std::iterator_traits 对 cxx14 适配器的反向转发不可移植（libstdc++ 宽松暴露，
+ * libc++ 不暴露），测试不依赖它；适配器自身五件套用 cxx14::iterator_traits 断言。 */
 
 #include <cxx14/iterator/iterator.hpp>
 
@@ -165,9 +154,6 @@ TEST(IteratorTraits, StdFacilitiesOverCxx14Adapters)
 	cxx14::reverse_iterator<int *> first(a + 4);
 	cxx14::reverse_iterator<int *> last(a);
 
-	/* B 类边界：std::iterator_traits 对 cxx14 适配器的反向转发依赖宿主标准库
-	 * 宽松实现（libstdc++ 有、libc++ 无），不是可移植契约 → 不在此断言；
-	 * 改用 cxx14 自有 traits（被测侧）验证同一组五件套。 */
 	typedef cxx14::iterator_traits<cxx14::reverse_iterator<int *> > cxx14_rt;
 	EXPECT_TRUE((same_type<cxx14_rt::value_type, int>::value));
 	EXPECT_TRUE((same_type<cxx14_rt::difference_type, std::ptrdiff_t>::value));

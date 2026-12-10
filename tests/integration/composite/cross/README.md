@@ -3,8 +3,7 @@
 本目录是跨模块对抗性探针的源码/证据集合，**不是普通单元测试**：其语义依赖多 TU
 链接、编译成功/失败、宏作用域等编译期行为，因此不改成 gtest `TEST()`。
 原 `tests/cross/` 已迁入本目录；注册方式是 `CMakeLists.txt` 里的显式
-CTest 门禁（见下表），同时仍被 `tools/probe/probe_odr.py` 直接编译调用，
-可脱离 CMake 复跑。
+CTest 门禁（见下表），探针由 CTest 的 cross 目标直接编译（见 tests/CMakeLists.txt）。
 
 | 文件 | 用途 | CMake/CTest 门禁（统一 TIMEOUT 300s） |
 |---|---|---|

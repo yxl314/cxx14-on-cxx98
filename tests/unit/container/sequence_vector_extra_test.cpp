@@ -1,21 +1,7 @@
-// ===========================================================================
-// sequence_vector_extra_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1）
-//
-// 本 TU 补齐 vector / vector<bool> 的**边界与异常路径**契约（不重复
-// sequence_vector_test.cpp 的正常路径）：
-//   * emplace / emplace_back 的 0~8 元定长重载（含扩容辅助路径）；
-//   * resize / assign / insert 的缩小、扩容、越界（length_error）分支；
-//   * 迭代器区间为 input_iterator 时的 assign / insert 分派；
-//   * 强保证 / 基本保证：构造、拷贝、赋值抛异常时容器状态与资源；
-//   * vector<bool>：多字位迭代器算术、跨字 fill、位代理、_M_fill_insert /
-//     _M_insert_range 的扩容路径、shrink_to_fit 的异常捕获；
-//   * 复杂度（计数器）：push_back 均摊 O(1)（几何扩容）、emplace_back 0 次
-//     元素自身拷贝（历史缺陷 XM-1）。
-//
-// 标准依据：C++14 [vector] 23.3.6 / [vector.bool] 23.3.7 /
-// [container.requirements] 23.2；cppreference C++14 vector 页面。
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// sequence_vector_extra_test.cpp —— vector / vector<bool> 的边界与异常路径契约
+// （正常路径见 sequence_vector_test.cpp）：emplace 定长重载，resize/assign/insert 的
+// 缩小/扩容/越界分支，强/基本异常保证，vector<bool> 位迭代器与跨字 fill；契约见
+// docs/test-contract/container-sequences.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -27,10 +13,6 @@
 
 namespace
 {
-
-// ---------------------------------------------------------------------------
-// 辅助类型
-// ---------------------------------------------------------------------------
 
 // 0~8 元构造都提供，用于 emplace 定长重载矩阵。
 struct Arg8
@@ -230,9 +212,6 @@ struct BoomAlloc
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. emplace / emplace_back 的 0~8 元定长重载（含辅助扩容路径）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, emplace_arity_matrix)
 {
   // 0 元：emplace_back() 默认构造（快路径 + 扩容路径）
@@ -306,9 +285,6 @@ TEST(SequenceVectorExtra, emplace_position_arity)
   EXPECT_EQ(6u, v.size());
 }
 
-// ---------------------------------------------------------------------------
-// 2. resize / assign / insert 的缩小 / 扩容分支
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, resize_shrink_and_realloc)
 {
   // 缩小：只析构多余元素，capacity 不变（[vector.capacity]）
@@ -514,9 +490,6 @@ TEST(SequenceVectorExtra, insert_fill_and_range)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 3. 越界：max_size 相关操作抛 length_error（[vector.capacity]、[vector.modifiers]）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, length_error_paths)
 {
   cxx14::vector<int> v;
@@ -543,9 +516,6 @@ TEST(SequenceVectorExtra, length_error_paths)
   EXPECT_ANY_THROW(vb.assign(vmax + 1, true));
 }
 
-// ---------------------------------------------------------------------------
-// 4. 强保证 / 基本保证（异常注入）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, exception_guarantees)
 {
   // push_back 扩容时元素拷贝抛出：强保证（原容器逐字不变、元素无泄漏）
@@ -650,9 +620,6 @@ TEST(SequenceVectorExtra, exception_guarantees)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 5. vector<bool>：位迭代器、跨字 fill、位代理、扩容插入、shrink_to_fit
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, vector_bool_bit_iterators)
 {
   // 构造 130 位（跨 3 个 unsigned long 字）：++/-- 跨字边界
@@ -876,14 +843,9 @@ TEST(SequenceVectorExtra, vector_bool_capacity_and_insert)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 6. 复杂度：push_back 均摊 O(1)（几何扩容）；emplace_back 0 次自身拷贝
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorExtra, push_back_amortized_constant)
 {
   // 几何扩容：N 次 push_back 的分配次数 <= O(log N)，不是 O(N)。
-  // 用 _M_allocate 计数分配器验证均摊 O(1)（每元素至多常数次搬移）。
-  // 这里直接在 int 向量上验证 capacity 的增长比例与总拷贝次数。
   cxx14::vector<int> v;
   std::size_t reallocs = 0;
   std::size_t last_cap = v.capacity();
@@ -906,8 +868,8 @@ TEST(SequenceVectorExtra, push_back_amortized_constant)
 
 TEST(SequenceVectorExtra, emplace_back_zero_self_copies)
 {
-  // XM-1（历史缺陷）：emplace_back 在容量充足时就地构造，0 次元素自身拷贝；
-  // 扩容路径由构造器直接在新存储构造，也只是搬移旧元素（旧元素各 1 次）。
+  // emplace_back 在容量充足时就地构造，0 次元素自身拷贝；扩容路径由构造器
+  // 直接在新存储构造，也只是搬移旧元素（旧元素各 1 次）。
   Counted::copies = 0;
   Counted::ctors = 0;
   {
@@ -932,7 +894,7 @@ TEST(SequenceVectorExtra, emplace_back_zero_self_copies)
 
 TEST(SequenceVectorExtra, insert_erase_middle_move_only)
 {
-  // CONTAINER-004：insert / erase 中间位置对 move-only 元素必须可用。
+  // insert / erase 中间位置对 move-only 元素必须可用。
   // C++98 口径下 move-only = 只有 tag 移动构造/赋值、无拷贝构造。
   // 这里用 Counted 验证中间 insert/erase 的元素搬移次数是 O(n) 且不泄漏。
   cxx14::vector<Counted> v;
@@ -958,7 +920,7 @@ TEST(SequenceVectorExtra, insert_erase_middle_move_only)
 
 TEST(SequenceVectorExtra, insert_tag_disambiguation)
 {
-  // CONTAINER-001：insert(iterator, tag<T>) 与 insert(iterator, const T&) /
+  // insert(iterator, tag<T>) 与 insert(iterator, const T&) /
   // insert(iterator, size_type, const T&) 不得二义。tag 重载表示移动插入。
   Counted::copies = 0;
   {

@@ -27,40 +27,28 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/allocator.hpp —— 容器支撑层：分配器与 allocator_traits
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：
-//   - bits/allocator.h      （std::allocator、allocator<void>、比较运算、
-//                            __alloc_swap/__alloc_neq）
-//   - bits/alloc_traits.h   （std::allocator_traits、__alloc_rebind）
-//   - ext/new_allocator.h   （std::__gnu_cxx::new_allocator）
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/allocator.h（std::allocator、
+// allocator<void>、比较运算、__alloc_swap/__alloc_neq）、bits/alloc_traits.h
+// （std::allocator_traits、__alloc_rebind）、ext/new_allocator.h（new_allocator）。
 //
-// 保真口径（P3b）：GCC 原文的**函数体/变量名/注释顺序逐字保留**，只在
-// C++98 语法层面做最小替换；无法保留的行在随行注释里以
-// `cxx14 适配：<原因>（非 GCC 原文）` 标注。审计口径见 docs/cxx14差分-02-STL.md。
+// 保真口径：GCC 原文的函数体/变量名/注释顺序逐字保留，只在 C++98 语法层面做最小
+// 替换；无法保留的行随行标注 `cxx14 适配：<原因>（非 GCC 原文）`。审计口径见
+// docs/cxx14差分-02-STL.md。
 //
 // C++98 改造约定（与全库一致）：
-//   - namespace std → cxx14::detail::container（**刻意不放到 cxx14 顶层**：
-//     smart_ptr 的兼容层 ext_shim.hpp 已经在 cxx14 命名空间定义了
-//     cxx14::allocator / cxx14::allocator_traits / cxx14::__allocated_ptr，
-//     放顶层会重复定义；容器任务统一用 detail::container::*，整合时由 lead
-//     决定是否平移到 cxx14。冲突点见 docs/cxx14差分-02-STL.md §6。）
-//   - GCC 原文里的 `std::foo` 在本库写作 `cxx14::foo`/不加限定；审计口径
-//     会剥离命名空间前缀，两者 token 序列一致。
-//   - C++11 的 `template<typename... _Args> construct(...)` → 0~8 元固定重载，
-//     转发用 cxx14::variadic::construct<...>::in_place（引用实参由
-//     construct_param 正确折叠，见 variadic 模块）。
-//   - `noexcept` / `_GLIBCXX_USE_NOEXCEPT` / `_GLIBCXX_NOEXCEPT` 在 C++98 下
-//     落地为 `throw()`；标注行按 GCC 原文位置保留（审计将这类说明符行视为
-//     非逐字行）。
-//   - C++17 从 std::allocator 删除的成员（address/construct/destroy/
-//     pointer/reference 等）**按 GCC 6.4 的 C++98 分支实现**（本库按 C++98
-//     口径落地该分支，不是 C++17 口径），因此 new_allocator 保留 address/
-//     construct/destroy；allocator_traits 按 LWG2070 优先调用分配器成员
-//     construct/destroy，缺失才回退 placement new / 直接析构（见
-//     __alloc_construct_ops 的探测/分派）。
-// ===========================================================================
+//   - namespace std → cxx14::detail::container（**刻意不放到 cxx14 顶层**：smart_ptr
+//     兼容层 ext_shim.hpp 已在 cxx14 命名空间定义 cxx14::allocator /
+//     allocator_traits / __allocated_ptr，放顶层会重复定义；冲突点见
+//     docs/cxx14差分-02-STL.md §6）。
+//   - C++11 的变参 construct(...) → 0~8 元固定重载，转发用
+//     cxx14::variadic::construct<...>::in_place（引用实参由 construct_param 折叠）。
+//   - noexcept / _GLIBCXX_USE_NOEXCEPT 在 C++98 下落地为 throw()。
+//   - C++17 从 std::allocator 删除的成员（address/construct/destroy/pointer/
+//     reference）按 GCC 6.4 的 C++98 分支实现，故 new_allocator 保留它们；
+//     allocator_traits 按 LWG2070 优先调用分配器成员 construct/destroy，缺失才回退
+//     placement new / 直接析构（见 __alloc_construct_ops 的探测/分派）。
 
 #include <algorithm>
 #include <cstddef>
@@ -83,16 +71,13 @@ namespace container
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
-// ---------------------------------------------------------------------------
-// 兼容垫片：GCC 原文直接使用的内部设施
-// ---------------------------------------------------------------------------
-// 下面三个名字在 GCC 原文里来自 bits/move.h（__addressof）、
-// bits/functexcept.h（__throw_bad_alloc）与 bits/move.h（std::swap）。
-// 本库把这些设施内联提供，使 GCC 原文行可以原样保留。
-// cxx14 适配：C++98 没有 std::__addressof/__throw_bad_alloc 名字（非 GCC 原文）。
+// 兼容垫片：GCC 原文直接使用的内部设施（__addressof 来自 bits/move.h、
+// __throw_bad_alloc 来自 bits/functexcept.h、std::swap）。本库把这些设施内联提供，
+// 使 GCC 原文行可以原样保留；C++98 没有 std::__addressof/__throw_bad_alloc 名字
+// （非 GCC 原文）。
 
-// P22（D3）：唯一实现见 <detail/container/addressof.hpp>，这里只做薄转发
-// （GCC 原文内部名保持可用）。
+// 唯一实现见 <detail/container/addressof.hpp>，这里只做薄转发（GCC 原文内部名
+// 保持可用）。
 template<typename _Tp>
   inline _Tp*
   __addressof(_Tp& __r) throw()
@@ -100,17 +85,13 @@ template<typename _Tp>
     return ::cxx14::addressof(__r);
   }
 
-// ---------------------------------------------------------------------------
-// 扩展对齐（over-aligned）分配助手（P18 从 ext_shim 的 _Sp_default_allocator
-// 迁入；C++98 的 ::operator new / malloc 只保证基础对齐）。
+// 扩展对齐（over-aligned）分配助手（C++98 的 ::operator new / malloc 只保证基础
+// 对齐）。
 //
-// make_shared/allocate_shared 把用户对象就地放进控制块，控制块类型对齐等于
-// 用户类型对齐；容器对 over-aligned 元素也有同样要求。只对
-// CXX14_ALIGNOF(_Tp) > 基础对齐的类型走 malloc + 手工对齐路径，其它类型仍走
-// 原生 ::operator new / delete，行为/开销不变。
-// cxx14 适配：GCC 6.4 new_allocator 无该分支（非 GCC 原文；原实现位于
-// detail/ext_shim.hpp 的 _Sp_default_allocator，P18 收口到唯一 allocator 实体）。
-// ---------------------------------------------------------------------------
+// make_shared/allocate_shared 把用户对象就地放进控制块，控制块类型对齐等于用户
+// 类型对齐；容器对 over-aligned 元素也有同样要求。只对 CXX14_ALIGNOF(_Tp) > 基础
+// 对齐的类型走 malloc + 手工对齐路径，其它类型仍走原生 ::operator new / delete，
+// 行为/开销不变。GCC 6.4 new_allocator 无该分支（非 GCC 原文）。
 inline ::std::size_t
 __aligned_default_align()
 { return CXX14_ALIGNOF(long double); }
@@ -118,15 +99,13 @@ __aligned_default_align()
 inline void*
 __aligned_alloc(::std::size_t __bytes, ::std::size_t __align)
 {
-  // cxx14 适配（BUG-MEMORY-001，非 GCC 原文）：先做上界检查。
-  //   * C++ 对象大小不能超过 PTRDIFF_MAX，请求超过它必然无法满足，直接
-  //     bad_alloc（否则 n == max_size() 这类请求会把 ~SIZE_MAX 字节交给
-  //     malloc，在消毒器/大页分配器上表现为“分配上限中止”而不是 bad_alloc）；
-  //   * __bytes 接近 SIZE_MAX 时 `__bytes + __align + sizeof(void*)` 还会
-  //     回绕成小值，malloc 得到过小缓冲区，下面写隐藏指针槽即堆越界。
-  //     用 PTRDIFF_MAX 作上限、并先判 __align 上界后，这两处减法都不会
-  //     下溢，且不超过上限的请求其 `__bytes + __align + sizeof(void*)`
-  //     不会回绕（旧代码 n == max_size() 时正是回绕成小值后越界写）。
+  // cxx14 适配（非 GCC 原文）：先做上界检查。
+  //   * C++ 对象大小不能超过 PTRDIFF_MAX，请求超过它必然无法满足，直接 bad_alloc
+  //     （否则 n == max_size() 会把 ~SIZE_MAX 字节交给 malloc，在消毒器/大页分配器
+  //     上表现为“分配上限中止”而不是 bad_alloc）；
+  //   * __bytes 接近 SIZE_MAX 时 `__bytes + __align + sizeof(void*)` 会回绕成小值，
+  //     malloc 得到过小缓冲区，下面写隐藏指针槽即堆越界。用 PTRDIFF_MAX 作上限、
+  //     先判 __align 上界后，这两处减法都不会下溢，且请求不会回绕。
   const ::std::size_t __limit = static_cast< ::std::size_t>(
     (::std::numeric_limits< ::std::ptrdiff_t>::max)());
   if (__align > __limit - sizeof(void*)
@@ -147,9 +126,7 @@ inline void
 __aligned_free(void* __p)
 { ::std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
 
-// ---------------------------------------------------------------------------
 // new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → throw()）
-// ---------------------------------------------------------------------------
 namespace __gnu_cxx
 {
 
@@ -234,11 +211,10 @@ namespace __gnu_cxx
       max_size() const
       throw()
       {
-	// cxx14 适配（BUG-MEMORY-001，非 GCC 原文）：over-aligned 类型经
-	// __aligned_alloc 分配时额外需要 __align + sizeof(void*) 字节头部，
-	// max_size() 必须扣减该开销，否则 n == max_size() 时
-	// __bytes + __align + sizeof(void*) 会回绕（返回过小缓冲区并堆越界）。
-	// 非 over-aligned 类型保持 GCC 原文返回值 size_t(-1) / sizeof(_Tp)。
+	// cxx14 适配（非 GCC 原文）：over-aligned 类型经 __aligned_alloc 分配时额外
+	// 需要 __align + sizeof(void*) 字节头部，max_size() 必须扣减该开销，否则
+	// n == max_size() 时 __bytes + __align + sizeof(void*) 会回绕（返回过小缓冲区
+	// 并堆越界）。非 over-aligned 类型保持 GCC 原文返回值 size_t(-1) / sizeof(_Tp)。
 	if (CXX14_ALIGNOF(_Tp) > ::cxx14::detail::container::__aligned_default_align())
 	  return (size_t(-1) - CXX14_ALIGNOF(_Tp) - sizeof(void*)) / sizeof(_Tp);
 	return size_t(-1) / sizeof(_Tp);
@@ -250,23 +226,20 @@ namespace __gnu_cxx
       construct(pointer __p, const _Tp& __val)
       { ::new((void *)__p) _Tp(__val); }
 
-      // cxx14 适配（C++14 std::allocator 语义；BUG-R2-SP-001，非 GCC 原文）：
-      // GCC 6.4 的 C++98 分支只有上面的 1 元 `construct(pointer, const _Tp&)`。
-      // allocator_traits 的 1 元钩子探测会认为它可用，于是
-      // `make_shared<T>(x)`（x 可隐式转 T）走 "先物化临时 T 再拷贝"：
-      // 对持有裸资源且隐式浅拷贝的类型，临时对象析构释放资源后控制块内
-      // 副本悬空 → heap-use-after-free / double-free（C++14 std::allocator
-      // 的 construct 是就地构造，0 次拷贝）。这里补一个 1 元模板重载，
-      // 实参按自身类型直接构造 _Up —— 重载决议下它比"int→T 再绑定
-      // const T&"更优，扩展实参不再生成临时对象；传 T/const T& 时仍由
-      // 上面的非模板重载胜出（保持逐字语义）。2 元及以上不走本钩子
-      // （探测失败后由 variadic::construct 就地构造），无需另加重载。
+      // cxx14 适配（C++14 std::allocator 语义，非 GCC 原文）：GCC 6.4 的 C++98
+      // 分支只有上面的 1 元 `construct(pointer, const _Tp&)`；allocator_traits 的
+      // 1 元钩子探测会认为它可用，于是 `make_shared<T>(x)`（x 可隐式转 T）走 "先
+      // 物化临时 T 再拷贝"：对持有裸资源且隐式浅拷贝的类型，临时对象析构释放资源后
+      // 控制块内副本悬空 → heap-use-after-free / double-free（C++14 的 construct 是
+      // 就地构造，0 次拷贝）。这里补一个 1 元模板重载：实参按自身类型直接构造 _Up，
+      // 扩展实参不再生成临时对象；传 T/const T& 时仍由非模板重载胜出（保持逐字语义）。
+      // 2 元及以上由 variadic::construct 就地构造，无需另加重载。
       template<typename _Up, typename _A1>
 	void
 	construct(_Up* __p, const _A1& __a1)
 	{ ::new((void *)__p) _Up(__a1); }
 
-      // 保引用重载（HUNT-MEMORY-REF-001）：目标构造函数形参为非 const 左值
+      // 保引用重载：目标构造函数形参为非 const 左值
       // 引用（T(int&)/T(volatile int&)）时，上面的 const _A1& 会剥掉引用；
       // 本模板按 _A1& 原样绑定并透传。const 左值/右值仍由上面的重载处理
       // （非 const 左值实参下模板与 const 重载都可行，模板偏序优先选本重载）。
@@ -291,12 +264,10 @@ namespace __gnu_cxx
 
 } // namespace __gnu_cxx
 
-// ---------------------------------------------------------------------------
 // __allocator_base（GCC: bits/c++allocator.h 的别名）
 // cxx14 适配：C++98 无别名模板（`using __allocator_base = ...`），这里用一个
 // 等价的中转基类；std::allocator 仍以 `public __allocator_base<_Tp>` 原文行
 // 出现。（非 GCC 原文）
-// ---------------------------------------------------------------------------
 template<typename _Tp>
   class __allocator_base : public __gnu_cxx::new_allocator<_Tp>
   {
@@ -311,9 +282,7 @@ template<typename _Tp>
     { }
   };
 
-// ---------------------------------------------------------------------------
 // allocator（GCC: bits/allocator.h 的 C++98 分支，逐字保留）
-// ---------------------------------------------------------------------------
   /**
    * @brief  The @a standard allocator, as per [20.4].
    *
@@ -338,8 +307,8 @@ template<typename _Tp>
         struct rebind
         { typedef allocator<_Tp1> other; };
 
-      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下
-      // 按 C++14 公开面语义同样提供（BUG-MEMORY-005）。
+      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下按 C++14 公开面语义
+      // 同样提供。
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 2103. std::allocator propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
@@ -374,9 +343,9 @@ template<typename _Tp>
         struct rebind
         { typedef allocator<_Tp1> other; };
 
-      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下
-      // 按 C++14 公开面语义同样提供（BUG-MEMORY-005；allocator<void> 走通用
-      // traits 主模板，成员缺失会让 pocma 回退成 false_type）。
+      // cxx14 适配：GCC 原文属 C++11 新增接口；C++98 下按 C++14 公开面语义
+      // 同样提供（allocator<void> 走通用 traits 主模板，成员缺失会让 pocma 回退成
+      // false_type）。
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // 2103. std::allocator propagate_on_container_move_assignment
       typedef cxx14::true_type propagate_on_container_move_assignment;
@@ -446,7 +415,6 @@ template<typename _Tp>
       { return __one != __two; }
     };
 
-// ---------------------------------------------------------------------------
 // propagate_on_container_* 探测（GCC 6.4: bits/alloc_traits.h 的
 // __allocator_traits_base::__pocca/__pocs + __detected_or_t<false_type>）
 //
@@ -454,13 +422,10 @@ template<typename _Tp>
 // false_type；本库用 sizeof 重载探测 + bool 特化等价实现（与
 // detail/memory/traits_probe.hpp 同构；容器模块是 memory 的下层模块，不反向
 // include，故此处保留一份最小探测，非 GCC 原文）。
-// 只探测容器实际分派用到的两个判据：
-//   * POC-CA：unordered 容器拷贝赋值的分配器传播分派（A-R5-ALLOC-001）；
-//   * POC-SW：容器成员/自由 swap 的分配器交换分派（A-R5-ALLOC-002）。
-// POC-MA 不探测：本库移动赋值按运行期 allocator 相等性分派（各容器 tag 移动
-// 赋值已实现等价语义；POC-MA=true 的分配器传播不在本库承诺内，见各容器头
-// 注释的 B 类边界）。
-// ---------------------------------------------------------------------------
+// 只探测容器分派用到的两个判据：POC-CA（unordered 容器拷贝赋值的分配器传播分派）
+// 与 POC-SW（容器成员/自由 swap 的分配器交换分派）。POC-MA 不探测：本库移动赋值
+// 按运行期 allocator 相等性分派（各容器 tag 移动赋值已实现等价语义；POC-MA=true
+// 的分配器传播不在本库承诺内，见各容器头的 B 类边界）。
 template<typename _Alloc>
   struct __has_pocca
   {
@@ -497,7 +462,6 @@ template<typename _Alloc>
   struct __pocs_select<_Alloc, true>
   { typedef typename _Alloc::propagate_on_container_swap type; };
 
-// ---------------------------------------------------------------------------
 // __alloc_rebind（GCC 6.4: bits/alloc_traits.h 的
 // __allocator_traits_base::__rebind / __alloc_rebind<A,U>）
 //
@@ -510,7 +474,6 @@ template<typename _Alloc>
 // 口径展开为 1~8 个「类型模板形参」的模板模板形参偏特化；含非类型形参或
 // 超过 8 个类型形参的类模板实例不兜底（与 GCC「no default is provided」
 // 对无法匹配者的行为一致：使用处硬错误）。
-// ---------------------------------------------------------------------------
 namespace alloc_rebind_detail
 {
 
@@ -579,13 +542,11 @@ template<typename _Alloc, typename _Up>
   { };
 
 
-// ---------------------------------------------------------------------------
-// cxx14 适配（CPD 收敛 + LWG2070 分派）：0~8 元 construct/destroy 转发家族。
+// cxx14 适配（LWG2070 分派）：0~8 元 construct/destroy 转发家族。
 //
 // 容器子集 traits（本文件 allocator_traits）与完整版 traits
-// （detail/memory/allocator_traits.hpp）的 pointer/size/传播探测不同，按 P18
-// 契约保持两个实体；construct/destroy 与 traits 类型无关，抽到本无状态基类
-// 共享，避免两份逐字重复漂移。
+// （detail/memory/allocator_traits.hpp）的 pointer/size/传播探测不同，保持两个实体；
+// construct/destroy 与 traits 类型无关，抽到本无状态基类共享，避免两份逐字重复漂移。
 //
 // 分派规则（LWG2070 / allocator_traits 语义）：
 //   * 分配器有成员 construct(args...) / destroy(p) 时优先调用（允许分配器
@@ -596,7 +557,6 @@ template<typename _Alloc, typename _Up>
 // （GCC/Clang 的 C++98 模式验证）；MSVC 的 C++14 模式对形参类型表达式
 // SFINAE 行为不同，改用 decltype 尾置返回类型探测（与 move/move.hpp 同一
 // 适配口径）。C++98 无变参模板，故 0~8 元各一个探测/分派结构。
-// ---------------------------------------------------------------------------
 template<typename _Alloc, typename _Tp>
   struct __alloc_has_construct0
   {
@@ -1003,8 +963,7 @@ template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3
     }
   };
 
-// ---------------------------------------------------------------------------
-// 保引用分派（HUNT-MEMORY-REF-001，非 GCC 原文）：allocator_traits::construct
+// 保引用分派（非 GCC 原文）：allocator_traits::construct
 // 在 C++14 是完美转发；C++98 载体用固定元数重载，原实参 `const _A1&` 会把
 // 非 const 左值引用剥掉，导致目标构造函数为 `T(int&)` / `T(volatile int&)`
 // 时编译失败（std::allocator_traits 正常）。下面每元数增加一套 `_A1&` 分派：
@@ -1013,7 +972,6 @@ template<typename _Alloc, typename _Up, typename _A1, typename _A2, typename _A3
 //    （construct_param<A&> 已有特化，引用原样进目标构造函数）。
 // 实参含 cxx14::tag<T> 时不上本路径（保持 move 载体经 const tag& 透传的
 // 既有语义），由 __alloc_construct_ops 重载的 enable_if 排除。
-// ---------------------------------------------------------------------------
 template<typename _Alloc, typename _Up, typename _A1,
 	 bool = __alloc_has_construct1<_Alloc, _Up, _A1>::value>
   struct __alloc_construct_refdispatch1
@@ -1283,7 +1241,7 @@ template<typename _Alloc>
 	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
 
-    // 保引用重载（HUNT-MEMORY-REF-001）：非 const 左值实参按 `_A1&...` 绑定，
+    // 保引用重载：非 const 左值实参按 `_A1&...` 绑定，
     // 引用原样透传到目标构造函数（C++14 [allocator.traits.members]/5 完美转发
     // 的 C++98 载体等价）；const 左值/右值仍走上面的 const& 重载。含 move 载体
     // tag 的实参由 enable_if 排除，保持既有 tag 语义。
@@ -1365,14 +1323,12 @@ template<typename _Alloc>
       { __alloc_destroy_dispatch<_Alloc, _Up>::_S_do(__a, __p); }
   };
 
-// ---------------------------------------------------------------------------
 // allocator_traits（GCC: bits/alloc_traits.h，C++98 简化契约）
 //
 // 保真：public 接口按 GCC 原文行落地（allocate/deallocate/max_size/
 // select_on_container_copy_construction；construct/destroy 由共享基类提供）；
 // C++98 无表达式 SFINAE，探测版本统一取 GCC 的 "..." 兜底版本——本库
 // 分配器契约要求五件套 + max_size，故兜底分支即可（非 GCC 原文，逐处标注）。
-// ---------------------------------------------------------------------------
 template<typename _Alloc>
   struct allocator_traits : public __alloc_construct_ops<_Alloc>
   {
@@ -1395,8 +1351,7 @@ template<typename _Alloc>
 
     /// How the allocator is propagated on copy assignment
     // cxx14 适配：GCC 6.4 探测分配器嵌套类型、缺失回退 false_type；本库按同
-    // 语义探测（见上方 __pocca_select；A-R5-ALLOC-001 起 unordered 容器拷贝
-    // 赋值据此分派分配器传播）。
+    // 语义探测（见上方 __pocca_select；unordered 容器拷贝赋值据此分派分配器传播）。
     typedef typename __pocca_select<_Alloc>::type
       propagate_on_container_copy_assignment;
     /// How the allocator is propagated on move assignment
@@ -1405,8 +1360,8 @@ template<typename _Alloc>
     typedef cxx14::false_type propagate_on_container_move_assignment;
     /// How the allocator is propagated on swap
     // cxx14 适配：按 GCC 6.4 同款探测（见上方 __pocs_select）；容器成员/自由
-    // swap 经 __alloc_on_swap 分派：POC-SW=true 时交换分配器实例，false 时
-    // 不动分配器（[container.requirements.general]；A-R5-ALLOC-002）。
+    // swap 经 __alloc_on_swap 分派：POC-SW=true 时交换分配器实例，false 时不动
+    // 分配器（[container.requirements.general]）。
     typedef typename __pocs_select<_Alloc>::type
       propagate_on_container_swap;
     /// Whether all instances of the allocator type compare equal.
@@ -1469,25 +1424,22 @@ template<typename _Alloc>
 
     // construct/destroy 的 0~8 元转发家族由 __alloc_construct_ops 共享：
     // 容器子集 traits（本文件）与完整版 traits
-    // （detail/memory/allocator_traits.hpp）共用同一实现，避免逐字重复
-    // 漂移（CPD 去重；P18 的两个 traits 实体与行为均不变）。
+    // （detail/memory/allocator_traits.hpp）共用同一实现，避免逐字重复漂移
+    // （两个 traits 实体与行为均不变）。
   };
 
-// ---------------------------------------------------------------------------
 // __alloc_on_swap（GCC 6.4: bits/alloc_traits.h 的 std::__alloc_on_swap /
 // __do_alloc_on_swap）
 //
 // 语义：POC-SW = true 时交换两个分配器实例；false 时不动分配器
 // （[container.requirements.general]：此时标准要求两个容器的分配器相等）。
-// 修复 A-R5-ALLOC-002：原实现（各容器 _S_on_swap/__alloc_on_swap 全为 no-op）
-// 在用户分配器声明 propagate_on_container_swap=true 且实例不等时，swap 后
-// 存储易主但分配器实例不换 -> 析构时用错误实例释放（跨 allocator
-// deallocate，UB）。std 语义是交换分配器（id 1<->2）。
+// 若用户分配器声明 propagate_on_container_swap=true 且实例不等，不交换会让 swap
+// 后存储易主但分配器实例不换 -> 析构时用错误实例释放（跨 allocator deallocate，
+// UB）。std 语义是交换分配器（id 1<->2）。
 //
 // cxx14 适配：GCC 的 `using std::swap; swap(...)`（保留自定义 swap 的 ADL）
 // → 直接 ::std::swap；C++98 容器契约要求分配器满足 CopyAssignable/
 // CopyConstructible（[allocator.requirements]），::std::swap 即等价三交换。
-// ---------------------------------------------------------------------------
 template<typename _Alloc>
   void
   __do_alloc_on_swap(_Alloc& __one, _Alloc& __two, cxx14::true_type)

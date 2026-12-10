@@ -1,6 +1,4 @@
 /* ===========================================================================
- * tests/unit/functional/oracle/functional_bind_oracle_cases.hpp
- *
  * 双标准 oracle 差分（bind 组）共享用例表声明。两侧在 include 前各自定义
  * `namespace ct = std;` / `namespace ct = cxx14;`，用例实现只经 `ct::`。
  * 纯 C++98 语法。
@@ -55,7 +53,7 @@ static int fn_bind_twice(int __x) { return 2 * __x; }
 static int fn_bind_len(const char *__s) { return (int)std::strlen(__s); }
 static void fn_bind_assign(int &__dst, int __v) { __dst = __v; }
 
-/* const 绑定对象调用（BUG-FUNCTIONAL-010） */
+/* const 绑定对象调用 */
 template <typename _B>
 static int fn_bind_call_const0(const _B &__b)
 {

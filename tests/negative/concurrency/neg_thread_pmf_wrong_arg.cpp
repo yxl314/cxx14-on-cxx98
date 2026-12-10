@@ -1,5 +1,5 @@
-/* A 类约束：thread 的 INVOKE 参数不匹配仍必须拒绝（PMF 需要对象实参）。
- * 修复 PMF 支持后，此形态必须编译失败（不得被“万能可调用”入口吞掉）。 */
+/* A 类约束：thread 的 INVOKE 参数不匹配仍必须拒绝（PMF 需要对象实参），
+ * 不得被“万能可调用”入口吞掉。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 struct C { void add(int) { } };

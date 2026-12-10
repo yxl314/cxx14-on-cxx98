@@ -1,12 +1,10 @@
-// ===========================================================================
 // cxx14/container/forward_list.hpp —— C++98 版 std::forward_list
 //
-// 来源：third_party/gcc-6.4/include/c++/6/bits/forward_list.h（1420 行）
-//       + bits/forward_list.tcc（499 行）。GCC 6.4 该头是 C++14 专用实现
-//       （无 C++98 回退版本）：本文件**逐段拷贝 C++14 实现**后做设施替换，
-//       保留 GCC 的类名/成员/注释/控制流（_Fwd_list_node_base/_Fwd_list_node/
-//       _Fwd_list_iterator/_Fwd_list_const_iterator/_Fwd_list_base/
-//       _Fwd_list_impl/forward_list 及全部 Doxygen 注释）。
+// 来源：third_party/gcc-6.4/include/c++/6/bits/forward_list.h +
+// bits/forward_list.tcc。GCC 6.4 该头是 C++14 专用实现（无 C++98 回退版本）：
+// 本文件**逐段拷贝 C++14 实现**后做设施替换，保留 GCC 的类名/成员/注释/控制流
+// （_Fwd_list_node_base/_Fwd_list_node/_Fwd_list_iterator/_Fwd_list_const_iterator/
+// _Fwd_list_base/_Fwd_list_impl/forward_list 及全部 Doxygen 注释）。
 //
 // C++11/14 设施 -> 本库 C++98 等效能力：
 //   * 右值引用/移动：move 构造/赋值、push_front(_Tp&&)、insert_after(pos,_Tp&&)、
@@ -21,7 +19,6 @@
 //     __gnu_cxx::__aligned_buffer -> cxx14::aligned_storage；
 //   * 区间构造/assign/insert_after 用整数/迭代器标签分派替代 _RequireInputIter
 //     与 is_assignable 表达式 SFINAE（C++98 无表达式 SFINAE，与 list 一致）。
-// ===========================================================================
 //
 // B 类边界（C++98 载体，必须按此使用才可移植）：
 //   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
@@ -129,8 +126,8 @@ struct __fwd_list_alloc_traits
 		return _Base::select_on_container_copy_construction(__a);
 	}
 
-	// C++14 _Alloc_traits::_S_on_swap 的等价钩子：POC-SW=true 时交换分配器
-	// 实例（[container.requirements.general]；A-R5-ALLOC-002）。
+	// C++14 _Alloc_traits::_S_on_swap 的等价钩子：交换分配器实例
+	// （[container.requirements.general]）。
 	static void _S_on_swap(_Alloc &__one, _Alloc &__two)
 	{
 		::cxx14::detail::container::__alloc_on_swap(__one, __two);

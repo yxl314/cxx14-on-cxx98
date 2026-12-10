@@ -1,28 +1,15 @@
-// ===========================================================================
-// atomic_spinlock_contention_test.cpp —— spinlock::lock 自旋等待尾部（sync 后端强制 TU）
-// ===========================================================================
-/* 覆盖目标（task-74）：atomic.hpp spinlock::lock 的 `#else`（__sync_*）分支
- *   while (CXX14_ATOMIC_RAW_SYNC_LOCK_TEST_AND_SET(&_M_lock, 1))
- *       CXX14_DETAIL_CPU_RELAX();
- * 该 while 体只在「锁已被另一线程持有」时执行（争用下可达）；单线程 lock/try_lock
- * 只走 while 条件一次（循环体 0 次），故需真实争用。本 TU 用 CXX14_FORCE_SYNC_BACKEND
- * 让 spinlock 编译到 __sync_* 分支（与 atomic_backend_sync_* / atomic_raw_sync_fallback_test
- * 同一平台门控），并用 pthread 互斥量 + 条件变量做无数据竞争的确定性握手：
- *   holder 线程持锁 → 通知 main → main 置「即将 lock」标志后调用 lock（必然自旋）
- *   → holder 看到标志后忙等一段窗口再 unlock（窗口内 main 必定执行 while 体/CPU_RELAX）。
- *
- * task-143（六机验收 win11 阻塞）：本 TU 是 POSIX/__sync_* 专属用例；MSVC 无 __sync_*
- * 内建（atomic_backend.hpp 文档化 #error），整 TU 编译为空，CMake 侧按同名 #define
- * 探测跳过注册（见 cxx14_add_gtest_test 的 POSIX 专属门控）。
- */
+// spinlock::lock 自旋等待尾部覆盖（sync 后端强制 TU）：`#else`（__sync_*）分支的
+// while 体只在「锁已被另一线程持有」时执行，单线程只走条件一次、循环体 0 次，故需
+// 真实争用。本 TU 用 pthread 互斥量 + 条件变量做无数据竞争的确定性握手（holder 持锁
+// → main 置标志后调用 lock 必然自旋 → holder 忙等一段窗口再 unlock）。
+// 本 TU 是 POSIX/__sync_* 专属用例：MSVC 无 __sync_* 内建，整 TU 编译为空并跳过注册。
 #if (defined(__GNUC__) || defined(__clang__)) \
     && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
     && !defined(CXX14_FORCE_LOCK_BACKEND) \
     && !defined(CXX14_FORCE_ATOMIC_BACKEND)
-/* 编译配置（同 atomic_raw_sync_fallback_test）：构建方显式覆盖**能力宏**，
- * 让 spinlock::lock/try_lock 的 `#else`（__sync_*）分支参与编译——仅定义
- * CXX14_FORCE_SYNC_BACKEND 只切后端分派，CXX14_ATOMIC_USE_BUILTINS 仍按
- * 编译器能力为 1，spinlock 会走 builtins 分支（本测试第一版实测如此）。 */
+/* 编译配置：构建方显式覆盖能力宏，让 spinlock::lock/try_lock 的 `#else`（__sync_*）
+ * 分支参与编译——仅定义 CXX14_FORCE_SYNC_BACKEND 只切后端分派，CXX14_ATOMIC_USE_BUILTINS
+ * 仍按编译器能力为 1，spinlock 会走 builtins 分支。 */
 #define CXX14_HAS_ATOMIC_BUILTINS 0
 #define CXX14_HAS_SYNC_BUILTINS 1
 #define CXX14_FORCE_SYNC_BACKEND 1
@@ -67,10 +54,9 @@ void* holder_main(void* arg)
 		if (seen)
 			break;
 	}
-	/* 墙钟时间窗（200ms）而非固定指令数：TSan/ASan 重度插桩会把 2e6 次循环
-	 * 放大到分钟级（v8.3.1 TSan 全量实测 ctest 300s TIMEOUT）；时间窗在
-	 * 任何插桩倍率下都保证 main 的 while 条件至少观察一次「已占用」，同时
-	 * 有界（gettimeofday 无 -lrt 依赖，centos6/clang3.4 可用）。 */
+	/* 墙钟时间窗（200ms）而非固定指令数：TSan/ASan 重度插桩会把 2e6 次循环放大到
+	 * 分钟级；时间窗在任何插桩倍率下都保证 main 的 while 条件至少观察一次「已占用」，
+	 * 同时有界（gettimeofday 无 -lrt 依赖，centos6/clang3.4 可用）。 */
 	{
 		struct timeval __start, __now;
 		volatile long window = 0;

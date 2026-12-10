@@ -1,11 +1,6 @@
-// ===========================================================================
-// tests/unit/functional/functional_reference_wrapper_test.cpp
-//
-// 契约簇：cxx14::reference_wrapper / ref / cref（[refwrap] 20.9.4）
-// 标准依据：C++14 [refwrap]：reference_wrapper<T> 引用语义拷贝构造/赋值、
-//   get()/operator T&、target_type 口径、ref/cref 的 wrapper 去重与 const 语义；
-//   C++14 [func.require]：reference_wrapper 可调用时按 invoke 语义调用。
-// ===========================================================================
+// reference_wrapper / ref / cref 契约测试（[refwrap] 20.9.4）。
+// 引用语义拷贝构造/赋值、get()/operator T&、target_type 口径、
+// ref/cref 的 wrapper 去重与 const 语义；可调用时按 [func.require] invoke 语义调用。
 
 #include <gtest/gtest.h>
 
@@ -40,9 +35,6 @@ int refwrap_pick(const int &) { return 1; }
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 引用语义 / get / operator T& / type
-// ---------------------------------------------------------------------------
 TEST(FunctionalReferenceWrapper, ReferenceSemantics)
 {
   int __v = 5;
@@ -76,17 +68,17 @@ TEST(FunctionalReferenceWrapper, AddressOfWithOverloadedOperator)
   tricky_address::decoy = reinterpret_cast<tricky_address *>(0x1);
   tricky_address::real = cxx14::addressof(__t);
 
-  // SD-01 回归：断言必须用 cxx14::addressof，不能写 `&x == &y`——两侧都会调用
-  // 重载 operator& 返回同一个 decoy，导致恒真（旧写法正是这么漏掉 const 档缺陷）。
+  // 断言必须用 cxx14::addressof，不能写 `&x == &y`——两侧都会调用
+  // 重载 operator& 返回同一个 decoy，导致恒真，会漏掉 const 档缺陷。
   tricky_address *const __real_addr = cxx14::addressof(__t);
 
-  // ref() 必须绕过重载 operator& 取真实地址（BUG-MOVE-001 同源）
+  // ref() 必须绕过重载 operator& 取真实地址
   cxx14::reference_wrapper<tricky_address> __r = cxx14::ref(__t);
   EXPECT_TRUE(cxx14::addressof(__r.get()) == __real_addr);
   EXPECT_TRUE(cxx14::addressof(__r.get()) != tricky_address::decoy);
   EXPECT_EQ(42, __r.get().v);
 
-  // cref 同理：SD-01 的 const 档曾用 `&__r` 取到 decoy（0x1），get()/解引用即 UB/段错误
+  // cref 同理：若用 `&__r` 取到 decoy（0x1），get()/解引用即 UB/段错误
   const tricky_address &__ct = __t;
   cxx14::reference_wrapper<const tricky_address> __cr = cxx14::cref(__ct);
   EXPECT_TRUE(cxx14::addressof(__cr.get()) == __real_addr);
@@ -99,9 +91,6 @@ TEST(FunctionalReferenceWrapper, AddressOfWithOverloadedOperator)
   EXPECT_EQ(42, __cr2.get().v);
 }
 
-// ---------------------------------------------------------------------------
-// ref / cref 的 wrapper 去重与 const 语义
-// ---------------------------------------------------------------------------
 TEST(FunctionalReferenceWrapper, RefCref)
 {
   int __v = 1;
@@ -115,14 +104,13 @@ TEST(FunctionalReferenceWrapper, RefCref)
   EXPECT_EQ(2, __cr.get());
   EXPECT_TRUE((cxx14::is_same<cxx14::reference_wrapper<const int>::type,
                               const int>::value));
-  // cref 结果绑定到同一对象
   EXPECT_TRUE((std::size_t)&__cr.get() == __addr);
 
   // ref(reference_wrapper) 去重（不套两层 wrapper）
   cxx14::reference_wrapper<int> __r2 = cxx14::ref(__r);
   __r2.get() = 3;
   EXPECT_EQ(3, __v);
-  EXPECT_TRUE((cxx14::is_same< // ref 返回同一 wrapper 类型
+  EXPECT_TRUE((cxx14::is_same<
                    cxx14::reference_wrapper<int>,
                    cxx14::reference_wrapper<int> >::value));
 
@@ -135,9 +123,7 @@ TEST(FunctionalReferenceWrapper, RefCref)
   EXPECT_EQ(1, refwrap_pick(__cr.get()));
 }
 
-// ---------------------------------------------------------------------------
 // reference_wrapper 可调用：0~8 元（按 invoke 语义）
-// ---------------------------------------------------------------------------
 TEST(FunctionalReferenceWrapper, CallableWrappers)
 {
   // C++98 边界：reference_wrapper::operator() 的实参按左值引用接收，
@@ -174,7 +160,6 @@ TEST(FunctionalReferenceWrapper, CallableWrappers)
   EXPECT_EQ(44, cxx14::ref(__f8)(__a1, __a2, __a3, __a4, __a5, __a6, __a7,
                                   __a8));
 
-  // 函数指针包裹
   int (*__fp)(int, int) = &fntest::add2;
   int __x = 3, __y = 4;
   EXPECT_EQ(7, cxx14::ref(__fp)(__x, __y));
@@ -187,12 +172,9 @@ TEST(FunctionalReferenceWrapper, CallableWrappers)
   EXPECT_EQ(5, __w.m);
 }
 
-// ---------------------------------------------------------------------------
-// reference_wrapper 与 function / 容器互操作
-// ---------------------------------------------------------------------------
 TEST(FunctionalReferenceWrapper, FunctionAndContainerInterop)
 {
-  // function 保存 reference_wrapper：target_type 报告 wrapper（GCC 6.4 语义）
+  // function 保存 reference_wrapper：target_type 报告 wrapper（libstdc++ 语义）
   fntest::fun1 __obj;
   cxx14::function<int(int)> __f(cxx14::ref(__obj));
   EXPECT_EQ(3, __f(2));

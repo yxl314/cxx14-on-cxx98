@@ -1,19 +1,8 @@
-// ===========================================================================
-// sequence_edge_branches_test.cpp —— 序列容器分支边界补全（测试重写 Phase 1）
+// sequence_edge_branches_test.cpp —— 序列容器公开契约的条件分支边界补全
 //
-// 目的：把公开头里的**普通条件分支两侧**都跑到（不是制造覆盖率数字），
-// 覆盖 gcov 报告里仍单侧未命中的公开契约分支：
-//   * vector：空区间搬移/分配 0、self-assign、self-move-assign、emplace_back
-//     0 元扩容、resize 缩小、shrink_to_fit 的 no-op、fill-insert n==0、
-//     insert 区间空、vector<bool> 的 0 次插入/默认构造空存储；
-//   * deque：两端 push/pop 的快慢路径、首部/尾部 insert、resize 缩小、
-//     assign 空区间、首块/尾块边界；
-//   * list：merge 空表、equal 区间、splice 自引用、assign 空、unique 谓词；
-//   * forward_list：splice_after 整表/空表/自身、merge 空表、equal 边界。
-//
-// 标准依据：C++14 [container.requirements] 23.2 与各容器条款；
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// 契约文件：docs/test-contract/container-sequences.md；标准依据 C++14
+// [container.requirements] 与各容器条款。覆盖 vector / deque / list /
+// forward_list 的普通条件分支两侧（空区间 / 0 元 / self 操作 / 首尾边界）。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -60,9 +49,7 @@ long fwd_count(const _Flist& l)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 1. vector：空区间 / 空分配 / self 操作 / 0 元与 0 次插入
-// ---------------------------------------------------------------------------
 TEST(SequenceEdgeBranches, vector_empty_paths)
 {
   // 默认构造：_M_allocate(0) 返回空指针，_M_deallocate 走 null 判断
@@ -109,9 +96,8 @@ TEST(SequenceEdgeBranches, vector_empty_paths)
     v = alias;
     EXPECT_EQ(3u, v.size());
     EXPECT_EQ(2, v[2]);
-    /* self-move-assign 用独立的单元素容器直接构造（原写法 v.resize(1) 触发
-     * GCC11 -O3 在 _M_default_append 内联链上的 -Wstringop-overflow 假阳性；
-     * 见 task-145 报告，ASan -O3 复核无真实越界）。 */
+/* self-move-assign 用独立的单元素容器直接构造：原写法 v.resize(1) 会触发
+* GCC -O3 在 _M_default_append 内联链上的 -Wstringop-overflow 假阳性（无真实越界）。 */
     cxx14::vector<int> w(1, 2);
     w = cxx14::move(w); // self-move-assign：必须被守卫（不得清空自己）
     EXPECT_EQ(1u, w.size());
@@ -192,9 +178,7 @@ TEST(SequenceEdgeBranches, vector_bool_empty_paths)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 2. deque：两端快慢路径、首/尾插入、resize 缩小、assign 空
-// ---------------------------------------------------------------------------
 TEST(SequenceEdgeBranches, deque_boundary_paths)
 {
   cxx14::deque<int> d;
@@ -266,9 +250,7 @@ TEST(SequenceEdgeBranches, deque_boundary_paths)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 3. list：merge 空表、equal 边界、splice 自身、assign 空、unique 谓词
-// ---------------------------------------------------------------------------
 TEST(SequenceEdgeBranches, list_boundary_paths)
 {
   // merge 空表（for 循环不执行的另一侧）
@@ -337,9 +319,7 @@ TEST(SequenceEdgeBranches, list_boundary_paths)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 4. forward_list：splice_after 自身/空、merge 空、equal 边界
-// ---------------------------------------------------------------------------
 TEST(SequenceEdgeBranches, forward_list_boundary_paths)
 {
   // splice_after 自身（__end == 0 与正常两侧）
@@ -395,6 +375,6 @@ TEST(SequenceEdgeBranches, forward_list_boundary_paths)
     cxx14::forward_list<int> x(a, a + 2), y(a, a + 2);
     x.splice_after(x.before_begin(), y, y.before_begin(), y.begin());
     EXPECT_EQ(2L, fwd_count(x));  // x 不变
-    EXPECT_EQ(2L, fwd_count(y));  // 空区间 no-op：y 也不变（旧弱断言只查 x=2）
+    EXPECT_EQ(2L, fwd_count(y));  // 空区间 no-op：y 也不变
   }
 }

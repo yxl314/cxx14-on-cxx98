@@ -1,6 +1,5 @@
 /* ===========================================================================
- * unique_ptr_oracle_stdref.cpp —— unique_ptr 组 oracle 的 std/C++14 参考侧。
- * 由 CMake 用 C++14 独立编译成 STATIC 库；只 include 标准库头 + 共享用例表。
+ * unique_ptr 组 oracle 的 std/C++14 参考侧；只 include 标准库头 + 共享用例表。
  * =========================================================================== */
 #include <memory>
 #include <utility>

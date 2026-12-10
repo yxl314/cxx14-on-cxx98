@@ -1,12 +1,6 @@
-/* ===========================================================================
- * chrono 契约测试：time_point（[time.point] 20.11.6）。
- *
+/* chrono 契约测试：time_point（[time.point] 20.11.6）。
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 覆盖契约（docs/test-contract/chrono.md §1.3 #26~#34）：
- *   clock/duration/rep/period 类型别名、三种构造、time_since_epoch、
- *   += -=、四种自由算术、六种比较、time_point_cast、min/max。
- * 时钟测试不依赖真实时间：这里全部用自定义 TestClock + duration 构造。
- * =========================================================================== */
+ * 时钟测试不依赖真实时间：全部用自定义 TestClock + duration 构造。 */
 
 #include <cxx14/chrono/chrono.hpp>
 
@@ -34,9 +28,7 @@ typedef cxx14::chrono::time_point<TestClock, seconds> tp_s;
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. 类型别名（契约 #26）                                                    */
-/* ------------------------------------------------------------------------- */
+/* 1. 类型别名（契约 #26） */
 TEST(ChronoTimePoint, TypeAliases)
 {
 	EXPECT_TRUE(!!(cxx14::is_same<tp_ms::clock, TestClock>::value));
@@ -51,9 +43,7 @@ TEST(ChronoTimePoint, TypeAliases)
 		       tp_ms>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 构造与观察（契约 #27~#29）                                              */
-/* ------------------------------------------------------------------------- */
+/* 2. 构造与观察（契约 #27~#29） */
 TEST(ChronoTimePoint, ConstructAndObserve)
 {
 	/* 默认构造 = epoch（duration::zero()） */
@@ -79,9 +69,7 @@ TEST(ChronoTimePoint, ConstructAndObserve)
 	EXPECT_TRUE((cp.time_since_epoch().count() == 5));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. 算术：+= -=、四种自由算符、tp-tp（契约 #30、#33）                       */
-/* ------------------------------------------------------------------------- */
+/* 3. 算术：+= -=、四种自由算符、tp-tp（契约 #30、#33） */
 TEST(ChronoTimePoint, Arithmetic)
 {
 	tp_ms tp(milliseconds(1000));
@@ -112,9 +100,7 @@ TEST(ChronoTimePoint, Arithmetic)
 	EXPECT_TRUE(((tp_ms() + milliseconds(7)).time_since_epoch().count() == 7));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. 比较六种（契约 #34）                                                    */
-/* ------------------------------------------------------------------------- */
+/* 4. 比较六种（契约 #34） */
 TEST(ChronoTimePoint, Comparisons)
 {
 	tp_ms a(milliseconds(1000));
@@ -135,9 +121,7 @@ TEST(ChronoTimePoint, Comparisons)
 	EXPECT_TRUE((tp_s(seconds(1)) < tp_ms(milliseconds(1500))));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. time_point_cast（契约 #32）                                             */
-/* ------------------------------------------------------------------------- */
+/* 5. time_point_cast（契约 #32） */
 TEST(ChronoTimePoint, Cast)
 {
 	tp_ms tp(milliseconds(1500));
@@ -163,9 +147,7 @@ TEST(ChronoTimePoint, Cast)
 		     .time_since_epoch().count() == 2000));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. special values（契约 #31）                                              */
-/* ------------------------------------------------------------------------- */
+/* 6. special values（契约 #31） */
 TEST(ChronoTimePoint, SpecialValues)
 {
 	EXPECT_TRUE((tp_ms::max() > tp_ms::min()));

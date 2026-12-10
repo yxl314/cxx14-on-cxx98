@@ -1,16 +1,8 @@
-// ===========================================================================
-// sequence_oracle_test.cpp —— 序列容器 oracle 双标准差分（被测侧）。
+// 序列容器 oracle 双标准差分（被测侧）。
 //
-// 被测侧用 -std=c++98 编译 cxx14:: 容器；参考侧
-// oracle/sequence_oracle_stdref.cpp 用 -std=c++14 编译 std:: 容器；两侧求值
-// 同一张用例表（oracle/sequence_oracle_cases.hpp 的 SEQ_ORACLE_CASE_LIST），
-// 运行期逐项比较 {name, value}，任何不一致即 FAIL（禁止静默白名单）。
-//
-// 覆盖：vector / vector<bool> / deque / list / forward_list / array 的
-// 构造/容量/元素访问/修改器（含区间插入删除）/splice/merge/sort/unique/
-// remove/reverse/比较运算/迭代器算术等关键公开契约。
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// 被测侧用 -std=c++98 编译 cxx14:: 容器；参考侧 oracle/sequence_oracle_stdref.cpp 用 -std=c++14
+// 编译 std:: 容器；两侧求值同一张用例表，运行期逐项比较 {name, value}，任何不一致即 FAIL
+// （禁止静默白名单）。契约文件：docs/test-contract/container-sequences.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -32,7 +24,6 @@ const int seq_oracle_local_count =
 
 } // namespace
 
-// 双标准差分：cxx14（C++98 编译）与 std（C++14 编译参考库）逐项一致。
 TEST(SequenceOracle, DualStandardCasesMatchStd)
 {
 	const SEQ_ORACLE_CASE* std_cases = seq_oracle_std_cases();

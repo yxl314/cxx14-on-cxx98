@@ -1,6 +1,5 @@
-/* call_once INVOKE 语义（BUG-TW-CONCURRENCY-002 回归、task-113 修复后的绿色正向用例）。
- * 契约：[thread.once.callonce] 要求 INVOKE(decay-copy(f), decay-copy(args)...)；
- * C++14 下成员函数指针/成员数据指针/mem_fn 结果均可作为 callable 传给 call_once。
+/* call_once INVOKE 语义契约：要求 INVOKE(decay-copy(f), decay-copy(args)...)；
+ * 成员函数指针/成员数据指针/mem_fn 结果均可作为 callable 传给 call_once。
  * C++98 边界：字面量/临时量无法绑定成员函数形参——本测试按 invoke 文档口径
  * 先存局部变量或直接用成员指针（INVOKE 分派在库内完成）。 */
 #include <cxx14/concurrency/concurrency.hpp>
@@ -70,15 +69,14 @@ TEST(CallOnceInvoke, ConstMemberFunctionPointer)
   EXPECT_EQ(9, c.read());
 }
 
-/* 注：call_once(flag, &T::data, &t)（成员数据指针 + 对象指针）在当前修复后
- * 仍编译失败 —— 已登记 BUG-TW-CONCURRENCY-003（invoke 对 const 指针左值实参的
- * 重载分派缺口），修复后应补正例，故此处暂不写期望失败的用例。 */
+/* 注：call_once(flag, &T::data, &t)（成员数据指针 + 对象指针）仍编译失败
+ * ——已登记边界（invoke 对 const 指针左值实参的重载分派缺口），修复后应补正例。 */
 
 TEST(CallOnceInvoke, MemberFunctionWithObjectReference)
 {
   /* 对象引用形态：用 reference_wrapper 显式表达"对原对象的引用"（std 合法）。
    * 注：cxx14 实现对裸对象实参按引用转发而非 std 的 decay-copy（复制入参），
-   * 属 B/C 类边界（见报告），故正向用例统一用 ref() 表达可见副作用。 */
+   * 属 B/C 类边界，故正向用例统一用 ref() 表达可见副作用。 */
   cxx14::once_flag flag;
   Counter c;
   cxx14::call_once(flag, &Counter::bump, cxx14::ref(c));
@@ -117,7 +115,7 @@ TEST(CallOnceInvoke, ConcurrentMemberPointerOnceOnly)
   EXPECT_EQ(1, c.value);
 }
 
-// BUG-TW-CONCURRENCY-003 回归：成员数据指针形态（std C++14 合法）。
+// 成员数据指针形态（std C++14 合法）。
 namespace
 {
 struct DataHolder

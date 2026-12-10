@@ -2,7 +2,7 @@
 #define CXX14_TESTS_UTILITY_MAKE_PAIR_CASES_HPP 1
 
 /* ===========================================================================
- * utility 模块双标准 oracle 差分「make_pair 契约」共享声明（Phase 0 机制）。
+ * utility 模块双标准 oracle 差分「make_pair 契约」共享声明。
  *
  * 被测侧：make_pair_test.cpp（gtest，C++98，include <cxx14/utility/utility.hpp>）
  * 参考侧：oracle/make_pair_stdref.cpp（C++14，只 include <utility>/<functional>）

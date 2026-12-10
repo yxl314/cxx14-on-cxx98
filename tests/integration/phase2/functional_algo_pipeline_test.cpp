@@ -1,11 +1,8 @@
 /* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 3：functional + 算法
- *
- * 真实场景：书目处理流水线——function 抽象策略、bind 生成谓词、mem_fn 取
- * 成员、reference_wrapper 排序索引、transform 抽取字段。调用链跨 5 个模块：
- *   functional（function/bind/mem_fn/placeholders/ref/reference_wrapper） +
- *   algorithm（sort/find_if/count_if/transform/for_each） + container（vector）
- *   + smart_ptr（shared_ptr 所有权池） + utility（make_pair/pair 计数表）
+ * 集成测试 · functional + 算法：书目处理流水线——function 抽象策略、bind 生成谓词、
+ * mem_fn 取成员、reference_wrapper 排序索引、transform 抽取字段；调用链跨 functional
+ * （function/bind/mem_fn/placeholders/ref）+ algorithm（sort/find_if/count_if/transform/
+ * for_each）+ container（vector）+ smart_ptr（shared_ptr 所有权池）+ utility（pair 计数表）。
  * 黑盒：只 include 伞头。
  * =========================================================================== */
 
@@ -86,8 +83,8 @@ TEST(IntegrationFunctionalAlgo, FunctionWrapsCallables)
 	EXPECT_EQ(12.5, price_of(b));
 
 	/* bind 直接取成员（成员指针 + 非常量对象实参）。
-	   注：const 对象的同一写法当前不可用（见报告 F2：bind 成员数据 + const 对象
-	   的返回类型按 R& 声明而 INVOKE 得到 const R&）；const 取成员用 mem_fn。 */
+	   注：const 对象的同一写法不可用（bind 成员数据的返回类型按 R& 声明，而 INVOKE
+	   得到 const R&）；const 取成员用 mem_fn。 */
 	Book mut("m", 3.0, 2003);
 	cxx14::function<int(Book &)> year_of =
 		cxx14::bind(&Book::year, cxx14::placeholders::_1);

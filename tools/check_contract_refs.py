@@ -18,6 +18,15 @@ import re
 import subprocess
 import sys
 
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate import profile                                # noqa: E402
+from gate.markdown import (find_column, is_divider_row,  # noqa: E402
+                           iter_tables, split_cells)
+
+PROF = profile.load()
+
 G4_MODULES = ["atomic", "bitset", "chrono", "variadic", "type_traits"]
 
 
@@ -44,58 +53,21 @@ def list_tests(repo):
     return mapping
 
 
-def split_cells(line):
-    """markdown 行按未转义 `|` 切分（`\\|` 属于单元格内容）。"""
-    line = line.strip()
-    if line.startswith("|"):
-        line = line[1:]
-    if line.endswith("|"):
-        line = line[:-1]
-    cells, buf, esc = [], [], False
-    for ch in line:
-        if esc:
-            buf.append(ch)
-            esc = False
-        elif ch == "\\":
-            esc = True
-        elif ch == "|":
-            cells.append("".join(buf).strip())
-            buf = []
-        else:
-            buf.append(ch)
-    cells.append("".join(buf).strip())
-    return cells
-
-
-def iter_tables(text):
-    cur = []
-    for ln in text.splitlines() + [""]:
-        if ln.strip().startswith("|"):
-            cur.append(ln)
-        else:
-            if cur:
-                yield cur
-                cur = []
-
-
 def class_counts(text):
+    """按表内「类」列统计 A/B/C/D 行数（表格解析统一走 gate.markdown）。"""
     import collections
     cnt = collections.Counter()
     rows = 0
-    for table in iter_tables(text):
+    for table in iter_tables(text.splitlines()):
         head = split_cells(table[0])
-        cidx = None
-        for i, h in enumerate(head):
-            if re.match(r"^A\s*/\s*B\s*/\s*C\s*/\s*D", h) or h in ("类", "分类"):
-                cidx = i
-                break
+        cidx = find_column(head, r"^A\s*/\s*B\s*/\s*C\s*/\s*D")
+        if cidx is None:
+            cidx = find_column(head, r"^(类|分类)$")
         if cidx is None:
             continue
         for ln in table[1:]:
             cells = split_cells(ln)
-            if len(cells) != len(head):
-                continue
-            if all(re.fullmatch(r"[-: ]*", c) for c in cells):
+            if len(cells) != len(head) or is_divider_row(cells):
                 continue
             m = re.match(r"^\**\s*(A|B|C|D)", cells[cidx])
             if m:
@@ -165,10 +137,10 @@ def main():
     args = ap.parse_args()
     repo = args.repo
     # 两种真实布局：新布局 docs/ 与 include/ 同级在仓库根（--repo .）；
-    # 旧布局 --repo . 时 docs 在仓库根（src/../docs）。
+    # 旧布局 --repo . 时 docs 在仓库根（src/../docs）。契约目录来自档案。
     docs_candidates = [
-        os.path.join(repo, "docs", "test-contract"),
-        os.path.join(repo, "..", "docs", "test-contract"),
+        os.path.join(repo, PROF.contract_dir),
+        os.path.join(repo, "..", PROF.contract_dir),
     ]
     docs = None
     for cand in docs_candidates:

@@ -1,19 +1,8 @@
-// ===========================================================================
-// sequence_remaining_arms_test.cpp —— 剩余回滚臂定点覆盖（收尾第 2 批）
-//
-// 覆盖 lead 清单中剩余的可执行臂：
-//   * deque：_M_range_initialize(forward) 逐节点、_M_insert_aux 后段分支、
-//     _M_default_append 回滚、_M_reallocate_map 不扩容分支、_M_shrink_to_fit 辅助；
-//   * list：变参 _M_create_node 回滚、不等分配器赋值 erase 段、unique(pred) 两分支、
-//     assign 区间搬移回滚；
-//   * forward_list：变参 _M_create_node 回滚；
-//   * vector：emplace(pos=end, 4 元)、self 拷贝赋值、shrink_to_fit no-op。
-//
+// sequence_remaining_arms_test.cpp —— 序列容器异常回滚臂：构造/分配/比较抛出后的基本保证与尺寸回滚。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 用例刻意触发 -Wself-assign-overloaded（语义不变）；旧 clang 无此诊断，直接写 pragma 会触发 -Wunknown-pragmas → 按 __has_warning 门控。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"
@@ -117,9 +106,7 @@ int Counted::live = 0;
 long Counted::throw_at = -1;
 long Counted::assign_at = -1;
 
-/* P1-C：超大分配注入（>reject_above 元素即抛 bad_alloc）。用注入式 allocator
-   在 sanitizer（ASan/TSan）下真实覆盖「超 max_size 由 allocator 先失败」路径，
-   替代不可实现的真实巨分配；删除原 `#if !defined(__SANITIZE_ADDRESS__)` 跳过。 */
+/* 超大分配注入：>reject_above 元素即抛 bad_alloc，使「超 max_size 由 allocator 先失败」路径在 sanitizer/64/32 位均可真实覆盖。 */
 bool g_state_alloc_reject_big = false;
 enum { g_state_alloc_reject_above = 1 << 16 };
 
@@ -226,9 +213,6 @@ long ThrowingComp::throw_at = -1;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. list / forward_list：变参 _M_create_node 回滚 + 赋值 erase 段 + unique(pred)
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, list_variadic_and_assign)
 {
   // 变参 create_node（emplace_back 2/3 元）构造抛出 -> 释放节点
@@ -320,10 +304,6 @@ TEST(SequenceRemainingArms, forward_list_variadic_create)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 2. deque：range 初始化逐节点 / _M_insert_aux 后段 / default_append 回滚 /
-//            map 不扩容分支 / shrink_to_fit 辅助
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, deque_remaining)
 {
   // __deque_detail::fill(deque_iterator,...) 多节点 span（>=3 节点）
@@ -407,9 +387,6 @@ TEST(SequenceRemainingArms, deque_remaining)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 3. vector：emplace(end, 4 元) / self 拷贝赋值 / shrink_to_fit no-op
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, vector_remaining)
 {
   {
@@ -435,9 +412,6 @@ TEST(SequenceRemainingArms, vector_remaining)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 4. list / forward_list：tag 移动建节点的元素构造回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, tag_create_node_rollback)
 {
   // list::push_back(tag)：_M_create_node(tag) 的 construct 抛出 -> 释放节点
@@ -479,9 +453,6 @@ TEST(SequenceRemainingArms, tag_create_node_rollback)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 5. deque：前段 range insert 的 move_a 分支 + 超长 fill insert 的 length_error
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, deque_front_range_and_length_error)
 {
   // 前段 range insert（elemsbefore >= n）：move_a + copy + copy
@@ -521,9 +492,8 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
     EXPECT_EQ((std::size_t)(8 * BLOCK + 2), d.size());
     Counted::reset();
   }
-  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error（或
-  // allocator 先失败抛 bad_alloc）。P1-C：注入式 allocator 后 sanitizer/64/32
-  // 位全平台同路径覆盖，不再跳过。
+  // 超 max_size 的 fill insert：_M_new_elements_at_* 抛 length_error（或 allocator
+  // 先失败抛 bad_alloc）；注入式 allocator 使该路径在 sanitizer/64/32 位同路径覆盖。
   {
     typedef cxx14::deque<int, StateAlloc<int> > huge_deque;
     huge_deque d(4, 1);
@@ -561,10 +531,6 @@ TEST(SequenceRemainingArms, deque_front_range_and_length_error)
   EXPECT_EQ(0, Counted::live);
 }
 
-
-// ---------------------------------------------------------------------------
-// 7. forward_list：移动 + 分配器构造（不等分配器 -> 逐元素搬移）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, forward_list_move_ctor_alloc)
 {
   {
@@ -581,9 +547,6 @@ TEST(SequenceRemainingArms, forward_list_move_ctor_alloc)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 8. list：不等分配器移动赋值（目标更长 -> erase 段）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, list_move_assign_unequal)
 {
   {
@@ -600,9 +563,6 @@ TEST(SequenceRemainingArms, list_move_assign_unequal)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 9. list：merge 比较抛出 -> 尺寸回滚（__catch 臂）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, list_merge_rollback)
 {
   {
@@ -654,9 +614,6 @@ TEST(SequenceRemainingArms, list_merge_rollback)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 10. deque：后段超长 fill insert 的 length_error（_M_new_elements_at_back）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, deque_back_length_error)
 {
   // 节点尾部只剩 1 个空位（vacancies < 4）时超长插入才会命中
@@ -675,9 +632,6 @@ TEST(SequenceRemainingArms, deque_back_length_error)
   EXPECT_EQ(100u, d.size());
 }
 
-// ---------------------------------------------------------------------------
-// 11. deque：erase 四象限 + 两端/中点 emplace + tag 插入两端 + moved-from 析构
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, deque_erase_quadrants)
 {
   // erase(pos)：pos 在 begin / 中间靠前 / 中间靠后 / end-1
@@ -752,9 +706,6 @@ TEST(SequenceRemainingArms, deque_emplace_and_tag_ends)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 12. list / forward_list：自操作臂（self assign/splice/merge/sort）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, list_self_operations)
 {
   // 自拷贝赋值 / 自移动赋值
@@ -797,9 +748,6 @@ TEST(SequenceRemainingArms, forward_list_self_operations)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 13. deque：erase 全象限 + 空搬移臂（uninitialized_move_a 空区间）
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, deque_erase_empty_arms)
 {
   // erase(pos) 四象限：begin / 中间前 / 中间后 / end-1
@@ -854,9 +802,6 @@ TEST(SequenceRemainingArms, deque_erase_empty_arms)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 14. list：splice/merge/unique 的条件臂
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, list_condition_arms)
 {
   // splice(pos, other) 空表 / 非空表
@@ -930,9 +875,6 @@ TEST(SequenceRemainingArms, list_condition_arms)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 15. 模板实例化 × 条件方向：Counted 容器上的 erase/insert/merge 全方向
-// ---------------------------------------------------------------------------
 TEST(SequenceRemainingArms, instantiation_directions)
 {
   // deque<Counted>::erase 四象限 + 区间四象限（覆盖实例化块 arm 4/5）

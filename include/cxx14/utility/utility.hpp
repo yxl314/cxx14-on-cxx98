@@ -27,28 +27,17 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/utility/utility.hpp —— utility 模块聚合头
 //
-// 来源（third_party/gcc-6.4/include/c++/6/utility + bits/stl_pair.h，按
-// C++14 语义落地）：
-//   - pair / make_pair / 比较：已在 detail/container/pair.hpp 实现（容器支撑层），
-//     本模块把 pair 提升为公开 <utility> 面（GCC <utility> 引入 bits/stl_pair.h）；
-//     不新建第二个 pair 模板，避免与容器/智能指针的既有 cxx14::pair 冲突。
-//   - pair 的 tuple 接口：tuple_size / tuple_element / get<0>/get<1> /
-//     __pair_get（GCC <utility> C++11 段）。
-//   - piecewise_construct_t / piecewise_construct（GCC bits/stl_pair.h）。
-//   - index_sequence / integer_sequence 族：见 <cxx14/utility/index_sequence.hpp>。
-//   - exchange / swap / forward / move：复用既有 <cxx14/move/move.hpp> 模块，
-//     本模块只做 include（不重复定义）。
+// 来源：third_party/gcc-6.4/include/c++/6/utility + bits/stl_pair.h（C++14 语义）。
+// pair / make_pair / 比较已在 detail/container/pair.hpp 实现（容器支撑层），本模块
+// 把 pair 提升为公开 <utility> 面，不新建第二个 pair 模板；另提供 pair 的 tuple
+// 接口（tuple_size / tuple_element / get<0>/get<1> / __pair_get）、
+// piecewise_construct_t / piecewise_construct；exchange / swap / forward / move 复用
+// <cxx14/move/move.hpp>（只 include，不重复定义）。
 //
-// 说明：
-//   - GCC <utility> 的 pair piecewise 构造（pair(piecewise_construct_t,
-//     tuple<_Args1...>, tuple<_Args2...>)）需要 tuple 模块与 C++11 变参，
-//     且本库 pair 位于容器支撑层（不在本任务写范围）；本轮跳过并在
-//     docs/cxx14差分-02-STL.md 矩阵记录。
-//   - initializer_list 不实现；C++17 以下新增接口不实现。
-// ===========================================================================
+// 不提供：pair 的 piecewise 构造（需 tuple 模块与 C++11 变参，本库 pair 在容器支撑
+// 层）；initializer_list；C++17 新增接口。
 
 #include <cstddef>
 
@@ -65,22 +54,15 @@ namespace cxx14
 // （GCC 定义在 bits/stl_pair.h；本库 tuple/utility 两模块都可见，宏守卫防重复）
 #ifndef CXX14_PIECEWISE_CONSTRUCT_DEFINED
 #define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
-/// piecewise_construct_t
 struct piecewise_construct_t
 {
     explicit piecewise_construct_t() {}
 };
-/// piecewise_construct
 static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
 #endif
 
-// ===========================================================================
-// GCC <utility> C++11 段：pair 的 tuple 接口
-//   template<class _Tp1, class _Tp2> struct tuple_size<pair<_Tp1,_Tp2>>
-//   template<class _Tp1, class _Tp2> struct tuple_element<0/1, pair<...>>
-//   struct __pair_get<0>/<1>（__get/__const_get/__move_get）
-//   get<0>/get<1>(pair&) / get<1>(const pair&) / get<1>(pair&&)
-// ===========================================================================
+// GCC <utility> C++11 段：pair 的 tuple 接口（tuple_size / tuple_element /
+// __pair_get 的 __get/__const_get/__move_get / get<0>/get<1>）。
 template <typename _Tp1, typename _Tp2>
 struct tuple_size<pair<_Tp1, _Tp2> > : public integral_constant< ::std::size_t, 2>
 {
@@ -107,8 +89,8 @@ struct __pair_get;
 template <>
 struct __pair_get<0>
 {
-    // BUG-UTILITY-001：返回类型不能写 `_Tp1&`（_Tp1 为引用时形成引用的引用），
-    // 否则 pair<T&,U&> 的 get 在重载消解阶段被丢弃（"no matching function"）。
+    // 返回类型不能写 `_Tp1&`（_Tp1 为引用时形成引用的引用），否则 pair<T&,U&>
+    // 的 get 在重载消解阶段被丢弃（no matching function）。
     template <typename _Tp1, typename _Tp2>
     static typename __pair_lref<_Tp1>::type __get(pair<_Tp1, _Tp2> &__pair)
     {
@@ -126,9 +108,8 @@ struct __pair_get<0>
     static tag<_Tp1> __move_get(pair<_Tp1, _Tp2> &__pair)
     {
         // GCC `return std::move(__pair.first);` 的 C++98 等价：tag<T>(T&) 直接
-        // 绑定元素左值，平凡/非平凡元素都成立。
-        // （旧实现写 cxx14::move(__pair.first)：move() 对平凡类型返回值副本，
-        //  int 复制品无法绑定 tag<T> 的 explicit tag(T&) -> 硬错，BUG-UTILITY-004。）
+        // 绑定元素左值，平凡/非平凡元素都成立（不能写 cxx14::move(...)：move()
+        // 对平凡类型返回值副本，复制品无法绑定 tag<T> 的 explicit tag(T&)）。
         return tag<_Tp1>(__pair.first);
     }
 };
@@ -158,7 +139,7 @@ struct __pair_get<1>
 
 } // namespace detail
 
-// BUG-UTILITY-001：get 的返回类型按引用折叠取（见 __pair_lref/__pair_param）。
+// get 的返回类型按引用折叠取（见 __pair_lref/__pair_param）。
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename detail::__pair_lref<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type

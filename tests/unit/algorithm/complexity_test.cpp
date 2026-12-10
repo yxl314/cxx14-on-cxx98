@@ -1,22 +1,18 @@
 /* ===========================================================================
- * algorithm 复杂度契约实测 —— **被测 cxx14 侧**（-std=c++98）。
+ * algorithm 复杂度契约 —— 被测 cxx14 侧（-std=c++98）。
  *
- * 背景（历史逃逸缺陷）：本模块曾出现 3 条复杂度退化（sort O(n²)、
- * stable_sort O(n²)、nth_element 用全排序），修复后比较次数与 std 逐字节相同
- * 但普通黑盒测试无法发现「下次又退化」——本 TU 把复杂度契约变成可执行断言：
- *
- *   对 42 组场景（排序族/堆族/nth_element/二分/归并/集合/极值/查找/划分/
- *   复制/数值/排列）分别统计 cxx14 与 std 的
+ * 复杂度的比较次数与普通黑盒测试无法区分 O(n log n) 与 O(n²)，本 TU 把复杂度
+ * 契约变成可执行断言：对 42 组场景（排序族/堆族/nth_element/二分/归并/集合/极值/
+ * 查找/划分/复制/数值/排列）分别统计 cxx14 与 std 的
  *      primary = 比较 / 谓词调用 / 二元运算次数；
  *      aux     = 写入 / 拷贝 / swap 次数；
- *   断言：
- *     ① 两侧计数**同阶**（cxx14 ≤ 10×std + 松弛 且 std ≤ 10×cxx14 + 松弛）——
- *        O(n²) 冒充 O(n log n) 会以数十倍差距被当场抓住；
- *     ② 语义确定的结果 checksum 与 std 逐位相同（顺带覆盖大规模正确性）；
- *     ③ 打印实测表（git 历史归档（test-rewrite-algorithm.md） 的复杂度表数据源）。
+ * 断言：
+ *   ① 两侧计数**同阶**（cxx14 ≤ 10×std + 松弛 且 std ≤ 10×cxx14 + 松弛）——
+ *      O(n²) 冒充 O(n log n) 会以数十倍差距被当场抓住；
+ *   ② 语义确定的结果 checksum 与 std 逐位相同（顺带覆盖大规模正确性）；
+ *   ③ 打印实测表。
  *
- * 36 组以上场景用 Tracked 计次元素 + 指针计数器谓词，测量不依赖墙钟时间，
- * 因此在六机（含慢速 centos6）上稳定可复现。
+ * 场景用 Tracked 计次元素 + 指针计数器谓词，测量不依赖墙钟时间。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -55,7 +51,7 @@ const double TT_RATIO_LIMIT = 10.0;
 const long TT_SLACK = 1000;
 /* 辅助操作（写入/拷贝/swap）与主操作的上界比：不同 stdlib 的 sort 是否做
  * run 检测、是否分配临时缓冲属实现定义（libstdc++ introsort vs libc++ 的
- * 预排序快路径实测可差 3 个数量级）；复杂度契约只要求辅助操作不超过主操作
+ * 预排序快路径可差 3 个数量级）；复杂度契约只要求辅助操作不超过主操作
  * 的同阶上界，不要求与宿主实现逐字节同阶。 */
 const double TT_AUX_RATIO_LIMIT = 8.0;
 
@@ -120,7 +116,7 @@ TEST(AlgorithmComplexity, CountsAreSameOrderAsStd)
 		unsigned long cxx_ck = 0;
 		tt_local_table[i].run(&cxx_primary, &cxx_aux, &cxx_ck);
 
-		/* 复杂度：主操作次数同阶（历史上 sort/stable_sort/nth_element 退化在此被抓） */
+		/* 复杂度：主操作次数同阶（sort/stable_sort/nth_element 退化在此会被抓住） */
 		EXPECT_TRUE(count_same_order(cxx_primary, std_primary))
 		    << std_name << " primary: std=" << std_primary
 		    << " cxx=" << cxx_primary;
@@ -149,7 +145,7 @@ TEST(AlgorithmComplexity, CountsAreSameOrderAsStd)
 	}
 }
 
-/* 自检：场景数量覆盖排序族/堆族/nth_element（历史 3 条复杂度缺陷的位置） */
+/* 自检：场景数量覆盖排序族/堆族/nth_element。 */
 TEST(AlgorithmComplexity, ScenarioCoverageIsSubstantial)
 {
 	EXPECT_TRUE(tt_local_count_total >= 36);

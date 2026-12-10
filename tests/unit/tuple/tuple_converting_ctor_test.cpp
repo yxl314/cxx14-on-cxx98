@@ -1,28 +1,14 @@
-// ===========================================================================
-// tuple_converting_ctor_test.cpp —— 转换构造回归（task-39 / 狩猎 T-01~T-03）
-//
-// 缺陷（`（已归档）`，P2）：
-//   T-01 1 元 tuple<T> 的转换拷贝构造恒 explicit → `tuple<long> t =
-//        make_tuple(1);` 等合法 C++14 拷贝初始化编译失败（std 通过）。
-//   T-02 pair → tuple 的转换构造恒 explicit → `tuple<int,double> t =
-//        make_pair(1,2.5);` 编译失败。
-//   T-03 make_tuple 未按 C++14 [tuple.creation]/1 解包 reference_wrapper →
-//        make_tuple(ref(x)) 的类型是 tuple<reference_wrapper<int>> 而非
-//        tuple<int&>，`tuple<int&> t = make_tuple(ref(x));` 编译失败。
-//
-// 修复：转换构造（tuple→tuple 1~8 元、pair→tuple，含 tag 载体形态）去
-// explicit（C++98 无条件 explicit 的近似；元素可隐式转换的形态与 std 等价）；
-// detail::__decay_and_strip 增加 reference_wrapper<X> → X& 特化。
-// ===========================================================================
+// tuple_converting_ctor_test.cpp —— 转换构造契约：tuple→tuple（1~8 元）与 pair→tuple
+// （含 tag 载体形态）对元素可隐式转换的形态不作 explicit 拦截（与 std 等价）；
+// make_tuple 按 [tuple.creation]/1 解包 reference_wrapper，make_tuple(ref(x)) 的元素类型是 X&。
 #include <cxx14/cxx14.hpp>
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
 
-// MSVC 无 GNU `__typeof__`；本测试在 MSVC 上按 /std:c++14 编译（顶层
-// CMakeLists 统一追加），用 `decltype` 等价表达；GCC/Clang 的 C++98 构建
-// 保持 `__typeof__`（其余平台口径不变，零回归面）。
+// MSVC 无 GNU `__typeof__`：MSVC 上按 /std:c++14 编译（顶级 CMake 统一追加），
+// 用 `decltype` 等价表达；GCC/Clang 的 C++98 构建保持 `__typeof__`。
 #if defined(_MSC_VER)
 # define CXX14_TEST_TYPEOF(x) decltype(x)
 #else
@@ -51,9 +37,7 @@ const int same<A, A>::value;
 
 }  // namespace
 
-// ---------------------------------------------------------------------------
-// T-01：1~8 元转换拷贝初始化（元素类型不同、可隐式转换）
-// ---------------------------------------------------------------------------
+// 1~8 元转换拷贝初始化（元素类型不同、可隐式转换）
 TEST(TupleConvertingCtor, CopyInitializationArities)
 {
   cxx14::tuple<long> t1 = cxx14::make_tuple(1);
@@ -110,9 +94,7 @@ TEST(TupleConvertingCtor, ConvertingAssignmentUnaffected)
   EXPECT_DOUBLE_EQ(2.5, (double)cxx14::get<1>(b));
 }
 
-// ---------------------------------------------------------------------------
-// T-02：pair → tuple 转换初始化
-// ---------------------------------------------------------------------------
+// pair → tuple 转换初始化
 TEST(TupleConvertingCtor, PairCopyInitialization)
 {
   cxx14::tuple<int, double> t = cxx14::make_pair(1, 2.5);
@@ -135,9 +117,7 @@ TEST(TupleConvertingCtor, PairTagMoveCopyInitialization)
   EXPECT_DOUBLE_EQ(6.5, (double)cxx14::get<1>(t));
 }
 
-// ---------------------------------------------------------------------------
-// T-03：make_tuple 解包 reference_wrapper（[tuple.creation]/1）
-// ---------------------------------------------------------------------------
+// make_tuple 解包 reference_wrapper（[tuple.creation]/1）
 TEST(TupleMakeDecay, ReferenceWrapperUnwrapped)
 {
   int x = 7;
@@ -166,7 +146,7 @@ TEST(TupleMakeDecay, ConstReferenceWrapperUnwrapped)
 
 TEST(TupleMakeDecay, ValueDecayUnaffected)
 {
-  // 其余 decay 规则不受 T-03 修复影响
+  // 其余 decay 规则不受影响
   int x = 5;
   EXPECT_EQ(1, (same<CXX14_TEST_TYPEOF(cxx14::make_tuple(x)),
                           cxx14::tuple<int> >::value));

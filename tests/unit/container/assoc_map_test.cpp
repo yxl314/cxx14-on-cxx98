@@ -1,22 +1,6 @@
-// ===========================================================================
-// assoc_map_test.cpp —— cxx14::map（GCC 6.4 源码 C++98 改造版）自测
-//
-// 覆盖：
-//   1. 类型别名 / 默认构造 / empty/size/max_size / get_allocator
-//   2. 构造族（comp+alloc、range、copy、tag 移动）与赋值（copy/tag/自赋值）
-//   3. insert 各形态（value/hint/range/tag）与重复键返回值
-//   4. emplace 0~8 元 / emplace_hint / pair<const Key,T> 构造语义
-//   5. at / operator[]（插入语义、默认值、越界抛 out_of_range）
-//   6. 迭代器（正向/反向/const/cbegin…、排序性、iterator↔const_iterator）
-//   7. find/count/lower_bound/upper_bound/equal_range（含 const 形态）
-//   8. erase（pos/range/key、迭代器返回值）、clear、swap、六个比较运算
-//   9. 有状态比较器（key_comp/value_comp）
-//  10. mapped_type 不可拷贝、可 tag 移动（emplace 就地构造）
-//  11. 分配计数（自定义 allocator：alloc == dealloc，含拷贝/赋值/swap/clear）
-//  12. 异常安全：元素拷贝抛出时容器不变且不泄漏；容器拷贝抛出不留悬挂
-//  13. 迭代器稳定性：插入/换键 erase 不影响其它元素迭代器
-//  14. 随机操作序列与 std::map 模型逐步对照
-// ===========================================================================
+// assoc_map_test.cpp —— cxx14::map 自测：类型别名/构造族与赋值、insert/emplace 各形态、
+// at/operator[]、迭代器、查找、erase/swap/比较、有状态比较器、分配配平、异常安全、
+// 迭代器稳定性，并以 std::map 为模型随机对照；契约见 docs/test-contract/container-associative.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -31,11 +15,7 @@
 #include <utility>
 #include <vector>
 
-
-
-// ---------------------------------------------------------------------------
 // 计数对象：live/ctors/copies/assigns/dtors 计数，用于泄漏与异常安全验证。
-// ---------------------------------------------------------------------------
 struct Counted
 {
   static int live;
@@ -233,9 +213,7 @@ struct Boom
 int Boom::live = 0;
 int Boom::throw_after = -1;
 
-// ---------------------------------------------------------------------------
 // 分配计数 allocator（满足支撑层五件套契约）。
-// ---------------------------------------------------------------------------
 struct alloc_stats
 {
   static long allocs;
@@ -311,13 +289,10 @@ balanced()
   return alloc_stats::allocs == alloc_stats::deallocs;
 }
 
-
 TEST(ContainerMap, main_cases)
 {
 
-  // -----------------------------------------------------------------------
   // 1. 类型别名 / 默认构造 / empty/size/max_size
-  // -----------------------------------------------------------------------
   {
     typedef cxx14::map<int, int> M;
     EXPECT_TRUE((M::key_type(1) == 1));
@@ -337,9 +312,7 @@ TEST(ContainerMap, main_cases)
     (void)m.get_allocator();
   }
 
-  // -----------------------------------------------------------------------
   // 2. 构造族与赋值
-  // -----------------------------------------------------------------------
   {
     typedef cxx14::map<int, int> M;
     M m1;
@@ -361,8 +334,7 @@ TEST(ContainerMap, main_cases)
     m5 = t5; // 自 tag 赋值
     EXPECT_TRUE(m5.size() == 5);
     // 自拷贝赋值：有意验证 operator= 的自我赋值安全。clang 的
-    // -Wself-assign-overloaded 会在语法层面拦截该写法（不区分是否故意），
-    // 这里按 __has_warning 门控抑制、保留测试意图；GCC 无此告警，clang<13 亦无该诊断故不加 pragma。
+    // -Wself-assign-overloaded 在语法层拦截该写法，故按 __has_warning 门控抑制（GCC 无此告警）。
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #pragma clang diagnostic push
@@ -390,9 +362,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(mrc.key_comp().state == 77);
   }
 
-  // -----------------------------------------------------------------------
   // 3. insert 各形态
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     cxx14::pair<cxx14::map<int, int>::iterator, bool> r
@@ -417,9 +387,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(m.size() == 7 && m.at(5) == 50);
   }
 
-  // -----------------------------------------------------------------------
   // 4. emplace 0~8 元 / emplace_hint / pair<const Key,T> 语义
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, Eight> m;
     EXPECT_TRUE(m.emplace().second);     // 0 元：first=0 second=Eight()
@@ -462,9 +430,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(mm.at(2).v == 43);
   }
 
-  // -----------------------------------------------------------------------
   // 5. at / operator[] 语义
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     m[10] = 100;
@@ -502,9 +468,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(m.size() == 3 && m.at(30) == 300);
   }
 
-  // -----------------------------------------------------------------------
   // 6. 迭代器
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     for (int i = 9; i >= 0; --i)
@@ -537,9 +501,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(n == 10);
   }
 
-  // -----------------------------------------------------------------------
   // 7. find/count/lower_bound/upper_bound/equal_range
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     for (int i = 0; i < 10; i += 2)
@@ -569,9 +531,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(cer.first->first == 6 && cer.second->first == 8);
   }
 
-  // -----------------------------------------------------------------------
   // 8. erase / clear / swap / 比较运算
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     for (int i = 0; i < 10; ++i)
@@ -607,9 +567,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(b > c && b >= c && d >= c);
   }
 
-  // -----------------------------------------------------------------------
   // 9. 有状态比较器
-  // -----------------------------------------------------------------------
   {
     typedef cxx14::map<int, int, ReverseLess> M;
     M m(ReverseLess(123));
@@ -627,9 +585,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(m2.key_comp().state == 123 && m2.size() == 5 && m.empty());
   }
 
-  // -----------------------------------------------------------------------
   // 10. 分配计数（构造/插入/拷贝/赋值/swap/clear 后配平）
-  // -----------------------------------------------------------------------
   {
     typedef cxx14::map<int,
                        int,
@@ -659,9 +615,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(balanced());
   }
 
-  // -----------------------------------------------------------------------
   // 11. 异常安全
-  // -----------------------------------------------------------------------
   {
     // 元素拷贝抛出：容器不插入、不泄漏
     cxx14::map<int, Boom> m;
@@ -685,9 +639,7 @@ TEST(ContainerMap, main_cases)
     m.clear();
   }
 
-  // -----------------------------------------------------------------------
   // 12. 迭代器稳定性：插入不失效，erase 其它键不失效
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     for (int i = 0; i < 50; ++i)
@@ -705,9 +657,7 @@ TEST(ContainerMap, main_cases)
     (void)mid;
   }
 
-  // -----------------------------------------------------------------------
   // 13. 随机操作序列与 std::map 模型对照
-  // -----------------------------------------------------------------------
   {
     cxx14::map<int, int> m;
     std::map<int, int> model;
@@ -762,9 +712,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(m.upper_bound(100000) == m.end());
   }
 
-  // -----------------------------------------------------------------------
   // 14. 计数对象完整生命周期：容器析构后 live 归零
-  // -----------------------------------------------------------------------
   {
     EXPECT_TRUE(Counted::live == 0);
     {
@@ -783,7 +731,7 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(Counted::ctors == Counted::dtors);
   }
 
-  // 17. std::string 值/std 类型回归（ADL：__addressof 曾被 std::__addressof 二义阻断）
+  // 17. std::string 值/std 类型回归（ADL 陷阱：__addressof 不得与 std::__addressof 二义）
   {
     cxx14::map<int, std::string> m;
     m.insert(cxx14::make_pair(1, std::string("a")));
@@ -797,15 +745,8 @@ TEST(ContainerMap, main_cases)
     EXPECT_TRUE(mm.count(1) == 2);
   }
 
-
 }
 
-
-// ---------------------------------------------------------------------------
-// B-CONTAINER-R3-004（Wave-3）：契约证据具体化的命名单用例。
-// 原 main_cases 为巨型单用例，契约表按接口族引用时只能写通配符；这里把
-// 构造/赋值/迭代器/查找四个族的**可机器解析**证据拆成独立 TEST 名。
-// ---------------------------------------------------------------------------
 TEST(ContainerMap, constructors)
 {
   typedef cxx14::map<int, int> M;
@@ -827,7 +768,7 @@ TEST(ContainerMap, constructors)
   EXPECT_EQ(std::size_t(2), mm.size());
   EXPECT_TRUE(mc.empty());
 
-  M ma((M::allocator_type()));              // CONTAINER-002 单参分配器构造
+  M ma((M::allocator_type()));              // 单参分配器构造
   EXPECT_TRUE(ma.empty());
   EXPECT_TRUE((ma.get_allocator() == M::allocator_type()));
 }

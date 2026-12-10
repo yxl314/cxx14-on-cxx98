@@ -1,10 +1,7 @@
-/* ===========================================================================
- * A-012：thread 支持 move-only 可调用对象（cxx14::move 的 tag 载体）
- *
- * C++14 std::thread 要求 Callable 为 MoveConstructible；C++98 用 cxx14 移动
- * 协议（T(const cxx14::tag<T>&)）表达移动。thread 的 tag 构造就地移动进线程
- * 存储，不经过拷贝构造（MoveOnly 私有拷贝）。
- * =========================================================================== */
+/* thread 支持 move-only 可调用对象（cxx14::move 的 tag 载体）。C++14 std::thread
+ * 要求 Callable 为 MoveConstructible；C++98 用 cxx14 移动协议
+ * （T(const cxx14::tag<T>&)）表达移动。thread 的 tag 构造就地移动进线程存储，
+ * 不经过拷贝构造（MoveOnly 私有拷贝）。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>
@@ -47,7 +44,7 @@ TEST(ConcurrencyThreadMoveOnly, MoveOnlyCallableRuns)
 	EXPECT_EQ(7, sink);
 }
 
-/* A-012 tag 构造 1..8 元重载：带实参的 move-only 可调用体同样以 tag 载体
+/* tag 构造 1..8 元重载：带实参的 move-only 可调用体同样以 tag 载体
  * 就地移入线程存储，实参按值保存并转发给可调用体（覆盖新增构造重载面）。 */
 struct MoveOnlySum
 {

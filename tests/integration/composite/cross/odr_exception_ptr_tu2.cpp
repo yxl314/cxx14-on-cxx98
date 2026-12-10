@@ -1,9 +1,5 @@
-// ===========================================================================
-// tests/integration/composite/cross/odr_exception_ptr_tu2.cpp
-//
 // include 顺序 B（与 tu1 不同）：伞头 → error 聚合头 → future。
 // 只包含公开聚合头；与 tu1 链接后验证唯一 exception_ptr 定义（ODR/单类型）。
-// ===========================================================================
 #include <cxx14/cxx14.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/concurrency/concurrency.hpp>

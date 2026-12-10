@@ -2,55 +2,20 @@
 // <mutex> —— mutex / recursive_mutex / timed_mutex / recursive_timed_mutex /
 // lock_guard / unique_lock / once_flag / call_once / lock / try_lock。
 //
-// 参考源（只读，GCC 6.4 libstdc++ **C++14 分支**）：
-//   third_party/gcc-6.4/include/c++/6/mutex（633 行）
-//   third_party/gcc-6.4/include/c++/6/bits/std_mutex.h（373 行）
-//
-// 改造口径（docs/cxx14差分-02-STL.md §0）：
-//   * 保留 `__mutex_base`/`__recursive_mutex_base`/`__timed_mutex_impl`/
-//     `mutex`/`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`/
-//     `lock_guard`/`unique_lock`/`once_flag`/`call_once`/`lock`/`try_lock`
-//     的类名、成员名、注释、语句顺序与异常结构；
-//   * C++11 词汇 C++98 化：`noexcept`→`throw()`、`constexpr` 删除、
-//     `= delete`→私有声明、`explicit operator bool`→安全 bool、`auto`→显式类型、
-//     `using`→`typedef`、`nullptr`→0；
-//   * 右值/移动 → 本库 move 模块：`unique_lock(unique_lock&&)`→
-//     `unique_lock(const cxx14::tag<unique_lock>&)`（O(1) 接管），移动赋值同；
-//   * 变参 `lock(...)`/`try_lock(...)`/`call_once` → 0~8 元定长重载
-//     （`call_once` 用 0~8 元 callable+args）；
-//   * 错误路径 → `cxx14::__throw_system_error(int)`（error 模块）；
-//   * 超时 → `cxx14::chrono`（API 表达，对齐 GCC C++14 的 `__timed_mutex_impl`）；
-//     实际超时原语与绝对时间口径见下方 B 边界（P3 起走平台层胶水）；
-//   * 后端：pthread（el6 / MinGW winpthreads / Win32 MSVC / SINGLE 退化）。
-//
-// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：mutex 族经 detail/concurrency/gthread.hpp（OS 后端的
-//     __gthread_* 原语；本头不直接写平台 API）与
-//     detail/concurrency/concurrency_backend.hpp（P3 胶水，吸收后端差异）。
-//     无 pthread 平台自动/强制走单线程退化后端（CXX14_GTHREAD_SINGLE），全库
-//     可编译；该档加锁恒成功（无并发能力，语义诚实）。
-//   * P3 平台层接线：mutex/recursive_mutex 的初始化、timed_mutex/
-//     recursive_timed_mutex 的差异全部由
-//     detail::concurrency::native_backend（detail/concurrency/
-//     concurrency_backend.hpp）按 OS 后端兑现；本头不再写平台宏/系统头/能力 #if。
-//   * SINGLE 降级口径（P3 起）：timed_mutex/recursive_timed_mutex **总是提供**
-//     （C++14 公开面常驻）；单线程无竞争 → 加锁/超时加锁即刻成功（语义诚实，
-//     不伪造超时），"无 timed 类型"的旧边界取消。
-//   * 时钟前提（P1 收口）：try_lock_for/try_lock_until 用 cxx14::chrono 表达 API。
-//     * try_lock_for：相对超时按 **steady 语义**计算——用单调时钟
-//       （cfg 有 steady_clock 时）的 now()+相对量构造时间点；无单调时钟后端
-//       （SINGLE）诚实降级 system_clock（与 thread.hpp sleep_for 同一口径）；
-//     * try_lock_until：按**传入 Clock** 计算，不再把其它时钟的
-//       time_since_epoch 直接当 CLOCK_REALTIME；
-//     * 两者都只把 chrono::time_point 交给 detail/concurrency/
-//       concurrency_backend.hpp 的唯一换算入口 to_backend_abs_ns()，由胶水换成
-//       后端 timed 原语需要的绝对时间；本头不再出现纳秒/绝对时间/直接调后端
-//       时钟。B 边界：后端 timed 原语按 CLOCK_REALTIME 绝对时刻判定，等待期间
-//       系统时间被调整仍会影响实际等待长度（与 pthread timed* 同口径）。
-//
-// 说明：T1 的 gthread 把 `__gthread_*` 放在 `cxx14::detail::concurrency` 命名
-// 空间（避免与 libstdc++ 自带 bits/gthr 全局重名），故本文件所有调用都写
-// 全限定名 `detail::concurrency::native_xxx`；语义/控制流与 GCC 原文一致。
+// 参考源（只读，GCC 6.4 libstdc++ C++14 分支）：third_party/gcc-6.4 的
+// <mutex> 与 bits/std_mutex.h；保留类名、成员名、语句顺序与异常结构。
+// C++98 化：noexcept→throw()、constexpr 删除、=delete→私有声明、explicit
+// operator bool→安全 bool、auto→显式类型、using→typedef、nullptr→0；
+// 右值/移动 → cxx14::tag（O(1) 接管）；变参 lock/try_lock/call_once → 0~8 元
+// 定长重载；错误路径 → cxx14::__throw_system_error；超时 → cxx14::chrono。
+// B 边界：mutex 族经 detail/concurrency/gthread.hpp 与 concurrency_backend.hpp
+// （P3 胶水）吸收后端差异；无 pthread 平台走单线程退化后端（CXX14_GTHREAD_SINGLE，
+// 加锁恒成功、语义诚实）。timed 类型总是提供（C++14 公开面常驻），SINGLE 下
+// 加锁/超时加锁即刻成功、不伪造超时。try_lock_for 按 steady 语义（无单调时钟
+// 则诚实降级 system_clock），try_lock_until 按传入 Clock；后端 timed 原语按
+// CLOCK_REALTIME 绝对时刻判定，等待期间系统时间调整会影响等待长度（与
+// pthread timed* 同口径）。gthread 的 __gthread_* 在
+// cxx14::detail::concurrency 命名空间，故本文件写全限定名。
 
 #ifndef CXX14_CONCURRENCY_MUTEX_HPP
 #define CXX14_CONCURRENCY_MUTEX_HPP 1
@@ -62,9 +27,9 @@
 /* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
  * 差异操作 + 能力常量），本头不再包含系统头、不再写平台能力分支。 */
 #include <cxx14/concurrency/detail/native_ops_include.hpp>
-// T5 去重：call_once 的 INVOKE 语义分发复用平台 support 层的
+// call_once 的 INVOKE 语义分发复用平台 support 层的
 // detail::callable::_Invoke_discard（与 thread/future 同一 0~8 元调用框架），
-// 模块不再自带第二份 arity 展开（cpd_guard mutex<->callable_invoke 克隆）。
+// 模块不再自带第二份 arity 展开。
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/error/error.hpp>
@@ -82,9 +47,7 @@ namespace cxx14
  * SINGLE 无操作）已收进 detail::concurrency::native_backend，本头不再
  * 保留平台初始化助手。 */
 
-// ---------------------------------------------------------------------------
 // __mutex_base（GCC bits/std_mutex.h C++14 分支）
-// ---------------------------------------------------------------------------
 class __mutex_base
 {
  protected:
@@ -151,9 +114,7 @@ class mutex : private __mutex_base
   mutex &operator=(const mutex &);
 };
 
-// ---------------------------------------------------------------------------
 // __recursive_mutex_base（GCC <mutex> C++14 分支）
-// ---------------------------------------------------------------------------
 class __recursive_mutex_base
 {
  protected:
@@ -229,9 +190,7 @@ class recursive_mutex : private __recursive_mutex_base
  *   * SINGLE：单线程无竞争 → 加锁即刻成功（语义诚实，不伪造超时）。
  * P1 时间口径：try_lock_for = steady 语义、try_lock_until = 传入 Clock 语义；
  * 本头只构造 chrono::time_point，绝对值换算统一在胶水 to_backend_abs_ns()。 */
-// ---------------------------------------------------------------------------
 // __timed_mutex_impl（GCC <mutex> C++14 分支的 timed 实现）
-// ---------------------------------------------------------------------------
 template <typename _Derived>
 class __timed_mutex_impl
 {
@@ -404,10 +363,7 @@ class recursive_timed_mutex
   recursive_timed_mutex &operator=(const recursive_timed_mutex &);
 };
 
-
-// ---------------------------------------------------------------------------
 // lock tag 类型（GCC bits/std_mutex.h C++14 分支）
-// ---------------------------------------------------------------------------
 /// Do not acquire ownership of the mutex.
 struct defer_lock_t
 {
@@ -666,13 +622,10 @@ inline void
 swap(unique_lock<_Mutex> &__x, unique_lock<_Mutex> &__y) throw()
 { __x.swap(__y); }
 
-// ---------------------------------------------------------------------------
 // lock(...) / try_lock(...)：GCC <mutex> C++14 的分派算法（0~8 元定长重载）
-// ---------------------------------------------------------------------------
 // GCC 原文用 tuple<_Lock&...> + __try_lock_impl<_Idx> 递归；C++98 无变参，
 // 这里按 2~8 元展开同一算法：依次 try_lock，失败/异常时回滚已持有锁。
 // 返回 -1 表示全部成功，否则返回首个失败的下标（0-based）。
-// ---------------------------------------------------------------------------
 template <typename _Lock1, typename _Lock2>
 inline int
 try_lock(_Lock1 &__l1, _Lock2 &__l2)
@@ -1058,9 +1011,7 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
     }
 }
 
-// ---------------------------------------------------------------------------
 // once_flag / call_once（GCC <mutex> C++14 分支）
-// ---------------------------------------------------------------------------
 /// once_flag
 struct once_flag
 {
@@ -1134,8 +1085,7 @@ namespace __once_detail
 // 数据指针走 cxx14::invoke 的 INVOKE 分派，支持对象/对象指针/reference_
 // wrapper 等形态；非 void 返回值在语句上下文中丢弃）。原 mutex.hpp 自带
 // 的 _Invoke_helper 与 support/callable_invoke.hpp 的 _Invoke_discard 是
-// 同一 arity 框架的两份拷贝（cpd_guard actionable 克隆 1043 tokens / 92 行），
-// v8.1（T5 门禁收口）收敛为唯一实现，语义/重载决议不变。
+// 同一 arity 框架的两份拷贝，已收敛为唯一实现，语义/重载决议不变。
 
 struct _Callable_base
 {
@@ -1403,7 +1353,6 @@ call_once(once_flag &__once, _Callable __f, _A1 &__a1, _A2 &__a2, _A3 &__a3,
   __once_detail::_M_run(__once, __callable);
 }
 
-// ---------------------------------------------------------------------------
 // [BUG-CONCURRENCY-002 修复] call_once 右值实参重载（const 左值引用版本）
 //
 // C++14 的 call_once(once_flag&, Callable&&, Args&&...) 完美转发实参，右值实参
@@ -1416,7 +1365,6 @@ call_once(once_flag &__once, _Callable __f, _A1 &__a1, _A2 &__a2, _A3 &__a3,
 //     `_CallN<_Callable, const _A1, ...>` 以 const 引用保存（无拷贝）；
 //   * 与 C++14 的可观察差异：右值实参在 functor 形参为非 const 左值引用时
 //     同样编译失败（C++14 亦然）；非 const 左值实参走原重载，行为不变。
-// ---------------------------------------------------------------------------
 
 template <typename _Callable, typename _A1>
 inline void

@@ -1,36 +1,19 @@
-// ===========================================================================
-// tests/unit/bitset/oracle/bitset_oracle_cases.hpp
-//
-// 双标准差分共享用例表：本文件由两个 TU include：
-//   * tests/unit/bitset/bitset_oracle_test.cpp   —— C++98 + cxx14::bitset
-//   * tests/unit/bitset/oracle/bitset_oracle_stdref.cpp —— C++14 + std::bitset
+// 双标准差分共享用例表：由 bitset_oracle_test.cpp（C++98 + cxx14::bitset）与
+// oracle/bitset_oracle_stdref.cpp（C++14 + std::bitset）两个 TU include。
 // 包含方必须先 `namespace ct = ...;`（两侧只通过 ct:: 访问被测/参考实现）。
 //
-// 用例只使用两侧都提供的操作（C++14 std::bitset 与 cxx14 移植面交集）；
-// 返回值统一为 unsigned long（同一平台两侧宽度一致，逐项相等即 SAME）：
-//   - 位型编码 pack<>()：size<=16 的用例把高→低写成二进制值（避免大整数类型）；
-//   - 64 位观察量拆成 hi/lo 两个 unsigned long 用例分别比较；
-//   - 异常类用例返回"是否按预期抛出"的 0/1（两侧必须同为 1）。
+// 用例只使用两侧交集操作，返回值统一为 unsigned long（同一平台两侧宽度一致）：
+// 位型编码 pack<>()；64 位观察量拆成 hi/lo 两个用例；异常类用例返回 0/1。
 // 纯 C++98 语法，保证被测侧（-std=c++98）可编译。
 //
-// 【测试资产 ODR/假差分修复（task-166）】
-//   本文件被 test（C++98 + cxx14::bitset）与 stdref（C++14 + std::bitset）两个
-//   TU 各自 include；用例函数若声明为全局 `inline`，两侧会产生**同名不同体**的
-//   弱符号定义（`ct::` 分别是 cxx14/std）→ ODR 违规，链接器只保留其中一份
-//   （实测默认保留 cxx14 侧）→ oracle 长期处于“假差分”状态（std 侧根本没执行
-//   自己的 body）。因此所有用例函数必须是 **`static inline`**（每 TU 内部链接、
-//   各用本体）。详见 git 历史归档（bitset-oracle-widestream-triage.md）。
+// 用例函数必须是 `static inline`：两个 TU 各自 include，若声明为全局 inline
+// 会产生同名不同体的弱符号定义（`ct::` 分别是 cxx14/std）→ ODR 违规，链接器
+// 只保留其中一份，oracle 变成“假差分”（std 侧没执行自己的 body）。
 //
-// 【已知环境缺陷对用例的影响（stream_in_wide）】
-//   libstdc++ 的 `std::bitset<N>::operator>>` 对宽字符流使用
-//   `__builtin_alloca(_Nb)` 分配缓冲区——分配的是 _Nb **字节** 而不是
-//   _Nb * sizeof(_CharT) 字节；wchar_t（4 字节）下 `_Nb <= 256` 时必然
-//   栈缓冲区溢出（UB）。g++ 上碰巧不崩溃（ASan 仍报 stack-buffer-overflow），
-//   clang 上栈布局不同 → 常以 std::invalid_argument("bitset::_M_copy_from_ptr")
-//   失败。因此宽流抽取用例改用 `_Nb = 300`（>256，libstdc++ 走正确的
-//   `new _CharT[_Nb]` 分支），保持“宽字符流抽取”契约差分；cxx14 侧实现无此
-//   缺陷（不经过该 libstdc++ 分支）。该 libstdc++ 缺陷已登记（PR 候选，见报告）。
-// ===========================================================================
+// 宽流抽取用例改用 `_Nb = 300`：libstdc++ 的 `std::bitset<N>::operator>>` 对宽
+// 字符流用 `__builtin_alloca(_Nb)` 只分配 _Nb 字节（而非 _Nb*sizeof(_CharT)），
+// wchar_t 下 `_Nb <= 256` 必然栈缓冲区溢出（UB，g++ 碰巧不崩、clang 常失败）；
+// 300 > 256 走正确的 `new _CharT[_Nb]` 分支。
 #ifndef CXX14_TESTS_BITSET_ORACLE_CASES_HPP
 #define CXX14_TESTS_BITSET_ORACLE_CASES_HPP 1
 
@@ -301,7 +284,7 @@ static inline unsigned long stream_in_normal()
 
 static inline unsigned long stream_in_stop_char()
 {
-  // BUG-BITSET-002：非 0/1 字符终止、不置 failbit、字符保留
+  // 非 0/1 字符终止、不置 failbit、字符保留
   std::istringstream __is("1102");
   ct::bitset<4> __b;
   __is >> __b;

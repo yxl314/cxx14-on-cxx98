@@ -1,5 +1,4 @@
-/* 覆盖率收口 TU（task-71）：invoke 0 元重载的异常穿透路径（invoke.hpp:259
- * 收尾行的 EH landing-pad）。可调用体抛异常时 unwinding 经过 invoke 函数体，
+/* invoke 0 元重载的异常穿透路径：可调用体抛异常时 unwinding 经过 invoke 函数体，
  * 使该收尾行产生执行记录。 */
 #include <cxx14/functional/functional.hpp>
 

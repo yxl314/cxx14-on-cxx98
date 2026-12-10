@@ -1,4 +1,4 @@
-/* 覆盖率续补 TU 2（task-112）：错误路径矩阵剩余、moved-from 状态、错误码组合。 */
+/* 覆盖率续补 TU 2：错误路径矩阵剩余、moved-from 状态、错误码组合。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>

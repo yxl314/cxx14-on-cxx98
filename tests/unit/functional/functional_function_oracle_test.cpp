@@ -1,11 +1,7 @@
-// ===========================================================================
-// tests/unit/functional/functional_function_oracle_test.cpp
-//
-// 契约簇：function 的双标准 oracle 差分（cxx14/C++98 vs std/C++14）。
-// 同一张用例表由两侧各自求值，运行期逐项比对「行为等价」。
+// function 的双标准 oracle 差分（cxx14/C++98 vs std/C++14）：同一张用例表由两侧
+// 各自求值，运行期逐项比对「行为等价」。
 // 标准依据：C++14 [func.wrap.func] 全节；已知语义差异（移动后源状态等）不进
 // 本表，由 docs/test-contract/functional.md §2 的差异清单单独登记。
-// ===========================================================================
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>

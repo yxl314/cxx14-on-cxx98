@@ -1,18 +1,16 @@
-/* A-R4-CONCURRENCY-001：thread 丢弃返回值，不需要可调用体的结果类型。
+/* thread 丢弃返回值，不需要可调用体的结果类型。
  *
  * 标准依据：[thread.thread.class] 30.3.1 —— thread 构造等价于
  *   INVOKE(decay-copy(f), decay-copy(args)...)
- * 结果被丢弃，因此“非 void 返回且未提供 result_type 的普通类函数对象”
- * 必须与 std::thread 一样可用。修复前 _Bound_call::_M_invoke() 直接走
- * cxx14::invoke：invoke 的返回类型由 _Weak_result_type_or_void 决定，
- * 无 result_type 的非 void 函数对象按 void 处理 → invoke 函数体里
- * `return __f(...)` 在 void 返回函数中编译期硬错。
- * 修复后 thread 路径改走 _Invoke_discard：普通可调用体（函数对象/函数指针）
- * 直接调用并丢弃结果；成员函数/成员数据指针仍走 cxx14::invoke 的 INVOKE
- * 分派。本 TU 同时回归 thread 的 PMF/PMD INVOKE 形态（A-005/A-012 面）。
- * 注：cxx14::ref 包装“无 result_type 的非 void 函数对象”仍受 invoke/
- * reference_wrapper 弱结果类型边界约束（functional 契约 #13 B），不在本项
- * 修复范围。 */
+ * 结果被丢弃，故「非 void 返回且未提供 result_type 的普通类函数对象」必须与
+ * std::thread 一样可用。cxx14::invoke 的返回类型由 _Weak_result_type_or_void
+ * 决定，无 result_type 的非 void 函数对象按 void 处理 → 函数体里
+ * `return __f(...)` 在 void 返回函数中编译期硬错；因此 thread 路径改走
+ * _Invoke_discard：普通可调用体（函数对象/函数指针）直接调用并丢弃结果；
+ * 成员函数/成员数据指针仍走 cxx14::invoke 的 INVOKE 分派。本 TU 同时回归
+ * thread 的 PMF/PMD INVOKE 形态。
+ * 注：cxx14::ref 包装「无 result_type 的非 void 函数对象」仍受 invoke/
+ * reference_wrapper 弱结果类型边界约束（functional 契约 #13 B），不在本项范围。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>

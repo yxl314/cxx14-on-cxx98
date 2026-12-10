@@ -1,19 +1,6 @@
-// ===========================================================================
-// smart_ptr_coverage_instantiations_test.cpp
-//
-// 公开接口契约的**实例化/路径补齐**黑盒测试（只经模块聚合头）：
-//   1. make_shared / allocate_shared / __make_shared / __allocate_shared 0~8 元
-//      （含 5~8 元宏生成档）与 placement-new 控制块（_Sp_counted_ptr_inplace）；
-//   2. shared_ptr 六种比较（同型/异型/与 nullptr 两侧）、四种 cast、get_deleter；
-//   3. weak_ptr 全成员（lock/expired/use_count/reset/swap/owner_before）；
-//   4. enable_shared_from_this（非 const/const、raw ptr 与 make_shared 两条赋值路径）；
-//   5. shared_ptr<T[]> 数组删除路径（delete[]，析构计数）；
-//   6. unique_ptr 单对象/数组：bool、operator*/->/[]、转换移动、比较、make_unique；
-//   7. 三档锁策略控制块（_S_single/_S_mutex/_S_atomic）的 shared/weak 生命周期；
-//   8. shared_ptr_atomic 自由函数的 shared_ptr / __shared_ptr 两种形态。
-//
-// 断言均来自标准条款（[util.smartptr]/[unique.ptr]）与可观察计数，不依赖实现布局。
-// ===========================================================================
+// smart_ptr_coverage_instantiations_test.cpp —— 公开接口契约的实例化/路径补齐黑盒测试
+// （只经聚合头）：make_shared 0~8 元、shared_ptr 比较/cast/get_deleter、weak_ptr 全成员、
+// enable_shared_from_this、shared_ptr<T[]>、unique_ptr、三档锁策略、shared_ptr_atomic。
 
 #include <gtest/gtest.h>
 
@@ -204,9 +191,6 @@ void check_expired_bound_weak()
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. make_shared / allocate_shared 0~8 元（含 5~8 元宏生成档）
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, MakeSharedAllArities)
 {
   cxx14::shared_ptr<Multi8> m0 = cxx14::make_shared<Multi8>();
@@ -305,9 +289,6 @@ TEST(SmartPtrCoverageInstantiations, InternalSharedPtrHelpers)
   EXPECT_EQ(m0->sum, 6);
 }
 
-// ---------------------------------------------------------------------------
-// 2. shared_ptr 比较 / cast / get_deleter
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, ComparisonsAllForms)
 {
   cxx14::shared_ptr<int> a(new int(1));
@@ -402,9 +383,6 @@ TEST(SmartPtrCoverageInstantiations, CastsAndGetDeleter)
   EXPECT_TRUE(cxx14::get_deleter<GetDel>(ms) == 0);
 }
 
-// ---------------------------------------------------------------------------
-// 3. weak_ptr 全成员
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, WeakPtrAllMembers)
 {
   cxx14::weak_ptr<int> w0;
@@ -473,9 +451,6 @@ TEST(SmartPtrCoverageInstantiations, WeakPtrBadWeakAndLockNothrow)
   EXPECT_TRUE(threw2);
 }
 
-// ---------------------------------------------------------------------------
-// 4. enable_shared_from_this
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, EnableSharedFromThisPaths)
 {
   // make_shared 路径
@@ -501,9 +476,6 @@ TEST(SmartPtrCoverageInstantiations, EnableSharedFromThisPaths)
   static_cast<void>(alias);
 }
 
-// ---------------------------------------------------------------------------
-// 5. shared_ptr<T[]> 数组删除路径（delete[]，析构计数）
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, SharedPtrArrayDeletePaths)
 {
   Tracked::reset();
@@ -535,9 +507,6 @@ TEST(SmartPtrCoverageInstantiations, SharedPtrArrayDeletePaths)
   EXPECT_EQ(custom.use_count(), 1L);
 }
 
-// ---------------------------------------------------------------------------
-// 6. unique_ptr 单对象/数组：bool、解引用、转换、比较、make_unique
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, UniquePtrBoolAndDeref)
 {
   cxx14::unique_ptr<int> nullp;
@@ -649,9 +618,6 @@ TEST(SmartPtrCoverageInstantiations, MakeUniqueArities)
   EXPECT_EQ(arr[1], 5);
 }
 
-// ---------------------------------------------------------------------------
-// 7. 三档锁策略控制块 + 过期 weak 转 shared 的 bad_weak_ptr
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, ControlBlockLockPolicies)
 {
   check_control_block_paths<cxx14::_S_single>();
@@ -681,9 +647,6 @@ TEST(SmartPtrCoverageInstantiations, ControlBlockLockPolicies)
   EXPECT_TRUE(threw);
 }
 
-// ---------------------------------------------------------------------------
-// 8. 共享/弱计数赋值与旧控制块释放路径
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, SharedAndWeakAssignmentPaths)
 {
   // __shared_count::operator=：释放旧控制块（非空 -> 非空/空）
@@ -772,9 +735,6 @@ TEST(SmartPtrCoverageInstantiations, SharedAndWeakAssignmentPaths)
   EXPECT_EQ(Tracked::alive, 0);
 }
 
-// ---------------------------------------------------------------------------
-// 9. shared_ptr_atomic：两种形态（shared_ptr / __shared_ptr）的四种操作
-// ---------------------------------------------------------------------------
 TEST(SmartPtrCoverageInstantiations, AtomicFreeFunctionsBothForms)
 {
   // shared_ptr 形态

@@ -1,14 +1,8 @@
-/* ===========================================================================
- * 宏哨兵契约（cxx14 伞头模块 task-63）—— BUG-CXX14-002 回归面
- *
- * 契约：用户 TU 在 include 伞头**之前**预定义的 C++98 兼容宏
+/* 宏哨兵契约：用户 TU 在 include 伞头之前预定义的 C++98 兼容宏
  * （noexcept/constexpr/alignas/alignof/static_assert/nullptr/final）在 include
- * 伞头之后必须**原样保留**（库内部只在 push_macro/pop_macro 窗口内临时覆盖）。
- *
+ * 伞头之后必须原样保留（库内部只在 push_macro/pop_macro 窗口内临时覆盖）。
  * MSVC 边界（D 类平台限制）：MSVC 的 STL 头以 <xkeycheck.h> 禁止宏化关键字，
- * 无法在 MSVC 上复现「用户预定义关键字宏」场景；该平台退化为「伞头可编译 +
- * 未定义关键字宏不被污染」，见下方 #else 分支（契约 §1 B-3 登记）。
- * =========================================================================== */
+ * 该平台退化为「伞头可编译 + 未定义关键字宏不被污染」。 */
 
 #if !defined(_MSC_VER)
 # define noexcept throw()
@@ -38,7 +32,7 @@ TEST(UmbrellaMacroSentinel, UserKeywordMacrosPreservedAfterUmbrella)
 	EXPECT_STREQ("", CXX14_UMB_STR(alignas(16)));
 	EXPECT_STREQ("__alignof__(int)", CXX14_UMB_STR(alignof(int)));
 #if defined(_LIBCPP_VERSION)
-	/* B 类平台边界（task-122，Apple clang17/libc++ 实测）：libc++ 的 C++98
+	/* B 类平台边界（Apple clang17/libc++）：libc++ 的 C++98
 	 * <__config> 自身把 static_assert/nullptr 宏化，用户预定义在宿主头展开时
 	 * 被覆盖（非伞头行为）；此处只锁定伞头未进一步改写（仍可正常展开）。 */
 	EXPECT_STRNE("", CXX14_UMB_STR(static_assert(sizeof(int) >= 0, "probe")));

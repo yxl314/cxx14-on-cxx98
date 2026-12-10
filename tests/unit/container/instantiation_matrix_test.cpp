@@ -1,17 +1,7 @@
-/* ===========================================================================
- * container 实例化矩阵（v8.3.1 真实项目移植 findings.md B2/B4/B5/B7 的测试侧固化）。
- *
- * 矩阵维度：
- *   类型：整型 / 枚举 / 指针 / 用户类（含可抛拷贝）/ const 键
- *   容器：vector / list / map（顺序、双向、关联代表）
- *   分配器：宿主 std::allocator / cxx14::allocator / 最小分配器 / 有状态分配器
- *   迭代器类别：随机访问（vector）/ 双向（list/map）/ 插入迭代器
- *   代理：vector<bool> 代理引用（reference 非 bool、非 bool&）
- *   异常路径：扩容时元素拷贝抛异常（强保证：size/元素/live 计数不变）
- *
- * C++98 边界：cxx14::begin/end 要求容器提供嵌套 iterator typedef（成员-only
- * range 不支持）——本库只承诺 C++98 单一标准，本文件只锁 C++98 可用面。
- * =========================================================================== */
+/* container 实例化矩阵：类型（整型/枚举/指针/用户类/const 键）× 容器（vector/list/map）×
+ * 分配器（std::allocator / cxx14::allocator / 最小 / 有状态）× 迭代器类别 / 代理 /
+ * 异常路径，锁定强保证与 vector<bool> 代理引用语义。
+ * C++98 边界：cxx14::begin/end 要求容器提供嵌套 iterator typedef（成员-only range 不支持）。 */
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/memory/memory.hpp>
@@ -36,7 +26,7 @@ struct Widget
   bool operator<(const Widget& o) const { return v < o.v; }
 };
 
-/* ---- 最小 C++98 分配器（只实现标准要求的最小面；allocator_traits 回退路径） ---- */
+/* 最小 C++98 分配器（只实现标准要求的最小面；allocator_traits 回退路径） */
 template <typename T>
 struct MinimalAlloc
 {
@@ -65,7 +55,7 @@ struct MinimalAlloc
   const_pointer address(const_reference r) const { return &r; }
 };
 
-/* ---- 有状态分配器：rebind/copy/swap 后状态（id）可观察 ---- */
+/* 有状态分配器：rebind/copy/swap 后状态（id）可观察 */
 template <typename T>
 struct StatefulAlloc
 {
@@ -102,7 +92,7 @@ template <typename T>
 bool operator!=(const StatefulAlloc<T>& a, const StatefulAlloc<T>& b)
 { return a.id != b.id; }
 
-/* ---- 可抛拷贝类型：预算耗尽时拷贝构造抛 bad_alloc，并统计存活数 ---- */
+/* 可抛拷贝类型：预算耗尽时拷贝构造抛 bad_alloc，并统计存活数 */
 struct ThrowingCopy
 {
   int v;

@@ -1,8 +1,3 @@
-// ===========================================================================
-// tests/integration/composite/shared_atomic_stress_test.cpp
-// 布局：GoogleTest 1.8.1（C++98）；原 main 场景包成一个 TEST，worker 线程内
-// 的 EXPECT_TRUE 依赖 gtest 的线程安全断言记录。
-//
 // cxx14::shared_ptr / weak_ptr / shared_ptr_atomic 的并发对抗性自测：
 //   * 多线程对同一个 shared_ptr 槽只用 cxx14::atomic_load/store/exchange/
 //     compare_exchange 访问（shared_ptr_atomic 的自由函数 + _Sp_locker
@@ -11,11 +6,7 @@
 //   * enable_shared_from_this::shared_from_this 并发调用；
 //   * 结束后验证：构造 == 析构（计数不漂移）、无人为泄漏、use_count 归零。
 //
-// 说明：本文件不依赖 TSAN，纯 ctest 可跑；TSAN 版见缺陷报告里的复现命令。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/shared_atomic_stress_test.cpp -o /tmp/t
-// ===========================================================================
+// 说明：本文件只依赖公开头，纯 ctest 可跑（不依赖 TSAN）。
 
 #include <gtest/gtest.h>
 #include <cstdio>
@@ -36,13 +27,9 @@
 # define CXX14_STRESS_FETCH_ADD(p, v) __sync_fetch_and_add(p, v)
 #endif
 
-// ---------------------------------------------------------------------------
 // 断言：GoogleTest 1.8.1 在 pthread 平台上允许从工作线程记录断言（结果记录
 // 内部加锁），因此 worker 线程里的 EXPECT_TRUE 与单线程用例语义一致。
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
 // 计数类型
-// ---------------------------------------------------------------------------
 static long g_ctor = 0;
 static long g_dtor = 0;
 
@@ -60,9 +47,7 @@ struct Self : cxx14::enable_shared_from_this<Self>
   ~Self() { CXX14_STRESS_FETCH_ADD(&g_dtor, 1); }
 };
 
-// ---------------------------------------------------------------------------
 // 起跑栅栏：所有线程就绪后一起开跑
-// ---------------------------------------------------------------------------
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
 static int g_ready = 0;
@@ -92,9 +77,7 @@ release_all()
   pthread_mutex_unlock(&g_mu);
 }
 
-// ---------------------------------------------------------------------------
 // 共享状态：g_slot 只允许通过 atomic_* 访问；g_weak 在开跑后只读拷贝。
-// ---------------------------------------------------------------------------
 static cxx14::shared_ptr<Payload> g_slot;
 static cxx14::weak_ptr<Payload> g_weak;
 static cxx14::shared_ptr<Self> g_self;
@@ -231,4 +214,3 @@ TEST(SharedAtomicStress, main_cases)
               g_ctor,
               g_dtor);
 }
-

@@ -2,7 +2,7 @@
 #define CXX14_TESTS_UNIT_TYPE_TRAITS_ORACLE_CONTRACT_CASES_HPP 1
 
 /* ===========================================================================
- * type_traits 模块 · oracle 双标准差分共享用例表（task-46）
+ * type_traits 模块 · oracle 双标准差分共享用例表
  *
  * 用途：同一张用例表在两侧独立求值，运行期比对——
  *   * 被测侧 <name>_test.cpp：-std=c++98 + <cxx14/type_traits/type_traits.hpp>
@@ -89,7 +89,7 @@ struct tt_oracle_known_diff_case
 
 /* 用例表本体：oracle_contract_equal.inc / oracle_contract_known_diff.inc，
  * 由两侧 TU 在数组初始化列表里 #include（每条独立一行，避免传统预处理器的
- * 超长宏定义限制；MSVC /W4 实测必需）。 */
+ * 超长宏定义限制；MSVC /W4 必需）。 */
 
 /* 各侧把宏展开成数组：条目结构 { 名字, 本侧实际值[, std 期望, cxx98 期望, 理由] }。 */
 #define TT_ORACLE_EQUAL_ENTRY(name, expr) { #name, (int)(expr) },

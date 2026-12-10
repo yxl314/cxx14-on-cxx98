@@ -1,9 +1,6 @@
-// B 类边界（task-39 / 狩猎 T-04）：C++14 [tuple.cnstr]/8 的转换构造以
-// is_constructible 为准——元素仅可**显式**转换（如 explicit E(int)）时，
-// `tuple<E> t(make_tuple(1));` 在 std 用显式转换构造 + 直接初始化合法。
-// 本库 C++98 无条件 explicit，转换构造经基类 `_Head_base(const int&)` 逐元素
-// 初始化，要求隐式转换 → 该形态硬错（与 std 的已知差异，登记为 B 类边界，
-// 修复需 C++98 不可表达的 is_constructible 语义）。
+// B 类边界：C++14 [tuple.cnstr]/8 的转换构造以 is_constructible 为准——元素仅可
+// **显式**转换（如 explicit E(int)）时 std 合法；本库 C++98 无条件 explicit，
+// 逐元素初始化要求隐式转换 → 该形态硬错（已知差异，需 C++98 不可表达的语义）。
 // NEG-EXPECT: no matching function|no known conversion|not a function|no matching constructor
 #include <cxx14/tuple/tuple.hpp>
 

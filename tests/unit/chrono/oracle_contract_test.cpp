@@ -1,14 +1,9 @@
 /* ===========================================================================
  * chrono 模块双标准 oracle 差分：contract 主表（C++98 侧）。
  *
- * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp> 与 oracle 目录资产。
- * 参考侧 oracle/oracle_contract_stdref.cpp 用 C++14 std::chrono/std::ratio
- * 求同一张用例表，本 TU 用 C++98 编译、运行期逐项比对（名 + 值）。
- * 覆盖契约（docs/test-contract/chrono.md §2 组 1）：
- *   ratio 归一化/SI/比较/四则/大整数边界、duration 构造/cast 截断/算术/窄 rep、
- *   2~5 元 common_type（含 3+ 元不截断）、time_point 算术/比较/cast、时钟类型面。
- * 历史逃逸回归：BUG-CHRONO-001（窄 rep 类型未按标准推导）、
- *               BUG-CHRONO-004（3+ 元 common_type 绕过特化导致计数截断）。
+ * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp> 与 oracle 目录资产；
+ * 参考侧 oracle/oracle_contract_stdref.cpp 用 C++14 std:: 求同一张用例表，本 TU
+ * 用 C++98 编译、运行期逐项比对（名 + 值）。契约见 docs/test-contract/chrono.md §2。
  * =========================================================================== */
 
 #include <cxx14/chrono/chrono.hpp>
@@ -260,7 +255,7 @@ TEST(ChronoOracle, RatioDurationTimePointMatchStd)
 TEST(ChronoOracle, KeyContractPointsMatchStd)
 {
 	EXPECT_TRUE((!CxxTestClock::is_steady));	/* 自定义 Clock 的 is_steady 可读 */
-	/* 窄 rep（BUG-CHRONO-001 回归面）：std 与 cxx14 同值 */
+	/* 窄 rep 回归面：std 与 cxx14 同值 */
 	EXPECT_TRUE((sizeof(cxx14::chrono::duration<short>(2)
 			    + cxx14::chrono::duration<short>(3))
 		     == sizeof(cxx14::chrono::duration<short>)));
@@ -269,7 +264,7 @@ TEST(ChronoOracle, KeyContractPointsMatchStd)
 		      + cxx14::chrono::duration<unsigned char>(
 			  (unsigned char)100)).count()
 		     == (unsigned char)44));
-	/* 3+ 元 common_type 不截断（BUG-CHRONO-004 回归面）：3e9 计数可表示 */
+	/* 3+ 元 common_type 不截断回归面：3e9 计数可表示 */
 	{
 		typedef cxx14::common_type<seconds, three_thousandth,
 					   milliseconds>::type ct;

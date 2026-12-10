@@ -1,17 +1,11 @@
 /* ===========================================================================
- * cxx14::result_of 公开面契约（v8.1 P0：未来改进清单 #2）
+ * cxx14::result_of 公开面契约（docs/test-contract/functional.md #53，B 类）。
  *
- * 背景：CXX14 参考项目吸收评估 + 未来改进清单 v8.1 P0。此前 result_of 只在
- * 内部契约 `cxx14::functional_contract::result_of` 暴露，公开名缺失；本轮把
- * C++14 标准名 `cxx14::result_of` 提升为公开 API（TR1 弱结果类型口径）。
- *
- * 契约（docs/test-contract/functional.md #53，B 类）：
- *   * `cxx14::result_of<F(Args...)>::type` 与内部契约同型；
- *   * 函数/函数指针/成员函数指针：由类型本身推导结果；
- *   * 成员数据指针（PMD）：C++14 INVOKE 语义给 `_Res&`；
- *   * reference_wrapper<T>：委托底层 T 的弱结果类型；
- *   * 无 result_type 的类函数对象：没有 `::type`（SFINAE 干净失败，可探测）；
- *   * C++98 无 alias template → 不提供 `result_of_t`（C 类，负向用例固化）。
+ * 契约：`cxx14::result_of<F(Args...)>::type` 与内部契约同型；函数/函数指针/成员
+ * 函数指针由类型本身推导结果；成员数据指针（PMD）给 `_Res&`（C++14 INVOKE 语义）；
+ * reference_wrapper<T> 委托底层 T 的弱结果类型；无 result_type 的类函数对象没有
+ * `::type`（SFINAE 干净失败，可探测）；C++98 无 alias template → 不提供
+ * `result_of_t`（C 类，负向用例固化）。
  * =========================================================================== */
 
 #include <cxx14/cxx14.hpp>

@@ -1,17 +1,10 @@
 // memory 模块：allocator_traits 完整公开契约
 // （[allocator.traits] 20.6.8 / N4140 20.6.8.1-2、[allocator.requirements]
-//   Table 28 Note A；参考 GCC 6.4 bits/alloc_traits.h C++14 分支）。
+//   Table 28 Note A）。
 //
-// 覆盖的历史缺陷回归：
-//   * BUG-MEMORY-002：pointer/const_pointer/void_pointer/const_void_pointer/
-//     difference_type/size_type 的回退推导链（pointer_traits + make_unsigned）。
-//   * BUG-MEMORY-003：allocate(a,n,hint) 必须优先转发良构的两参重载。
-//   * BUG-MEMORY-004：无 max_size() 成员时的 numeric_limits 回退。
-//   * BUG-MEMORY-005：allocator 的 pocma/is_always_equal（另见 allocator_test）。
-//   * BUG-MEMORY-006 + 19cebd8 回归：__alloc_rebind 的 Note A 兜底与嵌套
-//     rebind 探测（含“第二模板形参非类型”的 allocator；旧探测恒 false 时
-//     会错误走 Note A 并硬错）。
-//   * LWG2070：construct/destroy 优先调用分配器成员钩子，缺失才回退。
+// 关键点：pointer 等回退推导链（pointer_traits + make_unsigned）、
+// allocate(a,n,hint) 优先转发良构的两参重载、无 max_size() 时 numeric_limits 回退、
+// __alloc_rebind 的 Note A 兜底与嵌套 rebind 探测、construct/destroy 钩子优先（LWG2070）。
 #include <cxx14/memory/memory.hpp>
 
 #include <gtest/gtest.h>
@@ -32,9 +25,7 @@ namespace
 typedef cxx14::true_type  ToTrue;
 typedef cxx14::false_type ToFalse;
 
-// ---------------------------------------------------------------------------
 // 测试分配器族
-// ---------------------------------------------------------------------------
 
 // 最小 C++14 分配器：只有 value_type + allocate/deallocate（max_size、
 // rebind、construct/destroy、传播 typedef 全缺 → 全部走 traits 默认/回退）。
@@ -65,8 +56,8 @@ struct TaggedAlloc
 };
 
 // GCC testsuite 风格 tracker：第二模板形参是类型（默认 MinimalAlloc<T>）；
-// 嵌套 rebind 必须把 Under 一起 rebind（若探测恒 false 走 Note A，会得到
-// TrackerAlloc<U, MinimalAlloc<T> > —— 类型错误，这是 P0 回归的观测点）。
+// 嵌套 rebind 必须把 Under 一起 rebind（探测失效走 Note A 会得到
+// TrackerAlloc<U, MinimalAlloc<T> > —— 类型错误）。
 template <typename T, typename Under = MinimalAlloc<T> >
 struct TrackerAlloc
 {
@@ -87,8 +78,7 @@ struct TrackerAlloc
 };
 
 // 第二模板形参是非类型的 allocator：C++98/Note A 的模板模板偏特化无法匹配
-// 非类型实参，因此**只能**依赖嵌套 rebind 探测（旧 __has_rebind 恒 false 时
-// rebind_traits 直接硬错 —— 19cebd8 修复回归的直接复现面）。
+// 非类型实参，因此**只能**依赖嵌套 rebind 探测。
 template <typename T, int Bucket>
 struct NonTypeRebindAlloc
 {
@@ -174,7 +164,7 @@ int Counts::allocate_plain = 0;
 int Counts::allocate_hint = 0;
 int Counts::hint_matches = 0;
 
-// 同时提供 allocate(n) 与 allocate(n,hint) 的分配器（BUG-MEMORY-003 观测点）
+// 同时提供 allocate(n) 与 allocate(n,hint) 的分配器（hint 重载应优先转发）
 struct HintAlloc
 {
   typedef int value_type;
@@ -207,7 +197,7 @@ struct NoHintAlloc
   std::size_t max_size() const { return 29; }
 };
 
-// 无 max_size() 成员（BUG-MEMORY-004 观测点）
+// 无 max_size() 成员（numeric_limits 回退观测点）
 struct NoMaxAlloc
 {
   typedef int value_type;
@@ -371,9 +361,7 @@ private:
   MoveOnly &operator=(const MoveOnly &);
 };
 
-// ---------------------------------------------------------------------------
 // 1. 标准 allocator 的 traits 全表
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocatorTraits, StdAllocatorFullTable)
 {
   typedef cxx14::allocator_traits<cxx14::allocator<int> > T;
@@ -400,8 +388,7 @@ TEST(MemoryAllocatorTraits, StdAllocatorFullTable)
   // rebind 链（逐级别名，避免 C++98 解析歧义）
   typedef cxx14::allocator_traits<cxx14::allocator<int> >::rebind_traits<char>
       TR1;
-  /* TR1 是 rebind 链的中间产物（下一条注释说明注入类名限制），显式使用防
-     -Wunused-local-typedefs。 */
+  /* TR1 是 rebind 链的中间产物，显式使用防 -Wunused-local-typedefs。 */
   EXPECT_TRUE(sizeof(TR1) > 0);
   // rebind_traits 是嵌套类模板：经由其基类 allocator_traits<allocator<char>>
   // 再取一次 rebind_traits（TR1 自身名是注入类名，不能直接当模板名）。
@@ -422,9 +409,7 @@ TEST(MemoryAllocatorTraits, AllocatorVoidTraits)
                               cxx14::allocator<int> >::value));
 }
 
-// ---------------------------------------------------------------------------
-// 2. 最小分配器的回退（BUG-MEMORY-002 的核心）
-// ---------------------------------------------------------------------------
+// 2. 最小分配器的回退
 TEST(MemoryAllocatorTraits, MinimalAllocatorFallbacks)
 {
   typedef cxx14::allocator_traits<MinimalAlloc<int> > T;
@@ -439,14 +424,14 @@ TEST(MemoryAllocatorTraits, MinimalAllocatorFallbacks)
   EXPECT_FALSE(T::propagate_on_container_swap::value);
   EXPECT_TRUE(T::is_always_equal::value); // 空分配器回退 is_empty=true
 
-  // BUG-MEMORY-004：无 max_size() 成员 → numeric_limits<size_type>::max()/sizeof(T)
+  // 无 max_size() 成员 → numeric_limits<size_type>::max()/sizeof(T)
   EXPECT_TRUE(T::max_size(MinimalAlloc<int>())
               == (std::numeric_limits<std::size_t>::max)() / sizeof(int));
 }
 
 TEST(MemoryAllocatorTraits, FancyPointerFallbackDerivation)
 {
-  // BUG-MEMORY-002 回归：只给 pointer 的分配器，其余必须经 pointer_traits 派生。
+  // 只给 pointer 的分配器，其余必须经 pointer_traits 派生。
   typedef cxx14::allocator_traits<FancyAllocT<int> > T;
   EXPECT_TRUE((cxx14::is_same<T::pointer, FancyPtr2>::value));
   EXPECT_TRUE((cxx14::is_same<T::const_pointer, FancyPtr2>::value));
@@ -462,9 +447,7 @@ TEST(MemoryAllocatorTraits, FancyPointerFallbackDerivation)
   EXPECT_TRUE((cxx14::is_same<D::const_pointer, const int *>::value));
 }
 
-// ---------------------------------------------------------------------------
-// 3. allocate/deallocate/hint 转发（BUG-MEMORY-003）
-// ---------------------------------------------------------------------------
+// 3. allocate/deallocate/hint 转发
 TEST(MemoryAllocatorTraits, AllocateDeallocateForwarding)
 {
   typedef cxx14::allocator_traits<MinimalAlloc<int> > T;
@@ -512,9 +495,7 @@ TEST(MemoryAllocatorTraits, MaxSizeMemberAndFallback)
                == (std::numeric_limits<std::size_t>::max)() / sizeof(int)));
 }
 
-// ---------------------------------------------------------------------------
-// 4. Note A rebind 兜底与嵌套 rebind 优先（BUG-MEMORY-006 + 19cebd8 回归）
-// ---------------------------------------------------------------------------
+// 4. Note A rebind 兜底与嵌套 rebind 优先
 TEST(MemoryAllocatorTraits, RebindNoteAFallback)
 {
   // 单类型形参、无 rebind 成员 → Note A: MinimalAlloc<U>
@@ -538,8 +519,8 @@ TEST(MemoryAllocatorTraits, RebindPrefersNestedMemberTemplate)
   EXPECT_TRUE((cxx14::is_same<A1::allocator_type,
                               TrackerAlloc<char, MinimalAlloc<char> > >::value));
 
-  // 第二模板形参是非类型：Note A 无法匹配，只能靠嵌套 rebind。
-  // 旧探测恒 false 时这里直接编译失败（19cebd8 修复的直接回归面）。
+  // 第二模板形参是非类型：Note A 无法匹配，只能靠嵌套 rebind；
+  // 探测失效时这里直接编译失败。
   typedef cxx14::allocator_traits<
       NonTypeRebindAlloc<int, 3> >::rebind_traits<char>
       A2;
@@ -575,9 +556,7 @@ TEST(MemoryAllocatorTraits, PublicRebindAliases)
                               char>::value));
 }
 
-// ---------------------------------------------------------------------------
 // 5. 传播 traits / is_always_equal
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocatorTraits, PropagateOverrides)
 {
   typedef cxx14::allocator_traits<PropAlloc> T;
@@ -594,9 +573,7 @@ TEST(MemoryAllocatorTraits, IsAlwaysEqualFallback)
   EXPECT_FALSE(cxx14::allocator_traits<NonEmptyAlloc>::is_always_equal::value);
 }
 
-// ---------------------------------------------------------------------------
 // 6. select_on_container_copy_construction
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocatorTraits, SelectOnContainerCopyConstruction)
 {
   SocccAlloc a(7);
@@ -611,9 +588,7 @@ TEST(MemoryAllocatorTraits, SelectOnContainerCopyConstruction)
   EXPECT_TRUE(bcopy.id == 5);  // 无钩子 → 返回副本（原样）
 }
 
-// ---------------------------------------------------------------------------
 // 7. construct/destroy 分派（LWG2070）
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocatorTraits, ConstructDestroyWithoutHooks)
 {
   typedef cxx14::allocator_traits<MinimalAlloc<int> > T;
@@ -690,9 +665,7 @@ TEST(MemoryAllocatorTraits, ConstructWithMoveTagCarrier)
   T::deallocate(a, p, 1);
 }
 
-// ---------------------------------------------------------------------------
 // 8. 重新绑定后的分配器可实际使用
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocatorTraits, ReboundAllocatorUsable)
 {
   typedef cxx14::allocator_traits<MinimalAlloc<int> >::rebind_traits<char> TC;

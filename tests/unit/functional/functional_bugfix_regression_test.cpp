@@ -1,23 +1,7 @@
-// ===========================================================================
 // tests/unit/functional/functional_bugfix_regression_test.cpp
 //
-// 历史逃逸缺陷回归矩阵（git 历史归档（functional.md） 13 条 + 复合复跑 R2），
-// 每条一个 TEST，作为 docs/test-contract/functional.md 的"已知逃逸点"证据：
-//   BUG-FUNCTIONAL-001 P1 function<void(...)> 返回值丢弃
-//   BUG-FUNCTIONAL-002 P1 成员指针 / reference_wrapper handler
-//   BUG-FUNCTIONAL-003 P1 空 function 调用抛 bad_function_call（非 SEGV）
-//   BUG-FUNCTIONAL-004 P1 function 非引用形参按值
-//   BUG-FUNCTIONAL-005 P2 临时 reference_wrapper 作 mem_fn/invoke 对象
-//   BUG-FUNCTIONAL-006 P2 const 对象/指针取成员数据返回 const R&
-//   BUG-FUNCTIONAL-007 P2 变参成员函数 invoke/mem_fn
-//   BUG-FUNCTIONAL-008 P2 bind 绑定实参 decay（数组/函数名）
-//   BUG-FUNCTIONAL-009 P2 bind(&C::m,_1) 弱结果类型 R&
-//   BUG-FUNCTIONAL-010 P2 bind 结果的 const operator()（81 特化 × 9 档）
-//   BUG-FUNCTIONAL-011 P2 bind<R> 显式结果类型重载
-//   BUG-FUNCTIONAL-012 P2 -fno-rtti 下 _M_manager switch 全覆盖
-//   BUG-COMPOSITE-002 P1 mem_fn/bind 对 shared_ptr/unique_ptr 对象的 INVOKE 回退
-//   R2（task-101）     mem_fn 右值/临时量实参与临时对象
-// ===========================================================================
+// 已知逃逸缺陷回归矩阵，每条一个 TEST，作为 docs/test-contract/functional.md
+// 的"已知逃逸点"证据。
 
 #include <gtest/gtest.h>
 
@@ -68,7 +52,7 @@ int call_const1(const _B &__b, _A1 &__a1)
 
 } // namespace
 
-// BUG-FUNCTIONAL-001：void 结果 handler（返回值可丢弃）
+// void 结果 handler（返回值可丢弃）
 TEST(FunctionalBugfixRegression, VoidResultHandler)
 {
   // 返回 int 的 0/8 元可调用体 -> function<void(...)>
@@ -90,7 +74,7 @@ TEST(FunctionalBugfixRegression, VoidResultHandler)
   __discard();
 }
 
-// BUG-FUNCTIONAL-002：成员指针 / reference_wrapper handler
+// 成员指针 / reference_wrapper handler
 TEST(FunctionalBugfixRegression, MemberPointerAndRefwrapHandlers)
 {
   fntest::widget __w(10);
@@ -110,7 +94,7 @@ TEST(FunctionalBugfixRegression, MemberPointerAndRefwrapHandlers)
               typeid(cxx14::reference_wrapper<fntest::fun1>));
 }
 
-// BUG-FUNCTIONAL-003：空 function 调用抛 bad_function_call（不是 SEGV）
+// 空 function 调用抛 bad_function_call（不是 SEGV）
 TEST(FunctionalBugfixRegression, EmptyFunctionThrowsBadFunctionCall)
 {
   // 默认构造
@@ -143,7 +127,7 @@ TEST(FunctionalBugfixRegression, EmptyFunctionThrowsBadFunctionCall)
   EXPECT_FALSE(!!__f);
 }
 
-// BUG-FUNCTIONAL-004：function 非引用形参按值（字面量/右值实参可用）
+// function 非引用形参按值（字面量/右值实参可用）
 TEST(FunctionalBugfixRegression, ArgumentsByValue)
 {
   cxx14::function<int(int)> __f(&fntest::twice);
@@ -157,7 +141,7 @@ TEST(FunctionalBugfixRegression, ArgumentsByValue)
   EXPECT_EQ(2, __v);
 }
 
-// BUG-FUNCTIONAL-005：临时 reference_wrapper 对象
+// 临时 reference_wrapper 对象
 TEST(FunctionalBugfixRegression, TemporaryReferenceWrapperObject)
 {
   // mem_fn/invoke 的对象参数为**临时** reference_wrapper（prvalue）
@@ -172,7 +156,7 @@ TEST(FunctionalBugfixRegression, TemporaryReferenceWrapperObject)
   EXPECT_EQ(8, __w.m);
 }
 
-// BUG-FUNCTIONAL-006：const 对象/指针访问成员数据返回 const R&
+// const 对象/指针访问成员数据返回 const R&
 TEST(FunctionalBugfixRegression, ConstMemberDataReturnsConstRef)
 {
   const fntest::widget __cw(30);
@@ -184,7 +168,7 @@ TEST(FunctionalBugfixRegression, ConstMemberDataReturnsConstRef)
   EXPECT_EQ(30, *__pcr2);
 }
 
-// BUG-FUNCTIONAL-007：变参成员函数
+// 变参成员函数
 TEST(FunctionalBugfixRegression, VarargMemberFunctions)
 {
   fntest::vararg_holder __h(100);
@@ -198,7 +182,7 @@ TEST(FunctionalBugfixRegression, VarargMemberFunctions)
   EXPECT_EQ(17, cxx14::mem_fn(&fntest::widget::sum)(__w, 2, 3, 4));
 }
 
-// BUG-FUNCTIONAL-008：bind 绑定实参 decay
+// bind 绑定实参 decay
 TEST(FunctionalBugfixRegression, BindDecay)
 {
   // 字符串字面量：const char[N] -> const char*（不 decay 无法拷贝保存）
@@ -214,7 +198,7 @@ TEST(FunctionalBugfixRegression, BindDecay)
   EXPECT_EQ(6, cxx14::bind(__fp_add, ph::_1, __three)(__three));
 }
 
-// BUG-FUNCTIONAL-009：bind(&C::m, _1) 弱结果类型为 R&
+// bind(&C::m, _1) 弱结果类型为 R&
 TEST(FunctionalBugfixRegression, BindMemberDataResultType)
 {
   fntest::widget __w(1);
@@ -227,7 +211,7 @@ TEST(FunctionalBugfixRegression, BindMemberDataResultType)
                            cxx14::bind(&fntest::widget::m, ph::_1), 2)(__w));
 }
 
-// BUG-FUNCTIONAL-010：bind 结果的 const operator()
+// bind 结果的 const operator()
 TEST(FunctionalBugfixRegression, BindConstOperator)
 {
   int __a = 2;
@@ -235,7 +219,7 @@ TEST(FunctionalBugfixRegression, BindConstOperator)
   EXPECT_EQ(3, call_const1(cxx14::bind((fntest::fun1()), ph::_1), __a));
 }
 
-// BUG-FUNCTIONAL-011：bind<R> 显式结果类型重载
+// bind<R> 显式结果类型重载
 TEST(FunctionalBugfixRegression, BindExplicitResultType)
 {
   int __a = 2;
@@ -246,8 +230,7 @@ TEST(FunctionalBugfixRegression, BindExplicitResultType)
   EXPECT_EQ(100L, __r0);
 }
 
-// BUG-FUNCTIONAL-012：-fno-rtti 下 _M_manager switch 全覆盖（编译侧证据见
-// git 历史归档（test-rewrite-functional.md）；运行时验证 RTTI 开启路径的 target_type）
+// -fno-rtti 下 _M_manager switch 全覆盖（运行时验证 RTTI 开启路径的 target_type）
 TEST(FunctionalBugfixRegression, RttiTargetTypePath)
 {
   fntest::fun1 __obj;
@@ -259,7 +242,7 @@ TEST(FunctionalBugfixRegression, RttiTargetTypePath)
   EXPECT_TRUE(__empty.target_type() == typeid(void));
 }
 
-// BUG-COMPOSITE-002：mem_fn/bind 对 shared_ptr/unique_ptr 对象的 INVOKE 回退
+// mem_fn/bind 对 shared_ptr/unique_ptr 对象的 INVOKE 回退
 TEST(FunctionalBugfixRegression, SmartPointerInvoke)
 {
   cxx14::shared_ptr<fntest::widget> __sp =
@@ -280,7 +263,7 @@ TEST(FunctionalBugfixRegression, SmartPointerInvoke)
   (void)&assign_through;  /* C4551：函数名不能直接转 void，取地址保持引用 */
 }
 
-// R2（task-101）：mem_fn 右值/临时量实参与临时对象
+// mem_fn 右值/临时量实参与临时对象
 TEST(FunctionalBugfixRegression, MemFnRvalueArguments)
 {
   // 临时对象 + 右值实参

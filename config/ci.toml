@@ -1,37 +1,21 @@
-# =============================================================================
-# cxx-ci 配置（cxx_tools 1.0.0；本地 clone：/home/wpx/cxx_tools-latest，
-# 对应 honor 上游 63f07f4。本仓库经 PYTHONPATH 从源码运行，不 pip install）。
-# 用法（在仓库根执行）：
+# cxx-ci 配置（cxx_tools；本仓库经 PYTHONPATH 从源码运行，不 pip install）。
+# 用法（仓库根执行）：
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml
 #   PYTHONPATH=/home/wpx/cxx_tools-latest/src python3 -m cxx_tools.ci -c config/ci.toml --check-config
-#
-# 测试布局（与 CMakeLists.txt 的自动发现一致）：
-#   tests/unit/             单元测试；每个 *_test.cpp 是一个独立 gtest 用例文件（C++98）
-#   tests/integration/      集成/复合测试；composite/ 为复合场景，composite/cross/
-#                           是多 TU / 编译门禁对抗探针；*_cxx14_diff* 是 C++14 差分用例
-#   tests/negative/         「必须编译失败」的负向用例（由 negative_tests gate 驱动）
-#
-# 框架口径：gtest 1.8.1（最后一个支持 C++98 的版本）以源码 vendored 在
-# third_party/googletest，由 CMake 编译成 cxx14_gtest/cxx14_gtest_main，并把
-# unit/integration 下每个 *_test.cpp 注册为独立 CTest 用例；因此 [test].framework
-# 仍然是 ctest（不是 gtest）——cxx-ci 只负责 clean/configure/build/test，不直接
-# 调用 gtest。C++14 差分用例需要 C++14 编译器（CMake 对路径含 _cxx14_diff 的目标
-# 自动设 CXX_STANDARD 14），只在开发机构建，不进入 el6 的 C++98 门禁。
-# =============================================================================
+# 框架：gtest 1.8.1（最后支持 C++98 的版本）以源码 vendored 在 third_party/googletest，
+# 由 CMake 编译、每个 *_test.cpp 注册为独立 CTest 用例；故 [test].framework 是 ctest
+# （cxx-ci 只做 clean/configure/build/test，不直接调用 gtest）。
 name = "cxx14_on_cxx98"
 jobs = 4
 source_dir = "."
 build_system = "cmake"
-# 构建入口（cxx-ci 按入口所在目录执行 cmake -S . -B build/ci）。
-# 标准模块化布局：顶层 CMakeLists.txt 聚合 src/（库）、include/cxx14/<module>/（模块）、
-# tests/（唯一测试描述）；旧入口 cmake -S src 仍可用（src 独立配置时自举仓库根）。
+# 构建入口：cxx-ci 按入口所在目录执行 cmake -S . -B build/ci。
 project_file = "CMakeLists.txt"
 build_dir = "build/ci"
 # 导出编译数据库，供 cxx-standardize 复用（build/ci/compile_commands.json）。
 configure_args = ["-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"]
 
 [project]
-# 配置文件位于 config/，项目根为其上一级。
 root = ".."
 
 [tools]
@@ -42,6 +26,4 @@ ctest = "ctest"
 dir = "ci-logs"
 
 [test]
-# ctest 在构建目录运行；unit/integration 的 gtest 用例与 gcc_tests/
-# negative_tests/layout_guard/std_deps_guard/module_guard 等门禁都注册为 CTest 用例。
 framework = "ctest"

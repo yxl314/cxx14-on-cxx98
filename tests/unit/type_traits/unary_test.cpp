@@ -3,9 +3,9 @@
  *
  * 覆盖 30 个 A 类判定 trait 的真/假矩阵（标量/cv/引用/指针/数组/函数/
  * 成员指针/枚举/类/联合/void/不完整类型），并逐 trait 验证 `::type` 身份
- * 必须是 integral_constant<bool, value>（BUG-type_traits-002 回归）。
+ * 必须是 integral_constant<bool, value>。
  *
- * 期望值来源：C++14 std:: 同型序列实测（不是读实现推导）。
+ * 期望值来源：C++14 std:: 同型序列（不是读实现推导）。
  * 黑盒：只 include 公开聚合头。
  * =========================================================================== */
 
@@ -13,7 +13,7 @@
 
 #include <gtest/gtest.h>
 
-/* task-132：编译期契约断言矩阵（变异杀伤率修复；黑盒，只依赖公开头）。 */
+/* 编译期契约断言矩阵（黑盒，只依赖公开头）。 */
 #include "static_contract_matrix.hpp"
 
 namespace

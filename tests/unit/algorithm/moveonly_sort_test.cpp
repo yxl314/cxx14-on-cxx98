@@ -1,5 +1,5 @@
 // sort 族对 move-only 元素的支持（C++14 [alg.sorting] 只要求 MoveConstructible +
-// MoveAssignable；C++98 移植经 tag 移动载体表达）。F1（task-115）回归面。
+// MoveAssignable；C++98 移植经 tag 移动载体表达）。
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/memory/memory.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>

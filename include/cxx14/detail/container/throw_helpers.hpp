@@ -1,7 +1,6 @@
 #ifndef CXX14_CONTAINER_THROW_HELPERS_HPP
 #define CXX14_CONTAINER_THROW_HELPERS_HPP 1
 
-// -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
 //
 // 本文件改造自 GCC 6.4 libstdc++（GNU ISO C++ Library）对应实现，属
@@ -30,21 +29,16 @@
 // a copy of the GCC Runtime Library Exception along with this program;
 // see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 // <http://www.gnu.org/licenses/>.
-// -----------------------------------------------------------------------------
 
 
-// ===========================================================================
 // cxx14/detail/container/throw_helpers.hpp —— GCC 内部名
-// detail::container::__throw_* 的薄转发（P22 / D4）
+// detail::container::__throw_* 的薄转发
 //
-// 唯一实现见 <detail/error/throw_helpers.hpp>。GCC 6.4 容器源码行里直接写
+// 唯一实现见 <detail/error/throw_helpers.hpp>。GCC 6.4 容器源码行直接写
 // `__throw_length_error` / `__throw_out_of_range` / `__throw_bad_alloc` 等
 // （来自 bits/functexcept.h，位于 std 命名空间）；本移植把原文行放进
-// cxx14::detail::container 后需要同名可见。本头把统一实现一次 using 到该
-// 命名空间，容器细头（vector/array/deque/map/unordered_map/allocator…）只
-// include 本头即可，避免每个头各写一份 using / 宏保护（旧
-// CXX14_CONTAINER_THROW_HELPERS 宏已删除）。
-// ===========================================================================
+// cxx14::detail::container 后需要同名可见，本头把统一实现一次 using 到该命名
+// 空间，容器细头只 include 本头即可，避免每个头各写一份 using / 宏保护。
 
 #include <cxx14/detail/error/throw_helpers.hpp>
 

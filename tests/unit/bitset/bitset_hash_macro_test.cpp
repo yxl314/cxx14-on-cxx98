@@ -1,11 +1,6 @@
-// ===========================================================================
-// tests/unit/bitset/bitset_hash_macro_test.cpp
-//
-// 契约簇：hash<bitset>（C++11 容器哈希设施，经容器支撑层提供）+ 宏卫生
-//   * hash<bitset<N>> 对相等对象给相同值；bitset<0> 特化恒 0；
-//   * 头内部宏 CXX14_BITSET_* 在 include 后必须已 #undef（BUG-BITSET-003
-//     回归，宏泄漏探针）。
-// ===========================================================================
+// hash<bitset>（C++11 容器哈希设施，经容器支撑层提供）+ 宏卫生：hash<bitset<N>> 对相等
+// 对象给相同值、bitset<0> 特化恒 0；头内部宏 CXX14_BITSET_* 在 include 后必须已 #undef
+// （宏泄漏探针）。
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -16,7 +11,7 @@
 
 #include "bitset_test_util.hpp"
 
-// BUG-BITSET-003 回归：头末尾 #undef 后这 3 个内部宏不得泄漏到用户 TU。
+// 头末尾 #undef 后这 3 个内部宏不得泄漏到用户 TU。
 #ifdef CXX14_BITSET_WORDS
 #error "BUG-BITSET-003 回归：CXX14_BITSET_WORDS 泄漏"
 #endif
@@ -58,7 +53,6 @@ TEST(BitsetHashMacro, Hash)
 
 TEST(BitsetHashMacro, MacroHygiene)
 {
-  // 编译期 #ifdef 检查已在文件头；这里给运行时占位断言，保证 TEST 非空。
   ::cxx14::bitset<4> __b;
   EXPECT_EQ(4u, __b.size());
 }

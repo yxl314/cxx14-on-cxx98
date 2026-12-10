@@ -2,7 +2,7 @@
 #define CXX14_TESTS_UMBRELLA_ORDER_CONTRACT_HPP 1
 
 /* ===========================================================================
- * 伞头「包含顺序无关」共享断言（cxx14 伞头模块 task-63）。
+ * 伞头「包含顺序无关」共享断言。
  *
  * 三个不同 include 顺序的 TU（order_canonical / order_reverse / order_umbrella）
  * 各自调用本函数：返回位掩码，0 = 全部跨模块不变量成立。任一位非 0 说明
@@ -63,7 +63,7 @@ inline int check_functional_container()
 	cxx14::map<int, int> m;
 	m.insert(cxx14::make_pair(1, 10));
 	if (m.find(1) == m.end() || m.find(1)->second != 10) bad |= 4;
-	/* 指针 hash：BUG-CXX14-003（单头自足）回归面，顺序无关时也必须可用 */
+	/* 指针 hash：单头自足回归面，顺序无关时也必须可用 */
 	int x = 0;
 	if (cxx14::hash<int *>()(&x) != cxx14::hash<int *>()(&x)) bad |= 8;
 	return bad;

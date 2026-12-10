@@ -1,7 +1,7 @@
 /* ===========================================================================
- * A-009：packaged_task / async 支持成员数据指针（PMD）
+ * packaged_task / async 支持成员数据指针（PMD）
  *
- * INVOKE(PMD, obj) 返回 _Res&；result_of<PMD(Obj*)> 现为 _Res&（A-009 修复）。
+ * INVOKE(PMD, obj) 返回 _Res&；result_of<PMD(Obj*)> 为 _Res&。
  * =========================================================================== */
 #include <cxx14/concurrency/concurrency.hpp>
 

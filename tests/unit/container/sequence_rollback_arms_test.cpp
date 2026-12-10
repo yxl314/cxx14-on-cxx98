@@ -1,7 +1,5 @@
-// ===========================================================================
-// sequence_rollback_arms_test.cpp —— 序列容器异常回滚臂**定点**覆盖（收尾）
-//
-// 每条用例对应一个已知未覆盖的回滚/边界臂（按 lead 清单）：
+// 序列容器异常回滚臂**定点**覆盖：每条用例对应一个已登记的回滚/边界臂
+// （契约文件：docs/test-contract/container-sequences.md）。
 //   * deque：_M_range_insert_aux 前/中/后三臂、_M_fill_insert 前/中/后、
 //     _M_reallocate_map 两向 copy/copy_backward、_M_fill_initialize、
 //     _M_default_append 回滚、_M_shrink_to_fit 辅助、__advance(input)；
@@ -11,9 +9,6 @@
 //     防御性 return（末元素/自身）；
 //   * vector：shrink_to_fit 的 no-op 返回、self 拷贝赋值、resize 增长回滚、
 //     emplace 4 元临时对象路径。
-//
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -145,9 +140,6 @@ const long BLOCK = 512L / (long)sizeof(Counted);
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. list：节点构造回滚 / 不等分配器拷贝赋值 / unique 边界 / 赋值搬移回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceRollbackArms, list_arms)
 {
   // _M_create_node 回滚：元素拷贝构造抛出 -> 释放节点、内存不泄漏
@@ -228,9 +220,6 @@ TEST(SequenceRollbackArms, list_arms)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 2. forward_list：节点构造回滚 / 不等分配器 tag 移动赋值 / splice_after 防御 return
-// ---------------------------------------------------------------------------
 TEST(SequenceRollbackArms, forward_list_arms)
 {
   // _M_create_node 回滚
@@ -292,9 +281,6 @@ TEST(SequenceRollbackArms, forward_list_arms)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 3. deque：_M_range_insert_aux / _M_fill_insert 三臂 + map 重分配两向
-// ---------------------------------------------------------------------------
 TEST(SequenceRollbackArms, deque_range_fill_arms)
 {
   Counted a[16 * BLOCK];
@@ -395,9 +381,6 @@ TEST(SequenceRollbackArms, deque_range_fill_arms)
   EXPECT_EQ(live_base, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 4. deque：__advance(input) / _M_fill_initialize / default_append / shrink 辅助
-// ---------------------------------------------------------------------------
 TEST(SequenceRollbackArms, deque_misc_arms)
 {
   // input 迭代器 range insert：__do_advance(input_iterator_tag) 的 ++ 循环
@@ -467,9 +450,6 @@ TEST(SequenceRollbackArms, deque_misc_arms)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 5. vector：shrink_to_fit no-op / self 拷贝赋值 / resize 增长回滚 / emplace 4 元
-// ---------------------------------------------------------------------------
 TEST(SequenceRollbackArms, vector_arms)
 {
   // __vector_shrink_to_fit 的 cap==size 直接 return false

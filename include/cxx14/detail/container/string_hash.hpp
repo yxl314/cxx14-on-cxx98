@@ -1,7 +1,6 @@
 #ifndef CXX14_CONTAINER_STRING_HASH_HPP
 #define CXX14_CONTAINER_STRING_HASH_HPP 1
 
-// -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
 //
 // 本文件改造自 GCC 6.4 libstdc++（GNU ISO C++ Library）对应实现，属
@@ -30,38 +29,24 @@
 // a copy of the GCC Runtime Library Exception along with this program;
 // see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 // <http://www.gnu.org/licenses/>.
-// -----------------------------------------------------------------------------
 
 
-// ===========================================================================
 // cxx14/detail/container/string_hash.hpp —— 容器支撑层：字符串 hash 特化
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：
-//   - bits/basic_string.h 的 std::hash<basic_string<...>> 特化（C++11 起）；
-//     GCC 6.4 用 `_Hash_impl::hash(s.data(), s.length()*sizeof(CharT))`。
-//   - 本库容器支撑层已有 FNV-1a 字节哈希（detail/container/functional_hash.hpp
-//     的 _Hash_impl），此处直接复用其语义（跨编译器数值不承诺一致，容器只
-//     要求同进程内稳定）。
+// 来源：GCC 6.4 libstdc++ 的 bits/basic_string.h（std::hash<basic_string<...>>
+// 特化）。本库复用 detail/container/functional_hash.hpp 的 FNV-1a 字节哈希，
+// 跨编译器数值不承诺一致（容器只要求同进程内稳定）。
 //
-// 为什么需要本头：
-//   unordered_map/unordered_multimap/unordered_set/unordered_multiset 的默认
-//   hasher 是 `cxx14::hash<Key>`；C++14 下 `unordered_map< ::std::string, T>` 可
-//   直接使用，因为 std 为 basic_string 提供了 hash 特化。本库复用宿主 C++98
-//   的 ::std::basic_string，但 C++98 没有 std::hash，若不给 cxx14::hash 提供
-//   basic_string 特化，字符串键的无序容器会退化为 hash 主模板的 static_cast
-//   而编译失败。本特化补齐该 C++14 公开面。
+// 为什么需要：C++98 宿主没有 std::hash<basic_string>，若不给 cxx14::hash 提供
+// basic_string 特化，字符串键的无序容器会退化为 hash 主模板的 static_cast 而
+// 编译失败；本特化补齐该 C++14 公开面。
 //
-// C++98 边界（B 类）：
-//   - 只提供 `basic_string<char, char_traits<char>, Alloc>`（::std::string）与
-//     `basic_string<wchar_t, char_traits<wchar_t>, Alloc>`（::std::wstring）
-//     的特化：C++98 没有 char16_t/char32_t 类型，u16string/u32string 不存在，
-//     不需要也不提供（C 类：不存在的类型不伪造）。
-//   - 自定义 allocator 的 basic_string 同样命中该偏特化（Alloc 为模板参数）。
-//   - 数值不承诺与 libstdc++ 的 std::hash 一致（GCC 用 Murmur2/本库 FNV-1a），
-//     只保证同进程内哈希稳定（容器语义只依赖这一点）。
+// C++98 边界（B 类）：只提供 ::std::string 与 ::std::wstring 的特化（C++98
+// 无 char16_t/char32_t，u16string/u32string 不存在——C 类：不存在的类型不伪造）；
+// 自定义 allocator 的 basic_string 同样命中（Alloc 为模板参数）；数值不承诺与
+// libstdc++ 的 std::hash 一致（GCC 用 Murmur2），只保证同进程内稳定。
 //
 // 本文件属于容器模块内部细头（detail 层），不对外承诺。
-// ===========================================================================
 
 #include <cstddef>
 #include <string>

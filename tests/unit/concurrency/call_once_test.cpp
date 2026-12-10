@@ -1,7 +1,5 @@
-/* once_flag / call_once 契约测试。
- * 标准依据：[thread.once] 30.4.5（once_flag/call_once，含 INVOKE 语义、
- *           异常后可重试、多线程只执行一次）。
- * 回归焦点：BUG-CONCURRENCY-002 —— call_once 必须接受右值实参。 */
+/* once_flag / call_once 契约测试：[thread.once] 30.4.5（INVOKE 语义、异常后可重试、
+ * 多线程只执行一次）；回归焦点：call_once 必须接受右值实参。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>
@@ -130,8 +128,8 @@ TEST(CallOnce, AcceptsZeroToSevenArguments)
 
 TEST(CallOnce, AcceptsRvalueArgumentsRegression)
 {
-  /* BUG-CONCURRENCY-002 回归：C++14 实参按完美转发传递，字面量/右值合法。
-   * 修复前只有 `_A1&` 重载 → 右值实参无法绑定，编译失败。 */
+  /* C++14 实参按完美转发传递，字面量/右值合法：只提供 `_A1&` 重载时右值实参
+   * 无法绑定，编译失败。 */
   int out = 0;
   AddInto add(&out);
 

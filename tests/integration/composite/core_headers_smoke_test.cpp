@@ -6,8 +6,7 @@
 //
 // 覆盖：type_traits / move / variadic / tuple / utility / iterator /
 //       functional / algorithm / container / bitset / chrono。
-// 不在本用例范围：atomic / concurrency / error(exception_ptr) —— 这些模块的
-// MSVC 后端由其它移植组负责（本组只保证 core 面）。
+// 不在本用例范围：atomic / concurrency / error(exception_ptr)。
 #include <gtest/gtest.h>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
@@ -21,11 +20,9 @@
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/chrono/chrono.hpp>
 
-
 TEST(CoreHeadersSmoke, headers_self_sufficient)
 {
   // 编译期用例：本 TU 能成功构建，即证明每个 core 聚合头单独可解析、
   // 不依赖 include 顺序之外的隐式前提；运行期没有额外语义要断言。
   SUCCEED();
 }
-

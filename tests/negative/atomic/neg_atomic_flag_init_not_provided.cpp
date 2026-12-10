@@ -1,9 +1,5 @@
-// ===========================================================================
-// neg_atomic_flag_init_not_provided.cpp —— ATOMIC_FLAG_INIT 不提供
-//
-// D 类：C++20 移除该宏；本库 atomic_flag 默认构造即 clear（文档化差异），
-// 不提供 ATOMIC_FLAG_INIT。
-// ===========================================================================
+// ATOMIC_FLAG_INIT 不提供（D 类：C++20 移除该宏；本库 atomic_flag 默认构造
+// 即 clear，属文档化差异）。
 // NEG-EXPECT: not declared|no member named|undeclared identifier|ATOMIC_FLAG_INIT
 
 #include <cxx14/atomic/atomic.hpp>

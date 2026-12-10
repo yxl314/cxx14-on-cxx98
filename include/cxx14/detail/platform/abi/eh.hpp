@@ -1,10 +1,9 @@
 #ifndef CXX14_DETAIL_PLATFORM_ABI_EH_HPP
 #define CXX14_DETAIL_PLATFORM_ABI_EH_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/abi/eh.hpp —— 异常 ABI 总选择器（P1 占位 → P4b 实现）
+// cxx14/detail/platform/abi/eh.hpp —— 异常 ABI 总选择器
 //
-// 平台层差异优化方案 P4b：异常 ABI 的**唯一选择点**。按 ABI 归一化事实
+// 异常 ABI 的**唯一选择点**。按 ABI 归一化事实
 // （abi/select.hpp，来自 detect.hpp）只 include 一个 ABI 后端：
 //
 //   CXX14_HAS_ITANIUM_EH == 1                     → abi/itanium.hpp
@@ -13,21 +12,15 @@
 //   任何后端：exception_ptr / nested_exception 族由业务头按旧兼容宏诚实降级，
 //   abi/select.hpp 的宏仍可用。
 //
-// 两种后端的职责划分（P4b 收拢后）：
-//   * abi/itanium.hpp：Itanium C++ ABI 的 _Unwind/__cxa_* 布局与运行库原型、
-//     primary exception class、引用计数/类型查询辅助、宿主 libstdc++ C++11
-//     ABI 入口声明（符号前缀/调用约定差异走 abi/symbols.hpp），以及
-//     exception_ptr_abi_* 原语 + exception_ptr_abi_storage 存储适配类型。
-//   * abi/msvc.hpp：MS EH（SEH）的 EXCEPTION_RECORD/_ThrowInfo/_CatchableType
-//     只读布局与动态类型解码，以及委托宿主 std::exception_ptr 的
-//     exception_ptr_abi_* 原语 + exception_ptr_abi_storage 存储适配类型。
+// 两个后端（abi/itanium.hpp、abi/msvc.hpp）分别提供 Itanium _Unwind/__cxa_*
+// 与 MS EH（SEH）的布局、动态类型解码，以及 exception_ptr_abi_* 原语 +
+// exception_ptr_abi_storage 存储适配类型（符号前缀/调用约定走 abi/symbols.hpp）。
 //
-// P17 起两个后端**都不定义公开类**：唯一公共 exception_ptr/nested_exception
-// 壳在业务头 <cxx14/error/exception.hpp>，壳内全部操作经
-// select/exception_ops.hpp 的 exception_ptr_ops 分发到本目录原语。
+// 两个后端**都不定义公开类**：唯一公共 exception_ptr/nested_exception 壳在
+// 业务头 <cxx14/error/exception.hpp>，壳内全部操作经 select/exception_ops.hpp
+// 的 exception_ptr_ops 分发到本目录原语。
 //
 // 本目录是 ABI 后端，允许原始宏/系统头/裸属性；本头自身只做选择。
-// ===========================================================================
 
 #include <cxx14/detail/platform/abi/select.hpp>
 

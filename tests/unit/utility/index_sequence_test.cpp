@@ -1,15 +1,11 @@
 /* ===========================================================================
  * utility 契约测试：integer_sequence 族（[intseq] 20.5 / [utility] 20.2）。
  *
- * C++98 近似（B 类，见契约文件）：
- *   - 标准 `integer_sequence<T, T...>`（变参）→ 本库 `integer_sequence<T, TL>`，
- *     第二形参是“序列编码”（惰性区间 detail::_Index_range 或 typelist）；
- *   - 标准 `make_integer_sequence`/`make_index_sequence`/`index_sequence`/
- *     `index_sequence_for` 是 alias template → 本库是 struct + `__type`/`type`；
- *   - 标准 `size()` 是 static constexpr 函数 → 本库 `size` 是静态数据成员；
- *   - 元素 I 的读取：本库 `seq_at<TL, I>::value`（标准为展开/结构化绑定）。
- * 可观察量（size/元素值/元素类型/value_type/size 成员）与 std 双标准差分。
- * 历史逃逸点：大 N（见 index_sequence_large_test.cpp）、越界/负长/0 长边界。
+ * C++98 近似（B 类，见契约文件）：变参 integer_sequence<T, T...> → <T, TL>（第二
+ * 形参是“序列编码”）；alias template → struct + type/__type；static constexpr
+ * size() → 静态数据成员 size；元素 I 用 seq_at<TL, I>::value 读取。
+ * 可观察量（size/元素值/元素类型/value_type）与 std 双标准差分；大 N 见
+ * index_sequence_large_test.cpp，本文件覆盖越界/负长/0 长边界。
  * =========================================================================== */
 
 #include <cxx14/utility/utility.hpp>
@@ -103,9 +99,7 @@ static const UT_SEQ_CASE ut_seq_cases[] = {
 };
 #undef UT_SEQ_CASE
 
-/* ------------------------------------------------------------------------- */
-/* 1. oracle 差分：与 std C++14 的 integer_sequence 族逐项一致               */
-/* ------------------------------------------------------------------------- */
+/* oracle 差分：与 std C++14 的 integer_sequence 族逐项一致 */
 TEST(UtilityIndexSequence, OracleMatchesStd)
 {
 	const UT_SEQ_CASE *std_cases = ut_seq_std_cases();
@@ -121,9 +115,7 @@ TEST(UtilityIndexSequence, OracleMatchesStd)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 类型契约：value_type / size / 元素类型 / 两种序列编码                 */
-/* ------------------------------------------------------------------------- */
+/* 类型契约：value_type / size / 元素类型 / 两种序列编码 */
 TEST(UtilityIndexSequence, TypeContracts)
 {
 	typedef cxx14::make_index_sequence<3>::type lazy3;
@@ -135,7 +127,7 @@ TEST(UtilityIndexSequence, TypeContracts)
 	EXPECT_TRUE((cxx14::is_same<seq_element<lazy3, 2>::type,
 	                            cxx14::integral_constant<std::size_t, 2> >::value));
 
-	/* value_type / size 是公开成员（mutation 存活点：value_type/size） */
+	/* value_type / size 必须是公开成员 */
 	EXPECT_TRUE((cxx14::is_same<seq3::value_type, std::size_t>::value));
 	EXPECT_EQ((std::size_t)3, seq3::size);
 	EXPECT_EQ((std::size_t)3, cxx14::tuple_size<lazy3>::value);
@@ -158,9 +150,7 @@ TEST(UtilityIndexSequence, TypeContracts)
 	                    std::size_t>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. seq_at 的值语义：首/中/末元素，0 长与 1 长边界                        */
-/* ------------------------------------------------------------------------- */
+/* seq_at 的值语义：首/中/末元素，0 长与 1 长边界 */
 TEST(UtilityIndexSequence, SeqAtValues)
 {
 	typedef cxx14::make_index_sequence<7>::type s7;
@@ -182,9 +172,7 @@ TEST(UtilityIndexSequence, SeqAtValues)
 	EXPECT_TRUE((cxx14::is_same<idx7::value_type, std::size_t>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. index_sequence_for：按类型表元素个数生成序列（0/1/3 边界）             */
-/* ------------------------------------------------------------------------- */
+/* index_sequence_for：按类型表元素个数生成序列（0/1/3 边界） */
 TEST(UtilityIndexSequence, IndexSequenceFor)
 {
 	typedef cxx14::index_sequence_for<cxx14::null_type>::type for0;
@@ -200,10 +188,7 @@ TEST(UtilityIndexSequence, IndexSequenceFor)
 	EXPECT_EQ(2, ((int)cxx14::seq_at<for3, 2>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 两个公开别名名：`type` 与 `__type`（C++98 alias→struct 适配的命名面）   */
-/*    mutation 存活点回归：只测 type 不测 __type 时，把 __type 改坏测不出。    */
-/* ------------------------------------------------------------------------- */
+/* 两个公开别名：type 与 __type（C++98 alias→struct 适配的命名面；只测其一漏检另一）。 */
 TEST(UtilityIndexSequence, BothAliasNames)
 {
 	/* make_index_sequence<N>::__type 与 ::type 等价 */
@@ -230,9 +215,7 @@ TEST(UtilityIndexSequence, BothAliasNames)
 	             for2b>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. 元素类型与值的一致性：make_integer_sequence 用非 size_t 元素类型       */
-/* ------------------------------------------------------------------------- */
+/* 元素类型与值的一致性：make_integer_sequence 用非 size_t 元素类型 */
 TEST(UtilityIndexSequence, NonSizeTElementType)
 {
 	typedef cxx14::make_integer_sequence<unsigned char, 4>::type uc4;
@@ -246,12 +229,8 @@ TEST(UtilityIndexSequence, NonSizeTElementType)
 	EXPECT_EQ(2L, ((long)cxx14::seq_at<l3, 2>::value));
 }
 
-// ---------------------------------------------------------------------------
-// 补强 hunt2 变异真空洞：index_sequence 空序列/边界长度（index_sequence.hpp:91/105）
-// - make_index_sequence<0>：空序列（负长度判定边界，_Num == 0 不得走负分支）
-// - make_index_sequence<N> 的 size 与逐元素值
-// 静态断言用模板真/假特化，断言失败即编译期硬错（测试编译杀死变异）。
-// ---------------------------------------------------------------------------
+// 空序列/边界长度：make_index_sequence<0> 是空序列（_Num == 0 不得走负分支）；
+// make_index_sequence<N> 的 size 与逐元素值；静态断言用模板真/假特化，失败即编译期硬错。
 namespace
 {
 
@@ -285,7 +264,6 @@ TEST(IndexSequence, MutationGapEmptyAndBoundaryLengths)
   EXPECT_EQ(5u, cxx14::tuple_size<cxx14::make_index_sequence<5>::type>::value);
   EXPECT_EQ(0u, cxx14::tuple_size<cxx14::make_index_sequence<0>::type>::value);
 
-  // 逐元素值：第 I 个元素 == I
   typedef cxx14::make_index_sequence<5>::type seq5;
   EXPECT_EQ(0, (cxx14::seq_at<seq5, 0>::value));
   EXPECT_EQ(1, (cxx14::seq_at<seq5, 1>::value));

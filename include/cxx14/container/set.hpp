@@ -53,53 +53,19 @@
  *  Do not attempt to use it directly. @headername{set}
  */
 
-// ===========================================================================
-// cxx14/container/set.hpp —— std::set 的 C++98 改造版（GCC 6.4 源码拷贝改造）
+// cxx14/container/set.hpp —— std::set 的 C++98 改造版（GCC 6.4 bits/stl_set.h 移植，third_party 只读参考）。
 //
-// 来源：GCC 6.4 libstdc++ `bits/stl_set.h`（898 行，third_party 只读参考）。
-// 保留类名 `set`、全部公开类型别名/成员名/重载形状/文档注释与声明顺序；
-// 底层直接复用 `detail/container/tree.hpp` 的 `_Rb_tree`（只读，不修改）。
-//
-// C++11/14/17 设施处理（与全库其它容器任务一致）：
-//   - 右值引用（set&&、value_type&&）→ cxx14::tag<T> 载体 + cxx14::move：
-//       * 容器 tag 移动构造/赋值 O(1) 接管/交换 `_M_t`（不拷贝元素，元素类型
-//         不必可拷贝；源容器变为空/有效未指定态）；
-//       * 元素 tag 插入（insert(tag<value_type>)）为**拷贝载体**：C++98 的
-//         `_Rb_tree` 节点构造需要 `const value_type&`，无法把元素“搬”进节点，
-//         与 deque 等容器任务的既有约定一致（文档化差异）。
-//   - 变参模板 emplace/emplace_hint → 0~8 元定长重载，转发到 `_Rb_tree`
-//     的 `_M_emplace_unique/_M_emplace_hint_unique`（GCC 源同一调用面）；
-//   - constexpr/noexcept/_GLIBCXX_* 宏/using 别名/auto/decltype/range-for →
-//     按 C++98 改写或去掉；C++98 分支本身没有这些设施；
-//   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟，GCC 源中这些
-//     成员属 C++11 新增接口）；
-//   - C++17（node handle/merge/extract/insert_return_type）与 C++20（contains）
-//     接口不实现；
-//   - C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent`
-//     typedef 时，find/count/lower_bound/upper_bound/equal_range 的成员模板
-//     经 SFINAE 启用（C++98 用 sizeof 探针 + enable_if 等价实现），底层走
-//     detail/container/tree.hpp 的 _M_*_tr 助手（B 类边界，见下）。
-//
-// 分配器/比较器的 C++98 适配：
-//   - `std::allocator<_Key>` → `detail::container::allocator<_Key>`；
-//   - `std::less<_Key>` → `detail::container::less<_Key>`（顶层的 cxx14::less
-//     由 smart_ptr 兼容层提供，容器聚合头在它之前被包含，故默认模板实参
-//     必须用 detail 层的同名设施；两者语义一致，见 docs/cxx14差分-02-STL.md §6）；
-//   - `__gnu_cxx::__alloc_traits` → `detail::container::__alloc_traits`，
-//     `__alloc_traits<A>::rebind<U>::other` → `__alloc_rebind<A, U>::type`；
-//   - `_Identity<value_type>`（GCC 由 bits/stl_function.h 提供）复用
-//     `detail/container/hashtable_policy.hpp` 中的同名设施（与 unordered_set
-//     用同一个 key 提取器；本库 tree.hpp 未重复定义它）；
-//   - 分配器扩展构造（allocator-extended ctor）在 C++98 树底层没有对应构造
-//     函数：拷贝+分配器版本按“指定分配器逐元素复制”实现（语义等价，复杂度
-//     O(n)）；tag 移动+分配器版本在分配器相等时 O(1) 接管，否则逐元素复制。
-//
-// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
-//   - 无 noexcept/constexpr 标注；
-//   - 无 initializer_list 形制（`set<int> s = {1,2}` 不可用）；
-//   - tag 元素插入是拷贝语义；容器 tag 移动不拷贝元素；
-//   - 迭代器/引用稳定性与 GCC 6.4 一致（插入不失效、删除仅失效被删元素）。
-// ===========================================================================
+// 底层复用 detail/container/tree.hpp 的 _Rb_tree（只读）；保留类名、公开类型别名/
+// 成员名/重载形状与声明顺序。
+// C++11/14 设施适配：
+//   - 右值引用 → cxx14::tag<T> + cxx14::move：容器 tag 移动 O(1) 接管 _M_t（源变空），
+//     元素 tag 插入是拷贝载体（C++98 树节点构造需 const value_type&）；
+//   - 变参 emplace/emplace_hint → 0~8 元定长重载；
+//   - initializer_list 与 C++17/20 接口（node handle/merge/extract/contains）不实现；
+//   - C++14 is_transparent 透明查找已实现（SFINAE + tree 的 _M_*_tr 助手）。
+// 分配器/比较器用 detail::container::allocator/less（聚合头包含早于 cxx14::less）；
+// 分配器扩展构造在 C++98 树底层无对应构造：拷贝+分配器逐元素复制 O(n)。
+// 可观察差异：无 noexcept/constexpr；无 initializer_list；迭代器稳定性同 GCC 6.4。
 
 #ifndef CXX14_CONTAINER_SET_HPP
 #define CXX14_CONTAINER_SET_HPP 1
@@ -147,8 +113,6 @@ namespace cxx14
     class set
     {
     public:
-      // typedefs:
-      /// Public typedefs.
       typedef _Key     key_type;
       typedef _Key     value_type;
       typedef _Compare key_compare;
@@ -167,7 +131,6 @@ namespace cxx14
       typedef detail::container::__alloc_traits<_Key_alloc_type> _Alloc_traits;
 
     public:
-      ///  Iterator-related typedefs.
       typedef typename _Alloc_traits::pointer		    pointer;
       typedef typename _Alloc_traits::const_pointer	    const_pointer;
       // C++98 分配器没有 reference 别名；与 std::set 的公开面一致。
@@ -300,10 +263,8 @@ namespace cxx14
 
       /**
        *  @brief C++14 `operator=(set&&)` 的 C++98 载体形态。
-       *
-       *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派（A-CONTAINER-W2-004）：
-       *  POCMA=true 或 allocator 相等 → O(1) 接管；false 且不相等 → 目标
-       *  allocator 重建节点、源节点由源 allocator 释放（不串用）。
+       *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派：分配器相等 → O(1) 接管；
+       *  不相等 → 目标 allocator 重建节点、源节点由源 allocator 释放（不串用）。
        */
       set&
       operator=(const cxx14::tag<set>& __x)
@@ -315,7 +276,6 @@ namespace cxx14
 
       // accessors:
 
-      ///  Returns the comparison object with which the %set was constructed.
       key_compare
       key_comp() const
       { return _M_t.key_comp(); }
@@ -613,10 +573,7 @@ namespace cxx14
 	return cxx14::pair<iterator, bool>(__p.first, __p.second);
       }
 
-      /// C++14 insert(value_type&&) 的 C++98 载体形态。
-      /// BUG-COMPOSITE-003：tag 命中移动/载体重载 —— 有 tag 移动构造的元素
-      /// 经树节点就地构造直接转移（源被搬空，move-only 元素可用）；无 tag
-      /// 移动构造的元素退化为拷贝（等价 C++14 中 T&& 绑定拷贝构造）。
+      /// C++14 insert(value_type&&) 的 C++98 载体形态（tag 命中移动，否则退化为拷贝）。
       cxx14::pair<iterator, bool>
       insert(const cxx14::tag<value_type>& __x)
       {
@@ -830,16 +787,8 @@ namespace cxx14
       equal_range(const key_type& __x) const
       { return _M_t.equal_range(__x); }
 
-      // ===== C++14 透明查找重载（GCC 6.4 bits/stl_set.h L640-820 的 C++14 分支 改造）=====
-      // B 类边界（is_transparent，C++14 标准要求）：
-      //   1) 仅当比较器带嵌套 typedef `is_transparent` 时这些模板参与重载
-      //      （C++98 用 sizeof 探针 + enable_if 实现 SFINAE；比较器不透明时
-      //      重载从候选集移除，非 key_type 实参须先转换，与 C++14 行为一致）；
-      //   2) 比较器 operator() 必须能同时接受 key_type 与查找实参的异构类型
-      //      （如自定义 transparent less；标准不提供 std::less<void> 的 C++98
-      //      等价物，使用者自行提供）；
-      //   3) 查找实参以 `const _Kt&` 传入（C++98 无完美转发，异构实参可能
-      //      多一次拷贝，语义一致）。
+      // C++14 透明查找重载：仅当比较器带嵌套 typedef is_transparent 时经 SFINAE 参与重载
+      // （比较器不透明则从候选集移除，与 C++14 一致）；查找实参以 const _Kt& 传入。
       template<typename _Kt>
         typename ::cxx14::enable_if<
   	::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value,
@@ -903,11 +852,8 @@ namespace cxx14
         equal_range(const _Kt& __x) const
         { return _M_t._M_equal_range_tr(__x); }
 
-
     private:
-      // BUG-COMPOSITE-003：tag 插入的编译期分派。有 tag 移动构造的元素走
-      // 树节点就地构造（直接转移、源被搬空、move-only 元素可用），无 tag
-      // 移动构造的元素回退到拷贝入口（等价 C++14 中 T&& 绑定拷贝构造）。
+      // tag 插入的编译期分派：有 tag 移动构造走树节点就地构造（源被搬空），否则回退拷贝。
       cxx14::pair<iterator, bool>
       _M_insert_tag_impl(const cxx14::tag<value_type>& __x, cxx14::true_type)
       { return cxx14::pair<iterator, bool>(_M_t._M_emplace_unique(__x)); }
@@ -937,7 +883,6 @@ namespace cxx14
 	friend bool
 	operator<(const set<_K1, _C1, _A1>&, const set<_K1, _C1, _A1>&);
     };
-
 
   /**
    *  @brief  Set equality comparison.
@@ -972,28 +917,24 @@ namespace cxx14
 	      const set<_Key, _Compare, _Alloc>& __y)
     { return __x._M_t < __y._M_t; }
 
-  ///  Returns !(x == y).
   template<typename _Key, typename _Compare, typename _Alloc>
     inline bool
     operator!=(const set<_Key, _Compare, _Alloc>& __x,
 	       const set<_Key, _Compare, _Alloc>& __y)
     { return !(__x == __y); }
 
-  ///  Returns y < x.
   template<typename _Key, typename _Compare, typename _Alloc>
     inline bool
     operator>(const set<_Key, _Compare, _Alloc>& __x,
 	      const set<_Key, _Compare, _Alloc>& __y)
     { return __y < __x; }
 
-  ///  Returns !(y < x)
   template<typename _Key, typename _Compare, typename _Alloc>
     inline bool
     operator<=(const set<_Key, _Compare, _Alloc>& __x,
 	       const set<_Key, _Compare, _Alloc>& __y)
     { return !(__y < __x); }
 
-  ///  Returns !(x < y)
   template<typename _Key, typename _Compare, typename _Alloc>
     inline bool
     operator>=(const set<_Key, _Compare, _Alloc>& __x,

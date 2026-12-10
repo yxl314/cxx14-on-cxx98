@@ -1,11 +1,10 @@
 /* ===========================================================================
  * algorithm 归并 / 集合 / 极值 / 字典序比较 / 排列黑盒测试
- * （[alg.merge] 25.4.4、[alg.set.operations] 25.4.5、
- *   [alg.min.max] 25.4.7、[alg.lex.comparison] 25.4.8、[alg.permutation.generators] 25.4.9）。
- *
- * 边界：空区间、单元素、重复元素（多重集合语义）、已排序/逆序、
- *       谓词版本、min/max 相等时返回首参、minmax_element 的 (first min, last max)
- *       语义、排列回绕（全降序 → 全升序 / 反之）。
+ * （[alg.merge] 25.4.4、[alg.set.operations] 25.4.5、[alg.min.max] 25.4.7、
+ *   [alg.lex.comparison] 25.4.8、[alg.permutation.generators] 25.4.9）。
+ * 边界：空区间、单元素、重复元素（多重集合语义）、已排序/逆序、谓词版本、
+ *   min/max 相等时返回首参、minmax_element 的 (first min, last max) 语义、
+ *   排列回绕。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>

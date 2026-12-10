@@ -41,21 +41,18 @@ const std::intmax_t k_intmax = std::intmax_t((~std::uintmax_t(0)) >> 1);
 #if defined(__SIZEOF_INT128__)
 /* 仅「宽中间量」参考侧路径（CHRONO_ORACLE_STD_WIDE_RATIO）使用；
  * 无 __int128 的目标（如 clang3.8 -m32）该路径编译为 golden 常量，
- * 不定义会触发 -Wunused-const-variable（task-50 ubuntu16 clang -m32 警告）。 */
+ * 不定义会触发 -Wunused-const-variable。 */
 const std::intmax_t k_near_max = k_intmax - 1;
 #endif
 
 } // namespace
 
-/* 「大整数路径」ratio 用例的参考侧能力门控（task-154）：
- * 标准 ratio 算术结果是精确有理数，但实现可诊断「中间量溢出、最终可表示」
- * 的运算。libstdc++/libc++ 在支持 128 位整数的平台上用宽中间量算出结果；
- * 无该内建的 STL（典型 MSVC）在 <ratio> 里直接 static_assert 报
- * "integer arithmetic overflow"。故按 __SIZEOF_INT128__ 能力宏分档：
- *   * 1：参考侧用 std::ratio 求值（真实差分）；
- *   * 0：参考侧用标准规定的 golden 常量（与 g++/clang 实测值一致）——
- *        仍与 cxx14 侧对拍，不丢覆盖。
- * 不用 __cplusplus 判语言：MSVC 在 /std:c++14 下 __cplusplus 仍 199711L。 */
+/* 「大整数路径」ratio 用例的参考侧能力门控：标准 ratio 算术结果是精确有理数，
+ * 但实现可诊断「中间量溢出、最终可表示」；libstdc++/libc++ 支持 128 位整数时
+ * 用宽中间量求值，无该内建的 STL（典型 MSVC）在 <ratio> 里 static_assert 报
+ * "integer arithmetic overflow"。故按 __SIZEOF_INT128__ 分档：有则用 std::ratio
+ * 真实求值，无则用标准规定的 golden 常量，仍与 cxx14 侧对拍。不用 __cplusplus
+ * 判语言：MSVC 在 /std:c++14 下 __cplusplus 仍 199711L。 */
 #if defined(__SIZEOF_INT128__)
 # define CHRONO_ORACLE_STD_WIDE_RATIO 1
 #else
@@ -130,7 +127,7 @@ static const CHRONO_CASE_ENTRY std_cases[] = {
 					     std::ratio<3, 4> >::type,
 			 std::ratio<1, 2> >::value))
 	/* ---- ratio：大整数路径（中间量超宽、最终可表示） ----
-	 * 标准规定的精确结果（golden 常量；g++/clang 实测同值）：
+	 * 标准规定的精确结果（golden 常量）：
 	 *   k/1 + (-k/2) = k/2           → num=k, den=2
 	 *   k/2 + k/2   = k             → num=k
 	 *   k/2 - k/3   = k/6           → num=k, den=6
@@ -206,7 +203,7 @@ static const CHRONO_CASE_ENTRY std_cases[] = {
 	CHRONO_CASE_TABLE_ENTRY(dur_cmp_lt, (seconds(1) < milliseconds(1500)))
 	CHRONO_CASE_TABLE_ENTRY(dur_cmp_neg, (seconds(-1) < milliseconds(0)))
 	CHRONO_CASE_TABLE_ENTRY(dur_cmp_float, (std::chrono::duration<double>(1.5) == milliseconds(1500)))
-	/* ---- duration：特殊值/定额/窄 rep（BUG-CHRONO-001 回归面） ---- */
+	/* ---- duration：特殊值/定额/窄 rep 回归面 ---- */
 	CHRONO_CASE_TABLE_ENTRY(dur_zero, (seconds::zero().count()))
 	CHRONO_CASE_TABLE_ENTRY(dur_max_is_imax, ((seconds::max().count() == k_intmax)))
 	CHRONO_CASE_TABLE_ENTRY(dur_min_is_lowest, ((seconds::min().count() == -k_intmax - 1)))

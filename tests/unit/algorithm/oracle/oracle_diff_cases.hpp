@@ -1,16 +1,10 @@
 #ifndef CXX14_TESTS_ALGORITHM_ORACLE_DIFF_CASES_HPP
 #define CXX14_TESTS_ALGORITHM_ORACLE_DIFF_CASES_HPP 1
 
-/* ===========================================================================
- * algorithm 双标准 oracle 差分（值级）—— 共享声明 + 纯 C++98 摘要工具。
- *
- * 机制（docs/test-spec.md §3）：
- *   - 被测侧 oracle_diff_test.cpp：-std=c++98，调用 cxx14:: 算法；
- *   - 参考侧 oracle/oracle_diff_stdref.cpp：-std=c++14，调用 std:: 算法；
- *   - 两侧 include 同一份 `algo_scenarios.inc`（用 ALG 宏切换命名空间），
- *     各自求值得到 {name,value} 表，运行期逐项比对名称 + 摘要值。
- * 本文件只允许 C++98 语法（被测 TU 是 C++98）。
- * =========================================================================== */
+/* algorithm 双标准 oracle 差分（值级）—— 共享声明 + 纯 C++98 摘要工具：被测侧
+ * oracle_diff_test.cpp（-std=c++98，cxx14:: 算法）与参考侧 oracle/oracle_diff_stdref.cpp
+ * （-std=c++14，std:: 算法）include 同一份 algo_scenarios.inc（用 ALG 宏切换命名空间），
+ * 各自求值得到 {name,value} 表，运行期逐项比对名称 + 摘要值。本文件只允许 C++98 语法。 */
 
 struct TT_ORACLE_CASE
 {

@@ -1,20 +1,9 @@
-/* ===========================================================================
- * move 模块契约测试：tag<T> 调用点标记（task-56）
- *
- * 契约来源：本库扩展（C++98 移动语义模拟），语义以 <cxx14/move/move.hpp>
- * 公开文档与 docs/cxx14兼容说明.md §3 为准；标准侧只借用
- * [utility.arg.requirements] 的 MoveConstructible/MoveAssignable 概念。
- *
- * 覆盖契约：
- *   - tag<T> 只能显式构造（explicit），不隐式转换普通左值（负向锁定见
- *     tests/negative/move/neg_tag_implicit.cpp）；
- *   - get() 返回 T&（即使 const tag<T>& 也返回可写引用：被标记对象必须允许
- *     被搬空）；
- *   - tag<T&> 引用标签可用（BUG-MOVE-005 回归：引用归一化，无“引用的引用”）；
- *   - 取地址绕过用户重载的一元 operator&（BUG-MOVE-001 回归：代理/空指针/
- *     const-only 三形态），tag/swap/exchange 均不得被骗；
- *   - is_tag / is_rvalue 判定（顶层 cv 忽略、引用不计）。
- * =========================================================================== */
+/* move 模块 tag<T> 调用点标记契约测试（本库扩展，C++98 移动语义模拟；标准侧只借用
+ * [utility.arg.requirements] 的 MoveConstructible/MoveAssignable 概念）：
+ * tag<T> 只能显式构造；get() 即使 const tag<T>& 也返回可写 T&（被标记对象必须允许被
+ * 搬空）；tag<T&> 引用归一化（无「引用的引用」）；取地址必须绕过用户重载的一元
+ * operator&（代理/空指针/const-only 三形态，tag/swap/exchange 均不得被骗）；
+ * is_tag / is_rvalue 判定（顶层 cv 忽略、引用不计）。 */
 
 #include <cxx14/move/move.hpp>
 
@@ -55,7 +44,7 @@ struct TagPlain
 	~TagPlain() { delete heap; }
 };
 
-/* operator& 返回空指针（修复前 tag 消费直接段错误）。 */
+/* operator& 返回空指针：tag 消费不得段错误。 */
 struct EvilNull
 {
 	int v;
@@ -94,7 +83,7 @@ struct EvilProxy
 	const EvilProxy *operator&() const { return reinterpret_cast<const EvilProxy *>(proxy); }
 };
 
-/* 只有 const 版 operator&（const 正确风格；修复前 move 编译失败）。 */
+/* 只有 const 版 operator&（const 正确风格）。 */
 struct EvilConstOnly
 {
 	int v;
@@ -127,7 +116,7 @@ TEST(MoveTag, ConstructGetAndWriteThrough)
 
 TEST(MoveTag, ReferenceTagNormalization)
 {
-	/* BUG-MOVE-005 回归：tag<T&> 必须可实例化（引用归一化，get 返回被引用对象）。 */
+	/* tag<T&> 必须可实例化（引用归一化，get 返回被引用对象）。 */
 	int x = 5;
 	cxx14::tag<int &> ti(x);
 	EXPECT_EQ(5, ti.get());
@@ -168,10 +157,10 @@ TEST(MoveTag, IsTagAndIsRvalueTraits)
 
 TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
 {
-	/* BUG-MOVE-001 回归（P1）：三种重载 operator& 的合法形态下 tag 仍取真实地址。
+	/* 三种重载 operator& 的合法形态下 tag 仍取真实地址。
 	 * 判据：通过 tag 写值必须落到原对象；消费后原对象被搬空。 */
 
-	/* (a) operator& 返回空指针：修复前消费即段错误。 */
+	/* (a) operator& 返回空指针：tag 取地址不得被空指针骗。 */
 	{
 		EvilNull e(42);
 		cxx14::tag<EvilNull> t = cxx14::move(e);
@@ -184,7 +173,7 @@ TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
 		EXPECT_EQ(-1, e.v);
 	}
 
-	/* (b) operator& 返回代理对象地址：修复前 tag 指向代理缓冲区。 */
+	/* (b) operator& 返回代理对象地址：tag 不得指向代理缓冲区。 */
 	{
 		EvilProxy e(100);
 		cxx14::tag<EvilProxy> t = cxx14::move(e);
@@ -206,7 +195,7 @@ TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
 		EXPECT_EQ(-1, e.v);
 	}
 
-	/* (c) 只有 const 版 operator&：修复前 tag 构造编译失败。 */
+	/* (c) 只有 const 版 operator&：裸 & 无法编译。 */
 	{
 		EvilConstOnly e(7);
 		cxx14::tag<EvilConstOnly> t = cxx14::move(e);
@@ -216,11 +205,9 @@ TEST(MoveTag, AddressOfBypassesOverloadedOperatorAddress)
 	}
 }
 
-/* move 模块私有的最小元编程别名（P21 起统一来自 detail/traits_minimal.hpp）：
- * false_type/true_type 必须分别解析到标准假/真类型；数组形态判定三件套
- * （is_array 主模板/T[]/T[N]）在 move 的平凡移动与函数类型判据里使用。
- * 覆盖变异 move-r004/r005（using 别名指向错误 minimal 类型）与
- * move-r012（is_array<T[]> 特化基类 true_type → false_type）。 */
+/* move 私有的最小元编程别名（来自 detail/traits_minimal.hpp）：false_type/true_type
+ * 必须分别解析到标准假/真类型；数组形态判定三件套（is_array 主模板/T[]/T[N]）在
+ * move 的平凡移动与函数类型判据里使用。 */
 TEST(MoveTag, DetailMinimalAliasesAndArrayTrait)
 {
 	EXPECT_FALSE(!!cxx14::move_detail::false_type::value);

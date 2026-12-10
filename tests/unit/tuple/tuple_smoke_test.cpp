@@ -1,4 +1,4 @@
-// tuple 模块冒烟：聚合头自足性 + 公开名字可达性（Phase 1 重写第一步）。
+// tuple 模块冒烟：聚合头自足性 + 公开名字可达性。
 #include <cxx14/tuple/tuple.hpp>
 
 #include <gtest/gtest.h>

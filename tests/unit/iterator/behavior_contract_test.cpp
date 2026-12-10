@@ -1,20 +1,14 @@
-/* ===========================================================================
- * iterator 行为级契约测试（v8.3.1；真实项目 findings.md A2/B2/B3/B8 的高风险面）。
- *
- * 断言重点（行为面）：
+/* iterator 行为级契约测试。断言重点（行为面）：
  *   - distance/advance 按迭代器类别的最优路径（random O(1) / input 线性；
  *     用计次迭代器观测 ++、-、+= 次数）；
- *   - 反向迭代器 base() 恒等式：rbegin().base()==end()、distance==size、
- *     *rbegin==back、随机访问反向迭代器的加减；
- *   - move_iterator 的 base()/解引用类别（类类型 → tag 载体，标量 → 值）；
- *   - 插入迭代器赋值语义：back/front/insert 的位置行为；
- *   - begin/end/cbegin/cend 范围访问（容器 + 数组）；
- *   - 两套 tag 的身份边界（cxx14 tag 与 std tag 不同型，B3）与宿主 std
- *     迭代器经本库 distance/advance 的互操作；
- *   - 成员-only range 的 B 类边界：泛型 begin/end 的返回类型是嵌套
+ *   - 反向迭代器 base() 恒等式、move_iterator 的 base()/解引用类别
+ *     （类类型 → tag 载体，标量 → 值）；
+ *   - 插入迭代器赋值语义、begin/end/cbegin/cend 范围访问（容器 + 数组）；
+ *   - 两套 tag 的身份边界（cxx14 tag 与 std tag 不同型）与宿主 std 迭代器经
+ *     本库 distance/advance 的互操作；
+ *   - 成员-only range 的 B 类边界：泛型 begin/end 返回嵌套
  *     `iterator/const_iterator` typedef，仅提供成员函数的 range 不满足重载
- *     （负向用例 tests/negative/iterator/neg_range_access_member_only_range.cpp）。
- * =========================================================================== */
+ *     （负向用例 tests/negative/iterator/neg_range_access_member_only_range.cpp）。 */
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/iterator/iterator.hpp>

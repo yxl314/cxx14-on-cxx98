@@ -1,4 +1,4 @@
-/* error 模块冒烟：GLOB 自动注册 + 公开聚合头自足性。 */
+/* error 模块冒烟：公开聚合头自足性。 */
 #include <cxx14/error/error.hpp>
 
 #include <gtest/gtest.h>

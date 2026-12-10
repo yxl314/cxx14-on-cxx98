@@ -1,8 +1,7 @@
 /* packaged_task 契约测试（0~8 元签名、valid/get_future/reset/operator()、
  * 异常传播、析构 broken_promise、tag 载体移动）。
- * 标准依据：[futures.task] 30.6.9、[futures.task.members]。
- * 回归焦点：BUG-CONCURRENCY-001 —— operator() 必须调用**原可调用体**
- * （修复前按值拷贝调用 → reset() 后有状态函数对象状态丢失）。 */
+ * 标准依据：[futures.task] 30.6.9、[futures.task.members]。回归焦点：operator()
+ * 必须调用原可调用体（按值拷贝调用会使 reset() 后有状态函数对象状态丢失）。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>
@@ -67,8 +66,7 @@ struct BumpTaskHolder
 
 TEST(PackagedTask, OperatorCallsStoredCallableNotACopyRegression)
 {
-  /* BUG-CONCURRENCY-001 回归：首次调用后存储的函数对象状态应保留，
-   * reset() 再调用得到 2（而非副本语义的 1）。 */
+  /* 首次调用后存储的函数对象状态应保留，reset() 再调用得到 2（而非副本语义的 1）。 */
   cxx14::packaged_task<int()> task((Counter()));
   EXPECT_TRUE(task.valid());
 

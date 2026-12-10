@@ -1,45 +1,21 @@
 #ifndef CXX14_VARIADIC_PP_HPP
 #define CXX14_VARIADIC_PP_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/support/variadic_pp.hpp —— 可变参数模块的预处理计数分派扩展
 //
-// 定位
-//   为「按实参个数自动分派」的调用点（如 CXX14_TYPELIST(a, b, c)）以及
-//   smart_ptr 里 5~8 元新增档的宏生成，提供固定的元数表：
-//     - CXX14_PP_NARG：数出实参个数（哨兵表上限 16）
-//     - CXX14_DETAIL_PP_CAT / CXX14_DETAIL_PP_DISPATCH：按计数拼出编号宏并调用
-//     - CXX14_DETAIL_PP_TYPENAME_n / CXX14_DETAIL_PP_CONST_PARAMS_n / CXX14_DETAIL_PP_ARG_NAMES_n /
-//       CXX14_DETAIL_PP_COMMA_IF_n：n 元形参名/类型/实参名/逗号表（0~8）
-//     - CXX14_TYPELIST(...)：1~8 元类型表统一入口（0 元不提供）
-//
-// 为什么单独成文件（与 ext_shim_variadic.hpp 同源的手法）
-//   -std=c++98 -pedantic 会对**变参宏定义**本身告警（-Wvariadic-macros：
-//   "anonymous variadic macros were introduced in C99"）。GCC 4.6+ / Clang
-//   可用 #pragma GCC diagnostic push/ignored 就地屏蔽，但 GCC 4.4（CentOS 6
-//   自带）不支持 #pragma GCC diagnostic；GCC 与 Clang 都支持
-//   #pragma GCC system_header —— 它把「本文件剩余内容」当系统头处理，系统头
-//   里的告警默认不报。本文件刻意不含任何 #include，所以该标记不会外溢。
-//
-// 使用约定
-//   1) 严格标准路径仍是不依赖扩展的固定元数宏 CXX14_TYPELIST_1..8（见
-//      variadic.hpp）；CXX14_TYPELIST(...) 只是便利层，仅 g++/clang++ 可用。
-//   2) 本头要被 <cxx14/variadic/variadic.hpp> 在末尾（定义完 CXX14_TYPELIST_1..8 之后）
-//      引入；smart_ptr 的 shared_ptr*.hpp 只借其中的 n 元表做宏生成，不展开
-//      CXX14_TYPELIST(...)，因此先包含本头再包含 variadic.hpp 也合法
-//      （宏只在展开点求值）。
-//   3) 不提供 CXX14_TYPELIST_0 / CXX14_TYPELIST()：C++98 无法把「零实参」与
-//      「一个空实参」区分开（GNU 预处理器把空调用当成 1 个空实参，计数值为 1，
-//      最终在 C++ 语言层报错）；空类型表请直接写 cxx14::null_type。
-//   4) 9~16 元由 CXX14_TYPELIST_9..16 显式报错（诊断含 CXX14_TYPELIST_ARITY）；
-//      计数哨兵表上限 16，>16 个实参不保证诊断文本。
-//   5) B 边界（对齐 docs/cxx14兼容说明.md §5.4）：**公开变参 API 的元数上限
-//      统一 0~8**。本头把计数放到 16 只为让 9~16 元落到显式错误宏、给出稳定
-//      诊断，不是把接口上限扩到 16；n 元形参/实参表（TYPENAME/CONST_PARAMS/
-//      ARG_NAMES/COMMA_IF）也只在 0~8 档定义，供 smart_ptr 的宏生成使用。
-//      变参宏本身依赖 C99/GNU 扩展：严格标准路径是固定元数宏
-//      CXX14_TYPELIST_1..8（见 variadic.hpp），本头只是便利层。
-// ===========================================================================
+// 为「按实参个数自动分派」的调用点提供固定元数表：CXX14_PP_NARG（计数，哨兵
+// 上限 16）、CXX14_DETAIL_PP_CAT/DISPATCH（按计数拼宏名并调用）、
+// CXX14_DETAIL_PP_TYPENAME_n/CONST_PARAMS_n/ARG_NAMES_n/COMMA_IF_n（0~8 元
+// 形参名/类型/实参名/逗号表）、CXX14_TYPELIST(...)（1~8 元类型表统一入口，
+// 0 元不提供）。
+// 为什么单独成文件：-std=c++98 -pedantic 对变参宏定义告警（-Wvariadic-macros），
+// GCC 4.4 不支持 #pragma GCC diagnostic，故用 #pragma GCC system_header；本文件
+// 刻意零 #include，标记不会外溢。
+// 使用约定：严格标准路径是固定元数宏 CXX14_TYPELIST_1..8（variadic.hpp），
+// 本头只是便利层（仅 g++/clang++）；不提供 CXX14_TYPELIST_0 / CXX14_TYPELIST()
+// （C++98 无法区分零实参与一个空实参），空表写 cxx14::null_type。
+// B 边界：公开变参 API 元数上限统一 0~8；9~16 元命中显式错误宏（诊断含
+// CXX14_TYPELIST_ARITY），>16 元不保证诊断文本。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 
@@ -140,19 +116,9 @@ CXX14_SYSTEM_HEADER
 #define CXX14_DETAIL_PP_COMMA_IF_7 ,
 #define CXX14_DETAIL_PP_COMMA_IF_8 ,
 
-/* ------------------------------------------------------------------------ */
-/* 9~16 元：统一入口的显式错误档                                             */
-/*                                                                          */
-/* 计数表能数到 16，但类型表只支持 8 元。若让 9 元用例落到“未定义的              */
-/* CXX14_TYPELIST_9”上，各编译器的语言层报错差异很大（GCC 报 “expected        */
-/* initializer before”，Clang 报 “expected function body”，负向测试只能        */
-/* 靠弱正则误命中）。这里把 9..16 都定义成同一个“会报错的占位类型”，让         */
-/* 诊断信息稳定包含 CXX14_TYPELIST_ARITY（GCC/Clang/GCC 4.4 均可匹配），       */
-/* 便于负向测试精确锁定“超出 8 元上限”这个原因。                              */
-/*                                                                          */
-/* 不定义 CXX14_TYPELIST_0：空表请写 cxx14::null_type（负例                */
-/* neg_typelist_zero_macro.cpp 固化“CXX14_TYPELIST_0 不存在”）。              */
-/* ------------------------------------------------------------------------ */
+/* 9~16 元：计数表能数到 16 但类型表只支持 8 元，统一定义成会报错的占位类型，
+   让诊断稳定包含 CXX14_TYPELIST_ARITY（各编译器语言层报错差异大，负向测试
+   只能靠弱正则）。不定义 CXX14_TYPELIST_0：空表请写 cxx14::null_type。 */
 #define CXX14_TYPELIST_9(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
 #define CXX14_TYPELIST_10(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8
 #define CXX14_TYPELIST_11(...) CXX14_TYPELIST_ARITY_ERROR__ONLY_1_TO_8

@@ -1,19 +1,6 @@
-// ===========================================================================
-// smart_ptr_exception_paths_test.cpp
-//
-// shared_ptr/unique_ptr 的**异常安全路径**黑盒测试（只经模块聚合头）：
-//   1. 控制块分配失败：`shared_ptr<T>(new T)` 的 new 抛 bad_alloc 时，
-//      被管理对象必须由构造函数的 catch 路径释放（不泄漏、不双删）；
-//   2. 删除器构造/拷贝抛异常时，接管的对象必须恰好释放一次（删除器调用 1 次）；
-//   3. make_shared/allocate_shared 元素构造抛异常：分配器分配/释放配平
-//      （异常回滚不泄漏控制块内存）；
-//   4. 过期 weak_ptr 构造 shared_ptr 抛 bad_weak_ptr（控制块不死锁/不泄漏）；
-//   5. unique_ptr 删除器抛异常时的基本保证（对象已释放、异常继续传播）。
-//
-// 标准依据：[util.smartptr.shared.const] p3/p7（异常时 delete p，删除器调用）、
-// [util.smartptr.shared.create]（元素构造抛异常时释放内存）、
-// [util.smartptr.weak.const]（bad_weak_ptr）、[unique.ptr.single.ctor]。
-// ===========================================================================
+// shared_ptr/unique_ptr 异常安全路径黑盒测试（只经模块聚合头）：控制块分配失败时对象
+// 释放、删除器抛异常时恰好释放一次、make_shared/allocate_shared 回滚配平、过期 weak_ptr
+// 抛 bad_weak_ptr、unique_ptr 删除器异常的基本保证。
 
 #include <gtest/gtest.h>
 
@@ -23,9 +10,7 @@
 #include <cstdlib>
 #include <new>
 
-// ---------------------------------------------------------------------------
 // 分配失败注入：只替换全局 operator new/delete 的分配计数，窗口极短。
-// ---------------------------------------------------------------------------
 namespace
 {
 
@@ -81,7 +66,6 @@ struct Tracked
 int Tracked::alive = 0;
 int Tracked::destroyed = 0;
 
-// 统计删除器调用次数。
 struct StateDel
 {
   int *calls;
@@ -193,21 +177,15 @@ struct ThrowingCtor
   }
 };
 
-// -O3 分配消除回归（task-145）：make_unique<int[]>(n) 的结果未被使用且元素
-// 类型平凡时，g++11 -O3 可把 new[]/delete[] 整对消除（死代码消除），导致
-// 分配失败注入器的全局 operator new[] 根本不被调用。改用**非平凡元素类型**
-// （构造/析构有可观测副作用）阻止消除，并断言注入器确实拦截到一次分配。
+// -O3 分配消除回归：make_unique<int[]>(n) 的结果未被使用且元素类型平凡时，g++ -O3
+// 可把 new[]/delete[] 整对消除（死代码消除），分配失败注入器的全局 operator new[]
+// 根本不被调用。改用非平凡元素类型（构造/析构有可观测副作用）阻止消除。
 struct AllocWatchedElem
 {
   static int constructed;
-  /* WIN-F2（ubuntu26 g++15 -O2 / win11 gcc16 -O2 实测）：原实现只有
-   * constructed 的「构造 ++ / 析构 --」一对可观测副作用，净效果为 0；-O2 的
-   * 分配 DCE 把 new[]/delete[] 连元素构造/析构整体当死代码消除（标准允许省略
-   * 可替换全局分配函数调用），于是注入了 new[] 失败的全局 operator new[] 根本
-   * 不被调用，用例静默失败（threw=false、injector_allocations=0）。
-   * 修法：加一个 **volatile 只增不减** 的副作用计数 effect —— 元素构造/析构
-   * 都有不可消除的可观测写入，分配就不能被整体消除，注入器必然拦截到 new[]
-   * （断言 injector_allocations>=1 仍是真断言，不按优化档跳过）。 */
+  /* -O2/-O3 的分配 DCE 会把 new[]/delete[] 连元素构造/析构整体当死代码消除（标准允许
+   * 省略可替换全局分配函数调用），注入的 operator new[] 就不会被调用、用例静默失败。
+   * volatile 只增不减的 effect 写入不可消除，分配不能被整体消除，注入器必然拦截到。 */
   static volatile int effect;
   int value;
   AllocWatchedElem() : value(0) { ++constructed; ++effect; }
@@ -255,9 +233,7 @@ void *operator new[](std::size_t __n) throw(std::bad_alloc)
 void operator delete(void *__p) throw() { injected_free(__p); }
 void operator delete[](void *__p) throw() { injected_free(__p); }
 
-// ---------------------------------------------------------------------------
 // 1. `shared_ptr<T>(new T)` 的控制块分配失败：对象由 catch 释放
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, ControlBlockAllocFailureDeletesObject)
 {
   Tracked::reset();
@@ -281,9 +257,7 @@ TEST(SmartPtrExceptionPaths, ControlBlockAllocFailureDeletesObject)
   EXPECT_EQ(Tracked::alive, 0);
 }
 
-// ---------------------------------------------------------------------------
 // 2. 控制块分配失败（带删除器）：删除器必须恰好调用一次
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, ControlBlockAllocFailureCallsDeleter)
 {
   Tracked::reset();
@@ -330,9 +304,7 @@ TEST(SmartPtrExceptionPaths, CustomAllocatorAllocFailureCallsDeleter)
   EXPECT_EQ(Tracked::alive, 0);
 }
 
-// ---------------------------------------------------------------------------
 // 3. make_shared / allocate_shared 元素构造抛异常：分配/释放配平
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeSharedCtorThrowRollsBack)
 {
   ThrowingCtor::attempts = 0;
@@ -386,9 +358,7 @@ TEST(SmartPtrExceptionPaths, MakeSharedCtorThrowRollsBack)
   EXPECT_EQ(ThrowingCtor::attempts, 1);
 }
 
-// ---------------------------------------------------------------------------
 // 4. 过期 weak_ptr 构造 shared_ptr：bad_weak_ptr 且控制块不泄漏
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, ExpiredWeakThrowsBadWeakPtr)
 {
   Tracked::reset();
@@ -426,9 +396,7 @@ TEST(SmartPtrExceptionPaths, ExpiredWeakThrowsBadWeakPtr)
   EXPECT_TRUE(threw2);
 }
 
-// ---------------------------------------------------------------------------
 // 5. unique_ptr：删除器抛异常时对象已释放、异常传播
-// ---------------------------------------------------------------------------
 namespace
 {
 struct ThrowingDel
@@ -462,9 +430,7 @@ TEST(SmartPtrExceptionPaths, UniquePtrThrowingDeleterPropagates)
   EXPECT_EQ(calls, 1);
 }
 
-// ---------------------------------------------------------------------------
 // 6. make_shared 元素构造在 0~8 元各档抛异常：控制块内存回滚、不泄漏
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeSharedAllAritiesCtorThrow)
 {
   for (int arity = 0; arity <= 8; ++arity)
@@ -541,9 +507,7 @@ TEST(SmartPtrExceptionPaths, MakeSharedAllAritiesCtorThrow)
     }
 }
 
-// ---------------------------------------------------------------------------
 // 7. make_unique<T[]>(n) 元素构造抛异常：new[] 回滚已构造元素
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeUniqueArrayCtorThrow)
 {
   ThrowingElem::constructed = 0;
@@ -564,9 +528,7 @@ TEST(SmartPtrExceptionPaths, MakeUniqueArrayCtorThrow)
   EXPECT_EQ(ThrowingElem::destroyed, 2);
 }
 
-// ---------------------------------------------------------------------------
 // 8. make_shared 控制块分配失败：bad_alloc、不泄漏
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeSharedAllocFailure)
 {
   reset_injector();
@@ -588,9 +550,7 @@ TEST(SmartPtrExceptionPaths, MakeSharedAllocFailure)
   EXPECT_EQ(Tracked::alive, 0);
 }
 
-// ---------------------------------------------------------------------------
 // 9. make_unique<T[]>(n) 的 new[] 分配失败：bad_alloc 传播、无泄漏
-// ---------------------------------------------------------------------------
 TEST(SmartPtrExceptionPaths, MakeUniqueArrayAllocFailure)
 {
   AllocWatchedElem::constructed = 0;
@@ -601,8 +561,7 @@ TEST(SmartPtrExceptionPaths, MakeUniqueArrayAllocFailure)
   bool threw = false;
   try
     {
-      /* 非平凡元素类型：构造/析构副作用阻止 -O3 把 new[] 当死代码消除
-       * （task-145 回归：原先 int[] 在 ubuntu22 g++11 -O3 下被整对消除）。 */
+      /* 非平凡元素类型：构造/析构副作用阻止 -O3 把 new[] 当死代码消除。 */
       cxx14::unique_ptr<AllocWatchedElem[]> p(
           cxx14::make_unique<AllocWatchedElem[]>(16));
     }
@@ -614,16 +573,12 @@ TEST(SmartPtrExceptionPaths, MakeUniqueArrayAllocFailure)
   g_enabled = false;
   reset_injector();
   EXPECT_TRUE(threw) << "new[] 分配失败必须传播 std::bad_alloc";
-  /* 注入器只有在全局 operator new[] 真被调用时才会计数；若 -O3 把分配消除，
-   * 此断言会直接失败（而不是像 threw 那样静默通过）。 */
+  /* 注入器只在全局 operator new[] 真被调用时计数；O3 消除分配时此断言会直接失败。 */
   EXPECT_GE(injector_allocations, 1)
       << "分配注入器必须拦截到至少一次分配（new[] 未被优化消除）";
   EXPECT_EQ(0, AllocWatchedElem::constructed) << "分配失败时不得构造任何元素";
 }
 
-// ---------------------------------------------------------------------------
-// 10. unique_ptr 的 bool 转换：各种删除器形态下的空/非空
-// ---------------------------------------------------------------------------
 namespace
 {
 struct NoopIntDel
@@ -645,7 +600,6 @@ struct RefDel
 
 TEST(SmartPtrExceptionPaths, UniquePtrBoolAcrossDeleters)
 {
-  // 默认删除器
   cxx14::unique_ptr<int> d1;
   cxx14::unique_ptr<int> d2(new int(1));
   bool b1 = false;
@@ -672,7 +626,6 @@ TEST(SmartPtrExceptionPaths, UniquePtrBoolAcrossDeleters)
   EXPECT_FALSE(c1);
   EXPECT_TRUE(c2);
 
-  // 数组特化的空/非空 bool
   cxx14::unique_ptr<int[]> a1;
   cxx14::unique_ptr<int[]> a2(new int[2]);
   bool e1 = false;

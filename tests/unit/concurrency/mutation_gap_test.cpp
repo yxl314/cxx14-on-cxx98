@@ -1,12 +1,5 @@
-// 第三轮 Wave-3 B 类修复：补 3 组「round2 存活变异」测试缺口。
-//
-// 覆盖的存活变异（probe/round2/mutation/summary.json）：
-//   1) future.hpp:592/614/621 `_M_initialized` 布尔翻转 —— 共享状态中存储值的
-//      析构依赖该标志；翻转后析构次数错误（漏调/多调）。
-//   2) mutex.hpp:252 `__rel <= __rel.zero()` 关系翻转 —— 零/负相对超时必须在
-//      一次 try_lock 后立即返回（不阻塞、不睡）。
-//   3) thread.hpp:208/367/371/375 比较翻转 —— 相等 thread::id 的
-//      <,<=,>,>= 必须满足全序（自反/反对称/传递的可观察特例）。
+// B 类修复：补 3 组存活变异测试缺口（future `_M_initialized` 布尔
+// 翻转、mutex 零/负相对超时关系翻转、thread::id 比较翻转）。
 //
 // 说明：本 TU 只依赖公开头；不引入实现细节（不 include detail/）。
 #include <gtest/gtest.h>

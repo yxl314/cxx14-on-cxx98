@@ -1,16 +1,6 @@
-/* ===========================================================================
- * bitset 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/bitset.md §1 的 55 条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。行为正确性由 bitset_*_test.cpp /
- * oracle 差分保证；本文件抓行为测试与行覆盖率抓不到的一类缺陷：
- * 接口不存在 / 重载缺失 / 返回类型不符 / 参数或引用性不符 / 模板未实例化
- * （gcov 不度量未实例化模板；bitset 曾是逃逸重灾区）。
- *
- * 门禁：tools/conformance_guard.py 强制每条 A/B 行有
- * `// CONFORMANCE-ROW: bitset:<行号>` 标记且块内至少一个 CXX14_CONFORMANCE_*
- * 宏；探针文件禁止条件编译。宏全部 C++98 语法。
- * =========================================================================== */
+/* bitset 公开接口签名级一致性探针：把 docs/test-contract/bitset.md §1 的 A/B 契约行
+ * 变成可编译的精确签名检查 + 真实调用，抓行覆盖率抓不到的接口缺失/重载缺失/
+ * 返回类型不符/模板未实例化；探针禁止条件编译，宏全部 C++98 语法。 */
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -28,7 +18,7 @@ namespace
 // bitset 构造函数的 64 位值载体（公开签名类型，非 detail include）。
 typedef ::cxx14::detail::uint64_t u64_t;
 
-// 高低 32 位两半拼接：任何宿主 unsigned long 宽度都可精确表达（R12 教训）。
+// 高低 32 位两半拼接：任何宿主 unsigned long 宽度都可精确表达。
 inline u64_t mk64(unsigned long hi, unsigned long lo)
 {
   return (u64_t(hi) << 32) | u64_t(lo);
@@ -49,7 +39,6 @@ typedef std::basic_string<char, std::char_traits<char>, std::allocator<char> > S
 
 } // namespace
 
-// #1 bitset<N>（N=0/1/33/63/64/65/100/128 全实例化）
 TEST(ApiConformanceBitset, ClassTemplateAllWidths)
 {
   // CONFORMANCE-ROW: bitset:1
@@ -71,7 +60,6 @@ TEST(ApiConformanceBitset, ClassTemplateAllWidths)
   EXPECT_EQ(std::size_t(128), B128().size());
 }
 
-// #2 默认构造
 TEST(ApiConformanceBitset, DefaultCtor)
 {
   // CONFORMANCE-ROW: bitset:2
@@ -83,7 +71,7 @@ TEST(ApiConformanceBitset, DefaultCtor)
   EXPECT_FALSE(b.any());
 }
 
-// #3 uint64 值构造（B 类：C++98 无 unsigned long long 词法 → detail::uint64_t）
+// uint64 值构造（B 类：C++98 无 unsigned long long 词法 → detail::uint64_t）
 TEST(ApiConformanceBitset, Uint64Ctor)
 {
   // CONFORMANCE-ROW: bitset:3
@@ -97,7 +85,6 @@ TEST(ApiConformanceBitset, Uint64Ctor)
   EXPECT_FALSE(hi.test(64));
 }
 
-// #4 explicit bitset(const string&, pos=0)
 TEST(ApiConformanceBitset, FromStringPos)
 {
   // CONFORMANCE-ROW: bitset:4
@@ -109,7 +96,6 @@ TEST(ApiConformanceBitset, FromStringPos)
   EXPECT_EQ(1u, (unsigned)c.to_ulong());
 }
 
-// #5 bitset(const string&, pos, n)
 TEST(ApiConformanceBitset, FromStringPosN)
 {
   // CONFORMANCE-ROW: bitset:5
@@ -121,7 +107,6 @@ TEST(ApiConformanceBitset, FromStringPosN)
   EXPECT_TRUE(z.none());
 }
 
-// #6 bitset(const string&, pos, n, zero, one)
 TEST(ApiConformanceBitset, FromStringCustomChars)
 {
   // CONFORMANCE-ROW: bitset:6
@@ -131,7 +116,6 @@ TEST(ApiConformanceBitset, FromStringCustomChars)
   EXPECT_EQ(5u, (unsigned)b.to_ulong());
 }
 
-// #7 explicit bitset(const CharT* str, n=npos, zero='0', one='1')
 TEST(ApiConformanceBitset, FromCharPtr)
 {
   // CONFORMANCE-ROW: bitset:7
@@ -148,7 +132,6 @@ TEST(ApiConformanceBitset, FromCharPtr)
   EXPECT_THROW(B8 bad(nullp), std::logic_error);
 }
 
-// #8 size()
 TEST(ApiConformanceBitset, Size)
 {
   // CONFORMANCE-ROW: bitset:8
@@ -157,7 +140,6 @@ TEST(ApiConformanceBitset, Size)
   EXPECT_EQ(std::size_t(8), b.size());
 }
 
-// #9 count()
 TEST(ApiConformanceBitset, Count)
 {
   // CONFORMANCE-ROW: bitset:9
@@ -166,7 +148,6 @@ TEST(ApiConformanceBitset, Count)
   EXPECT_EQ(std::size_t(2), b.count());
 }
 
-// #10 all()
 TEST(ApiConformanceBitset, All)
 {
   // CONFORMANCE-ROW: bitset:10
@@ -178,7 +159,6 @@ TEST(ApiConformanceBitset, All)
   EXPECT_TRUE(B0().all()); // N=0 vacuous true（DR 693）
 }
 
-// #11 any()
 TEST(ApiConformanceBitset, Any)
 {
   // CONFORMANCE-ROW: bitset:11
@@ -189,7 +169,6 @@ TEST(ApiConformanceBitset, Any)
   EXPECT_TRUE(b.any());
 }
 
-// #12 none()
 TEST(ApiConformanceBitset, None)
 {
   // CONFORMANCE-ROW: bitset:12
@@ -200,7 +179,6 @@ TEST(ApiConformanceBitset, None)
   EXPECT_FALSE(b.none());
 }
 
-// #13 test(pos)
 TEST(ApiConformanceBitset, Test)
 {
   // CONFORMANCE-ROW: bitset:13
@@ -212,7 +190,6 @@ TEST(ApiConformanceBitset, Test)
   EXPECT_THROW(b.test(8), std::out_of_range);
 }
 
-// #14 reference operator[](pos)（非 const）
 TEST(ApiConformanceBitset, OperatorIndex)
 {
   // CONFORMANCE-ROW: bitset:14
@@ -223,7 +200,6 @@ TEST(ApiConformanceBitset, OperatorIndex)
   EXPECT_TRUE(b.test(2));
 }
 
-// #15 bool operator[](pos) const
 TEST(ApiConformanceBitset, OperatorIndexConst)
 {
   // CONFORMANCE-ROW: bitset:15
@@ -233,7 +209,6 @@ TEST(ApiConformanceBitset, OperatorIndexConst)
   EXPECT_FALSE(b[1]);
 }
 
-// #16 reference::operator=(bool)
 TEST(ApiConformanceBitset, ReferenceAssignBool)
 {
   // CONFORMANCE-ROW: bitset:16
@@ -245,7 +220,6 @@ TEST(ApiConformanceBitset, ReferenceAssignBool)
   EXPECT_TRUE(b.test(0));
 }
 
-// #17 reference::operator=(const reference&)
 TEST(ApiConformanceBitset, ReferenceAssignReference)
 {
   // CONFORMANCE-ROW: bitset:17
@@ -258,7 +232,6 @@ TEST(ApiConformanceBitset, ReferenceAssignReference)
   EXPECT_TRUE(b.test(3));
 }
 
-// #18 bool reference::operator~() const
 TEST(ApiConformanceBitset, ReferenceComplement)
 {
   // CONFORMANCE-ROW: bitset:18
@@ -269,7 +242,6 @@ TEST(ApiConformanceBitset, ReferenceComplement)
   EXPECT_FALSE((bool)~b[0]);
 }
 
-// #19 reference::operator bool() const
 TEST(ApiConformanceBitset, ReferenceBool)
 {
   // CONFORMANCE-ROW: bitset:19
@@ -281,7 +253,6 @@ TEST(ApiConformanceBitset, ReferenceBool)
   EXPECT_FALSE((bool)r1);
 }
 
-// #20 reference& reference::flip()
 TEST(ApiConformanceBitset, ReferenceFlip)
 {
   // CONFORMANCE-ROW: bitset:20
@@ -293,7 +264,6 @@ TEST(ApiConformanceBitset, ReferenceFlip)
   EXPECT_TRUE(b.test(0));
 }
 
-// #21 set()
 TEST(ApiConformanceBitset, Set)
 {
   // CONFORMANCE-ROW: bitset:21
@@ -304,7 +274,6 @@ TEST(ApiConformanceBitset, Set)
   EXPECT_EQ(std::size_t(8), b.count());
 }
 
-// #22 set(pos, val=true)
 TEST(ApiConformanceBitset, SetPosVal)
 {
   // CONFORMANCE-ROW: bitset:22
@@ -317,7 +286,6 @@ TEST(ApiConformanceBitset, SetPosVal)
   EXPECT_THROW(b.set(8), std::out_of_range);
 }
 
-// #23 reset()
 TEST(ApiConformanceBitset, Reset)
 {
   // CONFORMANCE-ROW: bitset:23
@@ -328,7 +296,6 @@ TEST(ApiConformanceBitset, Reset)
   EXPECT_TRUE(b.none());
 }
 
-// #24 reset(pos)
 TEST(ApiConformanceBitset, ResetPos)
 {
   // CONFORMANCE-ROW: bitset:24
@@ -339,7 +306,6 @@ TEST(ApiConformanceBitset, ResetPos)
   EXPECT_THROW(b.reset(8), std::out_of_range);
 }
 
-// #25 flip()
 TEST(ApiConformanceBitset, Flip)
 {
   // CONFORMANCE-ROW: bitset:25
@@ -349,7 +315,6 @@ TEST(ApiConformanceBitset, Flip)
   EXPECT_EQ(std::size_t(6), b.count());
 }
 
-// #26 flip(pos)
 TEST(ApiConformanceBitset, FlipPos)
 {
   // CONFORMANCE-ROW: bitset:26
@@ -360,7 +325,6 @@ TEST(ApiConformanceBitset, FlipPos)
   EXPECT_THROW(b.flip(8), std::out_of_range);
 }
 
-// #27 bitset operator~() const
 TEST(ApiConformanceBitset, OperatorComplement)
 {
   // CONFORMANCE-ROW: bitset:27
@@ -370,7 +334,6 @@ TEST(ApiConformanceBitset, OperatorComplement)
   EXPECT_EQ(std::size_t(6), c.count());
 }
 
-// #28 unsigned long to_ulong() const
 TEST(ApiConformanceBitset, ToUlong)
 {
   // CONFORMANCE-ROW: bitset:28
@@ -379,7 +342,7 @@ TEST(ApiConformanceBitset, ToUlong)
   EXPECT_EQ(5UL, b.to_ulong());
 }
 
-// #29 detail::uint64_t to_ullong() const（B 类）
+// to_ullong() const（B 类：返回 detail::uint64_t）
 TEST(ApiConformanceBitset, ToUllong)
 {
   // CONFORMANCE-ROW: bitset:29
@@ -388,7 +351,6 @@ TEST(ApiConformanceBitset, ToUllong)
   EXPECT_EQ(mk64(0xDEADBEEFUL, 0xCAFEBABEUL), b.to_ullong());
 }
 
-// #30 to_string<CharT,Traits,Alloc>()
 TEST(ApiConformanceBitset, ToStringAll3)
 {
   // CONFORMANCE-ROW: bitset:30
@@ -402,7 +364,6 @@ TEST(ApiConformanceBitset, ToStringAll3)
   EXPECT_EQ(SChar("00000101"), s);
 }
 
-// #31 to_string<CharT,Traits,Alloc>(zero, one='1')
 TEST(ApiConformanceBitset, ToStringCustom3)
 {
   // CONFORMANCE-ROW: bitset:31
@@ -418,7 +379,6 @@ TEST(ApiConformanceBitset, ToStringCustom3)
   EXPECT_EQ(SChar("xxxxx1x1"), s1);
 }
 
-// #32 to_string<CharT,Traits>()（默认 allocator）
 TEST(ApiConformanceBitset, ToStringAll2)
 {
   // CONFORMANCE-ROW: bitset:32
@@ -431,46 +391,33 @@ TEST(ApiConformanceBitset, ToStringAll2)
   EXPECT_EQ(SChar("00000101"), s);
 }
 
-// #33 to_string<CharT,Traits>(zero, one='1')
 TEST(ApiConformanceBitset, ToStringCustom2)
 {
   // CONFORMANCE-ROW: bitset:33
-  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
-  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
-  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char, std::char_traits<char> >('x', 'y');
   EXPECT_EQ(SChar("xxxxxyxy"), s);
 }
 
-// #34 to_string<CharT>()（默认 traits/allocator）
 TEST(ApiConformanceBitset, ToStringAll1)
 {
   // CONFORMANCE-ROW: bitset:34
-  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
-  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
-  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char>();
   EXPECT_EQ(SChar("00000101"), s);
 }
 
-// #35 to_string<CharT>(zero, one='1')
 TEST(ApiConformanceBitset, ToStringCustom1)
 {
   // CONFORMANCE-ROW: bitset:35
-  // 注：gcc 4.4/clang 3.4 无法对「部分模板实参 + 默认模板实参」的成员函数
-  // 模板取址（static_cast 到成员指针 → unresolved overloaded function）；
-  // 用真实调用锁定返回类型与实参形态（老编译器可编，语义等价）。
   CXX14_CONFORMANCE_TYPE(SChar);
   B8 b(std::string("101"));
   SChar s = b.to_string<char>('x', 'y');
   EXPECT_EQ(SChar("xxxxxyxy"), s);
 }
 
-// #36 to_string()（char 非模板）
 TEST(ApiConformanceBitset, ToStringNonTemplate)
 {
   // CONFORMANCE-ROW: bitset:36
@@ -483,7 +430,6 @@ TEST(ApiConformanceBitset, ToStringNonTemplate)
   EXPECT_EQ(std::size_t(0), B0().to_string().size());
 }
 
-// #37 to_string(char zero, char one='1')
 TEST(ApiConformanceBitset, ToStringNonTemplateCustom)
 {
   // CONFORMANCE-ROW: bitset:37
@@ -496,7 +442,6 @@ TEST(ApiConformanceBitset, ToStringNonTemplateCustom)
   EXPECT_EQ(SChar("xxxxx1x1"), b.to_string('x'));
 }
 
-// #38 operator&=
 TEST(ApiConformanceBitset, OperatorAndAssign)
 {
   // CONFORMANCE-ROW: bitset:38
@@ -508,7 +453,6 @@ TEST(ApiConformanceBitset, OperatorAndAssign)
   EXPECT_EQ(std::size_t(1), a.count());
 }
 
-// #39 operator|=
 TEST(ApiConformanceBitset, OperatorOrAssign)
 {
   // CONFORMANCE-ROW: bitset:39
@@ -519,7 +463,6 @@ TEST(ApiConformanceBitset, OperatorOrAssign)
   EXPECT_EQ(std::size_t(3), a.count());
 }
 
-// #40 operator^=
 TEST(ApiConformanceBitset, OperatorXorAssign)
 {
   // CONFORMANCE-ROW: bitset:40
@@ -530,7 +473,6 @@ TEST(ApiConformanceBitset, OperatorXorAssign)
   EXPECT_EQ(std::size_t(2), a.count());
 }
 
-// #41 operator<<=
 TEST(ApiConformanceBitset, OperatorLeftShiftAssign)
 {
   // CONFORMANCE-ROW: bitset:41
@@ -543,7 +485,6 @@ TEST(ApiConformanceBitset, OperatorLeftShiftAssign)
   EXPECT_TRUE(z.none()); // pos >= N 全清（非 UB）
 }
 
-// #42 operator>>=
 TEST(ApiConformanceBitset, OperatorRightShiftAssign)
 {
   // CONFORMANCE-ROW: bitset:42
@@ -556,7 +497,6 @@ TEST(ApiConformanceBitset, OperatorRightShiftAssign)
   EXPECT_TRUE(z.none());
 }
 
-// #43 operator==
 TEST(ApiConformanceBitset, OperatorEqual)
 {
   // CONFORMANCE-ROW: bitset:43
@@ -565,7 +505,6 @@ TEST(ApiConformanceBitset, OperatorEqual)
   EXPECT_FALSE(B8(std::string("101")) == B8(std::string("110")));
 }
 
-// #44 operator!=
 TEST(ApiConformanceBitset, OperatorNotEqual)
 {
   // CONFORMANCE-ROW: bitset:44
@@ -574,7 +513,6 @@ TEST(ApiConformanceBitset, OperatorNotEqual)
   EXPECT_FALSE(B8(std::string("101")) != B8(std::string("101")));
 }
 
-// #45 自由 operator&
 TEST(ApiConformanceBitset, FreeAnd)
 {
   // CONFORMANCE-ROW: bitset:45
@@ -583,7 +521,6 @@ TEST(ApiConformanceBitset, FreeAnd)
   EXPECT_EQ(std::size_t(1), r.count());
 }
 
-// #46 自由 operator|
 TEST(ApiConformanceBitset, FreeOr)
 {
   // CONFORMANCE-ROW: bitset:46
@@ -592,7 +529,6 @@ TEST(ApiConformanceBitset, FreeOr)
   EXPECT_EQ(std::size_t(3), r.count());
 }
 
-// #47 自由 operator^
 TEST(ApiConformanceBitset, FreeXor)
 {
   // CONFORMANCE-ROW: bitset:47
@@ -601,12 +537,11 @@ TEST(ApiConformanceBitset, FreeXor)
   EXPECT_EQ(std::size_t(2), r.count());
 }
 
-// #48 自由 operator<<
 TEST(ApiConformanceBitset, FreeLeftShift)
 {
   // CONFORMANCE-ROW: bitset:48
-  // 契约更正（v8.3 探针发现）：移位只有成员形态，std::bitset 无自由
-  // operator<<(bitset, size_t)（[bitset.operators] 仅 &/|/^ 与流 I/O）。
+  // 移位只有成员形态：std::bitset 无自由 operator<<(bitset, size_t)
+  // （[bitset.operators] 仅 &/|/^ 与流 I/O）。
   CXX14_CONFORMANCE_MEMBER(B8, B8, operator<<, (std::size_t) const);
   B8 a(std::string("1"));
   B8 r = a << 2;
@@ -614,7 +549,6 @@ TEST(ApiConformanceBitset, FreeLeftShift)
   EXPECT_TRUE(a.test(0)); // 不改原对象
 }
 
-// #49 自由 operator>>
 TEST(ApiConformanceBitset, FreeRightShift)
 {
   // CONFORMANCE-ROW: bitset:49
@@ -624,7 +558,7 @@ TEST(ApiConformanceBitset, FreeRightShift)
   EXPECT_TRUE(r.test(0));
 }
 
-// #50 operator>>(istream&, bitset&)：非 0/1 字符不置 failbit（BUG-BITSET-002）
+// operator>>(istream&, bitset&)：非 0/1 字符不置 failbit
 TEST(ApiConformanceBitset, StreamInput)
 {
   // CONFORMANCE-ROW: bitset:50
@@ -645,7 +579,6 @@ TEST(ApiConformanceBitset, StreamInput)
   EXPECT_EQ(6u, (unsigned)b2.to_ulong());
 }
 
-// #51 operator<<(ostream&, const bitset&)
 TEST(ApiConformanceBitset, StreamOutput)
 {
   // CONFORMANCE-ROW: bitset:51
@@ -659,7 +592,7 @@ TEST(ApiConformanceBitset, StreamOutput)
   EXPECT_EQ("00000101", out.str());
 }
 
-// #52 hash<bitset<N>>（B 类：只锁「相等对象 hash 相同」+ hash<0> 恒 0）
+// hash<bitset<N>>（B 类：只锁「相等对象 hash 相同」+ hash<0> 恒 0）
 TEST(ApiConformanceBitset, Hash)
 {
   // CONFORMANCE-ROW: bitset:52
@@ -675,7 +608,7 @@ TEST(ApiConformanceBitset, Hash)
   EXPECT_EQ(std::size_t(0), h0(B0()));
 }
 
-// #53 _Find_first()（B 类：SGI 扩展）
+// _Find_first()（B 类：SGI 扩展）
 TEST(ApiConformanceBitset, FindFirst)
 {
   // CONFORMANCE-ROW: bitset:53
@@ -687,7 +620,7 @@ TEST(ApiConformanceBitset, FindFirst)
   EXPECT_EQ(std::size_t(0), B0()._Find_first());
 }
 
-// #54 _Find_next(pos)（B 类：SGI 扩展）
+// _Find_next(pos)（B 类：SGI 扩展）
 TEST(ApiConformanceBitset, FindNext)
 {
   // CONFORMANCE-ROW: bitset:54
@@ -701,8 +634,7 @@ TEST(ApiConformanceBitset, FindNext)
   EXPECT_EQ(std::size_t(8), b._Find_next(8));
 }
 
-// #55 头内宏卫生（A 类）：宏 #undef 条件面由 bitset_hash_macro_test 的 #ifdef
-// 探针承担；本块锁公开面可用与类型等价。
+// 头内宏卫生：宏 #undef 条件面由 bitset_hash_macro_test 的 #ifdef 探针承担；本块锁公开面可用与类型等价。
 TEST(ApiConformanceBitset, MacroHygiene)
 {
   // CONFORMANCE-ROW: bitset:55

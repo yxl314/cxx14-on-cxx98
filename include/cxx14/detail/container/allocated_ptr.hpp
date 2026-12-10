@@ -1,7 +1,6 @@
 #ifndef CXX14_CONTAINER_ALLOCATED_PTR_HPP
 #define CXX14_CONTAINER_ALLOCATED_PTR_HPP 1
 
-// -----------------------------------------------------------------------------
 // 许可与来源（派生作品，必须随分发保留）
 //
 // 本文件改造自 GCC 6.4 libstdc++（GNU ISO C++ Library）对应实现，属
@@ -30,15 +29,12 @@
 // a copy of the GCC Runtime Library Exception along with this program;
 // see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 // <http://www.gnu.org/licenses/>.
-// -----------------------------------------------------------------------------
 
-
-// ===========================================================================
 // cxx14/detail/container/allocated_ptr.hpp —— __allocated_ptr / __allocate_guarded
 //
 // 来源（GCC 6.4 libstdc++ bits/allocated_ptr.h，C++14 分支，按本库 C++98 口径
-// 改造）。P18 起这是**唯一**归属：容器支撑层 <detail/container/memory.hpp> 与
-// 智能指针兼容层 <detail/ext_shim.hpp> 都只 using 本实体，不再各自定义。
+// 改造）。这是**唯一**归属：容器支撑层 <detail/container/memory.hpp> 与
+// 智能指针兼容层 <detail/ext_shim.hpp> 都只 using 本实体。
 //
 // C++98 适配：
 //   * GCC 的移动构造/移动赋值（= default / = delete）→ C++98 无移动语义；
@@ -46,7 +42,6 @@
 //     故提供**接管式拷贝构造**（源对象置空，语义等价于 GCC 的移动），
 //     拷贝赋值仍私有未定义（GCC 原文 = delete；调用点改用 reset()）。
 //   * `~__allocated_ptr` 的 `_S_deallocate` 走 allocator_traits::deallocate。
-// ===========================================================================
 
 #include <cstddef>
 
@@ -59,10 +54,7 @@ namespace detail
 namespace container
 {
 
-// ---------------------------------------------------------------------------
-// __allocated_ptr（GCC: bits/allocated_ptr.h）
 // 异常安全分配守卫：分配 1 个元素后若后续构造抛异常，析构时归还。
-// ---------------------------------------------------------------------------
 template <typename _Alloc>
 class __allocated_ptr
 {

@@ -1,4 +1,3 @@
-// ===========================================================================
 // tests/unit/variadic/variadic_macro_test.cpp
 //
 // 契约簇：元数宏族（variadic.hpp §5 + 平台扩展头，公开便利层）：
@@ -8,7 +7,6 @@
 //   * CXX14_PP_NARG(...)：计数 1~16（哨兵表上限 16，9~16 只用于诊断）；
 //   * 宏展开结果可直接用于 typedef / 模板实参 / construct 的类型表实参；
 //   * 空表请直接写 cxx14::null_type（不提供 CXX14_TYPELIST_0 / 空调用）。
-// ===========================================================================
 
 #include <cxx14/variadic/variadic.hpp>
 
@@ -39,7 +37,7 @@ typedef CXX14_TYPELIST_8(int, char, double, long, short, unsigned, float,
                          bool) expected8;
 
 // 含裸模板逗号的类型：宏实参不能直接写 `two<int, char>`，必须先 typedef 中转
-// （VARIADIC-001 契约 #32；负向见 neg_variadic_paren_workaround.cpp /
+// （契约 #32；负向见 neg_variadic_paren_workaround.cpp /
 // neg_variadic_bare_template_comma.cpp）。
 template <class A, class B>
 struct two_types
@@ -50,9 +48,7 @@ struct two_types
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 固定元数宏 1..8
-// ---------------------------------------------------------------------------
 TEST(VariadicMacro, FixedArityMacros)
 {
   typedef CXX14_TYPELIST_1(int) m1;
@@ -85,9 +81,7 @@ TEST(VariadicMacro, FixedArityMacros)
   EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<7, m8>::type, bool>::value));
 }
 
-// ---------------------------------------------------------------------------
 // 统一入口 CXX14_TYPELIST(...)（1~8 元）
-// ---------------------------------------------------------------------------
 TEST(VariadicMacro, UnifiedEntry)
 {
   typedef CXX14_TYPELIST(int) u1;
@@ -116,9 +110,7 @@ TEST(VariadicMacro, UnifiedEntry)
   EXPECT_TRUE((vtest::same<u3, f3>::value));
 }
 
-// ---------------------------------------------------------------------------
 // CXX14_PP_NARG：1~16 计数
-// ---------------------------------------------------------------------------
 TEST(VariadicMacro, NargCount)
 {
   EXPECT_EQ(1, CXX14_PP_NARG(a));
@@ -140,9 +132,7 @@ TEST(VariadicMacro, NargCount)
             CXX14_PP_NARG(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p));
 }
 
-// ---------------------------------------------------------------------------
 // 宏展开结果直接作为 construct 的类型表 / 模板实参使用
-// ---------------------------------------------------------------------------
 TEST(VariadicMacro, MacroAsTypeArgument)
 {
   typedef CXX14_TYPELIST(int, int, int) tl3;
@@ -169,9 +159,7 @@ TEST(VariadicMacro, MacroAsTypeArgument)
   EXPECT_TRUE(::cxx14::tuple_size<wrapper::list_type>::value == 2u);
 }
 
-// ---------------------------------------------------------------------------
-// 含裸模板逗号的类型实参：必须 typedef 中转（VARIADIC-001 契约 #32 正向侧）
-// ---------------------------------------------------------------------------
+// 含裸模板逗号的类型实参：必须 typedef 中转（契约 #32 正向侧）
 TEST(VariadicMacro, CommaTypeViaTypedef)
 {
   // 预处理阶段 `two_types<int, char>` 的逗号会被当成宏实参分隔符 → 元数错算/

@@ -1,37 +1,27 @@
 // -*- C++ -*-
-// cxx14/detail/concurrency/concurrency_backend.hpp —— 并发公开层的后端胶水（P3）
+// cxx14/detail/concurrency/concurrency_backend.hpp —— 并发公开层的后端胶水
 //
-// 平台层 P3：`concurrency/` 下公开头（mutex / condition_variable / shared_mutex /
-// thread / once）原本散落的平台条件分支集中到这里，公开头只消费本头的
-// 「原生类型 + 差异操作 + 能力常量」，不再出现平台宏/系统头/能力 #if。
-//
-// 本头提供三部分：
+// `concurrency/` 下公开头（mutex / condition_variable / shared_mutex / thread /
+// once）只消费本头的「原生类型 + 差异操作 + 能力常量」，不出现平台宏/系统头/
+// 能力 #if。本头提供三部分：
 //
 // 1. concurrency_native_types —— 三套 OS 后端 `__gthread_*` 类型同名同形
-//    （SINGLE 为 int 桩），统一 typedef；公开头用 current_concurrency_backend::
-//    native_*。
-//
-// 2. concurrency_ops（按 CXX14_PLATFORM_ID 选一次）—— 差异操作：
-//      * recursive_mutex 初始化（SINGLE 后端没有 init 函数：gthr-single 语义
-//        无需初始化）；
-//      * 绝对超时原语：mutex/recursive_mutex 的 timedlock、condition_variable
-//        的 timedwait、rwlock 的 timedrd/wrlock。POSIX/Win32 调各自后端；
-//        SINGLE 给出**诚实降级**（单线程无竞争 → 加锁即刻成功；cond 等待忙等到
-//        绝对截止时间后按超时返回，不伪造“立即返回”）；
-//      * 时间口径（P1 收口）：公开头只传 chrono::time_point（任意 Clock），
-//        本头用唯一入口 concurrency_ops::to_backend_abs_ns() 换算成后端 timed
-//        原语需要的绝对 CLOCK_REALTIME 纳秒；公开层不再出现纳秒/绝对时间，
-//        try_lock_for 的相对量在调用点用 steady_clock 计算（无单调时钟后端
-//        诚实降级 system_clock），try_lock_until 按传入 Clock 计算；
-//      * 运行期毫秒级等待的容量：错误码/超时返回语义与 gthread 后端一致。
-//
+//    （SINGLE 为 int 桩），统一 typedef；公开头用
+//    current_concurrency_backend::native_*。
+// 2. concurrency_ops（按 CXX14_PLATFORM_ID 选一次）—— 差异操作：recursive_mutex
+//    初始化；绝对超时原语（mutex/recursive_mutex timedlock、condition_variable
+//    timedwait、rwlock timedrd/wrlock；SINGLE 诚实降级为“加锁即刻成功 / 忙等到
+//    截止时间后按超时返回”，不伪造“立即返回”）；时间口径：公开头只传
+//    chrono::time_point（任意 Clock），本头唯一入口
+//    concurrency_ops::to_backend_abs_ns() 换算成后端 timed 原语需要的绝对
+//    CLOCK_REALTIME 纳秒。
 // 3. concurrency_capabilities（platform_id 非类型模板参数 + 特化）——
-//      * has_native_at_thread_exit：POSIX/Win32 有为真，SINGLE 无“线程退出”概念，
-//        notify_all_at_thread_exit 退化为立即解锁+广播（公开头按编译期常量二选一）。
+//    has_native_at_thread_exit：POSIX/Win32 为真，SINGLE 无“线程退出”概念，
+//    notify_all_at_thread_exit 退化为立即解锁+广播（公开头按编译期常量二选一）。
 //
 // 为什么差异操作不用模板特化：操作体里的 `::sysconf`/`__gthread_mutex_timedlock`
 // 等是**非依赖名**，C++ 两阶段查找在定义处就要求可见，模板特化并不延迟检查
-// （P3 实测：SINGLE 构建会编译到 POSIX 专有函数而报错）。因此与
+// （SINGLE 构建会编译到 POSIX 专有函数而报错）。因此与
 // `detail/concurrency/gthread.hpp` 薄转发层、`detail/platform/os/backend.hpp`
 // 同一纪律：**按归一化宏在实现体内 #if**，公开头零分支。
 //
@@ -39,10 +29,8 @@
 // typedef，C++98 -pedantic 下无 -Wlong-long 告警）；内部换算为后端
 // __gthread_time_t（POSIX/Win32 都是 struct timespec）。
 //
-// 归属：本头是 P3 的 detail/concurrency 胶水；P6b 可把这里的 typedef/操作逐项
-// 收进 `select/backend.hpp` 的 `platform_backend<id>`（P5 已在该处补
-// clock/wait_address typedef；P3 不改该文件以免与 P5 冲突）。本头不出现原始平台
-// 宏/系统头（只消费归一化宏与 gthread 后端；平台差异仍在 detail/platform/os/）。
+// 本头不出现原始平台宏/系统头（只消费归一化宏与 gthread 后端；平台差异仍在
+// detail/platform/os/）。
 
 #ifndef CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP
 #define CXX14_DETAIL_CONCURRENCY_CONCURRENCY_BACKEND_HPP 1
@@ -51,7 +39,7 @@
 #include <ctime>
 
 #include <cxx14/detail/platform/platform.hpp>
-#include <cxx14/detail/platform/os/backend.hpp>	/* backend_clock（P5 glue） */
+#include <cxx14/detail/platform/os/backend.hpp>	/* backend_clock */
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/chrono/chrono.hpp>
 
@@ -62,9 +50,7 @@ namespace detail
 namespace platform
 {
 
-// ---------------------------------------------------------------------------
 // 1. 原生类型集合（三套后端同名同形；SINGLE 是 int 桩）
-// ---------------------------------------------------------------------------
 struct concurrency_native_types
 {
   typedef ::cxx14::detail::concurrency::__gthread_mutex_t native_mutex_type;
@@ -78,35 +64,24 @@ struct concurrency_native_types
   typedef ::cxx14::detail::concurrency::__gthread_time_t native_time_type;
 };
 
-// ---------------------------------------------------------------------------
 // 2. 差异操作（当前构建选中的一套；实现体按归一化宏收口）
-// ---------------------------------------------------------------------------
 struct concurrency_ops : public concurrency_native_types
 {
-  /* -----------------------------------------------------------------------
-   * P1：唯一「chrono 时间点 → 后端绝对时间」转换入口（chrono ↔ 平台边界）
-   *
+  /* 唯一「chrono 时间点 → 后端绝对时间」转换入口（chrono ↔ 平台边界）。
    * 公开头（mutex / recursive_mutex / timed_mutex / recursive_timed_mutex /
-   *        condition_variable / shared_mutex）
-   * 只传 chrono::time_point（可以是 system_clock / steady_clock / 自定义
-   * Clock）；本入口把「距该 Clock 现在的剩余量」换算到后端 timed 原语需要的
-   * 绝对 CLOCK_REALTIME 纳秒（POSIX pthread_*_timed* 直接吃该绝对时刻，
-   * Win32 gthread 后端再换算为相对毫秒）：
-   *
+   * condition_variable / shared_mutex）只传 chrono::time_point（任意 Clock）；
+   * 本入口把「距该 Clock 现在的剩余量」换算到后端 timed 原语需要的绝对
+   * CLOCK_REALTIME 纳秒（POSIX pthread_*_timed* 直接吃该绝对时刻，Win32
+   * gthread 后端再换算为相对毫秒）：
    *     abs = backend_now_realtime_ns + (atime - Clock::now())
-   *
-   * 语义：
-   *   * steady / 自定义 Clock：以该时钟的剩余量为准，**不再**把其它时钟的
-   *     time_since_epoch 直接当 CLOCK_REALTIME（P3 时各公开头各写一遍 DR887
-   *     同步，现已删除）；
+   *   * steady / 自定义 Clock：以该时钟的剩余量为准，不把其它时钟的
+   *     time_since_epoch 直接当 CLOCK_REALTIME；
    *   * atime 已过（剩余量 <= 0）：返回后端当前时刻，后端按“立即超时”处理，
    *     不会误等（try_lock 语义仍由后端 trylock 快速路径保证）；
    *   * 只有本入口知道“纳秒/绝对时间”，公开层与平台后端之间不再暴露该表示。
-   *
    * B 边界（与 pthread timed* 同口径）：后端原语按 CLOCK_REALTIME 绝对时刻
    * 判定，等待期间系统时间被调整仍会改变实际等待长度；try_lock_for 的相对量
-   * 在公开层调用点用 steady 时钟计算，保证“请求时长”按单调时钟度量。
-   * ----------------------------------------------------------------------- */
+   * 在公开层调用点用 steady 时钟计算，保证“请求时长”按单调时钟度量。 */
   template<typename _Clock, typename _Duration>
   static ::cxx14::chrono::nanoseconds
   to_backend_abs_ns (const ::cxx14::chrono::time_point<_Clock, _Duration> &__atime)
@@ -118,9 +93,7 @@ struct concurrency_ops : public concurrency_native_types
     return __rel <= __rel.zero () ? __now : __now + __rel;
   }
 
-  // -------------------------------------------------------------------------
   // 初始化/销毁（统一 C API；仅 recursive_mutex 的 init 在 SINGLE 有差异）
-  // -------------------------------------------------------------------------
   static void
   mutex_init (native_mutex_type *__m)
   {
@@ -139,7 +112,7 @@ struct concurrency_ops : public concurrency_native_types
 #if defined(CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION)
     /* 函数式初始化：Win32/SINGLE 的宏是（限定）函数名或 do{}while(0)，
      * macOS 等 POSIX 的宏是未限定函数名——用 using-directive 让两种拼写都
-     * 解析（旧 mutex.hpp 的同一处理）。 */
+     * 解析。 */
     using namespace ::cxx14::detail::concurrency;
     CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION (__m);
     (void) __m;
@@ -174,10 +147,8 @@ struct concurrency_ops : public concurrency_native_types
     ::cxx14::detail::concurrency::__gthread_cond_destroy (__c);
   }
 
-  // -------------------------------------------------------------------------
-  // 加锁/等待（P1：输入统一为 chrono::time_point，返回值语义不变：
+  // 加锁/等待（输入统一为 chrono::time_point，返回值语义不变：
   //   true = 取得/被唤醒，false = 超时；SINGLE 为诚实降级，见各成员注释）
-  // -------------------------------------------------------------------------
   template<typename _Clock, typename _Duration>
   static bool
   mutex_timedlock_until (native_mutex_type *__m,
@@ -226,7 +197,7 @@ struct concurrency_ops : public concurrency_native_types
 	__c, __m, &__ts) == ETIMEDOUT;
 #else
     /* 单线程：没有其它线程能 notify，唯一诚实的结果是“等到截止时间后按超时
-     * 返回”。忙等退化（SINGLE clock 为秒级墙钟，P2b 契约口径）；公开头随后用
+     * 返回”。忙等退化（SINGLE clock 为秒级墙钟）；公开头随后用
      * 该时间点对应 Clock 的 now() 与 atime 比较判定 timeout，不会被谎报为
      * 立即成功。 */
     (void) __c;
@@ -298,7 +269,7 @@ struct concurrency_ops : public concurrency_native_types
   }
 
 private:
-  /* 后端内部时钟口径：绝对 CLOCK_REALTIME 墙钟纳秒（P1 起公开层不再调用；
+  /* 后端内部时钟口径：绝对 CLOCK_REALTIME 墙钟纳秒（公开层不再直接调用；
    * 所有公开换算经上面的 to_backend_abs_ns 唯一入口）。SINGLE 忙等/无 timed
    * rwlock 平台的轮询回退也用它（后端内部实现细节）。 */
   static ::cxx14::chrono::nanoseconds
@@ -330,10 +301,8 @@ private:
   }
 };
 
-// ---------------------------------------------------------------------------
 // 3. 能力常量（platform_id 非类型模板参数 + 特化；主模板不定义 = 未特化 ID 编译期
 //    错误。只含 enum，不引用任何平台专有符号，故任意后端构建都能编译。）
-// ---------------------------------------------------------------------------
 template<platform_id P, typename _Enable = void>
 struct concurrency_capabilities;
 
@@ -364,7 +333,7 @@ struct concurrency_capabilities<id_single, _Enable>
   };
 };
 
-/* 当前构建选中的并发后端胶水（P1/D9：唯一选择表是 select/backend.hpp 的
+/* 当前构建选中的并发后端胶水（唯一选择表是 select/backend.hpp 的
  * platform_backend<id>::concurrency；本 typedef 只保留公开头既有拼写）。 */
 typedef ::cxx14::detail::platform::current_platform_backend::concurrency
     current_concurrency_backend;

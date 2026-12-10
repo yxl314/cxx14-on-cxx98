@@ -1,28 +1,18 @@
 #ifndef CXX14_DETAIL_BITSET_STDINT_HPP
 #define CXX14_DETAIL_BITSET_STDINT_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail，不新增公开头）
 //
-// 背景：C++98 没有 <cstdint>/<stdint.h> 的 C++ 包装，而 GCC 6.4 <bitset> 的
-// C++14 分支使用 unsigned long long（to_ullong / _S_do_sanitize_val /
-// _Base_bitset 的 64 位构造），<atomic> 的别名族用 intptr_t/uintptr_t/
-// intmax_t/uintmax_t。直接在 C++98 源码里写 long long 会触发 -Wlong-long
-// （-pedantic 下按错误处理）。
+// C++98 没有 <stdint.h> 的 C++ 包装，而 GCC 6.4 <bitset>/<atomic> 的源码行需要
+// unsigned long long 与 intptr_t/uintptr_t/intmax_t/uintmax_t；直接写 long long
+// 会在 -pedantic 下触发 -Wlong-long 错误。
 //
-// 深度扫描 T3：本头改为**优先自包含**——用编译器内建宏
-//   __INT8_TYPE__ … __INT64_TYPE__、__UINT8_TYPE__ … __UINT64_TYPE__、
-//   __INTPTR_TYPE__/__UINTPTR_TYPE__、__INTMAX_TYPE__/__UINTMAX_TYPE__
-//   （GCC/Clang/MinGW 均提供）直接 typedef，**不依赖 C99 <stdint.h>**；
-// 只有编译器不提供这些宏时才回退 <stdint.h>（此时 CXX14_HAS_C99_STDINT=1
-// 记录走了哪条路）。`__extension__` 用于抑制 64 位类型在 LLP64/32 位目标上
-// 展开成 long long 时的 -pedantic 告警。
+// 优先自包含：用 __INT8_TYPE__…__INTMAX_TYPE__ 等编译器内建宏直接 typedef，只在
+// 编译器缺这些宏时回退 <stdint.h>（CXX14_HAS_C99_STDINT 记录走了哪条路；如 el6 的
+// g++ 4.4.7 只有 __INTMAX_TYPE__ 系列，即走回退）。`__extension__` 抑制 64 位类型
+// 在 LLP64/32 位目标上展开成 long long 时的 -pedantic 告警。
 //
-// 说明：
-//   - 别名只在 cxx14::detail 内部可见；本文件不是公开模块头。
-//   - el6 的 g++ 4.4.7 只提供 __INTMAX_TYPE__/__UINTMAX_TYPE__（没有
-//     __INT8_TYPE__ 等）→ 自动走 <stdint.h> 回退，-pedantic 仍 0 警告。
-// ===========================================================================
+// 别名只在 cxx14::detail 内部可见；本文件不是公开模块头。
 
 #include <cstddef>
 

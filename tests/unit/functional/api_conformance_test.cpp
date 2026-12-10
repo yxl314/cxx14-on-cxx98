@@ -1,16 +1,9 @@
 /* ===========================================================================
- * functional 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸，task-63）
+ * functional 模块 · 公开接口签名级一致性探针。
  *
  * 目的：把 docs/test-contract/functional.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。行为正确性由既有行为测试/oracle 差分
- * 保证；本文件专门抓行为测试与覆盖率都抓不到的一类缺陷：
- *   - 接口不存在 / 重载缺失 / 模板不可实例化（如历史 `bind<void>` 硬编译错误）；
- *   - 返回类型不符（如承诺 iterator 却返回 void）；
- *   - 参数类型 / 引用性 / 常量性不符。
- *
- * 门禁：tools/conformance_guard.py 要求每个 A/B 行有
- * `// CONFORMANCE-ROW: functional:<行号>` 标记且块内含 CXX14_CONFORMANCE_* 宏；
- * 探针文件禁止条件编译（#if/#ifdef/#elif/#else）。
+ * 「可编译的精确签名检查 + 真实调用」，抓行为测试与覆盖率抓不到的缺陷：
+ * 接口不存在 / 重载缺失 / 模板不可实例化、返回类型不符、参数类型/引用性/常量性不符。
  *
  * C++98 约束：无 auto/decltype/static_assert/long long/变参模板；含逗号的
  * 模板实参先 typedef。
@@ -32,9 +25,7 @@
 namespace
 {
 
-/* ---------------------------------------------------------------------------
- * 探针辅助可调用体（0~8 元；声明 result_type 以锁定弱结果类型）。
- * ------------------------------------------------------------------------- */
+/* 探针辅助可调用体（0~8 元；声明 result_type 以锁定弱结果类型）。 */
 struct Call0
 {
   typedef int result_type;
@@ -271,9 +262,7 @@ typedef cxx14::_Bind_result<void, Void8(int, int, int, int, int, int, int,
 
 } // namespace
 
-/* ===========================================================================
- * 1. 函数对象（契约 #1 ~ #5）
- * =========================================================================== */
+/* 1. 函数对象（契约 #1 ~ #5） */
 
 // #1 cxx14::less<T>：first/second_argument_type、result_type、operator()
 TEST(ApiConformanceFunctional, R1_Less)
@@ -361,9 +350,7 @@ TEST(ApiConformanceFunctional, R5_OrdinaryFunctionObjects)
   EXPECT_EQ(cxx14::identity<int>()(9), 9);
 }
 
-/* ===========================================================================
- * 2. invoke（契约 #6 ~ #13）
- * =========================================================================== */
+/* 2. invoke（契约 #6 ~ #13） */
 
 // #6 invoke(f, a1..a8) 普通可调用体 0~8 元
 TEST(ApiConformanceFunctional, R6_InvokeCallableArities)
@@ -490,9 +477,7 @@ TEST(ApiConformanceFunctional, R13_InvokeTemporaryCallable)
   EXPECT_EQ(cxx14::invoke(c1, a), 3);
 }
 
-/* ===========================================================================
- * 3. reference_wrapper / ref / cref（契约 #15 ~ #19）
- * =========================================================================== */
+/* 3. reference_wrapper / ref / cref（契约 #15 ~ #19） */
 
 // #15 reference_wrapper<T> 构造/拷贝/赋值/get/operator T&/type
 TEST(ApiConformanceFunctional, R15_ReferenceWrapperBasics)
@@ -564,9 +549,7 @@ TEST(ApiConformanceFunctional, R19_ReferenceWrapperInterop)
   EXPECT_EQ(target.calls, 1);
 }
 
-/* ===========================================================================
- * 4. mem_fn（契约 #20 ~ #23）
- * =========================================================================== */
+/* 4. mem_fn（契约 #20 ~ #23） */
 
 // #20 mem_fn(pmf) 成员函数 0~8 元
 TEST(ApiConformanceFunctional, R20_MemFnMemberFunction)
@@ -628,9 +611,7 @@ TEST(ApiConformanceFunctional, R23_MemFnResultType)
   EXPECT_EQ(cxx14::mem_fn(&ProbeObj::get)(ProbeObj()), 7);
 }
 
-/* ===========================================================================
- * 5. bind 与 traits（契约 #24 ~ #31）
- * =========================================================================== */
+/* 5. bind 与 traits（契约 #24 ~ #31） */
 
 // #24 placeholders::_1 .. _29
 TEST(ApiConformanceFunctional, R24_Placeholders)
@@ -711,7 +692,7 @@ TEST(ApiConformanceFunctional, R29_BindExplicitResultType)
   CXX14_CONFORMANCE_TYPE(BResultVoid0);
   CXX14_CONFORMANCE_TYPE(BResultVoid8);
   CXX14_CONFORMANCE_MEMBER(BResultVoid0, void, operator(), ());
-  /* R = void 全档：0~8 元真实调用（历史逃逸面：模板成员从未被实例化） */
+  /* R = void 全档：0~8 元真实调用（模板成员必须被实例化） */
   int a = 1;
   cxx14::bind<void>(Void0())();
   cxx14::bind<void>(Void1(), cxx14::placeholders::_1)(a);
@@ -772,9 +753,7 @@ TEST(ApiConformanceFunctional, R31_BindMemberPointerWrap)
   EXPECT_EQ(cxx14::bind(&BindObj::get, cxx14::ref(obj))(), 3);
 }
 
-/* ===========================================================================
- * 6. function / bad_function_call（契约 #32 ~ #48、#55、#56）
- * =========================================================================== */
+/* 6. function / bad_function_call（契约 #32 ~ #48、#55、#56） */
 
 // #32 cxx14::bad_function_call
 TEST(ApiConformanceFunctional, R32_BadFunctionCall)
@@ -1062,9 +1041,7 @@ TEST(ApiConformanceFunctional, R56_FunctionSfinaeConstraint)
       !!(cxx14::is_constructible<cxx14::function<int(ProbeObj&)>, Pmf0>::value));
 }
 
-/* ===========================================================================
- * 7. result_of / 弱结果类型（契约 #51 ~ #53）
- * =========================================================================== */
+/* 7. result_of / 弱结果类型（契约 #51 ~ #53） */
 
 // #51 functional_contract::result_of<F(Args...)>（内部契约公开化）
 TEST(ApiConformanceFunctional, R51_FunctionalContractResultOf)

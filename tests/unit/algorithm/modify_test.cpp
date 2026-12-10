@@ -1,16 +1,6 @@
-/* ===========================================================================
- * algorithm 修改序列算法黑盒测试（[alg.modifying.operations] 25.3、
- * [alg.partitions] 25.5）。
- *
- * 覆盖：replace / replace_if / replace_copy / replace_copy_if /
- *       remove / remove_if / remove_copy / remove_copy_if /
- *       unique / unique_copy（含谓词）/ reverse / reverse_copy /
- *       rotate / rotate_copy（前向/双向/随机访问三路径）/ shuffle /
- *       partition / stable_partition / partition_copy / is_partitioned /
- *       partition_point。
- * 边界：空区间、单元素、全相同、无匹配、稳定性、rotate 各 k 值、
- *       前向/双向/随机访问迭代器分派、返回值/返回对。
- * =========================================================================== */
+/* algorithm 修改序列算法黑盒测试（[alg.modifying.operations] 25.3、[alg.partitions] 25.5）：
+ * replace/remove/unique/reverse/rotate 各族（含谓词与 copy 形态、前向/双向/随机访问分派）、
+ * shuffle、partition 族；边界：空区间、单元素、全相同、稳定性、各 k 值、返回值公式。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
@@ -47,9 +37,7 @@ struct SameParity
 	}
 };
 
-/* ------------------------------------------------------------------------- */
-/* replace 族                                                                */
-/* ------------------------------------------------------------------------- */
+/* replace 族 */
 TEST(AlgorithmModify, Replace)
 {
 	int a[5] = {1, 2, 1, 3, 1};
@@ -93,9 +81,7 @@ TEST(AlgorithmModify, ReplaceCopy)
 	EXPECT_EQ(cxx14::replace_copy_if(a, a, b, IsEven(), 9), b);
 }
 
-/* ------------------------------------------------------------------------- */
-/* remove 族                                                                 */
-/* ------------------------------------------------------------------------- */
+/* remove 族 */
 TEST(AlgorithmModify, Remove)
 {
 	int a[6] = {1, 2, 1, 3, 1, 4};
@@ -136,9 +122,7 @@ TEST(AlgorithmModify, RemoveCopy)
 	EXPECT_EQ(cxx14::remove_copy_if(a, a, b, IsEven()), b);
 }
 
-/* ------------------------------------------------------------------------- */
-/* unique / unique_copy                                                      */
-/* ------------------------------------------------------------------------- */
+/* unique / unique_copy */
 TEST(AlgorithmModify, Unique)
 {
 	int a[8] = {1, 1, 2, 2, 2, 3, 1, 1};
@@ -189,9 +173,7 @@ TEST(AlgorithmModify, UniqueCopy)
 	EXPECT_EQ(cxx14::unique_copy(a, a, b, SameParity()), b);
 }
 
-/* ------------------------------------------------------------------------- */
-/* reverse / reverse_copy（随机访问 + 双向分派）                             */
-/* ------------------------------------------------------------------------- */
+/* reverse / reverse_copy（随机访问 + 双向分派） */
 TEST(AlgorithmModify, Reverse)
 {
 	int a[6] = {1, 2, 3, 4, 5, 6};
@@ -235,9 +217,7 @@ TEST(AlgorithmModify, ReverseCopy)
 	EXPECT_EQ(cxx14::reverse_copy(a, a, b), b);
 }
 
-/* ------------------------------------------------------------------------- */
-/* rotate / rotate_copy（前向/双向/随机访问三路径）                          */
-/* ------------------------------------------------------------------------- */
+/* rotate / rotate_copy（前向/双向/随机访问三路径） */
 TEST(AlgorithmModify, RotateRandomAccess)
 {
 	/* 所有 k：返回 first + (last - middle)，内容 = [middle,last)+[first,middle) */
@@ -312,9 +292,7 @@ TEST(AlgorithmModify, RotateCopy)
 	EXPECT_TRUE(algtest::range_equals(c, c + 3, expected2, 3));
 }
 
-/* ------------------------------------------------------------------------- */
-/* shuffle（B 类：引擎形态为 operator()(n) 的 0..n-1 均匀整数）              */
-/* ------------------------------------------------------------------------- */
+/* shuffle（B 类：引擎形态为 operator()(n) 的 0..n-1 均匀整数） */
 class DeterministicEngine
 {
 public:
@@ -361,9 +339,7 @@ TEST(AlgorithmModify, Shuffle)
 	EXPECT_TRUE(algtest::range_equals(a, a + 6, b, 6));
 }
 
-/* ------------------------------------------------------------------------- */
-/* partition 族                                                              */
-/* ------------------------------------------------------------------------- */
+/* partition 族 */
 TEST(AlgorithmModify, Partition)
 {
 	int a[6] = {1, 2, 3, 4, 5, 6};
@@ -405,8 +381,7 @@ TEST(AlgorithmModify, StablePartition)
 	const int expected[7] = {13, 2, 4, 1, 7, 9, 6};
 	EXPECT_TRUE(algtest::range_equals(a, a + 7, expected, 7));
 
-	/* 空 / 单元素 / 全 true / 全 false（含 BUG-ALGO-004 回归：
-	   单元素 pred=true 必须返回 end） */
+	/* 空 / 单元素 / 全 true / 全 false（单元素 pred=true 必须返回 end） */
 	int b[1] = {2};
 	EXPECT_EQ(cxx14::stable_partition(b, b, IsEven()), b);
 	EXPECT_EQ(cxx14::stable_partition(b, b + 1, IsEven()), b + 1);

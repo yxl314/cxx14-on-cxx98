@@ -1,19 +1,16 @@
 // -*- C++ -*-
 // cxx14/detail/platform/os/single/gthread.hpp —— 单线程退化 gthread 后端
 //
-// 平台层 P1/P2b：本文件由 detail/concurrency/gthread.hpp 在未选中
-// pthread/Win32 后端时包含（CXX14_GTHREAD_SINGLE；薄转发层只做 include 选择）。
-// 内容为从旧 detail/concurrency/gthread.hpp 的单线程分支**原样迁移**
-// （GCC 6.4 bits/gthr-single.h 的 C++98 改造），P1 保证行为不变；P2b 保持
-// 本文件原语集合/语义不变（下游公共头按 CXX14_GTHREADS==0 退化），并在同目录
-// 补齐平台层兄弟文件：
-//   * clock.hpp        单线程时钟退化（has_monotonic==0，time() 秒级墙钟）；
-//   * wait_address.hpp busy-wait 退化的 wait_address（值已变/绝对 deadline）。
-// 三个文件都只依赖 C 标准头（<time.h>/<cstddef>），不引入 POSIX/Windows 头。
+// 由 detail/concurrency/gthread.hpp 在未选中 pthread/Win32 后端时包含
+// （CXX14_GTHREAD_SINGLE；薄转发层只做 include 选择）。内容为 GCC 6.4
+// bits/gthr-single.h 的 C++98 改造；同目录兄弟文件 clock.hpp（has_monotonic==0，
+// time() 秒级墙钟）与 wait_address.hpp（busy-wait 退化的 wait_address，值已变/
+// 绝对 deadline）。本组文件只依赖 C 标准头（<time.h>/<cstddef>），不引入
+// POSIX/Windows 头。
 //
 // 该分支必须能在**任意**编译器上编译（包括 MSVC 上 -DCXX14_GTHREAD_SINGLE 的
-// 强制退化，用于验证无并发路径）：GCC 的 __attribute__((__unused__)) 在 MSVC
-// 上不存在，实现内已用空宏 + MSVC 局部告警关闭处理。
+// 强制退化，用于验证无并发路径）：__attribute__((__unused__)) 在 MSVC 上不存在，
+// 实现内用空宏 + MSVC 局部告警关闭处理。
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头与内建；业务头/select/ 不得模仿。
 
@@ -29,12 +26,7 @@ namespace detail
 namespace concurrency
 {
 
-// ===========================================================================
 // 单线程退化（GCC: bits/gthr-single.h）
-// ===========================================================================
-// 该分支必须能在**任意**编译器上编译（包括 MSVC 上 -DCXX14_GTHREAD_SINGLE
-// 的强制退化，用于验证无并发路径）：GCC 的 __attribute__((__unused__)) 在
-// MSVC 上不存在，改为空宏 + 对 MSVC 局部关闭 C4100/C4505 告警。
 #if defined(_MSC_VER)
 # pragma warning(push)
 # pragma warning(disable: 4100) /* 未引用的形参（CXX14_UNUSED 为空） */
@@ -54,10 +46,10 @@ typedef int __gthread_cond_t;
 typedef int __gthread_t;
 typedef int __gthread_time_t;
 
-/* GCC: bits/gthr-single.h 定义 __GTHREADS/__GTHREADS_CXX0X 为 **0**
-   （宏已定义、值为 0），使 <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端
-   仍然提供 once_flag/call_once（__gthread_once 为单线程实现）。本移植保持
-   同一语义：CXX14_GTHREADS 定义为 0，故 `#ifdef CXX14_GTHREADS` 成立。 */
+/* GCC: bits/gthr-single.h 把 __GTHREADS/__GTHREADS_CXX0X 定义为 **0**（宏已定义、
+   值为 0），使 <mutex> 等 `#ifdef __GTHREADS` 分支在单线程后端仍然提供
+   once_flag/call_once（__gthread_once 为单线程实现）。本移植同语义：
+   CXX14_GTHREADS 定义为 0，故 `#ifdef CXX14_GTHREADS` 成立。 */
 #define CXX14_GTHREADS 0
 #define CXX14_GTHREADS_CXX0X 0
 #define CXX14_GTHREAD_ONCE_INIT 0

@@ -1,18 +1,13 @@
-// ===========================================================================
 // tests/unit/functional/function_construct_decay_test.cpp
 //
 // 契约簇：cxx14::function 的模板构造/赋值对**函数左值**的 decay 行为。
 // 标准依据：C++14 [func.wrap.func.con] p2（`template<class F> function(F f)`，
 //   形参按值接收 → 函数左值自动退化为函数指针）；[func.require]（Lvalue-
 //   Callable 约束：INVOKE(declval<F&>(), Args...) 良构且结果可隐式转 R）。
-// 缺陷背景：A-R4-FUNCTIONAL-001（P2）——C++98 的 `function(const _Functor&)`
-//   对函数左值推导出**函数类型**（如 `int(int)`），未 decay 就交给
-//   `_Function_handler`，`_Base_manager` 对函数类型做 new/delete/const_cast
-//   非法；返回类型与目标签名不精确匹配（int→void 丢弃 / int→long 转换）时
-//   直接硬编译错误。修复：`_M_init_functor` 以 `decay<_Functor>::type` 落
-//   handler（见 function.hpp 的 A-R4-FUNCTIONAL-001 注释）。
+// C++98 的 `function(const _Functor&)` 对函数左值推导出函数类型（如 `int(int)`），
+//   未 decay 就交给 `_Function_handler`，对函数类型做 new/delete 非法；实现以
+//   `decay<_Functor>::type` 落 handler。
 // 黑盒：只 include 模块聚合头；局部类型不依赖 detail。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -54,9 +49,7 @@ struct not_callable
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 函数左值 + 返回类型转换/丢弃
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionConstructDecay, FunctionLvalueConvertsReturnType)
 {
   // int(int) 左值 -> function<long(int)>：返回类型 int 隐式转 long
@@ -113,10 +106,8 @@ TEST(FunctionalFunctionConstructDecay, AssignmentFromFunctionLvalue)
   EXPECT_EQ(6, (long)__h(1));
 }
 
-// ---------------------------------------------------------------------------
 // 函数左值退化后，target_type/target 报告函数指针类型（与 std 一致：模板
 // 构造按值接收 F，函数类型 decay 为 R(*)(Args...)，target 命中的是原函数）。
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionConstructDecay, TargetTypeIsDecayedFunctionPointer)
 {
   cxx14::function<long(int)> __f(handler);
@@ -142,10 +133,7 @@ TEST(FunctionalFunctionConstructDecay, TargetTypeIsDecayedFunctionPointer)
   EXPECT_TRUE(__e.target<int (*)(int)>() == 0);
 }
 
-// ---------------------------------------------------------------------------
-// is_constructible 矩阵：逐项与 std C++14 实测值一致（A-004/TB-FUNCTIONAL-01
-// 回归不能坏；std 侧数值由 -std=c++14 探针实测，见修复报告）。
-// ---------------------------------------------------------------------------
+// is_constructible 矩阵：逐项与 std C++14 的 is_constructible 一致。
 TEST(FunctionalFunctionConstructDecay, IsConstructibleMatrixMatchesStd)
 {
   // 函数类型实参：std 的按值形参 decay 后接受
@@ -184,7 +172,7 @@ TEST(FunctionalFunctionConstructDecay, IsConstructibleMatrixMatchesStd)
       (cxx14::is_constructible<cxx14::function<int(int)>,
                                not_callable>::value)));
 
-  // 成员指针（A-004 回归）：PMF 需对象实参、PMD 单对象实参
+  // 成员指针：PMF 需对象实参、PMD 单对象实参
   EXPECT_TRUE(static_cast<bool>(
       (cxx14::is_constructible<cxx14::function<int(widget &, int)>,
                                int (widget::*)(int) const>::value)));
@@ -193,9 +181,7 @@ TEST(FunctionalFunctionConstructDecay, IsConstructibleMatrixMatchesStd)
                                int widget::*>::value)));
 }
 
-// ---------------------------------------------------------------------------
 // 成员指针 / reference_wrapper / 普通函数对象：不回归
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionConstructDecay, MemberPointerAndRefwrapNoRegression)
 {
   widget __w(10);
@@ -207,7 +193,7 @@ TEST(FunctionalFunctionConstructDecay, MemberPointerAndRefwrapNoRegression)
   EXPECT_EQ(15, __f(__w, 5));
   EXPECT_EQ(15, cxx14::function<int(widget *, int)>(__pmf)(&__w, 5));
 
-  // 成员数据指针返回 R&（BUG-FUNCTIONAL-006/009 回归）
+  // 成员数据指针返回 R&
   int widget::*__pmd = &widget::m;
   cxx14::function<int(widget &)> __g(__pmd);
   __w.m = 3;

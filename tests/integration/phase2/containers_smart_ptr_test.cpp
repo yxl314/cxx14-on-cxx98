@@ -1,14 +1,7 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 1：容器 + 智能指针
- *
- * 真实场景：一个内存对象仓库——vector<unique_ptr> 排序/查找/erase、deque
- * 双端增删、map<string, shared_ptr> 生命周期与弱引用观察、allocator 手工
- * 管理。调用链跨 5 个模块：
- *   container（vector/deque/map/erase/sort 用迭代器） + smart_ptr（unique_ptr/
- *   shared_ptr/weak_ptr/make_shared） + memory（allocator/addressof） +
- *   algorithm（sort/find_if/for_each） + functional（比较/谓词函子 + mem_fn）
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* 集成测试 · 日常调用线 1：容器 + 智能指针。真实场景：内存对象仓库——
+ * vector<unique_ptr> 排序/查找/erase、deque 双端增删、map<string, shared_ptr>
+ * 生命周期与弱引用观察、allocator 手工管理。调用链跨 container/smart_ptr/
+ * memory/algorithm/functional 5 个模块；黑盒：只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 
@@ -107,8 +100,8 @@ TEST(IntegrationContainersSmartPtr, VectorUniquePtrFindErase)
 	}
 	ASSERT_EQ(6u, v.size());
 	/* 注：unique_ptr 元素在 C++98 载体下是可移动但不可拷贝的；cxx14::sort 的
-	   实现内部含 value_type 拷贝路径（见报告 Facade F1），因此本集成线对
-	   unique_ptr 只做 find/erase 遍历，排序用可拷贝的 shared_ptr 容器另行覆盖。 */
+	   实现内部含 value_type 拷贝路径，因此本集成线对 unique_ptr 只做
+	   find/erase 遍历，排序用可拷贝的 shared_ptr 容器另行覆盖。 */
 
 	/* find_if + erase：删除值为 4 的元素，其余顺序/所有权保持。 */
 	cxx14::vector<cxx14::unique_ptr<int> >::iterator it =

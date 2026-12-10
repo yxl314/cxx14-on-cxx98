@@ -36,29 +36,18 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
-// cxx14/container/array.hpp —— array 定长容器（GCC 6.4 源码改造）
+// cxx14/container/array.hpp —— array 定长容器（GCC 6.4 <array> 改造）。
 //
 // 来源（third_party 只读参考，GPLv3 + GCC Runtime Library Exception）：
-//   - `array`（GCC 6.4 参考树把 array 定义在顶层头里；原 bits/stl_array.h
-//     未收录）。类结构/成员/注释/控制流保留。
-//
-// C++98 改造约定：
-//   - namespace std -> cxx14；`_GLIBCXX_STD_C::__array_traits` -> 本地
-//     cxx14::detail::container::__array_traits。
-//   - 保持 **聚合语义**：array 不能有用户构造函数，`cxx14::array<int,3> a
-//     = {{1,2,3}};` 聚合初始化必须可用（C++98 聚合 + 花括号省略）。
-//   - constexpr/noexcept/decltype/using 别名全部改写；`std::__throw_*_fmt`
-//     换成 cxx14::detail::container::__throw_out_of_range。
-//   - tuple 接口：`tuple_size`/`tuple_element` 复用 variadic::typelist 的
-//     主模板（cxx14::tuple_size / cxx14::tuple_element），在 array.hpp 内追加
-//     array 偏特化；`get` 提供 左值/const 左值 两个重载（C++14 的右值重载
-//     需要右值引用，C++98 无法表达 -> 不提供，文档写明；tag 形态的
-//     “移动取元素” 由 cxx14::move(get<I>(a)) 表达）。
-//   - C++17 起废弃接口无（array 的 to_array 是 C++20，不实现）。
-//
-// 复杂度：size/max_size/empty 常量；at 越界异常；其余 O(1)（fill/swap 为 O(N)）。
-// ===========================================================================
+//   - `array`（GCC 6.4 参考树把 array 定义在顶层头里；原 bits/stl_array.h 未收录）。
+// 保留 GCC 类结构/成员/控制流。C++98 改造约定：
+//   - namespace std → cxx14；__array_traits → detail::container::__array_traits。
+//   - 保持聚合语义：array 不能有用户构造函数，`array<int,3> a = {{1,2,3}};` 必须可用。
+//   - constexpr/noexcept/decltype/using 全部改写；__throw_*_fmt → __throw_out_of_range。
+//   - tuple 接口：tuple_size/tuple_element 复用 variadic::typelist 主模板并在本头追加
+//     array 偏特化；get 只提供左值/const 左值重载（C++14 右值重载需右值引用，C++98 不提供）。
+//   - C++20 to_array 不实现。
+// 复杂度：size/max_size/empty 常量；at 越界抛异常；其余 O(1)（fill/swap 为 O(N)）。
 
 #include <cstddef>
 #include <new>
@@ -78,14 +67,11 @@ namespace detail
 namespace container
 {
 
-// P22（D4）：异常助手唯一实现见 <detail/error/throw_helpers.hpp>；GCC 内部名
-// detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一
-// using 转发（不再与 vector.hpp 用宏互相规避重复定义）。
+// 异常助手唯一实现见 <detail/error/throw_helpers.hpp>；GCC 内部名
+// detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一 using 转发。
 
-// ---------------------------------------------------------------------------
 // __array_traits（GCC: `array` 头里的 std::__array_traits）
 // 零长数组是标准强制要求的支持：N==0 时用空结构体表示元素数组。
-// ---------------------------------------------------------------------------
 template <typename _Tp, ::std::size_t _Nm>
 struct __array_traits
 {
@@ -125,9 +111,7 @@ struct __array_traits<_Tp, 0>
 } // namespace container
 } // namespace detail
 
-// ---------------------------------------------------------------------------
 // array 本体（GCC: `array` 头的 std::array；保持聚合语义，不写用户构造函数）
-// ---------------------------------------------------------------------------
 template <typename _Tp, ::std::size_t _Nm>
 struct array
 {
@@ -320,9 +304,7 @@ struct array
 	}
 };
 
-// ---------------------------------------------------------------------------
 // 比较运算符（GCC: `array` 头）
-// ---------------------------------------------------------------------------
 template <typename _Tp, ::std::size_t _Nm>
 inline bool
 operator==(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
@@ -366,9 +348,7 @@ operator>=(const array<_Tp, _Nm> &__lhs, const array<_Tp, _Nm> &__rhs)
 	return !(__lhs < __rhs);
 }
 
-// ---------------------------------------------------------------------------
 // swap（GCC: `array` 头）
-// ---------------------------------------------------------------------------
 template <typename _Tp, ::std::size_t _Nm>
 inline void
 swap(array<_Tp, _Nm> &__lhs, array<_Tp, _Nm> &__rhs)
@@ -376,9 +356,7 @@ swap(array<_Tp, _Nm> &__lhs, array<_Tp, _Nm> &__rhs)
 	__lhs.swap(__rhs);
 }
 
-// ---------------------------------------------------------------------------
 // tuple 接口：tuple_size / tuple_element 偏特化（复用 variadic 主模板）
-// ---------------------------------------------------------------------------
 template <typename _Tp, ::std::size_t _Nm>
 struct tuple_size<cxx14::array<_Tp, _Nm> >
 	: public integral_constant< ::std::size_t, _Nm>
@@ -392,9 +370,7 @@ struct tuple_element<_Int, cxx14::array<_Tp, _Nm> >
 	typedef _Tp type;
 };
 
-// ---------------------------------------------------------------------------
 // get<I>（GCC: `array` 头的 std::get）；C++98 无右值引用，右值重载不提供。
-// ---------------------------------------------------------------------------
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 inline _Tp &
 get(array<_Tp, _Nm> &__arr)

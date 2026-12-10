@@ -1,36 +1,26 @@
-// ===========================================================================
 // cxx14/functional/function.hpp —— C++98 版 function / bad_function_call
 //
-// 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）
-//       第 1427-2239 行：bad_function_call / _Nocopy_types / _Any_data /
-//       _Manager_operation / _Function_base（含 _Base_manager/_Ref_manager）/
-//       _Function_handler / function<_Res(_ArgTypes...)> / 比较与 swap。
-// C++98 词汇替换（见 docs/cxx14差分-02-STL.md）：
-//   * function<_Res(_ArgTypes...)> 变参 -> 0~8 元定长特化；
-//   * _M_invoker 的变参类型 -> 按元数定长函数指针；
-//   * 小对象优化（__is_location_invariant 判定）在 C++98 无
-//     is_trivially_copyable，统一走堆存储（_Any_data/_Base_manager/
-//     _M_manager 结构保留，仅 __stored_locally 恒 false；见文档）；
-//   * function(function&&) -> tag<function> 重载（O(1) 接管 _M_functor）；
-//   * noexcept/constexpr/= delete/std::forward 删除或改 tag/rvalue；
-//   * RTTI 目标查询 target/target_type 保留（typeid 可用；无 RTTI 配置见文档）。
+// 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）的
+// bad_function_call / _Nocopy_types / _Any_data / _Manager_operation /
+// _Function_base（含 _Base_manager/_Ref_manager）/ _Function_handler /
+// function<_Res(_ArgTypes...)> / 比较与 swap。
+// C++98 词汇替换：变参 function -> 0~8 元定长特化；_M_invoker 变参类型 ->
+// 按元数定长函数指针；function(function&&) -> tag<function> 重载（O(1) 接管
+// _M_functor）；noexcept/constexpr/=delete/std::forward 删除或改 tag/rvalue；
+// RTTI 目标查询 target/target_type 保留（typeid 可用）。
 //
-// B 边界（docs/cxx14模拟-02-STL.md §4 “function 需类型擦除（自研）”）：本实现
-//   保留 GCC 的 _Any_data/_Manager_operation/_Function_handler 类型擦除结构，但
-//   C++98 无 is_trivially_copyable，无法判定“可就地存储”，因此 `__stored_locally`
-//   恒为 false —— **每个 function 对象的可调用体一律堆分配（无 SBO）**：
-//   存储成本 = 一次 new；拷贝 = 深拷贝（再一次 new）；调用 = 一次间接跳转。
-//   与 C++14 的差异仅限性能/内存（语义：调用、拷贝、tag 移动、空态、
-//   bad_function_call 一致）。移动构造/赋值走 tag<function> 的 O(1) 接管。
-// ===========================================================================
+// B 边界：保留 GCC 的 _Any_data/_Manager_operation/_Function_handler 类型擦除
+// 结构，但 C++98 无 is_trivially_copyable，无法判定“可就地存储”，因此
+// `__stored_locally` 恒为 false —— **每个 function 对象的可调用体一律堆分配
+// （无 SBO）**：存储成本 = 一次 new；拷贝 = 深拷贝（再一次 new）；调用 = 一次
+// 间接跳转。与 C++14 的差异仅限性能/内存（调用、拷贝、tag 移动、空态、
+// bad_function_call 语义一致）。
 #ifndef CXX14_FUNCTIONAL_FUNCTION_HPP
 #define CXX14_FUNCTIONAL_FUNCTION_HPP 1
 
-// GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 _Any_data/_Nocopy_types 的**类型双关**
-// （GCC 6.4 源码即如此，libstdc++ 头作为系统头会把该告警屏蔽）会误报；本移植头
-// 是用户头，故仅在 GCC < 4.6 上把本文件标记为 system header，定点屏蔽该误报
-// （与 detail/ext_shim_end.hpp、container/priority_queue.hpp 的既有做法一致；
-// GCC 4.6+ / clang 不受影响、仍按普通头参与全部告警检查）。
+// GCC 4.4 的 -Wstrict-aliasing 对 _Any_data/_Nocopy_types 的类型双关会误报；
+// 仅在 GCC < 4.6 上把本文件标记为 system header 定点屏蔽该误报（GCC 4.6+ /
+// clang 不受影响、仍按普通头参与全部告警检查）。
 #include <cxx14/detail/platform/platform.hpp>
 
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
@@ -53,7 +43,6 @@ CXX14_SYSTEM_HEADER
 namespace cxx14
 {
 
-// GCC functional 第 1427-1438 行
 class bad_function_call : public ::std::exception
 {
 public:
@@ -66,7 +55,6 @@ public:
   }
 };
 
-// GCC functional 第 1441-1444 行
 template <typename _Tp>
 struct __is_location_invariant : public false_type
 {
@@ -74,7 +62,6 @@ struct __is_location_invariant : public false_type
 
 class _Undefined_class;
 
-// GCC functional 第 1446-1460 行
 union _Nocopy_types
 {
   void* _M_object;
@@ -83,7 +70,6 @@ union _Nocopy_types
   void (_Undefined_class::*_M_member_pointer)();
 };
 
-// GCC functional 第 1462-1483 行
 union _Any_data
 {
   void*
@@ -119,7 +105,6 @@ union _Any_data
   char _M_pod_data[sizeof(_Nocopy_types)] CXX14_ATTRIBUTE_MAY_ALIAS;
 };
 
-// GCC functional 第 1475-1483 行
 enum _Manager_operation
 {
   __get_type_info,
@@ -128,7 +113,6 @@ enum _Manager_operation
   __destroy_functor
 };
 
-// GCC functional 第 1485-1491 行
 template <typename _Tp>
 struct _Simple_type_wrapper
 {
@@ -143,7 +127,6 @@ struct __is_location_invariant<_Simple_type_wrapper<_Tp> >
 {
 };
 
-// GCC functional 第 1500-1523 行
 template <typename _Functor>
 inline _Functor&
 __callable_functor(_Functor& __f)
@@ -167,16 +150,10 @@ __callable_functor(_Member _Class::* const& __p)
   return ::cxx14::mem_fn(__p);
 }
 
-// C++98 无引用折叠：function 的形参类型 _A1 可能是引用类型（如 int&），
-// 直接声明 _A1& 会形成“引用的引用”。_Fn_arg 负责引用形态归一（等价于
-// GCC 原文转发引用在 C++98 的定长替代）。
-//
-// 语义（BUG-FUNCTIONAL-004 修复，对齐 GCC 6.4 functional:2094 的
-// `_Res operator()(_ArgTypes... __args) const`）：
-//   * 非引用形参 _Tp（按值）      -> 按值 _Tp（接受右值/const 左值，与 std 一致）
-//   * 左值引用形参 _Tp& / const 引用 -> 原引用类型（不复制、保持绑定语义）
-// 早先实现把非引用形参也归成 _Tp&，导致 function<int(int)>::operator()(int&)
-// 无法用字面量调用（std 允许），见 git 历史归档（functional.md） BUG-FUNCTIONAL-004。
+// C++98 无引用折叠：function 的形参 _A1 可能是引用类型，直接声明 _A1& 会形成
+// “引用的引用”；_Fn_arg 负责引用形态归一（GCC 转发引用的 C++98 定长替代）。
+// 非引用形参按值（接受右值/const 左值，与 std 一致），引用形参保持原引用类型
+// （不复制、保持绑定语义）；_M_invoker 的形参也用 _Fn_arg 归一。
 namespace detail
 {
 namespace functional
@@ -193,24 +170,15 @@ struct _Fn_arg<_Tp&>
   typedef _Tp& type;
 };
 
-// ---------------------------------------------------------------------------
 // __is_lvalue_callable：C++14 Lvalue-Callable 约束的 C++98 表达式 SFINAE 探针
-// （[func.wrap.func.con]/[func.require]；供 function 模板构造/赋值使用）
-//
-// 判定 = 「INVOKE(declval<F&>(), declval<Arg>()...) 良构」
-//        && 「R 为 void，或调用结果可**隐式转换**到 R」。
-// 调用形态按 function 的 handler 分派保持一致：
-//   * 普通可调用体：直接调用表达式（不要求 result_type —— 无 result_type 的
-//     函数对象仍可构造，见 git 历史归档（functional.md） 文档化边界）；
-//   * 成员指针（函数/数据）：经 cxx14::mem_fn 做 INVOKE 探测（与成员指针 handler
-//     的 mem_fn 调用形态一致；数据成员指针返回 R&/const R&）；
-//   * reference_wrapper<G>：handler 会解引用后直接调用 G（即使 G 无 result_type），
-//     故按「解引用后 G 可调用 / G 为成员指针时经 mem_fn」探测。
-// C++98 边界：非引用形参的实参探测用 `const Arg&` 近似 C++14 的右值
-// declval<Arg>()；引用形参保持原引用类型。故“非 const 左值引用形参 + 按值实参”
-// 的调用与 std 一样被拒绝（见 git 历史归档（fix-tb-functional-01.md））。
-// 探针全部在 sizeof 未求值上下文，仅在模板形参替换时求值 → 失败是干净 SFINAE。
-// ---------------------------------------------------------------------------
+// （[func.wrap.func.con]/[func.require]；供 function 模板构造/赋值使用）。
+// 判定 = 「INVOKE(declval<F&>(), declval<Arg>()...) 良构」&&「R 为 void，或调用
+// 结果可隐式转换到 R」。调用形态与各 handler 分派一致：普通可调用体直接调用
+// （不要求 result_type），成员指针经 mem_fn 探测（数据成员指针返回 R&/const R&），
+// reference_wrapper<G> 解引用后调用 G。
+// C++98 边界：非引用形参用 `const Arg&` 近似 C++14 的右值 declval<Arg>()，引用
+// 形参保持原引用类型，故“非 const 左值引用形参 + 按值实参”与 std 一样被拒绝。
+// 探针全在 sizeof 未求值上下文，失败是干净 SFINAE。
 
 // 结果落点：只声明不定义，用于“调用结果能否隐式转换到 R”的探针。
 template <typename _R>
@@ -257,19 +225,12 @@ struct _Lvalue_call_form<_F, true>
   };
 };
 
-// 编译器门控（v7 六机可编译底线；task-214）：
-// task-195/200 的成员指针精确探针把「(对象 .* 成员指针)(实参...)」放进 sizeof
-// 未求值上下文做 SFINAE；该形式不可移植：
-//   * g++ 4.4.7（centos6）：hard error "invalid use of non-static member function"
-//   * MSVC 19.51（win11）：正例探针被判 false → C2665（构造模板被 SFINAE 掉）
-// 现代编译器（GCC>=5 / clang / 其它）实测精确（A-FUNCTIONAL-W2-001/002 矩阵
-// 与 std 一致；g++5.4 亦正常）。
-// 故按编译器精确回退：
-//   * MSVC（含 clang-cl，_MSC_VER 优先判定）
-//   * 真老 GCC（__GNUC__ < 5.0 且 !__clang__；clang 伪装 __GNUC__=4.2 必须排除）
-//     → 门控-only 保守探针（只做对象类别 + 元数判定，不展开成员访问表达式；
-//       is_constructible 为宽松近似，B 类编译期边界，构造错误仍在库内/用户代码层）
-// 其余编译器 → 精确表达式探针。
+// 编译器门控：成员指针精确探针（`(对象 .* 成员指针)(实参...)` 放进 sizeof
+// 未求值上下文）不可移植：g++ 4.4.7 报 invalid use of non-static member
+// function 硬错，MSVC 19.51 把正例判 false（C2665）；GCC>=5 / clang 精确。
+// 故 MSVC（含 clang-cl）与真老 GCC（__GNUC__ < 5.0 且非 clang）用门控-only
+// 保守探针（只判对象类别 + 元数，is_constructible 为宽松近似，B 类编译期边界），
+// 其余编译器用精确表达式探针。
 #ifndef CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 #if CXX14_COMPILER_MSVC
 #define CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE 1
@@ -280,20 +241,16 @@ struct _Lvalue_call_form<_F, true>
 #endif
 #endif
 
-// —— 成员指针 INVOKE 探针（A-FUNCTIONAL-W2-001 / W2-002 修复）——
+// —— 成员指针 INVOKE 探针 ——
 //
-// 旧探针 `mem_fn(declval<_U&>())(args...)` 的 _Mem_fn::operator() 在 C++98 下
-// 无 SFINAE 约束（错误只在函数体实例化时出现），故“未绑定对象的 PMF”也恒良构
-// → 约束误报 true（A-FUNCTIONAL-W2-001）。
-// 改用 `cxx14::invoke(成员指针, 形参...)` 仍不能判定：invoke 的 C++98 通用成员
-// 函数指针前转重载对**任意实参个数**均声明良构（A-FUNCTIONAL-W2-002 残缺陷根因）。
-// 故 form 1/3 的 n 元探针改用**直接成员访问调用表达式**（与 _Mem_fn 实际执行体
-// 一致，C++98 可表达，未求值上下文）：
-//     PMF: (对象表达式 .* declval<PMF&>())(declval<其余形参探测类型>()...)
-//     PMD: (对象表达式 .* declval<PMD&>())            // 仅对象 1 个实参
-// 对象表达式按对象类别归一：类/派生对象 → 探测引用本身；指针/智能指针 → 解引用；
-// reference_wrapper → get()。对象 cv、成员指针 cv 与实参可转换性全部交给表达式
-// 本身判定（不再 remove_cv 丢 cv、不再受通用前转重载干扰）。
+// 旧探针 `mem_fn(declval<_U&>())(args...)` 的 _Mem_fn::operator() 在 C++98 下无
+// SFINAE 约束（错误只在函数体实例化时出现），故“未绑定对象的 PMF”也恒良构；
+// `cxx14::invoke(成员指针, ...)` 的通用成员函数指针前转重载对任意实参个数均
+// 声明良构，也不能判定。故 form 1/3 的 n 元探针改用直接成员访问调用表达式
+// （C++98 可表达，未求值上下文）：PMF 为 (对象 .* declval<PMF&>())(实参...)，
+// PMD 为 (对象 .* declval<PMD&>())（仅对象 1 个实参）。
+// 对象表达式按对象类别归一：类/派生对象 → 探测引用本身；指针/智能指针 →
+// 解引用；reference_wrapper → get()。cv 与实参可转换性全交给表达式判定。
 
 // 成员指针类型（form 1 本身；form 3 为 reference_wrapper 的底层类型）。
 template <int _Form, typename _F>
@@ -396,7 +353,6 @@ struct _Lvalue_arity_ok<_MemPtr, _M, true>
                            _Mem_fn_traits<_MemPtr>::__arity::value) == _M - 1)>
 {
 };
-
 
 #if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 
@@ -541,10 +497,8 @@ struct _Lvalue_obj_cat
   };
 };
 
-
 #endif // !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 
-// —— 0 元 ——
 template <int _Form, typename _F, typename _R>
 struct _Lvalue_call_probe_0;
 
@@ -672,10 +626,7 @@ struct __is_lvalue_callable_0
 {
 };
 
-
-
 #if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
-// —— 1 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_call_invoke_1
 {
@@ -752,7 +703,6 @@ struct _Lvalue_conv_invoke_1<true, _Form, _F, _R, _A1>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 2 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_invoke_2
 {
@@ -770,14 +720,12 @@ struct _Lvalue_call_invoke_2<true, _Form, _F, _R, _A1, _A2>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -807,7 +755,6 @@ struct _Lvalue_conv_invoke_2<true, _Form, _F, _R, _A1, _A2>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -815,7 +762,6 @@ struct _Lvalue_conv_invoke_2<true, _Form, _F, _R, _A1, _A2>
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -829,7 +775,6 @@ struct _Lvalue_conv_invoke_2<true, _Form, _F, _R, _A1, _A2>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 3 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_invoke_3
 {
@@ -847,14 +792,12 @@ struct _Lvalue_call_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -884,7 +827,6 @@ struct _Lvalue_conv_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -892,7 +834,6 @@ struct _Lvalue_conv_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -906,7 +847,6 @@ struct _Lvalue_conv_invoke_3<true, _Form, _F, _R, _A1, _A2, _A3>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 4 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_invoke_4
 {
@@ -924,14 +864,12 @@ struct _Lvalue_call_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -961,7 +899,6 @@ struct _Lvalue_conv_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -969,7 +906,6 @@ struct _Lvalue_conv_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -983,7 +919,6 @@ struct _Lvalue_conv_invoke_4<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 5 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_invoke_5
 {
@@ -1001,14 +936,12 @@ struct _Lvalue_call_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -1038,7 +971,6 @@ struct _Lvalue_conv_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1046,7 +978,6 @@ struct _Lvalue_conv_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1060,7 +991,6 @@ struct _Lvalue_conv_invoke_5<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 6 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_invoke_6
 {
@@ -1078,14 +1008,12 @@ struct _Lvalue_call_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -1115,7 +1043,6 @@ struct _Lvalue_conv_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1123,7 +1050,6 @@ struct _Lvalue_conv_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1137,7 +1063,6 @@ struct _Lvalue_conv_invoke_6<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 7 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_invoke_7
 {
@@ -1155,14 +1080,12 @@ struct _Lvalue_call_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -1192,7 +1115,6 @@ struct _Lvalue_conv_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1200,7 +1122,6 @@ struct _Lvalue_conv_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1214,7 +1135,6 @@ struct _Lvalue_conv_invoke_7<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-// —— 8 元成员指针探针（form 1：成员指针 / form 3：reference_wrapper<成员指针>）——
 template <bool _ObjOk, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_invoke_8
 {
@@ -1232,14 +1152,12 @@ struct _Lvalue_call_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：直接成员调用表达式（对象 + 自身形参）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>(), declval<typename _Lvalue_mem_arg_probe<_A8>::type>()), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：仅对象访问（元数门控保证 _M == 1）
   template <typename _U>
   static char
   _S_test(char (*)[sizeof(((_Lvalue_obj_ref(
@@ -1269,7 +1187,6 @@ struct _Lvalue_conv_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
                               typename _Lvalue_mem_arg_probe<_A1>::type>::value
   };
 
-  // PMF：调用结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1277,7 +1194,6 @@ struct _Lvalue_conv_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
           _Lvalue_obj_expr_tag<_ObjCat>(),
           declval<typename _Lvalue_mem_arg_probe<_A1>::type>()) .* _Lvalue_mem_target(_Lvalue_mem_target_tag<_Form>(), declval<_U &>()))(declval<typename _Lvalue_mem_arg_probe<_A2>::type>(), declval<typename _Lvalue_mem_arg_probe<_A3>::type>(), declval<typename _Lvalue_mem_arg_probe<_A4>::type>(), declval<typename _Lvalue_mem_arg_probe<_A5>::type>(), declval<typename _Lvalue_mem_arg_probe<_A6>::type>(), declval<typename _Lvalue_mem_arg_probe<_A7>::type>(), declval<typename _Lvalue_mem_arg_probe<_A8>::type>())), 0))],
           _Lvalue_mem_tag<true>);
-  // PMD：对象访问结果须可隐式转换到 R
   template <typename _U>
   static char
   _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
@@ -1291,9 +1207,7 @@ struct _Lvalue_conv_invoke_8<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, 
       sizeof(_S_test<_F>(0, _Lvalue_mem_tag<_IsMemFun>())) == 1;
 };
 
-
 #endif
-// —— 1 元 ——
 template <int _Form, typename _F, typename _R, typename _A1>
 struct _Lvalue_call_probe_1;
 
@@ -1429,7 +1343,6 @@ struct __is_lvalue_callable_1
 {
 };
 
-// —— 2 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_call_probe_2;
 
@@ -1565,7 +1478,6 @@ struct __is_lvalue_callable_2
 {
 };
 
-// —— 3 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_call_probe_3;
 
@@ -1701,7 +1613,6 @@ struct __is_lvalue_callable_3
 {
 };
 
-// —— 4 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_call_probe_4;
 
@@ -1837,7 +1748,6 @@ struct __is_lvalue_callable_4
 {
 };
 
-// —— 5 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_call_probe_5;
 
@@ -1973,7 +1883,6 @@ struct __is_lvalue_callable_5
 {
 };
 
-// —— 6 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_call_probe_6;
 
@@ -2109,7 +2018,6 @@ struct __is_lvalue_callable_6
 {
 };
 
-// —— 7 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_call_probe_7;
 
@@ -2245,7 +2153,6 @@ struct __is_lvalue_callable_7
 {
 };
 
-// —— 8 元 ——
 template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_call_probe_8;
 
@@ -2384,16 +2291,12 @@ struct __is_lvalue_callable_8
 } // namespace functional
 } // namespace detail
 
-// GCC functional 第 1525 行：function 前置声明（_Function_base::_M_not_empty_function
-// 的形参需要完整声明）。
 template <typename _Signature>
 class function;
 
 /*
- * _Function_base：GCC functional 第 1529-1697 行的结构保留。
- * C++98 差异：__stored_locally 恒 false（无 is_trivially_copyable），
- * 因此 _M_clone/_M_destroy/_M_init_functor 恒走堆路径；_Manager_type /
- * _M_manager / _Any_data / _M_functor 成员与管理器语义保持不变。
+ * _Function_base：结构保留；C++98 差异是 __stored_locally 恒 false（无
+ * is_trivially_copyable），_M_clone/_M_destroy/_M_init_functor 恒走堆路径。
  */
 class _Function_base
 {
@@ -2462,11 +2365,8 @@ public:
           _M_destroy(__dest, _Local_storage());
           break;
 
-        // BUG-FUNCTIONAL-012（基线 R8）：-fno-rtti 时 __get_type_info 分支被
-        // 条件编译剔除，若 switch 无 default 则 -Wall/-Wextra 报
-        // “enumeration value '__get_type_info' not handled in switch”。
-        // GCC 6.4 该 switch 位于系统头、告警被屏蔽；本库是用户头，故显式
-        // 兜底（同时防御未来新增操作码）。
+        // -fno-rtti 时 __get_type_info 分支被条件编译剔除，switch 必须显式
+        // default，否则 -Wall/-Wextra 报未处理枚举；同时防御未来新增操作码。
         default:
           break;
         }
@@ -2577,7 +2477,6 @@ public:
 template <typename _Signature, typename _Functor>
 class _Function_handler;
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(), _Functor>
 template <typename _Res, typename _Functor>
 class _Function_handler<_Res(), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -2605,7 +2504,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res()>
 template <typename _Res>
 class function<_Res()>
     : private _Function_base
@@ -2616,11 +2514,9 @@ class function<_Res()>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
+    // GCC 6.4 在模板构造/赋值路径先做 _M_not_empty_function 判空（空函数指针/
+    // 空成员指针 -> 空 function，调用才抛 bad_function_call）；_Functor 可能是
+    // 函数类型，按值接收后 decay 为函数指针，这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -2766,7 +2662,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1), _Functor>
 template <typename _Res, typename _Functor, typename _A1>
 class _Function_handler<_Res(_A1), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -2794,7 +2689,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1)>
 template <typename _Res, typename _A1>
 class function<_Res(_A1)>
     : private _Function_base
@@ -2805,11 +2699,6 @@ class function<_Res(_A1)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -2955,7 +2844,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2>
 class _Function_handler<_Res(_A1, _A2), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -2983,7 +2871,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2)>
 template <typename _Res, typename _A1, typename _A2>
 class function<_Res(_A1, _A2)>
     : private _Function_base
@@ -2994,11 +2881,6 @@ class function<_Res(_A1, _A2)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -3144,7 +3026,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3>
 class _Function_handler<_Res(_A1, _A2, _A3), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -3172,7 +3053,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3)>
 template <typename _Res, typename _A1, typename _A2, typename _A3>
 class function<_Res(_A1, _A2, _A3)>
     : private _Function_base
@@ -3183,11 +3063,6 @@ class function<_Res(_A1, _A2, _A3)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -3333,7 +3208,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -3361,7 +3235,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4)>
 template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4>
 class function<_Res(_A1, _A2, _A3, _A4)>
     : private _Function_base
@@ -3372,11 +3245,6 @@ class function<_Res(_A1, _A2, _A3, _A4)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -3522,7 +3390,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -3550,7 +3417,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5)>
 template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 class function<_Res(_A1, _A2, _A3, _A4, _A5)>
     : private _Function_base
@@ -3561,11 +3427,6 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -3711,7 +3572,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -3739,7 +3599,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
 template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
     : private _Function_base
@@ -3750,11 +3609,6 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -3900,7 +3754,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -3928,7 +3781,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
 template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
     : private _Function_base
@@ -3939,11 +3791,6 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -4089,7 +3936,6 @@ private:
   _Invoker_type _M_invoker;
 };
 
-// GCC functional 第 1703-1800 行 _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>
 template <typename _Res, typename _Functor, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 class _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _Functor>
     : public _Function_base::_Base_manager<_Functor>
@@ -4117,7 +3963,6 @@ public:
   }
 };
 
-// GCC functional 第 1833-2083 行 function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
 template <typename _Res, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
     : private _Function_base
@@ -4128,11 +3973,6 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
   void
   _M_init_functor(const _Functor& __f)
   {
-    // BUG-FUNCTIONAL-003：GCC 6.4 functional:2112 在模板构造/赋值路径先做
-    // _M_not_empty_function 判空（空函数指针/空成员指针 -> 空 function，
-    // 调用才抛 bad_function_call，而不是把空指针当可调用体调用 SEGV）。
-    // A-R4-FUNCTIONAL-001：_Functor 可能是函数类型（int(int)），std::function
-    // 模板构造按值接收后 decay 为函数指针；这里在落点归一存储类型。
     typedef typename decay<_Functor>::type _StoredFunctor;
     typedef _Function_handler<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8), _StoredFunctor> _My_handler;
     if (_My_handler::_M_not_empty_function(__f))
@@ -4278,28 +4118,22 @@ private:
   _Invoker_type _M_invoker;
 };
 
-
-// ===========================================================================
-// BUG-FUNCTIONAL-001 / 002：补齐 GCC 6.4 functional:1738-1832 的
 // _Function_handler 专用化（C++98 定长 0~8 元，逐元数显式展开）：
 //   1) void 结果族：返回值可转换为 void 的任意可调用体（返回值丢弃）；
-//   2) reference_wrapper 族：解包后直接调用被包裹对象（GCC 的
-//      __callable_functor 语义），修复“无 result_type 函数对象经 ref 构造
-//      function 硬错”；按 oracle 口径按值存 wrapper（target_type 仍报告
-//      typeid(reference_wrapper<F>)，与 g++11/15 std 一致）。
-//   3) 成员指针族：_Member _Class::* 经 _Simple_type_wrapper 存储 + mem_fn
-//      调用（GCC 6.4 functional:1783-1832）；target_type 报告成员指针类型。
-// 每个 handler 同时提供 _M_create/_M_manager/_M_invoke，供 function 的
-// _M_init_functor 使用；_M_not_empty_function 由各自 manager 基类继承
-// （空函数指针/空成员指针 -> 空 function，见 BUG-FUNCTIONAL-003）。
-// ===========================================================================
+//   2) reference_wrapper 族：解包后直接调用被包裹对象（__callable_functor
+//      语义；无 result_type 函数对象经 ref 构造也可）；按值存 wrapper，
+//      target_type 报告 typeid(reference_wrapper<F>)；
+//   3) 成员指针族：_Member _Class::* 经 _Simple_type_wrapper 存储 + mem_fn 调用，
+//      target_type 报告成员指针类型。
+// 每个 handler 提供 _M_create/_M_manager/_M_invoke 供 _M_init_functor 使用；
+// _M_not_empty_function 由 manager 基类继承（空指针 -> 空 function）。
 namespace detail
 {
 namespace functional
 {
 
-// 成员指针 handler 的公共存储/管理器（GCC 6.4 functional:1783-1816 的
-// _Simple_type_wrapper 存储 + __get_type_info/__get_functor_ptr 语义）。
+// 成员指针 handler 的公共存储/管理器：_Simple_type_wrapper 存储 +
+// __get_type_info/__get_functor_ptr 语义。
 template <typename _MemPtr>
 class _Function_memfun_storage
     : public _Function_base::_Base_manager<_Simple_type_wrapper<_MemPtr> >
@@ -5229,7 +5063,6 @@ public:
   }
 };
 
-// GCC functional 第 2191-2234 行：function 的比较与 swap。
 template <typename _Signature>
 inline void
 swap(function<_Signature>& __x, function<_Signature>& __y)

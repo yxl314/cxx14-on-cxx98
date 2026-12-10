@@ -1,8 +1,7 @@
-// ===========================================================================
 // tests/unit/variadic/oracle/variadic_test_util.hpp
 //
 // variadic 契约测试共享辅助（纯 C++98，由各 *_test.cpp 在 include 公开头后
-// include；oracle/ 子目录自动加入测试 TU 的 include 路径）。
+// include）。
 //
 // 只依赖公开头暴露的类型/宏，不 include detail/**：
 //   * 本地最小 same<A,B>（C++98 无 is_same；不引入 type_traits 模块依赖）；
@@ -11,7 +10,6 @@
 //   * 转发精度目标：引用/数组/函数/volatile/成员指针/tag 消费端；
 //   * counted：静态拷贝计数类型（转发拷贝次数断言用）；
 //   * in_place 对齐存储：storage<T>。
-// ===========================================================================
 #ifndef CXX14_TESTS_VARIADIC_TEST_UTIL_HPP
 #define CXX14_TESTS_VARIADIC_TEST_UTIL_HPP 1
 

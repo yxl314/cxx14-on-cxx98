@@ -1,38 +1,26 @@
-// ===========================================================================
-// tests/unit/smart_ptr/unique_ptr_test.cpp
-//
-// cxx14/smart_ptr/smart_ptr.hpp（unique_ptr 细头改造自 GCC 6.4
-// bits/unique_ptr.h 的纯 C++98 版本） 的自测 TU。覆盖：
+// unique_ptr 自测 TU（纯 C++98 移植自 GCC 6.4 bits/unique_ptr.h）。覆盖：
 //   * 默认构造、裸指针构造、operator* / operator->、安全布尔
-//   * 自定义删除器（含无默认构造的删除器）
-//   * 引用形删除器 unique_ptr<T, D&>（单对象 / 数组、移动构造、移动赋值、swap）
-//   * 移动构造 / 移动赋值（cxx14::tag 形态）、自移动赋值
-//   * 转换移动构造 / 转换移动赋值（Derived -> Base）
-//   * release / reset / swap（成员 + 自由函数）
-//   * 数组形制：构造、operator[]、move、reset()、reset(p)、swap、
-//     以及 int[] -> const int[] 的转换移动
+//   * 自定义删除器（含无默认构造的删除器）、引用形删除器 unique_ptr<T, D&>
+//     （单对象 / 数组、移动构造、移动赋值、swap）
+//   * 移动构造 / 移动赋值（cxx14::tag 形态）、自移动赋值、转换移动
+//     （Derived -> Base）、release / reset / swap（成员 + 自由函数）
+//   * 数组形制：构造、operator[]、move、reset()、reset(p)、swap，以及
+//     int[] -> const int[] 的转换移动
 //   * make_unique：单对象 0~8 元、无界数组
+//   * 六个比较运算符（同型 / 跨型）、与空指针常量的比较、get_deleter 的
+//     const / 非 const 重载、hash 特化
 //
 // 注意（C++98 限制）：unique_ptr 的拷贝构造被禁用，而 C++98 的“拷贝初始化”
 // （`unique_ptr<T> p = make_unique<T>(...)`）即使发生拷贝省略也要求拷贝构造
-// 可访问，故 make_unique 的载体必须用**直接初始化**接收：
+// 可访问，故 make_unique 的载体必须用直接初始化接收（或先默认构造再赋值）：
 //     cxx14::unique_ptr<T> p(cxx14::make_unique<T>(args...));
-// 或先默认构造再赋值：
-//     cxx14::unique_ptr<T> p;  p = cxx14::make_unique<T>(args...);
-//   * 六个比较运算符（同型 / 跨型）、与空指针常量 0 的比较、get_deleter 的
-//     const / 非 const 重载、hash 特化
 //
 // 纯 C++98 单一口径：头文件无标准分档分支；C++14 编译器可编译本 TU/本库
 // （语义仍 C++98）。
-//
-// 编译运行（零告警、退出码 0 为通过）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//       -I include tests/unit/smart_ptr/unique_ptr_test.cpp -o /tmp/upt && /tmp/upt
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
+/* 该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
 #if defined(__clang__)
 # pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
 #endif

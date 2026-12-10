@@ -1,5 +1,5 @@
 /* ===========================================================================
- * chrono 契约测试：文档化平台钩子（BUG-CHRONO-003 回归面）。
+ * chrono 契约测试：文档化平台钩子。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
  * 契约（docs/test-contract/chrono.md #40）：在源码内定义
@@ -23,9 +23,6 @@ typedef cxx14::chrono::seconds seconds;
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. 钩子 + <chrono> 组合必须可编译（此前会因 backend_clock 无 now_monotonic_ns 失败） */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoHooks, ForceGettimeofdayHeaderCompiles)
 {
 	/* 能实例化 duration/time_point 就证明头文件在钩子模式下整体可用 */
@@ -38,9 +35,6 @@ TEST(ChronoHooks, ForceGettimeofdayHeaderCompiles)
 	EXPECT_TRUE((now <= cxx14::chrono::system_clock::time_point::max()));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 钩子下能力宏一致性：steady 的提供与后端真实能力一致                    */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoHooks, CapabilityMacrosConsistent)
 {
 #if defined(CXX14_PLATFORM_POSIX) && CXX14_PLATFORM_POSIX
@@ -59,9 +53,6 @@ TEST(ChronoHooks, CapabilityMacrosConsistent)
 #endif
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. 钩子模式下 system_clock 仍正常（墙钟能力不受影响）                      */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoHooks, SystemClockStillWorks)
 {
 	cxx14::chrono::system_clock::time_point t1 =

@@ -1,24 +1,15 @@
 // memory 模块：[util.dynamic.safety] 指针安全 / 最小 GC 钩子
-// （C++14 N4140 20.6.4 [pointer.safety]；GCC 6.4 libstdc++ <memory> L120-147）。
+// （C++14 [pointer.safety]；GCC 6.4 libstdc++ <memory> 同名接口）。
 //
-// 回归编号：A-R4-MEMORY-001（P2）。修复前 6 个名字全部
-// “is not a member of 'cxx14'”，任何使用即编译失败；修复后本 TU 为绿色证据。
+// 契约（docs/test-contract/memory.md #45）：pointer_safety 三值用 C++98
+// struct + 内层 enum 载体模拟；get_pointer_safety() 只支持 relaxed pointer
+// safety、恒返回 relaxed；declare/undeclare_reachable 与
+// declare/undeclare_no_pointers 均为空操作（无 GC 要求），undeclare_reachable
+// 返回原指针。
 //
-// 契约（详见 docs/test-contract/memory.md #45）：
-//   - enum class pointer_safety { relaxed, preferred, strict }（C++98 载体：
-//     struct + 内层 enum _enum + 内层 enum 隐式转换，库内惯例同
-//     error/errc、concurrency/cv_status/future_errc）；
-//   - pointer_safety get_pointer_safety()：只支持 relaxed pointer safety，
-//     恒返回 pointer_safety::relaxed（GCC 6.4 参考实现同）；
-//   - void declare_reachable(void*) / template<class T> T*
-//     undeclare_reachable(T*) / void declare_no_pointers(char*, size_t) /
-//     void undeclare_no_pointers(char*, size_t)：均为空操作（无 GC 要求，
-//     GCC 6.4 参考实现同），undeclare_reachable 返回原指针。
-//
-// 载体差异（文档化，非缺陷）：C++14 的 scoped enum 无默认构造/无到 int 的
-// 隐式转换；本库 struct 载体默认构造为 relaxed、可隐式转内层 _enum。
-// 本 TU 固定该载体的确定性行为（默认构造 = relaxed、枚举值 = 0/1/2），
-// 与 GCC 6.4 参考实现的枚举值一致。
+// 载体差异（文档化，非缺陷）：C++14 scoped enum 无默认构造/无到 int 的隐式
+// 转换；本库 struct 载体默认构造为 relaxed、可隐式转内层 _enum，枚举值与
+// libstdc++ 参考实现一致。
 #include <cxx14/memory/memory.hpp>
 
 #include <gtest/gtest.h>

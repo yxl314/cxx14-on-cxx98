@@ -1,21 +1,12 @@
 #ifndef CXX14_TESTS_SEQUENCE_ORACLE_CASES_HPP
 #define CXX14_TESTS_SEQUENCE_ORACLE_CASES_HPP 1
 
-/* ===========================================================================
- * sequence_oracle_cases.hpp —— 序列容器 oracle 双标准差分共享用例表。
- *
- * 机制（docs/test-spec.md §3）：
- *   - 被测侧：sequence_oracle_test.cpp（-std=c++98，cxx14:: 容器）
- *   - 参考侧：oracle/sequence_oracle_stdref.cpp（-std=c++14，std:: 容器）
- *   - 两侧各自求值同一张用例表（宏 SEQ_ORACLE_CASE_LIST(NS)，NS 为命名空间），
- *     运行期逐项比较 {name, value}。
- *
- * 本文件必须是 **C++98 可编译**语法；辅助函数模板对两侧容器通用
- * （只用 C++14 标准公开成员函数，不依赖 tag/移动等 C++98 独有扩展）。
- *
+/* 序列容器 oracle 双标准差分共享用例表：被测侧（-std=c++98，cxx14:: 容器）与
+ * 参考侧（-std=c++14，std:: 容器）各自求值同一张用例表
+ * （SEQ_ORACLE_CASE_LIST(NS)），运行期逐项比较 {name, value}。本文件必须是
+ * C++98 可编译语法，辅助函数模板只用两侧都提供的 C++14 公开接口。
  * 期望值 100% 一致（A 类等价）；B 类边界（tag 移动、emplace 定长上限、
- * initializer_list）不进入 oracle，由 gtest 契约用例单独覆盖。
- * =========================================================================== */
+ * initializer_list）不进入 oracle，由 gtest 契约用例单独覆盖。 */
 
 struct SEQ_ORACLE_CASE
 {
@@ -26,9 +17,7 @@ struct SEQ_ORACLE_CASE
 extern "C" const SEQ_ORACLE_CASE *seq_oracle_std_cases(void);
 extern "C" int seq_oracle_std_count(void);
 
-/* ----------------------------------------------------------------------------
- * 通用辅助：所有函数模板只用两侧都提供的 C++14 公开接口。
- * ------------------------------------------------------------------------- */
+/* 通用辅助：所有函数模板只用两侧都提供的 C++14 公开接口。 */
 struct SeqIsEven
 {
 	bool operator()(int __x) const { return (__x % 2) == 0; }
@@ -346,10 +335,8 @@ int seq_bvec_resize_assign()
 }
 
 
-/* ----------------------------------------------------------------------------
- * 用例清单：两侧用同一份清单，仅命名空间前缀不同。
- * 每个表达式外层括号是宏参数逗号保护（array<int, 3> 的逗号）。
- * ------------------------------------------------------------------------- */
+/* 用例清单：两侧同一份清单，仅命名空间前缀不同；每个表达式外层括号是宏参数
+ * 逗号保护（array<int, 3> 的逗号）。 */
 #define SEQ_ORACLE_CASE_LIST(NS) \
 	SEQ_ORACLE_CASE(vec_pushback_sum, (seq_push_back_sum<NS::vector<int> >())) \
 	SEQ_ORACLE_CASE(vec_front_back, (seq_front_back<NS::vector<int> >())) \

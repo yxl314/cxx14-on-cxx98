@@ -43,12 +43,11 @@
 # pragma GCC system_header
 #endif
 
-// ===========================================================================
 // cxx14/container/priority_queue.hpp —— priority_queue（堆适配器）
 //
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_queue.h 的
 // priority_queue 段（约 397~632 行）；堆算法来自 detail/container/algorithm.hpp
-// （task-22 支撑层，逐函数对照 bits/stl_heap.h 移植）。
+// （逐函数对照 bits/stl_heap.h 移植）。
 //
 // C++98 改造约定：
 //   - 右值引用 → tag/rvalue；emplace 0~8 元委派容器 emplace_back 后
@@ -60,19 +59,10 @@
 //   - C++14 的 allocator 扩展构造（uses_allocator 转发）不实现（C++98 无
 //     分配器传播约定，文档 §3 记录）。
 //
-// C++14 口径复核（task-5，2026-11-27）：
-//   对照 GCC 6.4 bits/stl_queue.h 的 priority_queue 段（约 397~628 行）逐 #if
-//   对照 C++14 语义求值，确认本头实现=C++14 对应语义（映射见
-//   docs/cxx14差分-02-STL.md）。两处需要说明：
-//   1) 比较运算符：GCC 原文 613 行明确 "No equality/comparison operators are
-//      provided for priority_queue"（C++14 标准亦不提供；堆的内部序列不唯一，
-//      逐元素比较无稳定语义）。task-29 曾按 stack/queue 的接口形状误加六个
-//      运算符，本轮回溯删除，恢复 C++14 口径。
-//   2) GCC 的 `_Sequence&&` 容器移动构造（含默认实参）在 C++98 无对应形态：
-//      本头用「默认构造 + (const _Compare&) + (const _Compare&, const
-//      _Sequence&)」覆盖其调用面（临时容器按拷贝降级，语义可观察等价）；
-//      整体移动由 tag 载体承担，见容器矩阵文档 §2 风险表。
-// ===========================================================================
+// C++14 口径：GCC 的 `_Sequence&&` 容器移动构造（含默认实参）在 C++98 无对应
+// 形态；本头用「默认构造 + (const _Compare&) + (const _Compare&, const
+// _Sequence&)」覆盖其调用面（临时容器按拷贝降级，语义可观察等价），整体移动
+// 由 tag 载体承担，见容器矩阵文档 §2 风险表。
 
 #include <algorithm>	// C++98 标准头：std::swap
 
@@ -271,9 +261,8 @@ class priority_queue
 };
 
 // 注意：GCC 6.4 / C++14 不为 priority_queue 提供比较运算符（原文 613 行
-// "No equality/comparison operators are provided for priority_queue"），
-// 故本历史误加项已删除；非成员 swap 是 C++14 选中分支（615~627 行）的
-// 公开面，保留如下。
+// "No equality/comparison operators are provided for priority_queue"）；
+// 非成员 swap 是 C++14 选中分支（615~627 行）的公开面，保留如下。
 
 template <typename _Tp, typename _Seq, typename _Cmp>
 inline void

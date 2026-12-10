@@ -1,26 +1,11 @@
 #ifndef CXX14_TESTS_UNIT_TYPEINDEX_ORACLE_CASES_HPP
 #define CXX14_TESTS_UNIT_TYPEINDEX_ORACLE_CASES_HPP 1
 
-/* ===========================================================================
- * typeindex 模块 · oracle 双标准差分共享用例表（task-61）
- *
- * 用途：同一张用例表在两侧独立求值，运行期逐项比对——
- *   * 被测侧 tests/unit/typeindex/typeindex_oracle_test.cpp：-std=c++98 +
- *     <cxx14/typeindex/typeindex.hpp>
- *   * 参考侧 oracle/typeindex_oracle_stdref.cpp：-std=c++14 + <typeindex>
- * 由 TI_ORACLE_USE_STD 切换命名空间（TI_ORACLE_NS）。
- *
- * 口径（见 docs/test-contract/typeindex.md §2）：
- *   - 只对拍 **标准不变量 / 等价关系 / name 稳定性 / hash 与 hash_code 的
- *     关系**，**不比较 hash_code 的具体数值**——标准明确 hash_code 只要求
- *     "相等的 type_index 值相同"，数值跨实现不承诺（cxx14 用 name() 字节
- *     哈希，宿主 std 用其内部 type_info 哈希，数值天然不同）。
- *   - 本文件必须保持 **C++98 可编译语法**（被测 TU 是 C++98）。
- *
- * 标准依据：C++14 [type.index]（构造/成员比较/name/hash_code）、
- *           [type.index.hash]（`hash<type_index>::operator()` Returns:
- *           index.hash_code()）、[type.info]（type_info 的 ==/before/name）。
- * =========================================================================== */
+/* typeindex 双标准 oracle 差分共享用例表：同一张用例表在被测侧（-std=c++98 +
+ * cxx14/typeindex）与参考侧（-std=c++14 + <typeindex>）独立求值、运行期逐项比对。
+ * 口径：只对拍标准不变量/等价关系/name 稳定性/hash 与 hash_code 的关系，不比较
+ * hash_code 具体数值（跨实现不承诺：cxx14 用 name() 字节哈希）。本文件必须保持
+ * C++98 可编译语法。 */
 
 #ifdef TI_ORACLE_USE_STD
 # include <typeindex>

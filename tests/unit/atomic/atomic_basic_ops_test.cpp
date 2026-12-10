@@ -1,12 +1,7 @@
-// ===========================================================================
-// atomic_basic_ops_test.cpp —— 基础操作契约（[atomics.types.operations]）
-//
-// load / store / exchange / compare_exchange_weak / compare_exchange_strong 的
-// 返回值、expected 回写、成功/失败语义；成员与自由函数（atomic_load/store/
-// exchange/compare_exchange_*/is_lock_free）双入口一致；覆盖 bool/全部整型/
-// 指针/用户类指针。全部为 seq_cst（本库单一强序政策，T1）。
-// 黑盒：只 include <cxx14/atomic/atomic.hpp>。
-// ===========================================================================
+// atomic_basic_ops_test.cpp —— 基础操作契约（[atomics.types.operations]）：load / store /
+// exchange / compare_exchange_weak/strong 的返回值、expected 回写、成功/失败语义；成员与
+// 自由函数（atomic_load/store/exchange/compare_exchange_*/is_lock_free）双入口一致；覆盖
+// bool/全部整型/指针/用户类指针。全部 seq_cst（本库单一强序政策），只 include 模块聚合头。
 
 #include <gtest/gtest.h>
 

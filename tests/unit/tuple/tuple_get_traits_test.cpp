@@ -1,12 +1,6 @@
-// tuple get / tuple_size / tuple_element（C++98 黑盒；[tuple.helper] 20.4.2.5-6、
-// [tuple.elem] 20.4.2.6、[tuple.helper] pair 特化）。
-//
-// 覆盖契约：
-//   * get<I> 左值/const/`tag<tuple>` 三形态，0~7 索引、可写性、返回引用身份；
-//   * get<T> 按类型取（唯一类型；const tuple 返回 const&）；
-//   * tuple_size / tuple_element 对 0~8 元 tuple 与 cv 限定形式；
-//   * pair 的 tuple 接口（tuple_size/tuple_element/get/swap，经 utility 转发）；
-//   * 引用元素 get 返回引用（写穿源对象）。
+// tuple get / tuple_size / tuple_element（C++98 黑盒；[tuple.helper]、[tuple.elem]、pair 特化）：
+// get<I> 左值/const/tag<tuple> 三形态（0~7 索引、可写性、返回引用身份）；get<T> 按类型取
+// （const tuple 返回 const&）；tuple_size/tuple_element 对 0~8 元与 cv；pair 的 tuple 接口。
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp> // pair 的 tuple 接口（pair 模块聚合头）
 
@@ -36,7 +30,6 @@ TEST(TupleGetTraits, GetByIndexMutableAndConst)
 {
   cxx14::tuple<int, double, Point> t(1, 2.5, Point(3, 4));
 
-  // 可写
   cxx14::get<0>(t) = 10;
   EXPECT_EQ(10, cxx14::get<0>(t));
   cxx14::get<1>(t) = 20.5;
@@ -44,7 +37,6 @@ TEST(TupleGetTraits, GetByIndexMutableAndConst)
   cxx14::get<2>(t).x = 30;
   EXPECT_EQ(30, cxx14::get<2>(t).x);
 
-  // const 形态
   const cxx14::tuple<int, double, Point> ct(1, 2.5, Point(3, 4));
   EXPECT_EQ(1, cxx14::get<0>(ct));
   EXPECT_EQ(2.5, cxx14::get<1>(ct));
@@ -82,11 +74,9 @@ TEST(TupleGetTraits, GetByType)
   EXPECT_EQ(1, cxx14::get<int>(t));
   EXPECT_EQ(2.5, cxx14::get<double>(t));
 
-  // 可写
   cxx14::get<int>(t) = 9;
   EXPECT_EQ(9, cxx14::get<int>(t));
 
-  // const 形态
   const cxx14::tuple<int, double> ct(11, 12.5);
   EXPECT_EQ(11, cxx14::get<int>(ct));
   EXPECT_EQ(12.5, cxx14::get<double>(ct));

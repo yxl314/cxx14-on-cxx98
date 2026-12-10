@@ -1,17 +1,7 @@
-/* ===========================================================================
- * container 序列半区 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 把 docs/test-contract/container-sequences.md §1 的每条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」：
- *   - 接口不存在 / 重载缺失            → 编译失败（bug 信号）
- *   - 返回类型不符（承诺 iterator 却 void）
- *   - 参数类型 / 引用性 / 常量性不符
- *   - 类模板/别名未提供
- *
- * 门禁：tools/conformance_guard.py 要求每个 A/B 行有
- * `// CONFORMANCE-ROW: container-sequences:<行号>` 标记且标记块含宏；
- * 探针文件禁止条件编译。签名从契约表（标准承诺）推导，不照抄头文件。
- * =========================================================================== */
+/* 把 docs/test-contract/container-sequences.md §1 的每条 A/B 契约行变成
+ * 「可编译的精确签名检查 + 真实调用」：接口/重载缺失、返回类型或参数不符、
+ * 类模板未提供都会编译失败；每个 A/B 行以 `// CONFORMANCE-ROW:` 标记锁定且
+ * 标记块必须含宏；签名从契约表推导，不照抄头文件，探针文件禁止条件编译。 */
 
 #include <cxx14/container/container.hpp>
 
@@ -75,15 +65,12 @@ bool odd(const T& v) { return (v % 2) != 0; }
 
 } // namespace
 
-// ===========================================================================
 // 1.1 array（rows 1-14）
-// ===========================================================================
 
 // CONFORMANCE-ROW: container-sequences:1
-// 比较运算符探针辅助（MSVC 兼容）：`&cxx14::operator==<int>` 会匹配到
-// move_iterator/reverse_iterator 的自由比较模板（1 个类型模板参数），MSVC 对
-// 参数类型 move_iterator<int> 急切实例化类体（iterator_traits<int>）而报错。
-// 改为「具体容器类型的 helper 模板」锁定：表达式 a==b 可编译且结果可转 bool。
+// 比较运算符探针辅助（MSVC 兼容）：`&cxx14::operator==<int>` 会误匹配
+// move_iterator/reverse_iterator 的自由比较模板，MSVC 急切实例化类体而报错；
+// 故用「具体容器类型的 helper 模板」锁定表达式可编译且结果可转 bool。
 namespace
 {
 template <class _C> bool conf_eq(const _C& __a, const _C& __b) { return __a == __b; }
@@ -276,9 +263,7 @@ TEST(ApiConfSeq, Row14_ArrayFreeSwap)
   EXPECT_EQ(1, b[0]);
 }
 
-// ===========================================================================
 // 1.2 vector（rows 15-52）
-// ===========================================================================
 
 typedef cxx14::tag<int> TagInt;
 
@@ -843,9 +828,7 @@ TEST(ApiConfSeq, Row52_VectorBoolRest)
   (void)n;
 }
 
-// ===========================================================================
-// 1.3 deque（rows 53-66；rows 67/68 无门禁标记，行为测试覆盖）
-// ===========================================================================
+// 1.3 deque（rows 53-66；rows 67/68 由行为测试覆盖）
 
 // CONFORMANCE-ROW: container-sequences:53
 TEST(ApiConfSeq, Row53_DequeAliases)
@@ -1110,9 +1093,7 @@ TEST(ApiConfSeq, Row66_DequeResize)
   EXPECT_EQ(1u, d.size());
 }
 
-// ===========================================================================
 // 1.4 list（rows 69-90）
-// ===========================================================================
 
 // CONFORMANCE-ROW: container-sequences:69
 TEST(ApiConfSeq, Row69_ListAliases)
@@ -1481,9 +1462,7 @@ TEST(ApiConfSeq, Row90_ListComparisons)
   EXPECT_TRUE(c >= a);
 }
 
-// ===========================================================================
 // 1.5 forward_list（rows 92-114）
-// ===========================================================================
 
 // CONFORMANCE-ROW: container-sequences:92
 TEST(ApiConfSeq, Row92_ForwardListAliases)
@@ -1844,9 +1823,7 @@ TEST(ApiConfSeq, Row114_ForwardListComparisons)
   EXPECT_TRUE(c >= a);
 }
 
-// ===========================================================================
-// 1.6/1.7 B 类边界（rows 121-124；row 125 门禁未解析，仍探针覆盖 max_size）
-// ===========================================================================
+// 1.6/1.7 B 类边界（rows 121-125）
 
 // CONFORMANCE-ROW: container-sequences:121
 TEST(ApiConfSeq, Row121_EmplaceUpperBoundEight)
@@ -1888,14 +1865,12 @@ TEST(ApiConfSeq, Row122_MoveOnlyTagEntry)
 // CONFORMANCE-ROW: container-sequences:123
 TEST(ApiConfSeq, Row123_ForwardListSpliceAfterEmptyRange)
 {
-  // B 类继承边界：before_first == before_last == other.before_begin() 的
-  // 最左空区间形态与 GCC 6.4 同源（行为测试锁定，不用会泄漏的形态做回归）。
+  // B 类继承边界：契约锁定 4 参形态存在性；运行期用非空区间——最左空区间
+  // 形态与 GCC 6.4 继承边界同源，会泄漏的形态不做回归。
   CXX14_CONFORMANCE_MEMBER(FL, void, splice_after,
                             (FL::const_iterator, FL&, FL::const_iterator, FL::const_iterator));
   FL a(2, 1);
   FL b(2, 2);
-  // 契约锁定的是 4 参形态存在性；运行期用非空区间（空区间最左形态与 GCC 6.4
-  // 继承边界同源，避免用会泄漏的形态做回归）。
   FL::const_iterator second = b.begin();
   ++second;
   a.splice_after(a.before_begin(), b, b.before_begin(), second);  // 移动 b 首元素
@@ -1916,8 +1891,8 @@ TEST(ApiConfSeq, Row124_DequeShrinkToFitCopySemantics)
 
 TEST(ApiConfSeq, Row125_MaxSizeAllContainers)
 {
-  // 契约 §1.7 #125（门禁未解析到该行，仍按契约补探针）：全部容器 max_size
-  // 返回 size_type（底层 allocator::max_size 基线口径）。
+  // 契约 §1.7 #125：全部容器 max_size 返回 size_type（底层 allocator::max_size
+  // 基线口径）。
   CXX14_CONFORMANCE_MEMBER(A3, A3::size_type, max_size, () const);
   CXX14_CONFORMANCE_MEMBER(V, V::size_type, max_size, () const);
   CXX14_CONFORMANCE_MEMBER(D, D::size_type, max_size, () const);
@@ -1935,12 +1910,9 @@ TEST(ApiConfSeq, Row125_MaxSizeAllContainers)
   EXPECT_GE(fl.max_size(), (FL::size_type)1);
 }
 
-// ===========================================================================
-// 附加：覆盖不可由契约行直接表达的合法运行期路径（不新增契约行标记）
-// 这些路径均为 A/B 接口语义的一部分（const 反向迭代、deque 扩容/填充插入、
-// vector 中间位置 emplace、vector<bool> tag 入口），用于把签名探针同时变成
-// 执行覆盖；结构性不可达（异常展开/UB 防御）另见 （已归档）。
-// ===========================================================================
+// 附加：契约行无法直接表达的合法运行期路径（不新增契约行标记；const 反向迭代、
+// deque 扩容/填充插入、vector 中间位置 emplace、vector<bool> tag 入口），把签名
+// 探针同时变成执行覆盖；结构性不可达路径（异常展开/UB 防御）不在此覆盖。
 
 TEST(ApiConfSeq, Extra_ConstReverseIterators)
 {

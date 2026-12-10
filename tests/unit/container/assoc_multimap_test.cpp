@@ -1,21 +1,4 @@
-// ===========================================================================
-// assoc_multimap_test.cpp —— cxx14::multimap（GCC 6.4 源码 C++98
-// 改造版）自测
-//
-// 覆盖：
-//   1. 类型别名 / 默认构造 / empty/size/max_size / get_allocator
-//   2. 构造族（comp+alloc、range、copy、tag 移动）与赋值（copy/tag/自赋值）
-//   3. insert 各形态（value/hint/range/tag）与重复键：始终插入、返回迭代器
-//   4. emplace 0~8 / emplace_hint / 重复键语义
-//   5. 迭代器（正向/反向/const/cbegin…、排序性、iterator↔const_iterator）
-//   6. find/count/lower_bound/upper_bound/equal_range（重复键区间完整性）
-//   7. erase（pos/range/key 返回删除个数）、clear、swap、比较运算
-//   8. 有状态比较器（key_comp/value_comp）
-//   9. 分配计数（alloc == dealloc）
-//  10. 异常安全：元素拷贝抛出时容器不变且不泄漏
-//  11. 迭代器稳定性：插入/erase 其它元素不影响
-//  12. 随机操作序列与 std::multimap 模型对照（键多重集 + 计数）
-// ===========================================================================
+// assoc_multimap_test.cpp —— cxx14::multimap（GCC 6.4 源码 C++98 改造版）黑盒契约测试。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -27,8 +10,6 @@
 #include <map>
 #include <stdexcept>
 #include <vector>
-
-
 
 struct Counted
 {
@@ -229,11 +210,9 @@ operator!=(const counting_allocator<T> &, const counting_allocator<U> &)
   return false;
 }
 
-
 TEST(ContainerMultimap, main_cases)
 {
 
-  // 1. 类型别名 / 基本容量
   {
     typedef cxx14::multimap<int, int> M;
     M::value_type p(3, 4);
@@ -248,7 +227,6 @@ TEST(ContainerMultimap, main_cases)
     (void)m.get_allocator();
   }
 
-  // 2. 构造族与赋值
   {
     typedef cxx14::multimap<int, int> M;
     M m1;
@@ -301,7 +279,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(mrc.key_comp().state == 55);
   }
 
-  // 3. insert 各形态（重复键）
   {
     typedef cxx14::multimap<int, int> M;
     M m;
@@ -322,7 +299,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(m.size() == 8 && m.count(4) == 2);
   }
 
-  // 4. emplace 0~8 / emplace_hint
   {
     cxx14::multimap<int, Eight> m;
     m.emplace();        // 0 元
@@ -348,7 +324,6 @@ TEST(ContainerMultimap, main_cases)
     h.emplace_hint(h.begin(), 3, 1, 2, 3, 4);
     EXPECT_TRUE(h.size() == 5 && h.count(1) == 2);
   }
-  // 5. 迭代器
   {
     cxx14::multimap<int, int> m;
     for (int k = 5; k >= 1; --k)
@@ -384,7 +359,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(cm.begin() != cm.end());
   }
 
-  // 6. find/count/bounds/equal_range
   {
     cxx14::multimap<int, int> m;
     for (int i = 0; i < 5; ++i)
@@ -431,7 +405,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(n == 5);
   }
 
-  // 7. erase/clear/swap/比较
   {
     cxx14::multimap<int, int> m;
     for (int i = 0; i < 5; ++i)
@@ -464,7 +437,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(!(c == d));
   }
 
-  // 8. 有状态比较器
   {
     typedef cxx14::multimap<int, int, ReverseLess> M;
     M m(ReverseLess(321));
@@ -478,7 +450,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(m2.key_comp().state == 321 && m2.size() == 3 && m.empty());
   }
 
-  // 9. 分配计数
   {
     typedef cxx14::multimap<int,
                             int,
@@ -504,7 +475,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(alloc_stats::allocs == alloc_stats::deallocs);
   }
 
-  // 10. 异常安全
   {
     cxx14::multimap<int, Boom> m;
     m.insert(cxx14::multimap<int, Boom>::value_type(1, Boom(1)));
@@ -525,7 +495,6 @@ TEST(ContainerMultimap, main_cases)
     m.clear();
   }
 
-  // 11. 迭代器稳定性
   {
     cxx14::multimap<int, int> m;
     for (int i = 0; i < 30; ++i)
@@ -541,7 +510,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(other->first == 50);
   }
 
-  // 12. 随机操作序列与 std::multimap 模型对照
   {
     cxx14::multimap<int, int> m;
     std::multimap<int, int> model;
@@ -586,7 +554,6 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(m.upper_bound(1000) == m.end());
   }
 
-  // 13. 生命周期
   {
     EXPECT_TRUE(Counted::live == 0);
     {
@@ -602,6 +569,4 @@ TEST(ContainerMultimap, main_cases)
     EXPECT_TRUE(Counted::live == 0);
   }
 
-
 }
-

@@ -1,17 +1,11 @@
 #ifndef CXX14_TESTS_UTILITY_PAIR_CASES_HPP
 #define CXX14_TESTS_UTILITY_PAIR_CASES_HPP 1
 
-/* ===========================================================================
- * utility 模块双标准 oracle 差分「pair 契约」共享声明（Phase 0 机制）。
- *
- * 被测侧：pair_test.cpp（gtest，C++98，include <cxx14/utility/utility.hpp>）
- * 参考侧：oracle/pair_stdref.cpp（C++14，只 include <utility>/<type_traits>）
- * 两侧各自按同一张用例名表求值，运行期逐项比对（名字 + 值）。
- *
- * 本文件被 C++98 侧的 gtest TU include，必须是纯 C++98 语法。
- * 已知差异（B 类）不放等值比对表：由 ut_pair_std_no_def_default_ctor()
- * 单独导出 std 侧期望值，测试里两侧期望都写死（双向核对）。
- * =========================================================================== */
+/* utility 模块双标准 oracle 差分「pair 契约」共享声明。被测侧：pair_test.cpp
+ * （gtest，C++98）；参考侧：oracle/pair_stdref.cpp（C++14）。两侧各自按同一张
+ * 用例名表求值，运行期逐项比对（名字 + 值）。本文件被 C++98 侧 gtest TU
+ * include，必须是纯 C++98 语法。已知差异（B 类）不放等值比对表，由
+ * ut_pair_std_no_def_default_ctor() 单独导出 std 侧期望值（两侧期望都写死）。 */
 
 struct UT_PAIR_CASE
 {

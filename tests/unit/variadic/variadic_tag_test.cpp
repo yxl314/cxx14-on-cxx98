@@ -1,14 +1,10 @@
-// ===========================================================================
-// tests/unit/variadic/variadic_tag_test.cpp
-//
-// 契约簇：construct 与移动载体 tag<X> 的交互（B 类边界，见 variadic.hpp §4）：
+// construct 与移动载体 tag<X> 的交互（B 类边界，见 variadic.hpp §4）：
 //   * 类型表元素写 cxx14::tag<X> 时，construct 以 const tag<X>& 接收并原样
 //     透传（不解读、不拷贝被标记对象）；
 //   * 调用点用 cxx14::move(x) 显式产生 tag（explicit 构造，不会隐式标记）；
 //   * 目标类型构造函数 `T(const cxx14::tag<X>&)` 自行 get() 消费；
 //   * 地址一致性：目标 ctor 内 &t.get() == &原对象（零拷贝透传）。
 // 本 TU 需要真实 tag 定义，包含伞头 <cxx14/cxx14.hpp>（允许入口）。
-// ===========================================================================
 
 #include <cxx14/cxx14.hpp>
 

@@ -190,4 +190,3 @@ static long mv_case_move_array_noop(long *aux)
 	r[0] = 9;
 	return (long)a[0];
 }
-

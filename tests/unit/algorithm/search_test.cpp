@@ -1,10 +1,6 @@
 /* ===========================================================================
  * algorithm 非修改序列算法黑盒测试（[alg.nonmodifying] 25.2）。
  *
- * 覆盖：all_of / any_of / none_of / for_each / find / find_if / find_if_not /
- *       find_end / find_first_of / adjacent_find / search / search_n /
- *       count / count_if / mismatch（3/4 迭代器、带谓词）/ equal（3/4 迭代器、
- *       带谓词）/ is_permutation（3/4 迭代器、带谓词）。
  * 边界：空区间、单元素、全相同、匹配在首/尾、needle 空/比 haystack 长、
  *       谓词版本（且谓词必须真的被调用）、前向/双向/输入迭代器分派。
  * 只 include algorithm 模块聚合头（黑盒）。
@@ -34,9 +30,7 @@ bool is_even_fn(int v) { return v % 2 == 0; }
 bool less_than_3(int v) { return v < 3; }
 bool same_sign(int a, int b) { return (a < 0) == (b < 0); }
 
-/* ------------------------------------------------------------------------- */
-/* all_of / any_of / none_of（C++11 新增，A 类纯算法）                        */
-/* ------------------------------------------------------------------------- */
+/* all_of / any_of / none_of（C++11 新增，A 类纯算法） */
 TEST(AlgorithmSearch, AllOf)
 {
   /* less_than_3 为二分下界探针保留；显式取地址避免 unused 告警。 */
@@ -110,9 +104,7 @@ TEST(AlgorithmSearch, NoneOf)
 	EXPECT_FALSE(cxx14::none_of(ib, ie, IsEven()));
 }
 
-/* ------------------------------------------------------------------------- */
-/* for_each                                                                  */
-/* ------------------------------------------------------------------------- */
+/* for_each */
 struct AddOne
 {
 	void operator()(int &v) const { ++v; }
@@ -144,9 +136,7 @@ TEST(AlgorithmSearch, ForEach)
 	EXPECT_EQ(sum2, 15L); /* 2+3+4+5 + 1 */
 }
 
-/* ------------------------------------------------------------------------- */
-/* find / find_if / find_if_not                                              */
-/* ------------------------------------------------------------------------- */
+/* find / find_if / find_if_not */
 TEST(AlgorithmSearch, Find)
 {
 	const int a[5] = {10, 20, 30, 40, 50};
@@ -195,9 +185,7 @@ TEST(AlgorithmSearch, FindIfAndFindIfNot)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* find_end                                                                  */
-/* ------------------------------------------------------------------------- */
+/* find_end */
 TEST(AlgorithmSearch, FindEnd)
 {
 	const int hay[8] = {1, 2, 3, 1, 2, 3, 1, 2};
@@ -253,9 +241,7 @@ TEST(AlgorithmSearch, FindEnd)
 	EXPECT_EQ(*ffit, 3);
 }
 
-/* ------------------------------------------------------------------------- */
-/* find_first_of                                                             */
-/* ------------------------------------------------------------------------- */
+/* find_first_of */
 TEST(AlgorithmSearch, FindFirstOf)
 {
 	int a[6] = {1, 3, 5, 7, 9, 11};
@@ -277,9 +263,7 @@ TEST(AlgorithmSearch, FindFirstOf)
 	EXPECT_EQ(cxx14::find_first_of(ia, ie, sb, se) - ia, 4);
 }
 
-/* ------------------------------------------------------------------------- */
-/* adjacent_find                                                             */
-/* ------------------------------------------------------------------------- */
+/* adjacent_find */
 TEST(AlgorithmSearch, AdjacentFind)
 {
 	const int dup[6] = {1, 2, 2, 3, 4, 4};
@@ -301,9 +285,7 @@ TEST(AlgorithmSearch, AdjacentFind)
 	EXPECT_EQ(*cxx14::adjacent_find(fb, fe), 2);
 }
 
-/* ------------------------------------------------------------------------- */
-/* search                                                                    */
-/* ------------------------------------------------------------------------- */
+/* search */
 TEST(AlgorithmSearch, Search)
 {
 	const int hay[7] = {1, 2, 3, 4, 2, 3, 9};
@@ -333,9 +315,7 @@ TEST(AlgorithmSearch, Search)
 	EXPECT_EQ(*cxx14::search(fb, fe, nb, ne, same_sign), 1);
 }
 
-/* ------------------------------------------------------------------------- */
-/* search_n                                                                  */
-/* ------------------------------------------------------------------------- */
+/* search_n */
 TEST(AlgorithmSearch, SearchN)
 {
 	const int a[8] = {1, 2, 2, 2, 3, 3, 4, 4};
@@ -357,9 +337,7 @@ TEST(AlgorithmSearch, SearchN)
 	EXPECT_EQ(cxx14::search_n(a, a + 8, 0, 9, same_sign), a);
 }
 
-/* ------------------------------------------------------------------------- */
-/* count / count_if                                                          */
-/* ------------------------------------------------------------------------- */
+/* count / count_if */
 TEST(AlgorithmSearch, CountCountIf)
 {
 	const int a[7] = {1, 2, 2, 3, 2, 4, 2};
@@ -371,9 +349,7 @@ TEST(AlgorithmSearch, CountCountIf)
 	EXPECT_EQ(cxx14::count_if(a, a, IsEven()), 0);
 }
 
-/* ------------------------------------------------------------------------- */
-/* mismatch（C++14 四迭代器重载）                                            */
-/* ------------------------------------------------------------------------- */
+/* mismatch（C++14 四迭代器重载） */
 TEST(AlgorithmSearch, Mismatch)
 {
 	const int a[4] = {1, 2, 3, 4};
@@ -397,9 +373,7 @@ TEST(AlgorithmSearch, Mismatch)
 	EXPECT_EQ(cxx14::mismatch(a, a + 4, a, a + 4, same_sign).first, a + 4);
 }
 
-/* ------------------------------------------------------------------------- */
-/* equal（3 迭代器 + C++14 四迭代器，带谓词）                                */
-/* ------------------------------------------------------------------------- */
+/* equal（3 迭代器 + C++14 四迭代器，带谓词） */
 TEST(AlgorithmSearch, Equal)
 {
 	int a[4] = {1, 2, 3, 4};
@@ -426,9 +400,7 @@ TEST(AlgorithmSearch, Equal)
 	EXPECT_TRUE(cxx14::equal(a, a + 4, ib, same_sign));
 }
 
-/* ------------------------------------------------------------------------- */
-/* is_permutation（3/4 迭代器 + 谓词）                                       */
-/* ------------------------------------------------------------------------- */
+/* is_permutation（3/4 迭代器 + 谓词） */
 TEST(AlgorithmSearch, IsPermutation)
 {
 	const int a[4] = {1, 2, 3, 4};

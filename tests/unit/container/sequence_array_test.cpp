@@ -1,11 +1,6 @@
-// ===========================================================================
-// sequence_array_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
-//
-// 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
-// 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
-// cppreference C++14 页面，不读实现细节。
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// cxx14 序列容器契约测试（序列容器半区）。黑盒契约：只 include 容器模块聚合头
+// <cxx14/container/container.hpp>，期望值来自 C++14 标准条款与 cppreference
+// C++14 页面，不读实现细节。契约文件：docs/test-contract/container-sequences.md
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -74,9 +69,7 @@ int counted::alive = 0;
 int counted::copies = 0;
 int counted::assigns = 0;
 
-// ---------------------------------------------------------------------------
 // 1) 类型别名 + 聚合语义
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, type_aliases_and_aggregate)
 {
   typedef cxx14::array<int, 4> A;
@@ -101,8 +94,7 @@ TEST(SequenceArray, type_aliases_and_aggregate)
   EXPECT_TRUE(a[0] == 1 && a[1] == 2 && a[2] == 3 && a[3] == 4);
 
   // 注：C++98 允许聚合初始化的花括号省略（`= {5,6,7,8}`），但
-  // g++ 4.4 的 -Wall 会对「int[4] 的缺省花括号」告警；本仓库 0 告警
-  // 硬门槛下测试只用显式内层花括号写法。
+  // g++ 4.4 的 -Wall 会对「int[4] 的缺省花括号」告警，故只用显式内层花括号写法。
 
   // 元素类型为类类型时聚合初始化照常
   counted::alive = 0;
@@ -114,9 +106,7 @@ TEST(SequenceArray, type_aliases_and_aggregate)
   EXPECT_TRUE(counted::alive == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 2) 容量
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, capacity)
 {
   cxx14::array<int, 5> a = { { 0, 0, 0, 0, 0 } };
@@ -133,9 +123,7 @@ TEST(SequenceArray, capacity)
   EXPECT_TRUE(one.size() == 1 && one[0] == 42);
 }
 
-// ---------------------------------------------------------------------------
 // 3) 元素访问
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, element_access)
 {
   cxx14::array<int, 5> a = { { 10, 20, 30, 40, 50 } };
@@ -183,9 +171,7 @@ TEST(SequenceArray, element_access)
   EXPECT_TRUE(threw);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 迭代器
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, iterators)
 {
   cxx14::array<int, 6> a = { { 0, 1, 2, 3, 4, 5 } };
@@ -219,9 +205,7 @@ TEST(SequenceArray, iterators)
   EXPECT_TRUE(ca.cbegin() != ca.cend());
 }
 
-// ---------------------------------------------------------------------------
 // 5) fill / swap / 比较
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, fill_swap_compare)
 {
   cxx14::array<int, 4> a = { { 1, 2, 3, 4 } };
@@ -261,9 +245,7 @@ TEST(SequenceArray, fill_swap_compare)
   EXPECT_TRUE(counted::alive == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 6) tuple 接口
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, tuple_interface)
 {
   typedef cxx14::array<int, 3> A;
@@ -293,19 +275,13 @@ TEST(SequenceArray, tuple_interface)
   // negative/neg_container_array_get_oob.cpp），此处只验证合法下标。
 }
 
-// ---------------------------------------------------------------------------
 // 7) 常量性
-// ---------------------------------------------------------------------------
 TEST(SequenceArray, constness)
 {
   const cxx14::array<int, 3> a = { { 1, 2, 3 } };
   EXPECT_TRUE(a[0] == 1 && a.at(1) == 2 && a.front() == 1 && a.back() == 3);
   EXPECT_TRUE(*a.begin() == 1);
   EXPECT_TRUE(*(a.end() - 1) == 3);
-  // 下一行若取消注释应编译失败（const 元素不可写）：
-  // a[0] = 1;
 }
 
 } // namespace
-
-

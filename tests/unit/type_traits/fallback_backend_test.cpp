@@ -1,10 +1,10 @@
 /* ===========================================================================
- * type_traits · 无现代内建后端（fallback）契约测试（task-132）
+ * type_traits · 无现代内建后端（fallback）契约测试
  *
- * 覆盖率缺口背景：默认 GCC/Clang 后端走 __is_convertible/__is_constructible
- * 内建精确路径，N1/N2 修复的模板近似路径（表达式 SFINAE、拷贝构造探针、
+ * 背景：默认 GCC/Clang 后端走 __is_convertible/__is_constructible
+ * 内建精确路径，模板近似路径（表达式 SFINAE、拷贝构造探针、
  * 同型源分派、目标形态分派）在默认配置下是未实例化/未编译代码，普通
- * EXPECT_* 与编译期断言都碰不到 → 变异杀伤率低。
+ * EXPECT_* 与编译期断言都碰不到。
  *
  * 本 TU 的构造方式：
  *   1) 先包含 gtest（系统标准库头需要 __has_builtin，必须在 undef 之前包含）；
@@ -29,7 +29,7 @@
 
 #include <gtest/gtest.h>
 
-/* task-148：库头在「__has_builtin 未定义」时走经典集/模板近似路径，其中
+/* 库头在「__has_builtin 未定义」时走经典集/模板近似路径，其中
  * __has_trivial_* / __has_nothrow_* 内建在 Clang 17 已弃用；显式压掉
  * -Wdeprecated-builtins（仅 clang；GCC 面没有该告警组）。 */
 #if defined(__clang__) && defined(__clang_major__) && (__clang_major__ >= 15)

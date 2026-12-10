@@ -1,10 +1,6 @@
-/* 变异杀伤补强 TU（task-133）：用行为断言锁定实现细节。
- * 目标存活变异（recon A）：
- *  - future.hpp:592/614/621 _M_initialized 状态（_Result 未初始化/已初始化析构）
- *  - mutex.hpp:252 零时长 try_lock_for 边界
- *  - condition_variable.hpp:196/198 谓词 wait_until 的 timeout/成功路径
- *  - thread.hpp:208/367/371/375 thread::id 相等时序比较边界
- *  - shared_mutex.hpp:91..120 构造/加锁/try_lock 的 errno 与返回契约
+/* 变异杀伤补强 TU：用行为断言锁定实现细节（future/_Result 初始化状态、零时长
+ * try_lock_for 边界、谓词 wait_until 的 timeout/成功分支、thread::id 相等时序
+ * 比较、shared_mutex 构造/加锁/try_lock 的 errno 与返回契约）。
  * 并发握手一律 mutex+condition_variable（无 sleep）。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
@@ -90,11 +86,11 @@ struct NotifyTwice
 
 } // namespace
 
-/* ============ 1. future/_Result 初始化状态（concurrency-003/004/006） ============ */
+/* ============ 1. future/_Result 初始化状态 ============ */
 
 TEST(MutationKill, UninitializedResultNeverDestroysValue)
 {
-  /* concurrency-003：_Result() 默认 _M_initialized(true) 变异 → 未 set 的
+  /* _Result() 默认 _M_initialized(true) 变异 → 未 set 的
    * 结果析构会对未初始化存储调用 _Res 析构（dtor 计数凭空 +1）。 */
   Counted::reset();
   {
@@ -117,7 +113,7 @@ TEST(MutationKill, UninitializedResultNeverDestroysValue)
 
 TEST(MutationKill, SetResultConstRefPathDestroysValue)
 {
-  /* concurrency-004：_M_set(const _Res&) 的 _M_initialized=true 变异 → 已构造
+  /* _M_set(const _Res&) 的 _M_initialized=true 变异 → 已构造
    * 结果不析构（构造/析构计数不守恒）。覆盖 _Task_setter 写入路径。 */
   Counted::reset();
   {
@@ -133,7 +129,7 @@ TEST(MutationKill, SetResultConstRefPathDestroysValue)
 
 TEST(MutationKill, SetResultTagPathDestroysValue)
 {
-  /* concurrency-006：_M_set(const tag<_Res>&) 的 _M_initialized=true 变异。
+  /* _M_set(const tag<_Res>&) 的 _M_initialized=true 变异。
    * 覆盖 promise::set_value(cxx14::move(x)) 的 tag setter 路径。 */
   Counted::reset();
   {
@@ -147,7 +143,7 @@ TEST(MutationKill, SetResultTagPathDestroysValue)
       << "_M_set(tag) 后状态析构必须销毁结果对象";
 }
 
-/* ============ 2. 零时长 try_lock_for 边界（concurrency-009） ============ */
+/* ============ 2. 零时长 try_lock_for 边界 ============ */
 
 TEST(MutationKill, ZeroDurationTryLockForStillAttemptsOnce)
 {
@@ -163,11 +159,11 @@ TEST(MutationKill, ZeroDurationTryLockForStillAttemptsOnce)
   rtm.unlock();
 }
 
-/* ============ 3. 谓词 wait_until 的 timeout/成功分支（concurrency-015/016） ============ */
+/* ============ 3. 谓词 wait_until 的 timeout/成功分支 ============ */
 
 TEST(MutationKill, PredicateWaitUntilLoopsOnWakeupUntilTrue)
 {
-  /* concurrency-015（==→!=）与 -016（return true→false）：
+  /* ==→!= 与 return true→false 两种变异：
    * 谓词前两次为假（被 notify 唤醒但条件未满足时必须继续循环，而不是直接
    * 返回 __p()）；第三次为真 → 必须返回 true。 */
   cxx14::mutex m;
@@ -188,7 +184,7 @@ TEST(MutationKill, PredicateWaitUntilLoopsOnWakeupUntilTrue)
 
 TEST(MutationKill, PredicateAlreadyTrueReturnsTrueImmediately)
 {
-  /* concurrency-016 的成功返回路径：谓词入口即真 → 直接 return true */
+  /* 成功返回路径：谓词入口即真 → 直接 return true */
   cxx14::mutex m;
   cxx14::condition_variable cv;
   cxx14::unique_lock<cxx14::mutex> lk(m);
@@ -201,7 +197,7 @@ TEST(MutationKill, PredicateAlreadyTrueReturnsTrueImmediately)
 
 TEST(MutationKill, PredicateTimeoutReturnsFalse)
 {
-  /* concurrency-015 的 timeout 分支：超时后谓词仍假 → 返回 false */
+  /* timeout 分支：超时后谓词仍假 → 返回 false */
   cxx14::mutex m;
   cxx14::condition_variable cv;
   cxx14::unique_lock<cxx14::mutex> lk(m);
@@ -210,7 +206,7 @@ TEST(MutationKill, PredicateTimeoutReturnsFalse)
                            cxx14_test::PredicateRef(flag)));
 }
 
-/* ============ 4. thread::id 相等时序比较边界（concurrency-023/026/027/028） ============ */
+/* ============ 4. thread::id 相等时序比较边界 ============ */
 
 TEST(MutationKill, ThreadIdEqualRelationalMatrix)
 {
@@ -239,7 +235,7 @@ TEST(MutationKill, ThreadIdEqualRelationalMatrix)
             cxx14::hash<cxx14::thread::id>()(self2));
 }
 
-/* ============ 5. future 状态机（补充显式断言，覆盖 recon P0 清单） ============ */
+/* ============ 5. future 状态机（补充显式断言） ============ */
 
 TEST(MutationKill, FutureStateMachineLifecycle)
 {
@@ -292,7 +288,7 @@ TEST(MutationKill, AsyncDeferredVersusAsyncStatus)
   EXPECT_FALSE(a.valid());
 }
 
-/* ============ 6. shared_mutex 构造/加锁/try_lock 返回契约（concurrency-029..035） ============ */
+/* ============ 6. shared_mutex 构造/加锁/try_lock 返回契约 ============ */
 
 TEST(MutationKill, SharedTimedMutexReturnContracts)
 {

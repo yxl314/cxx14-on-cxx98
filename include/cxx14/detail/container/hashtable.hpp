@@ -27,39 +27,26 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/hashtable.hpp —— 哈希表底层（unordered_* 前置）
 //
-// 来源：GCC 6.4 libstdc++ bits/hashtable.h（third_party 只读参考）。
-// P3b 保真口径：**类内函数体/变量名/注释/数据成员逐字保留**；GCC 的
-// out-of-line 定义在本库 header-only 下就地落为类内定义（内容不变）。
-// 无法保留的行以 `// cxx14 适配：<原因>（非 GCC 原文）` 标注。
+// 来源：GCC 6.4 libstdc++ bits/hashtable.h（third_party 只读参考）。保真口径：
+// 类内函数体/变量名/数据成员逐字保留；GCC 的 out-of-line 定义在 header-only 下就地
+// 落为类内定义（内容不变）。无法保留的行以 `// cxx14 适配：<原因>（非 GCC 原文）`
+// 标注。
 //
-// 保留的 GCC 内容：
-//   - 数据成员与布局：_M_buckets / _M_bucket_count / _M_before_begin /
-//     _M_element_count / _M_rehash_policy / _M_single_bucket
-//     （单桶优化：bucket_count==1 时不分配桶数组）；
-//   - 桶/节点原语：_M_allocate_buckets/_M_deallocate_buckets（含单桶分支）、
-//     _M_bucket_begin、_M_find_before_node、_M_find_node、_M_get_previous_node、
-//     _M_insert_bucket_begin、_M_remove_bucket_begin、_M_erase（bkt,prev,n）、
-//     _M_rehash_aux(true_type/false_type)、_M_rehash、_M_assign、_M_reset；
-//   - 插入/删除/查找/桶接口/局部迭代器/替换策略接口全部对照 GCC 原文；
-//   - bucket 中保存的是"桶首节点前驱"（可为 &_M_before_begin），
-//     find/insert/erase 的 O(1) 前驱操作与原版一致。
+// 保留的 GCC 内容：数据成员与布局（_M_buckets/_M_bucket_count/_M_before_begin/
+// _M_element_count/_M_rehash_policy/_M_single_bucket —— 单桶优化：bucket_count==1 时
+// 不分配桶数组）；桶/节点原语、插入/删除/查找/桶接口/局部迭代器/替换策略接口全部
+// 对照 GCC 原文；bucket 中保存的是"桶首节点前驱"（可为 &_M_before_begin），
+// find/insert/erase 的 O(1) 前驱操作与原版一致。
 //
-// C++98 适配（每处另有行内标注）：
-//   - GCC 的 C++11 面（移动构造/移动赋值、initializer_list、node handle、
-//     委托构造、默认成员初始化器、rvalue 引用/完美转发、noexcept）——
-//     等价落地或按项目边界省略；委托构造 → 各构造函数自带初始化列表；
-//   - emplace/emplace_hint 的变参模板 → 0~8 元固定重载：先在栈上构造
-//     value_type，再走 insert/insert_equal（节点内仍是就地构造）；
-//   - GCC 的 _H2/_Hash 是本类模板参数，本库固定为 _Mod_range_hashing /
-//     _Default_ranged_hash（_Hashtable_base 里以同名 typedef 提供），
-//     故本类模板参数为 8 个（与项目既有内部接口一致）；
-//   - _M_allocate_node 只需 value_type 拷贝构造（GCC 为变参完美转发）；
-//   - local_begin/local_end 是本库公共容器层沿用的名字，转调 GCC 的
-//     begin(size_type)/end(size_type)（非 GCC 原文，见函数旁注释）。
-// ===========================================================================
+// C++98 适配（每处另有行内标注）：GCC 的 C++11 面（移动构造/赋值、initializer_list、
+// node handle、委托构造、默认成员初始化器、rvalue 引用/完美转发、noexcept）等价落地
+// 或按项目边界省略；emplace/emplace_hint 的变参模板 → 0~8 元固定重载（先在栈上构造
+// value_type，再走 insert/insert_equal）；GCC 的 _H2/_Hash 模板参数本库固定为
+// _Mod_range_hashing/_Default_ranged_hash，故本类模板参数为 8 个；_M_allocate_node
+// 只需 value_type 拷贝构造；local_begin/local_end 转调 GCC 的
+// begin(size_type)/end(size_type)（非 GCC 原文，见函数旁注释）。
 
 #include <cstddef>
 #include <new>
@@ -296,8 +283,8 @@ namespace container
 	_M_element_count = 0;
       }
 
-      // A-R5-ALLOC-001 辅助：按本对象**当前**分配器实例销毁全部节点/桶，
-      // 回到 _M_reset() 的单桶空表不变量（可析构、可再次赋值）。
+      // 按本对象**当前**分配器实例销毁全部节点/桶，回到 _M_reset() 的单桶空表
+      // 不变量（可析构、可再次赋值）。
       void
       _M_release_storage()
       {
@@ -306,10 +293,10 @@ namespace container
 	_M_reset();
       }
 
-      // A-R5-ALLOC-001 辅助：用本对象**当前**分配器实例从 __ht 逐节点重建
-      // 内容（前置：本对象为空表、_M_bucket_count/_M_rehash_policy 尚未对齐；
-      // 异常时回到单桶空表并重抛，基本保证）。存储分配/节点构造全部走本对象
-      // 分配器，__ht 的节点只读，不跨 allocator 释放。
+      // 用本对象**当前**分配器实例从 __ht 逐节点重建内容（前置：本对象为空表、
+      // _M_bucket_count/_M_rehash_policy 尚未对齐；异常时回到单桶空表并重抛，基本
+      // 保证）。存储分配/节点构造全部走本对象分配器，__ht 的节点只读，不跨
+      // allocator 释放。
       void
       _M_copy_assign_rebuild(const _Hashtable& __ht)
       {
@@ -365,7 +352,7 @@ namespace container
 	  }
 
 	// 实例不等：copy-and-swap 会让临时对象用 __ht 的实例释放本对象旧存储
-	// （A-R5-ALLOC-001 根因）。改为本对象实例销毁旧存储后逐节点重建。
+	// （跨 allocator 释放是根因）。改为本对象实例销毁旧存储后逐节点重建。
 	_M_release_storage();
 	_M_copy_assign_rebuild(__ht);
       }
@@ -517,23 +504,18 @@ namespace container
 	  _M_insert_range(__f, __l, __unique_keys());
 	}
 
-      // A-R5-ALLOC-001：拷贝赋值的分配器分派（GCC 6.4 operator= 的 C++98
-      // 等价实现；GCC 原文见 third_party .../bits/hashtable.h）。
+      // 拷贝赋值的分配器分派（GCC 6.4 operator= 的 C++98 等价实现；GCC 原文见
+      // third_party .../bits/hashtable.h）。
       //
-      // 缺陷（v8.0.0）：无条件 copy-and-swap —— copy ctor 用 __ht 的分配器
-      // 实例分配副本，swap 只换存储不换分配器实例，临时对象析构时用 __ht 的
-      // 实例释放本对象的旧存储（跨 allocator deallocate，UB）。std C++14
-      // 语义：按 propagate_on_container_copy_assignment 分派，任何路径都只用
-      // 「分配该存储的分配器实例」释放它。
-      //
-      // 修复后：
-      //   * POC-CA = true：传播分配器实例。实例不等时先按旧实例释放旧存储，
-      //     复制实例后用新实例逐节点重建（等价 GCC 原文 POC-CA 分支）；
-      //   * POC-CA = false：分配器实例保持不变。实例相等时 copy-and-swap
-      //     （强保证、O(1) 存储接管）；实例不等时按本对象实例释放旧存储，
-      //     再用本对象实例逐节点重建。
-      // 两条路径的复杂度同为 O(n)（GCC 的节点池复用未移植；C++98 无 node
-      // generator 池，直接释放后重建，可观察语义一致）。
+      // 按 propagate_on_container_copy_assignment 分派，任何路径都只用「分配该存储
+      // 的分配器实例」释放它（跨 allocator deallocate 是 UB）：
+      //   * POC-CA = true：传播分配器实例。实例不等时先按旧实例释放旧存储，复制
+      //     实例后用新实例逐节点重建（等价 GCC 原文 POC-CA 分支）；
+      //   * POC-CA = false：分配器实例保持不变。实例相等时 copy-and-swap（强保证、
+      //     O(1) 存储接管）；实例不等时按本对象实例释放旧存储，再用本对象实例逐节点
+      //     重建。
+      // 两条路径的复杂度同为 O(n)（GCC 的节点池复用未移植；C++98 无 node generator
+      // 池，直接释放后重建，可观察语义一致）。
       _Hashtable&
       operator=(const _Hashtable& __ht)
       {
@@ -561,7 +543,7 @@ namespace container
 	this->_M_swap(__x);
 
 	// C++14 std::__alloc_on_swap：POC-SW=true 时交换节点分配器实例
-	// （A-R5-ALLOC-002；GCC 6.4 hashtable.h 原文紧随 _M_swap 同位置）。
+	// （GCC 6.4 hashtable.h 原文紧随 _M_swap 同位置）。
 	__node_alloc_traits::_S_on_swap(this->_M_node_allocator(),
 					__x._M_node_allocator());
 
@@ -1174,11 +1156,11 @@ namespace container
 	return _M_insert_multi_node(__hint._M_cur, __code, __node);
       }
 
-      // cxx14 适配：GCC 6.4 的 _Hashtable::insert(_InputIterator,_InputIterator)
-      // 内部以 `__unique_keys()` 分派到 _M_insert(..., true_type/false_type)，
-      // 因此 multi 容器（unique_keys=false）的范围插入会保留等价键。本库把
-      // insert 拆成 insert/insert_equal 两个具名函数，故必须显式分派，否则
-      // multi 容器的范围构造/范围插入会静默丢元素（本适配为回归修复）。
+      // cxx14 适配：GCC 6.4 的 _Hashtable::insert(_InputIterator,_InputIterator) 内部
+      // 以 `__unique_keys()` 分派到 _M_insert(..., true_type/false_type)，因此 multi
+      // 容器（unique_keys=false）的范围插入会保留等价键。本库把 insert 拆成
+      // insert/insert_equal 两个具名函数，故必须显式分派，否则 multi 容器的范围
+      // 构造/范围插入会静默丢元素。
       template<typename _InputIterator>
 	void
 	_M_insert_range(_InputIterator __first, _InputIterator __last,
@@ -1252,12 +1234,11 @@ namespace container
 		      const value_type& __v)
       { return this->insert_equal(__hint, __v); }
 
-      // BUG-COMPOSITE-003 收尾：2 元实参版就地构造（等价 GCC 变参 emplace，
-      // 与 tree 的 _M_emplace_unique(_Args&...) 同形态）。value_type 直接由
-      // (__a1, __a2) 在节点内构造 —— 无临时 value、无拷贝，move-only 元素
-      // （unordered_map 的 pair<const unique_ptr<...>, V> 键）可用。
-      // 唯一键：先按节点内构造出的 key 查重；重复时销毁节点（std emplace
-      // 允许消耗实参）。
+      // 2 元实参版就地构造（等价 GCC 变参 emplace，与 tree 的
+      // _M_emplace_unique(_Args&...) 同形态）。value_type 直接由 (__a1, __a2) 在节点
+      // 内构造 —— 无临时 value、无拷贝，move-only 元素（unordered_map 的
+      // pair<const unique_ptr<...>, V> 键）可用。唯一键：先按节点内构造出的 key 查重；
+      // 重复时销毁节点（std emplace 允许消耗实参）。
       template<typename _A1, typename _A2>
 	__ireturn_type
 	_M_emplace(cxx14::true_type, const _A1& __a1, const _A2& __a2)
@@ -1323,8 +1304,8 @@ namespace container
 	  return _M_emplace(__unique_keys(), __v);
 	}
 
-      // BUG-COMPOSITE-003 收尾：2 元 emplace 改走节点内就地构造（与 tree 的
-      // 2 元 emplace 对齐）；move-only 键经 tag 载体（emplace(move(k), v)）可用。
+      // 2 元 emplace 走节点内就地构造（与 tree 的 2 元 emplace 对齐）；
+      // move-only 键经 tag 载体（emplace(move(k), v)）可用。
       template<typename _A1, typename _A2>
 	__ireturn_type
 	emplace(const _A1& __a1, const _A2& __a2)

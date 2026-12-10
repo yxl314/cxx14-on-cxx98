@@ -1,15 +1,8 @@
-/* ===========================================================================
- * typeindex 模块 · **真实 -fno-rtti 跨 TU 回归**（task-43；编译期带 -fno-rtti）
- *
- * 覆盖狩猎 P3-1/P3-2：B3 的 -fno-rtti 语义不是"仅头包含能编"，而是
- *   * -fno-rtti TU 内不写 typeid，仅消费 RTTI TU 导出的 type_info*；
- *   * 构造/相等/序/hash/name/容器键全部正常；
- *   * 同一外部链接类型由**两个不同 RTTI TU**产出，跨 TU 身份一致；
- *   * cxx14::type_index 判等与宿主 std::type_info::operator== 动态对拍一致。
- *
- * 编译约束由下面的 #error 固化：本 TU 必须在 RTTI 关闭（GCC/Clang -fno-rtti、
- * MSVC /GR-）下编译，否则构建失败（防止 CMake 尾标丢失被静默跳过）。
- * =========================================================================== */
+/* typeindex 真实 -fno-rtti 跨 TU 回归（编译期带 -fno-rtti）：-fno-rtti TU 内不写
+ * typeid，仅消费 RTTI TU 导出的 type_info*；构造/相等/序/hash/name/容器键全部正常，
+ * 同一外部链接类型由两个不同 RTTI TU 产出后跨 TU 身份一致，且判等与宿主
+ * std::type_info::operator== 动态对拍一致。本 TU 必须在 RTTI 关闭（GCC/Clang
+ * -fno-rtti、MSVC /GR-）下编译，否则下面的 #error 使构建失败。 */
 #if defined(__GXX_RTTI) || defined(__cpp_rtti) || defined(_CPPRTTI)
 # error "typeindex_fno_rtti_test 必须使用 -fno-rtti（MSVC /GR-）编译"
 #endif

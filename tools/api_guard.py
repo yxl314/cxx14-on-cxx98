@@ -41,9 +41,7 @@ std::__addressof/__allocate_guarded、now_*_ns、__builtin_abort、Win32 时间 
   * `--compile-db <compile_commands.json>`：从 Windows TU 的编译命令提取
     `-D/-U/-I/-isystem/-target/--target/-fms-*` 等标志，作为 probe 编译参数；
     仍须通过 `_WIN32` 预检，否则未验证=FAIL。
-  * Windows job 可复现入口：
-        powershell -ExecutionPolicy Bypass -File tools/msvc/run_api_guard_windows.ps1
-    等价直接命令（clang-query.exe 在 PATH）：
+  * Windows job 入口（clang-query.exe 在 PATH）：
         python tools/api_guard.py --repo . --platform windows --json out/api_guard_windows.json
   * 无 allowlist/baseline/skip/waiver 参数或放行分支。
 
@@ -64,38 +62,20 @@ import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_RULES = "tools/api_rules.json"
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate.configio import load_rules as _load_rules  # noqa: E402
+
+DEFAULT_RULES = "tools/config/api_rules.json"
 TIMEOUT_QUERY = 240
 
 
 # ---------------------------------------------------------------------------
 # 配置
 # ---------------------------------------------------------------------------
-def find_config(repo, name, explicit=None):
-    if explicit:
-        return explicit
-    base = os.path.abspath(repo)
-    for path in (os.path.join(base, name),
-                 os.path.join(os.path.dirname(base), name)):
-        if os.path.isfile(path):
-            return path
-    return os.path.join(os.path.dirname(base), name)
-
-
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
-
-
 def load_rules(repo, explicit=None):
-    path = find_config(repo, DEFAULT_RULES, explicit)
-    if not os.path.isfile(path):
-        raise SystemExit("[api_guard] ERROR: 找不到规则文件: %s" % path)
-    data = load_json(path)
-    for key in ("rules",):
-        if key not in data:
-            raise SystemExit("[api_guard] ERROR: 规则文件缺少 %r: %s" % (key, path))
-    return data, path
+    return _load_rules("api_guard", repo, DEFAULT_RULES, explicit,
+                       keys=("rules",))
 
 
 def find_include(repo):
@@ -751,7 +731,7 @@ def _build_parser():
     ap.add_argument("--repo", default=None,
                     help="仓库根或 src/ 目录（默认本工具上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
-                    help="规则 JSON（默认 <repo>/tools/api_rules.json）")
+                    help="规则 JSON（默认 <repo>/tools/config/api_rules.json）")
     ap.add_argument("--clang-query", default=None, help="clang-query 可执行路径")
     ap.add_argument("--build", default=None,
                     help="（可选）compile_commands.json 所在构建目录")

@@ -1,9 +1,8 @@
 #ifndef CXX14_TESTS_UTILITY_INDEX_SEQUENCE_CASES_HPP
 #define CXX14_TESTS_UTILITY_INDEX_SEQUENCE_CASES_HPP 1
 
-/* ===========================================================================
- * utility 模块双标准 oracle 差分「integer_sequence/index_sequence 契约」共享
- * 声明（Phase 0 机制）。
+/* utility 模块双标准 oracle 差分「integer_sequence/index_sequence 契约」共享
+ * 声明。
  *
  * 被测侧：index_sequence_test.cpp（C++98，include <cxx14/utility/utility.hpp>）
  * 参考侧：oracle/index_sequence_stdref.cpp（C++14，<utility> 的

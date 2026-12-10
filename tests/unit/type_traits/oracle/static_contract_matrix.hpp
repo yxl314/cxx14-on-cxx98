@@ -1,20 +1,9 @@
 #ifndef CXX14_TESTS_TT_STATIC_CONTRACT_MATRIX_HPP
 #define CXX14_TESTS_TT_STATIC_CONTRACT_MATRIX_HPP 1
 
-/* ===========================================================================
- * type_traits · 编译期契约断言矩阵（默认后端配置；黑盒）
- *
- * 背景（task-132）：新测试体系 type_traits 变异杀伤率从旧 93.3% 降到 44.1%，
- * 根因是运行时 EXPECT_* 无法在编译期「抓住」元编程语义变异——旧测试的 268 条
- * CXX14_STATIC_ASSERT 大多丢失。本矩阵把关键 A 类契约重新固化为编译期断言：
- * 断言失败 = 测试 TU 编译失败 = 变异被杀死（先红后绿的机器化形式）。
- *
- * 期望值来源：C++14 [meta.unary]/[meta.rel] 条款 + C++14 std:: 实测（本机
- * g++ -std=c++14 参考程序逐项核对）；B 类边界按库内已登记口径（见 docs）。
- * 黑盒：本头被测试 TU 包含，只依赖公开聚合头（不 include detail）。
- *
- * 共享矩阵头放在 oracle/ 目录（路径白名单，自动登记辅助资产）。
- * =========================================================================== */
+/* type_traits 编译期契约断言矩阵（默认后端配置；黑盒）：把关键 A 类契约固化为编译期
+ * 断言，断言失败 = 测试 TU 编译失败 = 元编程语义变异被杀死。期望值来自 C++14
+ * [meta.unary]/[meta.rel] 条款与 std 实测；B 类边界按库内已登记口径（见 docs）。 */
 
 namespace tt_static_matrix
 {
@@ -105,9 +94,7 @@ CXX14_STATIC_ASSERT((cxx14::rank<int[3][4]>::value == 2), tt_rank_1);
 CXX14_STATIC_ASSERT((cxx14::rank<int[]>::value == 1), tt_rank_2);
 CXX14_STATIC_ASSERT((cxx14::rank<int>::value == 0), tt_rank_3);
 
-/* ── is_function / is_object：形态判定（BUG-TT-001 回归）────────────────
- * 变异目标：is_function_size_probe 的 sizeof 尺寸比较翻转、is_object 的组合
- * 条件翻转都会破坏本矩阵。 */
+/* ── is_function / is_object：形态判定 ───────────────────────────────────── */
 CXX14_STATIC_ASSERT((!cxx14::is_function<int>::value), tt_isfn_1);
 CXX14_STATIC_ASSERT((!cxx14::is_function<double>::value), tt_isfn_2);
 CXX14_STATIC_ASSERT((!cxx14::is_function<void>::value), tt_isfn_3);
@@ -135,8 +122,7 @@ CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, int>::value), tt_baseof_6);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<base, int>::value), tt_baseof_7);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, base>::value), tt_baseof_8);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<base, base *>::value), tt_baseof_9);
-/* 非类 B / 类 D：is_class 前置守卫必须挡住探针，否则 void* 可接受 D* 会误真
- * （变异 038 把 is_class<B> && is_class<D> 的 && 翻成 || 后的捕杀点）。 */
+/* 非类 B / 类 D：is_class 前置守卫必须挡住探针，否则 void* 可接受 D* 会误真。 */
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<void, derived>::value), tt_baseof_9b);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<int, derived>::value), tt_baseof_9c);
 CXX14_STATIC_ASSERT((!cxx14::is_base_of<base, void>::value), tt_baseof_9d);
@@ -145,9 +131,7 @@ CXX14_STATIC_ASSERT((cxx14::is_base_of<base, const derived>::value), tt_baseof_1
 CXX14_STATIC_ASSERT(
 	(cxx14::is_base_of<const base, volatile derived>::value), tt_baseof_12);
 
-/* ── is_convertible：非类目标探针 + 目标形态分派（[meta.rel]）──────────
- * 变异目标：is_convertible_probe 尺寸比较翻转、impl_0 的
- * is_function/is_array/抽象类分派组合翻转。 */
+/* ── is_convertible：非类目标探针 + 目标形态分派（[meta.rel]）────────────── */
 CXX14_STATIC_ASSERT((cxx14::is_convertible<int, long>::value), tt_conv_1);
 CXX14_STATIC_ASSERT((cxx14::is_convertible<long, int>::value), tt_conv_2);
 CXX14_STATIC_ASSERT((cxx14::is_convertible<int, double>::value), tt_conv_3);
@@ -164,11 +148,11 @@ CXX14_STATIC_ASSERT(
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<void *, int *>::value), tt_conv_11);
 CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<const int *, int *>::value), tt_conv_12);
-/* 目标为函数/数组类型：标准一律判假（目标形态分派，BUG-TT-008 回归）。 */
+/* 目标为函数/数组类型：标准一律判假（目标形态分派）。 */
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<fn1_ptr, fn1>::value), tt_conv_13);
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int *, int[3]>::value), tt_conv_14);
 
-/* ── is_convertible：引用目标语义（prvalue 不能绑非 const 左值引用）──── */
+/* ── is_convertible：引用目标语义（prvalue 不能绑非 const 左值引用）─────── */
 CXX14_STATIC_ASSERT((!cxx14::is_convertible<int, int &>::value), tt_conv_ref_1);
 CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<int, volatile int &>::value), tt_conv_ref_2);
@@ -207,7 +191,7 @@ CXX14_STATIC_ASSERT((cxx14::is_convertible<fn1, fn1 &>::value), tt_conv_ref_18);
 CXX14_STATIC_ASSERT(
 	(cxx14::is_convertible<fn1 &, fn1 &>::value), tt_conv_ref_19);
 
-/* ── is_convertible：类目标（仅内建精确路径；变异 034 会退化成探针近似）──
+/* ── is_convertible：类目标（仅内建精确路径）───────────────────────────
  * 无 __is_convertible 内建的旧编译器走探针近似（已知 B 类边界），期望值不同，
  * 由 oracle 双标准差分与 fallback 矩阵另行覆盖；这里按能力宏分档。 */
 #if defined(CXX14_TT_IS_CONVERTIBLE)
@@ -217,16 +201,12 @@ CXX14_STATIC_ASSERT(
 	(!cxx14::is_convertible<no_copy, no_copy>::value), tt_conv_cls_2);
 CXX14_STATIC_ASSERT(
 	(cxx14::is_convertible<copyable &, copyable>::value), tt_conv_cls_3);
-/* MSVC 平台偏差登记（D 类，win11 真机取证 2026-12-04）：
- * MSVC 19.51 的编译器内建 __is_convertible_to（以及 MSVC STL 的
- * std::is_convertible）对「转换构造函数 + 私有拷贝构造」目标
- * is_convertible<int, FromIntPrivCopy> 判 true；而 C++14 [meta.rel]/5 要求
- * false（返回语句的拷贝初始化需要可访问拷贝构造函数，C++14 的复制消除是
- * 可选优化、不改变语义）。GCC/Clang 的 __is_convertible 与标准一致。
- * 因此本断言按平台分档（GCC/Clang 保持标准严格值；MSVC 断言与 MSVC
- * std::is_convertible 同值——既登记平台偏差，又能在未来 MSVC 修复该内建
- * 时自动跟随，不写死非标准值）。取证与定性见
- * git 历史归档（fix-msvc-type-trait-matrix.md）。 */
+/* MSVC 平台偏差登记（D 类）：MSVC 19.51 的编译器内建 __is_convertible_to（以及 MSVC
+ * STL 的 std::is_convertible）对「转换构造函数 + 私有拷贝构造」目标
+ * is_convertible<int, FromIntPrivCopy> 判 true；而 C++14 [meta.rel]/5 要求 false
+ * （返回语句的拷贝初始化需要可访问拷贝构造函数，复制消除只是可选优化）。
+ * GCC/Clang 的 __is_convertible 与标准一致，故本断言按平台分档：GCC/Clang 保持标准
+ * 严格值，MSVC 断言与 MSVC std::is_convertible 同值（跟随其未来修复）。 */
 #if defined(_MSC_VER)
 #include <type_traits>
 CXX14_STATIC_ASSERT(

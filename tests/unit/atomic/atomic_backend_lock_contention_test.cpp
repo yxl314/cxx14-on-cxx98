@@ -1,6 +1,4 @@
-// ===========================================================================
 // atomic_backend_lock_contention_test.cpp —— lock 后端竞争路径（pthread 握手）
-// ===========================================================================
 #define CXX14_FORCE_LOCK_BACKEND 1
 
 #include <cxx14/atomic/atomic.hpp>

@@ -1,18 +1,11 @@
-/* A-R4-COMPOSITE-002/003：packaged_task / async 支持 move-only 可调用体。
+/* packaged_task / async 支持 move-only 可调用体。
  *
  * C++14 标准对可调用体 F 的要求是 MoveConstructible（[futures.task]/
- * [futures.async]）；C++98 用 cxx14 移动协议 F(const cxx14::tag<F>&) 表达。
- * 修复前 packaged_task 只有 `explicit packaged_task(const _Fn&)` 构造、
- * async 全族只有 `const _Fn&` 重载：cxx14::move(fn)（tag 载体）被当成
- * “可调用体类型”存成 reference_wrapper<tag<F>>，result_of 没有 type →
- * 编译期硬错。修复后 tag 就地移动进共享状态携带的绑定对象（不拷贝）；
- * packaged_task::reset() 也以 cxx14::move 重建共享状态（与 GCC 6.4 C++14
- * _M_reset 的 std::move(_M_impl._M_fn) 同口径）。
+ * [futures.async]）；C++98 用 cxx14 移动协议 F(const cxx14::tag<F>&) 表达：
+ * tag 就地移动进共享状态携带的绑定对象（不拷贝），packaged_task::reset() 也
+ * 以 cxx14::move 重建共享状态。
  *
  * 标准依据：[futures.task] 30.6.9、[futures.async] 30.6.8。
- * std C++14 双构建对照：probe/round4/composite/min/
- *   a002_packaged_task_moveonly_callable.cpp（std 15 / cxx14 15）
- *   a003_async_moveonly_callable.cpp（std 105 / cxx14 105）
  * 注：packaged_task/async 的结果类型仍由 result_of 弱结果类型给出，类函数
  * 对象需提供 result_type（契约 #18/#19 的 B 边界不变）。 */
 #include <cxx14/concurrency/concurrency.hpp>
@@ -116,7 +109,7 @@ struct CopyableAddOne
 } // namespace
 
 /* ---------------------------------------------------------------------------
- * packaged_task：tag 载体构造（A-R4-COMPOSITE-002）
+ * packaged_task：tag 载体构造
  * ------------------------------------------------------------------------- */
 TEST(FutureMoveOnly, PackagedTaskFromMoveOnlyCallableZeroArg)
 {
@@ -183,7 +176,7 @@ TEST(FutureMoveOnly, PackagedTaskTagMoveCtorStillPreferred)
 }
 
 /* ---------------------------------------------------------------------------
- * async：tag 载体重载（A-R4-COMPOSITE-003，0/1/2 元）
+ * async：tag 载体重载（0/1/2 元）
  * ------------------------------------------------------------------------- */
 TEST(FutureMoveOnly, AsyncLaunchAsyncFromMoveOnlyCallableZeroArg)
 {

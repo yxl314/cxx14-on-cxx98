@@ -1,9 +1,6 @@
-/* ===========================================================================
- * memory 模块 oracle 组 1 —— **std:: 参考侧（C++14 编译）**。
- *
- * 与 memory_alloc_traits_oracle_test.cpp 配对；与 .hpp 用例表逐项比对。
- * 参考侧只 include 标准库头与本 oracle 目录资产，禁止 include <cxx14/...>。
- * =========================================================================== */
+/* memory 模块 oracle 组 1 —— std:: 参考侧（C++14 编译），与
+ * memory_alloc_traits_oracle_test.cpp 配对、与 .hpp 用例表逐项比对。
+ * 参考侧只 include 标准库头与本 oracle 目录资产，禁止 include <cxx14/...>。 */
 #include <cstddef>
 #include <limits>
 #include <memory>
@@ -15,21 +12,12 @@
 namespace
 {
 
-/* ---------------------------------------------------------------------------
- * C++17 allocator_traits::is_always_equal 的等价回退（参考侧旧库兼容）
- *
- * is_always_equal 是 C++17 设施：libstdc++ >= 7 提供；GCC 5.4（libstdc++
- * 20160609，ubuntu16 的 gcc/clang 组都用它）的 allocator_traits 没有该成员
- * 类型 → 参考侧 C++14 编译直接报 “has not been declared”。
- *
- * 回退实现严格按 C++17 [allocator.traits.types] 的规定（不降语义）：
- *   - 分配器自身有 Alloc::is_always_equal → 用它；
- *   - 否则 is_empty<Alloc>（C++17 规定的回退）。
- * 对 std::allocator<T>：为空类型 → true，与 C++17 的 true_type 一致；
- * 对 MemMinimalAlloc（空）→ true；对 MemNonEmptyAlloc（非空）→ false，
- * 与 GCC 7+/libstdc++ 9/15 的真实 traits 逐项同值。
- * 新库（libstdc++ >= 20170101）仍走真实 allocator_traits，参考侧语义不变。
- * --------------------------------------------------------------------------- */
+/* C++17 allocator_traits::is_always_equal 的等价回退（参考侧旧库兼容）：
+ * libstdc++ >= 7 才提供该成员；GCC 5.4（libstdc++ 20160609）的 allocator_traits 没有 →
+ * 参考侧 C++14 编译直接报 「has not been declared」。回退严格按 C++17
+ * [allocator.traits.types]：分配器自身有 Alloc::is_always_equal 就用它，否则
+ * is_empty<Alloc>（C++17 规定的回退）。新库（__GLIBCXX__ >= 20170101）仍走真实
+ * allocator_traits，参考侧语义不变。 */
 #if defined(__GLIBCXX__) && (__GLIBCXX__ < 20170101)
 template <typename __Alloc>
 struct StdHasIsAlwaysEqualMember
@@ -57,12 +45,10 @@ struct StdIsAlwaysEqualOrFallback
   static const bool value = StdIsAlwaysEqual<__Alloc>::value;
 };
 
-/* 旧 libstdc++（实测 GCC 5.4 / libstdc++ 20160609）的
- * allocator_traits::max_size 回退实现与 C++14 标准不一致：
- * 分配器没有 max_size() 成员时它返回 numeric_limits<size_type>::max()，
- * 没有按 [allocator.traits.members] 除以 sizeof(value_type)。
- * 参考侧按标准公式回退，保证与产品侧（标准语义）逐项同值。
- * 新库（libstdc++ >= 20170101）仍走真实 allocator_traits::max_size。 */
+/* 旧 libstdc++（GCC 5.4 / libstdc++ 20160609）的 allocator_traits::max_size 回退与
+ * C++14 不一致：分配器无 max_size() 成员时返回 numeric_limits<size_type>::max()，
+ * 未按 [allocator.traits.members] 除以 sizeof(value_type)。参考侧按标准公式回退，
+ * 保证与产品侧（标准语义）逐项同值；新库仍走真实 allocator_traits::max_size。 */
 template <typename __Alloc>
 struct StdHasMaxSizeMember
 {
@@ -123,10 +109,10 @@ struct StdMaxSizeOrFallback
 };
 #endif
 
-/* std C++14 的花式指针 rebind 约定是 **alias template**
- * （[pointer.traits.types]：rebind<U> = typename Ptr::template rebind<U>），
- * 与 C++98 载体的 rebind<U>::other 不同；两侧各自定义等价指针类型，
- * 用例只比较“回退类型是否等于本侧花式指针”的布尔值。 */
+/* std C++14 的花式指针 rebind 约定是 alias template
+ * （[pointer.traits.types]：rebind<U> = typename Ptr::template rebind<U>），与 C++98
+ * 载体的 rebind<U>::other 不同；两侧各自定义等价指针类型，用例只比较
+ * “回退类型是否等于本侧花式指针”的布尔值。 */
 struct StdFancyPtr
 {
   typedef int element_type;

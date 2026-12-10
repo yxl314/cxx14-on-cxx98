@@ -1,4 +1,4 @@
-// iterator 模块冒烟：聚合头自足、基础入口可用（GLOB 自动注册验证）。
+// iterator 模块冒烟：聚合头自足、基础入口可用。
 #include <cxx14/iterator/iterator.hpp>
 
 #include <gtest/gtest.h>

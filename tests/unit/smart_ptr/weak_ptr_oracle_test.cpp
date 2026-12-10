@@ -1,7 +1,5 @@
-// ===========================================================================
 // weak_ptr_oracle_test.cpp —— weak_ptr / owner_less / enable_shared_from_this /
 // shared_ptr 原子自由函数的双标准 oracle 差分（std 参考侧独立 C++14 编译）。
-// ===========================================================================
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

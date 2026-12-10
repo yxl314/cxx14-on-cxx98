@@ -1,16 +1,8 @@
-// ===========================================================================
-// sequence_exception_sweep_test.cpp —— 序列容器异常回滚**系统性扫描**（收尾）
-//
-// 方法：对每个会分配/构造元素的操作，把「第 n 次元素构造/分配抛出」的 n
-// 从 0 扫到上界，逐一验证：
-//   * 强保证（操作失败后容器内容/大小不变、无泄漏）；
-//   * 已构造区间被正确销毁（Counted::live 归零）；
-//   * 覆盖实现里的**所有**回滚阶段（map 分配、节点分配、就地构造、
-//     区间搬移、fill 填充、扩容搬移各 catch 臂）。
-//
-// 对应标准：[deque.modifiers]/[deque.cons]、[vector.modifiers]/[vector.cons]
-// 的异常保证；契约文件 docs/test-contract/container-sequences.md。
-// ===========================================================================
+// sequence_exception_sweep_test.cpp —— 序列容器异常回滚系统性扫描：把「第 n 次元素构造/
+// 分配抛出」的 n 从 0 扫到上界，逐一验证强保证（操作失败后容器不变、无泄漏）、已构造区间
+// 被销毁，以及 map 分配/节点分配/就地构造/区间搬移/fill/扩容搬移各回滚阶段。
+// 标准：[deque.modifiers]/[deque.cons]、[vector.modifiers]/[vector.cons] 的异常保证；
+// 契约文件 docs/test-contract/container-sequences.md。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -200,9 +192,6 @@ const long BLOCK = 512L / (long)sizeof(Counted);
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. deque 构造：forward/input 区间、deque(n)、deque(n,v) 的逐阶段回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceExceptionSweep, deque_ctor_rollbacks)
 {
   Counted a[600];
@@ -314,9 +303,6 @@ TEST(SequenceExceptionSweep, deque_allocator_rollbacks)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 2. deque 修改器：push_front/back aux、fill-insert 前/后/中间、区间插入
-// ---------------------------------------------------------------------------
 TEST(SequenceExceptionSweep, deque_modifier_rollbacks)
 {
   // push_front/push_back 到节点边界（aux 构造）抛异常
@@ -475,9 +461,6 @@ TEST(SequenceExceptionSweep, deque_allocator_modifier_rollbacks)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 3. vector 构造/赋值/插入的逐阶段回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceExceptionSweep, vector_rollbacks)
 {
   Counted a[400];
@@ -648,9 +631,6 @@ TEST(SequenceExceptionSweep, vector_allocator_rollbacks)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 4. deque 的其余可执行边界：shrink_to_fit / clear 多节点 / 迭代器推进
-// ---------------------------------------------------------------------------
 TEST(SequenceExceptionSweep, deque_misc_boundaries)
 {
   // clear 多节点 deque（_M_destroy_data_aux）

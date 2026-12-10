@@ -1,12 +1,7 @@
-/* ===========================================================================
- * typeindex 模块 · oracle 双标准差分 **std:: 参考侧**（-std=c++14 编译）
- *
- * 按 CMake 约定 oracle/<name>_stdref.cpp ↔ <name>_test.cpp：
- *   - 本 TU 只用 C++14 标准库（<typeindex> 等）独立求值共享用例表；
- *   - 被测侧 typeindex_oracle_test.cpp 用 -std=c++98 + <cxx14/typeindex>；
- *   - 运行期逐项比对，C++98 交付口径下的问题不会被 C++14 语义掩盖。
- * 黑盒铁律：本文件不得 include 任何 <cxx14/...>（test_purity.py 检查）。
- * =========================================================================== */
+/* typeindex 模块 · oracle 双标准差分 std:: 参考侧（-std=c++14 编译）：本 TU 只用
+ * C++14 标准库（<typeindex> 等）独立求值共享用例表，与被测侧 typeindex_oracle_test.cpp
+ * （-std=c++98 + <cxx14/typeindex>）运行期逐项比对，避免 C++14 语义掩盖 C++98 口径问题。
+ * 黑盒铁律：本文件不得 include 任何 <cxx14/...>。 */
 
 #define TI_ORACLE_USE_STD 1
 

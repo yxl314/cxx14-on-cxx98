@@ -1,12 +1,10 @@
-/* thread 构造的可调用对象 INVOKE 全形态回归（A 类能力缺陷修复）。
+/* thread 构造的可调用对象 INVOKE 全形态测试。
  *
- * 背景：[thread.thread.class] 30.3.1 要求 thread 构造等价于
+ * 契约：[thread.thread.class] 30.3.1 要求 thread 构造等价于
  *   INVOKE(decay-copy(f), decay-copy(args)...)
  * 其中 INVOKE 必须支持函数指针、函数对象、bind 结果、reference_wrapper、
- * 成员函数指针（PMF）、成员数据指针（PMD）。修复前 thread 走
- * detail/platform/support/callable_invoke.hpp 的 _M_invoke() 直接调用
- * `_M_fn(args...)`，PMF/PMD 硬编译失败（future/async 走 _M_invoke_result 正常）。
- * 修复后 _M_invoke() 与 _M_invoke_result() 统一走 cxx14::invoke 分派。
+ * 成员函数指针（PMF）、成员数据指针（PMD）。_M_invoke() 与 _M_invoke_result()
+ * 统一走 cxx14::invoke 分派。
  *
  * 并发握手：全部 join 后再断言副作用（join 建立 happens-before，无数据竞争）。
  */
@@ -122,7 +120,7 @@ TEST(ThreadInvokeCallable, MemberDataPointerViaReferenceWrapper)
   EXPECT_EQ(42, c.data);
 }
 
-// async 走 _M_invoke_result 路径：修复不得回归（PMF 在 async 上原本可用）
+// async 走 _M_invoke_result 路径：PMF 不得回归。
 TEST(ThreadInvokeCallable, AsyncMemberFunctionPointerUnchanged)
 {
   C c;

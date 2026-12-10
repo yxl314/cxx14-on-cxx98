@@ -1,15 +1,10 @@
-// ===========================================================================
-// allocator_propagation_swap_test.cpp —— A-R5-ALLOC-002
+// allocator_propagation_swap_test.cpp
 // 12 个容器（+ vector<bool> / 适配器 / 自由 swap）在
 // propagate_on_container_swap=true 且 allocator 实例不等时：
 // swap 必须交换分配器实例（std C++14 语义，id 1<->2），存储随交换易主，
 // 析构阶段 badMM==0（不得跨 allocator deallocate）。
 //
-// 缺陷（v8.0.0）：容器 allocator_traits 把 propagate_on_container_swap 恒
-// 硬编码为 false，成员 swap 只换存储不换分配器实例 -> swap 后析构用错误
-// 实例释放（UB）。
-//
-// 修复后：allocator_traits 按分配器嵌套类型探测 POC-SW（未声明回退 false），
+// 规则：allocator_traits 按分配器嵌套类型探测 POC-SW（未声明回退 false），
 // 各容器 swap 经 __alloc_on_swap / _S_on_swap 分派：
 //   * POC-SW=true 且实例不等 -> 交换分配器实例；
 //   * POC-SW=true 且实例相等 -> 交换（实例相等，可观察等价）；
@@ -19,7 +14,6 @@
 // 探针分配器在分配块头写实例 id；deallocate 时 id 不符计入 g_mismatch。
 //
 // 黑盒：只 include <cxx14/container/container.hpp>，不触 detail/。
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 

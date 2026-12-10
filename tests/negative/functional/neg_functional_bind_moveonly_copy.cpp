@@ -1,5 +1,5 @@
-// 负向测试（A-R4-COMPOSITE-001 语义面：move-only 可调用体的 binder 不可拷贝，
-// 与 std::bind(std::move(f), ...) 一致——std 的 _Bind 也是 move-only）。
+// 负向测试：move-only 可调用体的 binder 不可拷贝，
+// 与 std::bind(std::move(f), ...) 一致——std 的 _Bind 也是 move-only。
 #include <cxx14/functional/functional.hpp>
 
 namespace

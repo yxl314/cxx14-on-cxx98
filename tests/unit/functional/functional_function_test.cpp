@@ -1,23 +1,10 @@
-// ===========================================================================
-// tests/unit/functional/functional_function_test.cpp
-//
 // 契约簇：cxx14::function / cxx14::bad_function_call
-// 标准依据：C++14 [func.wrap.func]（20.9.11.2）、[func.wrap.func.inv]、
-//           [func.wrap.func.con]、[func.wrap.func.mod]、[func.wrap.func.targ]、
-//           [func.wrap.func.nullptr]；C++14 兼容说明的 functional 分类。
+// 标准依据：C++14 [func.wrap.func] 各子条款；兼容说明的 functional 分类。
 // 黑盒：只 include 模块聚合头；辅助类型在 oracle/functional_test_util.hpp。
-//
-// 覆盖的已知逃逸点（git 历史归档（functional.md） 13 条中与 function 相关的）：
-//   * BUG-FUNCTIONAL-001：function<void(...)> 接受返回非 void 的可调用体；
-//   * BUG-FUNCTIONAL-002：成员指针 / reference_wrapper 构造 function；
-//   * BUG-FUNCTIONAL-003：空 function 调用抛 bad_function_call（不 SEGV）；
-//   * BUG-FUNCTIONAL-004：非引用形参按值（右值/字面量实参可用）；
-//   * BUG-FUNCTIONAL-012：-fno-rtti 下 _M_manager switch 全覆盖（编译侧验证）。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"
@@ -74,14 +61,12 @@ struct big_functor
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 构造 / 空状态 / 调用
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunction, EmptyState)
 {
   cxx14::function<int()> __f;
   EXPECT_FALSE(static_cast<bool>(__f));
-  EXPECT_FALSE(!!__f); // 空 function 的显式 bool 转换
+  EXPECT_FALSE(!!__f);
   EXPECT_TRUE(__f.target_type() == typeid(void));
 
   cxx14::function<int(int)> __g;
@@ -237,9 +222,7 @@ TEST(FunctionalFunction, ConstructFromReferenceWrapper)
   EXPECT_EQ(5, __h(2));
 }
 
-// ---------------------------------------------------------------------------
-// void 结果 handler（BUG-FUNCTIONAL-001）：返回值丢弃
-// ---------------------------------------------------------------------------
+// void 结果 handler：返回值丢弃
 TEST(FunctionalFunction, VoidResultDiscardsReturnValue)
 {
   // 返回 int 的函数对象 -> function<void()>
@@ -275,9 +258,7 @@ TEST(FunctionalFunction, VoidResultDiscardsReturnValue)
   EXPECT_FALSE(!__from_function);
 }
 
-// ---------------------------------------------------------------------------
-// 非引用形参按值（BUG-FUNCTIONAL-004）
-// ---------------------------------------------------------------------------
+// 非引用形参按值
 TEST(FunctionalFunction, ArgumentsByValue)
 {
   // 非引用形参：字面量/右值可用
@@ -305,29 +286,26 @@ TEST(FunctionalFunction, ArgumentsByValue)
   EXPECT_EQ(9, __add(4, 5));
 }
 
-// ---------------------------------------------------------------------------
 // 拷贝 / 移动（tag 载体）/ 赋值
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunction, ConstructorSfinaeConstraint)
 {
   // C++14 [func.wrap.func.con]/1：模板构造只在 Lvalue-Callable 时参与重载
   // 决议（否则 SFINAE 拒绝，is_constructible 为 false）。
-  /* 显式 static_cast<bool>：探针值类型是匿名 enum（b56fa35 修 -O0 ODR 引入）；
-   * g++4.4.7 自带的 gtest 1.8 无法把匿名 enum 隐式转 AssertionResult（task-161）。 */
+  /* 显式 static_cast<bool>：探针值类型是匿名 enum；g++4.4.7 自带的 gtest 1.8
+   * 无法把匿名 enum 隐式转 AssertionResult。 */
   EXPECT_TRUE(static_cast<bool>(
       (cxx14::is_constructible<cxx14::function<int(int)>, fntest::fun1>::value)));
   EXPECT_TRUE(static_cast<bool>((
       cxx14::is_constructible<cxx14::function<int(int)>, int (*)(int)>::value)));
 
-  // 已知缺陷（git 历史归档（test-found-bugs.md） TB-FUNCTIONAL-01）：不可调用体与
-  // 返回类型不兼容的函数指针当前被接受（应 false）——两条断言保持红色，
-  // 待库补 Lvalue-Callable SFINAE 约束后转绿。
+  // 已知缺陷：不可调用体与返回类型不兼容的函数指针当前被接受（应 false），
+  // 待库补 Lvalue-Callable SFINAE 约束后应拒绝。
   EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(int)>,
                                         fntest::not_callable>::value));
   /* 老 GCC（4.4.7）缺陷：is_constructible 链路对 void 返回的可调用体做
    * SFINAE 时会把 `_Lvalue_conv_probe` 的探测体实例化并报 "invalid use of void
-   * expression"（编译器 bug，非库语义问题；GCC 5+/clang 正常）。该断言在
-   * g++4.4 上退化为环境限制，登记于 git 历史归档（fix-old-gcc-tests.md）。 */
+   * expression"（编译器 bug，非库语义问题；GCC 5+/clang 正常），故该断言在
+   * g++4.4 上退化为环境限制。 */
 #if !defined(__GNUC__) || defined(__clang__) || (__GNUC__ >= 5)
   EXPECT_FALSE((cxx14::is_constructible<cxx14::function<int(int)>,
                                         void (*)(int)>::value));
@@ -450,9 +428,7 @@ TEST(FunctionalFunction, Swap)
   EXPECT_EQ(3, __empty(2));
 }
 
-// ---------------------------------------------------------------------------
 // target / target_type（[func.wrap.func.targ]）
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunction, TargetAndTargetType)
 {
   fntest::fun1 __fun;
@@ -478,9 +454,7 @@ TEST(FunctionalFunction, TargetAndTargetType)
   EXPECT_TRUE(*__g.target<int_fn>() == &fntest::twice);
 }
 
-// ---------------------------------------------------------------------------
 // 异常传播 / 大对象 / 计数平衡
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunction, ExceptionPropagation)
 {
   cxx14::function<int(int)> __f((throwing_functor()));
@@ -532,9 +506,7 @@ TEST(FunctionalFunction, CountedFunctorBalance)
   EXPECT_EQ(fntest::count_ctor(), fntest::count_dtor());
 }
 
-// ---------------------------------------------------------------------------
 // 与 bind / mem_fn / reference_wrapper 的交互（跨组件契约）
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunction, FromBindAndMemFn)
 {
   cxx14::function<int(int)> __b(

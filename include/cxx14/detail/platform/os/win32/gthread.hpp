@@ -1,95 +1,33 @@
 // -*- C++ -*-
-// cxx14/detail/platform/os/win32/gthread.hpp —— Win32 gthread 后端（P2b 迁入）
+// cxx14/detail/platform/os/win32/gthread.hpp —— Win32 gthread 后端
 //
-// 平台层 P2b：本文件由 detail/concurrency/gthread.hpp 在选中
-// CXX14_GTHREAD_WIN32 时包含（薄转发层只做 include 选择，不实现语义）。
-// P1 时本文件只是转发旧路径 detail/concurrency/win32_thread.hpp；P2b 把
-// 981 行实现迁入平台层，拆成三块：
+// 由 detail/concurrency/gthread.hpp 在选中 CXX14_GTHREAD_WIN32 时包含（薄转发层
+// 只做 include 选择，不实现语义）。同目录三块：clock.hpp（FILETIME 墙钟 / QPC
+// 单调钟 / Sleep 换算）、wait_address.hpp（WaitOnAddress + condvar 回退）、本文件
+// __gthread_* C API（GCC 6.4 bits/gthr 形状）。后端选择：MSVC（_MSC_VER）且未
+// 显式 -DCXX14_GTHREAD_SINGLE → 本后端；显式 SINGLE 仍走单线程退化；其它平台
+// （含 MinGW：有 winpthreads → pthread 后端）不受影响。
 //
-//   clock.hpp         Win32 时钟原语（FILETIME 墙钟 / QPC 单调钟 / Sleep 换算）
-//   wait_address.hpp  Win32 等地址原语（WaitOnAddress，另有 condvar 回退）
-//   gthread.hpp       本文件：__gthread_* C API（GCC 6.4 bits/gthr 形状）
-//
-// 旧文件 detail/concurrency/win32_thread.hpp 已由 P6b 删除（其实现全部在本目录；
-// tests/win32/ 的独立自测经公开头使用本后端）。
-//
-// ===========================================================================
-// 后端选择
-// ===========================================================================
-//   * MSVC（_MSC_VER）且未显式 -DCXX14_GTHREAD_SINGLE → CXX14_GTHREAD_WIN32=1；
-//   * 显式 -DCXX14_GTHREAD_SINGLE → 仍走单线程退化（可在 MSVC 上验证退化路径）；
-//   * 其它平台（含 MinGW：有 winpthreads → pthread 后端）不受影响。
-//
-// ===========================================================================
-// 原语映射与语义边界（逐条与 pthread 对照）
-// ===========================================================================
-//   mutex                     SRWLOCK（**非递归**，与 pthread 默认 mutex 一致：
-//                             同线程重复 lock 死锁、trylock 返回 EBUSY；零值
-//                             静态初始化 ⇒ CXX14_GTHREAD_MUTEX_INIT 可用）。
-//                             条件变量用 SleepConditionVariableSRW 搭配。
-//   recursive_mutex           CRITICAL_SECTION（可重入，等价 pthread 的
-//                             PTHREAD_MUTEX_RECURSIVE；无静态初始化器，只能
-//                             走 CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION）。
-//   condition_variable        CONDITION_VARIABLE + SleepConditionVariableSRW /
-//                             SleepConditionVariableCS（仅递归 mutex 用）/
-//                             WakeConditionVariable / WakeAllConditionVariable。
-//                             等待返回时临界区按 Win32 契约重新持有（与
-//                             pthread_cond_wait 一致）；可能虚假唤醒。
-//   thread                    _beginthreadex（CRT 线程初始化：locale/TLS/exit
-//                             回调）+ 句柄等待 join；detach 关闭句柄。
-//                             完整 void* 返回值经**线程记录结构**（引用计数）
-//                             回传：Win32 线程退出码只有 32 位，x64 的指针不能
-//                             直接走退出码；join 从记录读完整指针。
-//   once_flag / call_once     InitOnceExecuteOnce 的**异常语义不满足** C++14
-//                             的「callable 抛异常后必须可重试」——MSDN 明确
-//                             回调抛异常时初始化单元保持"进行中"，其它线程
-//                             永久阻塞。故本后端**自管三态状态机**
-//                             （0=未执行/1=执行中/2=已完成）+ 全局 SRWLOCK/
-//                             CONDITION_VARIABLE：异常时回滚到 0、唤醒等待者
-//                             并重抛，下一次调用重新执行 callable。
-//   this_thread::yield        SwitchToThread（等价 sched_yield 的"让出余量"）。
-//   this_thread::sleep_for    Sleep（毫秒粒度；不足 1ms 按 1ms，文档化）；
-//                             换算逻辑在 clock.hpp::sleep_for_ns。
-//   this_thread::get_id       GetCurrentThreadId；thread 对象保存
-//                             { _beginthreadex 句柄, 线程 id }，id 相等即同一
-//                             线程（与 pthread_equal 语义等价；线程 id 可能被
-//                             系统复用，与 pthread_t 相同的边界）。
-//   timedlock / timedwait     **绝对 deadline（CLOCK_REALTIME 语义 =
-//                             system_clock 墙钟）→ 相对毫秒**换算
-//                             （clock.hpp）后交给 SleepConditionVariableSRW；
-//                             timedlock 用 TryAcquireSRWLockExclusive /
-//                             TryEnterCriticalSection + Sleep(1) 轮询。语义
-//                             「不早于 deadline 放弃、可能晚于 deadline 返回」
-//                             （B 边界：系统时间被调整时等待长度会偏离请求值，
-//                             与 pthread_mutex_timedlock 的 CLOCK_REALTIME
-//                             前提相同）。
-//   rwlock                    Win32 只有 SRWLOCK（无递归、无 timed、unlock 需
-//                             区分读写模式），无法直接满映射 __gthread_rwlock_*
-//                             （单 unlock 入口）。本后端用
-//                             CRITICAL_SECTION + CONDITION_VARIABLE + 计数实现
-//                             读写锁（写者优先，避免写者饿死）；timed 版本用
-//                             绝对 deadline + SleepConditionVariableCS 轮询。
-//   TLS key                   FlsAlloc（FLS 有线程退出回调；TlsAlloc 没有）。
-//
-// ===========================================================================
-// 已知边界（docs 记录）
-// ===========================================================================
-//   * 未捕获异常穿出线程函数 → _endthreadex(0)（不 terminate 进程；与 pthread
-//     后端不同。本库 thread 模块自己在 execute_native_thread_routine 里
-//     catch(...) + std::terminate，故对外语义仍与 GCC 一致）。
-//   * rwlock 无自死锁检测（EDEADLK 不返回）：同线程读锁后再写锁会死等，
-//     与 pthread_rwlock 默认（非 ERRORCHECK）行为一致。
-//   * condition_variable 只与普通 mutex（SRWLOCK）搭配；
-//     __gthread_cond_wait_recursive 与递归 mutex（CRITICAL_SECTION）搭配。
-//     对递归持有的临界区，系统释放/恢复次数未按递归计数承诺，属库内非公开
-//     边界（公共 condition_variable 不触发）。
-//   * 全局 once 状态机锁/条件变量是**进程级**（inline 函数静态对象跨 TU 唯一），
-//     只用于 __gthread_once，不同 once_flag 之间共享同一把锁（串行化开销，
-//     语义正确）。
+// B 边界（与 pthread 语义逐条对照，细节见文内注释）：
+//   * thread=_beginthreadex + 句柄等待 join；完整 void* 返回值经引用计数的线程
+//     记录结构回传（Win32 线程退出码只有 32 位，x64 指针不能直接走退出码）；
+//     detach 关闭句柄；get_id={句柄,线程 id}，线程 id 复用边界同 pthread_t。
+//   * once/call_once **不用** InitOnceExecuteOnce（回调抛异常时初始化单元保持
+//     "进行中"，其它线程永久阻塞，不满足 C++14 抛异常后可重试的要求）：自管
+//     三态状态机 + 进程级 SRWLOCK/CONDITION_VARIABLE，异常回滚并唤醒后重抛。
+//   * timedlock / timedwait：绝对 CLOCK_REALTIME deadline → 相对毫秒，语义
+//     「不早于 deadline 放弃、可能晚于 deadline 返回」（系统时间调整会偏离请求
+//     值，与 pthread_mutex_timedlock 的 CLOCK_REALTIME 前提相同）。
+//   * rwlock：SRWLOCK 无 timed 获取且单 unlock 入口无法区分模式，故用
+//     CRITICAL_SECTION + CONDITION_VARIABLE + 计数自实现（写者优先，避免写者
+//     饿死）；无自死锁检测（同 pthread 默认非 ERRORCHECK）。
+//   * TLS key 用 FlsAlloc（有线程退出回调，TlsAlloc 没有）；yield=SwitchToThread；
+//     sleep=Sleep（毫秒粒度，不足 1ms 按 1ms）。
+//   * 未捕获异常穿出线程函数 → _endthreadex(0)（不 terminate 进程；thread 模块
+//     自己在例程里 catch(...)+std::terminate，对外语义仍与 GCC 一致）。
 //
 // 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
 // 业务头/select/ 不得模仿。
-// ===========================================================================
 
 #ifndef CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP
 #define CXX14_DETAIL_PLATFORM_OS_WIN32_GTHREAD_HPP 1
@@ -127,9 +65,9 @@
 #include <time.h>		// struct timespec（UCRT 提供 C11 timespec）
 #include <errno.h>		// EBUSY/EDEADLK/ETIMEDOUT/EAGAIN/ENOMEM/EINVAL/EPERM
 
-// 平台层 Win32 原语（本目录内，P2b）：
+// 平台层 Win32 原语（本目录内）：
 #include <cxx14/detail/platform/os/win32/clock.hpp>
-// wait_address 目前没有上层使用者（P5 经 platform_backend 接线）。随后端一起
+// wait_address 目前没有上层使用者（经 platform_backend 接线）。随后端一起
 // include 保证后端 TU 覆盖编译（不会产生额外链接依赖：全部 inline）。
 #include <cxx14/detail/platform/os/win32/wait_address.hpp>
 
@@ -140,10 +78,8 @@ namespace detail
 namespace concurrency
 {
 
-// ===========================================================================
 // 0. 后端能力宏（与 os/posix/gthread.hpp 同名同值；公共头按这些宏条件化 timed
 //    类/读写锁的可用性）
-// ===========================================================================
 #define CXX14_GTHREADS 1
 #define CXX14_GTHREADS_CXX0X 1
 
@@ -175,14 +111,12 @@ typedef struct timespec __gthread_time_t;
 #define CXX14_GTHREAD_HAS_RWLOCK 1
 #define CXX14_GTHREAD_HAS_RWLOCK_TIMED 1
 
-// ===========================================================================
 // 1. 时间换算（gthread 侧薄封装，实现见 os/win32/clock.hpp）
 //
 // pthread 的 timed* 接口收「绝对 CLOCK_REALTIME 时刻」；Win32 只有相对超时。
 // clock.hpp 用 GetSystemTimeAsFileTime（1601 纪元 → 减去 116444736000000000
 // 得到 Unix 纪元 100ns 计数）统一换算；这里保留 __gthread_* 名字供后端内部
-// 使用（与 P1 前完全同名同语义，行为逐字不变）。
-// ===========================================================================
+// 使用（同名同语义）。
 static inline ULONGLONG
 __gthread_now_100ns (void)
 {
@@ -205,7 +139,6 @@ __gthread_remaining_ms (ULONGLONG __now_100ns,
       __now_100ns, __gthread_deadline_100ns (__abs_timeout));
 }
 
-// ===========================================================================
 // 2. mutex / recursive_mutex
 //
 // 两个类型用不同原生对象，分别对齐 pthread 的两种 mutex 语义：
@@ -214,7 +147,6 @@ __gthread_remaining_ms (ULONGLONG __now_100ns,
 //     因此支持零值静态初始化（CXX14_GTHREAD_MUTEX_INIT = SRWLOCK_INIT）。
 //   * recursive_mutex = CRITICAL_SECTION（可重入计数），等价 pthread 的
 //     PTHREAD_MUTEX_RECURSIVE；没有静态初始化器 → 走 INIT_FUNCTION。
-// ===========================================================================
 typedef SRWLOCK __gthread_mutex_t;
 typedef CRITICAL_SECTION __gthread_recursive_mutex_t;
 
@@ -335,7 +267,6 @@ __gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *__mutex,
     }
 }
 
-// ===========================================================================
 // 3. condition_variable
 //
 // CONDITION_VARIABLE 是**无状态**（不需初始化/销毁）的 Win32 原语：
@@ -345,7 +276,6 @@ __gthread_recursive_mutex_timedlock (__gthread_recursive_mutex_t *__mutex,
 //   * 等待返回时被搭配的锁已重新持有（与 pthread_cond_wait 一致）；
 //   * 非超时等待用 INFINITE；超时等待把绝对 deadline 换算成剩余毫秒。
 // 可能虚假唤醒（标准允许；所有 wait 调用点都在谓词循环里）。
-// ===========================================================================
 typedef CONDITION_VARIABLE __gthread_cond_t;
 
 static inline int
@@ -418,7 +348,6 @@ __gthread_cond_wait_recursive (__gthread_cond_t *__cond,
   return 0;
 }
 
-// ===========================================================================
 // 4. once_flag / call_once 支撑（__gthread_once）
 //
 // 不能用 InitOnceExecuteOnce：MSDN 明确「回调抛出异常时初始化单元保持未完成
@@ -429,7 +358,6 @@ __gthread_cond_wait_recursive (__gthread_cond_t *__cond,
 //   2 = 已完成 → 直接返回
 // 异常路径：回滚 1→0 并 WakeAll，然后重抛（不吞异常）。
 // 锁/条件变量是进程级（inline 函数静态对象跨 TU 唯一；C++98 7.1.2/4）。
-// ===========================================================================
 struct __gthread_once_t
 {
   long _M_state;		// 0 = 未执行，1 = 执行中，2 = 已完成
@@ -486,7 +414,6 @@ __gthread_once (__gthread_once_t *__once, void (*__func) (void))
   return 0;
 }
 
-// ===========================================================================
 // 5. 线程私有数据（__gthread_key_*）
 //
 // (pthread_key_t, pthread_getspecific/setspecific, 析构器) 的 Win32 等价物。
@@ -496,7 +423,6 @@ __gthread_once (__gthread_once_t *__once, void (*__func) (void))
 //   * FlsSetValue 覆盖旧值时不调用旧值析构（与 pthread_setspecific 一致）；
 //   * FlsFree 不触发回调（与 pthread_key_delete 一致：线程内残留值泄漏，
 //     POSIX 同样不要求处理）。
-// ===========================================================================
 struct __gthread_key_t
 {
   DWORD _M_index;		// FlsAlloc 返回的 FLS 索引
@@ -567,7 +493,6 @@ __gthread_setspecific (__gthread_key_t __key, const void *__ptr)
   return 0;
 }
 
-// ===========================================================================
 // 6. thread（create / join / detach / self / equal / yield）
 //
 // __gthread_t 必须是**值类型**（thread::id 直接按值持有并比较）：
@@ -578,7 +503,6 @@ __gthread_setspecific (__gthread_key_t __key, const void *__ptr)
 //   * 默认构造 = { NULL, 0 }（无线程），thread::id 的默认值语义成立；
 //   * 隐式转换到 HANDLE：保持 `thread::native_handle() != 0` 这类写法可用
 //     （0 是空指针常量）；hash<thread::id> 由 thread.hpp 改为哈希 _M_id。
-// ===========================================================================
 // 线程启动/返回记录（定义见下节）：保存 callable 参数、返回值与引用计数。
 // 前向声明即可——__gthread_t 只按指针持有它。
 struct __gthread_thread_record;
@@ -779,7 +703,6 @@ __gthread_sleep_for (LONGLONG __nanoseconds)
   ::cxx14::detail::platform::win32::sleep_for_ns (__nanoseconds);
 }
 
-// ===========================================================================
 // 7. 读写锁（__gthread_rwlock_*）
 //
 // Win32 的 SRWLOCK 无法满足本库的 __gthread_rwlock_* 形状：
@@ -792,7 +715,6 @@ __gthread_sleep_for (LONGLONG __nanoseconds)
 //     与 pthread 默认实现的读者优先不同，文档化）；
 //   * unlock 按「当前线程是写者吗」判断模式——依赖调用方遵守读写锁协议
 //     （pthread 同样如此，misuse 未定义）。
-// ===========================================================================
 struct __gthread_rwlock_t
 {
   CRITICAL_SECTION _M_cs;

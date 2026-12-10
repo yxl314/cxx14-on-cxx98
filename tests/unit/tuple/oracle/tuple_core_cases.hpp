@@ -4,16 +4,14 @@
 /* ===========================================================================
  * tuple 模块 oracle 组 1（核心值语义）共享声明 / 类型 / 用例函数。
  *
- * 两侧：
- *   被测侧 memory 风格：tuple_core_oracle_test.cpp（-std=c++98，namespace TUP = cxx14）
- *   参考侧：oracle/tuple_core_oracle_stdref.cpp（-std=c++14，namespace TUP = std）
+ * 两侧：被测侧 tuple_core_oracle_test.cpp（-std=c++98，namespace TUP = cxx14），
+ * 参考侧 oracle/tuple_core_oracle_stdref.cpp（-std=c++14，namespace TUP = std）。
  * 同一份用例代码在两侧各自求值，运行期逐项比对（名字 + int 值）。
  * 本文件必须是纯 C++98 语法（两侧都可编译）。
  *
- * ODR 说明（task-162）：用例函数一律 **static inline**（TU 内链接）。两侧 TU 用
- * 不同 TUP（cxx14 / std）实例化同名不同体的函数；旧实现是全局 inline → 两 TU 的
- * 同名符号在链接期只保留一份（选谁取决于链接顺序/内联决策），MSVC 上导致
- * 「harness 假 PASS、CMake 验收 FAIL」的不可复现差异。static 后每侧各自求值。
+ * ODR：用例函数一律 **static inline**（TU 内链接）；两侧 TU 用不同 TUP 实例化
+ * 同名不同体的函数，全局 inline 会让同名符号在链接期只保留一份（MSVC 上表现为
+ * 「harness 假 PASS、CMake 验收 FAIL」的不可复现差异）。
  * =========================================================================== */
 
 struct TUPLE_CORE_CASE

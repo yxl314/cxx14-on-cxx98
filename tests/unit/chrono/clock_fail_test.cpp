@@ -1,13 +1,13 @@
 /* ===========================================================================
- * chrono 契约测试：单调时钟源故障注入（BUG-CHRONO-005 回归面）。
+ * chrono 契约测试：单调时钟源故障注入。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
  *
- * 背景：POSIX 后端的 now_monotonic_ns() 在 CLOCK_MONOTONIC 取时失败时原先静默
- * return 0 —— steady_clock 会从当前时刻倒退到 epoch，违反 is_steady==true 的
- * 承诺（狩猎 F-2）。修复后 fail-fast（abort），把「单调时钟不可用」暴露成显式
- * 进程终止；墙钟回退只走编译期钩子
- * CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY（不拿墙钟冒充单调时钟）。
+* 背景：POSIX 后端的 now_monotonic_ns() 在 CLOCK_MONOTONIC 取时失败时必须
+* fail-fast（abort），把「单调时钟不可用」暴露成显式进程终止，而不是静默
+* return 0（steady_clock 会倒退到 epoch，违反 is_steady==true 的承诺）。
+* 墙钟回退只走编译期钩子
+* CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY（不拿墙钟冒充单调时钟）。
  *
  * 故障注入钩子：CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL（平台后端内部，
  * 仅测试；生产构建不要定义）让 posix_clock_monotonic() 恒失败，同时保持

@@ -1,16 +1,12 @@
-// ===========================================================================
-// smart_ptr_concurrent_paths_test.cpp
-//
-// shared_ptr 引用计数与 weak->shared 转换的**并发路径**黑盒测试（只经聚合头）：
-//   1. _S_atomic 控制块：多线程并发拷贝/析构 shared_ptr，计数正确、对象恰好
-//      析构一次（[util.smartptr.shared]/[util.smartptr.shared.cnt]）；
-//   2. weak_ptr -> shared_ptr 转换（非 nothrow 构造）在并发下的 CAS +1 重试：
-//      两线程同时对同一 weak 做 lock/转换，结果要么成功且 use_count 增加，
-//      要么（owner 释放后）抛 bad_weak_ptr，绝不崩溃；
+// shared_ptr 引用计数与 weak->shared 转换的并发路径黑盒测试（只经聚合头）：
+//   1. _S_atomic 控制块：多线程并发拷贝/析构 shared_ptr，计数正确、对象恰好析构一次
+//      （[util.smartptr.shared]/[util.smartptr.shared.cnt]）；
+//   2. weak_ptr -> shared_ptr 转换（非 nothrow 构造）在并发下的 CAS +1 重试：两线程同时对
+//      同一 weak 做 lock/转换，要么成功且 use_count 增加，要么（owner 释放后）抛
+//      bad_weak_ptr，绝不崩溃；
 //   3. _S_mutex 控制块同样验证（互斥锁后端）。
 //
-// 并发测试在 TSan 构建下同时作为数据竞争证据（见 git 历史归档（test-rewrite-smart_ptr.md））。
-// ===========================================================================
+// 并发测试在 TSan 构建下同时作为数据竞争证据。
 
 #include <gtest/gtest.h>
 

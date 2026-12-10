@@ -1,19 +1,6 @@
-// 回归测试：平台层隔离 + <stdint.h> 自包含（深度扫描 T3）。
-//
-// 覆盖：
-//  1) detail/platform.hpp 的平台探测宏在“默认构建”下自洽（POSIX/Windows 互斥、
-//     pthread/futex/clock_gettime 能力与后端选择一致）；
-//  2) 线程后端选择：默认 = pthread 后端（POSIX/MinGW）；MSVC/Win32 = WIN32
-//     真实线程后端（CXX14_GTHREAD_WIN32）；显式 -DCXX14_GTHREAD_SINGLE 时 =
-//     单线程后端（本文件用 #if 分支同时适配三种编译方式，便于 smoke）；
-//  3) detail/bitset/stdint.hpp 的定宽类型宽度正确（无论走编译器内建宏路径
-//     还是 <stdint.h> 回退路径；CXX14_HAS_C99_STDINT 记录实际路径）；
-//  4) chrono::system_clock::now() 在三种平台分支下都能返回非负、单调不倒退的
-//     时间戳（非 POSIX 分支是秒级退化，仍应非负）；
-//  5) 上述类型上的 atomic 基本操作可运行（stdint 类型与 atomic 别名族联动）。
-//
-// 注：本测试经伞头间接获得 CXX14_PLATFORM_* 宏（平台探测头是 detail 层，
-// 消费者按 L5 纪律不直接包含）。
+// platform_test.cpp —— 平台层隔离 + <stdint.h> 自包含：平台探测宏自洽（POSIX/Windows 互斥、
+// 能力宏与后端一致）、三种线程后端选择、定宽类型宽度、chrono::now 非负不倒退、stdint 上 atomic。
+// 注：CXX14_PLATFORM_* 宏经伞头间接获得（平台探测头是 detail 层，消费者不直接包含）。
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 

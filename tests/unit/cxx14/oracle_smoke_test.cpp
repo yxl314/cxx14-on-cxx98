@@ -1,12 +1,6 @@
-/* ===========================================================================
- * Phase 0 oracle 双标准差分示例 —— **被测 cxx14 侧**（gtest TU，C++98 编译）。
- *
- * 本 TU 由 CMake GLOB 自动注册为 cxx14_test_unit_cxx14_oracle_smoke_test；
- * oracle/oracle_smoke_stdref.cpp 会被自动识别、用 C++14 编译成参考库并链接，
- * oracle/ 目录本身自动加入 include 路径（无需任何 CMake 清单）。
- *
- * 黑盒铁律：只 include 公开聚合头（本示例用伞头），不 include detail。
- * =========================================================================== */
+/* oracle 双标准差分示例 —— 被测 cxx14 侧（gtest TU，C++98 编译）；
+ * oracle/oracle_smoke_stdref.cpp 用 C++14 编译成参考库并链接，两侧逐项比对。
+ * 黑盒铁律：只 include 公开聚合头（本示例用伞头），不 include detail。 */
 
 #include <cxx14/cxx14.hpp>
 

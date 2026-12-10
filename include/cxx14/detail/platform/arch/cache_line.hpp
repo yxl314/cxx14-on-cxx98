@@ -1,45 +1,27 @@
 #ifndef CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP
 #define CXX14_DETAIL_PLATFORM_ARCH_CACHE_LINE_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/arch/cache_line.hpp —— 架构轴（cache line / 对齐 /
-// 原子宽度与 32 位撕裂）（P5）
+// 原子宽度与 32 位撕裂）
 //
-// 平台层差异优化方案 P5：把「cache line 大小、无撕裂原子宽度、硬件 RMW 宽度、
-// 伪共享隔离垫」这些**架构事实**从业务头收拢到本轴。事实来源仍是
-// detect.hpp 的归一化宏（CXX14_ARCH_X86 / _X86_64 / _ARM / _ARM64 /
+// 架构事实来自 detect.hpp 的归一化宏（CXX14_ARCH_X86 / _X86_64 / _ARM / _ARM64 /
 // _GENERIC）；本文件只做「架构 → 常量/工具」的映射，不重复探测原始宏、不引入
-// 系统头、不做条件 include。
+// 系统头、不做条件 include。atomic_futex 的等待字（32 位）用
+// is_native_atomic_width<4> 做编译期自检：futex/WaitOnAddress 直接按 32 位字地址
+// 等待，等待字必须是原生原子宽度。现有代码没有 cache line 伪共享填充；padding
+// 工具不改变任何现有类型布局。
 //
-// 当前业务头的实际情况（P5 如实记录）：
-//   * atomic 模块的「非原生宽度降级」判据之前在 atomic.hpp 内联写死
-//     （`sizeof(T) <= sizeof(void*)` 的保守近似 / __atomic_always_lock_free），
-//     那是**编译器后端判据**，语义比架构事实更细（还取决于编译器是否敢生成
-//     无锁序列），故不在本任务迁走（atomic.hpp 不在 P5 写范围）；本轴只提供
-//     下面这些架构口径，供后续任务（P6b/后续 atomic 重构）使用。
-//   * atomic_futex 的等待字（32 位）用本轴的 is_native_atomic_width<4> 做编译期
-//     自检：futex/WaitOnAddress 直接按 32 位字地址等待，等待字必须是原生原子宽度
-//     （见 atomic_futex.hpp 文件头）。
-//   * 现有代码没有 cache line 伪共享填充；本轴提供常量与 padding 工具，供
-//     后续需要时使用（不会改变任何现有类型布局）。
-//
-// 说明：
-//   * max_native_atomic_size 是「无撕裂的原生 load/store 最大宽度」的保守口径：
-//     - x86_64 / arm64：8（对齐 8 字节 load/store 原子/单指令）；
-//     - x86（32 位）：4（对齐 8 字节普通 load/store 可能被拆成两次，
-//       需 RMW/cmpxchg8b 或锁；对齐 4 字节及以下原子）；
-//     - arm（32 位）：4（普通 8 字节 load/store 可撕裂，需 ldrexd/strex 对）；
-//     - 其它（generic）：4（保守，不假设 64 位原生原子）。
-//   * max_native_rmw_size 是「硬件原子 RMW 可达到的最大宽度」：
-//     x86（32 位，lock cmpxchg8b 循环）/x86_64/arm64 为 8；arm32 为 4。
-//     这不是「单指令」保证（x86-32 的 8 字节 RMW 是 cmpxchg8b 循环），只是
-//     「可无锁实现」的口径，具体由 atomic 后端决定。
-//   * cache_line_size 取该架构最常见的值（x86/x86_64/arm64=64，arm32=32），
-//     仅用于伪共享隔离/填充建议，不参与正确性判断。
+// 口径：
+//   * max_native_atomic_size（无撕裂原生 load/store 最大宽度，保守口径）：
+//     x86_64/arm64=8（对齐 8 字节 load/store 原子/单指令）；x86/arm（32 位）=4
+//     （对齐 8 字节普通 load/store 可能撕裂，需 RMW/锁）；generic=4（保守）。
+//   * max_native_rmw_size（硬件原子 RMW 可达最大宽度）：x86-32（lock cmpxchg8b
+//     循环）/x86_64/arm64=8，arm32=4；这是「可无锁实现」口径，非单指令保证。
+//   * cache_line_size 取该架构最常见值（x86/x86_64/arm64=64，arm32=32），仅用于
+//     伪共享隔离/填充建议，不参与正确性判断。
 //
 // 本目录是后端轴：允许原始架构宏/系统头/内建/内联汇编；本文件当前不需要它们
 // （只消费归一化宏与编译器属性宏）。
-// ===========================================================================
 
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/platform/compiler/compiler.hpp>
@@ -57,8 +39,8 @@ namespace arch
  * 1. 架构归一化常量（C++98 enum 常量；全部来自 detect.hpp 的归一化宏）
  *
  * 注意：这些宏是 0/1 整型常量，组合用**按位或**而非逻辑或——clang 3.4 的
- * -Wconstant-logical-operand 会对「常量 || 常量」告警（HUNT-CONCURRENCY-004），
- * 按位或在整型常量上语义等价且无告警。
+ * -Wconstant-logical-operand 会对「常量 || 常量」告警；按位或在整型常量上
+ * 语义等价且无告警。
  * ------------------------------------------------------------------------- */
 enum
 {
@@ -91,7 +73,7 @@ enum
 	                        ? 1
 	                        : 0,
 
-	/// wait_address 契约的等待字宽度/对齐（INTERFACE.md §2：完整 32 位字）。
+	/// wait_address 契约的等待字宽度/对齐（完整 32 位字）。
 	wait_word_size = 4,
 	wait_word_align = 4
 };

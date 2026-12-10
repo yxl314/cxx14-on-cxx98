@@ -1,10 +1,8 @@
 // cxx14::unordered_set 自测（GCC 6.4 bits/unordered_set.h 的 C++98 改造版）。
 //
-// 覆盖：完整公开面（构造族/赋值/观察器/迭代器/容量/修改器/查找/桶接口/
-// 哈希策略/比较运算符/swap）、emplace(0~8 元)/emplace_hint(0~8 元)、
-// 迭代器与引用稳定性、rehash/reserve/load_factor、有状态与不可默认构造
-// 哈希器/判等器、分配计数配平、分配失败/哈希抛出异常安全、tag 移动、
-// 键不可拷贝时容器 tag 移动、随机操作序列对照 vector 模型。
+// 契约要点：完整公开面、emplace(0~8 元)/emplace_hint(0~8 元)、迭代器与引用
+// 稳定性、rehash/reserve/load_factor、有状态与不可默认构造哈希器/判等器、
+// 分配计数配平、分配失败/哈希抛出的异常安全、tag 移动、随机操作序列对照模型。
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -30,9 +28,7 @@ next_rand()
   return (g_rand >> 16) & 0x7FFFFFFFUL;
 }
 
-// ---------------------------------------------------------------------------
 // 分配计数/失败注入分配器
-// ---------------------------------------------------------------------------
 int g_alloc_count = 0;
 int g_dealloc_count = 0;
 int g_live_blocks = 0;
@@ -106,9 +102,7 @@ operator!=(const CountAlloc<T> &, const CountAlloc<U> &)
   return false;
 }
 
-// ---------------------------------------------------------------------------
 // 有状态并带计数/异常注入的哈希器与判等器
-// ---------------------------------------------------------------------------
 struct StatefulHash
 {
   int id;
@@ -220,9 +214,7 @@ struct NoCopyKeyEq
   }
 };
 
-// ---------------------------------------------------------------------------
 // 模型：无序 bag（vector），按多重集合语义比较
-// ---------------------------------------------------------------------------
 void
 model_insert(std::vector<int> &m, int v)
 {
@@ -563,7 +555,7 @@ TEST(ContainerUnorderedSet, main_cases)
     u.max_load_factor(old_mlf);
     EXPECT_TRUE(u.size() == 100);
 
-    // max_load_factor 不变量（task-30 重做的 hashtable _Prime_rehash_policy
+    // max_load_factor 不变量（hashtable 的 _Prime_rehash_policy
     // 已在任意 max_load_factor 下保证 load_factor() <= max_load_factor()）。
     {
       cxx14::unordered_set<int> mlf;
@@ -705,7 +697,7 @@ TEST(ContainerUnorderedSet, main_cases)
     EXPECT_TRUE(c.hash_function().id == 5 && c.key_eq().id == 6);
     cxx14::unordered_set<int, StatefulHash, StatefulEq> m(cxx14::move(c));
     EXPECT_TRUE(m.hash_function().id == 5 && c.empty());
-    // task-30 重做后的 hashtable 按 GCC 6.4 C++14 语义：swap 同时交换
+    // hashtable 按 GCC 6.4 C++14 语义：swap 同时交换
     // 元素/桶/哈希器/判等器/分配器；copy/tag 赋值也保留状态化 functor。
     cxx14::unordered_set<int, StatefulHash, StatefulEq> n(
       8, StatefulHash(1), StatefulEq(2));
@@ -824,4 +816,3 @@ TEST(ContainerUnorderedSet, main_cases)
 
 
 }
-

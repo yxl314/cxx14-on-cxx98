@@ -1,21 +1,7 @@
-// ===========================================================================
-// tests/unit/functional/bind_moveonly_test.cpp
-//
-// 契约簇：cxx14::bind 的 `tag<_Func>` 形参族（move-only / 可移动可调用体）。
-// 标准依据：C++14 [func.bind] p1-3——`bind(F&& f, BoundArgs&&... args)`
-//   decay-copy 保存可调用体；`_Bind` 结果对象仅在可调用体可拷贝时可拷贝，
-//   move-only 可调用体产生 move-only binder（std::bind(std::move(f), ...)）。
-// 缺陷背景：A-R4-COMPOSITE-001（P2）——bind 的 9 个 `const _Func&` 重载之外
-//   没有 tag 形参入口，`cxx14::bind(cxx14::move(move_only_functor), ...)` 把
-//   `_Func` 推成 `tag<...>` 存进 `_Bind`（类型错误）→ move-only 可调用体无法
-//   bind。修复：新增 9 个 `bind(const tag<_Func>&, ...)` 重载 + `_Bind` 的
-//   `tag<_Functor>` 构造（就地移动），返回 `rvalue<_Bind>` 载体（C++98 无移动
-//   构造，move-only 返回值的既有约定，同 make_unique：调用点用 direct-init
-//   `_Bind b(cxx14::bind(cxx14::move(f), ...))` 消费）。
-// 边界：绑定**实参**仍按值存储、无 tag 入口（§7 文档化 B 边界）；
-//   调用实参仍是左值引用（§7-4）。binder 不可拷贝由负向用例
-//   tests/negative/functional/neg_functional_bind_moveonly_copy.cpp 固化。
-// ===========================================================================
+// tests/unit/functional/bind_moveonly_test.cpp —— cxx14::bind 的 tag<_Func> 形参族
+// （move-only 可调用体，C++14 [func.bind]）：bind(move(f), ...) 就地移动保存可调用体，
+// 返回 rvalue<_Bind> 载体，调用点 direct-init 消费（C++98 无移动构造，同 make_unique 约定）。
+// 边界：绑定实参仍按值存储、无实参 tag 入口；调用实参仍是左值引用；binder 不可拷贝见负向用例。
 
 #include <gtest/gtest.h>
 
@@ -66,9 +52,6 @@ struct copyable_functor
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 0 元可调用体 + 0 个绑定实参
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, ZeroArityFunctor)
 {
   typedef cxx14::_Bind<heap_move_only_functor()> __binder;
@@ -82,9 +65,6 @@ TEST(FunctionalBindMoveOnly, ZeroArityFunctor)
   EXPECT_EQ(7, __b()); // 可重复调用
 }
 
-// ---------------------------------------------------------------------------
-// 1 元可调用体 + 1 个绑定实参/占位符
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, OneArityFunctorWithPlaceholder)
 {
   typedef cxx14::_Bind<heap_move_only_functor(cxx14::_Placeholder<1>)>
@@ -98,10 +78,9 @@ TEST(FunctionalBindMoveOnly, OneArityFunctorWithPlaceholder)
 
 TEST(FunctionalBindMoveOnly, OneArityFunctorWithBoundValue)
 {
-  // 绑定实参按值存储（本轮不新增实参 tag 入口；文档化 B 边界）
+  // 绑定实参按值存储（C++98 下无实参 tag 入口；文档化 B 边界）
   /* 变量名不得用 __bound：双下划线标识符是实现保留标识符，MSVC 19.52
-   * 前端把 __bound 当上下文关键字解析，直接报 C2513/C2059（win11 MSVC
-   * 全档 8 组实测），与 _Bind 模板解析无关。 */
+   * 前端把 __bound 当上下文关键字解析，直接报 C2513/C2059，与 _Bind 模板解析无关。 */
   int boundv = 5;
   heap_move_only_functor __f(3);
   cxx14::_Bind<heap_move_only_functor(int)> __b(
@@ -113,9 +92,6 @@ TEST(FunctionalBindMoveOnly, OneArityFunctorWithBoundValue)
   EXPECT_EQ(8, __cb(boundv));
 }
 
-// ---------------------------------------------------------------------------
-// 2 元可调用体 + 占位符重排
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, TwoArityFunctorPlaceholderReorder)
 {
   typedef cxx14::_Bind<heap_move_only_functor(cxx14::_Placeholder<2>,
@@ -129,10 +105,8 @@ TEST(FunctionalBindMoveOnly, TwoArityFunctorPlaceholderReorder)
   EXPECT_EQ(33, __b(__x, __y));
 }
 
-// ---------------------------------------------------------------------------
 // tag 形参对**可拷贝**可调用体退化为拷贝（与 thread/future 的 _Bind_tag_init
 // 分派同口径），不要求可调用体提供 tag 移动构造。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, CopyableFunctorTagFallsBackToCopy)
 {
   typedef cxx14::_Bind<copyable_functor(cxx14::_Placeholder<1>)> __binder;
@@ -143,9 +117,6 @@ TEST(FunctionalBindMoveOnly, CopyableFunctorTagFallsBackToCopy)
   EXPECT_EQ(10, __f.v); // 纯拷贝回退：源不变（与 move 语义的可观察差异，§7 边界）
 }
 
-// ---------------------------------------------------------------------------
-// 既有 const& 入口 / traits 不回归
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, ExistingEntryPointsNoRegression)
 {
   // 左值可调用体入口照旧
@@ -170,11 +141,9 @@ TEST(FunctionalBindMoveOnly, ExistingEntryPointsNoRegression)
   (void)__cb;
 }
 
-// ---------------------------------------------------------------------------
 // move-only binder 自身不可拷贝（std 语义）：运行时无法正断言（见下），编译期
 // 负向用例 neg_functional_bind_moveonly_copy.cpp 固化"拷贝 binder 必须编译失败"。
 // 这里验证可拷贝可调用体的 binder 仍**可**拷贝（不回归）。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindMoveOnly, CopyableBinderStillCopyable)
 {
   cxx14::_Bind<copyable_functor(cxx14::_Placeholder<1>)> __b(

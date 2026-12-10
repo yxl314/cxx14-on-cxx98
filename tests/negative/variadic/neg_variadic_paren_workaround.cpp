@@ -1,6 +1,5 @@
-// 负向测试（VARIADIC-001 固化）：variadic.hpp 旧注释曾承诺"含裸逗号的类型
-// 整体加一层括号后手动展开"可用；实际语言层不允许括号包裹模板实参类型
-// （`typelist<(T), null_type>` 的 T 不是合法 type-id），必须用 typedef 中转。
+// 负向边界：语言层不允许括号包裹模板实参类型（`typelist<(T), null_type>` 的 T 不是合法
+// type-id），含裸逗号的类型必须用 typedef 中转，不能用括号 workaround。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

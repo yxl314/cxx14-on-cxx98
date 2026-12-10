@@ -1,12 +1,6 @@
-/* ===========================================================================
- * utility 契约测试：[utility] 20.2 的 exchange / forward / move / declval /
- * swap —— 由本模块聚合头转出（实现位于 move/type_traits 模块，本库契约面在
- * utility 模块验收；本 TU 只 include <cxx14/utility/utility.hpp> 验证可达性）。
- *
- * 历史逃逸点：exchange 自交换保护、declval 的引用折叠/void 形态、
- * tag 载体交换（move-only）。
- * 双标准差分：oracle/exchange_stdref.cpp（C++14 std::exchange）。
- * =========================================================================== */
+/* utility 契约测试：[utility] 20.2 的 exchange / forward / move / declval / swap —— 由
+ * utility 聚合头转出（实体在 move/type_traits 模块，本库契约面在 utility 验收；本 TU
+ * 只 include <cxx14/utility/utility.hpp> 验证可达性）。差分：oracle/exchange_stdref.cpp。 */
 
 #include <cxx14/utility/utility.hpp>
 
@@ -56,8 +50,7 @@ struct Mo
 	Mo &operator=(const Mo &);
 };
 
-/* 仅拷贝赋值 + explicit tag 移动构造的元素（狩猎 FIND-UTILITY-002 的
-   “explicit tag 构造 + 常见拷贝赋值”原型；std 等价类型可移动赋值）。 */
+/* 仅拷贝赋值 + explicit tag 移动构造的元素原型（stdlib 等价类型可移动赋值）。 */
 struct EtCopyAssign
 {
 	int value;
@@ -76,7 +69,7 @@ struct EtCopyAssign
 	}
 };
 
-/* ---- oracle 求值函数（与 oracle/exchange_stdref.cpp 同名同义） ------------- */
+/* oracle 求值函数（与 oracle/exchange_stdref.cpp 同名同义） */
 
 int case_old_value()
 {
@@ -123,9 +116,7 @@ static const UT_EXCHANGE_CASE ut_exchange_cases[] = {
 };
 #undef UT_EXCHANGE_CASE
 
-/* ------------------------------------------------------------------------- */
-/* 1. oracle 差分：exchange 基础语义与 std::exchange 一致                    */
-/* ------------------------------------------------------------------------- */
+/* oracle 差分：exchange 基础语义与 std::exchange 一致 */
 TEST(UtilityExchange, OracleMatchesStd)
 {
 	const UT_EXCHANGE_CASE *std_cases = ut_exchange_std_cases();
@@ -141,9 +132,7 @@ TEST(UtilityExchange, OracleMatchesStd)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. exchange 值语义：返回旧值、写入新值（含非 int 类型）                   */
-/* ------------------------------------------------------------------------- */
+/* exchange 值语义：返回旧值、写入新值（含非 int 类型） */
 TEST(UtilityExchange, ValueSemantics)
 {
 	int v = 1;
@@ -163,9 +152,7 @@ TEST(UtilityExchange, ValueSemantics)
 	EXPECT_EQ(7, s);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. exchange(T&, tag<T>)：move-only 就地交换，旧值经 rvalue<T> 载体交付   */
-/* ------------------------------------------------------------------------- */
+/* exchange(T&, tag<T>)：move-only 就地交换，旧值经 rvalue<T> 载体交付 */
 TEST(UtilityExchange, TagCarrierMoveOnly)
 {
 	/* 非自交换：把 a 的旧值搬进载体，b 的值移动进 a */
@@ -185,9 +172,7 @@ TEST(UtilityExchange, TagCarrierMoveOnly)
 	EXPECT_EQ(9, c.value);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. declval：引用折叠/void 形态（C++98 近似：T&，仅未求值上下文）          */
-/* ------------------------------------------------------------------------- */
+/* declval：引用折叠/void 形态（C++98 近似：T&，仅未求值上下文） */
 TEST(UtilityDeclval, ReferenceCollapsing)
 {
 	/* declval 只声明不定义：只能进 sizeof/模板实参等未求值上下文。 */
@@ -207,9 +192,7 @@ TEST(UtilityDeclval, ReferenceCollapsing)
 	                            int>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. forward/move 可达性与 tag 形态（[utility.forward]/[utility.move]）     */
-/* ------------------------------------------------------------------------- */
+/* forward/move 可达性与 tag 形态（[utility.forward]/[utility.move]） */
 TEST(UtilityMoveForward, ReachabilityAndForms)
 {
 	/* 平凡类型 move 返回值副本（不搬空） */
@@ -231,9 +214,7 @@ TEST(UtilityMoveForward, ReachabilityAndForms)
 	EXPECT_TRUE(&fci == &ci);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. swap 可达性：通用 swap / 数组 swap（[utility.swap]）                    */
-/* ------------------------------------------------------------------------- */
+/* swap 可达性：通用 swap / 数组 swap（[utility.swap]） */
 TEST(UtilitySwap, Reachability)
 {
 	/* 类类型：通用 swap（三交换；类元素不走标量特化） */
@@ -261,9 +242,7 @@ TEST(UtilitySwap, Reachability)
 	EXPECT_EQ(1, ib[0]);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. pair 的 tag 载体 exchange（狩猎 FIND-UTILITY-002 回归）                 */
-/* ------------------------------------------------------------------------- */
+/* pair 的 tag 载体 exchange */
 TEST(UtilityExchange, PairTagCarrier)
 {
 	/* 6.1 平凡元素 pair：旧值经 rvalue<pair> 载体交付、新值 tag 移动赋值 */
@@ -278,7 +257,7 @@ TEST(UtilityExchange, PairTagCarrier)
 	EXPECT_EQ(4.0, a.second);
 
 	/* 6.2 explicit tag 构造 + 仅拷贝赋值元素：pair 经 tag 赋值/构造的
-	   拷贝回退路径可用（本用例在修复前编译失败） */
+	   拷贝回退路径可用 */
 	cxx14::pair<EtCopyAssign, int> e1(EtCopyAssign(5), 6);
 	cxx14::pair<EtCopyAssign, int> e2(EtCopyAssign(7), 8);
 	cxx14::rvalue<cxx14::pair<EtCopyAssign, int> > eold
@@ -289,8 +268,7 @@ TEST(UtilityExchange, PairTagCarrier)
 	EXPECT_EQ(7, e1.first.value);
 	EXPECT_EQ(8, e1.second);
 
-	/* 6.3 move-only 元素 pair：tag 构造 + tag 赋值 + rvalue 载体全链路
-	   （修复前 exchange 两条入口都不可用） */
+	/* 6.3 move-only 元素 pair：tag 构造 + tag 赋值 + rvalue 载体全链路 */
 	Mo m1(9);
 	Mo m2(11);
 	cxx14::pair<Mo, int> p1(cxx14::move(m1), 10);

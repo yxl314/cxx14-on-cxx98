@@ -42,27 +42,34 @@
 
 from __future__ import print_function
 
-import argparse
 import glob
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
-PUBLIC_MODULES = [
-    "algorithm", "atomic", "bitset", "chrono", "concurrency", "container",
-    "error", "functional", "iterator", "memory", "move", "smart_ptr", "tuple",
-    "typeindex", "type_traits", "utility", "variadic",
-]
-UMBRELLA_TEST_DIR = "cxx14"
-PUBLIC_TEST_DIRS = PUBLIC_MODULES + [UMBRELLA_TEST_DIR]
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate import profile                             # noqa: E402
+from gate.cli import guard_main                      # noqa: E402
+from gate.layout import resolve_repo                 # noqa: E402
+from gate.proc import (cmake_configure, compile_ok, find_cmake,  # noqa: E402
+                       run as _run)
+from gate.results import Checker                     # noqa: E402
+from gate.source import read_text, write_text        # noqa: E402
+
+PROF = profile.load()
+
+# 公开测试目录 = 档案模块清单 + 伞头模块（<pkg>）。
+PUBLIC_TEST_DIRS = PROF.modules + [PROF.package]
 
 ADD_TEST_RE = re.compile(r'add_test\(\s*(?:NAME\s+)?([^\s()"]+)', re.IGNORECASE)
 NEG_EXPECT_RE = re.compile(r'//[ \t]*NEG-EXPECT:[ \t]*\S')
 NEG_LINE_RE = re.compile(r'//[ \t]*NEG-LINE\b')
-CACHE_INFRA_RE = re.compile(r'CXX14_ENABLE_INFRA_TESTS:BOOL=(\w+)')
+CACHE_INFRA_RE = re.compile(r'%s:BOOL=(\w+)'
+                            % re.escape(PROF.test("infra_cache_option", "")))
 
 
 # ---------------------------------------------------------------------------
@@ -82,29 +89,14 @@ PLATFORM_CONDITIONAL_SKIPS = {
 }
 
 
-class Guard(object):
+class Guard(Checker):
     def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True):
-        self.repo = os.path.abspath(repo)
-        if os.path.isdir(os.path.join(self.repo, "src", "include", "cxx14")):
-            self.repo_root = self.repo
-            self.src = os.path.join(self.repo, "src")
-        elif os.path.isdir(os.path.join(self.repo, "include", "cxx14")):
-            # include/cxx14 直接位于 --repo 下：区分
-            #   新布局（--repo 仓库根，同时有 cmake/、config/、tools/）→ 根即仓库根；
-            #   旧布局（--repo .）→ 仓库根是上一级。
-            self.src = self.repo
-            if os.path.isdir(os.path.join(self.repo, "cmake")):
-                self.repo_root = self.repo
-            else:
-                self.repo_root = os.path.dirname(self.repo.rstrip(os.sep))
-        else:
-            raise SystemExit("无法定位仓库：%s（需要 include/cxx14）"
-                             % self.repo)
+        Checker.__init__(self)
+        layout = resolve_repo(repo, PROF.package, tool="fake_green_guard")
+        self.repo_root, self.src = layout.root, layout.src
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
         self.cxx = cxx
         self.do_compile = do_compile
-        self.violations = []
-        self.checks = 0
         self.expected = set()
         self.platform_skips = []
         self.registered = set()
@@ -112,15 +104,6 @@ class Guard(object):
         self._tmp_build = None
 
     # -- helpers ---------------------------------------------------------
-    def add(self, msg):
-        self.violations.append(msg)
-
-    def check(self, cond, msg):
-        self.checks += 1
-        if not cond:
-            self.add(msg)
-        return bool(cond)
-
     def rel(self, path):
         return os.path.relpath(path, self.repo_root).replace(os.sep, "/")
 
@@ -137,7 +120,7 @@ class Guard(object):
         name = rel_from_tests.replace("/", "_")
         if name.endswith(".cpp"):
             name = name[:-4]
-        return "cxx14_test_" + name
+        return PROF.test("target_prefix", "test_") + name
 
     def public_sources(self):
         out = []
@@ -212,40 +195,21 @@ class Guard(object):
 
     # -- 临时配置（无 --build-dir 时） -----------------------------------
     def configure_temp_build(self):
-        cmake = shutil.which("cmake") or shutil.which("cmake3")
+        cmake = find_cmake()
         if not cmake:
             return None, "环境缺 cmake，无法验证 CTestTestfile/登记数"
-        tmp = tempfile.mkdtemp(prefix="cxx14_fake_green_cfg_")
+        tmp = tempfile.mkdtemp(prefix="gate_fake_green_cfg_")
         self._tmp_build = tmp
-        try:
-            out = subprocess.run([cmake, "--version"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT)
-            ver_text = out.stdout.decode("utf-8", "replace")
-            m = re.search(r"version\s+(\d+)\.(\d+)", ver_text)
-            modern = bool(m and (int(m.group(1)) > 3 or
-                                 (int(m.group(1)) == 3 and int(m.group(2)) >= 13)))
-            if modern:
-                cmd = [cmake, "-S", self.src, "-B", tmp,
-                       "-DCXX14_BUILD_TESTS=ON",
-                       "-DCXX14_ENABLE_INFRA_TESTS=ON",
-                       "-DCXX14_ENABLE_INSTALL=OFF",
-                       "-DCMAKE_BUILD_TYPE=Release"]
-            else:
-                cmd = [cmake, self.src,
-                       "-DCXX14_BUILD_TESTS=ON",
-                       "-DCXX14_ENABLE_INFRA_TESTS=ON",
-                       "-DCXX14_ENABLE_INSTALL=OFF",
-                       "-DCMAKE_BUILD_TYPE=Release"]
-            proc = subprocess.run(cmd, cwd=None if modern else tmp,
-                                  stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, timeout=600)
-            if proc.returncode != 0:
-                tail = proc.stdout.decode("utf-8", "replace")[-800:]
-                return None, "临时 configure 失败（rc=%d）：%s" % (
-                    proc.returncode, tail)
-            return tmp, ""
-        finally:
-            pass
+        opts = ["-D%s" % o for o in PROF.test(
+            "configure_options",
+            ["CXX14_BUILD_TESTS=ON", "CXX14_ENABLE_INFRA_TESTS=ON",
+             "CXX14_ENABLE_INSTALL=OFF"])]
+        cmd, cwd = cmake_configure(cmake, self.src, tmp,
+                                   opts + ["-DCMAKE_BUILD_TYPE=Release"])
+        rc, out = _run(cmd, timeout=600, cwd=cwd)
+        if rc != 0:
+            return None, "临时 configure 失败（rc=%d）：%s" % (rc, out[-800:])
+        return tmp, ""
 
     def cxx14_capable(self):
         """编译器是否支持 -std=c++14（centos6 gcc 4.4.7 不支持：oracle 真编译
@@ -255,24 +219,10 @@ class Guard(object):
             # 否则老编译器（centos6 gcc 4.4.7）上 selftest 会因 oracle 配对
             # 测试被「能力跳过」而与合成构建目录的登记对账自相矛盾。
             return True
-        if getattr(self, "_cxx14_ok", None) is not None:
-            return self._cxx14_ok
-        fd, path = tempfile.mkstemp(suffix=".cpp", prefix="cxx14_probe_")
-        os.close(fd)
-        try:
-            with open(path, "w") as fp:
-                fp.write("int main() { return 0; }\n")
-            proc = subprocess.run([self.cxx, "-std=c++14", "-fsyntax-only", path],
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  timeout=120)
-            self._cxx14_ok = (proc.returncode == 0)
-        except (OSError, subprocess.TimeoutExpired):
-            self._cxx14_ok = False
-        finally:
-            try:
-                os.unlink(path)
-            except OSError:
-                pass
+        if getattr(self, "_cxx14_ok", None) is None:
+            self._cxx14_ok = compile_ok(
+                self.cxx, "int main() { return 0; }\n",
+                ["-std=c++14", "-fsyntax-only"])[0]
         return self._cxx14_ok
 
     # -- 检查主体 --------------------------------------------------------
@@ -367,15 +317,17 @@ class Guard(object):
             for rel in self.test_sources_for(self.infra_sources()):
                 self.expected.add(self.target_name(rel))
             for path in self.repro_sources():
-                self.expected.add("cxx14_repro_" +
+                self.expected.add(PROF.test("repro_prefix", "repro_") +
                                   os.path.basename(path)[:-4])
         missing = sorted(self.expected - names)
         self.check(not missing,
                    "测试源存在但未登记 CTest（被静默丢弃）%d 个：%s"
                    % (len(missing), ", ".join(missing[:10])))
-        phantom = sorted(n for n in names
-                         if n.startswith(("cxx14_test_", "cxx14_repro_"))
-                         and n not in self.expected)
+        phantom = sorted(
+            n for n in names
+            if n.startswith((PROF.test("target_prefix", "test_"),
+                             PROF.test("repro_prefix", "repro_")))
+            and n not in self.expected)
         self.check(not phantom,
                    "CTest 登记了不存在的测试目标（幽灵/陈旧登记）%d 个：%s"
                    % (len(phantom), ", ".join(phantom[:10])))
@@ -392,26 +344,16 @@ class Guard(object):
 
         # 反假绿设施本身必须真实登记（否则纯净度/负向检查被静默摘除）
         if self.infra:
-            for gate in ("negative_tests", "test_purity_guard"):
+            for gate in PROF.test("infra_gate_tests", []):
                 self.check(gate in names,
                            "反假绿设施未登记 CTest（检查被静默摘除）：%s" % gate)
         return self.finish()
 
     def compile_stdref(self, path, oracle_dir):
-        cmd = [self.cxx, "-std=c++14", "-fsyntax-only",
-               "-I", oracle_dir, path]
-        try:
-            proc = subprocess.run(cmd, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, timeout=180)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return 1, "编译失败：%s" % exc
-        out = proc.stdout.decode("utf-8", "replace")
-        diag = ""
-        for line in out.splitlines():
-            if "error" in line.lower():
-                diag = line.strip()[:200]
-                break
-        return proc.returncode, diag or "rc=%d" % proc.returncode
+        ok, diag = compile_ok(self.cxx, read_text(path),
+                              ["-std=c++14", "-fsyntax-only",
+                               "-I", oracle_dir])
+        return (0 if ok else 1), diag
 
     def _env_error(self, msg):
         self.add("环境错误：" + msg)
@@ -419,22 +361,12 @@ class Guard(object):
 
     # -- 输出 ------------------------------------------------------------
     def finish(self, env_error=False):
-        if self.violations:
-            print("fake_green_guard：检查 %d 项（登记数/源数对账/负向规格/"
-                  "oracle 真编译/门禁登记）" % self.checks)
-            print("违规 %d 项：" % len(self.violations))
-            for item in self.violations:
-                print("  - %s" % item)
-            print("小结：FAIL（违规 %d）" % len(self.violations))
-            if env_error:
-                return 2
-            return 1 if _GATE_MODE else 0
-        print("fake_green_guard：检查 %d 项（登记数/源数对账/负向规格/"
-              "oracle 真编译/门禁登记）" % self.checks)
-        print("SUMMARY violations=0")
-        print("小结：PASS（预期登记 %d / 实际登记 %d / 源对账一致）"
-              % (len(self.expected), len(self.registered)))
-        return 0
+        return self.report(
+            "fake_green_guard（登记数/源数对账/负向规格/oracle 真编译/门禁登记）",
+            _GATE_MODE,
+            "预期登记 %d / 实际登记 %d / 源对账一致"
+            % (len(self.expected), len(self.registered)),
+            env_error=env_error)
 
     def cleanup(self):
         if self._tmp_build:
@@ -448,12 +380,7 @@ _GATE_MODE = True
 # ---------------------------------------------------------------------------
 # selftest：合成仓库 + 合成构建目录，证明门禁能真实判 FAIL
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fp:
-        fp.write(text)
+_write = write_text
 
 
 def _fixture(base, name, *, with_test=True, register=True, testfile=True,
@@ -528,33 +455,20 @@ def run_selftest():
 
 
 def main():
-    global _GATE_MODE
-    parser = argparse.ArgumentParser(
-        description="反假绿自检：ctest 登记数/测试源数/CTestTestfile + "
-                    "负向规格 + oracle 真编译 C++14 参考侧")
-    parser.add_argument("--repo", default=None)
-    parser.add_argument("--build-dir", default=None)
-    parser.add_argument("--cxx", default="g++")
-    parser.add_argument("--gate", action="store_true")
-    parser.add_argument("--selftest", action="store_true")
-    parser.add_argument("--no-compile", action="store_true",
-                        help="跳过 oracle C++14 编译检查（仅调试用）")
-    args = parser.parse_args()
-    _GATE_MODE = bool(args.gate)
+    def setup(parser):
+        parser.add_argument("--no-compile", action="store_true",
+                            help="跳过 oracle C++14 编译检查（仅调试用）")
 
-    if args.selftest:
-        return run_selftest()
+    def make_guard(repo, args):
+        global _GATE_MODE
+        _GATE_MODE = bool(args.gate)
+        return Guard(repo, args.build_dir, args.cxx,
+                     do_compile=not args.no_compile)
 
-    repo = args.repo
-    if not repo:
-        repo = os.path.normpath(
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    guard = Guard(repo, args.build_dir, args.cxx,
-                  do_compile=not args.no_compile)
-    try:
-        return guard.run()
-    finally:
-        guard.cleanup()
+    return guard_main(
+        "反假绿自检：ctest 登记数/测试源数/CTestTestfile + "
+        "负向规格 + oracle 真编译 C++14 参考侧",
+        make_guard, run_selftest, setup)
 
 
 if __name__ == "__main__":

@@ -1,27 +1,17 @@
-// ===========================================================================
 // tests/unit/tuple/tuple_bug_nested_ref_swap_test.cpp
 //
-// 【缺陷回归】R2-TUPLE-001：嵌套 tuple 含引用元素时，swap 丢失被引用值。
+// 回归：嵌套 tuple 含引用元素时，swap 不能丢失被引用值。
 //
-// 最小复现（Round-2 狩猎 + lead 独立复现）：
 //   int a=1,b=2;
 //   tuple<tuple<int&> > t((tuple<int&>(a))), u((tuple<int&>(b)));
-//   t.swap(u);   // cxx14: a=2 b=2（错）；std: a=2 b=1（对）
+//   t.swap(u);   // 错：a=2 b=2；对：a=2 b=1
 //
-// 根因：_Tuple_impl::_M_swap 用 tuple_swap_one 交换单元素；原分派对"有 tag
-// 移动构造"的元素一律用 tag 三交换（tmp=move(a); a=move(b); b=move(tmp)）。
-// 当元素本身是 tuple<int&> 时，tag 赋值是"写穿引用"，第二次赋值把 b 的
-// referent 也写成 a 的新值 → 两个 referent 变成同一值（数据丢失）。
-// std/GCC std::tuple 的 _M_swap 用 `using std::swap; swap(head1,head2)`，
-// 对嵌套 tuple 命中 tuple 的 swap → 逐元素（最终对 int& 做值互换）。
-//
-// 修复：tuple_swap_impl 增加"有成员 swap"分支并优先于 tag 三交换
-// （本库 tuple 自身与 unique_ptr 等都有成员 swap；member swap 与 std 的
-// ADL swap 在本库类型上语义等价）。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//           -I include tests/unit/tuple/tuple_bug_nested_ref_swap_test.cpp -o /tmp/t
-// ===========================================================================
+// 根因：_Tuple_impl::_M_swap 对"有 tag 移动构造"的元素用 tag 三交换；当元素
+// 本身是 tuple<int&> 时，tag 赋值是"写穿引用"，第二次赋值把 b 的 referent
+// 也写成 a 的新值 → 数据丢失。std::tuple 的 _M_swap 用 `using std::swap;
+// swap(head1,head2)`，对嵌套 tuple 命中 tuple 的 swap → 逐元素互换。
+// 实现：tuple_swap_impl 增加"有成员 swap"分支并优先于 tag 三交换（member swap
+// 与 std 的 ADL swap 在本库类型上语义等价）。
 
 #include <gtest/gtest.h>
 

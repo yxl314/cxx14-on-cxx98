@@ -1,18 +1,10 @@
 /* ===========================================================================
- * typeindex 模块 · 公开接口黑盒契约测试（task-61，-std=c++98 编译）
+ * typeindex 模块 · 公开接口黑盒契约测试（-std=c++98）
  *
- * 标准依据：C++14 [type.index]（type_index 类成员）、[type.index.hash]
- * （hash<type_index> Returns: index.hash_code()）、[type.info]
- * （type_info 的 ==/before/name/hash_code 宿主语义）。
- *
- * 覆盖：构造/拷贝/赋值、==/!=/</<=/>/>=、hash_code、name、hash<type_index>、
- * 有序/无序容器键可用性、容器 swap（TYPEINDEX-001 ADL 回归）、异常类型匹配、
- * 内部链接类型与函数局部类的单 TU 行为、与宿主 std::type_info 的委托一致性。
- *
- * 黑盒：只 include 模块聚合头 + 公开容器聚合头（容器键契约需要）。
- * 已知 B 类边界（见 docs/test-contract/typeindex.md）：内部链接类型跨 TU 身份
- * 由宿主 ABI 决定（跨 TU 对拍见 typeindex_cross_tu_test.cpp）；hash_code 数值
- * 跨实现不承诺（本文件只测关系不变量）。
+ * 标准依据：C++14 [type.index]/[type.index.hash]/[type.info]；只 include 模块
+ * 聚合头 + 公开容器聚合头（容器键契约需要）。
+ * B 类边界：内部链接类型跨 TU 身份由宿主 ABI 决定；hash_code 数值跨实现不承诺
+ * （本文件只测关系不变量，跨 TU 对拍见 typeindex_cross_tu_test.cpp）。
  * =========================================================================== */
 
 #include <cxx14/typeindex/typeindex.hpp>
@@ -328,9 +320,8 @@ TEST(TypeIndex, UsableAsUnorderedContainerKey)
 
 TEST(TypeIndex, UnorderedContainerSwapWithTypeIndexKeys)
 {
-	/* 历史缺陷 BUG-TYPEINDEX-001：unordered_*<type_index> 的 swap 内部对
-	 * hashtable 用未限定 swap，触发 ADL 二义 -> 编译失败。修后三种形态都应
-	 * 可用且语义正确。 */
+	/* 回归：unordered_*<type_index> 的 swap 不能用未限定 swap（ADL 二义 ->
+	 * 编译失败）；三种形态都应可用且语义正确。 */
 	cxx14::unordered_map<cxx14::type_index, int> a;
 	cxx14::unordered_map<cxx14::type_index, int> b;
 	a[cxx14::type_index(typeid(ti_shared::alpha))] = 1;

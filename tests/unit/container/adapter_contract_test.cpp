@@ -1,18 +1,11 @@
 /* ===========================================================================
- * 容器适配器契约测试（[container.adaptors] 23.6）：
- * queue / stack / priority_queue。
+ * 容器适配器契约测试（[container.adaptors] 23.6）：queue / stack / priority_queue。
  *
- * 黑盒：只 include <cxx14/container/container.hpp>。覆盖契约：
- *   - queue：push/pop/front/back/size/empty/emplace/swap、底层容器可替换
- *     （deque/list）、六个比较运算符（C++14 定义）
- *   - stack：push/pop/top/size/empty/emplace/swap、底层容器可替换
- *     （deque/vector/list）、六个比较运算符
- *   - priority_queue：堆性质（push 后 top 最大、pop 序列单调不增）、
- *     Compare 定制（greater → 小顶堆）、区间构造、容器可替换（deque/vector）、
- *     emplace 0~8 元、swap；
- *   - **priority_queue 不提供任何比较运算符**（C++14 无，负向见
- *     tests/negative/container/neg_adapter_priority_queue_compare.cpp）
- *   - oracle 双标准差分
+ * 黑盒：只 include <cxx14/container/container.hpp>。覆盖 queue/stack 基本操作、
+ *   底层容器可替换（deque/list/vector）、六个比较运算符；priority_queue 堆性质、
+ *   Compare 定制（greater → 小顶堆）、区间构造、容器可替换、emplace 0~8 元、swap。
+ * **priority_queue 不提供任何比较运算符**（C++14 无，负向见
+ *   tests/negative/container/neg_adapter_priority_queue_compare.cpp）。
  * =========================================================================== */
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -61,9 +54,6 @@ int pq_heap_extract_sum(PQ pq) // 值拷贝后逐个弹出
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// queue：基本操作 + 底层容器可替换
-// ---------------------------------------------------------------------------
 TEST(AdapterContract, QueueBasics)
 {
   cxx14::queue<int> q;
@@ -113,9 +103,6 @@ TEST(AdapterContract, QueueBasics)
   EXPECT_EQ(e.size(), 2u);
 }
 
-// ---------------------------------------------------------------------------
-// stack：基本操作 + 底层容器可替换
-// ---------------------------------------------------------------------------
 TEST(AdapterContract, StackBasics)
 {
   cxx14::stack<int> s;
@@ -160,9 +147,6 @@ TEST(AdapterContract, StackBasics)
   EXPECT_EQ(b.top(), 11);
 }
 
-// ---------------------------------------------------------------------------
-// queue / stack 比较运算符（C++14 六个）
-// ---------------------------------------------------------------------------
 TEST(AdapterContract, QueueStackComparisons)
 {
   cxx14::queue<int> q1, q2, q3;
@@ -191,9 +175,6 @@ TEST(AdapterContract, QueueStackComparisons)
   EXPECT_TRUE(s1 != s3);
 }
 
-// ---------------------------------------------------------------------------
-// priority_queue：堆性质 + 定制比较器 + 区间构造
-// ---------------------------------------------------------------------------
 TEST(AdapterContract, PriorityQueueHeapProperty)
 {
   cxx14::priority_queue<int> pq;
@@ -284,9 +265,6 @@ TEST(AdapterContract, PriorityQueueHeapProperty)
   EXPECT_EQ(moved.top(), 6);
 }
 
-// ---------------------------------------------------------------------------
-// priority_queue 比较运算符：不提供（C++14 无）；std::priority_queue 同
-// ---------------------------------------------------------------------------
 TEST(AdapterContract, PriorityQueueNoComparisons)
 {
   EXPECT_FALSE(has_equal_operator<cxx14::priority_queue<int> >::value);
@@ -303,9 +281,6 @@ TEST(AdapterContract, PriorityQueueNoComparisons)
   EXPECT_EQ(b.top(), 1);
 }
 
-// ---------------------------------------------------------------------------
-// oracle 双标准差分：适配器语义（cxx14 C++98 侧）
-// ---------------------------------------------------------------------------
 namespace
 {
 
@@ -544,7 +519,6 @@ const int tt_local_count =
 
 } // namespace
 
-/* 双标准差分：cxx14（C++98 编译）与 std（C++14 编译参考库）逐项一致。 */
 TEST(AdapterContract, OracleCasesMatchStd)
 {
   const TT_ADAPTER_CASE *std_cases = tt_adapter_std_cases();

@@ -1,19 +1,7 @@
-// ===========================================================================
-// tests/unit/functional/bind_tag_arity_test.cpp
-//
-// 契约簇：cxx14::bind 的 `tag<_Func>` 形参族（0~8 个绑定实参，共 9 个重载）。
-// 标准依据：C++14 [func.bind] p1-3 的 `bind(F&& f, BoundArgs&&... args)` 以
-//   move/decay-copy 保存可调用体的 C++98 等价入口（A-R4-COMPOSITE-001 修复）。
-// 目的：实例化并**实际执行** bind(const tag<_Func>&, b0..bN) 的全部 9 个重载
-//   （N=0..8），使新增 tag 重载的函数体/闭括号行与 `_Bind(const tag<_Functor>&,
-//   ...)` 构造族进入覆盖率统计；并验证 direct-init 载体消费后的调用结果。
-// 黑盒：只 include 模块聚合头；0~2 元档复用 oracle/functional_test_util.hpp 的
-//   fun0..fun2（带 result_type，返回值为各实参加权，便于校验实参个数/顺序）；
-//   3~8 元档使用本文件定义的 move-only 非平凡析构可调用体（同时验证 tag 就地
-//   移动语义，并让高元数档的清理路径归属到正常返回）。
-// 边界：tag 形参族返回 `rvalue<_Bind<...>>` 载体（C++98 无移动构造），调用点
-//   按既有约定 direct-init 消费，见 docs/test-contract/functional.md §2 差异 #12。
-// ===========================================================================
+// tests/unit/functional/bind_tag_arity_test.cpp —— cxx14::bind 的 tag<_Func> 形参族
+// （0~8 个绑定实参共 9 个重载，C++14 [func.bind] 的 C++98 等价入口）：实例化并实际执行
+// 全部 9 个重载；0~2 元档复用 oracle 的 fun0..fun2，3~8 元档用本文件 move-only 可调用体
+// 同时验证 tag 就地移动。载体约定见 docs/test-contract/functional.md §2 差异 #12。
 
 #include <gtest/gtest.h>
 
@@ -24,15 +12,12 @@
 namespace
 {
 
-// tag 形参族的 9 个绑定实参数（0..8）对应的 binder 类型。
 typedef cxx14::_Bind<fntest::fun0()> bind0_type;
 typedef cxx14::_Bind<fntest::fun1(int)> bind1_type;
 typedef cxx14::_Bind<fntest::fun2(int, int)> bind2_type;
 
 // 3..8 元档改用“非平凡析构 + tag 移动构造”的 move-only 可调用体：既验证高元数
-// 档的 tag 就地移动语义，又让这些 tag 重载走“存在局部清理对象”的实例化形态
-// （-O0 --coverage 下闭括号清理行才会被归属到正常返回路径；纯平凡可调用体的
-// 同名实例化只有 EH 合成块，会产生无法执行的记帐行）。
+// 档的 tag 就地移动语义，又让这些 tag 重载走“存在局部清理对象”的实例化形态。
 struct move_only_multiarity
 {
   typedef int result_type;
@@ -94,9 +79,6 @@ typedef cxx14::_Bind<
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// N = 0..2：bind(const tag<_Func>& [, b0, b1])
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindTagArity, TagOverloadZeroToTwoBoundArgs)
 {
   // N=0：fun0()，无绑定实参
@@ -121,9 +103,6 @@ TEST(FunctionalBindTagArity, TagOverloadZeroToTwoBoundArgs)
   }
 }
 
-// ---------------------------------------------------------------------------
-// N = 3..5：bind(const tag<_Func>&, b0, b1, ..., b(N-1))
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindTagArity, TagOverloadThreeToFiveBoundArgs)
 {
   // N=3：f(1, 2, 3) = 123
@@ -149,9 +128,6 @@ TEST(FunctionalBindTagArity, TagOverloadThreeToFiveBoundArgs)
   }
 }
 
-// ---------------------------------------------------------------------------
-// N = 6..8：bind(const tag<_Func>&, b0, b1, ..., b(N-1))（定长上限档）
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindTagArity, TagOverloadSixToEightBoundArgs)
 {
   // N=6：f(1..6) = 1+2+3+4+5+6 + 6 = 27
@@ -177,10 +153,8 @@ TEST(FunctionalBindTagArity, TagOverloadSixToEightBoundArgs)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 8 元档 + move-only 可调用体：tag 形参把可调用体**就地移动**进 binder（源对象
 // 进入 moved-from 状态，v 置 -1），并实际执行 8 元 tag 重载的返回/清理路径。
-// ---------------------------------------------------------------------------
 namespace
 {
 struct move_only_fun8

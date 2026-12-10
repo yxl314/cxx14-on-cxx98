@@ -1,0 +1,16 @@
+# functional 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
+# 共 5 条。
+
+## cxx14/functional/bind.hpp
+cxx14/functional/bind.hpp:3521 sha=c2b7df6201fd [EH] bind(f,b0,b1) 定长重载函数收尾行：返回临时 _Bind 的 EH landing-pad 行映射，gcov 记 count=0（函数体本身已覆盖）
+
+## cxx14/functional/function.hpp
+cxx14/functional/function.hpp:2349 sha=7a310e4dbca8 [EH] _M_manager 的 switch 入口 EH 记账行（case 分支已覆盖，函数入口 landing-pad 记在 switch 行）
+cxx14/functional/function.hpp:2370 sha=71b822126e9f [C] 防御性 switch default（BUG-FUNCTIONAL-012：-Wall 要求枚举全覆盖；正常操作码不可达）
+cxx14/functional/function.hpp:2371 sha=db2eeaf2f910 [C] 同上的 default break;（防御未来新增操作码）
+
+## cxx14/functional/invoke.hpp
+cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [C] gcov 签名行/内联克隆伪影（体行已执行；}）

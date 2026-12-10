@@ -1,18 +1,8 @@
-/* ===========================================================================
- * typeindex 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/typeindex.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。行为正确性由 typeindex_test.cpp /
- * oracle 差分保证；本文件负责行为测试抓不到的那一类缺陷：
- *   - 接口不存在 / 重载缺失            → 编译失败（正是要的 bug 信号）
- *   - 返回类型不符（如承诺 iterator 却返回 void）
- *   - 参数类型 / 引用性 / 常量性不符
- *   - 类模板/别名未提供
- *
- * 门禁：tools/conformance_guard.py 强制每个 A/B 契约行有
- * `// CONFORMANCE-ROW: typeindex:<行号>` 标记，且标记块内必须有
- * CXX14_CONFORMANCE_* 宏（空标记不允许）；探针文件禁止条件编译。
- * =========================================================================== */
+/* typeindex 模块 · 公开接口签名级一致性探针
+*
+* 把 docs/test-contract/typeindex.md §1 的 A/B 契约行变成「可编译的精确签名检查 +
+* 真实调用」，抓接口缺失 / 返回类型 / 参数类型、引用性与常量性不符；
+* 行为正确性由 typeindex_test.cpp / oracle 差分保证。 */
 
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/container/container.hpp>

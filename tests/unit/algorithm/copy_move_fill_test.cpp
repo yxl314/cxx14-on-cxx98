@@ -1,13 +1,6 @@
-/* ===========================================================================
- * algorithm 复制 / 移动 / 变换 / 填充类算法黑盒测试（[alg.copy] 25.3、
- * [alg.transform] 25.4、[alg.fill] 25.6、[alg.generate] 25.7）。
- *
- * 覆盖：copy / copy_backward / copy_if / copy_n / move（算法版）/
- *       move_backward / swap_ranges / transform（一元/二元）/
- *       fill / fill_n / generate / generate_n。
- * 边界：空区间、单元素、重叠区间、n=0、（move）平凡类型 = 拷贝语义、
- *       tag 移动类型真正搬走资源、const 源退化为拷贝、输入/前向迭代器分派。
- * =========================================================================== */
+/* algorithm 复制 / 移动 / 变换 / 填充类算法黑盒测试（[alg.copy] 25.3、
+ * [alg.transform] 25.4、[alg.fill] 25.6、[alg.generate] 25.7）。边界：空区间、
+ * 单元素、重叠区间、n=0、tag 移动真正搬走资源、const 源退化为拷贝、迭代器分派。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/algorithm/algorithm.hpp>

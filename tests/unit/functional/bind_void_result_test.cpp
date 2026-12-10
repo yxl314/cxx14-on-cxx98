@@ -1,18 +1,8 @@
-// ===========================================================================
-// tests/unit/functional/bind_void_result_test.cpp
-//
 // 契约簇：`cxx14::bind<R>(...)` 的显式结果类型形态（TR1/libstdc++ 扩展，
-//         C++14 GCC 6.4 仍提供），重点覆盖 R = void 的返回值丢弃路径。
-// 标准依据：TR1 [tr1.func.bind] / libstdc++ `_Bind_result<_Result, ...>` 语义：
-//   调用结果按 R 转换后返回；R = void 时调用表达式合法、返回值被丢弃
-//   （对齐 libstdc++ `__invoke_r<void>` / `static_cast<void>(expr)`）。
-// 回归背景：P0 FIND-FUNCTIONAL-001 —— 修复前显式 `bind<void>` 会在重载决议
-//   阶段实例化 `tag<void>` 形成 `void&` 硬错误，并在 `_Bind_result<void,...>`
-//   的 `return _M_f(...)` 上报告 "return-statement with a value, in function
-//   returning 'void'"。本 TU 实例化并**实际执行** 0~8 元全部档位，防止回归。
-// 黑盒：只 include 模块聚合头 + oracle/functional_test_util.hpp 的 fun0..fun8，
-//   不依赖任何实现细节类型名。
-// ===========================================================================
+// C++14 GCC 6.4 仍提供），重点覆盖 R = void 的返回值丢弃路径：调用结果按 R
+// 转换后返回，R = void 时调用合法、返回值被丢弃（对齐 libstdc++ __invoke_r）。
+// 回归：显式 bind<void> 曾在重载决议阶段实例化 tag<void> 形成 void& 硬错误，
+// 本 TU 实跑 0~8 元全部档位防回归；黑盒只 include 聚合头 + functional_test_util.hpp。
 
 #include <gtest/gtest.h>
 
@@ -74,10 +64,8 @@ struct object_with_method
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 0~8 元：bind<void> 实例化 + 存入 function<void(...)> 后调用（返回值丢弃）。
 // 覆盖 `_Bind_result<void, F(...)>` 的 9 个档位 operator() 族。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindVoid, ZeroToEightArity)
 {
   bool ok0 = false;
@@ -128,9 +116,7 @@ TEST(FunctionalBindVoid, ZeroToEightArity)
   EXPECT_TRUE((bool)f1);
 }
 
-// ---------------------------------------------------------------------------
 // R = void 的调用语义：恰好调用一次、返回值丢弃、异常照常传播。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindVoid, DiscardsReturnValueAndCallsOnce)
 {
   void_calls() = 0;
@@ -153,9 +139,7 @@ TEST(FunctionalBindVoid, VoidReturningFunctorWorks)
   EXPECT_EQ(42, value);
 }
 
-// ---------------------------------------------------------------------------
 // 绑定实参 + 占位符重排：void 形态下 INVOKE 实参顺序保持不变。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindVoid, BoundArgumentsAndPlaceholders)
 {
   rec_a() = 0;
@@ -175,9 +159,7 @@ TEST(FunctionalBindVoid, BoundArgumentsAndPlaceholders)
   EXPECT_EQ(1, rec_b());
 }
 
-// ---------------------------------------------------------------------------
 // 成员函数指针作可调用体（R = void 的 INVOKE 形态）。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindVoid, MemberFunctionPointer)
 {
   object_with_method obj(40);
@@ -192,9 +174,7 @@ TEST(FunctionalBindVoid, MemberFunctionPointer)
   EXPECT_TRUE((bool)g);
 }
 
-// ---------------------------------------------------------------------------
 // 回归保护：R 非 void 的显式结果类型语义不因 void 修复而改变。
-// ---------------------------------------------------------------------------
 TEST(FunctionalBindVoid, NonVoidExplicitResultUnchanged)
 {
   int arg = 4;

@@ -1,5 +1,5 @@
-/* 覆盖率续补 TU 3（task-112）：分配失败注入（全局 operator new 计数 + 定点抛
- * bad_alloc）覆盖 future/promise/packaged_task/thread/cv 的 new-表达式 EH 边；
+/* 分配失败注入（全局 operator new 计数 + 定点抛 bad_alloc）覆盖
+ * future/promise/packaged_task/thread/cv 的 new-表达式 EH 边；
  * 以及“结果对象拷贝构造抛异常”的 setter catch 路径。
  * 说明：坏分配注入只用于覆盖异常清理边，每个操作在 finally 式恢复 fail_at 后
  * 必须仍成功执行一次（断言正常路径正确）。 */
@@ -11,10 +11,10 @@
 #include <new>
 #include <stdexcept>
 
-/* 全局 operator new 里的计数/注入点必须是真原子操作（三后端并集，task-136）：
+/* 全局 operator new 里的计数/注入点必须是真原子操作（三后端并集）：
  *   1) GCC >= 4.7 / Clang：__atomic_* 内建（__ATOMIC_SEQ_CST 存在）；
- *   2) 老 GCC/Clang（centos6 g++ 4.4.7 等）：退化为 __sync_*（GCC 4.1+）；
- *   3) MSVC：无 __atomic_* 或 __sync_* 内建（C3861 实测）→ _Interlocked* 等价实现。
+ *   2) 老 GCC/Clang（g++ 4.4.7 等）：退化为 __sync_*（GCC 4.1+）；
+ *   3) MSVC：无 __atomic_* 或 __sync_* 内建 → _Interlocked* 等价实现。
  * 语义：add_fetch 返回**新值**（ExchangeAdd 返回旧值，故 +v）。
  * 注意：不能按 `defined(__ATOMIC_SEQ_CST)` 探测——cxx14 自己的
  * detail/platform/support/pre47_compat.hpp 会为老编译器补齐 __ATOMIC_* 宏，
@@ -61,7 +61,7 @@ static long g_fail_at = -1;
 // 测试基建约定（非库代码）——抑制该配对告警（g++ 专用；clang 不报）。
 /* -Wmismatched-new-delete 是 GCC 11+ 诊断项；更老 GCC（g++4.4.7/5.4）既不
  * 需要该抑制，也不支持该 diagnostic pragma 选项（-Wpragmas 告警），故按版本
- * 门控（HUNT-CONCURRENCY-003）。 */
+ * 门控。 */
 #if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wmismatched-new-delete"
@@ -94,7 +94,7 @@ void operator delete[](void *p) throw()
   std::free(p);
 }
 
-/* HUNT-CONCURRENCY-002：与自定义 operator new/operator new[]（内部 std::malloc）
+/* 与自定义 operator new/operator new[]（内部 std::malloc）
  * 配对的全局 operator delete；缺失时 new 出来的对象由默认 operator delete 释放，
  * 跨分配器释放属未定义/不可移植行为，ASan 报 alloc-dealloc-mismatch。 */
 void operator delete(void *p) throw()
@@ -129,7 +129,7 @@ void inject_alloc_failures()
 #if defined(_MSC_VER)
       catch (const cxx14::system_error &)
         {
-          /* task-154（D 类平台边界）：线程创建的分配失败注入在 Win32 后端
+          /* D 类平台边界：线程创建的分配失败注入在 Win32 后端
            * 走 `new (std::nothrow)` 记录结构 → 失败映射为
            * cxx14::system_error(EAGAIN)（与 pthread_create 资源不足语义
            * 一致），而不是 bad_alloc。两种都算覆盖到 new-表达式 EH 边。 */

@@ -1,49 +1,27 @@
-// ===========================================================================
 // cxx14/iterator/iterator.hpp —— <iterator> 的 C++98 改造版
 //
-// 源：GCC 6.4 libstdc++ 的 range-access / 迭代器实现，逐段拷贝改造：
-//   - bits/stl_iterator_base_types.h  (241 行；tags / iterator 基类 / iterator_traits)
-//   - bits/stl_iterator_base_funcs.h  (232 行；__distance/distance/__advance/
-//                                      advance/next/prev)
-//   - bits/stl_iterator.h             (1262 行；reverse_iterator / make_reverse_iterator /
-//                                      back/front/insert_iterator / move_iterator；
-//                                      __normal_iterator 为 libstdc++ 内部实现，容器各自
-//                                      提供适配器，故跳过)
-//   - bits/stream_iterator.h          (221 行；istream_iterator / ostream_iterator)
-//   - bits/streambuf_iterator.h       (412 行；istreambuf_iterator / ostreambuf_iterator；
-//                                      std 内部的 copy/find 优化重载跳过)
-//   - bits/range_access.h             (324 行；begin/end/cbegin/cend/rbegin/rend/
-//                                      crbegin/crend；size/empty/data 取自同文件 C++17
-//                                      分支，按交付清单补齐并按 C++98 词汇重写函数体)
+// 源：GCC 6.4 libstdc++ 的 range-access / 迭代器实现，逐段拷贝改造自
+// bits/stl_iterator_base_types.h、stl_iterator_base_funcs.h、stl_iterator.h、
+// stream_iterator.h、streambuf_iterator.h、range_access.h（__normal_iterator 为
+// libstdc++ 内部实现，由各容器提供适配器，故跳过；range_access 的 size/empty/data
+// 取自 C++17 分支，按交付清单补齐并按 C++98 词汇重写）。
 //
-// C++98 改造约定（与全库一致）
-//   - namespace std → cxx14；constexpr/noexcept/=default/decltype/auto/右值引用按
-//     C++98 词汇替换；移动语义用本库 move 模块（tag/rvalue）。
-//   - move_iterator::operator* / operator[]：以底层迭代器 reference 为判据
-//     （GCC 6.4: conditional<is_reference<__base_ref>, ...>）：普通迭代器
-//     （reference = T&）返回 cxx14::tag<T>（类类型）或 T（非类类型）；代理
-//     迭代器（reference 非引用，如 vector<bool>::iterator）原样返回代理。
-//   - 插入迭代器的 rvalue operator= → tag<value_type> 载体（由容器的 tag 重载消费）。
-//   - iostream 依赖：流迭代器使用宿主 C++98 标准库 std::basic_istream /
-//     basic_ostream / basic_streambuf（C++98 已存在；本库不重写 iostream）。
+// C++98 改造约定（与全库一致）：namespace std → cxx14；constexpr/noexcept/=default/
+// decltype/auto/右值引用按 C++98 词汇替换；移动语义用本库 move 模块（tag/rvalue）。
+// 插入迭代器的 rvalue operator= → tag<value_type> 载体（由容器的 tag 重载消费）；
+// 流迭代器使用宿主 C++98 std::basic_istream/basic_ostream/basic_streambuf（不重写）。
 //
 // 合规口径（docs/cxx14差分-02-STL.md §3/§7、docs/cxx14模拟-02-STL.md §3/§5/§6）：
-//   A（必须提供，本头已提供）：next/prev/begin/end/cbegin/cend/rbegin/rend/
-//     crbegin/crend/make_reverse_iterator/move_iterator/make_move_iterator、
-//     iterator_traits（指针/const 指针两偏特化，GCC 6.4 原文即此两特化）；
-//   B（有边界，头内注明）：
-//     - move_iterator 解引用返回 tag<T>/T（C++14 为 T&&）；代理引用的迭代器
-//       （reference 非引用）按 C++14 原样返回代理。见 iterator_detail::
-//       __move_iterator_ref_of 与类内注释；插入迭代器的 tag 移动赋值同理；
-//     - 流迭代器依赖宿主 C++98 iostream（C++98 标准库已提供，本库不重写）；
-//     - iterator_traits 的 C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98
-//       alias-template 表达：采用 GCC C++98 回退分支的转发结构（行为等价，见
-//       iterator_traits 类注释）。
-//   C（不提供）：非成员 size/empty/data（GCC 6.4 同文件 C++17 分支，超出 C++14
-//     目标范围）；initializer_list 重载（无该语法）。
-//   D（不提供）：`iterator` 基类（C++17 废弃/C++20 移除，P6 红线）—— 本头不定义
-//     `cxx14::iterator`，GCC 源里继承它的自研迭代器改为直接声明五件套 typedef。
-// ===========================================================================
+//   A（必须提供）：next/prev/begin/end/cbegin/cend/rbegin/rend/crbegin/crend/
+//      make_reverse_iterator/move_iterator/make_move_iterator、iterator_traits
+//      （指针/const 指针两偏特化，GCC 6.4 原文即此两特化）。
+//   B（有边界，头内注明）：move_iterator 解引用返回 tag<T>/T（C++14 为 T&&）；
+//      代理引用迭代器（reference 非引用）按 C++14 原样返回代理；iterator_traits 的
+//      C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98 表达，采用 C++98 转发
+//      结构（行为等价，见 iterator_traits 类注释）。
+//   C（不提供）：非成员 size/empty/data（C++17 范围）、initializer_list 重载（无该语法）。
+//   D（不提供）：`iterator` 基类（C++17 废弃/C++20 移除）—— 本头不定义
+//      cxx14::iterator，GCC 源里继承它的自研迭代器改为直接声明五件套 typedef。
 #ifndef CXX14_ITERATOR_ITERATOR_HPP
 #define CXX14_ITERATOR_ITERATOR_HPP 1
 
@@ -76,7 +54,7 @@ using ::std::ptrdiff_t;
 // 普通迭代器 base_ref = T& → 映射为移动形态（tag<T> / T）；代理迭代器
 // （如 vector<bool>::iterator 的 base_ref = _Bit_reference，非引用类型）
 // 在 C++14 原样按值返回代理，本移植同样原样返回（否则退化成 value_type，
-// 丢失写穿透与 operator[]，见 BUG-ITERATOR-004）。
+// 丢失写穿透与 operator[]）。
 namespace iterator_detail
 {
 template <typename _Tp, bool = is_class<_Tp>::value>
@@ -108,8 +86,8 @@ struct __move_iterator_ref_of<_BaseRef, false>
 };
 
 // GCC 6.4 bits/move.h 的 std::__addressof 等价物：插入迭代器用它避开用户重载
-// 的 operator&。P22（D3）起唯一实现是 <detail/container/addressof.hpp> 的
-// cxx14::addressof，这里只做薄转发（叶子头，无反向层叠依赖）。
+// 的 operator&。唯一实现是 <detail/container/addressof.hpp> 的 cxx14::addressof，
+// 这里只做薄转发（叶子头，无反向层叠依赖）。
 template <typename _Tp>
 inline _Tp *
 __addressof(_Tp &__r)
@@ -118,17 +96,13 @@ __addressof(_Tp &__r)
 }
 } // namespace iterator_detail
 
-// ---------------------------------------------------------------------------
 // 1. 迭代器标签 + iterator_traits（GCC: bits/stl_iterator_base_types.h）
 //
-// D 类（不提供）：`iterator` 基类。它在 C++14 仍存在（C++17 废弃、C++20
-//   移除），按 docs/cxx14兼容说明.md P6 与差分-02 §7 一律不实现/不转发。
-//   GCC 6.4 C++14 源里 reverse_iterator 与插入/流迭代器继承它，本移植改为
-//   由各迭代器类**直接声明五件套 typedef**（C++17 libstdc++ 的等效写法），
-//   运行时/类型行为与 C++14 完全一致；唯一差别是用户代码不能再继承
-//   `cxx14::iterator` 省 typedef（负向测试 neg_iterator_std_iterator_base.cpp
-//   证明该入口不存在）。
-// ---------------------------------------------------------------------------
+// D 类（不提供）：`iterator` 基类（C++17 废弃、C++20 移除，不实现/不转发）。
+//   GCC 6.4 C++14 源里 reverse_iterator 与插入/流迭代器继承它，本移植改为由各迭代器
+//   类**直接声明五件套 typedef**（C++17 libstdc++ 的等效写法），运行时/类型行为与
+//   C++14 完全一致；唯一差别是用户代码不能再继承 `cxx14::iterator` 省 typedef
+//   （负向测试 neg_iterator_std_iterator_base.cpp 证明该入口不存在）。
 ///  Marking input iterators.
   struct input_iterator_tag { };
 
@@ -147,9 +121,6 @@ __addressof(_Tp &__r)
   struct random_access_iterator_tag : public bidirectional_iterator_tag { };
   //@}
 
-  // [D 类删除] GCC 6.4 C++14 源的 `iterator` 基类（Common %iterator class）
-  // 不提供：C++17 起废弃、C++20 移除，按 P6 红线不实现/不转发。原继承它的
-  // reverse_iterator / 插入/流迭代器改为直接声明五件套 typedef。
 
   /**
    *  @brief  Traits class for iterators.
@@ -164,7 +135,7 @@ __addressof(_Tp &__r)
    *  “有全部五件套 typedef 才可见成员”；C++98 没有 alias template，无法表达
    *  同样的别名替换，因此本库采用参考实现的 C++98 转发结构：五件套 typedef
    *  直接从 _Iterator 转发（行为等价），但缺成员的迭代器会在实例化时报硬错误
-   *  而非 SFINAE 静默（编译期诊断差异，属 P4 允许范围）。
+   *  而非 SFINAE 静默（编译期诊断差异）。
   */
   template<typename _Iterator>
     struct iterator_traits
@@ -200,7 +171,7 @@ __addressof(_Tp &__r)
 
   namespace iterator_detail
   {
-  // 正向互操作（BUG-CONTAINER-SEQ-001 / BUG-ALGORITHM-001 统一修法）：
+// 正向互操作（统一修法）：
   // 宿主 std 迭代器（std::vector/list/deque/istream_iterator 等）的
   // iterator_category 是 ::std::*_iterator_tag，与本库 tag 是两套不同类型；
   // 本库算法/容器的 tag 分派只认 cxx14::*_iterator_tag，故在"取类别"这一步
@@ -244,9 +215,7 @@ __addressof(_Tp &__r)
     __iterator_category(const _Iter&)
     { return typename __iterator_category_of<_Iter>::type(); }
 
-// ---------------------------------------------------------------------------
 // 2. distance / advance / next / prev（GCC: bits/stl_iterator_base_funcs.h）
-// ---------------------------------------------------------------------------
   template<typename _InputIterator>
     inline typename iterator_traits<_InputIterator>::difference_type
     __distance(_InputIterator __first, _InputIterator __last,
@@ -275,11 +244,9 @@ __addressof(_Tp &__r)
     }
 
 
-  // ---------------------------------------------------------------------------
   // distance/advance 的宿主迭代器 tag 互操作（本库与宿主 std 分属两个命名空间，
   // cxx14 迭代器 tag 与 std 迭代器 tag 是不同类型；GCC 同命名空间下无需这些重载）。
   // 仅做 tag 归一后转发到上面的 __distance/__advance 主体，行为与 GCC 一致。
-  // ---------------------------------------------------------------------------
   template<typename _InputIterator>
     inline typename iterator_traits<_InputIterator>::difference_type
     __distance(_InputIterator __first, _InputIterator __last,
@@ -419,9 +386,7 @@ __addressof(_Tp &__r)
 
 
 
-// ---------------------------------------------------------------------------
 // 3. reverse_iterator（GCC: bits/stl_iterator.h, 24.4.1）
-// ---------------------------------------------------------------------------
   // 24.4.1 Reverse iterators
   /**
    *  Bidirectional and random access iterators have corresponding reverse
@@ -520,7 +485,7 @@ __addressof(_Tp &__r)
       operator->() const
       // DR 2188 / LWG 1052：取地址必须绕过用户重载的 operator&
       // （GCC 7.5 起为 std::__addressof(operator*())；裸 & 会返回代理地址/
-      //  空指针/const 指针，见 BUG-ITERATOR-002）。
+//  空指针/const 指针）。
       { return iterator_detail::__addressof(operator*()); }
 
       /**
@@ -746,9 +711,7 @@ __addressof(_Tp &__r)
     make_reverse_iterator(_Iterator __i)
     { return reverse_iterator<_Iterator>(__i); }
 
-// ---------------------------------------------------------------------------
 // 3b. 插入迭代器（GCC: bits/stl_iterator.h, 24.4.2.2）
-// ---------------------------------------------------------------------------
   // 24.4.2.2.1 back_insert_iterator
   /**
    *  @brief  Turns assignment into insertion.
@@ -1041,9 +1004,7 @@ __addressof(_Tp &__r)
     }
 
 
-// ---------------------------------------------------------------------------
 // 3c. move_iterator / make_move_iterator（GCC: bits/stl_iterator.h 实现）
-// ---------------------------------------------------------------------------
   template<typename _Iterator>
     class move_iterator
     {
@@ -1150,7 +1111,7 @@ __addressof(_Tp &__r)
       // C++14 为 std::move(_M_current[__n])，但代理迭代器（vector<bool>）的
       // _M_current[__n] 是代理 prvalue，C++98 的 cxx14::move(T&) 只接左值；
       // static_cast<reference> 与 operator* 同形：普通迭代器得 tag<T>/T，
-      // 代理迭代器按值返回代理（仍可写穿透，见 BUG-ITERATOR-004）。
+// 代理迭代器按值返回代理（仍可写穿透）。
       { return static_cast<reference>(_M_current[__n]); }
     };
 
@@ -1254,9 +1215,7 @@ __addressof(_Tp &__r)
     { return move_iterator<_Iterator>(__i); }
 
 
-// ---------------------------------------------------------------------------
 // 4. 流迭代器（GCC: bits/stream_iterator.h / bits/streambuf_iterator.h）
-// ---------------------------------------------------------------------------
   /// Provides input iterator semantics for streams.
   template<typename _Tp, typename _CharT = char,
            typename _Traits = ::std::char_traits<_CharT>, typename _Dist = ::std::ptrdiff_t>
@@ -1639,7 +1598,6 @@ __addressof(_Tp &__r)
     };
 
 
-  // ---------------------------------------------------------------------------
   // 4. 范围访问自由函数（GCC: bits/range_access.h 实现）
   //
   // 提供 begin/end/cbegin/cend/rbegin/rend/crbegin/crend（容器 + 内建数组）。
@@ -1659,7 +1617,6 @@ __addressof(_Tp &__r)
   // const_reverse_iterator`——要求 range 提供对应嵌套 typedef（C++98 词汇
   // 无法推导成员调用的返回类型；仅提供成员函数的 range 不满足本重载，属
   // 文档化的 B 类边界）。数组与 valarray 特化行为不变。
-  // ---------------------------------------------------------------------------
 
   /**
    *  @brief  Return an iterator pointing to the first element of
@@ -1750,7 +1707,6 @@ __addressof(_Tp &__r)
     cend(const _Tp (&__arr)[_Nm])
     { return __arr + _Nm; }
 
-  // ---------------------------------------------------------------------------
   // 宿主 std::valarray 的 range access（GCC: bits/range_access.h 的
   // valarray begin/end 声明 + <valarray> 中的定义）。
   //
@@ -1761,7 +1717,6 @@ __addressof(_Tp &__r)
   // 同时给出 begin/end/cbegin/cend 四个重载（rbegin/rend 参考实现没有，
   // 不补）。取址用 addressof，绕过元素的用户重载 operator&（同 DR 2188 口径）；
   // 空 valarray 与 libstdc++ 的 begin/end 实现一样不再单独设防（同 UB 面）。
-  // ---------------------------------------------------------------------------
   template<typename _Tp>
     inline _Tp*
     begin(::std::valarray<_Tp>& __va)

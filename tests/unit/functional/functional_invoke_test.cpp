@@ -1,22 +1,14 @@
-// ===========================================================================
-// tests/unit/functional/functional_invoke_test.cpp
-//
 // 契约簇：cxx14::invoke / cxx14::__invoke（C++14 INVOKE 语义的公开等价物）
-// 标准依据：C++14 [func.invoke]（20.9.5 INVOKE 定义）、GCC 6.4 functional 的
-//           __invoke 行为；参考 cppreference std::invoke 的 C++14 页面。
+// 标准依据：C++14 [func.invoke]（20.9.5 INVOKE 定义）；参考 cppreference std::invoke。
 //
 // INVOKE 的 4 种可调用形态（标准原文）：
 //   (1) 普通可调用体：f(args...)
 //   (2) 成员函数指针 (obj.*f)(args...) / ((*ptr).*f)(args...)
 //   (3) 成员数据指针 obj.*f / (*ptr).*f（返回引用）
-//   (4) reference_wrapper / 智能指针对象：INVOKE 解引用回退（COMPOSITE-002）
+//   (4) reference_wrapper / 智能指针对象：INVOKE 解引用回退
 //
-// 覆盖已知逃逸点：
-//   * BUG-FUNCTIONAL-005：临时 reference_wrapper 作为对象；
-//   * BUG-FUNCTIONAL-006：const 对象/const 指针访问成员数据返回 const R&；
-//   * BUG-FUNCTIONAL-007：变参成员函数 R (C::*)(A..., ...)；
-//   * BUG-COMPOSITE-002：shared_ptr/unique_ptr 对象的 INVOKE 回退。
-// ===========================================================================
+// 覆盖边界：临时 reference_wrapper 作为对象；const 对象/const 指针访问成员数据
+// 返回 const R&；变参成员函数 R (C::*)(A..., ...)；shared_ptr/unique_ptr 回退。
 
 #include <gtest/gtest.h>
 
@@ -32,7 +24,7 @@ namespace
 int pick_ref(int &) { return 0; }
 int pick_ref(const int &) { return 1; }
 
-// 成员数据为数组：invoke 返回数组引用（i09 探针）。
+// 成员数据为数组：invoke 返回数组引用。
 struct array_holder
 {
   int arr[3];
@@ -40,9 +32,7 @@ struct array_holder
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 形态 (1)：普通可调用体 / 函数指针，0~8 元
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvoke, CallableObjectsAndFunctionPointers)
 {
   fntest::fun0 __f0;
@@ -72,9 +62,7 @@ TEST(FunctionalInvoke, CallableObjectsAndFunctionPointers)
   EXPECT_EQ(3, cxx14::invoke(__cf1, __two));
 }
 
-// ---------------------------------------------------------------------------
 // 形态 (2)：成员函数指针 × 对象形态
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvoke, MemberFunctionObjectForms)
 {
   fntest::widget __w(10);
@@ -94,7 +82,7 @@ TEST(FunctionalInvoke, MemberFunctionObjectForms)
   // reference_wrapper 对象（具名左值）
   cxx14::reference_wrapper<fntest::widget> __rw(__w);
   EXPECT_EQ(15, cxx14::invoke(&fntest::widget::add, __rw, __d));
-  // 临时 reference_wrapper 作为对象（BUG-FUNCTIONAL-005）
+  // 临时 reference_wrapper 作为对象
   EXPECT_EQ(15, cxx14::invoke(&fntest::widget::add, cxx14::ref(__w), __d));
 
   // 派生类对象（成员函数属于基类）
@@ -107,9 +95,7 @@ TEST(FunctionalInvoke, MemberFunctionObjectForms)
   EXPECT_EQ(60, cxx14::invoke(&fntest::widget::mul, &__w, __x, __y));
 }
 
-// ---------------------------------------------------------------------------
-// 形态 (3)：成员数据指针（返回值引用；const 语义 BUG-FUNCTIONAL-006）
-// ---------------------------------------------------------------------------
+// 形态 (3)：成员数据指针（返回值引用；const 语义）
 TEST(FunctionalInvoke, MemberDataPointer)
 {
   fntest::widget __w(10);
@@ -147,9 +133,7 @@ TEST(FunctionalInvoke, MemberDataPointer)
   EXPECT_EQ(30, __ah.arr[2]);
 }
 
-// ---------------------------------------------------------------------------
-// 形态 (4)：智能指针对象的 INVOKE 解引用回退（COMPOSITE-002）
-// ---------------------------------------------------------------------------
+// 形态 (4)：智能指针对象的 INVOKE 解引用回退
 TEST(FunctionalInvoke, SmartPointerObjects)
 {
   cxx14::shared_ptr<fntest::widget> __sp =
@@ -170,9 +154,7 @@ TEST(FunctionalInvoke, SmartPointerObjects)
   EXPECT_EQ(54, cxx14::invoke(&fntest::widget::add, __sp, __d));
 }
 
-// ---------------------------------------------------------------------------
 // cv 成员函数（4 种 cv 形态）
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvoke, CvMemberFunctions)
 {
   fntest::cv_holder __h(7);
@@ -190,9 +172,7 @@ TEST(FunctionalInvoke, CvMemberFunctions)
   EXPECT_EQ(10, cxx14::invoke(&fntest::cv_holder::get_cv, __cvh));
 }
 
-// ---------------------------------------------------------------------------
-// 变参成员函数（BUG-FUNCTIONAL-007）与 8 元成员函数
-// ---------------------------------------------------------------------------
+// 变参成员函数与 8 元成员函数
 TEST(FunctionalInvoke, VarargAndArity8MemberFunctions)
 {
   fntest::vararg_holder __vh(100);
@@ -212,9 +192,7 @@ TEST(FunctionalInvoke, VarargAndArity8MemberFunctions)
                               __a[6]));
 }
 
-// ---------------------------------------------------------------------------
 // 引用形参语义：invoke 转发左值引用（INVOKE 要求实参保持引用）
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvoke, ReferenceArguments)
 {
   cxx14::function<void(int &)> __dummy; // 触发 function 与 invoke 组合

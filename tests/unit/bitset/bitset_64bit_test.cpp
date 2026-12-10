@@ -1,23 +1,16 @@
-// ===========================================================================
 // tests/unit/bitset/bitset_64bit_test.cpp
 //
-// 契约簇：64 位高位构造（BUG-BITSET-001 / R12 回归；-m32/LLP64 专项）
+// 契约簇：64 位高位构造（-m32/LLP64 专项）。
 //
 // 背景：`bitset<N≥33>(64 位值)` 在 32 位 unsigned long 平台（Linux -m32 /
-// Windows LLP64）曾只写低 32 位，bit32..63 静默丢弃；R12 测试门禁漏网的原因
-// 是测试形参把 64 位字面量截成 unsigned long（LP64 上 64 位 -> 在 32 位平台
-// 退化成 32 位，高位恒 0，断言假通过）。
+// Windows LLP64）必须保留 bit32..63；测试形参若把 64 位字面量截成
+// unsigned long，32 位平台高位恒 0，断言会假通过。
 //
 // 本 TU 的宽度纪律：
 //   1) 所有 64 位值用 cxx14::detail::uint64_t + mk64(高低两半) 构造；
 //   2) 逐位绝对值断言（不依赖宿主 std::bitset 的构造能力）；
 //   3) 平台条件断言：LP64 上 to_ulong 可表示 64 位；ILP32/LLP64 上
 //      to_ulong 超 32 位必须抛 overflow_error（同一 TU 在两种平台都真断言）。
-//
-// 变体运行方式（本仓库 CMake 无 -m32 目标，由报告记录手工变体命令）：
-//   g++ -m32 -std=c++98 -I include ... 编译本 TU（gtest 源码同 -m32）
-// 本机 LP64 与 -m32 两份运行结果见 git 历史归档（test-rewrite-bitset.md）。
-// ===========================================================================
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -58,9 +51,7 @@ void check_high_bits(bstest::u64_t __v)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 逐位保留：33/64/65/100/128
-// ---------------------------------------------------------------------------
 TEST(Bitset64, HighBitsPreserved)
 {
   const bstest::u64_t __v = bstest::mk64(0x12345678UL, 0x9ABCDEF0UL);
@@ -72,7 +63,7 @@ TEST(Bitset64, HighBitsPreserved)
   check_high_bits<100>(__v);
   check_high_bits<128>(__v);
 
-  // BUG-BITSET-001 最小红灯断言（修前在 ILP32/LLP64 上失败）：
+  // 最小断言（ILP32/LLP64 上只写低 32 位会让 popcount 变成 19）：
   // 0x123456789ABCDEF0 的 popcount == 32（只写低 32 位 → 19）。
   ::cxx14::bitset<64> __b(__v);
   EXPECT_EQ(32u, __b.count());
@@ -84,9 +75,7 @@ TEST(Bitset64, HighBitsPreserved)
   EXPECT_FALSE(__b.test(34));
 }
 
-// ---------------------------------------------------------------------------
 // 32..63 位逐一：bit32 必须从 64 位值来（各值单独置位）
-// ---------------------------------------------------------------------------
 TEST(Bitset64, EachHighBit)
 {
   for (std::size_t __i = 32; __i < 64; ++__i)
@@ -100,9 +89,7 @@ TEST(Bitset64, EachHighBit)
     }
 }
 
-// ---------------------------------------------------------------------------
 // 平台差分：to_ulong 的表示宽度
-// ---------------------------------------------------------------------------
 TEST(Bitset64, ToULongWidth)
 {
   // bit31 在 32/64 位 unsigned long 上都可表示
@@ -115,8 +102,8 @@ TEST(Bitset64, ToULongWidth)
   EXPECT_EQ(1UL << 63, __b63.to_ulong());
 #else
   // ILP32 / LLP64：unsigned long 32 位，64 位值必须抛 overflow_error，
-  // 绝不能静默截断（静默截断正是 BUG-BITSET-001 的"兄弟"缺陷面）。
-  // 注意（task-154）：不能按 `_WIN64` 判 LP64——Windows x64 是 **LLP64**
+  // 绝不能静默截断（静默截断是同一缺陷的"兄弟"面）。
+  // 注意：不能按 `_WIN64` 判 LP64——Windows x64 是 **LLP64**
   // （unsigned long 仍 32 位），用 ULONG_MAX 能力宏判宽度才可移植。
   EXPECT_THROW(__b63.to_ulong(), std::overflow_error);
 #endif
@@ -127,9 +114,7 @@ TEST(Bitset64, ToULongWidth)
   EXPECT_THROW(__over.to_ulong(), std::overflow_error);
 }
 
-// ---------------------------------------------------------------------------
 // -m32 / LP64 共同的 64 位边界：全 1、最高位、N=65 bit64=0
-// ---------------------------------------------------------------------------
 TEST(Bitset64, BoundaryValues)
 {
   check_high_bits<64>(bstest::mk64(0xFFFFFFFFUL, 0xFFFFFFFFUL));

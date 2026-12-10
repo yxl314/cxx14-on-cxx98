@@ -58,7 +58,7 @@ static long itd_advance_list_negative(long *aux)
 
 static long itd_host_input_advance(long *aux)
 {
-	/* 宿主 std::istream_iterator（input tag）——BUG-ITERATOR-001 修复面 */
+	/* 宿主 std::istream_iterator（input tag） */
 	std::istringstream iss("3 5 7 9 11");
 	std::istream_iterator<int> it(iss);
 	ALG::advance(it, 2);
@@ -110,8 +110,8 @@ static long itd_range_begin_end(long *aux)
 		v.push_back(i);
 	int a[7] = {0};
 	*aux = (long)(ALG::end(v) - ALG::begin(v)) + (long)(ALG::end(a) - ALG::begin(a));
-	// SD-04a：不得解引用 end 迭代器（原写法 `*ALG::end(v)` 是 UB，正常模式静默、
-	// _GLIBCXX_DEBUG 下 `std::debug::vector` 直接中止）。用末元素替代，覆盖意图不变。
+	// 不得解引用 end 迭代器（*ALG::end(v) 是 UB：正常模式静默、_GLIBCXX_DEBUG 下
+	// std::debug::vector 直接中止）；用末元素替代，覆盖意图不变。
 	return (long)*ALG::begin(v) + (long)*(ALG::end(v) - 1);
 }
 

@@ -1,9 +1,6 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_platform_abstraction_test.cpp
-//
-// task-109 回归：shared_ptr_base 的控制块/计数/锁已从 libstdc++ 内部
-// `__gnu_cxx` 设施替换为项目自身的 atomic（spinlock/atomic_ref_*/作用域锁）
-// 与 platform support（aligned_buffer）抽象。本 TU 固化替换后的公开行为：
+// 契约：shared_ptr_base 的控制块/计数/锁基于项目自身的 atomic
+// （spinlock/atomic_ref_*/作用域锁）与 platform support（aligned_buffer）抽象。
+// 本 TU 固化该抽象层的公开行为：
 //
 //   * `_S_single / _S_mutex / _S_atomic` 三档控制块均可构造/拷贝/析构；
 //   * weak_ptr 计数与过期（含 weak 存活时控制块仍计数、expired/lock 语义）；
@@ -12,7 +9,6 @@
 //
 // 只断言公开可观察行为（计数、值、析构次数、lock 结果），不依赖控制块
 // 大小/布局/地址或具体锁实现。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -155,10 +151,8 @@ TEST(SharedPtrPlatformAbstraction, make_shared_all_lock_policies)
   EXPECT_EQ(Tracked::alive, 0);
 }
 
-// ---------------------------------------------------------------------------
 // 并发引用计数基本路径：多线程反复拷贝/赋值/weak lock，结束后计数回到 1、
 // 对象析构恰好一次。只对线程安全的 _S_atomic / _S_mutex 两档执行。
-// ---------------------------------------------------------------------------
 template <cxx14::_Lock_policy _Lp>
 struct ThreadArg
 {

@@ -1,11 +1,7 @@
-// ===========================================================================
-// tests/unit/bitset/bitset_members_test.cpp
-//
 // 契约簇：bitset 成员操作（[bitset.members]）
 //   size/count/any/none/all；set/reset/flip 无参/带位/带值；test；operator[]
 //   读写代理（reference 的 operator=/operator~/flip/operator bool）；SGI 扩展
 //   _Find_first/_Find_next；越界位置抛 out_of_range。
-// ===========================================================================
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -31,9 +27,7 @@ void expect_all_zero(const ::cxx14::bitset<_Nb> &__b)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 查询族
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, Queries)
 {
   ::cxx14::bitset<8> __b;
@@ -81,9 +75,7 @@ TEST(BitsetMembers, Queries)
   EXPECT_TRUE(__b0.all());
 }
 
-// ---------------------------------------------------------------------------
 // set / reset / flip
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, Mutators)
 {
   ::cxx14::bitset<16> __b;
@@ -134,9 +126,7 @@ TEST(BitsetMembers, Mutators)
   EXPECT_EQ(0u, __b0.count());
 }
 
-// ---------------------------------------------------------------------------
 // 越界位置：set/reset/flip/test 均抛 out_of_range
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, OutOfRange)
 {
   ::cxx14::bitset<8> __b;
@@ -163,9 +153,7 @@ TEST(BitsetMembers, OutOfRange)
   EXPECT_TRUE(__b.test(6));
 }
 
-// ---------------------------------------------------------------------------
 // operator[] 代理
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, ReferenceProxy)
 {
   ::cxx14::bitset<8> __b;
@@ -215,9 +203,7 @@ TEST(BitsetMembers, ReferenceProxy)
   EXPECT_TRUE(__b65.test(64));
 }
 
-// ---------------------------------------------------------------------------
 // SGI 扩展 _Find_first / _Find_next
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, FindExtensions)
 {
   ::cxx14::bitset<65> __b;
@@ -263,10 +249,7 @@ TEST(BitsetMembers, FindExtensions)
   EXPECT_EQ(1u, __b1._Find_next(0));
 }
 
-// ---------------------------------------------------------------------------
 // 多字（_Nw > 1）与边界字：_M_w[_Nw-1]、< _Nw 循环、全 1 判定
-// （补强 hunt2 变异真空洞：bitset 多字/边界字 5/6 全 TU 存活）
-// ---------------------------------------------------------------------------
 TEST(BitsetMembers, MultiwordHighWordQueries)
 {
   // _Nw == 2（128 位）：高位字参与 count/any/none/all/test/set/reset/flip

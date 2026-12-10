@@ -32,12 +32,17 @@ import os
 import re
 import sys
 
-# 复用 tools 现有 guard 框架：Result 的统一 PASS/FAIL 输出与 summary、
-# strip_code 的去注释/字符串（与 probe_std_deps.py 同一实现，避免两套口径）。
+# 复用共享框架层 gate：Result 的统一 PASS/FAIL 输出与 summary、strip_code 的
+# 去注释/字符串（全仓单一实现口径）。
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from probe_std_deps import Result, strip_code  # noqa: E402
+from gate import profile                          # noqa: E402
+from gate.layout import resolve_repo              # noqa: E402
+from gate.results import Results as Result        # noqa: E402
+from gate.source import strip_code                # noqa: E402
+
+PROF = profile.load()
 
 # ---------------------------------------------------------------------------
 # 1. 规则 token（R1–R5）
@@ -117,7 +122,7 @@ def is_system_header(name):
 # ---------------------------------------------------------------------------
 # 2. 目录分层规则
 # ---------------------------------------------------------------------------
-PLATFORM_ROOT = "cxx14/detail/platform/"
+PLATFORM_ROOT = PROF.package + "/detail/platform/"
 DETECT_HPP = PLATFORM_ROOT + "detect.hpp"
 BACKEND_PREFIXES = tuple(
     PLATFORM_ROOT + axis + "/" for axis in ("compiler", "os", "arch", "abi"))
@@ -243,18 +248,9 @@ def scan_header(rel, raw_text):
 
 
 def iter_headers(include_root):
-    """按相对路径排序迭代 include_root/cxx14/**/*.hpp。"""
-    inc_root = os.path.join(include_root, "cxx14")
-    out = []
-    for dirpath, _dirnames, filenames in os.walk(inc_root):
-        for fn in filenames:
-            if not fn.endswith(".hpp"):
-                continue
-            path = os.path.join(dirpath, fn)
-            rel = os.path.relpath(path, include_root).replace(os.sep, "/")
-            out.append((rel, path))
-    out.sort(key=lambda x: x[0])
-    return out
+    """按相对路径排序迭代 ``include_root/<pkg>/**/*.hpp``。"""
+    from gate.source import iter_headers as _iter
+    return _iter(include_root, PROF.package, exts=(".hpp",))
 
 
 def read_text(path):
@@ -279,13 +275,8 @@ class Scan(object):
 
 def resolve_scan_root(repo):
     """接受「仓库根」或「src 目录」，返回 (src_root, include_root)。"""
-    repo = os.path.abspath(repo)
-    if os.path.isdir(os.path.join(repo, "include", "cxx14")):
-        return repo, os.path.join(repo, "include")
-    src = os.path.join(repo, "src")
-    if os.path.isdir(os.path.join(src, "include", "cxx14")):
-        return src, os.path.join(src, "include")
-    raise SystemExit("[platform_guard] ERROR: 找不到 include/cxx14：%s" % repo)
+    r = resolve_repo(repo, PROF.package, tool="platform_guard")
+    return r.src, r.include
 
 
 def scan_repo(src_root):
@@ -537,7 +528,8 @@ def main():
         return selftest()
 
     if args.repo is None:
-        args.repo = os.path.dirname(os.path.abspath(__file__))
+        from gate.layout import default_repo
+        args.repo = default_repo()
     src_root, include_root = resolve_scan_root(args.repo)
     scan = scan_repo(src_root)
     rc = report(scan, include_root)

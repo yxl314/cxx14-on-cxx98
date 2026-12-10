@@ -1,17 +1,6 @@
-/* ===========================================================================
- * 关联容器契约测试（[associative] 23.4）：map / multimap / set / multiset。
- *
- * 黑盒：只 include <cxx14/container/container.hpp>。覆盖契约：
- *   - at()（const/非 const，命中/越界抛出）
- *   - 六个非成员比较运算符（相等/不等/序关系；同大小不同值、不同大小）
- *   - CONTAINER-002：分配器单参构造 + get_allocator
- *   - CONTAINER-003：erase(cbegin()) / erase(const_iterator)
- *   - hint 插入（insert(pos, value)、emplace_hint）及重复键返回值
- *   - tag 载体移动构造（含分配器不传播的 O(n) 复制路径，set/multiset）
- *   - 分配器感知：分配/释放配平
- *   - 透明比较器查找（is_transparent，B 类边界）
- *   - 与 std 的双标准 oracle 差分（同一场景表）
- * =========================================================================== */
+/* 关联容器契约测试（[associative] 23.4）：map / multimap / set / multiset。
+ * 黑盒：只 include <cxx14/container/container.hpp>。覆盖 at()、六个非成员
+ * 比较运算符、分配器感知、hint 插入、tag 移动构造、透明比较器查找、std 差分。 */
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -24,9 +13,7 @@
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 分配器：带状态（id 可比），用于验证“分配器不相等时 tag 移动构造走复制”。
-// ---------------------------------------------------------------------------
 struct stateful_alloc_state
 {
   static long allocs;
@@ -107,9 +94,7 @@ int at_throws(M &m, const typename M::key_type &k)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // at()：命中与越界（const/非 const 两条路径）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, MapAt)
 {
   cxx14::map<int, int> m;
@@ -133,9 +118,7 @@ TEST(AssocContract, MapAt)
   EXPECT_EQ(at_throws(g, 2), 1);
 }
 
-// ---------------------------------------------------------------------------
 // 比较运算符：map / multimap / set / multiset 六个（相等/不等/序）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, MapComparisons)
 {
   typedef cxx14::map<int, int> M;
@@ -251,9 +234,7 @@ TEST(AssocContract, MultisetComparisons)
   EXPECT_TRUE(c <= a);
 }
 
-// ---------------------------------------------------------------------------
 // CONTAINER-002：分配器单参构造 + get_allocator（关联容器四类）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, AllocatorOnlyConstructor)
 {
   cxx14::map<int, int> m((cxx14::map<int, int>::allocator_type()));
@@ -281,9 +262,7 @@ TEST(AssocContract, AllocatorOnlyConstructor)
   EXPECT_EQ(*dst.begin(), 7);
 }
 
-// ---------------------------------------------------------------------------
 // CONTAINER-003：erase(cbegin()) / erase(const_iterator) 存在且返回下一元素
-// ---------------------------------------------------------------------------
 TEST(AssocContract, EraseCbegin)
 {
   {
@@ -326,9 +305,7 @@ TEST(AssocContract, EraseCbegin)
   }
 }
 
-// ---------------------------------------------------------------------------
 // hint 插入：insert(pos, value) 与 emplace_hint；返回迭代器可用
-// ---------------------------------------------------------------------------
 TEST(AssocContract, HintInsert)
 {
   typedef cxx14::map<int, int> M;
@@ -395,9 +372,7 @@ TEST(AssocContract, HintInsert)
   EXPECT_EQ(ms.count(1), 2u);
 }
 
-// ---------------------------------------------------------------------------
 // tag 载体移动构造（分配器不传播：O(n) 复制路径）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, AllocatorExtendedTagMove)
 {
   typedef cxx14::set<int, std::less<int>, stateful_alloc<int> > S;
@@ -436,9 +411,7 @@ TEST(AssocContract, AllocatorExtendedTagMove)
   EXPECT_EQ(stateful_alloc_state::allocs, stateful_alloc_state::deallocs);
 }
 
-// ---------------------------------------------------------------------------
 // tag 载体自赋值：`m = cxx14::tag<M>(m)` 不破坏容器（标准自移动赋值边界）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, SelfTagAssignment)
 {
   cxx14::map<int, int> m;
@@ -470,9 +443,7 @@ TEST(AssocContract, SelfTagAssignment)
   EXPECT_EQ(ms.count(1), 2u);
 }
 
-// ---------------------------------------------------------------------------
 // 分配器配平（构造/插入/拷贝/交换/清空后 allocs == deallocs）
-// ---------------------------------------------------------------------------
 TEST(AssocContract, AllocatorBalance)
 {
   typedef cxx14::map<int, int, std::less<int>, stateful_alloc<int> > M;
@@ -493,9 +464,7 @@ TEST(AssocContract, AllocatorBalance)
             stateful_alloc_state::deallocs - d0);
 }
 
-// ---------------------------------------------------------------------------
 // 透明比较器查找（B 类边界：仅有序容器，C++14 语义）
-// ---------------------------------------------------------------------------
 namespace
 {
 struct transparent_less
@@ -534,9 +503,7 @@ TEST(AssocContract, TransparentComparatorLookup)
   EXPECT_TRUE(s.find(k2) != s.end());
 }
 
-// ---------------------------------------------------------------------------
 // oracle 双标准差分：关联容器关键语义（cxx14 C++98 侧）
-// ---------------------------------------------------------------------------
 namespace
 {
 
@@ -983,9 +950,6 @@ TEST(AssocContract, OracleCasesMatchStd)
   }
 }
 
-// ---------------------------------------------------------------------------
-// B-CONTAINER-R3-004（Wave-3）：观察器契约具体化用例（原证据列通配符）。
-// ---------------------------------------------------------------------------
 namespace
 {
 // 有状态比较器：key_comp() 返回构造时副本，value_comp() 按 key 比较。

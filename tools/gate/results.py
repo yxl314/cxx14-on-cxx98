@@ -61,7 +61,8 @@ class Results(object):
 
 
 class Checker(object):
-    """违规消息收集器：check(cond, msg) 计数并登记违规。"""
+    """违规消息收集器：check(cond, msg) 计数并登记违规；
+    report() 打印统一小结并给出退出码。"""
 
     def __init__(self):
         self.violations = []
@@ -75,3 +76,17 @@ class Checker(object):
         if not cond:
             self.add(msg)
         return bool(cond)
+
+    def report(self, title, gate_mode, pass_extra="", env_error=False):
+        print("%s：检查 %d 项" % (title, self.checks))
+        if self.violations:
+            print("违规 %d 项：" % len(self.violations))
+            for item in self.violations:
+                print("  - %s" % item)
+            print("小结：FAIL（违规 %d）" % len(self.violations))
+            if env_error:
+                return 2
+            return 1 if gate_mode else 0
+        print("SUMMARY violations=0")
+        print("小结：PASS（%s）" % pass_extra)
+        return 0

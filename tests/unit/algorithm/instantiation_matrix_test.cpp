@@ -1,15 +1,7 @@
-/* ===========================================================================
- * algorithm 实例化矩阵（v8.3.1；真实项目 findings.md B1/B3/B8 的测试侧固化）。
- *
- * 矩阵维度：
- *   类型：整型 / 枚举 / 用户类（operator<）/ 指针 + 自定义比较器 / 可抛拷贝
- *   迭代器类别：随机访问（裸指针、本库 vector）/ 双向（宿主 std::list）
- *                / 前向（list 上的二分）/ 输入（std::istream_iterator）
- *                / 输出（插入迭代器）/ 代理（vector<bool>、自研 ProxyIt）
- *   算法面：排序/稳定/部分/nth、二分族（lower/upper/equal_range/binary_search）、
- *           划分/合并/反转/旋转、删除/去重、拷贝/填充/变换/查找/极值
- *   异常路径：比较器抛异常、谓词抛异常、元素拷贝抛异常（异常透明、不泄漏）
- * =========================================================================== */
+/* algorithm 实例化矩阵：类型（整型/枚举/用户类/指针+自定义比较器/可抛拷贝）×
+ * 迭代器类别（随机访问/双向/前向/输入/输出/代理）× 算法面（排序/二分/划分/合并/
+ * 反转/旋转/删除/去重/拷贝/填充/变换/查找/极值）× 异常路径（比较器/谓词/元素拷贝
+ * 抛异常，异常透明不泄漏）。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
@@ -310,9 +302,8 @@ TEST(AlgorithmInstantiationMatrix, InputAndOutputIterators)
   cxx14::copy(src, src + 3, cxx14::back_inserter(v));
   EXPECT_EQ(3, (int)v.size());
   EXPECT_EQ(8, v[1]);
-  /* 不能向自身 back_inserter：扩容会使输入迭代器失效（std 同为 UB，ASan/TSan
-   * 实测 heap-use-after-free；v8.3.1 修正测试资产）。用独立输出容器覆盖同一
-   * 输入+输出迭代器组合。 */
+  /* 不能向自身 back_inserter：扩容会使输入迭代器失效（std 同为 UB）。用独立
+   * 输出容器覆盖同一输入+输出迭代器组合。 */
   cxx14::vector<int> vout;
   cxx14::transform(v.begin(), v.end(), cxx14::back_inserter(vout), IsEven());
   EXPECT_EQ(3, (int)vout.size());

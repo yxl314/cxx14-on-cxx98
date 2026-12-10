@@ -1,19 +1,17 @@
 /* ===========================================================================
- * 宿主 std 迭代器互操作（本模块 P1 逃逸点 BUG-ITERATOR-001 的契约面）：
+ * 宿主 std 迭代器互操作。
  *
- * 正向（host std → cxx14 设施，承诺且已修复）：
- *   cxx14::distance/advance/next/prev 接受宿主 std 容器迭代器与流迭代器
- *   （std::input/forward/bidirectional/random_access tag 归一）；
+ * 正向（host std → cxx14 设施）：cxx14::distance/advance/next/prev 接受宿主 std
+ *   容器迭代器与流迭代器（std::input/forward/bidirectional/random_access tag 归一）；
  *   cxx14::iterator_traits<host> 转发宿主五件套；
  *   cxx14 适配器（reverse_iterator/move_iterator/插入迭代器）可包裹宿主迭代器。
  *
- * 反向（cxx14 迭代器 → 宿主 std 设施）：
- *   属文档化 B 类边界：cxx14 迭代器的 iterator_category 是 cxx14 tag，宿主
- *   std 算法（std::distance/std::advance/std::copy 内部）按自己的 tag 重载分派
- *   会拒绝；C++98 无法让同一 typedef 同时是两套 tag。契约只承诺
- *   五件套类型层面互操作（B 类边界：宿主 std::iterator_traits 对 cxx14 适配器
- *   的反向转发不可移植——libstdc++ 宽松暴露、libc++ 不暴露，规范见
- *   docs/test-contract/iterator.md §6；互操作以 cxx14::iterator_traits 断言）。
+ * 反向（cxx14 迭代器 → 宿主 std 设施）属文档化 B 类边界：cxx14 迭代器的
+ *   iterator_category 是 cxx14 tag，宿主 std 算法按自己的 tag 重载分派会拒绝；
+ *   C++98 无法让同一 typedef 同时是两套 tag。契约只承诺五件套类型层面互操作
+ *   （宿主 std::iterator_traits 对 cxx14 适配器的反向转发不可移植——libstdc++
+ *   宽松暴露、libc++ 不暴露，见 docs/test-contract/iterator.md §6；互操作以
+ *   cxx14::iterator_traits 断言）。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>
@@ -63,7 +61,7 @@ TEST(IteratorInterop, HostContainersIntoCxx14Facilities)
 
 TEST(IteratorInterop, HostStreamIteratorsIntoCxx14Advance)
 {
-	/* BUG-ITERATOR-001 精确复现形态：std::istream_iterator 上 cxx14::advance/next */
+	/* std::istream_iterator 上 cxx14::advance/next（流迭代器归一） */
 	std::istringstream iss("1 2 3 4 5");
 	std::istream_iterator<int> it(iss), end;
 	cxx14::advance(it, 2);
@@ -83,7 +81,7 @@ TEST(IteratorInterop, CustomHostTagIteratorNormalization)
 {
 	/* 自定义 std::forward_iterator_tag 迭代器（等价 std::forward_list::iterator 形态）：
 	 * std::forward_iterator_tag 派生自 std::input_iterator_tag，经 derived-to-base
-	 * 归一到修复的 ::std::input_iterator_tag 互操作重载。 */
+	 * 归一到 ::std::input_iterator_tag 互操作重载。 */
 	int a[6] = {0, 1, 2, 3, 4, 5};
 	itest::HostStdForwardIter first(a), last(a + 6);
 	EXPECT_EQ(cxx14::distance(first, last), 6);

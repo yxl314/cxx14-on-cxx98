@@ -1,11 +1,7 @@
-// ===========================================================================
-// sequence_vector_insert_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
-//
 // 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
 // 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
 // cppreference C++14 页面，不读实现细节。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -166,9 +162,7 @@ private:
 
 long moved_only::live = 0;
 
-// ---------------------------------------------------------------------------
 // 1) 拷贝入口：原地路径 + 扩容路径的元素顺序
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, copy_insert_order_both_paths)
 {
   counted::reset();
@@ -199,9 +193,7 @@ TEST(SequenceVectorInsert, copy_insert_order_both_paths)
   EXPECT_TRUE(counted::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 2) 扩容路径异常注入：强保证（原容器逐字不变、无泄漏）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, realloc_rollback_is_strong)
 {
   counted::reset();
@@ -253,9 +245,7 @@ TEST(SequenceVectorInsert, realloc_rollback_is_strong)
   EXPECT_TRUE(counted::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 3) 原地路径异常注入（拷贝入口）：基本保证（无泄漏、容器仍可用）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, inplace_exception_no_leak_and_reuse)
 {
   counted::reset();
@@ -293,9 +283,7 @@ TEST(SequenceVectorInsert, inplace_exception_no_leak_and_reuse)
   EXPECT_TRUE(counted::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 定长实参入口（emplace）：扩容路径顺序 + 异常回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, arg_path_realloc_order_and_rollback)
 {
   counted::reset();
@@ -328,9 +316,7 @@ TEST(SequenceVectorInsert, arg_path_realloc_order_and_rollback)
   EXPECT_TRUE(counted::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 5) 定长实参入口：原地路径 + 搬移赋值异常注入（基本保证）
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, arg_path_inplace_and_assign_throw)
 {
   tagged::reset();
@@ -373,9 +359,7 @@ TEST(SequenceVectorInsert, arg_path_inplace_and_assign_throw)
   EXPECT_TRUE(tagged::live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 6) 仅 tag 可移动元素的扩容边界
-// ---------------------------------------------------------------------------
 TEST(SequenceVectorInsert, move_only_growth_boundary)
 {
   moved_only::live = 0;

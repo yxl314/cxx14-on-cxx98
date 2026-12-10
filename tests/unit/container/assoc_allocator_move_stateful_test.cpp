@@ -1,19 +1,7 @@
-// ===========================================================================
-// assoc_allocator_move_stateful_test.cpp —— 有状态分配器下关联容器 tag
-// 移动构造/赋值的分配器传播与配平回归（第三轮 A 类 A-CONTAINER-W2-004）
-//
-// 缺陷（baseline v6 79e493f）：map tag 移动构造用默认构造的 _M_t 再 swap →
-// 源 allocator 丢失（有状态分配器下目标用错误实例释放节点）；
-// map/set（及 multimap/multiset）tag 移动赋值直接 clear()+swap()，不检查
-// POCMA/allocator 相等性 → allocator 不相等时目标析构用错误实例释放源节点。
-//
-// 修复后（委托 _Rb_tree 的 tag 移动构造 / POCMA 分派赋值）：
-//   * tag 移动构造：目标 allocator = 源 allocator（id 相同）、无错配释放；
-//   * tag 移动赋值：POCMA=false 且不相等 → 目标 allocator 不变、节点用目标
-//     allocator 重建、源节点由源 allocator 释放（mismatch=0）、源容器空；
-//   * allocator 相等路径仍 O(1) 接管（分配次数不增）；
-//   * 自 tag 赋值安全。
-// ===========================================================================
+// assoc_allocator_move_stateful_test.cpp —— 有状态分配器下关联容器 tag 移动构造/赋值的
+// 分配器传播与配平：tag 移动构造目标 allocator = 源 allocator；tag 移动赋值 POCMA=false
+// 且不相等 → 目标 allocator 不变、节点用目标 allocator 重建、源节点由源 allocator 释放
+// （mismatch=0）、源容器空；相等路径仍 O(1) 接管（分配次数不增）；自 tag 赋值安全。
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 
@@ -24,7 +12,7 @@ namespace
 
 long g_mismatch = 0;
 
-// 分配块头写实例 id；deallocate 时 id 不符计 mismatch（A-004 探针同款）。
+// 分配块头写实例 id；deallocate 时 id 不符计 mismatch。
 template <typename T>
 struct IdAlloc
 {

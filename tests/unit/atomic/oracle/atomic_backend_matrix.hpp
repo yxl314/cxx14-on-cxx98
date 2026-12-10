@@ -5,8 +5,8 @@
  *   - atomic_backend_sync_test.cpp : #define CXX14_FORCE_SYNC_BACKEND
  *   - atomic_backend_lock_test.cpp : #define CXX14_FORCE_LOCK_BACKEND
  *   - 默认后端       : atomic_backend_default_test.cpp（不强制宏）
- * 三个 TU 期望值逐字相同 ⇒ 同一操作在三种后端语义一致（历史 BUG-atomic-005
- * 回归：FORCE_LOCK 不接管 atomic<T*>/atomic_flag；FORCE_SYNC load/store 非原子）。
+ * 三个 TU 期望值逐字相同 ⇒ 同一操作在三种后端语义一致
+ * （FORCE_LOCK 不得接管 atomic<T*>/atomic_flag；FORCE_SYNC 的 load/store 必须原子）。
  * 文件本身是纯 C++98 + gtest 语法。
  * =========================================================================== */
 #ifndef CXX14_TESTS_ATOMIC_BACKEND_MATRIX_HPP
@@ -75,7 +75,7 @@ void basic_ops(T init, T v1, T v2)
 	EXPECT_EQ(static_cast<int>(v1), static_cast<int>(static_cast<T>(a)));
 }
 
-/* 有符号回绕（prefix/postfix 均保留返回值 → 历史 BUG-atomic-001 回归）。 */
+/* 有符号回绕（prefix/postfix 均保留返回值）。 */
 inline void wrap_ops()
 {
 	cxx14::atomic<int> a(INT_MAX);

@@ -1,22 +1,7 @@
-// ===========================================================================
-// atomic_sync_cas_contention_test.cpp —— sync 后端 CAS 重试竞争臂（覆盖率补测）
-// ===========================================================================
-/* 背景（第三轮 Wave-2/3 F8）：
- * `atomic.hpp` 的 `__sync_*` 后端（BUG-atomic-004 修复后的实现）中：
- *   store():    load -> while (!compare_exchange(...))  // 682 重试臂
- *   exchange(): load -> while (!compare_exchange(...))  // 692 重试臂
- * 单线程下 CAS 首次即成功，重试体永不执行 → 2 个分支臂恒 0（atomic branch
- * 121/123 = 98.37%）。本 TU 用双线程 barrier 同时进入 RMW 循环，
- * 使 CAS 竞争失败并重试，从而覆盖 682/692；同时用恒定操作次数保证确定性：
- *   * 2 线程 × kIters 次 store/exchange/fetch_add；
- *   * 正确性断言：两线程均按 0..kIters-1 顺序写同一原子对象 → 最终值必为
- *     kIters-1（丢更新/漏重试会留下更早值）；fetch_add 总量必为 2*kIters。
- * 平台门控：MSVC 无 __sync_* 内建（atomic_backend.hpp 文档化 #error），整个
- * TU 编译为空；CMake 侧 cxx14_add_gtest_test 对含 CXX14_FORCE_SYNC_BACKEND
- * 的 TU 在 MSVC 上跳过注册（task-143 口径），GCC/Clang 正常执行。
- * barrier 用 mutex+cond 自行实现（Darwin/macOS 未提供 pthread_barrier_t，
- * R1 阻断修复；语义等价、多阶段可复用），POSIX 平台（Linux/macOS/elf 系）
- * 均可编译运行。该 TU 由 GLOB 自动注册，无需改 CMakeLists。 */
+// __sync_* 后端 CAS 重试臂补测：单线程下 CAS 首次即成功，重试体永不执行；本 TU 用
+// 双线程 barrier 同时进入 RMW 循环制造竞争失败重试。正确性以恒定操作次数保证（最终
+// 值/总量守恒），barrier 用 mutex+cond 自行实现（Darwin 无 pthread_barrier_t）。
+// MSVC 无 __sync_* 内建，整个 TU 编译为空、按 POSIX 门控跳过注册。
 #if (defined(__GNUC__) || defined(__clang__)) \
     && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
     && !defined(CXX14_FORCE_LOCK_BACKEND) \
@@ -44,9 +29,8 @@ struct shared_state
 
 shared_state g_state;
 
-/* POSIX 可移植 barrier（R1）：Darwin 未实现 pthread_barrier_t，用 mutex+cond
- * 实现等价"两线程会合"语义；generation 计数支持同一 barrier 在多个阶段复用
- * （每次两方都到达后计数归零、generation 递增并广播）。 */
+/* POSIX 可移植 barrier：Darwin 未实现 pthread_barrier_t，用 mutex+cond 实现等价
+ * "两线程会合"语义；generation 计数支持同一 barrier 在多个阶段复用。 */
 struct posix_barrier
 {
 	pthread_mutex_t __mutex;
@@ -97,9 +81,8 @@ int g_exchange_ret[kIters * 2]; /* 两个线程的 exchange 返回值（线程 0
 
 void *exchange_worker(void *__arg)
 {
-	/* Win64 是 LLP64（long=32 位），reinterpret_cast<long>(void*) 会丢精度
-	 * （win11 MSVC/gcc/clang 64 位组实测编译错误）；用与指针同宽的
-	 * cxx14::intptr_t（<cxx14/atomic/atomic.hpp> 公开的定宽整型）承载线程参数。 */
+	/* Win64 是 LLP64（long=32 位），reinterpret_cast<long>(void*) 会丢精度；用与
+	 * 指针同宽的 cxx14::intptr_t（公开定宽整型）承载线程参数。 */
 	const int __base = static_cast<int>(reinterpret_cast<cxx14::intptr_t>(__arg)) * kIters;
 	g_barrier.wait();
 	for (int __i = 0; __i < kIters; ++__i)
@@ -119,7 +102,6 @@ void *fetch_worker(void *)
 void run_phase(void *(*__fn)(void *), int __arg0 = 0, int __arg1 = 0)
 {
 	pthread_t __t1, __t2;
-	/* 见 exchange_worker：long 在 Win64 只有 32 位，必须用指针宽度的 intptr_t。 */
 	ASSERT_EQ(0, pthread_create(&__t1, 0, __fn, reinterpret_cast<void *>(static_cast<cxx14::intptr_t>(__arg0))));
 	ASSERT_EQ(0, pthread_create(&__t2, 0, __fn, reinterpret_cast<void *>(static_cast<cxx14::intptr_t>(__arg1))));
 	pthread_join(__t1, 0);
@@ -128,21 +110,20 @@ void run_phase(void *(*__fn)(void *), int __arg0 = 0, int __arg1 = 0)
 
 } // namespace
 
-/* 后端生效哨兵：FORCE_SYNC 下 int 原子由 __sync_* 实现（<= 指针宽度恒无锁，
- * 与 atomic_backend_sync_test 的 A17 断言一致）。 */
+/* 后端生效哨兵：FORCE_SYNC 下 int 原子由 __sync_* 实现（<= 指针宽度恒无锁）。 */
 TEST(AtomicSyncCasContention, ForcedBackendActive)
 {
 	EXPECT_TRUE(g_state.store.is_lock_free());
 }
 
-/* 682 重试臂：store 的 CAS 循环在竞争下必须重试；丢更新会留下更早值。 */
+/* store 的 CAS 循环在竞争下必须重试；丢更新会留下更早值。 */
 TEST(AtomicSyncCasContention, StoreCasRetryKeepsLastWrite)
 {
 	run_phase(store_worker);
 	EXPECT_EQ(kIters - 1, g_state.store.load());
 }
 
-/* 692 重试臂：exchange 的 CAS 循环在竞争下必须重试。
+/* exchange 的 CAS 循环在竞争下必须重试。
  * 判据（丢更新检测）：正确实现下每次 exchange 返回"它覆盖掉的前驱值"，
  * 因此两线程返回值多重集 == {初始 0} ∪ {所有写入值} - {全局最后写入值}
  * （最后写入值 ∈ {kIters-1 的两份之一}）。若重试被删/丢写，会返回未写入的

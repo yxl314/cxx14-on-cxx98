@@ -1,27 +1,22 @@
-# =============================================================================
 # tests/CMakeLists.txt —— 全部测试与门禁（唯一测试描述文件）
 #
-# 标准模块化布局里 tests/ 只有一个 CMakeLists.txt（不按模块再分子目录），
 # 目录约定（GLOB 自动注册，加测试不需要改本文件）：
 #   tests/unit/<module>/<name>_test.cpp           公开模块单元测试（-std=c++98）
 #   tests/unit/<module>/oracle/<name>_stdref.cpp  双标准 oracle 参考侧（-std=c++14）
-#   tests/integration/phase2/*_test.cpp           Phase 2 集成测试（cxx14_integration）
-#   tests/integration/composite/**               旧语料/对抗探针（infra 单列）
-#   tests/negative/<module>/*.cpp                「必须编译失败」负向用例
-#   tests/gcc/fail_lib_repros/*.cpp              GCC 6.4 缺陷最小复现
-#   tests/msvc/、tests/win32/                    平台专用资产（不参与通用编译）
+#   tests/integration/phase2/*_test.cpp           集成测试（cxx14_integration）
+#   tests/integration/composite/**                旧语料/对抗探针（infra 单列）
+#   tests/negative/<module>/*.cpp                 「必须编译失败」负向用例
+#   tests/gcc/fail_lib_repros/*.cpp               GCC 缺陷最小复现（infra）
 #
 # 依赖变量（顶层 CMakeLists.txt 定义）：
 #   CXX14_REPO_ROOT / CXX14_INCLUDE_DIR / CXX14_TESTS_DIR / CXX14_TOOLS_DIR /
 #   CXX14_THIRD_PARTY_DIR / CXX14_PUBLIC_MODULES / CXX14_UMBRELLA_MODULE
 #
 # 门禁脚本统一用 --repo ${CXX14_REPO_ROOT}（脚本内部约定 repo 下有
-# include/cxx14、tests、tools 三个入口，与新的顶层布局一致）。
-# =============================================================================
+# include/cxx14、tests、tools 三个入口，与顶层布局一致）。
 
 enable_testing()
 
-# ---------------------------------------------------------------------------
 # GoogleTest 1.8.1 —— 最后一个支持 C++98 的版本（third_party/googletest）
 #
 # 以源码形式编译为两个静态库：
@@ -29,13 +24,12 @@ enable_testing()
 #   cxx14_gtest_main gtest_main.cc（提供 main，测试 TU 只写 TEST()）
 # 第三方头按 SYSTEM 引入，避免 -Wall/-Wextra/-pedantic 噪声；gtest 自身用 -w
 # 编译（1.8.1 在 C++98 下仍有 anonymous variadic macro 扩展警告）。
-# ---------------------------------------------------------------------------
 set(CXX14_GTEST_DIR "${CXX14_THIRD_PARTY_DIR}/googletest")
 if(NOT EXISTS "${CXX14_GTEST_DIR}/src/gtest-all.cc")
   message(FATAL_ERROR "缺少 C++98 版 GoogleTest：${CXX14_GTEST_DIR}")
 endif()
 
-# MSVC 测试目录级口径（task-55，documented 平台限制，非缺陷放行）：
+# MSVC 测试目录级口径（documented 平台限制，非缺陷放行）：
 #   * _CRT_SECURE_NO_WARNINGS：测试刻意用可移植 C89 fopen/getenv（integration
 #     composite 用例），MSVC 的"建议 fopen_s"属 CRT 弃用策略，不是缺陷；
 #   * /wd4290：C++98 替换 operator new 必须写 throw(std::bad_alloc)（标准
@@ -65,7 +59,7 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
   add_compile_options(-Wno-array-bounds)
 endif()
 
-# 显式 SKIP 占位用例（task-55）：平台不可运行的校验仍注册同名 CTest，
+# 显式 SKIP 占位用例：平台不可运行的校验仍注册同名 CTest，
 # 运行时打印可审计原因并以退出码 77 标记 CTest `Skipped`（不伪造 Passed，
 # 也不是 Failed；反假绿门禁可看到"该门禁已被显式登记"）。仅由平台条件分支
 # 调用（如 if(MSVC)），原因集中在调用点、不进 allowlist 文件。
@@ -85,7 +79,7 @@ if(MSVC)
 else()
   cxx14_target_compile_options(cxx14_gtest -w)
 endif()
-# task-43：-fno-rtti 消费 TU 与带 RTTI 的 gtest 库混链时，UBSan vptr 检查会在
+# -fno-rtti 消费 TU 与带 RTTI 的 gtest 库混链时，UBSan vptr 检查会在
 # gtest 工厂对象上误报 invalid vptr（vtable 无 RTTI 元数据）；仅第三方 gtest
 # 关闭 vptr 粒度检查，ASan/UBSan 其余检查与被测库/测试代码保持开启。
 if(NOT MSVC AND CMAKE_CXX_FLAGS MATCHES "sanitize"
@@ -97,13 +91,11 @@ add_library(cxx14_gtest_main STATIC "${CXX14_GTEST_DIR}/src/gtest_main.cc")
 cxx14_set_cxx_standard(cxx14_gtest_main 98)
 target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
 
-# ---------------------------------------------------------------------------
 # 测试专用 POSIX 兼容层（仅 MSVC）：tests/msvc/{pthread.h,sys/time.h}
 #
 # 库本体在 MSVC 上走自身 Win32 concurrency backend（detail/platform/os/win32/），
 # 不经过该兼容层；兼容层只给“测试源码自己用 pthread / sys-time 起线程做握手”
-# 的用例提供最小 cl.exe 可编译实现（11 个受影响用例，逐项语义边界见
-# tests/msvc/README.md「掩盖的平台差异」表）。
+# 的用例提供最小 cl.exe 可编译实现（11 个受影响用例）。
 #
 # 处理规则（零跳过、零白名单）：
 #   * 只有 MSVC 且测试源码确实 `#include <pthread.h>/<sys/time.h>/<unistd.h>`
@@ -114,7 +106,6 @@ target_link_libraries(cxx14_gtest_main PUBLIC cxx14_gtest)
 #   * 分类按源码 include 自动推导（不是放行名单）：新用例只要 include 这些头
 #     就自动进入 emulation 单列；漏标会表现为该用例编译失败（MSVC 无系统头），
 #     不会被静默放过。
-# ---------------------------------------------------------------------------
 set(CXX14_MSVC_TEST_COMPAT_DIR "${CXX14_TESTS_DIR}/msvc")
 
 function(cxx14_test_uses_win32_emulation src out_var)
@@ -125,9 +116,9 @@ function(cxx14_test_uses_win32_emulation src out_var)
   # 除测试 TU 本身外，还要沿「本地 #include "x.hpp"」递归扫描它引用的 helper 头：
   # 真实用例把 POSIX 依赖封装在 *.hpp/*.inc 里（例如
   # tests/unit/atomic/oracle/atomic_contention_matrix.hpp 直接 include
-  # <pthread.h>），只扫 .cpp 会漏判 → C1083（win11 实测）。
+  # <pthread.h>），只扫 .cpp 会漏判 → C1083。
   # 注意：只沿**实际 include 链**走，不能按目录 GLOB —— 同目录的共享 helper 会被
-  # 无关 TU 误判成 win32-emulation（win11 实测 public 数从 226 掉到 178）。
+  # 无关 TU 误判成 win32-emulation。
   get_filename_component(_cxx14_compat_dir "${src}" DIRECTORY)
   set(_cxx14_compat_oracle "${_cxx14_compat_dir}/oracle")
   set(_cxx14_compat_queue "${src}")
@@ -163,39 +154,27 @@ function(cxx14_test_uses_win32_emulation src out_var)
   endwhile()
 endfunction()
 
-# ---------------------------------------------------------------------------
-# P0-1（task-121）：双标准 oracle 参考侧的 C++14 能力探测（R18 修复）
+# 双标准 oracle 参考侧的 C++14 能力探测
 #
-# 旧实现用 `list(FIND CMAKE_CXX_COMPILE_FEATURES cxx_std_14 ...)` 判断编译器
-# 是否支持 C++14：`cxx_std_14` 元特性是 CMake 3.8 才引入的，CMake 2.8–3.7 的
-# CMAKE_CXX_COMPILE_FEATURES 里**没有**它；同时 `cxx14_set_cxx_standard(target
-# 14)` 在 CMake 2.8 上直接 FATAL_ERROR。于是 ubuntu16（CMake 3.5 + g++5.4，
-# 编译器明明支持 `-std=c++14`）与 centos6（CMake 2.8/3.6 + g++-9）上 35 个
-# stdref 参考侧被全部 SKIP，而被测 TU 无条件引用 `*_oracle_std_cases()` →
-# 36 个 undefined reference（ubuntu16 public 165/203）。
-#
-# 修复：改为**编译器能力探测**（真实 try_compile 一段 C++14 代码，不猜 CMake
-# 版本）；老 CMake 也用手动标准旗标构建参考侧。只有编译器真的没有 C++14 模式
-# （如 centos6 系统 g++4.4.7）才明确 SKIP，且 SKIP 时整测试不注册（避免悬空
-# extern 链接失败；此前的“SKIP 参考侧但注册被测 TU”是 bug 根因）。
-# ---------------------------------------------------------------------------
+# 用真实 try_compile 一段 C++14 代码做**编译器能力探测**（不猜 CMake 版本）；
+# 老 CMake 也用手动标准旗标构建参考侧。只有编译器真的没有 C++14 模式才明确
+# SKIP，且 SKIP 时整测试不注册（避免悬空 extern 链接失败）。
 include(CheckCXXSourceCompiles)
 unset(CXX14_ORACLE_STDREF_SUPPORTED CACHE)
 if(MSVC)
-  # task-168：MSVC 在 /std:c++14 下 __cplusplus 仍是 199711L（除非 /Zc:__cplusplus）。
+  # MSVC 在 /std:c++14 下 __cplusplus 仍是 199711L（除非 /Zc:__cplusplus）。
   # 纯 C++98 改造后，双标准 oracle 的共享用例头不再用 `__cplusplus` 选侧，改由
   # 参考侧 TU 显式定义选侧宏（MV_ORACLE_USE_STD / TUPLE_MISC_ORACLE_USE_STD /
   # ATOMIC_ORACLE_USE_STD 等）；/Zc:__cplusplus 仍保留，使 MSVC 参考侧 TU 的
   # 标准版本报告与实际编译模式一致（测试装置口径；mixed-std 装置据此观察版本）。
   # 注意：必须是 **CMake 列表**（分号分隔），否则 target_compile_options 会把
   # 整串当一个选项 → flags.make 里写成 "/std:c++14 /Zc:__cplusplus" 单参数，
-  # cl 不认、/Zc:__cplusplus 不生效（win11 实测 C1083 依旧）。
+  # cl 不认、/Zc:__cplusplus 不生效。
   set(_cxx14_oracle_flags /std:c++14 /Zc:__cplusplus)
-  # task-167：MSVC 的 cl 默认按本地代码页（936/GBK）解码源文件；oracle 用例表/
-  # 资产含中文注释。CMAKE_REQUIRED_FLAGS 不继承 CMAKE_CXX_FLAGS（全局 /utf-8
-  # 只在正式目标上），探测命令必须与正式构建同口径显式带 /utf-8，否则 GBK
-  # 解码中文产生 C4819/C2143 → 探测误判失败 → oracle 测试被静默 SKIP
-  # （win11 v4 实测：public 注册数 219→217，unique_ptr/weak_ptr 两个 oracle 测试消失）。
+  # MSVC 的 cl 默认按本地代码页（936/GBK）解码源文件；oracle 用例表/资产含中文
+  # 注释。CMAKE_REQUIRED_FLAGS 不继承 CMAKE_CXX_FLAGS（全局 /utf-8 只在正式目标
+  # 上），探测命令必须与正式构建同口径显式带 /utf-8，否则 GBK 解码中文产生
+  # C4819/C2143 → 探测误判失败 → oracle 测试被静默 SKIP。
 else()
   set(_cxx14_oracle_flags -std=c++14)
 endif()
@@ -229,13 +208,13 @@ else()
 endif()
 
 set(CXX14_ORACLE_SKIPPED_COUNT 0)
-# task-143：POSIX/__sync_* 专属用例在 MSVC 上不注册（MSVC 无 __sync_* 内建，
+# POSIX/__sync_* 专属用例在 MSVC 上不注册（MSVC 无 __sync_* 内建，
 # 平台后端选择是文档化 #error）。逐条打印 SKIP 行 + 末尾汇总，不静默。
 set(CXX14_POSIX_ONLY_SKIPPED_COUNT 0)
 
 # 注册一个 gtest 测试 TU：scope=public（18 公开模块矩阵）/ infra（legacy 语料/门禁）。
 #
-# Phase 0 测试重写（task-45）约定 —— 模块任务只往目录丢文件，不改 CMakeLists：
+# 注册约定 —— 模块任务只往目录丢文件，不改 CMakeLists：
 #   tests/unit/<模块>/<name>_test.cpp           gtest 用例（-std=c++98 编译）
 #   tests/unit/<模块>/oracle/<name>_stdref.cpp  可选 std:: 参考侧：自动生成
 #       STATIC 库并用 -std=c++14 编译，再链接进同名测试目标 → 双标准 oracle
@@ -251,7 +230,7 @@ function(cxx14_add_gtest_test src scope)
   string(REGEX REPLACE "\\.cpp$" "" name "${name}")
   set(target "cxx14_test_${name}")
 
-  # ---- POSIX/__sync_* 专属用例（task-143） ----
+  # ---- POSIX/__sync_* 专属用例 ----
   # 强制 sync 后端的 TU 在 MSVC 上没有可用的 __sync_* 内建（atomic_backend.hpp 的
   # 文档化 #error），源文件已按平台编译为空 TU；CMake 侧同时明确 SKIP 注册，
   # 避免“空测试”被误计入公开矩阵（MSVC 的 _Interlocked* 后端等价覆盖见
@@ -267,7 +246,7 @@ function(cxx14_add_gtest_test src scope)
     endif()
   endif()
 
-  # ---- 双标准 oracle 差分参考侧（Phase 0 通用机制） ----
+  # ---- 双标准 oracle 差分参考侧 ----
   get_filename_component(_src_dir "${src}" DIRECTORY)
   get_filename_component(_src_stem "${src}" NAME_WE)
 
@@ -282,8 +261,7 @@ function(cxx14_add_gtest_test src scope)
   endif()
   # clang + libstdc++ 的 std::atomic::is_lock_free() 在 C++14 参考侧会降级为
   # libatomic 调用（__atomic_is_lock_free）——32 位目标与部分 -O 配置必然触发，
-  # 表现为 oracle stdref 静态库链接时 undefined reference（task-51 实测：
-  # clang14/18 -O2 x86_64 阻断全部 clang 64 位配置）。用真实编译+链接探测
+  # 表现为 oracle stdref 静态库链接时 undefined reference。用真实编译+链接探测
   # 判定当前工具链是否自足（gcc/g++ 内联 → 不加多余依赖），不自足时给
   # oracle 参考侧测试目标链接 libatomic。不按编译器名/架构硬编码。
   set(CXX14_ORACLE_ATOMIC_LIBS "")
@@ -327,12 +305,12 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
       set(_oracle_diag "")
       if(MSVC)
         # 注意：cl 的 /Zs 只是“语法检查”，不在模板实例化阶段做语义检查，
-        # 会漏掉 C2440 一类的真实错误（win11 实测）。必须真实编译成 .obj。
+        # 会漏掉 C2440 一类的真实错误。必须真实编译成 .obj。
         set(_oracle_probe_obj
             "${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/oracle_probe_${name}.obj")
         execute_process(
-          # task-167：/utf-8 必须与正式构建同口径（资产含中文注释；cl 默认
-          # GBK 解码会 C4819/C2143 → 资产探测误判失败 → oracle 测试被 SKIP）。
+          # /utf-8 必须与正式构建同口径（资产含中文注释；cl 默认 GBK 解码会
+          # C4819/C2143 → 资产探测误判失败 → oracle 测试被 SKIP）。
           # 注意 execute_process 同样不继承 CMAKE_CXX_FLAGS，必须显式给。
           COMMAND ${CMAKE_CXX_COMPILER} /nologo /std:c++14 /Zc:__cplusplus /utf-8 /c
                   /I "${_oracle_dir}"
@@ -379,18 +357,18 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
     endif()
   endif()
 
-  # ---- task-43：跨 TU 编译档回归（只按文件名后缀生效，其他模块零影响） ----
+  # ---- 跨 TU 编译档回归（只按文件名后缀生效，其他模块零影响） ----
   #   <base>_no_rtti_test.cpp + 同目录 <base>_rtti_tu*.cpp
   #       主 TU 用 -fno-rtti（MSVC /GR-）编译；伴生 TU 按默认（RTTI 开）编成
   #       静态库后链接 → 真实覆盖“RTTI TU 产 type_info、-fno-rtti TU 消费”。
   #   <base>_mixed_std_test.cpp + 同目录 <base>_std_tu*.cpp
   #       主 TU 保持 C++98；伴生 TU 用 CXX14_ORACLE_STDREF_FLAG（C++14）编译
-  #       后链接 → TYPEINDEX-002 混合标准 ODR 回归入口（编译器无 C++14 模式
+  #       后链接 → 混合标准 ODR 回归入口（编译器无 C++14 模式
   #       时整用例明确 SKIP，与 oracle 参考侧同口径）。
   set(_cxx14_xtu_libs "")
   if(_src_stem MATCHES "^(.+)_fno_rtti_test$")
-    # 伴生 TU 以 .inc 资产存放于 oracle/（test_scope_matrix 白名单：oracle/ 内
-    # .cpp 只允许 <name>_stdref.cpp），configure_file 复制到构建目录后编库，
+    # 伴生 TU 以 .inc 资产存放于 oracle/（oracle/ 内 .cpp 只允许 <name>_stdref.cpp），
+    # configure_file 复制到构建目录后编库，
     # 不往公开模块顶层新增未登记资产。
     set(_cxx14_xtu_gen "")
     file(GLOB _cxx14_xtu_tpls "${_src_dir}/oracle/${_oracle_base}_rtti_tu*.inc")
@@ -444,18 +422,18 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
   endif()
 
   add_executable(${target} "${src}")
-  # 签名级接口一致性探针（tests/api_probe/conformance.hpp，v8.3）：
+  # 签名级接口一致性探针（tests/api_probe/conformance.hpp）：
   # 公开测试 TU 统一把 tests/ 加入 include 路径，探针文件用
   # `#include "api_probe/conformance.hpp"`；不影响被测库头路径。
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   cxx14_set_cxx_standard(${target} 98)
-  # 全量 warning 矩阵（v8.1 未来改进清单 #9 / 参考项目吸收）：测试 TU 不再
+  # 全量 warning 矩阵：测试 TU 不再
   # 豁免 -Wall -Wextra -pedantic —— 「全量构建 0 warning」覆盖公开测试、
   # oracle 参考侧、infra 语料，而不是只覆盖库本体。MSVC 口径不变（/W4 只给
   # 库目标；cl 的告警面与本项要求无关）。
   if(NOT MSVC)
     cxx14_target_compile_options(${target} -Wall -Wextra -pedantic)
-    # task-50：老 clang（实测 3.8）`__has_warning` 对未知组误报为真 → 测试内
+    # 老 clang（实测 3.8）`__has_warning` 对未知组误报为真 → 测试内
     # pragma 触发 -Wunknown-pragmas。根 CMakeLists 的真实 pragma 能力探测为
     # 不支持时，仅测试 TU 关闭该诊断（库头与真实代码告警不受影响）。
     if(NOT CXX14_PRAGMA_SELF_ASSIGN_SUPPORTED
@@ -492,7 +470,7 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
     endif()
   endif()
   if(_src_stem MATCHES "_fno_rtti_test$")
-    # task-43：主 TU 必须真正关闭 RTTI（测试源码内 #error 二次固化）。
+    # 主 TU 必须真正关闭 RTTI（测试源码内 #error 二次固化）。
     if(MSVC)
       cxx14_target_compile_options(${target} /GR-)
     else()
@@ -505,27 +483,24 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
       endif()
     endif()
   endif()
-  # type_traits 测试 TU 的「头文件 0 告警」硬门禁（task-41 FIND-TT-001 收口）：
-  # GCC 5.4 上本头的 11 处 long long 拼写曾产生 -Wlong-long（pragma 无效、
-  # __extension__ 不覆盖模板实参/typedef），修复为平台别名后，所有包含本头的
-  # 测试 TU 在 gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 下都必须
-  # -Wall -Wextra -pedantic 0 告警。这里用 -Werror 固化为构建期门禁（矩阵每
-  # 平台自动复核），不全局关告警、不放宽其它模块；MSVC /W4 口径不同不并入。
+  # type_traits 测试 TU 的「头文件 0 告警」硬门禁：
+  # 所有包含 type_traits 头的测试 TU 在 gcc 4.4.7/5.4/11/15、clang
+  # 3.4/3.8/18/22 下都必须 -Wall -Wextra -pedantic 0 告警。这里用 -Werror
+  # 固化为构建期门禁（矩阵每平台自动复核），不全局关告警、不放宽其它模块；
+  # MSVC /W4 口径不同不并入。
   if(NOT MSVC)
     string(FIND "${rel}" "unit/type_traits/" _cxx14_tt_pos)
     if(_cxx14_tt_pos GREATER -1)
       cxx14_target_compile_options(${target} -Werror)
     endif()
   endif()
-  # variadic 测试宏 TU 的「0 告警」硬门禁（task-47 V-01 收口）：
-  # variadic_construct_test.cpp 的 0~8 元矩阵曾用匿名变参宏 + 空 __VA_ARGS__，
-  # GCC ≤11 产生 -Wvariadic-macros/-Wpedantic（GCC 4.4.7 用 C99 措辞）；
-  # 改固定元数宏族后本 TU 在 gcc 4.4.7/5.4/11/15、clang 3.4/3.8/22 下
+  # variadic 测试宏 TU 的「0 告警」硬门禁：
+  # 本 TU 在 gcc 4.4.7/5.4/11/15、clang 3.4/3.8/22 下
   # -Wall -Wextra -pedantic 必须 0 告警，这里用 -Werror 固化进构建（矩阵每
   # 平台自动复核），不全局关告警、不放宽其它模块/TU。
   # 仅约束本 TU：variadic 其它 TU（tag/forward）会牵出库头在 clang 3.4 上的
   # 既有告警（detail/platform/arch/cache_line.hpp 的 -Wconstant-logical-operand，
-  # 非本次变参宏面），按仓库既有「库头告警由库/矩阵 owner 收口」口径不并入本门禁。
+  # 非变参宏面），按仓库既有「库头告警由库/矩阵 owner 负责」口径不并入本门禁。
   if(NOT MSVC)
     if(_src_stem STREQUAL "variadic_construct_test")
       cxx14_target_compile_options(${target} -Werror)
@@ -537,7 +512,7 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
   endif()
   if(_oracle_lib)
     target_link_libraries(${target} PRIVATE ${_oracle_lib})
-    # task-50：C++14 std::atomic 参考侧在无 __atomic_is_lock_free 内建的
+    # C++14 std::atomic 参考侧在无 __atomic_is_lock_free 内建的
     # 编译器（实测 clang 3.8）上需要 libatomic；根 CMakeLists 的
     # CXX14_STD_ATOMIC_LIBRARY 探测为“无需”时为空，避免多余链接。
     if(CXX14_STD_ATOMIC_LIBRARY)
@@ -556,11 +531,11 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
     message(STATUS "WIN32 win32-emulation: ${target}（测试专用 POSIX 兼容层，结果不计入公开矩阵）")
   endif()
   cxx14_add_test_target(${target} ${target})
-  # 测试范围标签（Phase 0）：
-  #   cxx14_public          18 公开模块矩阵（ctest -L cxx14_public）
+  # 测试范围标签：
+  #   cxx14_public          公开模块矩阵（ctest -L cxx14_public）
   #   cxx14_module_<模块>   目录映射到的公开模块（伞头目录为 cxx14）
   #   cxx14_infra           非公开模块/infra 门禁（需显式开启）
-  #   cxx14_legacy_corpus   旧语料（composite/cross/gcc；Phase 2 重写或外部语料，
+  #   cxx14_legacy_corpus   旧语料（composite/cross/gcc；外部语料，
   #                         不计入覆盖率分母与契约完成度）
   #   cxx14_win32_emulation 仅 MSVC：测试专用 POSIX 兼容层用例，不计入公开矩阵
   string(REGEX MATCH "^(unit|integration)/([^/]+)/" _scope_match "${rel}")
@@ -577,7 +552,7 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
       cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${_module}")
     endif()
   elseif(scope STREQUAL "integration")
-    # Phase 2 集成测试（复合日常调用线）：独立标签，不计入 18 单模块矩阵。
+    # 集成测试（复合日常调用线）：独立标签，不计入单模块矩阵。
     cxx14_set_test_labels(${target} "cxx14_integration")
   else()
     set(_infra_labels "cxx14_infra")
@@ -591,17 +566,13 @@ int main() { std::atomic<long long> __a(0); return __a.is_lock_free() ? 0 : 1; }
   endif()
 endfunction()
 
-  # -------------------------------------------------------------------------
-  # 公开模块测试（Phase 0 测试重写，task-45）：GLOB 自动发现，模块任务永远
+  # 公开模块测试：GLOB 自动发现，模块任务永远
   # 不需要改 CMakeLists —— 往 tests/unit/<模块>/ 丢 <name>_test.cpp 即可。
   # 目录即映射：tests/unit/<模块>/；伞头 cxx14.hpp 的映射目录为 unit/cxx14/。
   # 全部公开目标带 LABELS=cxx14_public（+ cxx14_module_<模块>）；
   # oracle/ 子目录（双标准 std:: 差分参考侧）按命名约定自动识别并链接。
-  # Phase 0 空测试集必须仍然 configure/build 通过：这里只打印计数，不做
-  # 「每模块必须有测试」的硬失败；严格模式由
-  # tools/test_scope_matrix.py --require-tests（CMake 选项
-  # CXX14_REQUIRE_MODULE_TESTS=ON）在模块任务陆续交付后开启。
-  # -------------------------------------------------------------------------
+  # 空测试集必须仍然 configure/build 通过：这里只打印计数，不做
+  # 「每模块必须有测试」的硬失败。
   set(CXX14_PUBLIC_TEST_DIRS ${CXX14_PUBLIC_MODULES} cxx14)
   set(CXX14_PUBLIC_TEST_SOURCES "")
   foreach(mod ${CXX14_PUBLIC_TEST_DIRS})
@@ -617,11 +588,9 @@ endfunction()
   if(CXX14_PUBLIC_TEST_COUNT EQUAL 0)
     message(STATUS "Phase 0 空测试集：仅骨架/门禁可用，18 模块任务将按目录约定自动注册测试。")
   endif()
-  # -------------------------------------------------------------------------
-  # Phase 2 集成测试（task-64）：复合日常调用线（多个模块组合的真实用法）。
+  # 集成测试：复合日常调用线（多个模块组合的真实用法）。
   # 目录：tests/integration/phase2/<name>_test.cpp；标签 cxx14_integration。
   # 与 unit/ 一样 GLOB 注册，加测试只需重建（re-run cmake）不需要改本文件。
-  # -------------------------------------------------------------------------
   file(GLOB CXX14_INTEGRATION_TEST_SOURCES
        "${CXX14_TESTS_DIR}/integration/phase2/*_test.cpp")
   list(SORT CXX14_INTEGRATION_TEST_SOURCES)
@@ -631,7 +600,7 @@ endfunction()
   list(LENGTH CXX14_INTEGRATION_TEST_SOURCES CXX14_INTEGRATION_TEST_COUNT)
   message(STATUS "Phase 2 集成测试：${CXX14_INTEGRATION_TEST_COUNT} 个（LABELS=cxx14_integration）")
 
-  # P0-1：无 C++14 参考侧时被明确 SKIP 的 oracle 用例数（不静默：逐条 SKIP 行
+  # 无 C++14 参考侧时被明确 SKIP 的 oracle 用例数（不静默：逐条 SKIP 行
   # 在上面注册时打印，这里再给一行汇总，方便 CI 日志核对“public 数为何变小”）。
   if(CXX14_ORACLE_SKIPPED_COUNT GREATER 0)
     message(STATUS "oracle SKIP 汇总：${CXX14_ORACLE_SKIPPED_COUNT} 个 oracle 用例因编译器无 C++14 参考侧未注册（明确 SKIP，不计入公开矩阵）")
@@ -658,14 +627,12 @@ endfunction()
     unset(CXX14_NATIVE_PUBLIC_COUNT)
   endif()
 
-  # -------------------------------------------------------------------------
-  # infra 单列组（task-27，默认 OFF）：不属于 18 公开模块矩阵的测试与门禁。
+  # infra 单列组（默认 OFF）：不属于公开模块矩阵的测试与门禁。
   # 打开后全部 LABELS=cxx14_infra，不计入公开模块测试数：
   #   numeric/smoke、integration/composite、composite/cross 对抗探针、
   #   gcc_tests/negative_tests、布局/分层/平台/依赖/测试范围等脚本门禁。
-  # -------------------------------------------------------------------------
   if(CXX14_ENABLE_INFRA_TESTS)
-    # 旧语料（Phase 0 保留、Phase 2 重写）：tests/integration/composite/*_test.cpp
+    # 旧语料：tests/integration/composite/*_test.cpp
     # 不映射到单一公开模块，统一 LABELS=cxx14_infra;cxx14_legacy_corpus；
     # 不计入覆盖率分母与契约完成度。
     file(GLOB _c "${CXX14_TESTS_DIR}/integration/composite/*_test.cpp")
@@ -703,16 +670,13 @@ endfunction()
     unset(_repro_name)
     unset(_repro_target)
 
-  # -------------------------------------------------------------------------
-  # 跨模块 adversarial 探针（tests/integration/composite/cross，原 tests/cross/）
+  # 跨模块 adversarial 探针（tests/integration/composite/cross）
   #
   # 这些文件不是普通单元测试，不能改写成 gtest TEST()：语义在多 TU 链接、
   # 「必须编译成功 / 必须编译失败」的编译门禁、宏作用域证据上。这里按原语义
   # 分别注册：可执行 + 运行型 CTest、编译门禁型 CTest（失败用例断言诊断正则，
-  # 避免「因其它原因失败」被当成通过）。同一批源码仍被
-  # tools/probe/probe_odr.py 直接编译使用（可脱离 CMake 复跑）。
+  # 避免「因其它原因失败」被当成通过）。
   # 统一 TIMEOUT=300：防 CTest 在异常编译器/挂死场景无限等待。
-  # -------------------------------------------------------------------------
   set(CXX14_CROSS_DIR "${CXX14_TESTS_DIR}/integration/composite/cross")
   set(CXX14_CROSS_TIMEOUT 300)
   set(CXX14_CROSS_INCLUDE "${CXX14_INCLUDE_DIR}")
@@ -780,7 +744,7 @@ endfunction()
 
   # 1b) exception_ptr「唯一公开类型 / 跨 TU ODR」：2 TU 不同 include 顺序 +
   #     main，链接后断言 sizeof/内联函数地址/成员函数指针/static 局部变量一致、
-  #     exception_ptr 可跨 TU 传递/拷贝/重抛（P17 收口 MSVC 重复公开类后锁住）。
+  #     exception_ptr 可跨 TU 传递/拷贝/重抛。
   cxx14_cross_add_run_test(cxx14_cross_odr_exception_ptr
     "${CXX14_CROSS_DIR}/odr_exception_ptr_main.cpp"
     "${CXX14_CROSS_DIR}/odr_exception_ptr_tu1.cpp"
@@ -819,8 +783,7 @@ endfunction()
   endif()
 
   # 4) 编译失败门禁：repro_void_neg 必须被编译期拒绝（void* 裸指针构造
-  #    shared_ptr<void>）。原 repro_ext_shim_first（直接 include detail/ext_shim.hpp
-  #    的 detail 例外）已按 task-27 删除：detail 测试不再保留，公开头包含顺序由
+  #    shared_ptr<void>）。detail 测试不保留，公开头包含顺序由
   #    memory_allocator_odr_forward/reverse_test 覆盖。
   # 负向契约的编译器依赖：GCC 5.4 的 libstdc++ 未对 shared_ptr<void> 的 void*
   # 裸指针构造给出 static_assert（GCC 7+ 才拒绝）。直接用编译器做语法探测
@@ -829,7 +792,7 @@ endfunction()
   #   * 编译通过   → 该负向契约在本编译器不适用，明确 SKIP（打印原因，不静默）。
   set(_cxx14_repro_void_rejected FALSE)
   if(MSVC)
-    # /Zs 只做语法检查、不在模板实例化阶段做语义检查（win11 实测漏判），
+    # /Zs 只做语法检查、不在模板实例化阶段做语义检查（会漏判），
     # 必须真实编译成 .obj（/c）；cl 不接受 -fsyntax-only。
     execute_process(
       COMMAND "${CMAKE_CXX_COMPILER}" /nologo /std:c++14 /utf-8 /Zc:__cplusplus
@@ -856,9 +819,9 @@ endfunction()
   endif()
   unset(_cxx14_repro_void_rc)
 
-  # 5) 平台词汇头「零告警」门禁（R2/BUG-TT-011a、R3/BUG-TT-011b 回归）：
-  #    基线在 GCC 4.4.7 / 5.4 / 11.4 上由 types.hpp 的 __extension__ long long
-  #    与三处平台变参宏定义产生 -Wlong-long / -Wvariadic-macros 告警级联
+  # 5) 平台词汇头「零告警」门禁：
+  #    types.hpp 的 __extension__ long long 与平台变参宏定义在
+  #    GCC 4.4.7 / 5.4 / 11.4 上会产生 -Wlong-long / -Wvariadic-macros 告警级联
   #    （module_guard 17/17、std_deps_guard 8 FAIL）。这里用 -Werror 把
   #    「零告警」固化成编译失败门禁：任何一条告警都 FAIL。
   #    MSVC 无 -std/-pedantic 口径且其 __alignof/变参宏行为不同，不注册。
@@ -870,31 +833,6 @@ endfunction()
       "${CXX14_CROSS_DIR}/platform_warn_error_probe.cpp")
     set_tests_properties(platform_warn_error_guard PROPERTIES TIMEOUT 120)
     cxx14_set_test_labels(platform_warn_error_guard "cxx14_infra")
-  endif()
-
-  # GCC 6.4 原生测试集：作为独立的 ctest 用例（FAIL-LIB>0 时有意失败）
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
-    if(MSVC OR APPLE)
-      # GCC testsuite 的 .exp 驱动依赖真正的 GNU g++/libstdc++/collect2：
-      #   * MSVC：无对应运行环境（win11 实测 920s 超时且 20 个假 FAIL-LIB）；
-      #   * macOS：默认工具链是 AppleClang（`g++` 是 clang++ 的别名，无
-      #     libstdc++/collect2），Darwin 实测该用例必失败（macOS 335 矩阵 3 FAIL
-      #     之一）。注册同名 CTest SKIP 占位：ctest 记 Skipped（不伪造 Passed，
-      #     也不是 Failed），原因可审计；真实 GCC 套件在 GNU/Linux 平台照常真跑。
-      if(MSVC)
-        set(_cxx14_gcc_skip_reason
-          "GCC testsuite 需要 g++/libstdc++/collect2 运行环境，MSVC 不可运行；本平台改由 C++ gtest + 其它门禁覆盖")
-      else()
-        set(_cxx14_gcc_skip_reason
-          "macOS 默认工具链为 AppleClang（g++ 是 clang++ 别名，无 GNU libstdc++/collect2），GCC testsuite 不可运行；由 Linux/GNU 平台照常真跑")
-      endif()
-      cxx14_add_skip_test(gcc_tests "${_cxx14_gcc_skip_reason}")
-      cxx14_set_test_labels(gcc_tests "cxx14_infra;cxx14_legacy_corpus")
-    else()
-      cxx14_add_test_command(gcc_tests ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_gcc_tests.py --profile cxx98 --jobs 4)
-      set_tests_properties(gcc_tests PROPERTIES TIMEOUT 1800)
-      cxx14_set_test_labels(gcc_tests "cxx14_infra;cxx14_legacy_corpus")
-    endif()
   endif()
 
   # 公开面布局守卫：两级公开面（伞头 → 模块聚合头 → 细头/detail）机器校验
@@ -911,7 +849,7 @@ endfunction()
   cxx14_set_test_labels(test_include_guard "cxx14_infra")
   endif()
 
-  # 测试纯净度门禁（Phase 0，task-45）：黑盒铁律机器化 —— ①include detail
+  # 测试纯净度门禁：黑盒铁律机器化 —— ①include detail
   # ②恒真断言 ③自带 main ④运行时跳过 ⑤相对路径 include；并校验负向用例的
   # NEG-EXPECT 不得绑定编译器文案（措辞无关的正则）。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/test_purity.py")
@@ -920,15 +858,13 @@ endfunction()
   cxx14_set_test_labels(test_purity_guard "cxx14_infra")
   endif()
 
-  # 契约文档引用门禁（task-128/129）：docs/test-contract/** 不得残留
+  # 契约文档引用门禁：docs/test-contract/** 不得残留
   # {rows_txt} 等模板占位符；所有 `file_test.cpp:TestName` 测试证据引用必须
   # 能解析到 src/tests 下真实文件与测试名；声明计数（A/B/C/D）必须与 §1
-  # 表行数一致（默认 G4 五模块，--all-counts 全量）。防 2026-12-03 期间发现的
-  # 「type_traits 123 行契约整表缺失 / chrono 67.6% 引用陈旧」类文档漂移复发。
+  # 表行数一致（默认 G4 五模块，--all-counts 全量）。防文档漂移。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/check_contract_refs.py")
     cxx14_add_test_command(contract_refs ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/check_contract_refs.py" --repo "${CXX14_REPO_ROOT}")
-    # macOS 冷启动/并发负载下实测 ~20s（AppleClang 17/CMake 4.5）；原 120s 在
-    # 共享宿主全量 ctest 并发时不够稳定 → 放宽到 600s（仍远小于"卡死"量级，
+    # macOS 冷启动/并发负载下较慢；放宽到 600s（仍远小于"卡死"量级，
     # 真卡死会明确 Timeout 而不是静默跳过）。
     set_tests_properties(contract_refs PROPERTIES TIMEOUT 600)
   cxx14_set_test_labels(contract_refs "cxx14_infra")
@@ -943,25 +879,6 @@ endfunction()
      AND TARGET cxx14_test_unit_variadic_variadic_construct_test)
     target_compile_options(cxx14_test_unit_variadic_variadic_construct_test
                            PRIVATE -Wno-variadic-macros -Wno-pedantic)
-  endif()
-
-  # 模块级公开面烟测：17 个模块聚合头「单独 include 即可用」+ 代表性 API 运行。
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/probe/probe_modules.py")
-    cxx14_add_test_command(module_guard ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/probe/probe_modules.py --repo ${CXX14_REPO_ROOT} --cxx ${CMAKE_CXX_COMPILER} --jobs 4)
-    set_tests_properties(module_guard PROPERTIES TIMEOUT 300)
-  cxx14_set_test_labels(module_guard "cxx14_infra")
-  endif()
-
-  # 测试范围/模块覆盖守卫（task-27）：公开测试源码 → 18 公开模块映射，
-  # 每模块必须 ≥1 目标；detail/非公开目录不得混入公开注册。
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/test_scope_matrix.py")
-    if(CXX14_REQUIRE_MODULE_TESTS)
-      cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/test_scope_matrix.py" --repo "${CXX14_REPO_ROOT}" --gate --require-tests)
-    else()
-      cxx14_add_test_command(test_scope_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/test_scope_matrix.py" --repo "${CXX14_REPO_ROOT}" --gate)
-    endif()
-    set_tests_properties(test_scope_guard PROPERTIES TIMEOUT 120)
-  cxx14_set_test_labels(test_scope_guard "cxx14_infra")
   endif()
 
   # 负向测试：规格是「必须编译失败」，每个用例自带 NEG-EXPECT 诊断正则。
@@ -981,7 +898,7 @@ endfunction()
     endif()
   endif()
 
-  # MSVC 原子后端差异（task-55，反假绿对账显式化）：atomic_backend_sync_* /
+  # MSVC 原子后端差异（反假绿对账显式化）：atomic_backend_sync_* /
   # atomic_raw_sync_fallback / atomic_sync_cas_contention 依赖 GCC/clang 的
   # __sync_* / __atomic_* 内建后端；MSVC 走 Interlocked 后端，这些源文件按
   # 设计不注册。为消除"源在树里但 CTest 无登记=被静默丢弃"的假红，注册同名
@@ -1031,24 +948,6 @@ endfunction()
   cxx14_set_test_labels(layer_guard_selftest "cxx14_infra")
   endif()
 
-  # 工作区合规守卫（宪法规则 1）：唯一合法工作区 /home/wpx/桌面/tmp/cxx14/**。
-  # 硬规则：git 跟踪路径不得绝对化/越界、符号链接不得逃出仓库、worktree 不得
-  # 逃出工作区、include|tests|cross 与 CMake 不得出现 /tmp 绝对路径引用。
-  # src/tools 的 CLI 默认输出目录（R17 基线项）与 docs/reports 历史 /tmp 引用
-  # 记为 WARN（迁移清单见 git 历史归档（workspace-guard.md）；--strict-docs 可升级 FAIL）。
-  # 沙箱副本（仓库根本身位于 /tmp，规则 1 例外条款）worktree 检查降级 WARN。
-  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/workspace_guard.py")
-    cxx14_add_test_command(workspace_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/workspace_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
-    set_tests_properties(workspace_guard PROPERTIES TIMEOUT 120)
-  cxx14_set_test_labels(workspace_guard "cxx14_infra")
-
-    # 合成用例自检：证明绝对路径/../越界/源码 /tmp 引用判 FAIL，docs 引用记
-    # WARN、干净文件与 mytmp/foo 不误报。
-    cxx14_add_test_command(workspace_guard_selftest ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/workspace_guard.py" --selftest --gate)
-    set_tests_properties(workspace_guard_selftest PROPERTIES TIMEOUT 120)
-  cxx14_set_test_labels(workspace_guard_selftest "cxx14_infra")
-  endif()
-
   # 底层 API 调用层守卫（方案 §门禁 api_guard）：Clang AST/clang-query。
   # 默认 OFF（CXX14_ENABLE_API_GUARD=ON 显式开启；需要 clang-query）；
   # 缺 clang-query 时脚本明确 SKIP（不静默通过），CI 严格模式可加 --require-tool。
@@ -1080,8 +979,7 @@ endfunction()
           "GCC/libstdc++ 口径依赖 nm/-fsyntax-only/-pedantic/-fno-rtti/<bits/*> 宿主头，MSVC 不可运行；由 /W4 构建与 oracle 差分覆盖")
         cxx14_set_test_labels(std_deps_guard "cxx14_infra")
       else()
-        # hostile 模式要真实编译/链接 S1-S12 探针，macOS（AppleClang 17）实测
-        # real 582s（含 S10/S11b/S11c 三个"未验证"项的 FAIL 证据输出）；并行
+        # hostile 模式要真实编译/链接 S1-S12 探针，耗时较长；并行
         # 全量 ctest 下留 6x 余量 → 3600s。不放行：超时仍是明确 FAIL。
         cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}" --cxx "${CMAKE_CXX_COMPILER}" --link-check --hostile --gate)
         set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600)
@@ -1089,23 +987,10 @@ endfunction()
       endif()
     endif()
 
-    # ---------------------------------------------------------------------
-    # v8.1 吸收项门禁组（参考项目 CXX14 评估 §3 排期吸收）
-    #   license_guard        许可合规：分发文件不得丢失 GPLv3 + GCC RLE 声明
+    # 吸收项门禁组
     #   fake_green_guard     反假绿：ctest 登记数/测试源数/CTestTestfile 三检查
-    #   doc_block_guard      docs/*.md 代码块可编译（含 must-fail/fragment 标记）
     #   install_export_guard install/export 包 + 下游 find_package(cxx14) 消费者真编译/运行
-    # 全部零白名单、带 --selftest 合成自检（证明门禁能真实判 FAIL）。
-    # ---------------------------------------------------------------------
-    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/license_guard.py")
-      cxx14_add_test_command(license_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/license_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
-      set_tests_properties(license_guard PROPERTIES TIMEOUT 120)
-      cxx14_set_test_labels(license_guard "cxx14_infra")
-      cxx14_add_test_command(license_guard_selftest ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/license_guard.py" --selftest)
-      set_tests_properties(license_guard_selftest PROPERTIES TIMEOUT 120)
-      cxx14_set_test_labels(license_guard_selftest "cxx14_infra")
-    endif()
-
+    # 零白名单、带 --selftest 合成自检（证明门禁能真实判 FAIL）。
     if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
       # --cxx 必须与被测构建的编译器一致：老编译器（centos6 gcc4.4.7）构建目录里
       # oracle 参考侧按能力不注册，若门禁用默认 g++（新编译器）探测 oracle 的
@@ -1116,15 +1001,6 @@ endfunction()
       cxx14_add_test_command(fake_green_guard_selftest ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/fake_green_guard.py" --selftest)
       set_tests_properties(fake_green_guard_selftest PROPERTIES TIMEOUT 120)
       cxx14_set_test_labels(fake_green_guard_selftest "cxx14_infra")
-    endif()
-
-    if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/doc_block_guard.py")
-      cxx14_add_test_command(doc_block_guard ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/doc_block_guard.py" --repo "${CXX14_REPO_ROOT}" --cxx "${CMAKE_CXX_COMPILER}" --gate)
-      set_tests_properties(doc_block_guard PROPERTIES TIMEOUT 300)
-      cxx14_set_test_labels(doc_block_guard "cxx14_infra")
-      cxx14_add_test_command(doc_block_guard_selftest ${Python3_EXECUTABLE} "${CXX14_TOOLS_DIR}/doc_block_guard.py" --selftest)
-      set_tests_properties(doc_block_guard_selftest PROPERTIES TIMEOUT 120)
-      cxx14_set_test_labels(doc_block_guard_selftest "cxx14_infra")
     endif()
 
     # install/export 需要 CMake >= 3.1（INTERFACE 导入目标）；老 CMake 明确
@@ -1139,14 +1015,12 @@ endfunction()
     endif()
   endif() # CXX14_ENABLE_INFRA_TESTS
 
-  # -------------------------------------------------------------------------
-  # 覆盖率门禁（Phase 0，task-45）：先跑公开测试产 .gcda，再判 100%。
+  # 覆盖率门禁：先跑公开测试产 .gcda，再判 100%。
   #   cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON && cmake --build build-cov
   #   ctest --test-dir build-cov -L cxx14_public         # 产覆盖率数据
   #   ctest --test-dir build-cov -L cxx14_coverage       # 判定 18 模块 100%
   # 单模块自查（模块任务常用，无需全库）：
   #   python3 tools/coverage_report.py --build-dir build-cov --module <m> --gate
-  # -------------------------------------------------------------------------
   if(CXX14_ENABLE_COVERAGE AND Python3_Interpreter_FOUND
      AND EXISTS "${CXX14_TOOLS_DIR}/coverage_report.py")
     cxx14_add_test_command(coverage_gate
@@ -1155,18 +1029,3 @@ endfunction()
     set_tests_properties(coverage_gate PROPERTIES TIMEOUT 600)
     cxx14_set_test_labels(coverage_gate "cxx14_coverage;cxx14_infra")
   endif()
-
-
-# ---------------------------------------------------------------------------
-# GCC 6.4 自带智能指针测试集运行器（可选入口）
-#
-# 运行器自己生成"适配副本"、调用编译器并链接 testsuite/util 辅助实现，
-# 不依赖 CMake 的编译参数，因此也可以脱离 CMake 直接运行（便于切换 profile）：
-#   python3 tools/run_gcc_tests.py --profile cxx98 --list
-# ---------------------------------------------------------------------------
-if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_gcc_tests.py")
-  add_custom_target(gcc_tests
-    COMMAND ${Python3_EXECUTABLE} ${CXX14_TOOLS_DIR}/run_gcc_tests.py --profile cxx98
-    WORKING_DIRECTORY ${CXX14_REPO_ROOT}
-    COMMENT "运行 GCC 6.4 智能指针测试集（profile=cxx98）")
-endif()

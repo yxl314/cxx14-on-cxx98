@@ -1,12 +1,6 @@
-/* ===========================================================================
- * container 关联/无序/adapters 半区 · 公开接口签名级一致性探针（v8.3）
- *
- * 把 docs/test-contract/container-associative.md §1 的每条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。门禁：
- * tools/conformance_guard.py --module container；
- * 标记 `// CONFORMANCE-ROW: container-associative:<行号>`，每块至少一个宏；
- * 探针文件禁止条件编译；签名从契约表（标准承诺）推导。
- * =========================================================================== */
+/* container 关联/无序/adapter 半区公开接口签名级一致性探针：把
+ * docs/test-contract/container-associative.md §1 的每条 A/B 契约行变成
+ * 可编译的精确签名检查 + 真实调用；签名从契约表（标准承诺）推导。 */
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/typeindex/typeindex.hpp>
@@ -74,9 +68,7 @@ typedef cxx14::map<int, int, TLess> MT;
 
 } // namespace
 
-// ===========================================================================
 // 1.1 有序关联容器（rows 1-11）
-// ===========================================================================
 
 // CONFORMANCE-ROW: container-associative:1
 // 比较运算符探针辅助（MSVC 兼容）：`&cxx14::operator==<int>` 会匹配到
@@ -369,9 +361,7 @@ TEST(ApiConfAssoc, Row11_Comparisons)
   EXPECT_TRUE(c >= a);
 }
 
-// ===========================================================================
 // 1.2 无序关联容器（rows 12-26）
-// ===========================================================================
 
 // CONFORMANCE-ROW: container-associative:12
 TEST(ApiConfAssoc, Row12_UnorderedAliases)
@@ -681,9 +671,7 @@ TEST(ApiConfAssoc, Row26_TypeIndexKey)
   EXPECT_EQ(1u, b.size());
 }
 
-// ===========================================================================
 // 1.3 容器适配器（rows 27-30）
-// ===========================================================================
 
 typedef cxx14::queue<int> Q;
 typedef cxx14::stack<int> St;
@@ -852,9 +840,7 @@ TEST(ApiConfAssoc, Row30_AdapterComparisons)
   EXPECT_FALSE(s1 > s2);
 }
 
-// ===========================================================================
 // 附加：覆盖合法但契约行未直接表达的路径（const 反向迭代、map hint 插入）
-// ===========================================================================
 
 TEST(ApiConfAssoc, Extra_ConstReverseAndHint)
 {

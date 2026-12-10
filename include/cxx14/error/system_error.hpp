@@ -5,26 +5,24 @@
 //   third_party/gcc-6.4/include/c++/6/system_error
 //   third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6/bits/error_constants.h
 //
-// 改造口径（task-38 §0）：
-//   * 保留 error_category / error_code / error_condition / system_error 的
-//     类名、成员名、函数名、参数名、注释与比较/虚函数控制流；
-//   * C++11 设施 C++98 化：
-//       - `enum class errc`→`struct errc { enum _enum { ... }; }`（C++98 无
-//         scoped enum；保持 `errc::xxx` 拼写）；
-//       - `noexcept`→`throw()`；`constexpr` 删除；`= delete`→私有声明；
-//       - `explicit operator bool`→安全 bool 成员指针惯用法；
-//       - `string`（COW/SSO ABI 分支）→C++98 `std::string` 单实现；
-//       - `error_category` 的 `_M_message` ABI 双虚函数→单一 `message`；
-//       - `hash<error_code>` 特化（C++11）→跳过（本库暂无 <functional> 公共面）；
-//       - `is_error_code_enum`/`is_error_condition_enum`→cxx14 布尔 traits；
-//   * 消息串：GCC 的 `generic_category().message` 在 libstdc++ 编译单元里用
-//     switch 表；本库 C++98 头内改为宿主 `strerror`（对系统错误码等价，对
-//     generic_category 取同一 errno 文本；MSVC 下改用推荐写法 `strerror_s`，
-//     规避 C4996 告警——BUG-ERROR-008），越界值的文本为实现定义差异，见
-//     docs/cxx14兼容说明.md 的记录；
-//   * `errc` 常量表逐项拷贝 bits/error_constants.h（保留条件编译项）；
-//   * `-fno-exceptions`（CXX14_COMPILER_HAS_EXCEPTIONS==0）下 `__throw_system_error`
-//     退化为 abort()，使 error 聚合头仍可编译（BUG-ERROR-007）。
+// 改造口径：保留 error_category / error_code / error_condition / system_error 的
+// 类名、成员名、函数名、参数名、注释与比较/虚函数控制流；C++11 设施 C++98 化：
+//   - `enum class errc`→`struct errc { enum _enum { ... }; }`（保持 `errc::xxx` 拼写）；
+//   - `noexcept`→`throw()`；`constexpr` 删除；`= delete`→私有声明；
+//   - `explicit operator bool`→安全 bool 成员指针惯用法；
+//   - `string`（COW/SSO ABI 分支）→C++98 `std::string` 单实现；
+//   - `error_category` 的 `_M_message` ABI 双虚函数→单一 `message`；
+//   - `hash<error_code>` 特化（C++11）跳过（本库暂无 <functional> 公共面）；
+//   - `is_error_code_enum`/`is_error_condition_enum`→cxx14 布尔 traits。
+//
+// 消息串：GCC 的 `generic_category().message` 用 switch 表；本库 C++98 头内改为
+// 宿主 `strerror`（对系统错误码等价，对 generic_category 取同一 errno 文本；MSVC
+// 下改用 `strerror_s` 规避 C4996 告警），越界值的文本为实现定义差异（见
+// docs/cxx14兼容说明.md）。
+//
+// `errc` 常量表逐项拷贝 bits/error_constants.h（保留条件编译项）；
+// `-fno-exceptions`（CXX14_COMPILER_HAS_EXCEPTIONS==0）下 `__throw_system_error`
+// 退化为 abort()，使 error 聚合头仍可编译。
 
 #ifndef CXX14_ERROR_SYSTEM_ERROR_HPP
 #define CXX14_ERROR_SYSTEM_ERROR_HPP 1
@@ -50,13 +48,11 @@ struct error_code;
 struct error_condition;
 class system_error;
 
-/// is_error_code_enum
 template <typename _Tp>
 struct is_error_code_enum : public false_type
 {
 };
 
-/// is_error_condition_enum
 template <typename _Tp>
 struct is_error_condition_enum : public false_type
 {
@@ -207,7 +203,6 @@ struct is_error_condition_enum<errc::_enum> : public true_type
 {
 };
 
-/// error_category
 class error_category
 {
  public:
@@ -254,7 +249,6 @@ const error_category &generic_category() throw();
 
 error_code make_error_code(errc::_enum) throw();
 
-/// error_code
 // Implementation-specific error identification
 struct error_code
 {
@@ -332,7 +326,6 @@ operator<<(::std::basic_ostream<_CharT, _Traits> &__os, const error_code &__e)
 
 error_condition make_error_condition(errc::_enum) throw();
 
-/// error_condition
 // Portable error identification
 struct error_condition
 {
@@ -485,16 +478,14 @@ class system_error : public ::std::runtime_error
   code() const throw() { return _M_code; }
 };
 
-// ---------------------------------------------------------------------------
 // 实现（GCC: libstdc++ src/c++11/system_error.cc 的 C++14 语义；inline）
-// ---------------------------------------------------------------------------
 namespace __detail_system_error
 {
 
 /* errno → 文本。GCC 原文在 libstdc++ 编译单元里用 switch 表/strerror；
  * 本库 C++98 头内取宿主 strerror 文本（见文件头注释的文档化差异）。
  *
- * cxx14 适配（BUG-ERROR-008）：MSVC CRT 把 ::std::strerror 标记为 deprecated
+ * cxx14 适配：MSVC CRT 把 ::std::strerror 标记为 deprecated
  * （C4996，/W3 起告警）且业务头不写 pragma；MSVC 下改用 UCRT 推荐的
  * strerror_s（同一错误文本表，语义等价），非 MSVC 平台保持 std::strerror。 */
 inline string
@@ -554,10 +545,9 @@ class _System_error_category : public error_category
   equivalent(const error_code &__code, int __i) const throw()
   {
     /* [syserr.errcat.virtuals]/7 默认行为：类别必须相同且值相等。
-     * 修复 BUG-ERROR-009：原实现多了 `default_error_condition(__i) == __code`
-     * 操作数，导致 system_category().equivalent(error_code(ENOENT, generic),
-     * ENOENT) 返回 true（std C++14 为 false）—— 这是把 code↔condition 的
-     * 等价方向搞混了。 */
+     * 不能再用 `default_error_condition(__i) == __code` 作为附加操作数，否则
+     * system_category().equivalent(error_code(ENOENT, generic), ENOENT) 会返回
+     * true（std C++14 为 false）——那会把 code↔condition 的等价方向搞混。 */
     return *this == __code.category() && __code.value() == __i;
   }
 };
@@ -602,13 +592,11 @@ inline error_condition
 error_code::default_error_condition() const throw()
 { return category().default_error_condition(value()); }
 
-// ---------------------------------------------------------------------------
 // 私有异常助手（GCC: bits/functexcept.h 的 __throw_system_error 等）
-// ---------------------------------------------------------------------------
 CXX14_NORETURN inline void
 __throw_system_error(int __ev)
 {
-  // cxx14 适配（BUG-ERROR-007）：-fno-exceptions 下无 throw 语法；本助手是
+  // cxx14 适配：-fno-exceptions 下无 throw 语法；本助手是
   // "抛 system_error"的唯一入口，无法诚实抛出时退化为 abort()（保持
   // CXX14_NORETURN 契约，且使 <cxx14/error/error.hpp> 在该开关下可编译）。
 #if CXX14_COMPILER_HAS_EXCEPTIONS
@@ -619,7 +607,7 @@ __throw_system_error(int __ev)
 #endif
 }
 
-// P22（D4）：runtime_error/invalid_argument/out_of_range/logic_error 的唯一实现
+// runtime_error/invalid_argument/out_of_range/logic_error 的唯一实现
 // 见 <detail/error/throw_helpers.hpp>，这里只做 using 转发；
 // __throw_system_error 依赖 cxx14::system_error 类型，保留在本头。
 using detail::error::__throw_runtime_error;

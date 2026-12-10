@@ -1,13 +1,8 @@
 /* ===========================================================================
- * algorithm 行为级契约测试（v8.3.1；真实项目 findings.md B1/B3/B8 的高风险面）。
- *
- * 断言重点（可观察行为，而非签名/编译面）：
- *   - stable_sort / stable_partition / inplace_merge 的稳定性（等键保序）；
- *   - sort/partial_sort/nth_element 的位置语义；
- *   - equal_range 及 lower/upper_bound 的精确边界（含重复键）；
- *   - remove/remove_if/unique 的返回新逻辑终点语义；
- *   - 空区间边界（不崩溃、返回 first）；
- *   - 异常透明：比较器/谓词/元素拷贝抛异常后元素多重集合不变、无泄漏。
+ * algorithm 行为级契约测试：断言可观察行为，而非签名/编译面——
+ * 稳定性（stable_sort / stable_partition / inplace_merge 等键保序）、位置语义
+ * （sort/partial_sort/nth_element）、精确边界（equal_range 与 lower/upper_bound，含重复键）、
+ * remove/remove_if/unique 的新逻辑终点、空区间不崩溃、异常透明（元素多重集合不变、无泄漏）。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>

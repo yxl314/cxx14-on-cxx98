@@ -1,54 +1,17 @@
 // -*- C++ -*-
-// ===========================================================================
-// cxx14/detail/platform/abi/msvc.hpp —— MSVC（MS ABI / SEH）异常 ABI 后端
+// cxx14/detail/platform/abi/msvc.hpp —— MSVC（MS ABI / SEH）异常 ABI 后端。
 //
-// 平台层差异优化方案 P4b/P17：本文件是 MSVC EH 的 ABI 收拢点，只保留
-// ABI 解码与原语（P17 删除了 P4b 时残留的 MSVC 版公开 exception_ptr /
-// nested_exception 重复类——唯一公开壳在 <cxx14/error/exception.hpp>）：
-//
+// 本文件是 MSVC EH 的 ABI 收拢点，只保留 ABI 解码与原语（唯一公开壳在
+// <cxx14/error/exception.hpp>）：
 //   * MS EH（SEH）只读 ABI 布局：EXCEPTION_RECORD 前缀、_ThrowInfo /
-//     _CatchableTypeArray / _CatchableType（来源：MSVC 随附的
-//     <ehdata_values.h>/<ehdata.h>/<ehdata_forceinclude.h>/<rttidata.h>、
-//     <winnt.h>；x64 image-relative 偏移 / x86 绝对指针两套布局）；
-//   * CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现：解码 exception_ptr 记录里的
-//     EXCEPTION_RECORD → _ThrowInfo → 首个 _CatchableType → pType
-//     （_TypeDescriptor* 与 std::type_info 布局同构）；可用
-//     -DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭该内部布局依赖；
-//   * exception_ptr ABI 操作原语（select/exception_ops.hpp 的接口实现，
-//     委托宿主 vcruntime 的 __ExceptionPtr* 稳定 ABI 入口与 std::exception_ptr）；
-//   * exception_ptr_abi_storage 存储适配类型（= 宿主 std::exception_ptr，
-//     x64 16B/x86 8B；公开壳的布局/ABI 与迁移前逐字节一致）。
-//
-// 选择边界：本后端由 <cxx14/detail/platform/abi/eh.hpp> 在
-// CXX14_HAS_MSVC_EH==1（MS ABI + /EH 开档）时 include；旧 include 路径
-// <cxx14/detail/exception/msvc_exception.hpp> 兼容转发已在 P6b 删除。
-//
-// 可行性结论（MSVC 19.51 x64/x86 实测；详见迁移前的头注释历史）：
-//   1) MSVC /std:c++14 自带完整 C++11 exception_ptr 族，由 <exception> 的
-//      header-only 包装 + vcruntime 导出的稳定 ABI 入口实现：
-//        __ExceptionPtrCreate/Destroy/Copy/Assign/Compare/ToBool/Swap/
-//        CurrentException/Rethrow/CopyException
-//      与 GNU 路径委托宿主 libstdc++ 的 C++11 ABI 入口**同一宿主依赖分层**：
-//      后端依赖宿主运行库，不在 C++98 里重写 SEH。
-//   2) 公开壳的 storage 适配类型就是宿主 std::exception_ptr（**两个 void***，
-//      x64 16B / x86 8B；空 = 两空指针）。非空时 _Data1 实测是
-//      EXCEPTION_RECORD*：
-//        ExceptionCode=0xE06D7363、NumberParameters=4(x64)/3(x86)、
-//        ExceptionInformation[0]=EH magic 0x19930520/21/22、
-//        [1]=异常对象指针、[2]=_ThrowInfo*、[3]=抛出模块 image base(仅 x64)。
-//      公开布局依赖该「两指针」存储（vcruntime 的 void* 形参 ABI 固定）。
-//   3) 类型查询的跨 DLL 边界：返回抛出模块的 TypeDescriptor（动态类型正确）；
-//      MSVC RTTI 每模块各自生成 TypeDescriptor，故跨 DLL 时与 &typeid(T) 的
-//      指针相等不成立（type_info::operator== 按修饰名值比较成立）；同模块内
-//      指针相等。P4b 前后行为不变。
-//
-// 限制（诚实边界）：
-//   * 需要 VS2015+（_MSC_VER >= 1900）与 /EH 开档；直接包含本头而 /EHs- 时
-//     给出明确 #error（公共路径 abi/eh.hpp 不会选本后端）。
-//   * 与 GNU 路径不承诺 exception_ptr 二进制互通（跨 C++ 运行时边界不变）。
-//
-// 该头是 detail 内部实现，不承诺兼容；只允许库头包含（check_layout L5）。
-// ===========================================================================
+//     _CatchableTypeArray / _CatchableType（x64 image-relative 偏移、x86 绝对指针两套）；
+//   * CXX14_EXCEPTION_TYPE_CXA() 的 MSVC 实现（-DCXX14_ABI_MSVC_EP_TYPEINFO=0 关闭布局依赖）；
+//   * exception_ptr ABI 原语（委托宿主 vcruntime 的 __ExceptionPtr* 稳定 ABI 入口）；
+//   * exception_ptr_abi_storage = 宿主 std::exception_ptr（x64 16B/x86 8B）。
+// 选择边界：由 <cxx14/detail/platform/abi/eh.hpp> 在 CXX14_HAS_MSVC_EH==1 时 include。
+// 限制：需要 VS2015+（_MSC_VER >= 1900）与 /EH 开档；与 GNU 路径不承诺 exception_ptr 二进制互通；
+// 跨 DLL 时与 &typeid(T) 的指针相等不成立（type_info::operator== 按修饰名值比较成立）。
+// 该头是 detail 内部实现，只允许库头包含（check_layout L5）。
 
 #ifndef CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP
 #define CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP 1
@@ -102,13 +65,9 @@ namespace msvc
 {
 
 
-// ===========================================================================
-// 一、宿主 std::exception_ptr 存储镜像（<exception> 的 _Data1/_Data2）
-//
-// 只做“按 void* 传址”的只读视图（vcruntime 的 __ExceptionPtr* 入口就是
-// void* 形参，故该存储布局是 ABI 的一部分）；生命周期/引用计数完全由宿主
-// std::exception_ptr 成员负责，本库不写该存储。
-// ===========================================================================
+// 一、宿主 std::exception_ptr 存储镜像（<exception> 的 _Data1/_Data2）：只做
+// “按 void* 传址”的只读视图（vcruntime 的 __ExceptionPtr* 入口是 void* 形参）；
+// 生命周期/引用计数由宿主 std::exception_ptr 负责，本库不写该存储。
 struct host_exception_ptr
 {
   void *data1; // vcruntime：EXCEPTION_RECORD*（非空时）
@@ -120,13 +79,9 @@ typedef char host_exception_ptr_size_check[
 
 #if CXX14_ABI_MSVC_EP_TYPEINFO
 
-// ===========================================================================
-// 二、MSVC EH 只读布局（来源：MSVC 随附的 <ehdata_values.h> / <ehdata.h> /
-//     <ehdata_forceinclude.h> / <rttidata.h> / <winnt.h>，逐字对照）
-//
-// 只声明 exception_ptr 记录解码需要的字段；x64（含 ARM64）用 image-relative
-// 偏移（_EH_RELATIVE_TYPEINFO=1），x86 用绝对指针（_EH_RELATIVE_TYPEINFO=0）。
-// ===========================================================================
+// 二、MSVC EH 只读布局（来源：MSVC 随附的 <ehdata_values.h>/<ehdata.h>/
+// <ehdata_forceinclude.h>/<rttidata.h>/<winnt.h>，逐字对照）：只声明解码需要的字段；
+// x64（含 ARM64）用 image-relative 偏移，x86 用绝对指针。
 
 // winnt.h：EXCEPTION_RECORD.ExceptionCode（'msc' | 0xE0000000）
 static const unsigned long eh_exception_number = 0xE06D7363UL;
@@ -316,18 +271,14 @@ exception_type_of(const ::std::exception_ptr &) throw()
 } // namespace msvc
 } // namespace abi
 
-/* 公开壳的 ABI 存储适配类型（MSVC：直接使用宿主 std::exception_ptr；存储
- * 大小/对齐由 vcruntime 的 void* 形参 ABI 固定，x64 16B / x86 8B）。
+/* 公开壳的 ABI 存储适配类型（MSVC：= 宿主 std::exception_ptr；x64 16B/x86 8B）。
  * exception_ptr_ops 的 storage 契约见 select/exception_ops.hpp。 */
 typedef ::std::exception_ptr exception_ptr_abi_storage;
 
-// ===========================================================================
 // 三、exception_ptr ABI 原语（MSVC EH 实现；select/exception_ops.hpp 接口）
 //
-// 存储契约：storage 指向公开壳的 exception_ptr_abi_storage 对象（= 宿主
-// std::exception_ptr，x64 16B/x86 8B；由 vcruntime 的 void* 形参 ABI 固定）。
-// 生命周期/引用计数/重抛全部委托宿主 vcruntime；本库不碰 SEH 内部状态。
-// ===========================================================================
+// 存储契约：storage 指向公开壳的 exception_ptr_abi_storage（= 宿主 std::exception_ptr）；
+// 生命周期/引用计数/重抛全部委托 vcruntime，本库不碰 SEH 内部状态。
 inline void
 exception_ptr_abi_create(void *__storage) throw()
 {

@@ -1,18 +1,6 @@
-// ===========================================================================
-// tests/unit/functional/invoke_volatile_pmd_test.cpp
-//
-// 契约簇：INVOKE(成员数据指针, volatile/const volatile 对象/指针/refwrap)。
-// 标准依据：C++14 [func.require]/1——f 为成员数据指针、t1 不满足前两条时
-//   `(*t1).*f`；结果类型为「成员类型 cv + 对象 cv」限定的 _Res 左值引用：
-//     INVOKE(pmd, volatile C&)        -> volatile R&
-//     INVOKE(pmd, const volatile C&)  -> const volatile R&
-//     INVOKE(pmd, volatile C*)        -> volatile R&（(*t1).*f）
-//     INVOKE(pmd, reference_wrapper<...>) 同对象 cv 合并
-// 缺陷背景：A-R4-FUNCTIONAL-002（P3）——invoke.hpp 的 `_Memobj_ref` 只有
-//   const 分支，volatile 对象落到未定义的主模板 → invoke/mem_fn/ref(pmd) 硬错；
-//   reference_wrapper.hpp 的 `_Refwrap_pmd_cv` 又把 volatile 丢掉。
-// 黑盒：只 include 模块聚合头；不写内部类型名。
-// ===========================================================================
+// INVOKE(成员数据指针, volatile/const volatile 对象/指针/refwrap) 契约（C++14
+// [func.require]/1）：结果类型为「成员类型 cv + 对象 cv」限定的 _Res 左值引用；
+// reference_wrapper 形态同对象 cv 合并。黑盒：只 include 模块聚合头。
 
 #include <gtest/gtest.h>
 
@@ -88,9 +76,7 @@ int deduce_cv(T &)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // invoke(pmd, 对象/指针) 全 cv 形态：结果类型 + 读写语义
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvokeVolatilePmd, InvokeObjectFormsTypes)
 {
   volatile C __vo;
@@ -104,7 +90,7 @@ TEST(FunctionalInvokeVolatilePmd, InvokeObjectFormsTypes)
   EXPECT_EQ(1, deduce_cv(cxx14::invoke(__pmd, __o)));
   EXPECT_EQ(2, deduce_cv(cxx14::invoke(__pmd, __co)));
 
-  // volatile / const volatile 对象（A-R4-FUNCTIONAL-002 核心）
+  // volatile / const volatile 对象（核心回归）
   EXPECT_EQ(3, deduce_cv(cxx14::invoke(__pmd, __vo)));
   EXPECT_EQ(4, deduce_cv(cxx14::invoke(__cmp, __vo))); // 成员 const + 对象 volatile
   EXPECT_EQ(4, deduce_cv(cxx14::invoke(__pmd, __cvo)));
@@ -143,9 +129,7 @@ TEST(FunctionalInvokeVolatilePmd, InvokeObjectFormsReadWrite)
   EXPECT_EQ(1, (int)__cr);
 }
 
-// ---------------------------------------------------------------------------
 // mem_fn(pmd) 数据分支：对象 / 指针 / refwrap 临时对象
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvokeVolatilePmd, MemFnDataVolatileForms)
 {
   volatile C __vo;
@@ -172,9 +156,7 @@ TEST(FunctionalInvokeVolatilePmd, MemFnDataVolatileForms)
   EXPECT_EQ(7, (int)__vo.m);
 }
 
-// ---------------------------------------------------------------------------
 // ref(pmd)（reference_wrapper<PMD>）的 volatile / const volatile 形态
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvokeVolatilePmd, ReferenceWrapperPmdVolatileForms)
 {
   volatile C __vo;
@@ -205,9 +187,7 @@ TEST(FunctionalInvokeVolatilePmd, ReferenceWrapperPmdVolatileForms)
   EXPECT_EQ(11, (int)__vo.m);
 }
 
-// ---------------------------------------------------------------------------
 // volatile 成员函数：invoke/mem_fn 对 volatile 对象的 PMF 分派不回归
-// ---------------------------------------------------------------------------
 TEST(FunctionalInvokeVolatilePmd, VolatileMemberFunction)
 {
   volatile C __vo;

@@ -1,15 +1,6 @@
-// ===========================================================================
-// tests/unit/bitset/bitset_construct_test.cpp
-//
-// 契约簇：bitset<N> 构造（[template.bitset] 20.6 / [bitset.cons]）
-//   * 默认构造清零；
-//   * 64 位载体构造（BUG-BITSET-001 回归：ILP32/LLP64 上 bit32..63 不得丢失）；
-//   * basic_string 构造（全串 / pos / pos+len / 自定义 0/1 字符）；
-//   * const CharT* 构造（n=npos 自动长度 / 指定 n / 自定义字符）；
-//   * 异常：pos > size() → out_of_range；非法字符 → invalid_argument；
-//     空指针 → logic_error（GCC 6.4 语义）。
-// 黑盒：只 include <cxx14/bitset/bitset.hpp> 与宿主标准头。
-// ===========================================================================
+// bitset<N> 构造契约（[template.bitset] 20.6 / [bitset.cons]）黑盒测试：默认构造清零、
+// 64 位载体（ILP32/LLP64 上 bit32..63 不得丢失）、string/CharT* 各区间与自定义字符、
+// 异常（pos>size → out_of_range，非法字符 → invalid_argument，空指针 → logic_error）。
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -56,9 +47,6 @@ void check_u64_ctor(bstest::u64_t __v)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 默认构造
-// ---------------------------------------------------------------------------
 TEST(BitsetConstruct, Default)
 {
   ::cxx14::bitset<0> __b0;
@@ -88,9 +76,7 @@ TEST(BitsetConstruct, Default)
   EXPECT_EQ(100u, __b100.to_string().size());
 }
 
-// ---------------------------------------------------------------------------
-// 64 位载体构造（BUG-BITSET-001 回归；宽度无关的绝对值断言）
-// ---------------------------------------------------------------------------
+// 64 位载体构造（宽度无关的绝对值断言）
 TEST(BitsetConstruct, FromUint64)
 {
   check_u64_ctor<1>(bstest::u64_t(0));
@@ -133,9 +119,6 @@ TEST(BitsetConstruct, FromUint64)
   EXPECT_EQ("11110000", __from_ul.to_string());
 }
 
-// ---------------------------------------------------------------------------
-// basic_string 构造
-// ---------------------------------------------------------------------------
 TEST(BitsetConstruct, FromString)
 {
   const std::string __s("10110");
@@ -202,9 +185,6 @@ TEST(BitsetConstruct, FromStringErrors)
   EXPECT_EQ("00000010", __ok.to_string());
 }
 
-// ---------------------------------------------------------------------------
-// const CharT* 构造
-// ---------------------------------------------------------------------------
 TEST(BitsetConstruct, FromCharArray)
 {
   // n = npos → 自动 strlen
@@ -240,9 +220,7 @@ TEST(BitsetConstruct, FromCharArray)
   EXPECT_THROW(::cxx14::bitset<8>("1021"), std::invalid_argument);
 }
 
-// ---------------------------------------------------------------------------
 // 宽字符（basic_string<wchar_t>）构造与 to_string 往返
-// ---------------------------------------------------------------------------
 TEST(BitsetConstruct, WideString)
 {
   std::wstring __ws(L"1010");

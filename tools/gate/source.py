@@ -33,9 +33,15 @@ def line_of(text, pos):
     return text.count("\n", 0, pos) + 1
 
 
-def read_text(path):
-    with open(path, "r", encoding="utf-8", errors="replace") as fh:
-        return fh.read()
+def read_text(path, default=None):
+    """读 UTF-8 文本（errors=replace）；default 非 None 时文件不可读返回 default。"""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        if default is None:
+            raise
+        return default
 
 
 def write_text(path, text):

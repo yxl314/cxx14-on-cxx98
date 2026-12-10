@@ -1,15 +1,6 @@
-/* ===========================================================================
- * utility 契约测试：make_integer_sequence/make_index_sequence 的大 N 边界。
- *
- * 历史逃逸点（BUG-UTILITY-005，P1）：旧实现把 GCC 6.4 的 O(log N) 包展开结构
- * 移植成“逐元素递归”，实例化深度 O(N) 撞默认模板深度——GCC N≥897 硬错、
- * clang N≥1022 硬错、clang-18 在 N=1024 直接 ICE/SIGSEGV。修复后改**惰性区间
- * 编码**（只存起值+长度，元素 I 由 O(1) 算术取得），默认 -ftemplate-depth 下
- * N=16384 可用（与 std C++14 同规模）。
- *
- * 本 TU 即回归：编译期若重新出现深度/ICE 问题 → 构建失败（先红后绿）。
- * 验证资源上限（编译时间/内存，timeout + ulimit）见契约文件 §5 与报告。
- * =========================================================================== */
+/* utility 契约测试：make_integer_sequence/make_index_sequence 的大 N 边界——
+ * 惰性区间编码（只存起值+长度，元素 I 由 O(1) 算术取得），默认 -ftemplate-depth 下
+ * N=16384 可用（与 std C++14 同规模）；编译期若重新出现实例化深度/ICE 问题即构建失败。 */
 
 #include <cxx14/utility/utility.hpp>
 

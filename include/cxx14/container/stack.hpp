@@ -36,34 +36,19 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/container/stack.hpp —— stack（LIFO 适配器）
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_stack.h（335 行）
-// 保留类名/成员/接口顺序与文档注释结构；namespace std → cxx14。
-//
-// C++98 改造约定（与容器模块一致）：
-//   - 右值引用参数/构造 → cxx14::tag<T> 载体 + cxx14::move（move 模块）；
-//   - 变参 emplace → 0~8 元定长重载，委派底层容器 emplace_back（其内部用
-//     variadic::construct 就地构造；9 元及以上应编译失败，负向用例固化）；
-//   - constexpr/noexcept/=delete/using 别名/auto/decltype/initializer_list
-//     按库约定改写或不实现；C++17 废弃接口不实现；
-//   - 比较运算：GCC 原文用底层容器的 operator==/operator<（本库容器未提供
-//     容器级比较运算符），改为 cxx14::equal / cxx14::lexicographical_compare
-//     对 [begin,end) 逐元素比较（可观察语义一致，文档写明）；
-//   - swap：GCC C++11 起用 `using std::swap; swap(c, __s.c)` 走 ADL；
-//     这里保留同样的写法（本库容器有同模块非成员 swap，自定义容器可用
-//     std::swap 兜底）。
-//
-// C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_stack.h 逐 #if
-// 求值，确认本头即 C++14 语义的 C++98 落地（映射
-// 逐条见 docs/cxx14差分-02-STL.md）：
-//   - C++14 分支的默认构造由 `explicit stack(_Sequence&& = _Sequence())` 提供，
-//     本头拆为 `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），
-//     并另给 tag 载体承接整体移动（C++14 的隐式移动构造/赋值）；
-//   - C++14 分支的 allocator 扩展构造与 uses_allocator 特化按全库 C++98 约定
-//     跳过（无分配器传播约定），不影响任何标准用法。
-// ===========================================================================
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_stack.h，保留类名/
+// 成员/接口顺序；namespace std → cxx14。
+// C++98 改造：右值引用参数/构造 → cxx14::tag<T> 载体 + cxx14::move；变参
+// emplace → 0~8 元定长重载，委派底层容器 emplace_back；constexpr/noexcept/
+// =delete/using/auto/decltype/initializer_list 按库约定改写或不实现，C++17
+// 废弃接口不实现；比较运算改为 cxx14::equal / cxx14::lexicographical_compare
+// 对 [begin,end) 逐元素比较（与 GCC 用容器 operator==/operator< 语义一致）；
+// swap 保留 `using std::swap` 的 ADL 写法。
+// C++14 口径：默认构造由 `explicit stack(_Sequence&& = _Sequence())` 拆为
+// `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），另给 tag 载体
+// 承接整体移动；allocator 扩展构造与 uses_allocator 特化按全库 C++98 约定跳过。
 
 #include <algorithm>	// C++98 标准头：std::swap（成员 swap 的兜底/转发）
 

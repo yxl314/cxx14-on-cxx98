@@ -1,0 +1,55 @@
+# algorithm 模块覆盖率例外登记（v8.3 源码行锚点格式）
+# 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
+# 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
+# 来源：（已归档，不入库）（模块责任人逐行分类，lead 用 tools/coverage_report.py 校验后生成）。
+# 共 48 条。
+
+## cxx14/algorithm/algorithm.hpp
+cxx14/algorithm/algorithm.hpp:375 sha=9a3fed47e037 [C] 空区间/单侧耗尽提前返回；唯一调用点前置条件已排除该形态（防御性不可达）
+cxx14/algorithm/algorithm.hpp:585 sha=5324ea1c25f9 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:613 sha=73850ac6f820 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:624 sha=984b6004b049 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:635 sha=d7579aff4219 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:663 sha=7fd513ccb376 [EH] EH 幽灵分支（调用点异常边，正常路径恒 0）
+cxx14/algorithm/algorithm.hpp:675 sha=5550a4fb07e0 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:699 sha=ab3fe6c701a7 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:719 sha=8d45d3193246 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:732 sha=e4632433ff7d [EH] EH 幽灵分支（调用点异常边，正常路径恒 0）
+cxx14/algorithm/algorithm.hpp:752 sha=d71d1455f7d6 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:778 sha=4bbacf9e0288 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:784 sha=dadd8cbc8351 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:832 sha=dfbb9e1ecd66 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:836 sha=fd3da945dc0b [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:840 sha=2758387c7a65 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1002 sha=c1e162e6d872 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1218 sha=b3f6f7f8ece6 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1270 sha=27040fa1ed83 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1300 sha=f9ab4c3f1376 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1358 sha=402aa090ada8 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1506 sha=17fe5c7030a6 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1523 sha=b3c1c0780963 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1646 sha=81eae7c05289 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1718 sha=66a70450fd44 [C] 空区间/单侧耗尽提前返回；唯一调用点前置条件已排除该形态（防御性不可达）
+cxx14/algorithm/algorithm.hpp:1730 sha=66a70450fd44 [C] 空区间/单侧耗尽提前返回；唯一调用点前置条件已排除该形态（防御性不可达）
+cxx14/algorithm/algorithm.hpp:1752 sha=73f63c44b0bb [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1793 sha=158db62219ec [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:1861 sha=950794ff1354 [C] 空区间/单侧耗尽提前返回；唯一调用点前置条件已排除该形态（防御性不可达）
+cxx14/algorithm/algorithm.hpp:2010 sha=cc83baae9f57 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2193 sha=3b527638411d [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2263 sha=3b527638411d [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2296 sha=3b527638411d [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2337 sha=3b527638411d [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2413 sha=3b527638411d [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2465 sha=b77b0dd6ffcc [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2490 sha=a11a5dfd9cbe [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2518 sha=9247fcfaeadc [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2519 sha=c8d2ecf094df [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2524 sha=d478dc211c62 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2526 sha=85aa766e46fe [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2527 sha=3432a038b361 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2531 sha=9247fcfaeadc [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2532 sha=560f842c3b34 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2579 sha=95ef312ab944 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2582 sha=2444168ab98c [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2626 sha=4fb2f0dd8d68 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）
+cxx14/algorithm/algorithm.hpp:2629 sha=a8e0dcc51843 [EH] 比较/谓词/迭代器运算调用点的异常分支边（谓词或比较器可能抛异常；正常返回路径只走一条边）

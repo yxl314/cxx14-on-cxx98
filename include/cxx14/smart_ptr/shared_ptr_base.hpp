@@ -1,47 +1,40 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr_base.h —— 纯 C++98 移植版。
-// 移植原则：逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；
-// 等价物集中在 <cxx14/detail/platform/support/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
-// 行号与 GCC 6.4 原文件基本一一对应，便于溯源对照。
+// 移植原则：逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；等价物集中在
+// <cxx14/detail/platform/support/ext_shim.hpp>（cxx14::__gnu_cxx / cxx14::std / 宏）。
 // 宏兼容层在 include guard 内按“拥有者”模式引入（见 CXX14_EXT_SHIM_OWNS_BASE）。
 //
-// ===========================================================================
 // B 类边界（文档 docs/cxx14模拟-03-智能指针.md §2 判定；改动前必读）
 //
 //   1) make_shared / allocate_shared 变参元数上限 = 8
-//      文档 §2「B 有边界」：C++14 的 `_Args&&...` 变参模板在 C++98 展开为
-//      0~8 元固定重载——0~4 元逐字保留在正文（保真度），5~8 元由本头
+//      0~8 元固定重载：0~4 元逐字保留在正文（保真度），5~8 元由本头
 //      CXX14_GEN_SP_* 宏按元数表生成；**9 元及以上没有重载**，由负向用例
 //      tests/negative/neg_make_shared_nine_args.cpp 固化。超出时按 C++98
 //      惯例改写为显式 `new T(...)` + shared_ptr 构造。
 //
 //   2) 移动语义一律用 cxx14::tag<T> 载体（不伪造 T&&）
-//      C++98 无右值引用：__shared_count / __weak_count / __shared_ptr /
-//      __weak_ptr 的移动构造、移动赋值一律接受 `const cxx14::tag<T>&`，
-//      调用点写 `cxx14::move(x)`（见 docs/cxx14兼容说明.md §4）；被移动方
-//      保证源对象置于可析构/可赋值的空状态。
+//      __shared_count / __weak_count / __shared_ptr / __weak_ptr 的移动构造、
+//      移动赋值一律接受 `const cxx14::tag<T>&`，调用点写 `cxx14::move(x)`；
+//      被移动方保证源对象置于可析构/可赋值的空状态。
 //
 //   3) 引用计数用编译器原子内建 / 平台锁，不用 C++98 标准库原子
-//      _Sp_counted_base 按 libstdc++ 原样调用
-//      __gnu_cxx::__atomic_add_dispatch / __atomic_load_n /
-//      __atomic_compare_exchange_n：有 __atomic_* 内建（GCC>=4.7）时直接用
-//      内建；无内建时由 <cxx14/detail/platform/support/ext_shim.hpp> 回退到 __sync_* 或平台
+//      _Sp_counted_base 按 libstdc++ 原样调用 __gnu_cxx::__atomic_add_dispatch /
+//      __atomic_load_n / __atomic_compare_exchange_n：有 __atomic_* 内建
+//      （GCC>=4.7）时直接用内建；无内建时由 ext_shim.hpp 回退到 __sync_* 或平台
 //      自旋锁（_Sp_lock_pool）。三档锁策略 _S_single/_S_mutex/_S_atomic 见
 //      _Sp_counted_base 特化。
 //
-//   4) 单一 seq_cst 政策（docs/cxx14差分-04-并发套件.md）
-//      本头保留 GCC 原文的 __ATOMIC_* token（保真度优先；ext_shim 在无内建
-//      路径忽略 order 形参、语义固定 seq_cst）；**公开原子自由函数面**
-//      （shared_ptr_atomic.hpp）不暴露 memory_order / *_explicit / volatile
-//      形态。公开面语义恒为 seq_cst。
+//   4) 单一 seq_cst 政策
+//      本头保留 GCC 原文的 __ATOMIC_* token（保真度优先；ext_shim 在无内建路径
+//      忽略 order 形参、语义固定 seq_cst）；**公开原子自由函数面**
+//      （shared_ptr_atomic.hpp）不暴露 memory_order / *_explicit / volatile 形态。
 //
 // 已知降级 / 限制：
-//   * enable_shared_from_this 只提供 C++11 的 shared_from_this()；
-//     C++17 的 weak_from_this() 不提供（C++17 及以后一律排除）。
+//   * enable_shared_from_this 只提供 C++11 的 shared_from_this()；C++17 的
+//     weak_from_this() 不提供。
 //   * shared_ptr::unique() 属 D 类（C++17 废弃 / C++20 移除），本库不提供；
 //     需要「是否唯一持有」的判定用 use_count() == 1（故不再从本头导出
 //     unique()，见 docs/cxx14差分-03 §4）。
 //   * get_deleter 在 -fno-rtti 下不可用（返回 0，见 shared_ptr.hpp）。
-// ===========================================================================
 
 // shared_ptr and weak_ptr implementation details -*- C++ -*-
 
@@ -102,22 +95,19 @@
 #include <typeinfo>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
-/* ===========================================================================
-   5~8 元新增档的生成宏（P1 受限版）。
+/* 5~8 元新增档的生成宏。
 
-   背景：GCC 6.4 原文用变参模板 `_Args&&...` 实现 make_shared/allocate_shared
-   的就地构造；C++98 展开为 0~8 元固定重载。0~4 元是逐字改造、保留在正文里
-   不动（移植保真度），5~8 元是本库新增档，用下面的宏按元数表生成，避免
-   32 处手写样板。
+   GCC 6.4 原文用变参模板 `_Args&&...` 实现 make_shared/allocate_shared 的
+   就地构造；C++98 展开为 0~8 元固定重载。0~4 元逐字改造保留在正文里不动
+   （移植保真度），5~8 元用下面的宏按元数表生成，避免 32 处手写样板。
 
    约束（勿改）：
      * 宏体内**字面写出** make_shared / allocate_shared / shared_ptr /
        __shared_ptr / __shared_count / _Sp_counted_ptr_inplace 等符号名；
-       port_audit.py 的“结构覆盖”是按单文件字符串包含判定的，不能用
-       make_##name 之类拼接（否则被审计文件里没有字面 token）。
+       不能用 make_##name 之类拼接（结构审计按单文件字面 token 判定）。
      * 元数表 CXX14_DETAIL_PP_TYPENAME_n / CONST_PARAMS_n / ARG_NAMES_n /
-       COMMA_IF_n 来自 <cxx14/detail/platform/support/variadic_pp.hpp>（无 include 的 system_header，
-       抑制 -pedantic 的变参宏定义告警）。
+       COMMA_IF_n 来自 <cxx14/detail/platform/support/variadic_pp.hpp>（无 include
+       的 system_header，抑制 -pedantic 的变参宏定义告警）。
      * 每个宏只在本文件内定义/使用，用后立即 #undef，避免外泄到使用者。
    =========================================================================== */
 
@@ -778,7 +768,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
     };
 
   // The default deleter for shared_ptr<T[]> and shared_ptr<T[N]>.
-  // 数组形态的裸指针必须用 delete[] 释放（BUG-SMARTPTR-001：C++98 移植版把
+  // 数组形态的裸指针必须用 delete[] 释放（C++98 移植版把
   // element_type 改为 remove_extent 后，shared_ptr<T[]> 可从裸数组指针构造，
   // 但单对象控制块 _Sp_counted_ptr 的 _M_dispose 走 delete，导致 bad-free /
   // 堆破坏）。与 GCC 6.4 之后的 libstdc++（__sp_array_delete）一致：数组形态
@@ -1258,7 +1248,7 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
       // C++98 的 nullptr_t 是 _Sp_nullptr_t*（不是 std::nullptr_t），若把 __p
       // 直接交给控制块，_Ptr 会被推导成 _Sp_nullptr_t*，删除器按错误指针类型
-      // 实例化（BUG-SMARTPTR-003 编译期硬错误）。改以 element_type* 的
+      // 实例化（编译期硬错误）。改以 element_type* 的
       // 空指针建控制块，可观察语义与 std 一致（get()==0、use_count()==1、
       // 析构调用 d(element_type*(0))）。
       template<typename _Deleter>
@@ -2209,23 +2199,9 @@ CXX14_BEGIN_NAMESPACE_VERSION
 CXX14_END_NAMESPACE_VERSION
 } // namespace
 
-// ---------------------------------------------------------------------------
-// C++98 无法原样编译的 GCC 原文行（逐字归档，不参与编译）：
-// 模板实参表末尾的相邻 `>>` 在 C++98 必须写成 `> >`（C++11 才允许 `>>`）；
-// 其中个别续行还属于函数模板默认模板实参（C++98 不支持）。正文用 `> >`
-// 与等价 typedef 改写；以下保留原文供审计/溯源对照。
-// ---------------------------------------------------------------------------
-#if 0
-: public _Sp_less<__shared_ptr<_Tp, _Lp>>
-: public _Sp_owner_less<__shared_ptr<_Tp, _Lp>, __weak_ptr<_Tp, _Lp>>
-: public _Sp_owner_less<__weak_ptr<_Tp, _Lp>, __shared_ptr<_Tp, _Lp>>
-: public __hash_base<size_t, __shared_ptr<_Tp, _Lp>>
-= _Convertible<typename unique_ptr<_Tp1, _Del>::pointer>>
-struct hash<__shared_ptr<_Tp, _Lp>>
-struct less<__shared_ptr<_Tp, _Lp>>
-struct owner_less<__shared_ptr<_Tp, _Lp>>
-struct owner_less<__weak_ptr<_Tp, _Lp>>
-#endif
+// C++98 无法原样编译的 GCC 原文（相邻 `>>`、函数模板默认模板实参等）见
+// third_party/gcc-6.4/reference/bits/shared_ptr_base.h；正文用 `> >` 与等价
+// typedef 改写。
 
 #ifdef CXX14_EXT_SHIM_OWNS_BASE
 # undef CXX14_EXT_SHIM_OWNS_BASE
@@ -2245,4 +2221,3 @@ struct owner_less<__weak_ptr<_Tp, _Lp>>
 #undef CXX14_GEN_SP_MAKE_SHARED
 
 #endif // CXX14_SHARED_PTR_BASE_H
-

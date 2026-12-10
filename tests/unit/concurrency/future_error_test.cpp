@@ -60,7 +60,7 @@ TEST(FutureError, IsErrorCodeEnumTrait)
 
 TEST(FutureError, WhatHasStdPrefix)
 {
-  /* 历史缺陷：what() 文本前缀必须是 "std::future_error: "（无前导 ':'，
+  /* 契约：what() 文本前缀必须是 "std::future_error: "（无前导 ':'，
    * 且以 std:: 开头）；GCC libstdc++ 的 future_error 构造方式与之一致。 */
   cxx14::future_error err(cxx14::make_error_code(cxx14::future_errc::broken_promise));
   const char *w = err.what();

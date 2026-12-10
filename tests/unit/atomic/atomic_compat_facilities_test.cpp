@@ -1,4 +1,3 @@
-// ===========================================================================
 // atomic_compat_facilities_test.cpp —— 公开头内的「非标准内部/兼容设施」行为
 //
 // 这些设施在 <atomic> 公开头内、且被本库其它模块（smart_ptr 控制块）与
@@ -8,7 +7,6 @@
 //     atomic_ref_fence_acq_rel, atomic_ref_load_relaxed,
 //     atomic_ref_compare_exchange}（smart_ptr 引用计数原语）。
 // 只验证行为与并发安全原语语义，不涉及 detail include。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -38,7 +36,7 @@ TEST(AtomicCompat, LockGuardLocksAndUnlocks)
 
 TEST(AtomicCompat, SpinlockMutualExclusionProtocol)
 {
-	/* 单线程演示 spinlock 保护的临界区协议（并发证据见 TSan 构建报告）。 */
+	/* 单线程演示 spinlock 保护的临界区协议。 */
 	cxx14::spinlock s;
 	int counter = 0;
 	for (int i = 0; i < 3; ++i)

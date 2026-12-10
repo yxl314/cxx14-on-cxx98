@@ -1,11 +1,9 @@
-// ===========================================================================
-// sequence_deque_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
+// cxx14 序列容器契约测试：deque。
 //
 // 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
 // 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
 // cppreference C++14 页面，不读实现细节。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -16,12 +14,6 @@
 #include <string>
 #include <cstdio>
 #include <cstddef>
-
-
-
-// ---------------------------------------------------------------------------
-// 测试辅助类型
-// ---------------------------------------------------------------------------
 
 // 计数对象：live/构造/拷贝/赋值/析构全部计数，用于泄漏与异常安全验证。
 struct Counted
@@ -390,10 +382,9 @@ TEST(SequenceDeque, construction_and_assign)
   EXPECT_TRUE(with_alloc.empty());
 }
 
-// C++14 口径落地回归（对应 docs/cxx14差分-02-STL.md 中本轮改写的
-// 条目）：deque(n)/deque(n,alloc) 默认初始化、resize(n) 尾部就地默认构造、
-// allocator 扩展拷贝构造、insert* 返回 iterator 且位置类型接受 const_iterator、
-// shrink_to_fit 走新 _M_shrink_to_fit。
+// C++14 口径落地：deque(n)/deque(n,alloc) 默认初始化、resize(n) 尾部就地默认
+// 构造、allocator 扩展拷贝构造、insert* 返回 iterator 且位置类型接受
+// const_iterator、shrink_to_fit 生效。
 TEST(SequenceDeque, cxx14_alignment)
 {
   // 1) deque(n)：C++14 下默认构造 n 个元素（而不是「1 个 value_type() + n
@@ -1311,27 +1302,10 @@ TEST(SequenceDeque, types_and_aliases)
   EXPECT_TRUE(!db[0] && db[1] && db[99]);
 }
 
-
 TEST(SequenceDeque, main_cases)
 {
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   EXPECT_TRUE(Counted::live == 0);
   EXPECT_TRUE(Thrower::live == 0);
 
-
 }
-

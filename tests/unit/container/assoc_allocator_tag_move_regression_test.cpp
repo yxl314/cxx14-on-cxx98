@@ -1,18 +1,6 @@
-/* ===========================================================================
- * 关联容器：分配器扩展 tag 移动构造的**修复回归锁定**测试（绿色）。
- *
- * 缺陷（历史）：BUG-TESTREWRITE-CONTAINER-001
- *   `set/multiset/unordered_set/unordered_multiset` 的
- *   `X(const tag<X>&, const allocator_type&)` 用
- *   `allocator_type(_M_t.get_allocator()) == __a` 判断分配器相等，但 `_M_t`
- *   刚用 `__a` 构造，比较恒为真 → 分配器**不相等**时也走 swap 路径，
- *   C++14 要求的逐元素 O(n) 移动路径是死代码（`_M_insert_*` + `clear`）。
- *
- * 修复：task-108 改为比较**源容器**分配器 → 分配器不相等时逐元素移动构造
- * （分配新节点，O(n)），相等时仍 O(1) 接管；本文件断言修复后行为（绿色）。
- *
- * 黑盒：只 include <cxx14/container/container.hpp>。
- * =========================================================================== */
+/* 关联容器：分配器扩展 tag 移动构造——allocator 相等 → O(1) 接管（swap 路径），
+ * 不相等 → 逐元素 O(n) 移动构造（分配新节点，源容器清空）；以节点分配次数区分两条路径。
+ * 黑盒：只 include <cxx14/container/container.hpp>。 */
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -82,7 +70,7 @@ TEST(AssocKnownBug, SetTagMoveUnequalAllocatorCopies)
   long after = alloc_state::allocs;
   EXPECT_EQ(dst.size(), 16u);
   EXPECT_EQ(dst.get_allocator().id, 2);
-  // 缺陷实际值：0（走了 swap 路径）；标准语义要求 ≥ 16（节点逐个移动）
+  // 标准语义要求 ≥16 次节点分配（逐元素移动）；只做 swap 则为 0
   EXPECT_GT(after - before, 0);
 }
 
@@ -116,9 +104,7 @@ TEST(AssocKnownBug, UnorderedSetTagMoveUnequalAllocatorCopies)
   EXPECT_GE(after - before, 16);
 }
 
-/* -O0 覆盖率重基线（task-139）：unordered_multiset 的分配器扩展 tag 移动构造
- * 在“分配器不相等”时的逐元素移动路径（insert_equal + 源容器 clear）从未被测
- * （其余 set/multiset/unordered_set 已在上方用例覆盖）。 */
+/* unordered_multiset：分配器不相等时的逐元素移动路径（insert_equal + 源容器 clear）。 */
 TEST(AssocKnownBug, UnorderedMultisetTagMoveUnequalAllocatorCopies)
 {
   typedef cxx14::unordered_multiset<int, cxx14::hash<int>, cxx14::equal_to<int>,

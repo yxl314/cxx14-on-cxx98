@@ -1,48 +1,26 @@
 #ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP
 #define CXX14_DETAIL_PLATFORM_OS_POSIX_WAIT_ADDRESS_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/os/posix/wait_address.hpp —— POSIX 地址等待原语（P2a）
+// cxx14/detail/platform/os/posix/wait_address.hpp —— POSIX 地址等待原语
 //
-// 平台层 P2a：本文件实现 P1 占位接口 `platform::wait_address` 的 POSIX 后端。
-// 接口约定见 /tmp/platform-team/INTERFACE.md §2（P2a/P2b/P5 共用）与
-// detail/platform/os/clock.hpp 的文件头；P2b 在 os/win32/、os/single/ 下提供
-// 同名结构，P5 合并后在 select/backend.hpp 补 platform_backend<id>::wait_address
-// 的 typedef（P2a 不改该文件）。
-//
-// 语义（与 GCC 6.4 libstdc++ atomic_futex 的 _M_futex_wait_until 对齐，供
-// P5 把 atomic_futex 从「自带 futex/condvar 分支」改为平台原语时零语义损失）：
-//   wait(addr, expected, has_timeout, abs_sec, abs_nsec)
-//       原子字以**完整 32 位值**比较（含 atomic_futex 的 waiter bit）；
-//       返回 false 当且仅当在截止时间到达且值仍等于 expected（超时）；
-//       值已变化 / EAGAIN / EINTR / 伪唤醒都返回 true，由调用方重读值判定。
-//       超时是**绝对 CLOCK_REALTIME**（不是相对时长），与 GCC 的
-//       FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME 口径一致。
-//   notify_one(addr)  唤醒至少一个等待该地址的线程（POSIX 回退实现是 bucket 级
-//                     broadcast，属于「更强」实现，合法且不会丢唤醒）；
-//   notify_all(addr)  唤醒全部等待该地址的线程。
-//   * notify 只把地址当哈希键，**不解引用**它，因此允许在对象销毁后 notify
-//     （futex 语义；atomic_futex 的注释明确依赖这一点）。
+// 语义（与 GCC 6.4 libstdc++ atomic_futex 的 _M_futex_wait_until 对齐）：
+//   wait 以**完整 32 位值**比较原子字（含 waiter bit）；返回 false 当且仅当在
+//   截止时间到达且值仍等于 expected（超时）；值已变化 / EAGAIN / EINTR / 伪唤醒
+//   都返回 true，由调用方重读判定。超时是**绝对 CLOCK_REALTIME**（不是相对时长）。
+//   notify 只把地址当哈希键、**不解引用**，因此允许在对象销毁后 notify；回退实现
+//   是 bucket 级 broadcast（比 notify_one 更强，合法且不会丢唤醒）。
 //
 // 两条实现路径（编译期二选一）：
-//   1) Linux futex（CXX14_PLATFORM_HAS_FUTEX 且 SYS_futex 可见）：
-//      syscall(SYS_futex, FUTEX_WAIT_BITSET|FUTEX_CLOCK_REALTIME|FUTEX_PRIVATE_FLAG,
-//      expected, &abs_ts, 0, FUTEX_BITSET_MATCH_ANY)；
-//      FUTEX_WAKE|FUTEX_PRIVATE_FLAG 用 INT_MAX/1 个唤醒。
-//      可 -DCXX14_ATOMIC_FUTEX_NO_LINUX 强制关闭 futex 来验证回退路径（与
-//      atomic_futex 的既有开关同一语义）。
+//   1) Linux futex（CXX14_PLATFORM_HAS_FUTEX 且 SYS_futex 可见）；可用
+//      -DCXX14_ATOMIC_FUTEX_NO_LINUX 强制关闭来验证回退路径。
 //   2) 其它 POSIX（macOS/FreeBSD/Cygwin/MinGW winpthreads 或强制关闭 futex）：
 //      32 个地址哈希桶，每桶 pthread_mutex_t + pthread_cond_t（静态
-//      PTHREAD_*_INITIALIZER 初始化，无运行期构造/析构、无额外链接依赖）。
-//      等待者在桶锁内「检查值 → cond_wait/timedwait」，唤醒方在同一桶锁内
-//      broadcast，经典谓词-条件变量握手保证不丢唤醒；跨地址哈希冲突只会造成
-//      伪唤醒（等待者重查后继续睡），不影响语义。
+//      PTHREAD_*_INITIALIZER，无运行期构造/析构、无额外链接依赖），桶锁内
+//      「检查值 → cond_wait/timedwait」+ broadcast 不丢唤醒，哈希冲突只造成伪唤醒。
 //
-// 可移植性：仅在 GCC/Clang 系 POSIX 目标上使用（Linux/macOS/MinGW），非 GCC
-// 编译器走 volatile 退化读取（后端轴允许内建，见方案 §规则）。
-//
+// 可移植性：仅 GCC/Clang 系 POSIX 目标（Linux/macOS/MinGW）；非 GCC 编译器走
+// volatile 退化读取。
 // 本目录是 OS 后端轴：允许系统头/原始平台宏/内建；业务头与 select/ 不得模仿。
-// ===========================================================================
 
 #include <cxx14/detail/platform/platform.hpp>
 
@@ -81,7 +59,7 @@ namespace posix
  * ====================================================================== */
 #if CXX14_DETAIL_POSIX_HAS_FUTEX
 
-/// 地址等待原语；接口约定见 /tmp/platform-team/INTERFACE.md §2。
+/// 地址等待原语。
 struct wait_address
 {
 	/// 等待 *addr 变为 != expected；false = 超时。
@@ -94,9 +72,6 @@ struct wait_address
 			__ts.tv_sec = (time_t)__abs_sec;
 			__ts.tv_nsec = __abs_nsec;
 		}
-		/* FUTEX_WAIT_BITSET + FUTEX_CLOCK_REALTIME 的超时是**绝对**
-		 * CLOCK_REALTIME 时间（与 GCC 6.4 system_clock 语义一致）；无超时时
-		 * 传 0。EAGAIN（值已变）/EINTR（信号）都返回 true 交给调用方重读。 */
 		int __ret = (int)::syscall((long)SYS_futex,
 		                           const_cast<unsigned*>(__addr),
 		                           FUTEX_WAIT_BITSET | FUTEX_CLOCK_REALTIME
@@ -126,10 +101,9 @@ struct wait_address
 /* ======================================================================
  * 2. pthread mutex + condvar 回退路径
  *
- * 32 个哈希桶；每桶的 mutex/cond 用 PTHREAD_*_INITIALIZER 常量初始化（无
- * 运行期构造、无析构、无额外链接依赖）。函数内 static 数组在 inline 函数
- * 内是程序唯一实例（C++98 ODR 与 COMDAT 合并保证），不同 TU 的 wait/notify
- * 操作同一张桶表。
+ * 32 个哈希桶，mutex/cond 用 PTHREAD_*_INITIALIZER 常量初始化。函数内 static
+ * 数组在 inline 函数内是程序唯一实例（C++98 ODR 与 COMDAT 合并保证），不同 TU
+ * 的 wait/notify 操作同一张桶表。
  * ====================================================================== */
 #else
 
@@ -192,7 +166,7 @@ inline unsigned load_word(const unsigned* __addr)
 
 } // namespace waiter_pool
 
-/// 地址等待原语（pthread 回退实现）；接口约定同 futex 路径。
+/// 地址等待原语（pthread 回退实现）。
 struct wait_address
 {
 	static bool wait(const unsigned* __addr, unsigned __expected,

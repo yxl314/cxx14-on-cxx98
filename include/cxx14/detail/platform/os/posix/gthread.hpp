@@ -1,18 +1,12 @@
 // -*- C++ -*-
-// cxx14/detail/platform/os/posix/gthread.hpp —— POSIX（pthread）gthread 后端
+// cxx14/detail/platform/os/posix/gthread.hpp —— POSIX（pthread）gthread 后端。
 //
-// 平台层 P1：本文件由 detail/concurrency/gthread.hpp 在选中
-// CXX14_GTHREAD_PTHREAD 时包含（薄转发层只做 include 选择，不实现语义）。
-// 内容为从旧 detail/concurrency/gthread.hpp 的 pthread 分支**原样迁移**的
-// __gthread_* 原语（GCC 6.4 bits/gthr-posix.h 的 C++98 改造，逐行保真）；
-// P1 不改变任何行为，后续 P2a 在本文档内重构/补齐（保持超时与错误码语义）。
-//
-// 系统头必须在命名空间之外包含（GCC: gthr-posix.h 在全局作用域 include
-// <pthread.h>/<sched.h>/<time.h>；本库把 __gthread_* 放进 detail 命名空间，
-// 但系统头内容不能跟着进命名空间）。
-//
-// 本目录是 OS 后端轴：允许原始平台宏（__APPLE__ 等）、系统头与内建 —— 与
-// detect.hpp 的探测边界不同，这里做的是实现映射；业务头/select/ 不得模仿。
+// 由 detail/concurrency/gthread.hpp 在选中 CXX14_GTHREAD_PTHREAD 时包含；内容为
+// __gthread_* 原语（GCC 6.4 bits/gthr-posix.h 的 C++98 改造，逐行保真）。
+// 系统头必须在命名空间之外包含（本库把 __gthread_* 放进 detail 命名空间，但系统头
+// 内容不能跟着进命名空间）。
+// 本目录是 OS 后端轴：允许原始平台宏（__APPLE__ 等）、系统头与内建 —— 这里做的是实现
+// 映射；业务头/select/ 不得模仿。
 
 #ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP
 #define CXX14_DETAIL_PLATFORM_OS_POSIX_GTHREAD_HPP 1
@@ -24,9 +18,8 @@
 #include <time.h>
 #include <errno.h>
 
-/* P2a：定时路径（macOS 缺失 pthread_mutex_timedlock / rwlock_timed* 时的
- * deadline 轮询回退）复用本目录的 POSIX clock 原语，避免 gthread 内再重复一套
- * clock_gettime 口径；clock.hpp 只含 POSIX 系统头与归一化平台宏，无循环依赖。 */
+/* 定时路径（macOS 缺失 pthread_mutex_timedlock / rwlock_timed* 时的 deadline 轮询
+ * 回退）复用本目录的 POSIX clock 原语，避免再重复一套 clock_gettime 口径。 */
 #include <cxx14/detail/platform/os/posix/clock.hpp>
 
 namespace cxx14
@@ -36,9 +29,7 @@ namespace detail
 namespace concurrency
 {
 
-// ===========================================================================
 // pthread 后端（GCC: bits/gthr-posix.h）
-// ===========================================================================
 #define CXX14_GTHREADS 1
 #define CXX14_GTHREADS_CXX0X 1
 
@@ -337,18 +328,11 @@ __gthread_cond_destroy (__gthread_cond_t* __cond)
   return CXX14_GTHRW_(pthread_cond_destroy) (__cond);
 }
 
-// ---------------------------------------------------------------------------
-// 读写锁原语（非 GCC gthr 原文；cxx14 新增，供 <shared_mutex> 使用）
-//
-// GCC 6.4 的 <shared_mutex> 直接调 pthread_rwlock_*（bits/std_mutex.h 之外的
-// 少数直接平台调用点）。本库按「平台原语集中在 gthread.hpp」的纪律把它收在
-// 这里：公共头 cxx14/concurrency/shared_mutex.hpp 只调 __gthread_rwlock_*，
-// 不直接出现 pthread API（红线 §12-6）。
-//
+// 读写锁原语（非 GCC gthr 原文；cxx14 新增，供 <shared_mutex> 使用）。
+// 公共头 shared_mutex.hpp 只调 __gthread_rwlock_*，不直接出现 pthread API（红线 §12-6）。
 // 能力宏：
 //   CXX14_GTHREAD_HAS_RWLOCK        1 = 有读写锁原语（pthread 后端或单线程退化）
 //   CXX14_GTHREAD_HAS_RWLOCK_TIMED  1 = 有带超时的读写锁原语（pthread 平台探测）
-// ---------------------------------------------------------------------------
 #define CXX14_GTHREAD_HAS_RWLOCK 1
 
 typedef pthread_rwlock_t __gthread_rwlock_t;

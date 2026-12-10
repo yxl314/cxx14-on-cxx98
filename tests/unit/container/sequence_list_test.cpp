@@ -1,11 +1,9 @@
-// ===========================================================================
-// sequence_list_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
+// cxx14 序列容器 list 契约测试（黑盒）。
 //
-// 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
+// 只 include 容器模块聚合头 <cxx14/container/container.hpp>，
 // 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
 // cppreference C++14 页面，不读实现细节。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -25,9 +23,7 @@
 
 
 
-// ---------------------------------------------------------------------------
 // 计数分配器（验证节点分配/释放平衡）
-// ---------------------------------------------------------------------------
 static long g_alloc_count = 0;
 static long g_dealloc_count = 0;
 
@@ -80,9 +76,7 @@ operator==(const CountingAlloc<_T> &, const CountingAlloc<_T> &)
   return true;
 }
 
-// ---------------------------------------------------------------------------
 // 测试类型
-// ---------------------------------------------------------------------------
 struct ThrowCopy
 {
   static int live;
@@ -259,9 +253,7 @@ operator!=(const StatefulAlloc<_T> &__a, const StatefulAlloc<_T> &__b)
   return __a.id != __b.id;
 }
 
-// ---------------------------------------------------------------------------
 // 1. 公开接口逐项断言
-// ---------------------------------------------------------------------------
 TEST(SequenceList, basic_api)
 {
   typedef cxx14::list<int> List;
@@ -445,9 +437,7 @@ TEST(SequenceList, basic_api)
   (void)tm;
 }
 
-// ---------------------------------------------------------------------------
 // 2. 迭代器稳定性
-// ---------------------------------------------------------------------------
 TEST(SequenceList, iterator_stability)
 {
   typedef cxx14::list<int> List;
@@ -516,9 +506,7 @@ TEST(SequenceList, iterator_stability)
   EXPECT_TRUE(*third == 2);
 }
 
-// ---------------------------------------------------------------------------
 // 3. 异常安全 + 分配计数
-// ---------------------------------------------------------------------------
 TEST(SequenceList, exception_and_alloc)
 {
   g_alloc_count = 0;
@@ -623,9 +611,7 @@ TEST(SequenceList, exception_and_alloc)
   (void)ThrowDefault::live;
 }
 
-// ---------------------------------------------------------------------------
 // 4. move-only 元素类型
-// ---------------------------------------------------------------------------
 TEST(SequenceList, move_only)
 {
   typedef cxx14::list<MoveOnly> List;
@@ -689,9 +675,7 @@ TEST(SequenceList, move_only)
   EXPECT_TRUE(e.size() == 3);
 }
 
-// ---------------------------------------------------------------------------
 // 5. 与 std::list 的随机差分
-// ---------------------------------------------------------------------------
 template <typename _Iter>
 static _Iter
 advance_it(_Iter __it, long __n)
@@ -866,11 +850,9 @@ TEST(SequenceList, random_diff)
   EXPECT_TRUE(same_as_std(A, B));
 }
 
-// ---------------------------------------------------------------------------
 // 7. C++14 口径接口：cbegin 族 / const_iterator 位置参数 / resize(n) 默认构造 /
 //    分配器扩展构造 / 有状态分配器的移动语义（GCC 参考实现的 C++11 新增接口
 //    按 C++98 词汇落地后的新增可观察面）。
-// ---------------------------------------------------------------------------
 TEST(SequenceList, cxx14_interfaces)
 {
   typedef cxx14::list<int> List;
@@ -1023,5 +1005,3 @@ TEST(SequenceList, cxx14_interfaces)
     (void)g_dealloc_count;
   }
 }
-
-

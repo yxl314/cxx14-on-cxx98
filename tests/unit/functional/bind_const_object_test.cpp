@@ -1,10 +1,10 @@
 /* ===========================================================================
- * bind 成员数据 / 成员函数 + const 对象返回类型回归（F2 / B6）
+ * bind 成员数据 / 成员函数 + const 对象返回类型回归。
  *
- * 缺陷：`bind(&C::m, _1)(const C&)` 硬错误——bind 的返回类型写死为 TR1 弱结果
- * 类型 `R&`，而 INVOKE 对 const 对象 + 成员数据指针产生 `const R&`，`return`
- * 绑定 `R&` 失败。修复：bind 的返回类型按 INVOKE 结果静态推导（成员数据按
- * 对象 const 性得 `R&`/`const R&`；成员函数/普通函数对象沿用弱结果类型）。
+ * 契约：`bind(&C::m, _1)(const C&)` 的返回类型必须按 INVOKE 结果静态推导
+ * （成员数据按对象 const 性得 `R&`/`const R&`；成员函数/普通函数对象沿用弱结果
+ * 类型）——若写死 TR1 弱结果类型 `R&`，const 对象 + 成员数据指针会 `return`
+ * 绑定 `R&` 失败。
  *
  * 黑盒：只 include 伞头 <cxx14/cxx14.hpp>。
  * =========================================================================== */
@@ -68,7 +68,7 @@ TEST(BindConstObject, MemberDataNonConstObjectWritable)
 	EXPECT_TRUE(&cxx14::bind(&Widget::m, cxx14::placeholders::_1)(w) == &w.m);
 }
 
-/* 成员数据 + const 对象：返回 const R&（F2 复现用例）。 */
+/* 成员数据 + const 对象：返回 const R&。 */
 TEST(BindConstObject, MemberDataConstObjectReadable)
 {
 	Widget w(7);

@@ -2,7 +2,7 @@
 #define CXX14_TESTS_UNIT_TYPEINDEX_CROSS_TU_EXPORTS_HPP 1
 
 /* ===========================================================================
- * typeindex 模块 · 跨 TU 测试导出接口（两侧 TU 共享声明）
+ * typeindex 模块 · 跨 TU 测试导出接口（两侧 TU 共享声明）。
  *
  * 参考/第二 TU：oracle/typeindex_cross_tu_stdref.cpp（-std=c++14 编译，只允许
  * 标准库头与 oracle/ 资产）。它导出若干 `std::type_info*`（外部链接类型来自

@@ -1,36 +1,25 @@
 #ifndef CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP
 #define CXX14_DETAIL_PLATFORM_OS_POSIX_CLOCK_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/os/posix/clock.hpp —— POSIX 时钟原语后端（P2a）
+// cxx14/detail/platform/os/posix/clock.hpp —— POSIX 时钟原语后端
 //
-// 平台层 P2a：本文件实现 P1 占位接口 `platform::clock` 的 POSIX 后端。
-// 接口约定见 /tmp/platform-team/INTERFACE.md（P2a/P2b/P5 共用）与
-// detail/platform/os/clock.hpp 的文件头；P2b 在 os/win32/、os/single/ 下提供
-// 同名结构，P5 合并后再在 select/backend.hpp 补 platform_backend<id>::clock
-// typedef（P2a 不改该文件）。
-//
-// 提供的原语（`cxx14::detail::platform::posix::clock`）：
-//   now_realtime_ns()   绝对 CLOCK_REALTIME 纳秒 —— 等待超时口径
-//                       （atomic_futex 的 futex 绝对超时、pthread_cond_timedwait
-//                        的绝对 deadline 都按这个时钟解释）；
+// 提供的原语（cxx14::detail::platform::posix::clock）：
+//   now_realtime_ns()   绝对 CLOCK_REALTIME 纳秒 —— 等待超时口径（atomic_futex 的
+//                       futex 绝对超时、pthread_cond_timedwait 的绝对 deadline
+//                       都按这个时钟解释）；
 //   now_monotonic_ns()  绝对 CLOCK_MONOTONIC 纳秒 —— 仅 has_monotonic==1 时有效；
-//   now_wall_ns()       chrono system_clock 口径的墙钟纳秒。POSIX 既有实现用的是
-//                       gettimeofday（微秒精度），这里**刻意保持同一口径**，避免
-//                       P3/P6 接线时改变 chrono 的可观察精度/边界。
+//   now_wall_ns()       chrono system_clock 口径的墙钟纳秒。POSIX 既有实现用
+//                       gettimeofday（微秒精度），这里刻意保持同一口径，避免改变
+//                       chrono 的可观察精度/边界。
 //
-// 平台兼容口径（对齐既有 chrono/atomic_futex/gthread 的既有实现，保语义不变）：
-//   * Linux：优先 syscall(SYS_clock_gettime)/syscall(__NR_clock_gettime)，避免
-//     el6（glibc 2.12）把 clock_gettime 放在 librt 里导致额外链接依赖；
-//   * 其它有 clock_gettime 的 POSIX（macOS/FreeBSD/MinGW 等）：直接调 libc 包装；
-//   * 既无 syscall 形式也无 clock_gettime 的 POSIX：realtime 退化为 gettimeofday
-//     （**单调时钟缺失** → has_monotonic=0，不拿墙钟冒充单调时钟）。
+// 平台兼容：Linux 优先 syscall(/__NR_clock_gettime)，避免 el6（glibc 2.12）把
+// clock_gettime 放在 librt 里导致额外链接依赖；其它有 clock_gettime 的 POSIX
+// 直接调 libc 包装；两者都没有时 realtime 退化为 gettimeofday（单调时钟缺失 →
+// has_monotonic=0，不拿墙钟冒充单调时钟）。
 //
-// 编译期能力：clock::has_monotonic 是 enum 常量，供上层（chrono 的
-// steady_clock 提供与否）做预处理选择；本头不实现 C++14 语义。
-//
+// clock::has_monotonic 是 enum 常量，供上层（chrono 的 steady_clock 提供与否）做
+// 预处理选择；本头不实现 C++14 语义。
 // 本目录是 OS 后端轴：允许系统头/原始平台宏/内建；业务头与 select/ 不得模仿。
-// ===========================================================================
 
 #include <cxx14/detail/platform/compiler/types.hpp>
 #include <cxx14/detail/platform/platform.hpp>
@@ -73,13 +62,13 @@ namespace platform
 namespace posix
 {
 
-/* C++98 没有 `<cstdint>`/int64_t 保证；P22（D5）起 64 位扩展整型统一取
+/* C++98 没有 `<cstdint>`/int64_t 保证；64 位扩展整型统一取
  * compiler/types.hpp 的 long_long（-Wlong-long 诊断抑制在平台层收口）。
  * 时钟计数统一用纳秒（与 chrono 的 duration<int64_t, nano> 一致；
  * int64 纳秒约 ±292 年）。 */
 typedef ::cxx14::detail::platform::compiler::long_long clock_rep;
 
-/// POSIX 时钟原语；接口约定见 /tmp/platform-team/INTERFACE.md §3。
+/// POSIX 时钟原语。
 struct clock
 {
 	/* 是否有真正的单调时钟源（CLOCK_MONOTONIC 可经 syscall 或 libc 取得）。
@@ -116,19 +105,18 @@ struct clock
 		if (posix_clock_monotonic(&__ts))
 			return to_ns(__ts);
 		/* CLOCK_MONOTONIC 是 POSIX 强制要求的时钟，正常不会失败。若内核/运行
-		 * 环境异常（seccomp 拒绝、ENOSYS、EINVAL 等），**返回 0 会让
-		 * steady_clock 倒退到 epoch，违反 is_steady==true 的承诺**（BUG-CHRONO-005
-		 * 修复：原先静默 return 0）。这里选择 fail-fast：把「单调时钟不可用」
-		 * 暴露成显式进程终止，而不是静默的错误时间；墙钟回退由
+		 * 环境异常（seccomp 拒绝、ENOSYS、EINVAL 等），返回 0 会让 steady_clock
+		 * 倒退到 epoch，违反 is_steady==true 的承诺，故选择 fail-fast：把「单调
+		 * 时钟不可用」暴露成显式进程终止，而不是静默的错误时间。墙钟回退由
 		 * CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY 分支在编译期处理（不拿
 		 * 墙钟冒充单调时钟）。契约：docs/test-contract/chrono.md #36。
-		 * 故障注入测试：CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL。 */
+		 * 故障注入：CXX14_DETAIL_POSIX_CLOCK_TEST_MONOTONIC_FAIL。 */
 		std::abort();
 		return clock_rep(0); /* 不可达；仅为满足 -Wreturn-type。 */
 	}
 #endif
 
-	/// chrono system_clock 口径的墙钟纳秒：POSIX 既有实现一直是 gettimeofday。
+	/// chrono system_clock 口径的墙钟纳秒：POSIX 实现用 gettimeofday。
 	static clock_rep now_wall_ns()
 	{
 		struct timeval __tv;

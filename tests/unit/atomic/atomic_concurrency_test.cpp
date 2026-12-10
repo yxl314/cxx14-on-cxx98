@@ -1,4 +1,3 @@
-// ===========================================================================
 // atomic_concurrency_test.cpp —— 并发握手契约（TSan 目标，禁止 sleep）
 //
 // [atomics.order]/[atomics.types.operations]：单一 seq_cst 强序下：
@@ -8,9 +7,8 @@
 //   4. seq_cst store/load 发布-消费：读者见到 store 后必须见到其前序写入。
 // 线程用 pthread（仓库测试既有做法；MSVC 走 tests/msvc 兼容层），用
 // mutex+condvar 做确定性起跑握手（不是 sleep 规避竞争）——TSan 构建下本 TU
-// 即数据竞争证据（见 git 历史归档（test-rewrite-atomic.md））。
+// 即数据竞争证据。
 // 黑盒：只 include <cxx14/atomic/atomic.hpp> + 系统 pthread。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 

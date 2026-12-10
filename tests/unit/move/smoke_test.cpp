@@ -1,4 +1,4 @@
-/* move 模块测试重写（task-56）最小骨架：验证 GLOB 自动注册与构建链路。 */
+/* move 模块最小骨架用例：验证 GLOB 自动注册与构建链路。 */
 #include <cxx14/move/move.hpp>
 
 #include <gtest/gtest.h>

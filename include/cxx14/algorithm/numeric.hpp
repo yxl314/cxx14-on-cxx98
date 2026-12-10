@@ -1,16 +1,13 @@
 #ifndef CXX14_ALGORITHM_NUMERIC_HPP
 #define CXX14_ALGORITHM_NUMERIC_HPP 1
 
-// ===========================================================================
 // cxx14/algorithm/numeric.hpp —— <numeric> 公开面（GCC 6.4 bits/stl_numeric.h 改造）
 //
-// 来源：bits/stl_numeric.h（387 行，C++14 分支）。
-// 保留 GCC 的算法结构与参数名：
-//   accumulate(2 形态) / inner_product(2 形态) / partial_sum(2 形态) /
-//   adjacent_difference(2 形态) / iota。
-// C++98 词汇替换：constexpr/noexcept 去掉；`std::move` 无（C++98 拷贝语义）；
-// initializer_list 重载不做；C++17 并行/`reduce`/`transform_reduce` 不做。
-// ===========================================================================
+// 来源：bits/stl_numeric.h（C++14 分支）。保留 GCC 的算法结构与参数名：
+// accumulate(2 形态) / inner_product(2 形态) / partial_sum(2 形态) /
+// adjacent_difference(2 形态) / iota。
+// C++98 词汇替换：constexpr/noexcept 去掉；无 std::move（C++98 拷贝语义）；
+// initializer_list 重载不做；C++17 并行/reduce/transform_reduce 不做。
 
 #include <cxx14/container/container.hpp>
 

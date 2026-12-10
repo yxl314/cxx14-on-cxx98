@@ -1,50 +1,33 @@
 #ifndef CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP
 #define CXX14_DETAIL_ATOMIC_MSVC_ATOMIC_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/compiler/msvc_atomic.hpp —— MSVC x86/x64 的 seq_cst 原子原语后端
 //
-// 目标工具链：Windows 11 + Visual Studio 2022 + MSVC 19.51（x64 与 x86 目标）。
-// 本头是**独立的自包含后端**：只依赖 <cstddef> 与 MSVC 的 <intrin.h>，不包含
-// 任何 cxx14 其它头，因此可以被独立 TU 直接包含验证（见 tests/msvc/）。
+// 独立自包含后端：只依赖 <cstddef> 与 MSVC 的 <intrin.h>，不包含任何 cxx14 其它头
+// （可被独立 TU 直接包含验证）。只支持 MSVC（含 clang-cl，亦定义 _MSC_VER）的
+// x86/x64；其它编译器走 atomic.hpp 的 __atomic_*/__sync_* 后端。
 //
-// 提供（全部语义固定 seq_cst，与全库「单一强序」政策一致）：
-//   * 1/2/4/8 字节整型与指针的
-//       load / store / exchange / compare_exchange（strong）
-//       fetch_add / fetch_sub / fetch_and / fetch_or / fetch_xor（返回旧值）
-//   * atomic_flag 的 test_and_set / clear
-//   * is_lock_free（运行期 + 编译期）
-//   * 线程栅栏 thread_fence / signal_fence / compiler_fence
+// 提供（全部语义固定 seq_cst，与全库「单一强序」政策一致）：1/2/4/8 字节整型与
+// 指针的 load / store / exchange / compare_exchange / fetch_*（返回旧值）、
+// atomic_flag 的 test_and_set / clear、is_lock_free（运行期 + 编译期）、
+// thread_fence / signal_fence / compiler_fence。
 //
-// 实现口径（为什么这样映射）：
-//   * store / exchange / RMW 全部落在带 lock 前缀的 `_Interlocked*` 上 —— x86/x64
-//     上它们是全栅栏（等价 `MemoryBarrier`/mfence 语义），直接满足 seq_cst 的
-//     StoreLoad 序；编译器序由 `_ReadWriteBarrier()` 前后夹住。
-//   * load 用「自然对齐的普通读 + `_ReadWriteBarrier()`」：x86/x64 上对齐的
-//     1/2/4/8 字节读本身原子且具 acquire 语义，seq_cst 的 load 无需再加硬件栅栏
-//     （与 GCC 在 x86 上的 seq_cst load 代码生成同口径）。32 位 x86 的 8 字节
-//     普通读可能被拆成两次 32 位读，故 8 字节 load 在 x86 上走
-//     `_InterlockedCompareExchange64(p, 0, 0)`（cmpxchg8b，天然原子）。
-//   * 19.51 的 x86（32 位）**不提供** `_InterlockedExchange64` /
-//     `_InterlockedExchangeAdd64` / `_InterlockedAnd64` / `_InterlockedOr64` /
-//     `_InterlockedXor64` 内建（实测 x64 有、x86 无）；因此 x86 的 8 字节
-//     exchange/fetch_* 用 `_InterlockedCompareExchange64` 的 CAS 循环实现；
-//     x64 上直接使用对应 64 位内建。两条路径都不引入额外运行库依赖。
-//   * 若宿主先包含 <windows.h>，`MemoryBarrier()` 与本头的 `thread_fence()` 等价
-//     （本头不主动包含 <windows.h>，保持 detail 头轻量）。thread_fence 用
-//     `_mm_mfence`/`_mm_pause` 编译器内建，x86 上默认 /arch:SSE2 与 /arch:IA32
-//     均可编译（不依赖 SSE 寄存器）。
+// 实现口径：store / exchange / RMW 全落在带 lock 前缀的 _Interlocked* 上（x86/x64
+// 上是全栅栏，满足 seq_cst 的 StoreLoad 序），编译器序由 _ReadWriteBarrier() 前后
+// 夹住。load 用「自然对齐的普通读 + _ReadWriteBarrier()」（对齐读本身原子且具
+// acquire 语义）；32 位 x86 的 8 字节普通读可能被拆成两次 32 位读，故 x86 上 8 字节
+// load 走 _InterlockedCompareExchange64(p, 0, 0)（cmpxchg8b，天然原子）。
+// 19.51 的 x86 不提供 _InterlockedExchange64/_InterlockedExchangeAdd64/_Interlocked
+// And64/_InterlockedOr64/_InterlockedXor64（x64 有），故 x86 的 8 字节 exchange/
+// fetch_* 用 CAS 循环实现；x64 直接用 64 位内建，两条路径都不引入额外运行库依赖。
+// 若宿主先包含 <windows.h>，MemoryBarrier() 与本头 thread_fence() 等价（本头不主动
+// 包含 <windows.h>）；thread_fence 用 _mm_mfence/_mm_pause 内建，/arch:SSE2 与
+// /arch:IA32 均可编译（不依赖 SSE 寄存器）。
 //
-// ★ 对齐要求（必须满足，否则原子性无保证；C++ 的 atomic<T> 本身要求自然对齐）：
-//   - 1 字节：1 字节对齐；2 字节：2 字节对齐；4 字节：4 字节对齐；
-//   - 8 字节：**8 字节对齐**（x64 的自然对齐即 8；32 位 x86 上 cmpxchg8b
-//     要求 8 字节对齐，库内 atomic<long long> 等经 alignas 保证）。
-//   - 指针：x86 4 字节 / x64 8 字节自然对齐。
-//   本头的函数不做运行期对齐检查（原子接口无失败路径），由上层类型布局保证。
-//
-// 目标歧义：本头只支持 MSVC（含 clang-cl，其亦定义 _MSC_VER）的 x86/x64；
-// 其它编译器一律走 atomic.hpp 的 __atomic_*/__sync_* 后端，不包含本头。
-// ===========================================================================
+// ★ 对齐要求（必须满足，否则原子性无保证；atomic<T> 本身要求自然对齐）：
+//   1/2/4 字节按自然对齐；8 字节必须 8 字节对齐（32 位 x86 上 cmpxchg8b 要求，
+//   库内 atomic<long long> 等经 alignas 保证）；指针 x86 4 字节 / x64 8 字节。
+//   本头函数不做运行期对齐检查（原子接口无失败路径），由上层类型布局保证。
 
 #if !defined(_MSC_VER)
 # error "cxx14/detail/platform/compiler/msvc_atomic.hpp: 本头只用于 MSVC（cl.exe / clang-cl）；GCC/Clang 请用 __atomic_*/__sync_* 后端。"
@@ -70,8 +53,7 @@ namespace msvc_atomic
  * 0. 位模式转换与类型判据（C++98 风格的独立小工具）
  * ====================================================================== */
 
-// P21（分析 D7）：最小 type traits 统一来自 detail/traits_minimal.hpp
-// （编译器后端不再各自重造 true_type/false_type/is_same）。
+// 最小 type traits 统一来自 detail/traits_minimal.hpp（后端不各自重造）。
 using ::cxx14::detail::minimal::true_type;
 using ::cxx14::detail::minimal::false_type;
 using ::cxx14::detail::minimal::is_same;
@@ -106,11 +88,9 @@ bit_cast(const _From& from)
 
 /* ======================================================================
  * 1. 栅栏与 CPU 提示
- *
- * x86/x64 是 TSO：
- *   - LoadLoad / LoadStore / StoreStore 天然有序（编译器序由 _ReadWriteBarrier 挡）；
- *   - StoreLoad 需全栅栏：本后端的 store/exchange/RMW 用带 lock 前缀的指令，
- *     本身就是全栅栏；thread_fence() 用 mfence。
+ * x86/x64 是 TSO：LoadLoad / LoadStore / StoreStore 天然有序（编译器序由
+ * _ReadWriteBarrier 挡）；StoreLoad 需全栅栏，store/exchange/RMW 的 lock 前缀
+ * 指令即全栅栏，thread_fence() 用 mfence。
  * ====================================================================== */
 
 /// 编译器栅栏：只挡编译器重排，不产生 CPU 指令。
@@ -146,13 +126,8 @@ cpu_relax()
 
 /* ======================================================================
  * 2. 单宽度原语层：1/2/4/8 字节，以无符号宽度类型 _u_t 表示位模式
- *
- * 每个宽度提供（_p 均按「自然对齐」前提使用）：
- *   load(const volatile void*)           -> u_t
- *   exchange(volatile void*, u_t)        -> 旧值
- *   cas(volatile void*, u_t cmp, u_t x)  -> 旧值
- *   add / bit_and / bit_or / bit_xor(volatile void*, u_t) -> 旧值
- * 调用方保证 p 的宽度与对齐（见文件头「对齐要求」）。
+ * 每个宽度提供（_p 均按「自然对齐」前提使用）：load / exchange / cas / add /
+ * bit_and / bit_or / bit_xor（返回旧值）；调用方保证 p 的宽度与对齐。
  * ====================================================================== */
 
 template <int _Size>
@@ -247,10 +222,9 @@ CXX14_DETAIL_MSVC_ATOMIC_WIDTH_OPS(4, unsigned long, long,
 
 #undef CXX14_DETAIL_MSVC_ATOMIC_WIDTH_OPS
 
-/* 8 字节：x64 有全套 64 位内建，x86 只有 _InterlockedCompareExchange64。
- * （19.51 x86 实测：_InterlockedExchange64/_InterlockedExchangeAdd64/_InterlockedAnd64/
- *   _InterlockedOr64/_InterlockedXor64 均未声明；x64 全部可用。）
- * x86 上 exchange/add/and/or/xor 用 cmpxchg8b CAS 循环，不依赖额外辅助符号。 */
+/* 8 字节：x64 有全套 64 位内建，x86 只有 _InterlockedCompareExchange64（其余
+ * _Interlocked*64 未声明），故 x86 上 exchange/add/and/or/xor 用 cmpxchg8b CAS
+ * 循环，不依赖额外辅助符号。 */
 template <>
 struct width_ops<8>
 {
@@ -389,7 +363,6 @@ private:
 
 /* ======================================================================
  * 3. 公开原语：整型与指针
- *
  * ops<T>（T 为 1/2/4/8 字节整型或指针）提供 atomic_ops 所需的同一组静态函数；
  * 形参为普通 T*，const 由调用方保证（load 的形参为 const T*）。
  * 语义：全部 seq_cst，fetch_* 返回旧值。
@@ -529,7 +502,7 @@ private:
 };
 
 /* ======================================================================
- * 4. atomic_flag 原语（对象为 1 字节；类体传的是 bool/unsigned char 的地址）
+ * 4. atomic_flag 原语（对象为 1 字节；类体传 bool/unsigned char 的地址）
  * ====================================================================== */
 
 /// test_and_set 语义：置 1（全栅栏），返回旧值是否为「已置位」。

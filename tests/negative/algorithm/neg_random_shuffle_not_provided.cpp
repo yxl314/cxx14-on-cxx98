@@ -1,5 +1,4 @@
-/* D 类（docs/cxx14差分-02-STL.md §7）：random_shuffle 在 C++14 弃用、C++17 移除，
- * 本库按 P6 红线**不提供**。本用例证明该名字真的不存在。 */
+/* D 类（docs/cxx14差分-02-STL.md §7）：random_shuffle 在 C++14 弃用、C++17 移除，本库**不提供**。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 // NEG-EXPECT: is not a member of|no member named

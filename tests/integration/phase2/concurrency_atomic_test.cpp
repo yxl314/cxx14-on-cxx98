@@ -1,14 +1,6 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 6：atomic + concurrency
- *
- * 真实场景：并行任务汇总——多线程原子计数器、生产者/消费者队列、promise/
- * future 汇总结果、call_once 单次初始化、async 异步求值。调用链跨 5 个模块：
- *   concurrency（thread/mutex/condition_variable/unique_lock/future/promise/
- *   async/call_once） + atomic（atomic<int>/atomic<bool>） + container（deque 队列）
- *   + chrono（wait_for 超时） + functional（线程任务函子）
- * 确定性：全部用 mutex/condvar/atomic 同步 + join 收敛，无 sleep 同步。
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* 集成测试 · 日常调用线 6：atomic + concurrency 的真实场景——多线程原子计数器、
+ * 生产者/消费者队列、promise/future 汇总结果、call_once 单次初始化、async 异步求值。
+ * 确定性：全部用 mutex/condvar/atomic 同步 + join 收敛，无 sleep 同步；黑盒：只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

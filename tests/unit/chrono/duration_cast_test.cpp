@@ -1,13 +1,10 @@
 /* ===========================================================================
- * chrono 契约测试：duration_cast 与混合单位算术（[time.duration.cast]
- * 20.11.5.7、[time.duration.arithmetic] 20.11.5.3）。
+ * chrono 契约测试：duration_cast 与混合单位算术（[time.duration.cast]、
+ * [time.duration.arithmetic]）。
  *
- * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 覆盖契约（docs/test-contract/chrono.md §1.2 #19、#21~#24）：
- *   - 6x6 标准单位换算表（含负值向零截断、精度上界断言）；
- *   - duration_cast 四路分派（num==1&&den==1 / 乘 / 除 / 通用）全覆盖；
- *   - 浮点 rep 的转换与目标；
- *   - duration/duration、duration/rep、rep*duration、% 两形态的返回类型/值。
+ * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>；契约见
+ * docs/test-contract/chrono.md §1.2。覆盖 6x6 单位换算（含负值向零截断与精度
+ * 上界）、duration_cast 四路分派、浮点 rep 转换、混合单位算术/除法/取模。
  * =========================================================================== */
 
 #include <cxx14/chrono/chrono.hpp>
@@ -37,7 +34,7 @@ cast_one()
 } // namespace
 
 /* ------------------------------------------------------------------------- */
-/* 1. 标准单位 6x6 换算表（契约 #19）                                         */
+/* 1. 标准单位 6x6 换算表                                                       */
 /* ------------------------------------------------------------------------- */
 TEST(ChronoDurationCast, StandardUnitMatrix)
 {
@@ -153,7 +150,7 @@ TEST(ChronoDurationCast, FourDispatchPaths)
 }
 
 /* ------------------------------------------------------------------------- */
-/* 4. 浮点 rep 的转换（契约 #19）                                             */
+/* 4. 浮点 rep 的转换                                                          */
 /* ------------------------------------------------------------------------- */
 TEST(ChronoDurationCast, FloatingRep)
 {
@@ -185,7 +182,7 @@ TEST(ChronoDurationCast, FloatingRep)
 }
 
 /* ------------------------------------------------------------------------- */
-/* 5. 混合单位算术与除法/取模（契约 #21~#24）                                 */
+/* 5. 混合单位算术与除法/取模                                                  */
 /* ------------------------------------------------------------------------- */
 TEST(ChronoDurationCast, MixedArithmetic)
 {

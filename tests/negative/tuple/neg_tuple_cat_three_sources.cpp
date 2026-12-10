@@ -1,5 +1,4 @@
-// B 类边界（docs/cxx14差分-02-STL.md：tuple_cat 只提供 1~2 个源）：
-// 3 源 tuple_cat 必须硬错。
+// B 类边界：tuple_cat 只提供 1~2 个源，3 源 tuple_cat 必须硬错。
 // NEG-EXPECT: no matching function|no type named
 #include <cxx14/tuple/tuple.hpp>
 

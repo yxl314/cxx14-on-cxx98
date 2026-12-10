@@ -1,25 +1,10 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_align_test.cpp
-//
 // 【缺陷回归】make_shared / allocate_shared 对扩展对齐（over-aligned）用户
 // 类型返回错位对象（UBSan -fsanitize=alignment 可检出）。
 //
-// 根因：
-//   1) detail/ext_shim.hpp 的 __aligned_buffer 只用 long double/double/指针
-//      把 union 对齐抬到 max_align_t 级别，未按 __alignof__(_Tp) 强制对齐，
-//      于是控制块内 _M_storage 的偏移只保证基础对齐；
-//   2) detail/ext_shim.hpp 的 _Sp_default_allocator 用 ::operator new 分配
-//      控制块，C++98（以及 C++11/14）的 operator new 只保证基础对齐，对齐
-//      要求更高的类型会拿到未对齐地址。
-// 修复（历史）：__aligned_buffer 抬高到 over-aligned；allocator 在
-// __alignof__(_Tp) > 基础对齐时走 malloc + 手工对齐。
-// P18/P21 后：ext_shim 的 _Sp_aligned_buffer 已收敛为统一
-// detail/aligned_buffer（底层规范 aligned_storage 的 1..256 对齐桶），
-// 控制块由唯一 allocator 实体的扩展对齐分支分配；本用例继续固化行为。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_bug_align_test.cpp -o /tmp/t
-// ===========================================================================
+// 根因：控制块内 _M_storage 的偏移与 ::operator new 只保证基础对齐，
+// 对齐要求更高的类型会拿到未对齐地址（C++98/11/14 的 operator new 均如此）。
+// 现由 detail/aligned_buffer 的 1..256 对齐桶 + 唯一 allocator 实体的扩展对齐
+// 分支（malloc + 手工对齐）分配；本用例固化该行为。
 
 #include <gtest/gtest.h>
 #include <cstdio>

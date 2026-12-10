@@ -1,15 +1,6 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 5：error + exception 流
- *
- * 真实场景：服务端错误处理——错误码表 + system_error 抛出/捕获、异常链
- * （nested_exception）跨线程经 exception_ptr 传播、future 异常再抛出。
- * 调用链跨 5 个模块：
- *   error（error_code/errc/make_error_code/system_error/exception_ptr/
- *   nested_exception） + concurrency（thread/future/promise） + container
- *   （map 错误码表） + utility（pair 码值登记） + functional（错误处理器
- *   function）
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* Phase 2 集成测试 · 日常调用线 5：error + exception 流——错误码表 + system_error
+ * 抛出/捕获、异常链（nested_exception）跨线程经 exception_ptr 传播、future 异常再抛出，
+ * 跨 error/concurrency/container/utility/functional 五模块；黑盒只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

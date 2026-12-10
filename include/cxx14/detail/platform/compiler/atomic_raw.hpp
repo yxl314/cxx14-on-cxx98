@@ -1,15 +1,12 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_RAW_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/compiler/atomic_raw.hpp
 //
-// raw_guard 收口（task-85）：编译器原子内建/保留名的唯一平台入口。atomic 模块
-// 只保留语义与公开接口，正文通过 CXX14_ATOMIC_RAW_* 宏调用本头；raw token
-// 只允许出现在 detail/platform/** 内。
+// 编译器原子内建/保留名的唯一平台入口：atomic 模块只保留语义与公开接口，正文通过
+// CXX14_ATOMIC_RAW_* 宏调用本头；raw token 只允许出现在 detail/platform/** 内。
 //
 // 契约：宏名稳定、参数按 GCC 内建同名签名；本头不定义任何公开类型。
-// ===========================================================================
 
 #if CXX14_ATOMIC_USE_BUILTINS
 # define CXX14_ATOMIC_RAW_LOAD_N(__p, __o) \

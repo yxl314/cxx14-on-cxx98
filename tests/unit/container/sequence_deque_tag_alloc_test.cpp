@@ -1,22 +1,6 @@
-// ===========================================================================
-// sequence_deque_tag_alloc_test.cpp —— A-R5-ALLOC-003
-// deque(const cxx14::tag<deque>&, const allocator_type&)
-// （C++14 `deque(deque&&, const Allocator&)` 的 C++98 载体形态，契约 #54）
-//
-// 缺陷（v8.0.0）：该构造函数缺失。`deque d(cxx14::move(x), a)` 会经
-// `deque(const deque&, const allocator_type&)` 的隐式转换落地（tag 先被
-// `deque(const tag<deque>&)` 移动构造为临时 deque，再 copy+alloc）：
-//   * 等 allocator 下多一次临时移动 + 逐元素拷贝（元素构造 2 次，std 为 0）；
-//   * move-only 元素不可用（copy+alloc 需要拷贝构造）。
-//
-// 修复后（std C++14 [deque.cons] 语义）：
-//   * allocator 相等 -> O(1) 接管源 map（源变空，元素构造 0 次）；
-//   * allocator 不等 -> 用传入 allocator 分配存储、逐元素 move_if_noexcept
-//     搬运后清空源（源/目标各自正确释放，move-only 元素可用）；
-//   * 目标 get_allocator() == 传入的 allocator。
-//
-// 黑盒：只 include <cxx14/container/container.hpp>，不触 detail/。
-// ===========================================================================
+// sequence_deque_tag_alloc_test.cpp —— deque(const tag<deque>&, const allocator_type&)
+// （C++14 deque(deque&&, const Allocator&) 的 C++98 载体）：allocator 相等 → O(1) 接管源 map；
+// 不等 → 用传入 allocator 分配、逐元素 move_if_noexcept 搬运后清空源；目标 get_allocator() 即传入者。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -166,7 +150,7 @@ TEST(DequeTagAllocCtor, UnequalAllocatorMovesElementsIntoGivenAllocator)
   EXPECT_EQ(0, Tracked::live);
 }
 
-// move-only 元素：两条路径都可用（修复前 copy+alloc 回退不可用）。
+// move-only 元素：两条路径都可用。
 TEST(DequeTagAllocCtor, MoveOnlyElement)
 {
   g_mismatch = 0;
