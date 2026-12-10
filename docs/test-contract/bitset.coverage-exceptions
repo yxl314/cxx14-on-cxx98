@@ -11,23 +11,23 @@
 # 本文件共 20 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/bitset/bitset.hpp
-cxx14/bitset/bitset.hpp:135 sha=efa27e0329a2 [platform] LP64 上 sizeof(uint64_t)==sizeof(unsigned long) → __dw 恒 false；高半字分支仅 ILP32/LLP64 平台执行
-cxx14/bitset/bitset.hpp:136 sha=9123ce4d57a4 [platform] 高半字写入仅 sizeof(uint64_t)>sizeof(unsigned long) 平台执行
-cxx14/bitset/bitset.hpp:568 sha=5a495f168f9e [UB] _Base_bitset<0> 特化：仅 bitset<0> 越界索引（公开前置条件违反/UB）路径可达
-cxx14/bitset/bitset.hpp:569 sha=38eea95e65e5 [UB] 同上（实现行）
-cxx14/bitset/bitset.hpp:572 sha=5ff29843a7eb [UB] 同上（声明行）
-cxx14/bitset/bitset.hpp:573 sha=9616ee10fda0 [UB] 同上（实现行）
-cxx14/bitset/bitset.hpp:583 sha=810be161e909 [UB] 同上（_M_getword 非 const）
-cxx14/bitset/bitset.hpp:585 sha=d939131c82ff [UB] 同上：防御性 __throw_out_of_range
-cxx14/bitset/bitset.hpp:590 sha=bd5dd7cf8b9b [UB] 同上（_M_getword const）
-cxx14/bitset/bitset.hpp:591 sha=4a7b773af23f [UB] 同上：返回 0 的防御实现
-cxx14/bitset/bitset.hpp:610 sha=712c641b6c0a [UB] 同上（N=0 时公共 operator<<= 只走 _M_do_reset）
-cxx14/bitset/bitset.hpp:611 sha=4448e1dbcb7f [UB] 同上（空实现行）
-cxx14/bitset/bitset.hpp:614 sha=77a505b3a1b1 [UB] 同上（_M_do_right_shift）
-cxx14/bitset/bitset.hpp:615 sha=4448e1dbcb7f [UB] 同上（空实现行）
-cxx14/bitset/bitset.hpp:1109 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
-cxx14/bitset/bitset.hpp:1120 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
-cxx14/bitset/bitset.hpp:1144 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
-cxx14/bitset/bitset.hpp:1153 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
-cxx14/bitset/bitset.hpp:1160 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
-cxx14/bitset/bitset.hpp:1167 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:145 sha=efa27e0329a2 [platform] LP64 上 sizeof(uint64_t)==sizeof(unsigned long) → __dw 恒 false；高半字分支仅 ILP32/LLP64 平台执行
+cxx14/bitset/bitset.hpp:146 sha=9123ce4d57a4 [platform] 高半字写入仅 sizeof(uint64_t)>sizeof(unsigned long) 平台执行
+cxx14/bitset/bitset.hpp:578 sha=5a495f168f9e [UB] _Base_bitset<0> 特化：仅 bitset<0> 越界索引（公开前置条件违反/UB）路径可达
+cxx14/bitset/bitset.hpp:579 sha=38eea95e65e5 [UB] 同上（实现行）
+cxx14/bitset/bitset.hpp:582 sha=5ff29843a7eb [UB] 同上（声明行）
+cxx14/bitset/bitset.hpp:583 sha=9616ee10fda0 [UB] 同上（实现行）
+cxx14/bitset/bitset.hpp:593 sha=810be161e909 [UB] 同上（_M_getword 非 const）
+cxx14/bitset/bitset.hpp:595 sha=d939131c82ff [UB] 同上：防御性 __throw_out_of_range
+cxx14/bitset/bitset.hpp:600 sha=bd5dd7cf8b9b [UB] 同上（_M_getword const）
+cxx14/bitset/bitset.hpp:601 sha=4a7b773af23f [UB] 同上：返回 0 的防御实现
+cxx14/bitset/bitset.hpp:620 sha=712c641b6c0a [UB] 同上（N=0 时公共 operator<<= 只走 _M_do_reset）
+cxx14/bitset/bitset.hpp:621 sha=4448e1dbcb7f [UB] 同上（空实现行）
+cxx14/bitset/bitset.hpp:624 sha=77a505b3a1b1 [UB] 同上（_M_do_right_shift）
+cxx14/bitset/bitset.hpp:625 sha=4448e1dbcb7f [UB] 同上（空实现行）
+cxx14/bitset/bitset.hpp:1119 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:1130 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:1154 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:1163 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:1170 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）
+cxx14/bitset/bitset.hpp:1177 sha=c2b7df6201fd [EH] to_string 返回 basic_string 的 cleanup landing-pad 收尾行（函数体行已覆盖；gcov 行映射）

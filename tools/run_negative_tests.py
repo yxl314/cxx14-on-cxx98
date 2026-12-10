@@ -22,7 +22,11 @@
 判定（与旧单体实现语义一致）
     0. 预处理前置检查：-E 失败 / include 坏掉 → MISCONFIG（不进入「命中正则」
        判定，避免缺头级联成 not declared 的假绿）。
-    1. 编译（-std=c++98 -fsyntax-only -I <repo>/include）通过 → COMPILED（FAIL）。
+    1. 编译（-std=c++98 -c -o <devnull> -I <repo>/include）通过 → COMPILED（FAIL）。
+       注意：必须真实**编译到目标文件**而不是 -fsyntax-only —— 老 GCC
+       （实测 gcc 4.4.7 / 5.4.0）的 -fsyntax-only 不实例化函数模板体，
+       “本应因模板体约束失败”的负向用例会被误判为 COMPILED（矩阵 C-1/R28）；
+       -c -o <devnull> 不产生中间产物，但走完整语义分析/实例化。
     2. 编译失败但 error 诊断不命中 NEG-EXPECT（只匹配 error/fatal error 行，
        不匹配 warning/note/源码摘录）→ WRONG-REASON（FAIL）。
     3. 命中正则的 error 必须与 NEG-LINE 相关：落在用例文件 NEG-LINE±3 行内、
@@ -65,6 +69,7 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                                    # noqa: E402
 from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
                          default_repo, resolve_repo)
@@ -331,8 +336,11 @@ def run_case(case, ctx):
                 "detail": "前置错误：预处理/include 失败：%s"
                           % _first_line(pp_out)}
 
-    # 1) 真实编译：负向规格 = 必须编译失败（不产生中间产物）。
-    cc_rc, diag = _spawn([cxx] + std + ["-fsyntax-only", path], ctx)
+    # 1) 真实编译：负向规格 = 必须编译失败。
+    # 用 -c -o <devnull> 而不是 -fsyntax-only：老 GCC 的 -fsyntax-only 不实例化
+    # 函数模板体，会把模板体内的约束失败误判成 COMPILED（C-1/R28）。目标文件写
+    # 设备空文件，不产生中间产物（os.devnull：POSIX /dev/null、Windows nul）。
+    cc_rc, diag = _spawn([cxx] + std + ["-c", path, "-o", os.devnull], ctx)
     if cc_rc == TIMEOUT_RC:
         return {"rel": rel, "status": TIMEOUT,
                 "detail": "编译超时（>%ss）" % DEFAULT_TIMEOUT}
@@ -563,7 +571,7 @@ def build_parser():
                         help="额外编译参数（空格分隔；默认空）")
     parser.add_argument("--jobs", type=int, default=4, help="并行度（默认 4）")
     parser.add_argument("--out", default="",
-                        help="兼容保留（-fsyntax-only 不产生中间产物）")
+                        help="兼容保留（-c -o <devnull> 不产生中间产物）")
     parser.add_argument("--filter", default="",
                         help="只跑相对路径包含该子串的用例（调试用）")
     parser.add_argument("--module", default="",
@@ -579,6 +587,7 @@ def build_parser():
 
 
 def main(argv=None):
+    configure_stdio()
     args = build_parser().parse_args(argv)
     if args.selftest:
         return run_selftest(args)
@@ -594,7 +603,7 @@ def main(argv=None):
         print("[run_negative_tests] ERROR: %s" % err)
         return EXIT_USAGE
     if args.out:
-        print("提示：--out 为兼容保留参数；-fsyntax-only 不产生中间产物。")
+        print("提示：--out 为兼容保留参数；-c -o <devnull> 不产生中间产物。")
 
     try:
         layout = resolve_repo(args.repo or default_repo(), PROF.package,
@@ -612,8 +621,8 @@ def main(argv=None):
     print("编译器: %s" % version)
     print("门禁模式: %s（本运行器默认 fail-closed，有违规退出 1）"
           % ("显式 --gate" if args.gate else "默认"))
-    print("编译参数: -std=c++98 -fsyntax-only -I %s%s"
-          % (layout.include, (" " + " ".join(flags)) if flags else ""))
+    print("编译参数: -std=c++98 -c -o %s -I %s%s"
+          % (os.devnull, layout.include, (" " + " ".join(flags)) if flags else ""))
     print("豁免: 0 项（无内置 allowlist/平台跳过；NEG-ALLOW-LINE 仅为用例内"
           "声明处行号关联，不属于工具豁免）")
     if not cases:

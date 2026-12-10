@@ -59,6 +59,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                                    # noqa: E402
 from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
                          resolve_repo)
@@ -668,6 +669,7 @@ def selftest():
 # CLI
 # ---------------------------------------------------------------------------
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(
         description="测试纯净度门禁（新架构：include 白名单/无平台分支/gtest "
                     "纪律/恒真断言/负向规格/已删资产）")

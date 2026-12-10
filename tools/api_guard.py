@@ -64,6 +64,7 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate.configio import load_rules as _load_rules  # noqa: E402
 
 DEFAULT_RULES = "tools/config/api_rules.json"
@@ -752,6 +753,7 @@ def _build_parser():
 
 
 def main():
+    configure_stdio()
     args = _build_parser().parse_args()
 
     repo = args.repo

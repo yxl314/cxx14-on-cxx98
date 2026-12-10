@@ -15,6 +15,7 @@ tools/
 │   ├── markdown.py       markdown 表格解析（契约/文档类门禁共用）
 │   ├── proc.py           子进程执行、可执行文件查找、cmake 版本/configure 兼容
 │   ├── cli.py            Guard 型工具（fake_green/install_export）共享 main 骨架
+│   ├── console.py        控制台输出编码安全（GBK 终端不因非本编码字符崩溃）
 │   ├── profile.py        项目档案装载（项目事实的唯一入口）
 │   ├── selftest.py       --selftest 公共断言收集器（SelfChecks：PASS/FAIL + 退出码）
 │   └── profiles/
@@ -28,12 +29,12 @@ tools/
 
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
-| `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行） | `--repo . --gate [--profile gate|report] [--selftest]` |
+| `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，**不判失败**；`--cpd-missing-ok` 改为退出 0，供无 `SKIP_RETURN_CODE` 的旧 CTest）；工具存在时仍严格判 FAIL | `--repo . --gate [--profile gate|report] [--cpd-missing-ok] [--selftest]` |
 | `test_purity.py` | 测试纯净度（新规范机器化）：R1 只许伞头/模块聚合头、R2 无平台/编译器/标准分支（唯一例外：`#if defined(<能力宏>) && <能力宏>` 精确形态，宏名由 profile `test.purity_capability_guards` 声明）、R3 无系统/平台头、R4 无相对/绝对 include、R5 gtest 纪律（无 main/跳过/恒真断言）、R6 非空测试、R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关、R8 不引用已删资产 | `--repo . --gate [--module m] [--selftest]` |
 | `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 标记载体均 FAIL） | `--repo . [--module m] [--json] [--selftest]` |
-| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；不再做 oracle 真编译） | `--repo . --build-dir <dir> --cxx <c++> --gate [--no-compile] [--selftest]` |
-| `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫 | `--repo . [--strict-c] [--selftest]` |
-| `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格 | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
+| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；不再做 oracle 真编译）。`--exclude <TU>` 与 `CXX14_SANITIZER_SAFE=ON` 的注册层排除同步（只排除显式登记项，不掩盖其它未登记） | `--repo . --build-dir <dir> --cxx <c++> --gate [--exclude <TU>] [--no-compile] [--selftest]` |
+| `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫。S7（`nm -u`）区分真实宿主符号泄漏（`__gnu_cxx`/`_GLIBCXX` 专有扩展，任何平台 FAIL[A]）与 MinGW 宿主 libstdc++ 实现差异（登记 FAIL[C] 未验证、默认不计 FAIL）；`--strict-c` 恢复 C 类计 FAIL | `--repo . [--strict-c] [--selftest]` |
+| `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
 | `platform_guard.py` | 平台层 owner/宏/后端矩阵 | `--repo . --gate` |
 | `api_guard.py` | 底层 API 调用层（clang-query AST 规则） | `--repo .` |
@@ -52,6 +53,12 @@ tools/
 
 退出码约定：`0` 通过 / `1` 违规 / `2` 用法或环境错误 / `77` 显式跳过
 （CTest SKIP；`gate_skip.py` 或缺少外部审计工具时使用）。
+
+CTest 侧：CMake ≥ 3.9 用 `SKIP_RETURN_CODE 77` 把退出 77 记成 `Skipped`
+（既不算 Passed 也不算 Failed）；CMake < 3.9（2.8/3.5 等）没有该属性，
+`tests/CMakeLists.txt` 对 `tools_audit_guard` 传 `--cpd-missing-ok` 让它
+在 CPD 工具缺失时退出 0（输出仍显式打印 SKIP 原因），避免把“工具缺失”记成
+门禁失败（矩阵 C-4/R31）。
 
 ## 设计约定（新增/修改工具时遵守）
 

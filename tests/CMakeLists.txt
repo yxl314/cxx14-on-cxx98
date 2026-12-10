@@ -21,6 +21,23 @@
 enable_testing()
 
 # ---------------------------------------------------------------------------
+# CXX14_SANITIZER_SAFE（默认 OFF）：sanitizer 构建时排除与 ASan/TSan C++ runtime
+# 冲突的测试 TU —— 这些 TU 替换了全局 operator new/delete（分配失败/计数注入），
+# 与 asan_new_delete.o / libclang_rt.{a,t}san_cxx 的强符号重复，链接期必失败
+# （矩阵 B-16）。只在**目标注册层**排除（不编译、不进 CTest），不改测试源码；
+# 普通（非 sanitizer）构建保持默认 OFF，169 项不变。
+#   cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
+#         -DCMAKE_CXX_FLAGS="-fsanitize=address ..."
+# ---------------------------------------------------------------------------
+option(CXX14_SANITIZER_SAFE
+       "sanitizer 构建：排除与 ASan/TSan runtime 符号冲突的全局 new/delete 替换 TU"
+       OFF)
+set(CXX14_SANITIZER_SAFE_EXCLUDES
+    "unit/algorithm/exception_fallback_test.cpp"
+    "unit/move/rvalue_test.cpp"
+    "unit/smart_ptr/shared_ptr_test.cpp")
+
+# ---------------------------------------------------------------------------
 # GoogleTest 1.8.1（third_party/googletest，最后一个支持 C++98 的版本）
 #   cxx14_gtest       gtest-all.cc
 #   cxx14_gtest_main  gtest_main.cc（提供 main；测试 TU 只写 TEST()）
@@ -53,6 +70,19 @@ endif()
 # ---------------------------------------------------------------------------
 function(cxx14_add_test_exe src)
   file(RELATIVE_PATH rel "${CXX14_TESTS_DIR}" "${src}")
+  # CMake 2.8 的 GLOB_RECURSE 对 `unit/*/*_test.cpp` 这类两级通配返回的路径会
+  # 在目录后多一个 `/`（`unit/algorithm//binary_search_test.cpp`），直接替换
+  # 会得到 `...algorithm__binary_search_test`，与 fake_green_guard 从源路径推导
+  # 的目标名（单 `_`）不一致 → 反假绿门禁误报 152+152（矩阵 C-2/R29）。
+  # 先规范化连续分隔符，保证新老 CMake 推导出同一目标名。
+  string(REGEX REPLACE "/+" "/" rel "${rel}")
+  if(CXX14_SANITIZER_SAFE)
+    list(FIND CXX14_SANITIZER_SAFE_EXCLUDES "${rel}" _cxx14_sanitizer_excluded)
+    if(NOT _cxx14_sanitizer_excluded EQUAL -1)
+      message(STATUS "CXX14_SANITIZER_SAFE=ON：排除 sanitizer runtime 冲突 TU ${rel}")
+      return()
+    endif()
+  endif()
   string(REGEX REPLACE "/" "_" name "${rel}")
   string(REGEX REPLACE "\\.cpp$" "" name "${name}")
   set(target "cxx14_test_${name}")
@@ -132,7 +162,7 @@ if(CXX14_ENABLE_INFRA_TESTS)
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
     cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
       "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx ${CMAKE_CXX_COMPILER} --jobs 4 --gate)
+      --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
     set_tests_properties(negative_tests PROPERTIES TIMEOUT 900)
     cxx14_set_test_labels(negative_tests "cxx14_infra")
   endif()
@@ -168,9 +198,15 @@ if(CXX14_ENABLE_INFRA_TESTS)
 
   # 反假绿守卫：CTest 登记 ↔ 测试源对账
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/fake_green_guard.py")
-    cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/fake_green_guard.py" --repo "${CXX14_REPO_ROOT}"
+    set(_cxx14_fake_green_args --repo "${CXX14_REPO_ROOT}"
       --build-dir "${CMAKE_BINARY_DIR}" --cxx ${CMAKE_CXX_COMPILER} --gate)
+    if(CXX14_SANITIZER_SAFE)
+      foreach(_tu ${CXX14_SANITIZER_SAFE_EXCLUDES})
+        list(APPEND _cxx14_fake_green_args --exclude "${_tu}")
+      endforeach()
+    endif()
+    cxx14_add_test_command(fake_green_guard ${Python3_EXECUTABLE}
+      "${CXX14_TOOLS_DIR}/fake_green_guard.py" ${_cxx14_fake_green_args})
     set_tests_properties(fake_green_guard PROPERTIES TIMEOUT 1800)
     cxx14_set_test_labels(fake_green_guard "cxx14_infra")
   endif()
@@ -208,11 +244,22 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(install_export_guard "cxx14_infra")
   endif()
 
-  # tools/ 自身质量审计（CPD 重复代码 + PMD-lite 静态检查）
+  # tools/ 自身质量审计（CPD 重复代码 + PMD-lite 静态检查）。
+  # CPD 外部工具（jscpd / pmd cpd）缺失时工具显式 SKIP（退出 77）而非 FAIL：
+  #   * CTest >= 3.9（CMake 3.9+）：SKIP_RETURN_CODE 77 → 记 Skipped；
+  #   * 更老的 CTest 没有该属性，退化为 --cpd-missing-ok（SKIP 输出 + 退出 0）；
+  # 工具存在时仍按重复块严格判 FAIL。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/tools_audit.py")
+    set(_cxx14_tools_audit_args --repo "${CXX14_REPO_ROOT}" --gate)
+    if(CMAKE_VERSION VERSION_LESS "3.9")
+      list(APPEND _cxx14_tools_audit_args --cpd-missing-ok)
+    endif()
     cxx14_add_test_command(tools_audit_guard ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/tools_audit.py" --repo "${CXX14_REPO_ROOT}" --gate)
+      "${CXX14_TOOLS_DIR}/tools_audit.py" ${_cxx14_tools_audit_args})
     set_tests_properties(tools_audit_guard PROPERTIES TIMEOUT 600)
+    if(NOT CMAKE_VERSION VERSION_LESS "3.9")
+      set_tests_properties(tools_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
     cxx14_set_test_labels(tools_audit_guard "cxx14_infra")
   endif()
 

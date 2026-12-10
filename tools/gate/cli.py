@@ -8,6 +8,7 @@ from __future__ import print_function
 
 import argparse
 
+from .console import configure_stdio
 from .layout import default_repo
 
 
@@ -17,6 +18,7 @@ def guard_main(description, make_guard, selftest, setup=None):
     make_guard(repo, args) 需返回带 ``run()``/``cleanup()`` 的对象；
     setup(parser) 可追加工具专有参数。返回进程退出码。
     """
+    configure_stdio()
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--repo", default=None,
                         help="仓库根或 src 目录（默认：本工具上一级）")

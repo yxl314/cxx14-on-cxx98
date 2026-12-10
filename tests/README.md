@@ -77,6 +77,10 @@ ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
 python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 ```
 
+> `ctest -L <label>` 在 CMake 2.8.12+ 上均可用（2.8.12 的 ctest 已支持
+> `LABELS` 测试属性；顶层 CMakeLists 覆盖了兼容层里“旧 CMake 不设标签”的
+> 旧实现）。老 CMake 用 `mkdir build && cd build && cmake ..` 时同样生效。
+
 ## 契约标记与辅助 TU（新增约定）
 
 - **契约标记**：每个覆盖 A/B 契约行的 `TEST()` 上方写标记，**一行一个**：
@@ -88,3 +92,20 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 - **辅助 TU**：`<stem>_test.cpp` 同目录下以 `<stem>_` 开头、且不以 `_test.cpp` 结尾的
   `.cpp` 会被自动链接进该测试目标（用于跨 TU / ODR / -fno-rtti 类契约），不会单独
   注册 CTest；共享声明放同目录 `*.hpp`（以 `"unit/<module>/xxx.hpp"` 形式包含）。
+
+## Sanitizer 构建（`CXX14_SANITIZER_SAFE`，默认 OFF）
+
+部分测试 TU 替换全局 `operator new/delete`（分配失败注入 / 堆计数），与 ASan/TSan
+的 C++ runtime（`asan_new_delete.o`、`libclang_rt.{a,t}san_cxx`）强符号重复，链接期
+必然失败。`CXX14_SANITIZER_SAFE=ON` 只在**目标注册层**排除这些 TU（不编译、不进
+CTest），**不改测试源码**：
+
+```bash
+cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
+      -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
+```
+
+排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
+`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 169
+降为 166（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。

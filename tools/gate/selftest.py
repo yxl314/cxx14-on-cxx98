@@ -7,6 +7,7 @@ SELFTEST PASS/FAIL 并给出退出码。把这段重复逻辑放在共享框架�
 """
 from __future__ import print_function
 
+from .console import safe_print
 from .layout import EXIT_FAIL, EXIT_OK
 
 
@@ -29,13 +30,13 @@ class SelfChecks(object):
         """打印 SELFTEST PASS/FAIL；有失败用例返回 EXIT_FAIL。"""
         failed = self.failed()
         if failed:
-            print("SELFTEST FAIL: %d/%d 用例失败"
+            safe_print("SELFTEST FAIL: %d/%d 用例失败"
                   % (len(failed), len(self.items)))
             for label, _ok, detail in failed:
-                print("  - %s%s"
+                safe_print("  - %s%s"
                       % (label, ("（%s）" % detail) if detail else ""))
             return EXIT_FAIL
-        print("SELFTEST PASS: %d/%d 用例通过%s"
+        safe_print("SELFTEST PASS: %d/%d 用例通过%s"
               % (len(self.items), len(self.items),
                  ("（%s）" % note) if note else ""))
         return EXIT_OK
