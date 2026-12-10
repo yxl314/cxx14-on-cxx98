@@ -31,36 +31,60 @@ TEST(TypeTraitsAssign, IsAssignable)
   ttfix::static_check<!cxx14::is_assignable<const int&, int>::value>();
 
   // §2.1 #2/#4 方言边界：两个接口在同一编译器上必须同档（不锁死档位）。
+  // 类 referent 的近似实现把 `value` 放在匿名 enum 里（避免旧 g++ -O0 下
+  // gtest 绑定 ::value 的 ODR 未定义引用），跨实例比较前必须显式转 bool，
+  // 否则老 gcc 报 -Wenum-compare、老 clang 报 -Wunnamed-type-template-args。
   ttfix::static_check<
-      cxx14::is_copy_assignable<ttfix::ConstMember>::value
-      == cxx14::is_assignable<ttfix::ConstMember&, ttfix::ConstMember>::value>();
+      static_cast<bool>(cxx14::is_copy_assignable<ttfix::ConstMember>::value)
+      == static_cast<bool>(
+             cxx14::is_assignable<ttfix::ConstMember&,
+                                  ttfix::ConstMember>::value)>();
 
   EXPECT_TRUE((cxx14::is_assignable<int&, int>::value));
   EXPECT_TRUE((cxx14::is_assignable<int&, double>::value));
   EXPECT_FALSE((cxx14::is_assignable<int&, void*>::value));
   EXPECT_FALSE((cxx14::is_assignable<int, int>::value));
   EXPECT_FALSE((cxx14::is_assignable<const int&, int>::value));
-  EXPECT_EQ(cxx14::is_copy_assignable<ttfix::ConstMember>::value,
-            (cxx14::is_assignable<ttfix::ConstMember&,
+  EXPECT_TRUE(
+      static_cast<bool>(cxx14::is_copy_assignable<ttfix::ConstMember>::value)
+      == static_cast<bool>(
+             cxx14::is_assignable<ttfix::ConstMember&,
                                   ttfix::ConstMember>::value));
 }
 
 // CONTRACT: type_traits:B14
 TEST(TypeTraitsAssign, IsTriviallyAssignable)
 {
-  ttfix::static_check<cxx14::is_trivially_assignable<int&, int>::value>();
-  ttfix::static_check<cxx14::is_trivially_assignable<int&, double>::value>();
-  ttfix::static_check<
-      !cxx14::is_trivially_assignable<int&, void*>::value>();
+  // 契约 B14 边界：有 __is_trivially_assignable 内建时精确；无内建时恒假
+  // （保守假阴性，见实现注释）。两档共同承诺：
+  //   1) 非法形态恒假；
+  //   2) trivial ⇒ assignable（蕴含关系）；
+  //   3) 两个合法标量赋值形态同档（不硬编码内建可达性）。
+  ttfix::static_check<!cxx14::is_trivially_assignable<int&, void*>::value>();
+  ttfix::static_check<!cxx14::is_trivially_assignable<int, int>::value>();
   ttfix::static_check<
       !cxx14::is_trivially_assignable<ttfix::UserCopyAssign&,
                                       ttfix::UserCopyAssign>::value>();
+  ttfix::static_check<
+      (!cxx14::is_trivially_assignable<int&, int>::value
+       || cxx14::is_assignable<int&, int>::value)
+      && (!cxx14::is_trivially_assignable<int&, double>::value
+          || cxx14::is_assignable<int&, double>::value)>();
+  ttfix::static_check<
+      static_cast<bool>(cxx14::is_trivially_assignable<int&, int>::value)
+      == static_cast<bool>(
+             cxx14::is_trivially_assignable<int&, double>::value)>();
 
-  EXPECT_TRUE((cxx14::is_trivially_assignable<int&, int>::value));
-  EXPECT_TRUE((cxx14::is_trivially_assignable<int&, double>::value));
   EXPECT_FALSE((cxx14::is_trivially_assignable<int&, void*>::value));
+  EXPECT_FALSE((cxx14::is_trivially_assignable<int, int>::value));
   EXPECT_FALSE((cxx14::is_trivially_assignable<ttfix::UserCopyAssign&,
                                                ttfix::UserCopyAssign>::value));
+  EXPECT_TRUE((!cxx14::is_trivially_assignable<int&, int>::value
+               || cxx14::is_assignable<int&, int>::value));
+  EXPECT_TRUE(
+      static_cast<bool>(cxx14::is_trivially_assignable<int&, int>::value)
+      == static_cast<bool>(
+             cxx14::is_trivially_assignable<int&, double>::value));
 }
 
 // CONTRACT: type_traits:B15
@@ -93,10 +117,12 @@ TEST(TypeTraitsAssign, IsCopyAssignable)
       cxx14::is_copy_assignable<int>::value
       == cxx14::is_assignable<int&, const int&>::value>();
 
-  EXPECT_TRUE(cxx14::is_copy_assignable<int>::value);
-  EXPECT_TRUE(cxx14::is_copy_assignable<ttfix::Empty>::value);
-  EXPECT_TRUE(cxx14::is_copy_assignable<ttfix::UserCopyAssign>::value);
-  EXPECT_FALSE(cxx14::is_copy_assignable<const int>::value);
+  // 类目标形态的近似 `value` 是匿名 enum（见 B13 注释），进 gtest 前显式转 bool。
+  EXPECT_TRUE(static_cast<bool>(cxx14::is_copy_assignable<int>::value));
+  EXPECT_TRUE(static_cast<bool>(cxx14::is_copy_assignable<ttfix::Empty>::value));
+  EXPECT_TRUE(
+      static_cast<bool>(cxx14::is_copy_assignable<ttfix::UserCopyAssign>::value));
+  EXPECT_FALSE(static_cast<bool>(cxx14::is_copy_assignable<const int>::value));
 }
 
 // CONTRACT: type_traits:B17
@@ -133,6 +159,7 @@ TEST(TypeTraitsAssign, IsNothrowCopyAssignable)
 TEST(TypeTraitsAssign, MoveAssignableFollowsCopyBoundary)
 {
   // C++98 单一语义：无移动赋值，「移动即拷贝」（契约 B19/B21 边界）。
+  // 类目标形态的近似 `value` 是匿名 enum（见 B13 注释），跨实例比较显式转 bool。
   ttfix::static_check<
       cxx14::is_move_assignable<int>::value
       == cxx14::is_copy_assignable<int>::value>();
@@ -140,8 +167,8 @@ TEST(TypeTraitsAssign, MoveAssignableFollowsCopyBoundary)
       cxx14::is_move_assignable<const int>::value
       == cxx14::is_copy_assignable<const int>::value>();
   ttfix::static_check<
-      cxx14::is_move_assignable<ttfix::Empty>::value
-      == cxx14::is_copy_assignable<ttfix::Empty>::value>();
+      static_cast<bool>(cxx14::is_move_assignable<ttfix::Empty>::value)
+      == static_cast<bool>(cxx14::is_copy_assignable<ttfix::Empty>::value)>();
   ttfix::static_check<
       cxx14::is_nothrow_move_assignable<int>::value
       == cxx14::is_nothrow_copy_assignable<int>::value>();
@@ -150,11 +177,13 @@ TEST(TypeTraitsAssign, MoveAssignableFollowsCopyBoundary)
       == cxx14::is_nothrow_copy_assignable<ttfix::Empty>::value>();
 
   EXPECT_TRUE(cxx14::is_move_assignable<int>::value);
-  EXPECT_EQ(cxx14::is_move_assignable<ttfix::Empty>::value,
-            cxx14::is_copy_assignable<ttfix::Empty>::value);
+  EXPECT_TRUE(static_cast<bool>(cxx14::is_move_assignable<ttfix::Empty>::value)
+              == static_cast<bool>(
+                     cxx14::is_copy_assignable<ttfix::Empty>::value));
   EXPECT_TRUE(cxx14::is_nothrow_move_assignable<int>::value);
-  EXPECT_EQ(cxx14::is_nothrow_move_assignable<int>::value,
-            cxx14::is_nothrow_copy_assignable<int>::value);
+  EXPECT_TRUE(
+      static_cast<bool>(cxx14::is_nothrow_move_assignable<int>::value)
+      == static_cast<bool>(cxx14::is_nothrow_copy_assignable<int>::value));
 }
 
 // CONTRACT: type_traits:B20

@@ -39,6 +39,16 @@ CXX14_SYSTEM_HEADER
 #include <cxx14/functional/reference_wrapper.hpp>
 #include <cxx14/functional/mem_fn.hpp>
 #include <cxx14/functional/detail/arity_macros.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 namespace cxx14
 {
@@ -554,13 +564,16 @@ struct _Lvalue_conv_probe_0
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 0, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_0_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()()),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -581,13 +594,16 @@ struct _Lvalue_conv_probe_0<false, 1, _F, _R>
 template <typename _F, typename _R>
 struct _Lvalue_conv_probe_0<false, 2, _F, _R>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()()), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_0_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()()),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -605,15 +621,25 @@ struct _Lvalue_conv_probe_0<false, 3, _F, _R>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R>
+struct _Lvalue_callable_0_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R>
+struct _Lvalue_callable_0_dispatch<true, _Form, _F, _R>
+    : _Lvalue_conv_probe_0<is_void<_R>::value, _Form, _F, _R>
+{
+};
+
 template <typename _F, typename _R>
 struct __is_lvalue_callable_0
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_0_dispatch<
           _Lvalue_call_probe_0<_Lvalue_call_form<_F>::value, _F,
-                                 _R>::value &&
-              _Lvalue_conv_probe_0<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R>::value>
+                                _R>::value,
+          _Lvalue_call_form<_F>::value, _F, _R>
 {
 };
 
@@ -1267,13 +1293,16 @@ struct _Lvalue_conv_probe_1
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 0, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_1_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1296,13 +1325,16 @@ struct _Lvalue_conv_probe_1<false, 1, _F, _R, _A1>
 template <typename _F, typename _R, typename _A1>
 struct _Lvalue_conv_probe_1<false, 2, _F, _R, _A1>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_1_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1322,15 +1354,25 @@ struct _Lvalue_conv_probe_1<false, 3, _F, _R, _A1>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_callable_1_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1>
+struct _Lvalue_callable_1_dispatch<true, _Form, _F, _R, _A1>
+    : _Lvalue_conv_probe_1<is_void<_R>::value, _Form, _F, _R, _A1>
+{
+};
+
 template <typename _F, typename _R, typename _A1>
 struct __is_lvalue_callable_1
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_1_dispatch<
           _Lvalue_call_probe_1<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1>::value &&
-              _Lvalue_conv_probe_1<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1>::value>
+                                _R, _A1>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1>
 {
 };
 
@@ -1402,13 +1444,16 @@ struct _Lvalue_conv_probe_2
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 0, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_2_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1431,13 +1476,16 @@ struct _Lvalue_conv_probe_2<false, 1, _F, _R, _A1, _A2>
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct _Lvalue_conv_probe_2<false, 2, _F, _R, _A1, _A2>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_2_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1457,15 +1505,25 @@ struct _Lvalue_conv_probe_2<false, 3, _F, _R, _A1, _A2>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_callable_2_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2>
+struct _Lvalue_callable_2_dispatch<true, _Form, _F, _R, _A1, _A2>
+    : _Lvalue_conv_probe_2<is_void<_R>::value, _Form, _F, _R, _A1, _A2>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2>
 struct __is_lvalue_callable_2
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_2_dispatch<
           _Lvalue_call_probe_2<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2>::value &&
-              _Lvalue_conv_probe_2<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2>::value>
+                                _R, _A1, _A2>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2>
 {
 };
 
@@ -1537,13 +1595,16 @@ struct _Lvalue_conv_probe_3
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 0, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_3_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1566,13 +1627,16 @@ struct _Lvalue_conv_probe_3<false, 1, _F, _R, _A1, _A2, _A3>
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct _Lvalue_conv_probe_3<false, 2, _F, _R, _A1, _A2, _A3>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_3_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1592,15 +1656,25 @@ struct _Lvalue_conv_probe_3<false, 3, _F, _R, _A1, _A2, _A3>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_callable_3_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3>
+struct _Lvalue_callable_3_dispatch<true, _Form, _F, _R, _A1, _A2, _A3>
+    : _Lvalue_conv_probe_3<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3>
 struct __is_lvalue_callable_3
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_3_dispatch<
           _Lvalue_call_probe_3<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3>::value &&
-              _Lvalue_conv_probe_3<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3>::value>
+                                _R, _A1, _A2, _A3>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3>
 {
 };
 
@@ -1672,13 +1746,16 @@ struct _Lvalue_conv_probe_4
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 0, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_4_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1701,13 +1778,16 @@ struct _Lvalue_conv_probe_4<false, 1, _F, _R, _A1, _A2, _A3, _A4>
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Lvalue_conv_probe_4<false, 2, _F, _R, _A1, _A2, _A3, _A4>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_4_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1727,15 +1807,25 @@ struct _Lvalue_conv_probe_4<false, 3, _F, _R, _A1, _A2, _A3, _A4>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_callable_4_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
+struct _Lvalue_callable_4_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4>
+    : _Lvalue_conv_probe_4<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4>
 struct __is_lvalue_callable_4
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_4_dispatch<
           _Lvalue_call_probe_4<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3, _A4>::value &&
-              _Lvalue_conv_probe_4<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3, _A4>::value>
+                                _R, _A1, _A2, _A3, _A4>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3, _A4>
 {
 };
 
@@ -1807,13 +1897,16 @@ struct _Lvalue_conv_probe_5
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_5_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1836,13 +1929,16 @@ struct _Lvalue_conv_probe_5<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5>
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Lvalue_conv_probe_5<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_5_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1862,15 +1958,25 @@ struct _Lvalue_conv_probe_5<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_callable_5_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+struct _Lvalue_callable_5_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
+    : _Lvalue_conv_probe_5<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct __is_lvalue_callable_5
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_5_dispatch<
           _Lvalue_call_probe_5<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3, _A4, _A5>::value &&
-              _Lvalue_conv_probe_5<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3, _A4, _A5>::value>
+                                _R, _A1, _A2, _A3, _A4, _A5>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3, _A4, _A5>
 {
 };
 
@@ -1942,13 +2048,16 @@ struct _Lvalue_conv_probe_6
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_6_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1971,13 +2080,16 @@ struct _Lvalue_conv_probe_6<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Lvalue_conv_probe_6<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_6_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -1997,15 +2109,25 @@ struct _Lvalue_conv_probe_6<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_callable_6_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+struct _Lvalue_callable_6_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+    : _Lvalue_conv_probe_6<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct __is_lvalue_callable_6
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_6_dispatch<
           _Lvalue_call_probe_6<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3, _A4, _A5, _A6>::value &&
-              _Lvalue_conv_probe_6<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3, _A4, _A5, _A6>::value>
+                                _R, _A1, _A2, _A3, _A4, _A5, _A6>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6>
 {
 };
 
@@ -2077,13 +2199,16 @@ struct _Lvalue_conv_probe_7
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_7_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -2106,13 +2231,16 @@ struct _Lvalue_conv_probe_7<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Lvalue_conv_probe_7<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_7_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -2132,15 +2260,25 @@ struct _Lvalue_conv_probe_7<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_callable_7_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+struct _Lvalue_callable_7_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+    : _Lvalue_conv_probe_7<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct __is_lvalue_callable_7
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_7_dispatch<
           _Lvalue_call_probe_7<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value &&
-              _Lvalue_conv_probe_7<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value>
+                                _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 {
 };
 
@@ -2212,13 +2350,16 @@ struct _Lvalue_conv_probe_8
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 0, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_8_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -2241,13 +2382,16 @@ struct _Lvalue_conv_probe_8<false, 1, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Lvalue_conv_probe_8<false, 2, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
-  template <typename _U>
-  static char
-  _S_test(char (*)[sizeof((_Lvalue_callable_sink<_R>::_S_take(
-                              declval<_U &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())), 0))]);
-  template <typename _U>
-  static char (&_S_test(...))[2];
-  static const bool value = sizeof(_S_test<_F>(0)) == 1;
+  /* R21：结果可隐式转换到 R 的判定改用 CXX14_TYPEOF 取调用结果类型 +
+   * is_convertible。原实现把调用结果作为 _Lvalue_callable_sink<_R>::_S_take
+   * 的实参；调用结果类型为 void 时，该实参形成「invalid use of void
+   * expression」——GCC 4.4.7 把它当硬错误而不是替换失败（libstdc++ 4.4 的
+   * 表达式 SFINAE 只覆盖部分类型错误）。is_convertible<void, _R> 是良构的
+   * 假值，语义与「按值形参绑定」完全一致。
+   * 只有调用良构时才会实例化本探针（见 _Lvalue_callable_8_dispatch）。 */
+  static const bool value = ::cxx14::is_convertible<
+      CXX14_TYPEOF(declval<_F &>().get()(declval<typename _Lvalue_arg_probe<_A1>::type>(), declval<typename _Lvalue_arg_probe<_A2>::type>(), declval<typename _Lvalue_arg_probe<_A3>::type>(), declval<typename _Lvalue_arg_probe<_A4>::type>(), declval<typename _Lvalue_arg_probe<_A5>::type>(), declval<typename _Lvalue_arg_probe<_A6>::type>(), declval<typename _Lvalue_arg_probe<_A7>::type>(), declval<typename _Lvalue_arg_probe<_A8>::type>())),
+      _R>::value;
 };
 
 #if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
@@ -2267,15 +2411,25 @@ struct _Lvalue_conv_probe_8<false, 3, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7,
 };
 #endif
 
+template <bool _Callable, int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_callable_8_dispatch : false_type
+{
+};
+
+/* 调用良构时才实例化转换探针：不可调用体的 __typeof__ 会硬错误（旧编译器
+ * 的表达式 SFINAE 覆盖不全），这里用 partial specialization 做短路。 */
+template <int _Form, typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+struct _Lvalue_callable_8_dispatch<true, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+    : _Lvalue_conv_probe_8<is_void<_R>::value, _Form, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
+{
+};
+
 template <typename _F, typename _R, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct __is_lvalue_callable_8
-    : public integral_constant<
-          bool,
+    : public _Lvalue_callable_8_dispatch<
           _Lvalue_call_probe_8<_Lvalue_call_form<_F>::value, _F,
-                                 _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::value &&
-              _Lvalue_conv_probe_8<is_void<_R>::value,
-                                     _Lvalue_call_form<_F>::value, _F,
-                                     _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::value>
+                                _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::value,
+          _Lvalue_call_form<_F>::value, _F, _R, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>
 {
 };
 
@@ -5063,4 +5217,5 @@ swap(function<_Signature>& __x, function<_Signature>& __y)
 
 } // namespace cxx14
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_FUNCTIONAL_FUNCTION_HPP

@@ -41,6 +41,16 @@
    <cxx14/detail/platform/support/addressof.hpp>，本模块只经私有 detail 适配头
    引入，避免公共头跨模块 include detail）。 */
 #include <cxx14/move/detail/addressof_include.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 namespace cxx14
 {
@@ -268,6 +278,16 @@ struct steal_dispatch<true>
 };
 
 // 搬回堆（release 用）：同上分派，返回新的堆对象由调用方负责 delete。
+//
+// R06：GCC >= 14 的 -Wmismatched-new-delete 对「类级 operator delete 但无类级
+// operator new」的类型在 `new T` 表达式处报「释放函数与分配函数不匹配」。这是
+// **用户类型**的 new/delete 配对缺陷（诊断归属用户的定义点，测试侧 R05 修复），
+// 本库头只是模板实例化点；按「库头不产生告警」的边界，在这里做最小窗口抑制
+// （仅 GCC >= 14，且只覆盖这两个 apply 定义；语义与分配/释放配对完全不变）。
+#if CXX14_COMPILER_GNU_AT_LEAST_14000
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wmismatched-new-delete"
+#endif
 template<bool _HasTagCtor>
 struct heap_dispatch
 {
@@ -281,6 +301,9 @@ struct heap_dispatch<true>
 	template<typename T>
 	static T* apply(T& __src) { return new T(tag<T>(__src)); }
 };
+#if CXX14_COMPILER_GNU_AT_LEAST_14000
+# pragma GCC diagnostic pop
+#endif
 
 } // namespace move_detail
 
@@ -1118,4 +1141,5 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 } // namespace cxx14
 
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_MOVE_H

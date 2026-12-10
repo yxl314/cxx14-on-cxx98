@@ -279,7 +279,10 @@ public:
 
   ~shared_lock()
   {
-    if (_M_owns)
+    // R23：`_M_owns` 为真蕴含 `_M_pm` 非空（各构造函数的建立不变式），但
+    // GCC 15 在 -O3 的早期内联 + 值域传播下不认这个跨成员不变式，会对
+    // `_M_pm->unlock_shared()` 报 -Wnonnull（见下方各成员函数的显式守卫）。
+    if (_M_owns && _M_pm != 0)
       _M_pm->unlock_shared();
   }
 
@@ -314,7 +317,14 @@ public:
   lock()
   {
     _M_lockable();
-    _M_pm->lock_shared();
+    // R23：`_M_lockable()` 已保证 `_M_pm` 非空，但 GCC 15 的 -O3 早期内联
+    // 会把默认构造的 `_M_pm == 0` 传播进被调者并报 -Wnonnull 假阳性（`goto`
+    // 型 EXPECT_THROW 展开下必现）。在**调用点**再显式判空：语义上不可达，
+    // 仅把「非空」这一不变式摆在本函数内，使告警消失。
+    mutex_type *__pm = _M_pm;
+    if (__pm == 0)
+      __throw_system_error(int(errc::operation_not_permitted));
+    __pm->lock_shared();
     _M_owns = true;
   }
 
@@ -322,7 +332,10 @@ public:
   try_lock()
   {
     _M_lockable();
-    return _M_owns = _M_pm->try_lock_shared();
+    mutex_type *__pm = _M_pm;
+    if (__pm == 0)
+      __throw_system_error(int(errc::operation_not_permitted));
+    return _M_owns = __pm->try_lock_shared();
   }
 
   template <typename _Rep, typename _Period>
@@ -330,7 +343,10 @@ public:
   try_lock_for(const chrono::duration<_Rep, _Period> &__rel_time)
   {
     _M_lockable();
-    return _M_owns = _M_pm->try_lock_shared_for(__rel_time);
+    mutex_type *__pm = _M_pm;
+    if (__pm == 0)
+      __throw_system_error(int(errc::operation_not_permitted));
+    return _M_owns = __pm->try_lock_shared_for(__rel_time);
   }
 
   template <typename _Clock, typename _Duration>
@@ -338,7 +354,10 @@ public:
   try_lock_until(const chrono::time_point<_Clock, _Duration> &__abs_time)
   {
     _M_lockable();
-    return _M_owns = _M_pm->try_lock_shared_until(__abs_time);
+    mutex_type *__pm = _M_pm;
+    if (__pm == 0)
+      __throw_system_error(int(errc::operation_not_permitted));
+    return _M_owns = __pm->try_lock_shared_until(__abs_time);
   }
 
   void
@@ -346,7 +365,10 @@ public:
   {
     if (!_M_owns)
       __throw_system_error(int(errc::resource_deadlock_would_occur));
-    _M_pm->unlock_shared();
+    mutex_type *__pm = _M_pm;
+    if (__pm == 0)
+      __throw_system_error(int(errc::resource_deadlock_would_occur));
+    __pm->unlock_shared();
     _M_owns = false;
   }
 

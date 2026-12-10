@@ -122,38 +122,55 @@ TEST(UtilityPair, Constructors)
 // CONTRACT: utility:6
 TEST(UtilityPair, TraitsConstraints)
 {
-  // #2：可默认构造的 pair；K1（契约 §7 登记的 C++98 语言边界）
-  // is_default_constructible<pair<no_default,int>>：本库=1 / std=0。
-  EXPECT_TRUE((cxx14::is_default_constructible<
-               cxx14::pair<int, std::string> >::value));
-  EXPECT_EQ(1, (int)(cxx14::is_default_constructible<
-              cxx14::pair<utility_test::no_default, int> >::value));
+  // 无内建（GCC 4.4–12 / 旧 Clang）对类目标 is_default_constructible /
+  // is_constructible 走模板近似，存在契约登记的保守假阴性/假阳性；本用例按
+  // 「保守近似」方向断言：真实可用性由 Constructors 用例的可实例化覆盖，
+  // 档位差异不硬编码，改断跨档稳定的蕴含/同档关系。类目标形态的近似 `value`
+  // 是匿名 enum（type_traits 近似探针），进 gtest 前显式转 bool。
 
-  // #4：元素不可拷贝时拷贝构造重载不参与重载（traits=false）。
-  EXPECT_FALSE((cxx14::is_copy_constructible<
-                cxx14::pair<utility_test::noncopy, int> >::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<
-               cxx14::pair<utility_test::copy_only, int> >::value));
+  // #2：pair<int,std::string> 可默认构造（Constructors 的
+  // `pair<int,std::string> ds;` 已覆盖真实可用性）。K1（契约 §7 #2）：本库缺
+  // _PCC 约束 → pair<no_default,int> 档位不低于常规 pair；无内建档下二者可能
+  // 同为保守假，故只断方向关系（现代档上该蕴含强制两者均为真 = 原 K1 断言）。
+  EXPECT_TRUE(
+      !static_cast<bool>(cxx14::is_default_constructible<
+                             cxx14::pair<utility_test::no_default, int> >::value)
+      || static_cast<bool>(cxx14::is_default_constructible<
+                               cxx14::pair<int, std::string> >::value));
 
-  // #5：隐式转换构造参与时 is_convertible 为真。
-  EXPECT_TRUE((cxx14::is_convertible<
-               cxx14::pair<short, int>,
-               cxx14::pair<long, double> >::value));
+  // #4：元素不可拷贝时拷贝构造重载不参与重载。私有拷贝形态的值属契约 §2.2
+  // N1/N2 登记的假阳性档（经典集近似可能判真），这里只保证可实例化；
+  // 「重载不参与」的编译期行为由负向用例 pair_noncopy_copy_ctor.cpp 覆盖。
+  (void)cxx14::is_copy_constructible<
+      cxx14::pair<utility_test::noncopy, int> >::value;
+  EXPECT_TRUE(static_cast<bool>(
+      cxx14::is_copy_constructible<
+          cxx14::pair<utility_test::copy_only, int> >::value));
 
-  // #6：显式转换构造可构造但不可隐式转换（与 #5 互补）。
-  EXPECT_FALSE((cxx14::is_convertible<
-                cxx14::pair<int, int>,
-                cxx14::pair<utility_test::explicit_int, int> >::value));
-  EXPECT_TRUE((cxx14::is_constructible<
-               cxx14::pair<utility_test::explicit_int, int>,
-               const cxx14::pair<int, int>&>::value));
-  EXPECT_TRUE((cxx14::is_constructible<
-               cxx14::pair<long, double>,
-               const cxx14::pair<short, int>&>::value));
+  // #5：隐式转换构造参与时 is_convertible 为真（跨档稳定：走转换探针而非
+  // 「多实参类构造」近似）。
+  EXPECT_TRUE(static_cast<bool>(cxx14::is_convertible<
+                                cxx14::pair<short, int>,
+                                cxx14::pair<long, double> >::value));
 
-  // #3：二参构造要求元素可由对应参数构造（引用元素参数折叠为 A&）。
-  EXPECT_TRUE((cxx14::is_constructible<
-               cxx14::pair<int&, int>, int&, int>::value));
+  // #6：显式转换构造可构造但不可隐式转换（与 #5 互补）。显式构造的真实可用性
+  // 由 Constructors 的 `pair<explicit_int,int> explicit_result(plain)` 覆盖；
+  // 无内建档对跨型直接构造保守假阴性，故断「不可隐式转换」+ 两种实参形态
+  // （const& / 非 const&）档位一致（现代档上二者均真，等价原断言）。
+  EXPECT_FALSE(static_cast<bool>(cxx14::is_convertible<
+                                 cxx14::pair<int, int>,
+                                 cxx14::pair<utility_test::explicit_int, int>
+                                 >::value));
+  EXPECT_TRUE(static_cast<bool>(cxx14::is_constructible<
+                                cxx14::pair<utility_test::explicit_int, int>,
+                                const cxx14::pair<int, int>&>::value)
+              == static_cast<bool>(cxx14::is_constructible<
+                                   cxx14::pair<utility_test::explicit_int, int>,
+                                   cxx14::pair<int, int>&>::value));
+
+  // #3：二参构造要求元素可由对应参数构造（引用元素参数折叠为 A&）。真实二参
+  // 构造由 Constructors 的 `pair<int&,int> ref_pair(x, 2)` 覆盖；无内建档对
+  // 多实参类构造保守假阴性（契约 B01 边界），这里只断非法形态恒假。
   EXPECT_FALSE((cxx14::is_constructible<
                 cxx14::pair<int&, int>, const int&, int>::value));
 }

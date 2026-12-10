@@ -91,6 +91,17 @@
 # define CXX14_COMPILER_GNU_AT_LEAST_12000 0
 #endif
 
+/* GCC >= 14：-Wmismatched-new-delete 对「类级 operator delete 但无类级
+ * operator new」的类型在 new 表达式处报分配/释放不匹配（move/rvalue 的
+ * 堆搬移实例化点）。该类型缺陷的**诊断归属是用户的 new/delete 定义点**，
+ * 库头只是模板实例化点，故在库头定点抑制（GCC 11 引入该告警，14 起在
+ * -O0 也触发；14 以下保守不抑制）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION >= 14000
+# define CXX14_COMPILER_GNU_AT_LEAST_14000 1
+#else
+# define CXX14_COMPILER_GNU_AT_LEAST_14000 0
+#endif
+
 /* 宿主语言标准版本宏按「纯 C++98 单标准」政策不提供：C++11/14 编译器只作为
  * 「C++98 编译器」使用；库头/门禁禁止基于 __cplusplus / _MSVC_LANG 的预处理分支，
  * 编译器差异只保留平台层宏。 */

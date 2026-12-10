@@ -66,6 +66,16 @@
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 // future/promise/async 的异常传播以 exception_ptr 为载体（set_exception /
 // current_exception / make_exception_ptr / rethrow_exception）。exception_ptr
@@ -3954,4 +3964,5 @@ inline void __throw_future_error(int __err)
 
 } // namespace cxx14
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_CONCURRENCY_FUTURE_HPP

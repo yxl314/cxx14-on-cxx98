@@ -102,6 +102,7 @@ struct CustomWaiter
     while (!*flag)
       cv->wait(lock);
     EXPECT_TRUE(lock.owns());
+    lock.unlock();   // wait 返回时已重新持锁；线程结束前必须释放，否则 mutex 析构时仍被持有
     done->set();
   }
 };

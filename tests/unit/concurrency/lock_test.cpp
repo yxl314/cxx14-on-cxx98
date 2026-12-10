@@ -120,8 +120,15 @@ TEST(LockTag, TagsAreValueTypes)
   cxx14::mutex m;
   cxx14::unique_lock<cxx14::mutex> d(m, cxx14::defer_lock);
   EXPECT_FALSE(d.owns_lock());
-  cxx14::unique_lock<cxx14::mutex> a(m, cxx14::adopt_lock);
-  EXPECT_TRUE(a.owns_lock());
+
+  // adopt_lock 的前提是调用方已持有互斥量；先加锁再接管，析构负责解锁。
+  m.lock();
+  {
+    cxx14::unique_lock<cxx14::mutex> a(m, cxx14::adopt_lock);
+    EXPECT_TRUE(a.owns_lock());
+  }
+  EXPECT_TRUE(m.try_lock());
+  m.unlock();
 }
 
 // CONTRACT: concurrency:6

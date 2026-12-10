@@ -94,6 +94,16 @@
 #include <cxx14/detail/smart_ptr/hash_include.hpp>
 #include <cxx14/smart_ptr/detail/allocator_include.hpp>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 /* 5~8 元新增档的生成宏。
 
@@ -2253,4 +2263,5 @@ typedef _Sp_nullptr_t* nullptr_t;
 #undef CXX14_GEN_SP_ALLOCATE_SHARED
 #undef CXX14_GEN_SP_MAKE_SHARED
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_SHARED_PTR_BASE_H

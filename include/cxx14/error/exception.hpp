@@ -43,6 +43,16 @@
 // 由它提供 exception_ptr_abi_storage 存储适配类型与 exception_ptr_abi_* 原语；
 // 能力宏 CXX14_HAS_ITANIUM_EH / CXX14_HAS_MSVC_EH 在本层归一化消费。
 #include <cxx14/detail/error/abi_eh_include.hpp>
+/* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
+ * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
 
 namespace cxx14
 {
@@ -288,6 +298,15 @@ rethrow_exception(exception_ptr __ep)
 }
 
 /// Obtain an exception_ptr pointing to a copy of the supplied object.
+//
+// 已知边界（R22）：C++98 标准写法即「按值形参 + throw 表达式 + catch 取
+// current_exception」；当 __ex 的拷贝构造在 throw 表达式求值中抛出时，
+// GCC 4.4.7 前端会把该路径走成 terminate（`terminate called without an
+// active exception`）。同一份头 + 同一 libstdc++ 4.4.7 下 clang 3.4 正常，
+// 故不是本库 ABI 原语的问题，而是旧 GCC 的异常对象拷贝构造缺陷；库侧语义
+// 与 libstdc++/libc++ 的 std::make_exception_ptr 完全一致，不做偏离标准的
+// 改写（改写无法在本机验证且会改变可观察行为）。旧编译器上该用例按
+// B 类环境限制记录。
 template <typename _Ex>
 exception_ptr
 make_exception_ptr(_Ex __ex) throw()
@@ -454,4 +473,5 @@ rethrow_if_nested(const _Ex &__ex)
 
 } // namespace cxx14
 
+CXX14_DIAGNOSTIC_POP_MSVC()
 #endif // CXX14_ERROR_EXCEPTION_HPP

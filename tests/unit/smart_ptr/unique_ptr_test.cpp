@@ -241,8 +241,10 @@ TEST(UniquePtr, get_deleter)
   // 函数指针删除器形态：返回的是删除器（指针）本身的引用。
   cxx14::unique_ptr<int, int_deleter_fn> fp(new int(2), &delete_int);
   const int_deleter_fn& fn = fp.get_deleter();
-  ASSERT_NE(static_cast<int_deleter_fn>(0), fn);
-  fn(fp.get());
+  EXPECT_EQ(static_cast<int_deleter_fn>(&delete_int), fn);
+  int* const fn_raw = fp.release();   // 先解除所有权，避免删除器与析构重复释放
+  ASSERT_NE(static_cast<int*>(0), fn_raw);
+  fn(fn_raw);
 
   // 引用删除器形态：删除器类型 D&，get_deleter 返回 D&。
   int_deleter_fn deleter_obj = &delete_int;
@@ -250,7 +252,7 @@ TEST(UniquePtr, get_deleter)
   int_deleter_fn& ref = rp.get_deleter();
   EXPECT_EQ(deleter_obj, ref);
   EXPECT_EQ(deleter_obj, &delete_int);
-  rp.release();
+  rp.reset();                          // 经所存引用删除器释放，避免泄漏
 }
 
 // CONTRACT: smart_ptr:U11
