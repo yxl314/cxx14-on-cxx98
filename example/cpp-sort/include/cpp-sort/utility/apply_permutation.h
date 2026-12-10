@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "../detail/config.h"
 #include "../detail/iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -40,7 +41,7 @@ namespace utility
                     current_idx = next_idx;
                 } while (idx != indices_first[current_idx]);
                 indices_first[current_idx] = current_idx;
-                first[current_idx] = std::move(tmp);
+                first[current_idx] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
             }
         }
     }

@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -41,13 +42,13 @@ namespace utility
             metric(metric&&) = default;
 
             constexpr explicit metric(const T& value)
-                noexcept(std::is_nothrow_copy_constructible<T>::value):
+                noexcept(cxx14::is_nothrow_copy_constructible<T>::value):
                 _value(value)
             {}
 
             constexpr explicit metric(T&& value)
-                noexcept(std::is_nothrow_move_constructible<T>::value):
-                _value(std::move(value))
+                noexcept(cxx14::is_nothrow_move_constructible<T>::value):
+                _value(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value))
             {}
 
             ////////////////////////////////////////////////////////////
@@ -71,7 +72,7 @@ namespace utility
             metric& operator=(metric&&) = default;
 
             constexpr auto operator=(const T& other)
-                noexcept(std::is_nothrow_copy_assignable<T>::value)
+                noexcept(cxx14::is_nothrow_copy_assignable<T>::value)
                 -> metric&
             {
                 _value = other;
@@ -79,16 +80,16 @@ namespace utility
             }
 
             constexpr auto operator=(T&& other)
-                noexcept(std::is_nothrow_move_assignable<T>::value)
+                noexcept(cxx14::is_nothrow_move_assignable<T>::value)
                 -> metric&
             {
-                _value = std::move(other);
+                _value = static_cast<typename std::remove_reference<decltype((other))>::type&&>(other);
                 return *this;
             }
 
             template<typename U>
             constexpr auto operator=(const metric<U, Tag>& other)
-                noexcept(std::is_nothrow_assignable<T&, const U&>::value)
+                noexcept(cxx14::is_nothrow_assignable<T&, const U&>::value)
                 -> metric&
             {
                 _value = other._value;
@@ -97,10 +98,10 @@ namespace utility
 
             template<typename U>
             constexpr auto operator=(metric<U, Tag>&& other)
-                noexcept(std::is_nothrow_assignable<T&, U>::value)
+                noexcept(cxx14::is_nothrow_assignable<T&, U>::value)
                 -> metric&
             {
-                _value = std::move(other._value);
+                _value = static_cast<typename std::remove_reference<decltype((other._value))>::type&&>(other._value);
                 return *this;
             }
 
@@ -229,7 +230,7 @@ namespace utility
 
             template<typename U=T>
             friend auto operator<<(std::ostream& stream, const metric& met)
-                -> decltype(stream << std::declval<U&>())
+                -> decltype(stream << cxx14::declval<U&>())
             {
                 stream << met.value();
                 return stream;
@@ -247,7 +248,7 @@ namespace utility
     {
         private:
 
-            std::tuple<metric<TT, Tags>...> metrics_;
+            cxx14::tuple<metric<TT, Tags>...> metrics_;
 
         public:
 
@@ -260,7 +261,7 @@ namespace utility
 
             template<typename... Args>
             constexpr explicit metrics(Args&&... args):
-                metrics_(std::forward<Args>(args)...)
+                metrics_(static_cast<Args&&>(args)...)
             {}
 
             ////////////////////////////////////////////////////////////
@@ -274,30 +275,30 @@ namespace utility
 
             template<std::size_t Idx>
             friend constexpr auto get(metrics& mm)
-                -> std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&
+                -> typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&
             {
-                return std::get<Idx>(mm.metrics_);
+                return cxx14::get<Idx>(mm.metrics_);
             }
 
             template<std::size_t Idx>
             friend constexpr auto get(const metrics& mm)
-                -> const std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&
+                -> const typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&
             {
-                return std::get<Idx>(mm.metrics_);
+                return cxx14::get<Idx>(mm.metrics_);
             }
 
             template<std::size_t Idx>
             friend constexpr auto get(metrics&& mm)
-                -> std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&&
+                -> typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&&
             {
-                return std::get<Idx>(std::move(mm).metrics_);
+                return cxx14::get<Idx>(static_cast<typename std::remove_reference<decltype((mm))>::type&&>(mm).metrics_);
             }
 
             template<std::size_t Idx>
             friend constexpr auto get(const metrics&& mm)
-                -> const std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&&
+                -> const typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&&
             {
-                return std::get<Idx>(std::move(mm).metrics_);
+                return cxx14::get<Idx>(static_cast<typename std::remove_reference<decltype((mm))>::type&&>(mm).metrics_);
             }
 
             ////////////////////////////////////////////////////////////
@@ -305,30 +306,30 @@ namespace utility
 
             template<typename Tag, std::size_t Idx=cppsort::detail::index_of<Tag, Tags...>>
             friend constexpr auto get(metrics& mm)
-                -> std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&
+                -> typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&
             {
-                return std::get<Idx>(mm.metrics_);
+                return cxx14::get<Idx>(mm.metrics_);
             }
 
             template<typename Tag, std::size_t Idx=cppsort::detail::index_of<Tag, Tags...>>
             friend constexpr auto get(const metrics& mm)
-                -> const std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&
+                -> const typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&
             {
-                return std::get<Idx>(mm.metrics_);
+                return cxx14::get<Idx>(mm.metrics_);
             }
 
             template<typename Tag, std::size_t Idx=cppsort::detail::index_of<Tag, Tags...>>
             friend constexpr auto get(metrics&& mm)
-                -> std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&&
+                -> typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&&
             {
-                return std::get<Idx>(std::move(mm).metrics_);
+                return cxx14::get<Idx>(static_cast<typename std::remove_reference<decltype((mm))>::type&&>(mm).metrics_);
             }
 
             template<typename Tag, std::size_t Idx=cppsort::detail::index_of<Tag, Tags...>>
             friend constexpr auto get(const metrics&& mm)
-                -> const std::tuple_element_t<Idx, std::tuple<metric<TT, Tags>...>>&&
+                -> const typename cxx14::tuple_element<Idx, cxx14::tuple<metric<TT, Tags>...>>::type&&
             {
-                return std::get<Idx>(std::move(mm).metrics_);
+                return cxx14::get<Idx>(static_cast<typename std::remove_reference<decltype((mm))>::type&&>(mm).metrics_);
             }
     };
 }}

@@ -9,6 +9,7 @@
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/sorter_traits.h>
 #include <catch2/catch_test_macros.hpp>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -30,7 +31,7 @@ namespace
             return sorter_type::forward;
         }
 
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = cxx14::forward_iterator_tag;
     };
 
     struct forward_sorter:
@@ -46,7 +47,7 @@ namespace
             return sorter_type::bidirectional;
         }
 
-        using iterator_category = std::bidirectional_iterator_tag;
+        using iterator_category = cxx14::bidirectional_iterator_tag;
     };
 
     struct bidirectional_sorter:
@@ -62,7 +63,7 @@ namespace
             return sorter_type::random_access;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct random_access_sorter:
@@ -78,7 +79,7 @@ namespace
             return sorter_type::random_access2;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct random_access_sorter2:
@@ -93,8 +94,8 @@ TEST_CASE( "nested hybrid_adapter types", "[hybrid_adapter]" )
     // of the iterator category merging
 
     // Collections to sort
-    std::vector<int> vec(3);
-    std::list<int> list(3);
+    cxx14::vector<int> vec(3);
+    cxx14::list<int> list(3);
 
     SECTION( "unwrapping from the front" )
     {
@@ -138,7 +139,7 @@ TEST_CASE( "check that nested hybrid_adapter preserves the sorters order", "[hyb
         random_access_sorter2
     > sorter;
 
-    std::vector<int> vec(3);
+    cxx14::vector<int> vec(3);
     sorter_type res = sorter(vec);
     CHECK( res == sorter_type::random_access );
 }

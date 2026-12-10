@@ -16,6 +16,7 @@
 #include "../detail/config.h"
 #include "../detail/raw_checkers.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 #if CPPSORT_STD_IDENTITY_AVAILABLE
 #    include <functional>
@@ -43,24 +44,24 @@ namespace utility
             U rhs;
 
             projection_base_pipe_result(T lhs, U rhs):
-                lhs(std::move(lhs)),
-                rhs(std::move(rhs))
+                lhs(static_cast<typename std::remove_reference<decltype((lhs))>::type&&>(lhs)),
+                rhs(static_cast<typename std::remove_reference<decltype((rhs))>::type&&>(rhs))
             {}
 
             template<typename Arg>
             constexpr auto operator()(Arg&& value)
-                noexcept(noexcept(rhs(lhs(std::forward<Arg>(value)))))
-                -> decltype(rhs(lhs(std::forward<Arg>(value))))
+                noexcept(noexcept(rhs(lhs(static_cast<Arg&&>(value)))))
+                -> decltype(rhs(lhs(static_cast<Arg&&>(value))))
             {
-                return rhs(lhs(std::forward<Arg>(value)));
+                return rhs(lhs(static_cast<Arg&&>(value)));
             }
 
             template<typename Arg>
             constexpr auto operator()(Arg&& value) const
-                noexcept(noexcept(rhs(lhs(std::forward<Arg>(value)))))
-                -> decltype(rhs(lhs(std::forward<Arg>(value))))
+                noexcept(noexcept(rhs(lhs(static_cast<Arg&&>(value)))))
+                -> decltype(rhs(lhs(static_cast<Arg&&>(value))))
             {
-                return rhs(lhs(std::forward<Arg>(value)));
+                return rhs(lhs(static_cast<Arg&&>(value)));
             }
         };
     }
@@ -76,11 +77,11 @@ namespace utility
     constexpr auto operator|(T&& lhs, U&& rhs)
         -> decltype(auto)
     {
-        using lhs_t = cppsort::detail::remove_cvref_t<decltype(as_function(std::forward<T>(lhs)))>;
-        using rhs_t = cppsort::detail::remove_cvref_t<decltype(as_function(std::forward<U>(rhs)))>;
+        using lhs_t = cppsort::detail::remove_cvref_t<decltype(as_function(static_cast<T&&>(lhs)))>;
+        using rhs_t = cppsort::detail::remove_cvref_t<decltype(as_function(static_cast<U&&>(rhs)))>;
         return detail::projection_base_pipe_result<lhs_t, rhs_t>(
-            as_function(std::forward<T>(lhs)),
-            as_function(std::forward<U>(rhs))
+            as_function(static_cast<T&&>(lhs)),
+            as_function(static_cast<U&&>(rhs))
         );
     }
 
@@ -92,9 +93,9 @@ namespace utility
         >
     >
     constexpr auto operator|(T&& lhs, std::identity)
-        -> decltype(std::forward<T>(lhs))
+        -> decltype(static_cast<T&&>(lhs))
     {
-        return std::forward<T>(lhs);
+        return static_cast<T&&>(lhs);
     }
 
     template<
@@ -104,9 +105,9 @@ namespace utility
         >
     >
     constexpr auto operator|(std::identity, T&& rhs)
-        -> decltype(std::forward<T>(rhs))
+        -> decltype(static_cast<T&&>(rhs))
     {
-        return std::forward<T>(rhs);
+        return static_cast<T&&>(rhs);
     }
 #endif
 
@@ -120,7 +121,7 @@ namespace utility
         constexpr auto operator()(T&& value) const noexcept
             -> T&&
         {
-            return std::forward<T>(value);
+            return static_cast<T&&>(value);
         }
 
         using is_transparent = void;
@@ -128,21 +129,21 @@ namespace utility
 
     template<typename T>
     struct is_probably_branchless_projection<identity, T>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<typename T>
     constexpr auto operator|(T&& lhs, utility::identity)
-        -> decltype(std::forward<T>(lhs))
+        -> decltype(static_cast<T&&>(lhs))
     {
-        return std::forward<T>(lhs);
+        return static_cast<T&&>(lhs);
     }
 
     template<typename T>
     constexpr auto operator|(utility::identity, T&& rhs)
-        -> decltype(std::forward<T>(rhs))
+        -> decltype(static_cast<T&&>(rhs))
     {
-        return std::forward<T>(rhs);
+        return static_cast<T&&>(rhs);
     }
 
     constexpr auto operator|(utility::identity, utility::identity)
@@ -159,16 +160,16 @@ namespace utility
     {
         template<typename T>
         constexpr auto operator()(T&& indirect_value)
-            -> decltype(*std::forward<T>(indirect_value))
+            -> decltype(*static_cast<T&&>(indirect_value))
         {
-            return *std::forward<T>(indirect_value);
+            return *static_cast<T&&>(indirect_value);
         }
 
         template<typename T>
         constexpr auto operator()(T&& indirect_value) const
-            -> decltype(*std::forward<T>(indirect_value))
+            -> decltype(*static_cast<T&&>(indirect_value))
         {
-            return *std::forward<T>(indirect_value);
+            return *static_cast<T&&>(indirect_value);
         }
     };
 
@@ -199,39 +200,39 @@ namespace utility
                     >
                 >
                 constexpr explicit as_projection_fn(Func&& func):
-                    _func(std::forward<Func>(func))
+                    _func(static_cast<Func&&>(func))
                 {}
 
                 template<typename T>
                 constexpr auto operator()(T&& arg) &
-                    noexcept(noexcept(as_function(_func)(std::forward<T>(arg))))
-                    -> decltype(as_function(_func)(std::forward<T>(arg)))
+                    noexcept(noexcept(as_function(_func)(static_cast<T&&>(arg))))
+                    -> decltype(as_function(_func)(static_cast<T&&>(arg)))
                 {
-                    return as_function(_func)(std::forward<T>(arg));
+                    return as_function(_func)(static_cast<T&&>(arg));
                 }
 
                 template<typename T>
                 constexpr auto operator()(T&& arg) &&
-                    noexcept(noexcept(std::move(as_function(_func))(std::forward<T>(arg))))
-                    -> decltype(std::move(as_function(_func))(std::forward<T>(arg)))
+                    noexcept(noexcept(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg))))
+                    -> decltype(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg)))
                 {
-                    return std::move(as_function(_func))(std::forward<T>(arg));
+                    return static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg));
                 }
 
                 template<typename T>
                 constexpr auto operator()(T&& arg) const&
-                    noexcept(noexcept(as_function(_func)(std::forward<T>(arg))))
-                    -> decltype(as_function(_func)(std::forward<T>(arg)))
+                    noexcept(noexcept(as_function(_func)(static_cast<T&&>(arg))))
+                    -> decltype(as_function(_func)(static_cast<T&&>(arg)))
                 {
-                    return as_function(_func)(std::forward<T>(arg));
+                    return as_function(_func)(static_cast<T&&>(arg));
                 }
 
                 template<typename T>
                 constexpr auto operator()(T&& arg) const&&
-                    noexcept(noexcept(std::move(as_function(_func))(std::forward<T>(arg))))
-                    -> decltype(std::move(as_function(_func))(std::forward<T>(arg)))
+                    noexcept(noexcept(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg))))
+                    -> decltype(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg)))
                 {
-                    return std::move(as_function(_func))(std::forward<T>(arg));
+                    return static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(arg));
                 }
         };
 
@@ -256,39 +257,39 @@ namespace utility
                     >
                 >
                 constexpr explicit as_comparison_fn(Func&& func):
-                    _func(std::forward<Func>(func))
+                    _func(static_cast<Func&&>(func))
                 {}
 
                 template<typename T, typename U>
                 constexpr auto operator()(T&& lhs, U&& rhs) &
-                    noexcept(noexcept(as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs))))
-                    -> decltype(as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs)))
+                    noexcept(noexcept(as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                    -> decltype(as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
                 {
-                    return as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs));
+                    return as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
 
                 template<typename T, typename U>
                 constexpr auto operator()(T&& lhs, U&& rhs) &&
-                    noexcept(noexcept(std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs))))
-                    -> decltype(std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs)))
+                    noexcept(noexcept(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                    -> decltype(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
                 {
-                    return std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs));
+                    return static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
 
                 template<typename T, typename U>
                 constexpr auto operator()(T&& lhs, U&& rhs) const&
-                    noexcept(noexcept(as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs))))
-                    -> decltype(as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs)))
+                    noexcept(noexcept(as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                    -> decltype(as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
                 {
-                    return as_function(_func)(std::forward<T>(lhs), std::forward<U>(rhs));
+                    return as_function(_func)(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
 
                 template<typename T, typename U>
                 constexpr auto operator()(T&& lhs, U&& rhs) const&&
-                    noexcept(noexcept(std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs))))
-                    -> decltype(std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs)))
+                    noexcept(noexcept(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                    -> decltype(static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
                 {
-                    return std::move(as_function(_func))(std::forward<T>(lhs), std::forward<U>(rhs));
+                    return static_cast<typename std::remove_reference<decltype((as_function(_func)))>::type&&>(as_function(_func))(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
                 }
         };
     }
@@ -300,17 +301,17 @@ namespace utility
             detail::as_projection_fn<cppsort::detail::remove_cvref_t<Function>>
         >
     {
-        return detail::as_projection_fn<cppsort::detail::remove_cvref_t<Function>>(std::forward<Function>(func));
+        return detail::as_projection_fn<cppsort::detail::remove_cvref_t<Function>>(static_cast<Function&&>(func));
     }
 
     template<typename Function>
     constexpr auto as_projection(Function&& func)
         -> cppsort::detail::enable_if_t<
             cppsort::detail::is_specialization_of_v<cppsort::detail::remove_cvref_t<Function>, detail::as_projection_fn>,
-            decltype(std::forward<Function>(func))
+            decltype(static_cast<Function&&>(func))
         >
     {
-        return std::forward<Function>(func);
+        return static_cast<Function&&>(func);
     }
 
     template<typename Function>
@@ -320,17 +321,17 @@ namespace utility
             detail::as_comparison_fn<cppsort::detail::remove_cvref_t<Function>>
         >
     {
-        return detail::as_comparison_fn<cppsort::detail::remove_cvref_t<Function>>(std::forward<Function>(func));
+        return detail::as_comparison_fn<cppsort::detail::remove_cvref_t<Function>>(static_cast<Function&&>(func));
     }
 
     template<typename Function>
     constexpr auto as_comparison(Function&& func)
         -> cppsort::detail::enable_if_t<
             cppsort::detail::is_specialization_of_v<cppsort::detail::remove_cvref_t<Function>, detail::as_comparison_fn>,
-            decltype(std::forward<Function>(func))
+            decltype(static_cast<Function&&>(func))
         >
     {
-        return std::forward<Function>(func);
+        return static_cast<Function&&>(func);
     }
 
     ////////////////////////////////////////////////////////////
@@ -341,9 +342,9 @@ namespace utility
     {
         template<typename T>
         constexpr auto operator()(T&& value) const
-            -> decltype(std::forward<T>(value) / 2)
+            -> decltype(static_cast<T&&>(value) / 2)
         {
-            return std::forward<T>(value) / 2;
+            return static_cast<T&&>(value) / 2;
         }
 
         using is_transparent = void;
@@ -357,7 +358,7 @@ namespace utility
             -> decltype(auto)
         {
             using std::log;
-            return log(std::forward<T>(value));
+            return log(static_cast<T&&>(value));
         }
 
         using is_transparent = void;
@@ -371,7 +372,7 @@ namespace utility
             -> decltype(auto)
         {
             using std::sqrt;
-            return sqrt(std::forward<T>(value));
+            return sqrt(static_cast<T&&>(value));
         }
 
         using is_transparent = void;
@@ -390,10 +391,10 @@ namespace utility
 
         template<typename... Args>
         constexpr auto operator()(Args&&... args) const
-            noexcept(noexcept(as_function(Function)(std::forward<Args>(args)...)))
-            -> decltype(as_function(Function)(std::forward<Args>(args)...))
+            noexcept(noexcept(as_function(Function)(static_cast<Args&&>(args)...)))
+            -> decltype(as_function(Function)(static_cast<Args&&>(args)...))
         {
-            return as_function(Function)(std::forward<Args>(args)...);
+            return as_function(Function)(static_cast<Args&&>(args)...);
         }
 
         constexpr operator value_type() const noexcept

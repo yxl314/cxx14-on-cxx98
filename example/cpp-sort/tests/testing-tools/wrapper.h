@@ -9,6 +9,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 ////////////////////////////////////////////////////////////
 // Wrapper around a simple type
@@ -31,11 +32,24 @@ struct generic_wrapper
     {}
 
     constexpr generic_wrapper(T&& other_value):
-        value(std::move(other_value))
+        value(static_cast<typename std::remove_reference<decltype((other_value))>::type&&>(other_value))
     {}
 
     generic_wrapper& operator=(const generic_wrapper&) = default;
     generic_wrapper& operator=(generic_wrapper&&) = default;
+
+        // Port adaptation: cxx14 tag/rvalue move entry points.
+        generic_wrapper(const cxx14::tag<generic_wrapper>& other):
+            generic_wrapper(static_cast<generic_wrapper&&>(other.get()))
+        {}
+
+        auto operator=(const cxx14::tag<generic_wrapper>& other)
+            -> generic_wrapper&
+        {
+            return *this = static_cast<generic_wrapper&&>(other.get());
+        }
+
+
 
     constexpr auto operator=(const T& other_value)
         -> generic_wrapper&
@@ -47,7 +61,7 @@ struct generic_wrapper
     constexpr auto operator=(T&& other_value)
         -> generic_wrapper&
     {
-        value = std::move(other_value);
+        value = static_cast<typename std::remove_reference<decltype((other_value))>::type&&>(other_value);
         return *this;
     }
 };
@@ -75,11 +89,24 @@ struct generic_stable_wrapper
     {}
 
     constexpr generic_stable_wrapper(T&& other_value):
-        value(std::move(other_value))
+        value(static_cast<typename std::remove_reference<decltype((other_value))>::type&&>(other_value))
     {}
 
     generic_stable_wrapper& operator=(const generic_stable_wrapper&) = default;
     generic_stable_wrapper& operator=(generic_stable_wrapper&&) = default;
+
+        // Port adaptation: cxx14 tag/rvalue move entry points.
+        generic_stable_wrapper(const cxx14::tag<generic_stable_wrapper>& other):
+            generic_stable_wrapper(static_cast<generic_stable_wrapper&&>(other.get()))
+        {}
+
+        auto operator=(const cxx14::tag<generic_stable_wrapper>& other)
+            -> generic_stable_wrapper&
+        {
+            return *this = static_cast<generic_stable_wrapper&&>(other.get());
+        }
+
+
 
     constexpr auto operator=(const T& other_value)
         -> generic_stable_wrapper&
@@ -91,7 +118,7 @@ struct generic_stable_wrapper
     constexpr auto operator=(T&& other_value)
         -> generic_stable_wrapper&
     {
-        value = std::move(other_value);
+        value = static_cast<typename std::remove_reference<decltype((other_value))>::type&&>(other_value);
         return *this;
     }
 

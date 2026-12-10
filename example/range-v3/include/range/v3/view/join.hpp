@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_JOIN_HPP
 #define RANGES_V3_VIEW_JOIN_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -80,7 +82,7 @@ namespace ranges
         template<typename Inner>
         struct store_inner_
         {
-            non_propagating_cache<std::remove_cv_t<Inner>> inner_ = {};
+            non_propagating_cache<cxx14::remove_cv_t<Inner>> inner_ = {};
 
             template<typename OuterIt>
             constexpr auto && update_inner_(OuterIt && it)
@@ -110,7 +112,7 @@ namespace ranges
 
         template<typename Rng>
         using join_view_inner =
-            meta::conditional_t<!std::is_reference<range_reference_t<Rng>>::value,
+            meta::conditional_t<!ranges::cxx14_port::is_reference<range_reference_t<Rng>>::value,
                       store_inner_<range_reference_t<Rng>>, pass_thru_inner_>;
 
         // clang-format off
@@ -128,7 +130,7 @@ namespace ranges
         template<typename I>
         CPP_concept has_arrow_ =
             input_iterator<I> &&
-            (std::is_pointer<I>::value || CPP_requires_ref(detail::has_member_arrow_, I));
+            (cxx14::is_pointer<I>::value || CPP_requires_ref(detail::has_member_arrow_, I));
         // clang-format on
     } // namespace detail
     /// \endcond
@@ -187,7 +189,7 @@ namespace ranges
             using Parent = meta::conditional_t<Const, join_view const, join_view>;
             using COuter = meta::conditional_t<Const, Rng const, Rng>;
             using CInner = range_reference_t<COuter>;
-            using ref_is_glvalue = std::is_reference<CInner>;
+            using ref_is_glvalue = ranges::cxx14_port::is_reference<CInner>;
 
             Parent * rng_ = nullptr;
             iterator_t<COuter> outer_it_{};
@@ -284,26 +286,26 @@ namespace ranges
         };
         static constexpr bool use_const_always() noexcept
         {
-            return simple_view<Rng>() && std::is_reference<range_reference_t<Rng>>::value;
+            return simple_view<Rng>() && ranges::cxx14_port::is_reference<range_reference_t<Rng>>::value;
         }
         struct end_cursor_fn
         {
-            constexpr auto operator()(join_view * this_, std::true_type) const
+            constexpr auto operator()(join_view * this_, ranges::cxx14_port::true_type) const
             {
                 return cursor<use_const_always()>{this_, ranges::end};
             }
-            constexpr auto operator()(join_view *, std::false_type) const
+            constexpr auto operator()(join_view *, ranges::cxx14_port::false_type) const
             {
                 return default_sentinel_t{};
             }
         };
         struct cend_cursor_fn
         {
-            constexpr auto operator()(join_view const * this_, std::true_type) const
+            constexpr auto operator()(join_view const * this_, ranges::cxx14_port::true_type) const
             {
                 return cursor<true>{this_, ranges::end};
             }
-            constexpr auto operator()(join_view const *, std::false_type) const
+            constexpr auto operator()(join_view const *, ranges::cxx14_port::false_type) const
             {
                 return default_sentinel_t{};
             }
@@ -316,7 +318,7 @@ namespace ranges
 
         template(bool Const = true)(
             requires Const AND input_range<meta::const_if_c<Const, Rng>> AND
-                std::is_reference<range_reference_t<meta::const_if_c<Const, Rng>>>::value)
+                ranges::cxx14_port::is_reference<range_reference_t<meta::const_if_c<Const, Rng>>>::value)
         constexpr cursor<Const> begin_cursor() const
         {
             return {this, ranges::begin};
@@ -325,7 +327,7 @@ namespace ranges
         constexpr auto end_cursor()
         {
             using cond =
-                meta::bool_<std::is_reference<range_reference_t<Rng>>::value &&
+                meta::bool_<ranges::cxx14_port::is_reference<range_reference_t<Rng>>::value &&
                             forward_range<Rng> && forward_range<range_reference_t<Rng>> &&
                             common_range<Rng> && common_range<range_reference_t<Rng>>>;
             return end_cursor_fn{}(this, cond{});
@@ -333,12 +335,12 @@ namespace ranges
 
         template(bool Const = true)(
             requires Const AND input_range<meta::const_if_c<Const, Rng>> AND
-                std::is_reference<range_reference_t<meta::const_if_c<Const, Rng>>>::value)
+                ranges::cxx14_port::is_reference<range_reference_t<meta::const_if_c<Const, Rng>>>::value)
         constexpr auto end_cursor() const
         {
             using CRng = meta::const_if_c<Const, Rng>;
             using cond =
-                meta::bool_<std::is_reference<range_reference_t<CRng>>::value &&
+                meta::bool_<ranges::cxx14_port::is_reference<range_reference_t<CRng>>::value &&
                             forward_range<CRng> &&
                             forward_range<range_reference_t<CRng>> &&
                             common_range<CRng> && common_range<range_reference_t<CRng>>>;
@@ -432,7 +434,7 @@ namespace ranges
                 common_reference_t<range_reference_t<Inner>, range_reference_t<ValRng>>;
             using rvalue_reference = common_reference_t<range_rvalue_reference_t<Inner>,
                                                         range_rvalue_reference_t<ValRng>>;
-            using single_pass = std::true_type;
+            using single_pass = ranges::cxx14_port::true_type;
             cursor() = default;
             cursor(join_with_view * rng)
               : rng_{rng}

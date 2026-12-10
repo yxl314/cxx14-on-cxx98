@@ -13,6 +13,7 @@
 #include <cpp-sort/sorters/pdq_sorter.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -20,18 +21,18 @@ namespace
     {
         template<typename T, typename U>
         auto operator()(T&& lhs, U&& rhs)
-            noexcept(noexcept(std::forward<T>(lhs) > std::forward<U>(rhs)))
-            -> decltype(std::forward<T>(lhs) > std::forward<U>(rhs))
+            noexcept(noexcept(static_cast<T&&>(lhs) > static_cast<U&&>(rhs)))
+            -> decltype(static_cast<T&&>(lhs) > static_cast<U&&>(rhs))
         {
             // Compare values in reverse order
-            return std::forward<T>(lhs) > std::forward<U>(rhs);
+            return static_cast<T&&>(lhs) > static_cast<U&&>(rhs);
         }
 
         template<typename T>
         auto operator()(T&& value) const noexcept
-            -> decltype(std::forward<T>(value))
+            -> decltype(static_cast<T&&>(value))
         {
-            return std::forward<T>(value);
+            return static_cast<T&&>(value);
         }
     };
 }
@@ -39,9 +40,9 @@ namespace
 TEST_CASE( "try mixed comparison/projection function object",
            "[utility][as_projection]" )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 100);
+    distribution(cxx14::back_inserter(collection), 100);
 
     tricky_function func;
     cppsort::default_sorter sorter;
@@ -51,108 +52,108 @@ TEST_CASE( "try mixed comparison/projection function object",
     {
         auto vec = collection;
         sorter(vec, func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         sorter(vec.begin(), vec.end(), func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::pdq_sort(vec, func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::pdq_sort(vec, func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::pdq_sort(vec.begin(), vec.end(), func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         stable_sorter(vec, func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         stable_sorter(vec.begin(), vec.end(), func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec, func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec.begin(), vec.end(), func);
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "with a function wrapped in as_projection" )
     {
         auto vec = collection;
         sorter(vec, cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         sorter(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         cppsort::pdq_sort(vec, cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         cppsort::pdq_sort(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         stable_sorter(vec, cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         stable_sorter(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec, cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec.begin(), vec.end(), cppsort::utility::as_projection(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "with a function wrapped in as_comparison" )
     {
         auto vec = collection;
         sorter(vec, cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         sorter(vec.begin(), vec.end(), cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::pdq_sort(vec, cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::pdq_sort(vec.begin(), vec.end(), cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         stable_sorter(vec, cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         stable_sorter(vec.begin(), vec.end(), cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec, cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
 
         vec = collection;
         cppsort::stable_adapter<cppsort::pdq_sorter>{}(vec.begin(), vec.end(), cppsort::utility::as_comparison(func));
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 }

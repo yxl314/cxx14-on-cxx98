@@ -41,6 +41,7 @@
 #include "insertion_sort.h"
 #include "iterator_traits.h"
 #include "iter_sort3.h"
+#include <cxx14/cxx14.hpp>
 
 #ifdef __MINGW32__
 #   include <cstdint> // std::uintptr_t
@@ -82,9 +83,9 @@ namespace detail
             auto&& comp = utility::as_function(compare);
             auto&& proj = utility::as_function(projection);
 
-            for (auto cur = std::next(begin); cur != end; ++cur) {
+            for (auto cur = cxx14::next(begin); cur != end; ++cur) {
                 auto sift = cur;
-                auto sift_1 = std::prev(cur);
+                auto sift_1 = cxx14::prev(cur);
 
                 // Compare first so we can avoid 2 moves for an element already positioned correctly.
                 if (comp(proj(*sift), proj(*sift_1))) {
@@ -96,7 +97,7 @@ namespace detail
                         --sift;
                     } while (comp(tmp_proj, proj(*--sift_1)));
 
-                    *sift = std::move(tmp);
+                    *sift = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                 }
             }
         }
@@ -116,9 +117,9 @@ namespace detail
             auto&& proj = utility::as_function(projection);
 
             difference_type_t<RandomAccessIterator> limit = 0;
-            for (auto cur = std::next(begin); cur != end; ++cur) {
+            for (auto cur = cxx14::next(begin); cur != end; ++cur) {
                 auto sift = cur;
-                auto sift_1 = std::prev(cur);
+                auto sift_1 = cxx14::prev(cur);
 
                 // Compare first so we can avoid 2 moves for an element already positioned correctly.
                 if (comp(proj(*sift), proj(*sift_1))) {
@@ -129,7 +130,7 @@ namespace detail
                         *sift = iter_move(sift_1);
                     } while (--sift != begin && comp(tmp_proj, proj(*--sift_1)));
 
-                    *sift = std::move(tmp);
+                    *sift = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     limit += cur - sift;
                 }
 
@@ -180,7 +181,7 @@ namespace detail
                     r = last - offsets_r[i];
                     *l = iter_move(r);
                 }
-                *r = std::move(tmp);
+                *r = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
             }
         }
 
@@ -192,7 +193,7 @@ namespace detail
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partition_right_branchless(RandomAccessIterator begin, RandomAccessIterator end,
                                         Compare compare, Projection projection)
-            -> std::pair<RandomAccessIterator, bool>
+            -> cxx14::pair<RandomAccessIterator, bool>
         {
             using utility::iter_move;
             using utility::iter_swap;
@@ -288,7 +289,7 @@ namespace detail
                     }
 
                     // Swap elements and update block sizes and first/last boundaries.
-                    std::size_t num = (std::min)(num_l, num_r);
+                    std::size_t num = (cxx14::min)(num_l, num_r);
                     swap_offsets(offsets_l_base, offsets_r_base,
                                  offsets_l + start_l, offsets_r + start_r,
                                  num, num_l == num_r);
@@ -329,9 +330,9 @@ namespace detail
             // Put the pivot in the right place.
             auto pivot_pos = first - 1;
             *begin = iter_move(pivot_pos);
-            *pivot_pos = std::move(pivot);
+            *pivot_pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
 
-            return std::make_pair(pivot_pos, already_partitioned);
+            return cxx14::make_pair(pivot_pos, already_partitioned);
         }
 
         // Partitions [begin, end) around pivot *begin using comparison function compare. Elements equal
@@ -342,7 +343,7 @@ namespace detail
         template<typename RandomAccessIterator, typename Compare, typename Projection>
         auto partition_right(RandomAccessIterator begin, RandomAccessIterator end,
                              Compare compare, Projection projection)
-            -> std::pair<RandomAccessIterator, bool>
+            -> cxx14::pair<RandomAccessIterator, bool>
         {
             using utility::iter_move;
             using utility::iter_swap;
@@ -381,9 +382,9 @@ namespace detail
             // Put the pivot in the right place.
             RandomAccessIterator pivot_pos = first - 1;
             *begin = iter_move(pivot_pos);
-            *pivot_pos = std::move(pivot);
+            *pivot_pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
 
-            return std::make_pair(pivot_pos, already_partitioned);
+            return cxx14::make_pair(pivot_pos, already_partitioned);
         }
 
         // Similar function to the one above, except elements equal to the pivot are put to the left of
@@ -416,7 +417,7 @@ namespace detail
 
             RandomAccessIterator pivot_pos = last;
             *begin = iter_move(pivot_pos);
-            *pivot_pos = std::move(pivot);
+            *pivot_pos = static_cast<typename std::remove_reference<decltype((pivot))>::type&&>(pivot);
 
             return pivot_pos;
         }
@@ -448,9 +449,9 @@ namespace detail
                 // Insertion sort is faster for small arrays.
                 if (size < insertion_sort_threshold) {
                     if (leftmost) {
-                        insertion_sort(begin, end, std::move(compare), std::move(projection));
+                        insertion_sort(begin, end, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                     } else {
-                        unguarded_insertion_sort(begin, end, std::move(compare), std::move(projection));
+                        unguarded_insertion_sort(begin, end, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                     }
                     return;
                 }
@@ -478,7 +479,7 @@ namespace detail
                 }
 
                 // Partition and get results.
-                std::pair<RandomAccessIterator, bool> part_result = is_branchless ?
+                cxx14::pair<RandomAccessIterator, bool> part_result = is_branchless ?
                     partition_right_branchless(begin, end, compare, projection) :
                     partition_right(begin, end, compare, projection);
                 RandomAccessIterator pivot_pos = part_result.first;
@@ -493,8 +494,8 @@ namespace detail
                 if (highly_unbalanced) {
                     // If we had too many bad partitions, switch to heapsort to guarantee O(n log n).
                     if (--bad_allowed == 0) {
-                        heapsort(std::move(begin), std::move(end),
-                                 std::move(compare), std::move(projection));
+                        heapsort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end),
+                                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                         return;
                     }
 
@@ -548,8 +549,8 @@ namespace detail
         auto size = end - begin;
         if (size < 2) return;
 
-        pdqsort_detail::pdqsort_loop(std::move(begin), std::move(end),
-                                     std::move(compare), std::move(projection),
+        pdqsort_detail::pdqsort_loop(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end),
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                      detail::log2(size));
     }
 }}

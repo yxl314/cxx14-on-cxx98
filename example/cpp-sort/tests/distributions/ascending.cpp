@@ -9,6 +9,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include "test_distribution.h"
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test sorter with ascending distribution", "[distributions]",
                     cppsort::adaptive_shivers_sorter,
@@ -46,6 +47,6 @@ TEMPLATE_TEST_CASE( "test sorter with ascending distribution", "[distributions]"
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     helpers::test_distribution<TestType>(collection, 10'000, dist::ascending{});
 }

@@ -20,6 +20,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/slabsort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -32,7 +33,7 @@ namespace cppsort
         {
             template<
                 typename BidirectionalIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, BidirectionalIterable, Compare>
@@ -52,12 +53,12 @@ namespace cppsort
 
                 slabsort(std::begin(iterable), std::end(iterable),
                          utility::size(iterable),
-                         std::move(compare), std::move(projection));
+                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename BidirectionalIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, BidirectionalIterator, Compare>
@@ -75,16 +76,16 @@ namespace cppsort
                     "slab_sorter requires at least bidirectional iterators"
                 );
 
-                auto size = std::distance(first, last);
-                slabsort(std::move(first), std::move(last), size,
-                         std::move(compare), std::move(projection));
+                auto size = cxx14::distance(first, last);
+                slabsort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), size,
+                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::bidirectional_iterator_tag;
-            using is_always_stable = std::false_type;
+            using iterator_category = cxx14::bidirectional_iterator_tag;
+            using is_always_stable = cxx14::false_type;
         };
     }
 

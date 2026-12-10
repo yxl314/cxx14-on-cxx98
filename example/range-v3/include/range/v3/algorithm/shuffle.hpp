@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ALGORITHM_SHUFFLE_HPP
 #define RANGES_V3_ALGORITHM_SHUFFLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstdint>
 #include <utility>
 
@@ -41,7 +43,7 @@ namespace ranges
         template(typename I, typename S, typename Gen = detail::default_random_engine &)(
             requires random_access_iterator<I> AND sentinel_for<S, I> AND
                 permutable<I> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 convertible_to<invoke_result_t<Gen &>, iter_difference_t<I>>)
         I RANGES_FUNC(shuffle)(I const first,
                                S const last,
@@ -52,7 +54,7 @@ namespace ranges
                 return mid;
             using D1 = iter_difference_t<I>;
             using D2 =
-                meta::conditional_t<std::is_integral<D1>::value, D1, std::ptrdiff_t>;
+                meta::conditional_t<cxx14::is_integral<D1>::value, D1, std::ptrdiff_t>;
             std::uniform_int_distribution<D2> uid{};
             using param_t = typename decltype(uid)::param_type;
             while(++mid != last)
@@ -67,7 +69,7 @@ namespace ranges
         /// \overload
         template(typename Rng, typename Gen = detail::default_random_engine &)(
             requires random_access_range<Rng> AND permutable<iterator_t<Rng>> AND
-                uniform_random_bit_generator<std::remove_reference_t<Gen>> AND
+                uniform_random_bit_generator<ranges::cxx14_port::remove_reference_t<Gen>> AND
                 convertible_to<invoke_result_t<Gen &>,
                                iter_difference_t<iterator_t<Rng>>>)
         borrowed_iterator_t<Rng> //

@@ -18,6 +18,7 @@
 #include "nth_element.h"
 #include "quicksort.h"
 #include "swap_ranges.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -78,7 +79,7 @@ namespace detail
     {
         auto buffer_end = detail::swap_ranges_inner(first, middle, buffer);
         internal_half_inplace_merge(buffer, buffer_end, middle, last, first, size_left,
-                                    std::move(compare), std::move(projection));
+                                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename ForwardIterator, typename Compare, typename Projection>
@@ -89,7 +90,7 @@ namespace detail
         -> void
     {
         if (size <= qmsort_limit) {
-            small_sort(first, last, std::move(compare), std::move(projection));
+            small_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
@@ -103,7 +104,7 @@ namespace detail
         // in all, ensuring that the left partition is smaller allows to use the algorithm
         // with forward iterators
         auto size_left = size / 2;
-        auto middle = std::next(first, size_left);
+        auto middle = cxx14::next(first, size_left);
 
         // Recursively mergesort the to partitions
         internal_mergesort(first, middle, size_left, buffer, compare, projection);
@@ -118,7 +119,7 @@ namespace detail
         if (first == middle) return;
 
         internal_buffered_inplace_merge(first, middle, last, size_left, buffer,
-                                        std::move(compare), std::move(projection));
+                                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename ForwardIterator, typename Compare, typename Projection>
@@ -139,15 +140,15 @@ namespace detail
             auto pivot = detail::nth_element(first, last, size_left, size, compare, projection);
             internal_mergesort(first, pivot, size_left, pivot, compare, projection);
 
-            if (std::is_base_of<std::random_access_iterator_tag, iterator_category_t<ForwardIterator>>::value) {
+            if (std::is_base_of<cxx14::random_access_iterator_tag, iterator_category_t<ForwardIterator>>::value) {
                 // Avoid weird codegen bug with MinGW-w64 (see GitHub issue #151)
-                std::advance(first, size_left);
+                cxx14::advance(first, size_left);
             } else {
                 first = pivot;
             }
             size -= size_left;
         }
-        small_sort(first, last, std::move(compare), std::move(projection));
+        small_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

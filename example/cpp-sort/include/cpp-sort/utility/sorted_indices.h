@@ -22,6 +22,7 @@
 #include "../detail/checkers.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -37,12 +38,12 @@ namespace utility
             sorted_indices_impl() = default;
 
             constexpr explicit sorted_indices_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<is_projection_iterator_v<
                     Projection, RandomAccessIterator, Compare
@@ -50,7 +51,7 @@ namespace utility
             >
             auto operator()(RandomAccessIterator first, RandomAccessIterator last,
                             Compare compare={}, Projection projection={}) const
-                -> std::vector<cppsort::detail::difference_type_t<RandomAccessIterator>>
+                -> cxx14::vector<cppsort::detail::difference_type_t<RandomAccessIterator>>
             {
                 static_assert(
                     std::is_base_of<
@@ -64,11 +65,11 @@ namespace utility
                 auto&& proj = utility::as_function(projection);
 
                 // Create a vector of indices
-                std::vector<difference_type> indices(last - first, 0);
-                std::iota(indices.begin(), indices.end(), 0);
+                cxx14::vector<difference_type> indices(last - first, 0);
+                cxx14::iota(indices.begin(), indices.end(), 0);
 
                 // Reorder the vector thanks to the passed sorter
-                this->get()(indices, std::move(compare),
+                this->get()(indices, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
                             [&first, &proj](difference_type index) -> auto& {
                                 return proj(first[index]);
                             });
@@ -80,7 +81,7 @@ namespace utility
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::random_access_iterator_tag;
+            using iterator_category = cxx14::random_access_iterator_tag;
         };
     }
 
@@ -91,7 +92,7 @@ namespace utility
         sorted_indices() = default;
 
         constexpr explicit sorted_indices(Sorter sorter):
-            sorter_facade<detail::sorted_indices_impl<Sorter>>(std::move(sorter))
+            sorter_facade<detail::sorted_indices_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 }}

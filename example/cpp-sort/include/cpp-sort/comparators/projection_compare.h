@@ -17,6 +17,7 @@
 #include "../detail/config.h"
 #include "../detail/raw_checkers.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,78 +27,78 @@ namespace cppsort
     {
         private:
 
-            std::tuple<Compare, Projection> data;
+            cxx14::tuple<Compare, Projection> data;
 
         public:
 
             projection_compare() = default;
 
             projection_compare(Compare compare, Projection projection):
-                data(std::move(compare), std::move(projection))
+                data(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))
             {}
 
             template<typename T1, typename T2>
             constexpr auto operator()(T1&& x, T2&& y) &
-                noexcept(noexcept(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                noexcept(noexcept(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 )))
-                -> decltype(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                -> decltype(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 ))
             {
-                auto&& comp = utility::as_function(std::get<0>(data));
-                auto&& proj = utility::as_function(std::get<1>(data));
-                return comp(proj(std::forward<T1>(x)), proj(std::forward<T2>(y)));
+                auto&& comp = utility::as_function(cxx14::get<0>(data));
+                auto&& proj = utility::as_function(cxx14::get<1>(data));
+                return comp(proj(static_cast<T1&&>(x)), proj(static_cast<T2&&>(y)));
             }
 
             template<typename T1, typename T2>
             constexpr auto operator()(T1&& x, T2&& y) const&
-                noexcept(noexcept(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                noexcept(noexcept(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 )))
-                -> decltype(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                -> decltype(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 ))
             {
-                auto&& comp = utility::as_function(std::get<0>(data));
-                auto&& proj = utility::as_function(std::get<1>(data));
-                return comp(proj(std::forward<T1>(x)), proj(std::forward<T2>(y)));
+                auto&& comp = utility::as_function(cxx14::get<0>(data));
+                auto&& proj = utility::as_function(cxx14::get<1>(data));
+                return comp(proj(static_cast<T1&&>(x)), proj(static_cast<T2&&>(y)));
             }
 
             template<typename T1, typename T2>
             constexpr auto operator()(T1&& x, T2&& y) &&
-                noexcept(noexcept(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                noexcept(noexcept(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 )))
-                -> decltype(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                -> decltype(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 ))
             {
-                auto&& comp = utility::as_function(std::get<0>(data));
-                auto&& proj = utility::as_function(std::get<1>(data));
-                return comp(proj(std::forward<T1>(x)), proj(std::forward<T2>(y)));
+                auto&& comp = utility::as_function(cxx14::get<0>(data));
+                auto&& proj = utility::as_function(cxx14::get<1>(data));
+                return comp(proj(static_cast<T1&&>(x)), proj(static_cast<T2&&>(y)));
             }
 
             template<typename T1, typename T2>
             constexpr auto operator()(T1&& x, T2&& y) const&&
-                noexcept(noexcept(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                noexcept(noexcept(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 )))
-                -> decltype(utility::as_function(std::get<0>(data))(
-                    utility::as_function(std::get<1>(data))(std::forward<T1>(x)),
-                    utility::as_function(std::get<1>(data))(std::forward<T2>(y))
+                -> decltype(utility::as_function(cxx14::get<0>(data))(
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T1&&>(x)),
+                    utility::as_function(cxx14::get<1>(data))(static_cast<T2&&>(y))
                 ))
             {
-                auto&& comp = utility::as_function(std::get<0>(data));
-                auto&& proj = utility::as_function(std::get<1>(data));
-                return comp(proj(std::forward<T1>(x)), proj(std::forward<T2>(y)));
+                auto&& comp = utility::as_function(cxx14::get<0>(data));
+                auto&& proj = utility::as_function(cxx14::get<1>(data));
+                return comp(proj(static_cast<T1&&>(x)), proj(static_cast<T2&&>(y)));
             }
 
             ////////////////////////////////////////////////////////////
@@ -107,14 +108,14 @@ namespace cppsort
             constexpr auto comparison() const
                 -> Compare
             {
-                return std::get<0>(data);
+                return cxx14::get<0>(data);
             }
 
             CPPSORT_ATTRIBUTE_NODISCARD
             constexpr auto projection() const
                 -> Projection
             {
-                return std::get<1>(data);
+                return cxx14::get<1>(data);
             }
     };
 
@@ -132,7 +133,7 @@ namespace cppsort
             static constexpr auto construct(C&& comp, P&& proj)
                 -> type
             {
-                return type(std::forward<C>(comp), std::forward<P>(proj));
+                return type(static_cast<C&&>(comp), static_cast<P&&>(proj));
             }
         };
 
@@ -183,7 +184,7 @@ namespace cppsort
         -> typename detail::proj_comp_impl<std::decay_t<Compare>, std::decay_t<Projection>>::type
     {
         return detail::proj_comp_impl<std::decay_t<Compare>, std::decay_t<Projection>>::construct(
-            std::forward<Compare>(compare), std::forward<Projection>(projection)
+            static_cast<Compare&&>(compare), static_cast<Projection&&>(projection)
         );
     }
 

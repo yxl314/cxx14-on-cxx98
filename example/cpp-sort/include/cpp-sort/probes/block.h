@@ -21,6 +21,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/pdqsort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -62,16 +63,16 @@ namespace probe
             // collection that can't be found in the sorted one
 
             difference_type count = 0;
-            auto it_last_1 = std::prev(iterators.end());
+            auto it_last_1 = cxx14::prev(iterators.end());
             for (auto it = iterators.begin(); it != it_last_1; ++it) {
-                auto orig_next = std::next(*it);
+                auto orig_next = cxx14::next(*it);
                 if (orig_next == last) {
                     if (comp(proj(**it), proj(**it_last_1)) || comp(proj(**it_last_1), proj(**it))) {
                         ++count;
                     }
                     continue;
                 }
-                auto sorted_next = *std::next(it);
+                auto sorted_next = *cxx14::next(it);
                 if (comp(proj(*orig_next), proj(*sorted_next)) || comp(proj(*sorted_next), proj(*orig_next))) {
                     ++count;
                 }
@@ -83,7 +84,7 @@ namespace probe
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -95,12 +96,12 @@ namespace probe
             {
                 return block_probe_algo(std::begin(iterable), std::end(iterable),
                                         utility::size(iterable),
-                                        std::move(compare), std::move(projection));
+                                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -110,8 +111,8 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                return block_probe_algo(first, last, std::distance(first, last),
-                                        std::move(compare), std::move(projection));
+                return block_probe_algo(first, last, cxx14::distance(first, last),
+                                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<typename Integer>

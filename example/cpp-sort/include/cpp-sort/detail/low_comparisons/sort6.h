@@ -9,6 +9,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include "../rotate_right.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -19,7 +20,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -53,13 +54,13 @@ namespace detail
                         auto tmp = iter_move(first + 5u);
                         first[5u] = iter_move(first + 3u);
                         first[3u] = iter_move(first + 1u);
-                        first[1u] = std::move(tmp);
+                        first[1u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
                     {
                         auto tmp = iter_move(first + 4u);
                         first[4u] = iter_move(first + 2u);
                         first[2u] = iter_move(first);
-                        first[0u] = std::move(tmp);
+                        first[0u] = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                     }
                 } else {
                     iter_swap(first + 2u, first + 4u);
@@ -85,7 +86,7 @@ namespace detail
                         rotate_right<3u>(first);
                     } else {
                         iter_swap_if(first + 1u, first + 2u,
-                                     std::move(compare), std::move(projection));
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                     }
                     return;
                 }
@@ -100,7 +101,7 @@ namespace detail
                 }
             } else {
                 iter_swap_if(first + 2u, first + 3u,
-                             std::move(compare), std::move(projection));
+                             static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         }
     };

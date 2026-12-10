@@ -9,6 +9,7 @@
 // Headers
 ////////////////////////////////////////////////////////////
 #include <cpp-sort/utility/as_function.h>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -41,7 +42,7 @@ namespace detail
     {
         return detail::is_sorted_until(
             first, last,
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         ) == last;
     }
 }}

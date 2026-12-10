@@ -12,6 +12,7 @@
 #include <cpp-sort/comparators/partial_less.h>
 #include <cpp-sort/sorters/heap_sorter.h>
 #include <testing-tools/comparators.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "Partial ordering of integers", "[comparison]" )
 {
@@ -20,13 +21,13 @@ TEST_CASE( "Partial ordering of integers", "[comparison]" )
     SECTION( "partial_less" )
     {
         cppsort::heap_sort(array, cppsort::partial_less);
-        CHECK( std::is_sorted(std::begin(array), std::end(array)) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array)) );
     }
 
     SECTION( "partial_greater" )
     {
         cppsort::heap_sort(array, cppsort::partial_greater);
-        CHECK( std::is_sorted(std::begin(array), std::end(array), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array), cxx14::greater<>{}) );
     }
 }
 
@@ -50,7 +51,7 @@ TEST_CASE( "Partial ordering of floating-point numbers", "[comparison]" )
         CHECK( std::isinf(array[9]) );
         CHECK( not std::signbit(array[9]) );
 
-        CHECK( std::is_sorted(std::begin(array), std::end(array)) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array)) );
     }
 
     SECTION( "partial_greater" )
@@ -66,7 +67,7 @@ TEST_CASE( "Partial ordering of floating-point numbers", "[comparison]" )
         CHECK( std::isinf(array[9]) );
         CHECK( std::signbit(array[9]) );
 
-        CHECK( std::is_sorted(std::begin(array), std::end(array), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array), cxx14::greater<>{}) );
     }
 }
 

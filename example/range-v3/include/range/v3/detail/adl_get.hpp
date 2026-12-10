@@ -12,6 +12,8 @@
 #ifndef RANGES_V3_DETAIL_ADL_GET_HPP
 #define RANGES_V3_DETAIL_ADL_GET_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 
 #include <concepts/concepts.hpp>
@@ -56,13 +58,13 @@ namespace ranges
 #if !defined(__clang__) || __clang_major__ > 3
             CPP_member
             constexpr CPP_ctor(forward_tuple_interface)(TupleLike && base)(    //
-                noexcept(std::is_nothrow_move_constructible<TupleLike>::value) //
+                noexcept(ranges::cxx14_port::is_nothrow_move_constructible<TupleLike>::value) //
                 requires move_constructible<TupleLike>)
               : TupleLike(static_cast<TupleLike &&>(base))
             {}
             CPP_member
             constexpr CPP_ctor(forward_tuple_interface)(TupleLike const & base)( //
-                noexcept(std::is_nothrow_copy_constructible<TupleLike>::value)   //
+                noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<TupleLike>::value)   //
                 requires copy_constructible<TupleLike>)
               : TupleLike(base)
             {}
@@ -73,13 +75,13 @@ namespace ranges
             template(typename B = TupleLike)(
                 requires move_constructible<B>)
                 constexpr forward_tuple_interface(TupleLike && base) noexcept(
-                    std::is_nothrow_move_constructible<TupleLike>::value)
+                    ranges::cxx14_port::is_nothrow_move_constructible<TupleLike>::value)
               : TupleLike(static_cast<TupleLike &&>(base))
             {}
             template(typename B = TupleLike)(
                 requires copy_constructible<B>)
                 constexpr forward_tuple_interface(TupleLike const & base) noexcept(
-                    std::is_nothrow_copy_constructible<TupleLike>::value)
+                    ranges::cxx14_port::is_nothrow_copy_constructible<TupleLike>::value)
               : TupleLike(base)
             {}
 #endif

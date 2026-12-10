@@ -14,41 +14,42 @@
 #include <cpp-sort/sorters/merge_sorter.h>
 #include <cpp-sort/sorters/selection_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
-TEST_CASE( "container_aware_adapter and std::forward_list",
+TEST_CASE( "container_aware_adapter and cxx14::forward_list",
            "[container_aware_adapter]" )
 {
     // Tests for the sorters that have container-aware
-    // overloads for std::forward_list
+    // overloads for cxx14::forward_list
 
-    std::vector<double> vec; vec.reserve(187);
+    cxx14::vector<double> vec; vec.reserve(187);
     auto distribution = dist::shuffled{};
-    distribution.call<double>(std::back_inserter(vec), 187, -24);
+    distribution.call<double>(cxx14::back_inserter(vec), 187, -24);
 
     SECTION( "insertion_sorter" )
     {
         cppsort::container_aware_adapter<
             cppsort::insertion_sorter
         > sorter;
-        std::forward_list<double> collection(vec.begin(), vec.end());
+        cxx14::forward_list<double> collection(vec.begin(), vec.end());
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sorter(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
         sorter(collection, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{}, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        sorter(collection, cxx14::greater<>{}, std::negate<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
         // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);
-        CHECK( std::is_sorted(vec_copy.begin(), vec_copy.end()) );
+        CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
     }
 
     SECTION( "merge_sorter" )
@@ -56,25 +57,25 @@ TEST_CASE( "container_aware_adapter and std::forward_list",
         cppsort::container_aware_adapter<
             cppsort::merge_sorter
         > sorter;
-        std::forward_list<double> collection(vec.begin(), vec.end());
+        cxx14::forward_list<double> collection(vec.begin(), vec.end());
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sorter(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
         sorter(collection, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{}, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        sorter(collection, cxx14::greater<>{}, std::negate<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
         // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);
-        CHECK( std::is_sorted(vec_copy.begin(), vec_copy.end()) );
+        CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
     }
 
     SECTION( "mel_sorter" )
@@ -82,25 +83,25 @@ TEST_CASE( "container_aware_adapter and std::forward_list",
         cppsort::container_aware_adapter<
             cppsort::mel_sorter
         > sorter;
-        std::forward_list<double> collection(vec.begin(), vec.end());
+        cxx14::forward_list<double> collection(vec.begin(), vec.end());
 
-        collection = std::forward_list<double>(vec.begin(), vec.end());
-        sorter(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        collection = cxx14::forward_list<double>(vec.begin(), vec.end());
+        sorter(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        collection = std::forward_list<double>(vec.begin(), vec.end());
+        collection = cxx14::forward_list<double>(vec.begin(), vec.end());
         sorter(collection, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
-        collection = std::forward_list<double>(vec.begin(), vec.end());
-        sorter(collection, std::greater<>{}, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        collection = cxx14::forward_list<double>(vec.begin(), vec.end());
+        sorter(collection, cxx14::greater<>{}, std::negate<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
         // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);
-        CHECK( std::is_sorted(vec_copy.begin(), vec_copy.end()) );
+        CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
     }
 
     SECTION( "selection_sorter" )
@@ -108,24 +109,24 @@ TEST_CASE( "container_aware_adapter and std::forward_list",
         cppsort::container_aware_adapter<
             cppsort::selection_sorter
         > sorter;
-        std::forward_list<double> collection(vec.begin(), vec.end());
+        cxx14::forward_list<double> collection(vec.begin(), vec.end());
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        sorter(collection, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
         sorter(collection, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
 
         collection = { vec.begin(), vec.end() };
-        sorter(collection, std::greater<>{}, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        sorter(collection, cxx14::greater<>{}, std::negate<>{});
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
         // Make sure that the generic overload is also called when needed
 
         auto vec_copy = vec;
         sorter(vec_copy);
-        CHECK( std::is_sorted(vec_copy.begin(), vec_copy.end()) );
+        CHECK( cxx14::is_sorted(vec_copy.begin(), vec_copy.end()) );
     }
 }

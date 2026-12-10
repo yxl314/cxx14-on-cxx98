@@ -8,6 +8,7 @@
 #include <cpp-sort/sorters/selection_sorter.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/algorithm.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "test sorting C arrays", "[sort]" )
 {
@@ -21,19 +22,19 @@ TEST_CASE( "test sorting C arrays", "[sort]" )
 
     SECTION( "with comparison function" )
     {
-        cppsort::sort(arr, std::greater<>{});
-        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), std::greater<>{}) );
+        cppsort::sort(arr, cxx14::greater<>{});
+        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), cxx14::greater<>{}) );
     }
 
     SECTION( "with projection function" )
     {
         cppsort::sort(arr, std::negate<>{});
-        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), std::greater<>{}) );
+        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), cxx14::greater<>{}) );
     }
 
     SECTION( "with comparison and projection functions" )
     {
-        cppsort::sort(arr, std::greater<>{}, std::negate<>{});
+        cppsort::sort(arr, cxx14::greater<>{}, std::negate<>{});
         CHECK( helpers::is_sorted(std::begin(arr), std::end(arr)) );
     }
 
@@ -45,19 +46,19 @@ TEST_CASE( "test sorting C arrays", "[sort]" )
 
     SECTION( "with sorter and comparison function" )
     {
-        cppsort::sort(cppsort::selection_sort, arr, std::greater<>{});
-        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), std::greater<>{}) );
+        cppsort::sort(cppsort::selection_sort, arr, cxx14::greater<>{});
+        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), cxx14::greater<>{}) );
     }
 
     SECTION( "with sorter and projection function" )
     {
         cppsort::sort(cppsort::selection_sort, arr, std::negate<>{});
-        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), std::greater<>{}) );
+        CHECK( helpers::is_sorted(std::begin(arr), std::end(arr), cxx14::greater<>{}) );
     }
 
     SECTION( "with sorter, comparison and projection function" )
     {
-        cppsort::sort(cppsort::selection_sort, arr, std::greater<>{}, std::negate<>{});
+        cppsort::sort(cppsort::selection_sort, arr, cxx14::greater<>{}, std::negate<>{});
         CHECK( helpers::is_sorted(std::begin(arr), std::end(arr)) );
     }
 }

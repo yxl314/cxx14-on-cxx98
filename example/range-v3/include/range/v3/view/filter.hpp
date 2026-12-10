@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_FILTER_HPP
 #define RANGES_V3_VIEW_FILTER_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/range_fwd.hpp>
 
 #include <range/v3/functional/bind_back.hpp>
@@ -40,7 +42,7 @@ namespace ranges
 #if RANGES_CXX_DEDUCTION_GUIDES >= RANGES_CXX_DEDUCTION_GUIDES_17
     template(typename Rng, typename Pred)(
         requires input_range<Rng> AND indirect_unary_predicate<Pred, iterator_t<Rng>> AND
-            view_<Rng> AND std::is_object<Pred>::value) //
+            view_<Rng> AND cxx14::is_object<Pred>::value) //
         filter_view(Rng &&, Pred)
             ->filter_view<views::all_t<Rng>, Pred>;
 #endif
@@ -158,7 +160,7 @@ namespace ranges
         }
         template(typename V, typename Pred)(
             requires input_range<V> AND indirect_unary_predicate<Pred, iterator_t<V>> AND
-                view_<V> AND std::is_object<Pred>::value) //
+                view_<V> AND cxx14::is_object<Pred>::value) //
             using filter_view = ranges::filter_view<V, Pred>;
     } // namespace cpp20
     /// @}

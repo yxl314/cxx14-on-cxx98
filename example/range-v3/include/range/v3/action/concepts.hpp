@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ACTION_CONCEPTS_HPP
 #define RANGES_V3_ACTION_CONCEPTS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -129,14 +131,14 @@ namespace ranges
     {
         template(typename T)(
             requires container<T>)
-        std::true_type is_lvalue_container_like(T &) noexcept
+        ranges::cxx14_port::true_type is_lvalue_container_like(T &) noexcept
         {
             return {};
         }
 
         template(typename T)(
             requires container<T>)
-        meta::not_<std::is_rvalue_reference<T>> //
+        meta::not_<ranges::cxx14_port::is_rvalue_reference<T>> //
         is_lvalue_container_like(reference_wrapper<T>) noexcept
         {
             return {};
@@ -144,14 +146,14 @@ namespace ranges
 
         template(typename T)(
             requires container<T>)
-        std::true_type is_lvalue_container_like(std::reference_wrapper<T>) noexcept
+        ranges::cxx14_port::true_type is_lvalue_container_like(std::reference_wrapper<T>) noexcept
         {
             return {};
         }
 
         template(typename T)(
             requires container<T>)
-        std::true_type is_lvalue_container_like(ref_view<T>) noexcept
+        ranges::cxx14_port::true_type is_lvalue_container_like(ref_view<T>) noexcept
         {
             return {};
         }
@@ -168,7 +170,7 @@ namespace ranges
     /// \brief The \c lvalue_container_like_ concept
     template(typename T)(
     concept (lvalue_container_like_)(T),
-        implicitly_convertible_to<detail::is_lvalue_container_like_t<T>, std::true_type>
+        implicitly_convertible_to<detail::is_lvalue_container_like_t<T>, ranges::cxx14_port::true_type>
     );
     /// \concept lvalue_container_like
     /// \brief The \c lvalue_container_like concept

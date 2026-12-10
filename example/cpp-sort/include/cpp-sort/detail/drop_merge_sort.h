@@ -16,7 +16,7 @@
     Here, it's used only for trivially copyable types.
     (just like the Rust version, which required the Copy trait).
 
-    The second version is copy-free, so it supports noncopyable types like std::unique_ptr.
+    The second version is copy-free, so it supports noncopyable types like cxx14::unique_ptr.
     It's also more efficient for types with expensive copying, like std::string.
     However, being copy-free involves some extra bookkeeping, so for trivial types
     it's a bit less efficient than the original function - which is why I use both versions.
@@ -35,6 +35,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "iterator_traits.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -54,7 +55,7 @@ namespace detail
     {
         using utility::iter_move;
 
-        if (begin == end || std::next(begin) == end) {
+        if (begin == end || cxx14::next(begin) == end) {
             return;
         }
 
@@ -63,7 +64,7 @@ namespace detail
 
         using difference_type = difference_type_t<BidirectionalIterator>;
         using rvalue_type = rvalue_type_t<BidirectionalIterator>;
-        std::vector<rvalue_type> dropped;
+        cxx14::vector<rvalue_type> dropped;
 
         difference_type num_dropped_in_row = 0;
         auto write = begin;
@@ -72,39 +73,39 @@ namespace detail
         constexpr difference_type recency = 8;
 
         do {
-            if (begin != write && comp(proj(*read), proj(*std::prev(write)))) {
+            if (begin != write && comp(proj(*read), proj(*cxx14::prev(write)))) {
 
-                if (double_comparison && num_dropped_in_row == 0 && write != std::next(begin) &&
-                    not comp(proj(*read), proj(*std::prev(write, 2)))) {
-                    dropped.push_back(iter_move(std::prev(write)));
-                    *std::prev(write) = iter_move(read);
+                if (double_comparison && num_dropped_in_row == 0 && write != cxx14::next(begin) &&
+                    not comp(proj(*read), proj(*cxx14::prev(write, 2)))) {
+                    dropped.push_back(cppsort::detail::tag_of(iter_move(cxx14::prev(write))));
+                    *cxx14::prev(write) = iter_move(read);
                     ++read;
                     continue;
                 }
 
                 if (num_dropped_in_row < recency) {
-                    dropped.push_back(iter_move(read));
+                    dropped.push_back(cppsort::detail::tag_of(iter_move(read)));
                     ++read;
                     ++num_dropped_in_row;
                 } else {
                     for (difference_type i = 0 ; i < num_dropped_in_row ; ++i) {
                         --read;
-                        if (not std::is_trivially_copyable<rvalue_type>::value) {
+                        if (not cxx14::is_trivially_copyable<rvalue_type>::value) {
                             // If the value is trivially copyable, then it shouldn't have
                             // been modified by the call to iter_move, and the original
                             // value is still fully where it should be
-                            *read = std::move(*std::prev(dropped.end()));
+                            *read = static_cast<typename std::remove_reference<decltype((*cxx14::prev(dropped.end())))>::type&&>(*cxx14::prev(dropped.end()));
                         }
                         dropped.pop_back();
                     }
 
                     --write;
-                    dropped.push_back(iter_move(write));
+                    dropped.push_back(cppsort::detail::tag_of(iter_move(write)));
 
                     num_dropped_in_row = 0;
                 }
             } else {
-                if (std::is_trivially_copyable<rvalue_type>::value) {
+                if (cxx14::is_trivially_copyable<rvalue_type>::value) {
                     // If the type is trivially copyable, the potential self-move
                     // should not trigger any issue
                     *write = iter_move(read);
@@ -125,20 +126,20 @@ namespace detail
         }
 
         // Sort the dropped elements
-        std::forward<Sorter>(sorter)(dropped.begin(), dropped.end(),
+        static_cast<Sorter&&>(sorter)(dropped.begin(), dropped.end(),
                                      compare, projection);
 
         auto back = end;
         do {
             auto& last_dropped = dropped.back();
 
-            while (begin != write && comp(proj(last_dropped), proj(*std::prev(write)))) {
+            while (begin != write && comp(proj(last_dropped), proj(*cxx14::prev(write)))) {
                 --back;
                 --write;
                 *back = iter_move(write);
             }
             --back;
-            *back = std::move(last_dropped);
+            *back = static_cast<typename std::remove_reference<decltype((last_dropped))>::type&&>(last_dropped);
             dropped.pop_back();
         } while (not dropped.empty());
     }

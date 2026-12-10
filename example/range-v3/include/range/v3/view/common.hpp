@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_VIEW_COMMON_HPP
 #define RANGES_V3_VIEW_COMMON_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <range/v3/range_fwd.hpp>
@@ -65,23 +67,23 @@ namespace ranges
         CPP_assert(!(common_range<Rng> && view_<Rng>));
         Rng rng_;
 
-        sentinel_t<Rng> end_(std::false_type)
+        sentinel_t<Rng> end_(ranges::cxx14_port::false_type)
         {
             return ranges::end(rng_);
         }
-        iterator_t<Rng> end_(std::true_type)
+        iterator_t<Rng> end_(ranges::cxx14_port::true_type)
         {
             return ranges::begin(rng_) + ranges::distance(rng_);
         }
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng>>)
-        sentinel_t<meta::const_if_c<Const, Rng>> end_(std::false_type) const
+        sentinel_t<meta::const_if_c<Const, Rng>> end_(ranges::cxx14_port::false_type) const
         {
             return ranges::end(rng_);
         }
         template(bool Const = true)(
             requires Const AND range<meta::const_if_c<Const, Rng>>)
-        iterator_t<meta::const_if_c<Const, Rng>> end_(std::true_type) const
+        iterator_t<meta::const_if_c<Const, Rng>> end_(ranges::cxx14_port::true_type) const
         {
             return ranges::begin(rng_) + ranges::distance(rng_);
         }

@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include "../detail/attributes.h"
 #include "../detail/raw_checkers.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -44,7 +45,7 @@ namespace cppsort
             {}
 
             explicit constexpr not_fn_t(F&& func):
-                func(std::move(func))
+                func(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))
             {}
 
             ////////////////////////////////////////////////////////////
@@ -52,34 +53,34 @@ namespace cppsort
 
             template<typename... Args>
             constexpr auto operator()(Args&&... args) &
-                noexcept(noexcept(not utility::as_function(func)(std::forward<Args>(args)...)))
-                -> decltype(not utility::as_function(func)(std::forward<Args>(args)...))
+                noexcept(noexcept(not utility::as_function(func)(static_cast<Args&&>(args)...)))
+                -> decltype(not utility::as_function(func)(static_cast<Args&&>(args)...))
             {
-                return not utility::as_function(func)(std::forward<Args>(args)...);
+                return not utility::as_function(func)(static_cast<Args&&>(args)...);
             }
 
             template<typename... Args>
             constexpr auto operator()(Args&&... args) const&
-                noexcept(noexcept(not utility::as_function(func)(std::forward<Args>(args)...)))
-                -> decltype(not utility::as_function(func)(std::forward<Args>(args)...))
+                noexcept(noexcept(not utility::as_function(func)(static_cast<Args&&>(args)...)))
+                -> decltype(not utility::as_function(func)(static_cast<Args&&>(args)...))
             {
-                return not utility::as_function(func)(std::forward<Args>(args)...);
+                return not utility::as_function(func)(static_cast<Args&&>(args)...);
             }
 
             template<typename... Args>
             constexpr auto operator()(Args&&... args) &&
-                noexcept(noexcept(not utility::as_function(std::move(func))(std::forward<Args>(args)...)))
-                -> decltype(not utility::as_function(std::move(func))(std::forward<Args>(args)...))
+                noexcept(noexcept(not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...)))
+                -> decltype(not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...))
             {
-                return not utility::as_function(std::move(func))(std::forward<Args>(args)...);
+                return not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...);
             }
 
             template<typename... Args>
             constexpr auto operator()(Args&&... args) const&&
-                noexcept(noexcept(not utility::as_function(std::move(func))(std::forward<Args>(args)...)))
-                -> decltype(not utility::as_function(std::move(func))(std::forward<Args>(args)...))
+                noexcept(noexcept(not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...)))
+                -> decltype(not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...))
             {
-                return not utility::as_function(std::move(func))(std::forward<Args>(args)...);
+                return not utility::as_function(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func))(static_cast<Args&&>(args)...);
             }
 
             ////////////////////////////////////////////////////////////
@@ -112,7 +113,7 @@ namespace cppsort
             static constexpr auto construct(F&& func)
                 -> type
             {
-                return type(std::move(func));
+                return type(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func));
             }
         };
 
@@ -130,7 +131,7 @@ namespace cppsort
             static constexpr auto construct(not_fn_t<F>&& func)
                 -> type
             {
-                return std::move(func).base();
+                return static_cast<typename std::remove_reference<decltype((func))>::type&&>(func).base();
             }
         };
 
@@ -148,7 +149,7 @@ namespace cppsort
             static constexpr auto construct(flip_t<not_fn_t<F>>&& func)
                 -> type
             {
-                return type(std::move(func).base().base());
+                return type(static_cast<typename std::remove_reference<decltype((func))>::type&&>(func).base().base());
             }
         };
 
@@ -177,7 +178,7 @@ namespace cppsort
     constexpr auto not_fn(F&& func)
         -> typename detail::not_fn_impl<std::decay_t<F>>::type
     {
-        return detail::not_fn_impl<std::decay_t<F>>::construct(std::forward<F>(func));
+        return detail::not_fn_impl<std::decay_t<F>>::construct(static_cast<F&&>(func));
     }
 }
 

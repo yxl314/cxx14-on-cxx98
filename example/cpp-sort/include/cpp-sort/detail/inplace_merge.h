@@ -21,6 +21,7 @@
 #include "recmerge_forward.h"
 #include "symmerge.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -36,15 +37,15 @@ namespace detail
                        difference_type_t<ForwardIterator> len1,
                        difference_type_t<ForwardIterator> len2,
                        RandomAccessIterator buff, std::ptrdiff_t buff_size,
-                       std::forward_iterator_tag)
+                       cxx14::forward_iterator_tag)
         -> void
     {
         CPPSORT_AUDIT(detail::is_sorted(first, middle, compare, projection));
         CPPSORT_AUDIT(detail::is_sorted(middle, last, compare, projection));
         (void)last;
-        recmerge(std::move(first), len1, std::move(middle), len2,
+        recmerge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), len1, static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), len2,
                  buff, buff_size,
-                 std::move(compare), std::move(projection));
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -58,13 +59,13 @@ namespace detail
                        difference_type_t<BidirectionalIterator> len1,
                        difference_type_t<BidirectionalIterator> len2,
                        RandomAccessIterator buff, std::ptrdiff_t buff_size,
-                       std::bidirectional_iterator_tag tag)
+                       cxx14::bidirectional_iterator_tag tag)
         -> void
     {
         CPPSORT_AUDIT(detail::is_sorted(first, middle, compare, projection));
         CPPSORT_AUDIT(detail::is_sorted(middle, last, compare, projection));
-        recmerge(std::move(first), std::move(middle), std::move(last),
-                 std::move(compare), std::move(projection),
+        recmerge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                  len1, len2, buff, buff_size, tag);
     }
 
@@ -79,13 +80,13 @@ namespace detail
                        difference_type_t<RandomAccessIterator1> len1,
                        difference_type_t<RandomAccessIterator1> len2,
                        RandomAccessIterator2 buff, std::ptrdiff_t buff_size,
-                       std::random_access_iterator_tag)
+                       cxx14::random_access_iterator_tag)
         -> void
     {
         CPPSORT_AUDIT(detail::is_sorted(first, middle, compare, projection));
         CPPSORT_AUDIT(detail::is_sorted(middle, last, compare, projection));
         symmerge(first, 0, middle - first, last - first,
-                 std::move(compare), std::move(projection),
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                  len1, len2, buff, buff_size);
     }
 
@@ -96,7 +97,7 @@ namespace detail
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto inplace_merge(ForwardIterator first, ForwardIterator middle,
                        ForwardIterator last, Compare compare, Projection projection,
-                       std::forward_iterator_tag)
+                       cxx14::forward_iterator_tag)
         -> void
     {
         auto&& comp = utility::as_function(compare);
@@ -109,13 +110,13 @@ namespace detail
         }
         if (first == middle) return;
 
-        auto n0 = std::distance(first, middle);
-        auto n1 = std::distance(middle, last);
+        auto n0 = cxx14::distance(first, middle);
+        auto n1 = cxx14::distance(middle, last);
 
-        auto buffer = temporary_buffer<rvalue_type_t<ForwardIterator>>((std::max)(n0, n1));
-        recmerge(std::move(first), n0, std::move(middle), n1,
+        auto buffer = temporary_buffer<rvalue_type_t<ForwardIterator>>((cxx14::max)(n0, n1));
+        recmerge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), n0, static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), n1,
                  buffer.data(), buffer.size(),
-                 std::move(compare), std::move(projection));
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename BidirectionalIterator, typename Compare, typename Projection>
@@ -124,14 +125,14 @@ namespace detail
                        Compare compare, Projection projection,
                        difference_type_t<BidirectionalIterator> len1,
                        difference_type_t<BidirectionalIterator> len2,
-                       std::bidirectional_iterator_tag)
+                       cxx14::bidirectional_iterator_tag)
         -> void
     {
-        temporary_buffer<rvalue_type_t<BidirectionalIterator>> buffer((std::min)(len1, len2));
+        temporary_buffer<rvalue_type_t<BidirectionalIterator>> buffer((cxx14::min)(len1, len2));
 
         using category = iterator_category_t<BidirectionalIterator>;
-        inplace_merge(std::move(first), std::move(middle), std::move(last),
-                      std::move(compare), std::move(projection),
+        inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       len1, len2, buffer.data(), buffer.size(),
                       category{});
     }
@@ -139,7 +140,7 @@ namespace detail
     template<typename BidirectionalIterator, typename Compare, typename Projection>
     auto inplace_merge(BidirectionalIterator first, BidirectionalIterator middle,
                        BidirectionalIterator last, Compare compare, Projection projection,
-                       std::bidirectional_iterator_tag)
+                       cxx14::bidirectional_iterator_tag)
         -> void
     {
         using category = iterator_category_t<BidirectionalIterator>;
@@ -153,12 +154,12 @@ namespace detail
         }
         if (first == middle) return;
 
-        auto len1 = std::distance(first, middle);
-        auto len2 = std::distance(middle, last);
+        auto len1 = cxx14::distance(first, middle);
+        auto len2 = cxx14::distance(middle, last);
 
-        temporary_buffer<rvalue_type_t<BidirectionalIterator>> buffer((std::min)(len1, len2));
-        inplace_merge(std::move(first), std::move(middle), std::move(last),
-                      std::move(compare), std::move(projection),
+        temporary_buffer<rvalue_type_t<BidirectionalIterator>> buffer((cxx14::min)(len1, len2));
+        inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       len1, len2, buffer.data(), buffer.size(),
                       category{});
     }
@@ -175,8 +176,8 @@ namespace detail
         -> void
     {
         using category = iterator_category_t<ForwardIterator>;
-        inplace_merge(std::move(first), std::move(middle), std::move(last),
-                      std::move(compare), std::move(projection),
+        inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       category{});
     }
 
@@ -189,8 +190,8 @@ namespace detail
         -> void
     {
         using category = iterator_category_t<BidirectionalIterator>;
-        inplace_merge(std::move(first), std::move(middle), std::move(last),
-                      std::move(compare), std::move(projection),
+        inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       len1, len2, category{});
     }
 
@@ -208,8 +209,8 @@ namespace detail
         -> void
     {
         using category = iterator_category_t<ForwardIterator>;
-        inplace_merge(std::move(first), std::move(middle), std::move(last),
-                      std::move(compare), std::move(projection),
+        inplace_merge(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                       len1, len2, buff, buff_size,
                       category{});
     }

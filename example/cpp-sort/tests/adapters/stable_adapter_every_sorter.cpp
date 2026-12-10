@@ -13,6 +13,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 using wrapper = generic_stable_wrapper<int>;
 
@@ -54,7 +55,7 @@ TEMPLATE_TEST_CASE( "every random-access sorter with stable_adapter", "[stable_a
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
     cppsort::stable_t<TestType> sorter;
-    std::vector<wrapper> collection(1000);
+    cxx14::vector<wrapper> collection(1000);
     helpers::iota(collection.begin(), collection.end(), 0, &wrapper::order);
 
     SECTION( "shuffled_16_values" )
@@ -62,7 +63,7 @@ TEMPLATE_TEST_CASE( "every random-access sorter with stable_adapter", "[stable_a
         auto distribution = dist::shuffled_16_values{};
         distribution(collection.begin(), collection.size());
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "descending_plateau" )
@@ -70,7 +71,7 @@ TEMPLATE_TEST_CASE( "every random-access sorter with stable_adapter", "[stable_a
         auto distribution = dist::descending_plateau{};
         distribution(collection.begin(), collection.size());
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }
 
@@ -88,7 +89,7 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with stable_adapter", "[stable_a
                     cppsort::verge_sorter )
 {
     cppsort::stable_t<TestType> sorter;
-    std::list<wrapper> collection(1000);
+    cxx14::list<wrapper> collection(1000);
     helpers::iota(collection.begin(), collection.end(), 0, &wrapper::order);
 
     SECTION( "shuffled_16_values" )
@@ -96,7 +97,7 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with stable_adapter", "[stable_a
         auto distribution = dist::shuffled_16_values{};
         distribution(collection.begin(), collection.size());
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "descending_plateau" )
@@ -104,7 +105,7 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with stable_adapter", "[stable_a
         auto distribution = dist::descending_plateau{};
         distribution(collection.begin(), collection.size());
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }
 
@@ -119,7 +120,7 @@ TEMPLATE_TEST_CASE( "every forward sorter with with stable_adapter", "[stable_ad
 {
     cppsort::stable_t<TestType> sorter;
     const int size = 412;
-    std::forward_list<wrapper> collection(size);
+    cxx14::forward_list<wrapper> collection(size);
     helpers::iota(collection.begin(), collection.end(), 0, &wrapper::order);
 
     SECTION( "shuffled_16_values" )
@@ -127,7 +128,7 @@ TEMPLATE_TEST_CASE( "every forward sorter with with stable_adapter", "[stable_ad
         auto distribution = dist::shuffled_16_values{};
         distribution(collection.begin(), size);
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "descending_plateau" )
@@ -135,6 +136,6 @@ TEMPLATE_TEST_CASE( "every forward sorter with with stable_adapter", "[stable_ad
         auto distribution = dist::descending_plateau{};
         distribution(collection.begin(), size);
         sorter(collection, &wrapper::value);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }

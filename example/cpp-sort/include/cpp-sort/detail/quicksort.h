@@ -18,6 +18,7 @@
 #include "introselect.h"
 #include "iterator_traits.h"
 #include "partition.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -30,12 +31,12 @@ namespace detail
     auto quicksort_fallback(ForwardIterator first, ForwardIterator,
                             difference_type_t<ForwardIterator> size,
                             Compare compare, Projection projection,
-                            std::forward_iterator_tag)
+                            cxx14::forward_iterator_tag)
         -> bool
     {
         if (size < 10) {
-            bubble_sort(std::move(first), size,
-                        std::move(compare), std::move(projection));
+            bubble_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), size,
+                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return true;
         }
         return false;
@@ -45,12 +46,12 @@ namespace detail
     auto quicksort_fallback(BidirectionalIterator first, BidirectionalIterator last,
                             difference_type_t<BidirectionalIterator> size,
                             Compare compare, Projection projection,
-                            std::bidirectional_iterator_tag)
+                            cxx14::bidirectional_iterator_tag)
         -> bool
     {
         if (size < 42) {
-            insertion_sort(std::move(first), std::move(last),
-                           std::move(compare), std::move(projection));
+            insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return true;
         }
         return false;
@@ -79,7 +80,7 @@ namespace detail
         auto median_it = temp.first;
         auto last_1 = temp.second;
 
-        // Put the pivot at position std::prev(last) and partition
+        // Put the pivot at position cxx14::prev(last) and partition
         iter_swap(median_it, last_1);
         auto&& pivot1 = proj(*last_1);
         auto middle1 = detail::partition(
@@ -91,15 +92,15 @@ namespace detail
         iter_swap(middle1, last_1);
         auto&& pivot2 = proj(*middle1);
         auto middle2 = detail::partition(
-            std::next(middle1), last,
+            cxx14::next(middle1), last,
             [&](auto&& elem) { return not comp(pivot2, proj(elem)); }
         );
 
         // Recursive call: heuristic trick here: in real world cases,
         // the middle partition is more likely to be smaller than the
         // right one, so computing its size should generally be cheaper
-        auto size_left = std::distance(first, middle1);
-        auto size_middle = std::distance(middle1, middle2);
+        auto size_left = cxx14::distance(first, middle1);
+        auto size_middle = cxx14::distance(middle1, middle2);
         difference_type size_right = size - size_left - size_middle;
 
         // Recurse in the smallest partition first to limit the call
@@ -113,7 +114,7 @@ namespace detail
         --bad_allowed;
         quicksort(first, middle1, size_left, bad_allowed, compare, projection);
         quicksort(middle2, last, size_right, bad_allowed,
-                  std::move(compare), std::move(projection));
+                  static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename ForwardIterator, typename Compare, typename Projection>
@@ -123,7 +124,7 @@ namespace detail
         -> void
     {
         int bad_allowed = 2 * detail::log2(size);  // Usual introsort recursion limit
-        quicksort(first, last, size, bad_allowed, std::move(compare), std::move(projection));
+        quicksort(first, last, size, bad_allowed, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

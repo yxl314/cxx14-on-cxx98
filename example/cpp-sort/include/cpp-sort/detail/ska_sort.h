@@ -29,6 +29,7 @@
 #include "partition.h"
 #include "pdqsort.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -273,9 +274,9 @@ namespace detail
 
     template<typename T, typename Enable=void>
     struct FallbackSubKey:
-        SubKey<decltype(to_radix_sort_key(std::declval<T>()))>
+        SubKey<decltype(to_radix_sort_key(cxx14::declval<T>()))>
     {
-        using base = SubKey<decltype(to_radix_sort_key(std::declval<T>()))>;
+        using base = SubKey<decltype(to_radix_sort_key(cxx14::declval<T>()))>;
 
         template<typename U>
         static auto sub_key(U&& value, void* data)
@@ -286,8 +287,8 @@ namespace detail
     };
 
     template<typename T>
-    struct FallbackSubKey<T, detail::enable_if_t<not std::is_same<void, decltype(to_unsigned_or_bool(std::declval<T>()))>::value>>:
-        SubKey<decltype(to_unsigned_or_bool(std::declval<T>()))>
+    struct FallbackSubKey<T, detail::enable_if_t<not std::is_same<void, decltype(to_unsigned_or_bool(cxx14::declval<T>()))>::value>>:
+        SubKey<decltype(to_unsigned_or_bool(cxx14::declval<T>()))>
     {};
 
     template<typename T>
@@ -325,7 +326,7 @@ namespace detail
     struct PairSecondSubKey:
         Current
     {
-        static auto sub_key(const std::pair<F, S>& value, void* sort_data)
+        static auto sub_key(const cxx14::pair<F, S>& value, void* sort_data)
             -> decltype(auto)
         {
             return Current::sub_key(value.second, sort_data);
@@ -342,7 +343,7 @@ namespace detail
     struct PairFirstSubKey:
         Current
     {
-        static auto sub_key(const std::pair<F, S>& value, void* sort_data)
+        static auto sub_key(const cxx14::pair<F, S>& value, void* sort_data)
             -> decltype(auto)
         {
             return Current::sub_key(value.first, sort_data);
@@ -356,7 +357,7 @@ namespace detail
     };
 
     template<typename F, typename S>
-    struct SubKey<std::pair<F, S>>:
+    struct SubKey<cxx14::pair<F, S>>:
         PairFirstSubKey<F, S, SubKey<F>>
     {};
 
@@ -400,7 +401,7 @@ namespace detail
         static auto sub_key(const Tuple& value, void* sort_data)
             -> decltype(auto)
         {
-            return Current::sub_key(std::get<Index>(value), sort_data);
+            return Current::sub_key(cxx14::get<Index>(value), sort_data);
         }
 
         using next = typename NextTupleSubKey<Index, typename Current::next, First, More...>::type;
@@ -414,14 +415,14 @@ namespace detail
         static auto sub_key(const Tuple& value, void* sort_data)
             -> decltype(auto)
         {
-            return Current::sub_key(std::get<Index>(value), sort_data);
+            return Current::sub_key(cxx14::get<Index>(value), sort_data);
         }
 
         using next = typename NextTupleSubKey<Index, typename Current::next, First>::type;
     };
 
     template<typename First, typename... More>
-    struct SubKey<std::tuple<First, More...>>:
+    struct SubKey<cxx14::tuple<First, More...>>:
         TupleSubKey<0, SubKey<First>, First, More...>
     {};
 
@@ -442,9 +443,9 @@ namespace detail
 
     template<typename CurrentSubKey, typename T>
     struct ListElementSubKey:
-        SubKey<remove_cvref_t<decltype(std::declval<T>()[0])>>
+        SubKey<remove_cvref_t<decltype(cxx14::declval<T>()[0])>>
     {
-        using base = SubKey<remove_cvref_t<decltype(std::declval<T>()[0])>>;
+        using base = SubKey<remove_cvref_t<decltype(cxx14::declval<T>()[0])>>;
         using next = ListElementSubKey;
 
         template<typename U>
@@ -471,7 +472,7 @@ namespace detail
     };
 
     template<typename T>
-    struct FallbackSubKey<T, detail::enable_if_t<not std::is_same<void, decltype(std::declval<T>()[0])>::value>>:
+    struct FallbackSubKey<T, detail::enable_if_t<not std::is_same<void, decltype(cxx14::declval<T>()[0])>::value>>:
         ListSubKey<T>
     {};
 
@@ -479,7 +480,7 @@ namespace detail
     auto StdSortFallback(RandomAccessIterator begin, RandomAccessIterator end, Projection projection)
         -> void
     {
-        pdqsort(std::move(begin), std::move(end), std::less<>{}, std::move(projection));
+        pdqsort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<std::ptrdiff_t StdSortThreshold, typename RandomAccessIterator, typename Projection>
@@ -493,7 +494,7 @@ namespace detail
         if (num_elements >= StdSortThreshold) {
             return false;
         }
-        StdSortFallback(std::move(begin), std::move(end), std::move(projection));
+        StdSortFallback(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return true;
     }
 
@@ -520,10 +521,10 @@ namespace detail
             -> void
         {
             if (num_elements < AmericanFlagSortThreshold) {
-                american_flag_sort(std::move(begin), std::move(end), std::move(projection),
+                american_flag_sort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                    next_sort, sort_data);
             } else {
-                ska_byte_sort(std::move(begin), std::move(end), std::move(projection),
+                ska_byte_sort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                               next_sort, sort_data);
             }
         }
@@ -687,8 +688,8 @@ namespace detail
                          void* next_sort_data)
             -> void
         {
-            next_sort(std::move(begin), std::move(end), num_elements,
-                      std::move(projection), next_sort_data);
+            next_sort(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), num_elements,
+                      static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), next_sort_data);
         }
     };
 
@@ -859,7 +860,7 @@ namespace detail
     template<std::ptrdiff_t StdSortThreshold, std::ptrdiff_t AmericanFlagSortThreshold,
              typename CurrentSubKey, typename SubKeyType>
     struct FallbackInplaceSorter<StdSortThreshold, AmericanFlagSortThreshold, CurrentSubKey, SubKeyType,
-                                 detail::enable_if_t<not std::is_same<void, decltype(std::declval<SubKeyType>()[0])>::value>>:
+                                 detail::enable_if_t<not std::is_same<void, decltype(cxx14::declval<SubKeyType>()[0])>::value>>:
         ListInplaceSorter<StdSortThreshold, AmericanFlagSortThreshold, CurrentSubKey, SubKeyType>
     {};
 
@@ -896,8 +897,8 @@ namespace detail
                 next_sort = nullptr;
             }
             InplaceSorter<StdSortThreshold, AmericanFlagSortThreshold, CurrentSubKey>::sort(
-                std::move(begin), std::move(end), num_elements,
-                std::move(projection), next_sort, next_sort_data);
+                static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end), num_elements,
+                static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), next_sort, next_sort_data);
         }
     };
 
@@ -913,7 +914,7 @@ namespace detail
     {
         using SubKey = SubKey<projected_t<RandomAccessIterator, Projection>>;
         SortStarter<StdSortThreshold, AmericanFlagSortThreshold, SubKey>::sort(begin, end, end - begin,
-                                                                               std::move(projection));
+                                                                               static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename Projection>
@@ -921,8 +922,8 @@ namespace detail
                   Projection projection)
         -> void
     {
-        detail::inplace_radix_sort<128, 1024>(std::move(begin), std::move(end),
-                                              std::move(projection));
+        detail::inplace_radix_sort<128, 1024>(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end),
+                                              static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -933,7 +934,7 @@ namespace detail
 
     template<typename T>
     using has_indexing_operator_t
-        = remove_cvref_t<decltype(std::declval<T&>()[0])>;
+        = remove_cvref_t<decltype(cxx14::declval<T&>()[0])>;
 
     template<template<typename...> class Op, typename... Args>
     using is_index_ska_sortable = is_ska_sortable<detected_t<Op, Args...>>;
@@ -941,7 +942,7 @@ namespace detail
     // A bit hackish, but I'm bad at workarounds...
     template<>
     struct is_ska_sortable<nonesuch>:
-        std::false_type
+        cxx14::false_type
     {};
 
     template<typename T>
@@ -954,12 +955,12 @@ namespace detail
 
     template<typename T>
     struct is_ska_sortable<T*>:
-        std::true_type
+        cxx14::true_type
     {};
 
     template<>
     struct is_ska_sortable<float>:
-        std::integral_constant<bool,
+        cxx14::integral_constant<bool,
             sizeof(float) == sizeof(std::uint32_t) &&
             std::numeric_limits<float>::is_iec559
         >
@@ -967,24 +968,42 @@ namespace detail
 
     template<>
     struct is_ska_sortable<double>:
-        std::integral_constant<bool,
+        cxx14::integral_constant<bool,
             sizeof(double) == sizeof(std::uint64_t) &&
             std::numeric_limits<double>::is_iec559
         >
     {};
 
     template<typename T, typename U>
-    struct is_ska_sortable<std::pair<T, U>>:
+    struct is_ska_sortable<cxx14::pair<T, U>>:
         conjunction<
             is_ska_sortable<T>,
             is_ska_sortable<U>
         >
     {};
 
-    template<typename... Args>
-    struct is_ska_sortable<std::tuple<Args...>>:
+    // Port adaptation: cxx14::tuple is not a variadic template (the pure C++98
+    // port uses 8 defaulted parameters padded with null_type), so the std-style
+    // `tuple<Args...>` partial specialization cannot be expressed.  Spell the
+    // fixed arity and treat null_type padding as trivially ska-sortable.
+    template<>
+    struct is_ska_sortable<cxx14::null_type>:
+        cxx14::true_type
+    {};
+
+    template<>
+    struct is_ska_sortable<cxx14::tuple<>>:
+        cxx14::true_type
+    {};
+
+    template<typename T0, typename T1, typename T2, typename T3,
+             typename T4, typename T5, typename T6, typename T7>
+    struct is_ska_sortable<cxx14::tuple<T0, T1, T2, T3, T4, T5, T6, T7>>:
         conjunction<
-            is_ska_sortable<Args>...
+            is_ska_sortable<T0>, is_ska_sortable<T1>,
+            is_ska_sortable<T2>, is_ska_sortable<T3>,
+            is_ska_sortable<T4>, is_ska_sortable<T5>,
+            is_ska_sortable<T6>, is_ska_sortable<T7>
         >
     {};
 

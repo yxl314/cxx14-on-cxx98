@@ -9,6 +9,7 @@
 #include <cpp-sort/comparators/case_insensitive_less.h>
 #include <cpp-sort/refined.h>
 #include <cpp-sort/sorters/heap_sorter.h>
+#include <cxx14/cxx14.hpp>
 
 namespace sub
 {
@@ -35,7 +36,7 @@ namespace sub
 
 TEST_CASE( "case-insensitive string comparison with case_insensitive_less", "[comparison]" )
 {
-    std::array<std::string, 9> array = {
+    cxx14::array<std::string, 9> array = {
         "awry",
         "Banana",
         "greaTEr",
@@ -47,7 +48,7 @@ TEST_CASE( "case-insensitive string comparison with case_insensitive_less", "[co
         "aROused"
     };
 
-    std::array<std::string, 9> expected = {
+    cxx14::array<std::string, 9> expected = {
         "aROma",
         "aROused",
         "awry",

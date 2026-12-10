@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_PRIMITIVES_HPP
 #define RANGES_V3_RANGE_PRIMITIVES_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <concepts/concepts.hpp>
 
 #include <range/v3/range_fwd.hpp>
@@ -176,7 +178,7 @@ namespace ranges
     ///     and does not include a declaration of `ranges::size`, and
     ///     `disable_sized_range<std::remove_cvref_t<T>>` is false.
     ///   * Otherwise, `static_cast<U>(ranges::end(E) - ranges::begin(E))` where `U` is
-    ///     `std::make_unsigned_t<iter_difference_t<iterator_t<T>>>` if
+    ///     `cxx14::make_unsigned_t<iter_difference_t<iterator_t<T>>>` if
     ///     `iter_difference_t<iterator_t<T>>` satisfies `integral` and
     ///     `iter_difference_t<iterator_t<T>>` otherwise; except that `E` is
     ///     evaluated once, if it is a valid expression and the types `I` and `S` of
@@ -229,7 +231,7 @@ namespace ranges
                 using invoke =
                     meta::invoke<
                         meta::conditional_t<
-                            std::is_pointer<_begin_::_t<R>>::value,
+                            cxx14::is_pointer<_begin_::_t<R>>::value,
                             _pointer_iterator_,
                             _contiguous_iterator_>,
                         R>;
@@ -247,7 +249,7 @@ namespace ranges
         public:
             template(typename R)(
                 requires has_member_data<R &> AND
-                    std::is_pointer<_result_t<R &>>::value)
+                    cxx14::is_pointer<_result_t<R &>>::value)
             constexpr _result_t<R &> operator()(R & r) const //
                 noexcept(noexcept(r.data()))
             {
@@ -255,7 +257,7 @@ namespace ranges
             }
             template(typename R)(
                 requires (!has_member_data<R &>) AND
-                    std::is_pointer<_begin_::_t<R>>::value)
+                    cxx14::is_pointer<_begin_::_t<R>>::value)
             constexpr _result_t<R> operator()(R && r) const //
                 noexcept(noexcept(ranges::begin((R &&) r)))
             {
@@ -263,7 +265,7 @@ namespace ranges
             }
             template(typename R)(
                 requires (!has_member_data<R &>) AND
-                    (!std::is_pointer<_begin_::_t<R>>::value) AND
+                    (!cxx14::is_pointer<_begin_::_t<R>>::value) AND
                     contiguous_iterator<_begin_::_t<R>>)
             constexpr _result_t<R> operator()(R && r) const //
                 noexcept(noexcept(

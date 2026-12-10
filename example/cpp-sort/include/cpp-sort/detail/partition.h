@@ -21,6 +21,7 @@
 #include <utility>
 #include <cpp-sort/utility/iter_move.h>
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,7 +29,7 @@ namespace detail
 {
     template<typename Predicate, typename ForwardIterator>
     auto partition_impl(ForwardIterator first, ForwardIterator last, Predicate pred,
-                        std::forward_iterator_tag)
+                        cxx14::forward_iterator_tag)
         -> ForwardIterator
     {
         while (true) {
@@ -52,7 +53,7 @@ namespace detail
 
     template<typename Predicate, typename BidirectionalIterator>
     auto partition_impl(BidirectionalIterator first, BidirectionalIterator last, Predicate pred,
-                        std::bidirectional_iterator_tag)
+                        cxx14::bidirectional_iterator_tag)
         -> BidirectionalIterator
     {
         while (true) {
@@ -81,7 +82,7 @@ namespace detail
         -> ForwardIterator
     {
         return partition_impl<Predicate&>(
-            std::move(first), std::move(last), pred,
+            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), pred,
             iterator_category_t<ForwardIterator>{}
         );
     }

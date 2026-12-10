@@ -22,13 +22,14 @@
 #include "../bitops.h"
 #include "../type_traits.h"
 #include "../upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
     namespace detail
     {
         template<typename Compare, typename Projection, typename... Args>
-        auto list_insertion_sort(std::list<Args...>& collection,
+        auto list_insertion_sort(cxx14::list<Args...>& collection,
                                  Compare compare, Projection projection)
             -> void
         {
@@ -39,7 +40,7 @@ namespace cppsort
             if (it == last) return;
 
             // Size of the list where a value is inserted
-            typename std::list<Args...>::difference_type size = 1;
+            typename cxx14::list<Args...>::difference_type size = 1;
 
             ++it;
             while (it != last) {
@@ -48,7 +49,7 @@ namespace cppsort
                 if (insertion_point == it) {
                     ++it;
                 } else {
-                    auto next = std::next(it);
+                    auto next = cxx14::next(it);
                     collection.splice(insertion_point, collection, it);
                     it = next;
                 }
@@ -57,7 +58,7 @@ namespace cppsort
         }
 
         template<typename Compare, typename Projection, typename... Args>
-        auto flist_insertion_sort(std::forward_list<Args...>& collection,
+        auto flist_insertion_sort(cxx14::forward_list<Args...>& collection,
                                   Compare compare, Projection projection)
             -> void
         {
@@ -69,16 +70,16 @@ namespace cppsort
             if (++it == last) return;
 
             // Size of the list where a value is inserted
-            typename std::forward_list<Args...>::difference_type size = 1;
+            typename cxx14::forward_list<Args...>::difference_type size = 1;
 
-            while (std::next(it) != last) {
+            while (cxx14::next(it) != last) {
                 // Binary search to find where to insert the value, we can't
                 // use upper_bound because of the specificities of forward_list
-                auto&& value = proj(*std::next(it));
+                auto&& value = proj(*cxx14::next(it));
                 auto insertion_point = collection.before_begin();
                 for (auto search_size = size ; search_size > 0 ;) {
-                    auto search_it = std::next(insertion_point, half(search_size));
-                    if (not comp(value, proj(*std::next(search_it)))) {
+                    auto search_it = cxx14::next(insertion_point, half(search_size));
+                    if (not comp(value, proj(*cxx14::next(search_it)))) {
                         insertion_point = ++search_it;
                         search_size -= half(search_size) + 1;
                     } else {
@@ -103,38 +104,38 @@ namespace cppsort
         detail::container_aware_adapter_base<insertion_sorter>,
         detail::sorter_facade_fptr<
             container_aware_adapter<insertion_sorter>,
-            std::is_empty<insertion_sorter>::value
+            cxx14::is_empty<insertion_sorter>::value
         >
     {
         container_aware_adapter() = default;
         constexpr explicit container_aware_adapter(insertion_sorter) noexcept {}
 
         ////////////////////////////////////////////////////////////
-        // std::list
+        // cxx14::list
 
         template<typename... Args>
-        auto operator()(std::list<Args...>& iterable) const
+        auto operator()(cxx14::list<Args...>& iterable) const
             -> void
         {
-            detail::list_insertion_sort(iterable, std::less<>{}, utility::identity{});
+            detail::list_insertion_sort(iterable, cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::list<Args...>, Compare>
             >
         {
-            detail::list_insertion_sort(iterable, std::move(compare), utility::identity{});
+            detail::list_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>>
+                is_projection_v<Projection, cxx14::list<Args...>>
             >
         {
-            detail::list_insertion_sort(iterable, std::less<>{}, std::move(projection));
+            detail::list_insertion_sort(iterable, cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -142,42 +143,42 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::list<Args...>, Compare>
             >
         >
-        auto operator()(std::list<Args...>& iterable,
+        auto operator()(cxx14::list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
-            detail::list_insertion_sort(iterable, std::move(compare), std::move(projection));
+            detail::list_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::forward_list
+        // cxx14::forward_list
 
         template<typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable) const
+        auto operator()(cxx14::forward_list<Args...>& iterable) const
             -> void
         {
-            detail::flist_insertion_sort(iterable, std::less<>{}, utility::identity{});
+            detail::flist_insertion_sort(iterable, cxx14::less<>{}, utility::identity{});
         }
 
         template<typename Compare, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Compare compare) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Compare compare) const
             -> detail::enable_if_t<
-                is_projection_v<utility::identity, std::forward_list<Args...>, Compare>
+                is_projection_v<utility::identity, cxx14::forward_list<Args...>, Compare>
             >
         {
-            detail::flist_insertion_sort(iterable, std::move(compare), utility::identity{});
+            detail::flist_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::identity{});
         }
 
         template<typename Projection, typename... Args>
-        auto operator()(std::forward_list<Args...>& iterable, Projection projection) const
+        auto operator()(cxx14::forward_list<Args...>& iterable, Projection projection) const
             -> detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>>
+                is_projection_v<Projection, cxx14::forward_list<Args...>>
             >
         {
-            detail::flist_insertion_sort(iterable, std::less<>{}, std::move(projection));
+            detail::flist_insertion_sort(iterable, cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         template<
@@ -185,14 +186,14 @@ namespace cppsort
             typename Projection,
             typename... Args,
             typename = detail::enable_if_t<
-                is_projection_v<Projection, std::forward_list<Args...>, Compare>
+                is_projection_v<Projection, cxx14::forward_list<Args...>, Compare>
             >
         >
-        auto operator()(std::forward_list<Args...>& iterable,
+        auto operator()(cxx14::forward_list<Args...>& iterable,
                         Compare compare, Projection projection) const
             -> void
         {
-            detail::flist_insertion_sort(iterable, std::move(compare), std::move(projection));
+            detail::flist_insertion_sort(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         ////////////////////////////////////////////////////////////
@@ -201,17 +202,17 @@ namespace cppsort
         template<
             typename First, typename... Args,
             typename = detail::enable_if_t<
-                not detail::is_specialization_of_v<detail::remove_cvref_t<First>, std::list> &&
-                not detail::is_specialization_of_v<detail::remove_cvref_t<First>, std::forward_list>
+                not detail::is_specialization_of_v<detail::remove_cvref_t<First>, cxx14::list> &&
+                not detail::is_specialization_of_v<detail::remove_cvref_t<First>, cxx14::forward_list>
             >
         >
         auto operator()(First&& first, Args&&... args) const
             -> decltype(detail::container_aware_adapter_base<insertion_sorter>::operator()(
-                   std::forward<First>(first), std::forward<Args>(args)...
+                   static_cast<First&&>(first), static_cast<Args&&>(args)...
             ))
         {
             return detail::container_aware_adapter_base<insertion_sorter>::operator()(
-                std::forward<First>(first), std::forward<Args>(args)...
+                static_cast<First&&>(first), static_cast<Args&&>(args)...
             );
         }
     };

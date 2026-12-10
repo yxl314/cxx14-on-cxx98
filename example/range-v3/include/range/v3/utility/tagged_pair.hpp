@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_TAGGED_PAIR_HPP
 #define RANGES_V3_UTILITY_TAGGED_PAIR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -86,20 +88,20 @@ namespace ranges
         template(typename Other)(
             requires can_convert<Other>::value)          //
         constexpr tagged(tagged<Other, Tags...> && that) //
-            noexcept(std::is_nothrow_constructible<Base, Other>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Base, Other>::value)
           : base_t(static_cast<Other &&>(that))
         {}
         template(typename Other)(
             requires can_convert<Other>::value)               //
         constexpr tagged(tagged<Other, Tags...> const & that) //
-            noexcept(std::is_nothrow_constructible<Base, Other const &>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<Base, Other const &>::value)
           : base_t(static_cast<Other const &>(that))
         {}
         template(typename Other)(
             requires can_convert<Other>::value) //
         constexpr tagged & operator=(tagged<Other, Tags...> && that) //
             noexcept(
-                noexcept(std::declval<Base &>() = static_cast<Other &&>(that)))
+                noexcept(cxx14::declval<Base &>() = static_cast<Other &&>(that)))
         {
             static_cast<Base &>(*this) = static_cast<Other &&>(that);
             return *this;
@@ -108,16 +110,16 @@ namespace ranges
             requires can_convert<Other>::value) //
         constexpr tagged & operator=(tagged<Other, Tags...> const & that) //
             noexcept(
-                noexcept(std::declval<Base &>() = static_cast<Other const &>(that)))
+                noexcept(cxx14::declval<Base &>() = static_cast<Other const &>(that)))
         {
             static_cast<Base &>(*this) = static_cast<Other const &>(that);
             return *this;
         }
         template(typename U)(
             requires (!same_as<tagged, detail::decay_t<U>>) AND
-                satisfies<Base &, std::is_assignable, U>)
+                satisfies<Base &, ranges::cxx14_port::is_assignable, U>)
         constexpr tagged & operator=(U && u) //
-            noexcept(noexcept(std::declval<Base &>() = static_cast<U &&>(u)))
+            noexcept(noexcept(cxx14::declval<Base &>() = static_cast<U &&>(u)))
         {
             static_cast<Base &>(*this) = static_cast<U &&>(u);
             return *this;
@@ -162,7 +164,7 @@ namespace ranges
              typename R = tagged_pair<Tag1(bind_element_t<T1>), Tag2(bind_element_t<T2>)>>
     RANGES_DEPRECATED("ranges::make_tagged_pair is deprecated.")
     constexpr R make_tagged_pair(T1 && t1, T2 && t2) noexcept(
-        std::is_nothrow_constructible<R, T1, T2>::value)
+        ranges::cxx14_port::is_nothrow_constructible<R, T1, T2>::value)
     {
         return {static_cast<T1 &&>(t1), static_cast<T2 &&>(t2)};
     }
@@ -187,7 +189,7 @@ namespace ranges
                 getter & operator=(getter &&) = default;                                \
                 getter & operator=(getter const &) = default;                           \
                 constexpr meta::_t<std::tuple_element<I, Untagged>> & NAME() &          \
-                    noexcept(noexcept(detail::adl_get<I>(std::declval<Untagged &>())))  \
+                    noexcept(noexcept(detail::adl_get<I>(cxx14::declval<Untagged &>())))  \
                 {                                                                       \
                     return detail::adl_get<I>(static_cast<Untagged &>(*this));          \
                 }                                                                       \
@@ -198,7 +200,7 @@ namespace ranges
                 }                                                                       \
                 constexpr meta::_t<std::tuple_element<I, Untagged>> const & NAME()      \
                     const & noexcept(                                                   \
-                        noexcept(detail::adl_get<I>(std::declval<Untagged const &>()))) \
+                        noexcept(detail::adl_get<I>(cxx14::declval<Untagged const &>()))) \
                 {                                                                       \
                     return detail::adl_get<I>(static_cast<Untagged const &>(*this));    \
                 }                                                                       \

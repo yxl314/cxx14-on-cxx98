@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_DROP_EXACTLY_HPP
 #define RANGES_V3_VIEW_DROP_EXACTLY_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -54,16 +56,16 @@ namespace ranges
         // random_access_range == true
         template(bool Const = true)(
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)
-        iterator_t<meta::const_if_c<Const, Rng>> get_begin_(std::true_type) const
+        iterator_t<meta::const_if_c<Const, Rng>> get_begin_(ranges::cxx14_port::true_type) const
         {
             return next(ranges::begin(rng_), n_);
         }
-        iterator_t<Rng> get_begin_(std::true_type)
+        iterator_t<Rng> get_begin_(ranges::cxx14_port::true_type)
         {
             return next(ranges::begin(rng_), n_);
         }
         // random_access_range == false
-        iterator_t<Rng> get_begin_(std::false_type)
+        iterator_t<Rng> get_begin_(ranges::cxx14_port::false_type)
         {
             using cache_t =
                 detail::non_propagating_cache<iterator_t<Rng>, drop_exactly_view<Rng>>;
@@ -93,7 +95,7 @@ namespace ranges
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)
         iterator_t<meta::const_if_c<Const, Rng>> begin() const
         {
-            return this->get_begin_(std::true_type{});
+            return this->get_begin_(ranges::cxx14_port::true_type{});
         }
         template(bool Const = true)(
             requires Const AND random_access_range<meta::const_if_c<Const, Rng>>)

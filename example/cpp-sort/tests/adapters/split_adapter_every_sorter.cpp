@@ -11,6 +11,7 @@
 #include <cpp-sort/sorters.h>
 #include <cpp-sort/utility/buffer.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "every random-access sorter with split_adapter", "[split_adapter]",
                     cppsort::adaptive_shivers_sorter,
@@ -40,14 +41,14 @@ TEMPLATE_TEST_CASE( "every random-access sorter with split_adapter", "[split_ada
                     cppsort::tim_sorter,
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
-    std::vector<double> collection;
+    cxx14::vector<double> collection;
     collection.reserve(1'000);
     auto distribution = dist::inversions(0.2); // Big enough merges
-    distribution.call<double>(std::back_inserter(collection), 1'000);
+    distribution.call<double>(cxx14::back_inserter(collection), 1'000);
 
     cppsort::split_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "every bidirectional sorter with split_adapter", "[split_adapter]",
@@ -63,11 +64,11 @@ TEMPLATE_TEST_CASE( "every bidirectional sorter with split_adapter", "[split_ada
                     cppsort::slab_sorter,
                     cppsort::splay_sorter )
 {
-    std::list<double> collection;
+    cxx14::list<double> collection;
     auto distribution = dist::inversions(0.2); // Big enough merges
-    distribution.call<double>(std::back_inserter(collection), 1'000);
+    distribution.call<double>(cxx14::back_inserter(collection), 1'000);
 
     cppsort::split_adapter<TestType> sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

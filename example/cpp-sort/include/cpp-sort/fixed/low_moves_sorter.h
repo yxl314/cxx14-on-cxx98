@@ -36,7 +36,7 @@ namespace cppsort
         {
             template<
                 typename RandomAccessIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<is_projection_iterator_v<
                     Projection, RandomAccessIterator, Compare
@@ -51,7 +51,7 @@ namespace cppsort
                 // There are specializations for N < 5, so unchecked_minmax_element
                 // will always be passed at least 2 elements
                 RandomAccessIterator min, max;
-                std::tie(min, max) = unchecked_minmax_element(first, last, compare, projection);
+                cxx14::tie(min, max) = unchecked_minmax_element(first, last, compare, projection);
                 --last;
 
                 if (max == first && min == last) {
@@ -74,8 +74,8 @@ namespace cppsort
                 }
 
                 ++first;
-                low_moves_sorter<N-2u>{}(std::move(first), std::move(last),
-                                         std::move(compare), std::move(projection));
+                low_moves_sorter<N-2u>{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         };
 
@@ -101,20 +101,20 @@ namespace cppsort
     template<std::size_t N>
     struct sorter_traits<low_moves_sorter<N>>
     {
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
 
         // Some of the algorithms are stable, some other are not,
         // the stability *could* be documented depending on which
         // fixed-size algorithms are used, but it would be lots of
         // work...
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
     template<>
     struct fixed_sorter_traits<low_moves_sorter>
     {
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 }
 
@@ -122,5 +122,6 @@ namespace cppsort
 #include "../detail/low_moves/sort2.h"
 #include "../detail/low_moves/sort3.h"
 #include "../detail/low_moves/sort4.h"
+#include <cxx14/cxx14.hpp>
 
 #endif // CPPSORT_FIXED_LOW_MOVES_SORTER_H_

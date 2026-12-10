@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <utility>
 #include <cpp-sort/detail/memory.h>
+#include <cxx14/cxx14.hpp>
 
 ////////////////////////////////////////////////////////////
 // Vector with a tiny size
@@ -38,7 +39,7 @@ class test_vector_iterator
         ////////////////////////////////////////////////////////////
         // Public types
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
         using value_type        = T;
         using difference_type   = DifferenceType;
         using pointer           = value_type*;
@@ -335,6 +336,12 @@ class test_vector
             end_ = memory_;
         }
 
+        auto push_back(const T& value)
+            -> void
+        {
+            emplace_back(value);
+        }
+
         auto push_back(T& value)
             -> void
         {
@@ -344,7 +351,7 @@ class test_vector
         auto push_back(T&& value)
             -> void
         {
-            emplace_back(std::move(value));
+            emplace_back(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
         }
 
         template<typename... Args>
@@ -354,7 +361,7 @@ class test_vector
             if (end_ - memory_ >= capacity_) {
                 throw test_vector_error("capacity reached when calling emplace_back()");
             }
-            ::new(end_) T(std::forward<Args>(args)...);
+            ::new(end_) T(static_cast<Args&&>(args)...);
             ++end_;
         }
 

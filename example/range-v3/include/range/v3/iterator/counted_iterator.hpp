@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ITERATOR_COUNTED_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_COUNTED_ITERATOR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -81,15 +83,15 @@ namespace ranges
         I current_{};
         iter_difference_t<I> cnt_{0};
 
-        constexpr void post_increment_(std::true_type)
+        constexpr void post_increment_(ranges::cxx14_port::true_type)
         {
-            CPP_assert(std::is_void<decltype(current_++)>());
+            CPP_assert(ranges::cxx14_port::is_void<decltype(current_++)>());
             ++current_;
             --cnt_;
         }
-        constexpr auto post_increment_(std::false_type) -> decltype(current_++)
+        constexpr auto post_increment_(ranges::cxx14_port::false_type) -> decltype(current_++)
         {
-            CPP_assert(!std::is_void<decltype(current_++)>());
+            CPP_assert(!ranges::cxx14_port::is_void<decltype(current_++)>());
             auto && tmp = current_++;
             --cnt_;
             return static_cast<decltype(tmp) &&>(tmp);
@@ -159,16 +161,16 @@ namespace ranges
 #ifdef RANGES_WORKAROUND_MSVC_677925
         template(typename I2 = I)(
             requires (!forward_iterator<I2>)) //
-        constexpr auto operator++(int) -> decltype(std::declval<I2 &>()++)
+        constexpr auto operator++(int) -> decltype(cxx14::declval<I2 &>()++)
 #else  // ^^^ workaround ^^^ / vvv no workaround vvv
         CPP_member
         constexpr auto operator++(int) //
-            -> CPP_ret(decltype(std::declval<I &>()++))(
+            -> CPP_ret(decltype(cxx14::declval<I &>()++))(
                 requires (!forward_iterator<I>))
 #endif // RANGES_WORKAROUND_MSVC_677925
         {
             RANGES_EXPECT(cnt_ > 0);
-            return post_increment_(std::is_void<decltype(current_++)>());
+            return post_increment_(ranges::cxx14_port::is_void<decltype(current_++)>());
         }
 
         CPP_member

@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_VIEW_SUBRANGE_HPP
 #define RANGES_V3_VIEW_SUBRANGE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -55,10 +57,10 @@ namespace ranges
             // A conversion is a slicing conversion if the source and the destination
             // are both pointers, and if the pointed-to types differ after removing
             // cv qualifiers.
-            (!(std::is_pointer<decay_t<From>>::value &&
-                std::is_pointer<decay_t<To>>::value &&
-                not_same_as_<std::remove_pointer_t<decay_t<From>>,
-                             std::remove_pointer_t<decay_t<To>>>));
+            (!(cxx14::is_pointer<decay_t<From>>::value &&
+                cxx14::is_pointer<decay_t<To>>::value &&
+                not_same_as_<cxx14::remove_pointer_t<decay_t<From>>,
+                             cxx14::remove_pointer_t<decay_t<To>>>));
 
         template<std::size_t N, typename T>
         using tuple_element_fun_t = void (*)(meta::_t<std::tuple_element<N, T>> const &);
@@ -91,8 +93,7 @@ namespace ranges
 
         template(typename T)( //
         concept (pair_like_)(T), //
-            is_complete_<std::tuple_size<T>> AND
-            derived_from<std::tuple_size<T>, meta::size_t<2>> AND
+            ranges::cxx14_port::tuple_size_is<std::tuple_size<T>, 2>::value AND
             detail::pair_like_impl_<T>);
 
         /// \concept pair_like
@@ -271,11 +272,11 @@ namespace ranges
             return PairLike(first_(), last_());
         }
 
-        constexpr I begin() const noexcept(std::is_nothrow_copy_constructible<I>::value)
+        constexpr I begin() const noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<I>::value)
         {
             return first_();
         }
-        constexpr S end() const noexcept(std::is_nothrow_copy_constructible<S>::value)
+        constexpr S end() const noexcept(ranges::cxx14_port::is_nothrow_copy_constructible<S>::value)
         {
             return last_();
         }

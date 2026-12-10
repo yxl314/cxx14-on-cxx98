@@ -13,6 +13,8 @@
 #ifndef CPP_TYPE_TRAITS_HPP
 #define CPP_TYPE_TRAITS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <tuple>
 #include <utility>
 #include <type_traits>
@@ -22,14 +24,14 @@ namespace concepts
 {
     template<typename T>
     using remove_cvref_t =
-        typename std::remove_cv<
-            typename std::remove_reference<T>::type>::type;
+        typename cxx14::remove_cv<
+            typename ranges::cxx14_port::remove_reference<T>::type>::type;
 
     /// \cond
     namespace detail
     {
         template<typename From, typename To>
-        using is_convertible = std::is_convertible<meta::_t<std::add_rvalue_reference<From>>, To>;
+        using is_convertible = ranges::cxx14_port::is_convertible<meta::_t<ranges::cxx14_port::add_rvalue_reference<From>>, To>;
 
         template<bool>
         struct if_else_
@@ -93,7 +95,7 @@ namespace concepts
 
         template<typename T, typename U, typename R = _builtin_common_t<T &, U &>>
         using _rref_res =
-            if_else_t<std::is_reference<R>::value, meta::_t<std::remove_reference<R>> &&, R>;
+            if_else_t<ranges::cxx14_port::is_reference<R>::value, meta::_t<ranges::cxx14_port::remove_reference<R>> &&, R>;
 
         template<typename T, typename U>
         using _lref_res = _cond_res<_copy_cv<T, U> &, _copy_cv<U, T> &>;
@@ -128,7 +130,7 @@ namespace concepts
         using as_cref_t = typename as_cref_<T>::type;
 
         template<typename T>
-        using decay_t = typename std::decay<T>::type;
+        using decay_t = typename ranges::cxx14_port::decay<T>::type;
 
     #if !defined(__GNUC__) || defined(__clang__)
         template<typename T, typename U, typename = void>
@@ -136,7 +138,7 @@ namespace concepts
         {};
         template<typename T, typename U>
         struct _builtin_common_3<T, U, meta::void_<_cond_res<as_cref_t<T>, as_cref_t<U>>>>
-            : std::decay<_cond_res<as_cref_t<T>, as_cref_t<U>>>
+            : ranges::cxx14_port::decay<_cond_res<as_cref_t<T>, as_cref_t<U>>>
         {};
         template<typename T, typename U, typename = void>
         struct _builtin_common_2
@@ -144,7 +146,7 @@ namespace concepts
         {};
         template<typename T, typename U>
         struct _builtin_common_2<T, U, meta::void_<_cond_res<T, U>>>
-            : std::decay<_cond_res<T, U>>
+            : ranges::cxx14_port::decay<_cond_res<T, U>>
         {};
         template<typename T, typename U, typename /* = void */>
         struct _builtin_common
@@ -176,7 +178,7 @@ namespace concepts
         {};
         template<typename T, typename U>
         struct _builtin_common_3<T, U, meta::void_<_cond_res<as_cref_t<T>, as_cref_t<U>>>>
-            : std::decay<_cond_res<as_cref_t<T>, as_cref_t<U>>>
+            : ranges::cxx14_port::decay<_cond_res<as_cref_t<T>, as_cref_t<U>>>
         {};
         template<typename T, typename U, typename = void>
         struct _builtin_common_2
@@ -184,7 +186,7 @@ namespace concepts
         {};
         template<typename T, typename U>
         struct _builtin_common_2<T, U, meta::void_<_cond_res<T, U>>>
-            : std::decay<_cond_res<T, U>>
+            : ranges::cxx14_port::decay<_cond_res<T, U>>
         {};
         template<typename T, typename U, typename /* = void */>
         struct _builtin_common
@@ -235,7 +237,7 @@ namespace concepts
     ///
 
     /// Users should specialize this to hook the \c common_with concept
-    /// until \c std gets a SFINAE-friendly \c std::common_type and there's
+    /// until \c std gets a SFINAE-friendly \c cxx14::common_type and there's
     /// some sane way to deal with cv and ref qualifiers.
     template<typename ...Ts>
     struct common_type
@@ -243,7 +245,7 @@ namespace concepts
 
     template<typename T>
     struct common_type<T>
-        : std::decay<T>
+        : ranges::cxx14_port::decay<T>
     {};
 
     template<typename T, typename U>
@@ -283,9 +285,9 @@ namespace concepts
     namespace detail
     {
         using _rref =
-            meta::quote_trait<std::add_rvalue_reference>;
+            meta::quote_trait<ranges::cxx14_port::add_rvalue_reference>;
         using _lref =
-            meta::quote_trait<std::add_lvalue_reference>;
+            meta::quote_trait<ranges::cxx14_port::add_lvalue_reference>;
 
         template<typename>
         struct _xref
@@ -298,14 +300,14 @@ namespace concepts
         {
             template<typename U>
             using invoke =
-                meta::_t<std::add_rvalue_reference<meta::invoke<_xref<T>, U>>>;
+                meta::_t<ranges::cxx14_port::add_rvalue_reference<meta::invoke<_xref<T>, U>>>;
         };
         template<typename T>
         struct _xref<T &>
         {
             template<typename U>
             using invoke =
-                meta::_t<std::add_lvalue_reference<meta::invoke<_xref<T>, U>>>;
+                meta::_t<ranges::cxx14_port::add_lvalue_reference<meta::invoke<_xref<T>, U>>>;
         };
         template<typename T>
         struct _xref<T const>
@@ -343,7 +345,7 @@ namespace concepts
         {};
 
         template<typename T, typename U>
-        struct _common_reference2<T, U, if_t<std::is_reference<_builtin_common_t<T, U>>::value>>
+        struct _common_reference2<T, U, if_t<ranges::cxx14_port::is_reference<_builtin_common_t<T, U>>::value>>
             : _builtin_common<T, U>
         {};
     }

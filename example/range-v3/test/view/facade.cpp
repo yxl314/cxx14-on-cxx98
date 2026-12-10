@@ -26,7 +26,7 @@ private:
     private:
         std::vector<int>::const_iterator iter;
     public:
-        using contiguous = std::true_type;
+        using contiguous = ranges::cxx14_port::true_type;
         cursor() = default;
         cursor(std::vector<int>::const_iterator it)
           : iter(it)

@@ -38,7 +38,7 @@ namespace cppsort
                 -> decltype(auto)
             {
                 // Braces matter here
-                return (std::forward<T>(value).data);
+                return (static_cast<T&&>(value).data);
             }
         };
     }
@@ -47,7 +47,7 @@ namespace cppsort
     {
         template<typename T>
         struct is_probably_branchless_projection<cppsort::detail::data_getter, T>:
-            std::true_type
+            cxx14::true_type
         {};
     }
 
@@ -84,10 +84,10 @@ namespace cppsort
             }
 
             // Indirectly sort the original sequence
-            return std::forward<Sorter>(sorter)(
+            return static_cast<Sorter&&>(sorter)(
                 make_associate_iterator(projected.begin()),
                 make_associate_iterator(projected.end()),
-                std::move(compare),
+                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
                 data_getter{}
             );
         }
@@ -104,12 +104,12 @@ namespace cppsort
             schwartz_adapter_impl() = default;
 
             constexpr explicit schwartz_adapter_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -119,13 +119,13 @@ namespace cppsort
                 -> decltype(auto)
             {
                 return sort_with_schwartz(std::begin(iterable), utility::size(iterable),
-                                          std::move(compare), std::move(projection),
+                                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                           this->get());
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -135,67 +135,67 @@ namespace cppsort
                             Compare compare, Projection projection) const
                 -> decltype(auto)
             {
-                return sort_with_schwartz(first, std::distance(first, last),
-                                          std::move(compare), std::move(projection),
+                return sort_with_schwartz(first, cxx14::distance(first, last),
+                                          static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                           this->get());
             }
 
-            template<typename ForwardIterable, typename Compare=std::less<>>
+            template<typename ForwardIterable, typename Compare=cxx14::less<>>
             auto operator()(ForwardIterable&& iterable, Compare compare={}) const
                 -> detail::enable_if_t<
                     not is_projection_v<Compare, ForwardIterable>,
-                    decltype(this->get()(std::forward<ForwardIterable>(iterable), std::move(compare)))
+                    decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                 >
             {
                 // No projection to handle, forward everything to the adapted sorter
-                return this->get()(std::forward<ForwardIterable>(iterable), std::move(compare));
+                return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
-            template<typename ForwardIterator, typename Compare=std::less<>>
+            template<typename ForwardIterator, typename Compare=cxx14::less<>>
             auto operator()(ForwardIterator first, ForwardIterator last,
                             Compare compare={}) const
                 -> detail::enable_if_t<
                     not is_projection_iterator_v<Compare, ForwardIterator>,
-                    decltype(this->get()(std::move(first), std::move(last), std::move(compare)))
+                    decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                 >
             {
                 // No projection to handle, forward everything to the adapted sorter
-                return this->get()(std::move(first), std::move(last), std::move(compare));
+                return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
             template<typename ForwardIterable, typename Compare>
             auto operator()(ForwardIterable&& iterable, Compare compare, utility::identity projection) const
-                -> decltype(this->get()(std::forward<ForwardIterable>(iterable), std::move(compare), projection))
+                -> decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
                 // utility::identity does nothing, bypass schartz_adapter entirely
-                return this->get()(std::forward<ForwardIterable>(iterable), std::move(compare), projection);
+                return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
             template<typename ForwardIterator, typename Compare>
             auto operator()(ForwardIterator first, ForwardIterator last,
                             Compare compare, utility::identity projection) const
-                -> decltype(this->get()(std::move(first), std::move(last), std::move(compare), projection))
+                -> decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
                 // utility::identity does nothing, bypass schartz_adapter entirely
-                return this->get()(std::move(first), std::move(last), std::move(compare), projection);
+                return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
 #if CPPSORT_STD_IDENTITY_AVAILABLE
             template<typename ForwardIterable, typename Compare>
             auto operator()(ForwardIterable&& iterable, Compare compare, std::identity projection) const
-                -> decltype(this->get()(std::forward<ForwardIterable>(iterable), std::move(compare), projection))
+                -> decltype(this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
                 // std::identity does nothing, bypass schartz_adapter entirely
-                return this->get()(std::forward<ForwardIterable>(iterable), std::move(compare), projection);
+                return this->get()(static_cast<ForwardIterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 
             template<typename ForwardIterator, typename Compare>
             auto operator()(ForwardIterator first, ForwardIterator last,
                             Compare compare, std::identity projection) const
-                -> decltype(this->get()(std::move(first), std::move(last), std::move(compare), projection))
+                -> decltype(this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection))
             {
                 // std::identity does nothing, bypass schartz_adapter entirely
-                return this->get()(std::move(first), std::move(last), std::move(compare), projection);
+                return this->get()(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), projection);
             }
 #endif
         };
@@ -208,7 +208,7 @@ namespace cppsort
         schwartz_adapter() = default;
 
         constexpr explicit schwartz_adapter(Sorter sorter):
-            sorter_facade<detail::schwartz_adapter_impl<Sorter>>(std::move(sorter))
+            sorter_facade<detail::schwartz_adapter_impl<Sorter>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 
@@ -233,7 +233,7 @@ namespace cppsort
         {}
 
         constexpr explicit schwartz_adapter(schwartz_adapter<Sorter>&& sorter):
-            schwartz_adapter<Sorter>(std::move(sorter))
+            schwartz_adapter<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 
@@ -248,6 +248,7 @@ namespace cppsort
 
 #ifdef CPPSORT_ADAPTERS_SMALL_ARRAY_ADAPTER_H_
 #include "../detail/schwartz_small_array.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #endif // CPPSORT_ADAPTERS_SCHWARTZ_ADAPTER_H_

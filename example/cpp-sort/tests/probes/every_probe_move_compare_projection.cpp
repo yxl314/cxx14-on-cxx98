@@ -8,6 +8,7 @@
 #include <cpp-sort/probes.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/functional_checks.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "every probe with comparison function altered by move", "[probe]",
                     decltype(cppsort::probe::block),
@@ -24,9 +25,9 @@ TEMPLATE_TEST_CASE( "every probe with comparison function altered by move", "[pr
                     decltype(cppsort::probe::spear),
                     decltype(cppsort::probe::sus) )
 {
-    std::vector<int> collection; collection.reserve(491);
+    cxx14::vector<int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     using probe = TestType;
     auto mop = probe{}(collection, move_check_compare{});
@@ -48,9 +49,9 @@ TEMPLATE_TEST_CASE( "every probe with projection function altered by move", "[pr
                     decltype(cppsort::probe::spear),
                     decltype(cppsort::probe::sus) )
 {
-    std::vector<int> collection; collection.reserve(491);
+    cxx14::vector<int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     using probe = TestType;
     auto mop = probe{}(collection, move_check_projection{});

@@ -64,20 +64,17 @@
 #undef malloc
 #undef free
 #else
-#include <atomic>		// Requires C++11. Sorry VS2010.
 #include <cassert>
 #endif
 #include <cstddef>              // for max_align_t
 #include <cstdint>
 #include <cstdlib>
-#include <type_traits>
-#include <algorithm>
-#include <utility>
 #include <limits>
 #include <climits>		// for CHAR_BIT
-#include <array>
-#include <thread>		// partly for __WINPTHREADS_VERSION if on MinGW-w64 w/ POSIX threading
-#include <mutex>        // used for thread exit synchronization
+
+// 本仓 cxx14：原子/并发/类型萃取/移动等设施的唯一来源（std 同名设施不再引入）。
+#include <cxx14/cxx14.hpp>
+#include "internal/cxx14_compat.hpp"
 
 // Platform-specific definitions of a numeric thread ID type and an invalid value
 namespace moodycamel { namespace details {
@@ -107,37 +104,18 @@ namespace moodycamel { namespace details {
 } }
 #elif defined(__arm__) || defined(_M_ARM) || defined(__aarch64__) || (defined(__APPLE__) && TARGET_OS_IPHONE) || defined(__MVS__) || defined(MOODYCAMEL_NO_THREAD_LOCAL)
 namespace moodycamel { namespace details {
-	static_assert(sizeof(std::thread::id) == 4 || sizeof(std::thread::id) == 8, "std::thread::id is expected to be either 4 or 8 bytes");
-	
-	typedef std::thread::id thread_id_t;
-	static const thread_id_t invalid_thread_id;         // Default ctor creates invalid ID
-
-	// Note we don't define a invalid_thread_id2 since std::thread::id doesn't have one; it's
-	// only used if MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED is defined anyway, which it won't
-	// be.
-	static inline thread_id_t thread_id() { return std::this_thread::get_id(); }
-
-	template<std::size_t> struct thread_id_size { };
-	template<> struct thread_id_size<4> { typedef std::uint32_t numeric_t; };
-	template<> struct thread_id_size<8> { typedef std::uint64_t numeric_t; };
-
-	template<> struct thread_id_converter<thread_id_t> {
-		typedef thread_id_size<sizeof(thread_id_t)>::numeric_t thread_id_numeric_size_t;
-#ifndef __APPLE__
-		typedef std::size_t thread_id_hash_t;
-#else
-		typedef thread_id_numeric_size_t thread_id_hash_t;
-#endif
-
-		static thread_id_hash_t prehash(thread_id_t const& x)
-		{
-#ifndef __APPLE__
-			return std::hash<std::thread::id>()(x);
-#else
-			return *reinterpret_cast<thread_id_hash_t const*>(&x);
-#endif
-		}
-	};
+	// 非 x86 / 无 thread_local 档：本仓 cxx14::atomic 只提供 bool/整型/指针特化，
+	// 泛型 atomic<cxx14::thread::id> 只声明不定义（库缺口 C 类）。故本档把线程标识
+	// 表达为**数值 id**（thread id 的 hash 值），使 ImplicitProducerKVP::key 的
+	// atomic<thread_id_t> 可由 cxx14::atomic 承担。该档原本就以平台 id / 地址做
+	// 线程标识，数值化不改变“同一线程 id 相等、不同线程不同”的语义。
+	typedef std::uintptr_t thread_id_t;
+	static const thread_id_t invalid_thread_id = 0;      // 数值 id 0 表示无效
+	static inline thread_id_t thread_id()
+	{
+		return static_cast<thread_id_t>(
+			::cxx14::hash< ::cxx14::thread::id >()(::cxx14::this_thread::get_id()));
+	}
 } }
 #else
 // Use a nice trick from this answer: http://stackoverflow.com/a/8438730/21475
@@ -197,12 +175,12 @@ namespace moodycamel { namespace details {
 // VS2012's std::is_nothrow_[move_]constructible is broken and returns true when it shouldn't :-(
 // We have to assume *all* non-trivial constructors may throw on VS2012!
 #define MOODYCAMEL_NOEXCEPT _NOEXCEPT
-#define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) (std::is_rvalue_reference<valueType>::value && std::is_move_constructible<type>::value ? std::is_trivially_move_constructible<type>::value : std::is_trivially_copy_constructible<type>::value)
-#define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) ((std::is_rvalue_reference<valueType>::value && std::is_move_assignable<type>::value ? std::is_trivially_move_assignable<type>::value || std::is_nothrow_move_assignable<type>::value : std::is_trivially_copy_assignable<type>::value || std::is_nothrow_copy_assignable<type>::value) && MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr))
+#define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) (::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_constructible<type>::value ? ::cxx14::is_trivially_move_constructible<type>::value : ::cxx14::is_trivially_copy_constructible<type>::value)
+#define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) ((::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_assignable<type>::value ? ::cxx14::is_trivially_move_assignable<type>::value || ::cxx14::is_nothrow_move_assignable<type>::value : ::cxx14::is_trivially_copy_assignable<type>::value || ::cxx14::is_nothrow_copy_assignable<type>::value) && MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr))
 #elif defined(_MSC_VER) && defined(_NOEXCEPT) && _MSC_VER < 1900
 #define MOODYCAMEL_NOEXCEPT _NOEXCEPT
-#define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) (std::is_rvalue_reference<valueType>::value && std::is_move_constructible<type>::value ? std::is_trivially_move_constructible<type>::value || std::is_nothrow_move_constructible<type>::value : std::is_trivially_copy_constructible<type>::value || std::is_nothrow_copy_constructible<type>::value)
-#define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) ((std::is_rvalue_reference<valueType>::value && std::is_move_assignable<type>::value ? std::is_trivially_move_assignable<type>::value || std::is_nothrow_move_assignable<type>::value : std::is_trivially_copy_assignable<type>::value || std::is_nothrow_copy_assignable<type>::value) && MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr))
+#define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) (::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_constructible<type>::value ? ::cxx14::is_trivially_move_constructible<type>::value || ::cxx14::is_nothrow_move_constructible<type>::value : ::cxx14::is_trivially_copy_constructible<type>::value || ::cxx14::is_nothrow_copy_constructible<type>::value)
+#define MOODYCAMEL_NOEXCEPT_ASSIGN(type, valueType, expr) ((::cxx14::is_rvalue_reference<valueType>::value && ::cxx14::is_move_assignable<type>::value ? ::cxx14::is_trivially_move_assignable<type>::value || ::cxx14::is_nothrow_move_assignable<type>::value : ::cxx14::is_trivially_copy_assignable<type>::value || ::cxx14::is_nothrow_copy_assignable<type>::value) && MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr))
 #else
 #define MOODYCAMEL_NOEXCEPT noexcept
 #define MOODYCAMEL_NOEXCEPT_CTOR(type, valueType, expr) noexcept(expr)
@@ -240,7 +218,7 @@ namespace moodycamel { namespace details {
 #if defined(_MSC_VER) && _MSC_VER <= 1800
 #define MOODYCAMEL_ALIGNAS(alignment) __declspec(align(alignment))
 #define MOODYCAMEL_ALIGNOF(obj) __alignof(obj)
-#define MOODYCAMEL_ALIGNED_TYPE_LIKE(T, obj) typename details::Vs2013Aligned<std::alignment_of<obj>::value, T>::type
+#define MOODYCAMEL_ALIGNED_TYPE_LIKE(T, obj) typename details::Vs2013Aligned<::cxx14::alignment_of<obj>::value, T>::type
 	template<int Align, typename T> struct Vs2013Aligned { };  // default, unsupported alignment
 	template<typename T> struct Vs2013Aligned<1, T> { typedef __declspec(align(1)) T type; };
 	template<typename T> struct Vs2013Aligned<2, T> { typedef __declspec(align(2)) T type; };
@@ -291,7 +269,7 @@ namespace moodycamel {
 namespace details {
 	template<typename T>
 	struct const_numeric_max {
-		static_assert(std::is_integral<T>::value, "const_numeric_max can only be used with integers");
+		static_assert(::cxx14::is_integral<T>::value, "const_numeric_max can only be used with integers");
 		static const T value = std::numeric_limits<T>::is_signed
 			? (static_cast<T>(1) << (sizeof(T) * CHAR_BIT - 1)) - static_cast<T>(1)
 			: static_cast<T>(-1);
@@ -332,7 +310,7 @@ struct ConcurrentQueueDefaultTraits
 	// A 64-bit int type is recommended in that case, and in practice will
 	// prevent a race condition no matter the usage of the queue. Note that
 	// whether the queue is lock-free with a 64-int type depends on the whether
-	// std::atomic<std::uint64_t> is lock-free, which is platform-specific.
+	// ::cxx14::atomic<std::uint64_t> is lock-free, which is platform-specific.
 	typedef std::size_t index_t;
 	
 	// Internally, all elements are enqueued and dequeued from multi-element
@@ -437,7 +415,7 @@ namespace details
 	struct ConcurrentQueueProducerTypelessBase
 	{
 		ConcurrentQueueProducerTypelessBase* next;
-		std::atomic<bool> inactive;
+		::cxx14::atomic<bool> inactive;
 		ProducerToken* token;
 		
 		ConcurrentQueueProducerTypelessBase()
@@ -489,7 +467,7 @@ namespace details
 	template<typename T>
 	static inline bool circular_less_than(T a, T b)
 	{
-		static_assert(std::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "circular_less_than is intended to be used only with unsigned integer types");
+		static_assert(::cxx14::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "circular_less_than is intended to be used only with unsigned integer types");
 		return static_cast<T>(a - b) > static_cast<T>(static_cast<T>(1) << (static_cast<T>(sizeof(T) * CHAR_BIT - 1)));
 		// Note: extra parens around rhs of operator<< is MSVC bug: https://developercommunity2.visualstudio.com/t/C4554-triggers-when-both-lhs-and-rhs-is/10034931
 		//       silencing the bug requires #pragma warning(disable: 4554) around the calling code and has no effect when done here.
@@ -498,14 +476,14 @@ namespace details
 	template<typename U>
 	static inline char* align_for(char* ptr)
 	{
-		const std::size_t alignment = std::alignment_of<U>::value;
+		const std::size_t alignment = ::cxx14::alignment_of<U>::value;
 		return ptr + (alignment - (reinterpret_cast<std::uintptr_t>(ptr) % alignment)) % alignment;
 	}
 
 	template<typename T>
 	static inline T ceil_to_pow_2(T x)
 	{
-		static_assert(std::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "ceil_to_pow_2 is intended to be used only with unsigned integer types");
+		static_assert(::cxx14::is_integral<T>::value && !std::numeric_limits<T>::is_signed, "ceil_to_pow_2 is intended to be used only with unsigned integer types");
 
 		// Adapted from http://graphics.stanford.edu/~seander/bithacks.html#RoundUpPowerOf2
 		--x;
@@ -520,11 +498,11 @@ namespace details
 	}
 	
 	template<typename T>
-	static inline void swap_relaxed(std::atomic<T>& left, std::atomic<T>& right)
+	static inline void swap_relaxed(::cxx14::atomic<T>& left, ::cxx14::atomic<T>& right)
 	{
-		T temp = left.load(std::memory_order_relaxed);
-		left.store(right.load(std::memory_order_relaxed), std::memory_order_relaxed);
-		right.store(temp, std::memory_order_relaxed);
+		T temp = left.load();
+		left.store(right.load());
+		right.store(temp);
 	}
 	
 	template<typename T>
@@ -533,27 +511,6 @@ namespace details
 		return x;
 	}
 	
-	template<bool Enable>
-	struct nomove_if
-	{
-		template<typename T>
-		static inline T const& eval(T const& x)
-		{
-			return x;
-		}
-	};
-	
-	template<>
-	struct nomove_if<false>
-	{
-		template<typename U>
-		static inline auto eval(U&& x)
-			-> decltype(std::forward<U>(x))
-		{
-			return std::forward<U>(x);
-		}
-	};
-	
 	template<typename It>
 	static inline auto deref_noexcept(It& it) MOODYCAMEL_NOEXCEPT -> decltype(*it)
 	{
@@ -561,9 +518,9 @@ namespace details
 	}
 	
 #if defined(__clang__) || !defined(__GNUC__) || __GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 8)
-	template<typename T> struct is_trivially_destructible : std::is_trivially_destructible<T> { };
+	template<typename T> struct is_trivially_destructible : ::cxx14::is_trivially_destructible<T> { };
 #else
-	template<typename T> struct is_trivially_destructible : std::has_trivial_destructor<T> { };
+	template<typename T> struct is_trivially_destructible : ::cxx14::is_trivially_destructible<T> { };
 #endif
 	
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
@@ -589,7 +546,7 @@ namespace details
 		static void subscribe(ThreadExitListener* listener)
 		{
 			auto& tlsInst = instance();
-			std::lock_guard<std::mutex> guard(mutex());
+			::cxx14::lock_guard<::cxx14::mutex> guard(mutex());
 			listener->next = tlsInst.tail;
 			listener->chain = &tlsInst;
 			tlsInst.tail = listener;
@@ -597,7 +554,7 @@ namespace details
 		
 		static void unsubscribe(ThreadExitListener* listener)
 		{
-			std::lock_guard<std::mutex> guard(mutex());
+			::cxx14::lock_guard<::cxx14::mutex> guard(mutex());
 			if (!listener->chain) {
 				return;  // race with ~ThreadExitNotifier
 			}
@@ -622,7 +579,7 @@ namespace details
 		{
 			// This thread is about to exit, let everyone know!
 			assert(this == &instance() && "If this assert fails, you likely have a buggy compiler! Change the preprocessor conditions such that MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED is no longer defined.");
-			std::lock_guard<std::mutex> guard(mutex());
+			::cxx14::lock_guard<::cxx14::mutex> guard(mutex());
 			for (auto ptr = tail; ptr != nullptr; ptr = ptr->next) {
 				ptr->chain = nullptr;
 				ptr->callback(ptr->userData);
@@ -636,10 +593,10 @@ namespace details
 			return notifier;
 		}
 
-		static inline std::mutex& mutex()
+		static inline ::cxx14::mutex& mutex()
 		{
 			// Must be static because the ThreadExitNotifier could be destroyed while unsubscribe is called
-			static std::mutex mutex;
+			static ::cxx14::mutex mutex;
 			return mutex;
 		}
 		
@@ -655,7 +612,7 @@ namespace details
 	template<> struct static_is_lock_free_num<int> { enum { value = ATOMIC_INT_LOCK_FREE }; };
 	template<> struct static_is_lock_free_num<long> { enum { value = ATOMIC_LONG_LOCK_FREE }; };
 	template<> struct static_is_lock_free_num<long long> { enum { value = ATOMIC_LLONG_LOCK_FREE }; };
-	template<typename T> struct static_is_lock_free : static_is_lock_free_num<typename std::make_signed<T>::type> {  };
+	template<typename T> struct static_is_lock_free : static_is_lock_free_num<typename ::cxx14::make_signed<T>::type> {  };
 	template<> struct static_is_lock_free<bool> { enum { value = ATOMIC_BOOL_LOCK_FREE }; };
 	template<typename U> struct static_is_lock_free<U*> { enum { value = ATOMIC_POINTER_LOCK_FREE }; };
 }
@@ -686,7 +643,7 @@ struct ProducerToken
 	
 	void swap(ProducerToken& other) MOODYCAMEL_NOEXCEPT
 	{
-		std::swap(producer, other.producer);
+		::moodycamel::details::portstd::swap(producer, other.producer);
 		if (producer != nullptr) {
 			producer->token = this;
 		}
@@ -709,7 +666,7 @@ struct ProducerToken
 	{
 		if (producer != nullptr) {
 			producer->token = nullptr;
-			producer->inactive.store(true, std::memory_order_release);
+			producer->inactive.store(true);
 		}
 	}
 	
@@ -747,11 +704,11 @@ struct ConsumerToken
 	
 	void swap(ConsumerToken& other) MOODYCAMEL_NOEXCEPT
 	{
-		std::swap(initialOffset, other.initialOffset);
-		std::swap(lastKnownGlobalOffset, other.lastKnownGlobalOffset);
-		std::swap(itemsConsumedFromCurrent, other.itemsConsumedFromCurrent);
-		std::swap(currentProducer, other.currentProducer);
-		std::swap(desiredProducer, other.desiredProducer);
+		::moodycamel::details::portstd::swap(initialOffset, other.initialOffset);
+		::moodycamel::details::portstd::swap(lastKnownGlobalOffset, other.lastKnownGlobalOffset);
+		::moodycamel::details::portstd::swap(itemsConsumedFromCurrent, other.itemsConsumedFromCurrent);
+		::moodycamel::details::portstd::swap(currentProducer, other.currentProducer);
+		::moodycamel::details::portstd::swap(desiredProducer, other.desiredProducer);
 	}
 	
 	// Disable copying and assignment
@@ -802,8 +759,8 @@ public:
 #pragma warning(pop)
 #endif
 
-	static_assert(!std::numeric_limits<size_t>::is_signed && std::is_integral<size_t>::value, "Traits::size_t must be an unsigned integral type");
-	static_assert(!std::numeric_limits<index_t>::is_signed && std::is_integral<index_t>::value, "Traits::index_t must be an unsigned integral type");
+	static_assert(!std::numeric_limits<size_t>::is_signed && ::cxx14::is_integral<size_t>::value, "Traits::size_t must be an unsigned integral type");
+	static_assert(!std::numeric_limits<index_t>::is_signed && ::cxx14::is_integral<index_t>::value, "Traits::index_t must be an unsigned integral type");
 	static_assert(sizeof(index_t) >= sizeof(size_t), "Traits::index_t must be at least as wide as Traits::size_t");
 	static_assert((BLOCK_SIZE > 1) && !(BLOCK_SIZE & (BLOCK_SIZE - 1)), "Traits::BLOCK_SIZE must be a power of 2 (and at least 2)");
 	static_assert((EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD > 1) && !(EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD & (EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD - 1)), "Traits::EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD must be a power of 2 (and greater than 1)");
@@ -830,7 +787,7 @@ public:
 		nextExplicitConsumerId(0),
 		globalExplicitConsumerOffset(0)
 	{
-		implicitProducerHashResizeInProgress.clear(std::memory_order_relaxed);
+		implicitProducerHashResizeInProgress.clear();
 		populate_initial_implicit_producer_hash();
 		populate_initial_block_list(capacity / BLOCK_SIZE + ((capacity & (BLOCK_SIZE - 1)) == 0 ? 0 : 1));
 		
@@ -839,8 +796,8 @@ public:
 		// each kind; this makes it possible to debug them starting from
 		// the root queue object (otherwise wacky casts are needed that
 		// don't compile in the debugger's expression evaluator).
-		explicitProducers.store(nullptr, std::memory_order_relaxed);
-		implicitProducers.store(nullptr, std::memory_order_relaxed);
+		explicitProducers.store(nullptr);
+		implicitProducers.store(nullptr);
 #endif
 	}
 	
@@ -854,14 +811,14 @@ public:
 		nextExplicitConsumerId(0),
 		globalExplicitConsumerOffset(0)
 	{
-		implicitProducerHashResizeInProgress.clear(std::memory_order_relaxed);
+		implicitProducerHashResizeInProgress.clear();
 		populate_initial_implicit_producer_hash();
 		size_t blocks = (((minCapacity + BLOCK_SIZE - 1) / BLOCK_SIZE) - 1) * (maxExplicitProducers + 1) + 2 * (maxExplicitProducers + maxImplicitProducers);
 		populate_initial_block_list(blocks);
 		
 #ifdef MOODYCAMEL_QUEUE_INTERNAL_DEBUG
-		explicitProducers.store(nullptr, std::memory_order_relaxed);
-		implicitProducers.store(nullptr, std::memory_order_relaxed);
+		explicitProducers.store(nullptr);
+		implicitProducers.store(nullptr);
 #endif
 	}
 	
@@ -871,7 +828,7 @@ public:
 	~ConcurrentQueue()
 	{
 		// Destroy producers
-		auto ptr = producerListTail.load(std::memory_order_relaxed);
+		auto ptr = producerListTail.load();
 		while (ptr != nullptr) {
 			auto next = ptr->next_prod();
 			if (ptr->token != nullptr) {
@@ -883,7 +840,7 @@ public:
 		
 		// Destroy implicit producer hash tables
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE != 0) {
-			auto hash = implicitProducerHash.load(std::memory_order_relaxed);
+			auto hash = implicitProducerHash.load();
 			while (hash != nullptr) {
 				auto prev = hash->prev;
 				if (prev != nullptr) {		// The last hash is part of this object and was not allocated dynamically
@@ -900,7 +857,7 @@ public:
 		// Destroy global free list
 		auto block = freeList.head_unsafe();
 		while (block != nullptr) {
-			auto next = block->freeListNext.load(std::memory_order_relaxed);
+			auto next = block->freeListNext.load();
 			if (block->dynamicallyAllocated) {
 				destroy(block);
 			}
@@ -921,39 +878,43 @@ public:
 	// Note: When a queue is moved, its tokens are still valid but can only be
 	// used with the destination queue (i.e. semantically they are moved along
 	// with the queue itself).
-	ConcurrentQueue(ConcurrentQueue&& other) MOODYCAMEL_NOEXCEPT
-		: producerListTail(other.producerListTail.load(std::memory_order_relaxed)),
-		producerCount(other.producerCount.load(std::memory_order_relaxed)),
-		initialBlockPoolIndex(other.initialBlockPoolIndex.load(std::memory_order_relaxed)),
-		initialBlockPool(other.initialBlockPool),
-		initialBlockPoolSize(other.initialBlockPoolSize),
-		freeList(std::move(other.freeList)),
-		nextExplicitConsumerId(other.nextExplicitConsumerId.load(std::memory_order_relaxed)),
-		globalExplicitConsumerOffset(other.globalExplicitConsumerOffset.load(std::memory_order_relaxed))
+	ConcurrentQueue(const ::cxx14::tag<ConcurrentQueue>& otherRef) MOODYCAMEL_NOEXCEPT
+		: producerListTail(otherRef.get().producerListTail.load()),
+		  producerCount(otherRef.get().producerCount.load()),
+		  initialBlockPoolIndex(otherRef.get().initialBlockPoolIndex.load()),
+		  initialBlockPool(otherRef.get().initialBlockPool),
+		  initialBlockPoolSize(otherRef.get().initialBlockPoolSize),
+		  freeList(::cxx14::move(otherRef.get().freeList)),
+		  nextExplicitConsumerId(otherRef.get().nextExplicitConsumerId.load()),
+		  globalExplicitConsumerOffset(otherRef.get().globalExplicitConsumerOffset.load())
 	{
 		// Move the other one into this, and leave the other one as an empty queue
-		implicitProducerHashResizeInProgress.clear(std::memory_order_relaxed);
+		implicitProducerHashResizeInProgress.clear();
 		populate_initial_implicit_producer_hash();
-		swap_implicit_producer_hashes(other);
+		swap_implicit_producer_hashes(otherRef.get());
 		
-		other.producerListTail.store(nullptr, std::memory_order_relaxed);
-		other.producerCount.store(0, std::memory_order_relaxed);
-		other.nextExplicitConsumerId.store(0, std::memory_order_relaxed);
-		other.globalExplicitConsumerOffset.store(0, std::memory_order_relaxed);
+		otherRef.get().producerListTail.store(nullptr);
+		otherRef.get().producerCount.store(0);
+		otherRef.get().nextExplicitConsumerId.store(0);
+		otherRef.get().globalExplicitConsumerOffset.store(0);
 		
 #ifdef MOODYCAMEL_QUEUE_INTERNAL_DEBUG
-		explicitProducers.store(other.explicitProducers.load(std::memory_order_relaxed), std::memory_order_relaxed);
-		other.explicitProducers.store(nullptr, std::memory_order_relaxed);
-		implicitProducers.store(other.implicitProducers.load(std::memory_order_relaxed), std::memory_order_relaxed);
-		other.implicitProducers.store(nullptr, std::memory_order_relaxed);
+		explicitProducers.store(otherRef.get().explicitProducers.load());
+		otherRef.get().explicitProducers.store(nullptr);
+		implicitProducers.store(otherRef.get().implicitProducers.load());
+		otherRef.get().implicitProducers.store(nullptr);
 #endif
 		
-		other.initialBlockPoolIndex.store(0, std::memory_order_relaxed);
-		other.initialBlockPoolSize = 0;
-		other.initialBlockPool = nullptr;
+		otherRef.get().initialBlockPoolIndex.store(0);
+		otherRef.get().initialBlockPoolSize = 0;
+		otherRef.get().initialBlockPool = nullptr;
 		
 		reown_producers();
 	}
+	
+	ConcurrentQueue(ConcurrentQueue&& other) MOODYCAMEL_NOEXCEPT
+		: ConcurrentQueue(::cxx14::move(other))
+	{ }
 	
 	inline ConcurrentQueue& operator=(ConcurrentQueue&& other) MOODYCAMEL_NOEXCEPT
 	{
@@ -980,8 +941,8 @@ private:
 		details::swap_relaxed(producerListTail, other.producerListTail);
 		details::swap_relaxed(producerCount, other.producerCount);
 		details::swap_relaxed(initialBlockPoolIndex, other.initialBlockPoolIndex);
-		std::swap(initialBlockPool, other.initialBlockPool);
-		std::swap(initialBlockPoolSize, other.initialBlockPoolSize);
+		::moodycamel::details::portstd::swap(initialBlockPool, other.initialBlockPool);
+		::moodycamel::details::portstd::swap(initialBlockPoolSize, other.initialBlockPoolSize);
 		freeList.swap(other.freeList);
 		details::swap_relaxed(nextExplicitConsumerId, other.nextExplicitConsumerId);
 		details::swap_relaxed(globalExplicitConsumerOffset, other.globalExplicitConsumerOffset);
@@ -1019,7 +980,14 @@ public:
 	inline bool enqueue(T&& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
-		else return inner_enqueue<CanAlloc>(std::move(item));
+		else return inner_enqueue<CanAlloc>(::cxx14::move(item));
+	}
+
+	// cxx14 tag 形态：消费方用 cxx14::move(item) 表达移动意图（本仓移动模型入口）。
+	inline bool enqueue(const ::cxx14::tag<T>& item)
+	{
+		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
+		else return inner_enqueue<CanAlloc>(item);
 	}
 	
 	// Enqueues a single item (by copying it) using an explicit producer token.
@@ -1037,7 +1005,12 @@ public:
 	// Thread-safe.
 	inline bool enqueue(producer_token_t const& token, T&& item)
 	{
-		return inner_enqueue<CanAlloc>(token, std::move(item));
+		return inner_enqueue<CanAlloc>(token, ::cxx14::move(item));
+	}
+
+	inline bool enqueue(producer_token_t const& token, const ::cxx14::tag<T>& item)
+	{
+		return inner_enqueue<CanAlloc>(token, item);
 	}
 	
 	// Enqueues several items.
@@ -1090,7 +1063,13 @@ public:
 	inline bool try_enqueue(T&& item)
 	{
 		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
-		else return inner_enqueue<CannotAlloc>(std::move(item));
+		else return inner_enqueue<CannotAlloc>(::cxx14::move(item));
+	}
+
+	inline bool try_enqueue(const ::cxx14::tag<T>& item)
+	{
+		MOODYCAMEL_CONSTEXPR_IF (INITIAL_IMPLICIT_PRODUCER_HASH_SIZE == 0) return false;
+		else return inner_enqueue<CannotAlloc>(item);
 	}
 	
 	// Enqueues a single item (by copying it) using an explicit producer token.
@@ -1106,7 +1085,12 @@ public:
 	// Thread-safe.
 	inline bool try_enqueue(producer_token_t const& token, T&& item)
 	{
-		return inner_enqueue<CannotAlloc>(token, std::move(item));
+		return inner_enqueue<CannotAlloc>(token, ::cxx14::move(item));
+	}
+
+	inline bool try_enqueue(producer_token_t const& token, const ::cxx14::tag<T>& item)
+	{
+		return inner_enqueue<CannotAlloc>(token, item);
 	}
 	
 	// Enqueues several items.
@@ -1151,7 +1135,7 @@ public:
 		size_t nonEmptyCount = 0;
 		ProducerBase* best = nullptr;
 		size_t bestSize = 0;
-		for (auto ptr = producerListTail.load(std::memory_order_acquire); nonEmptyCount < 3 && ptr != nullptr; ptr = ptr->next_prod()) {
+		for (auto ptr = producerListTail.load(); nonEmptyCount < 3 && ptr != nullptr; ptr = ptr->next_prod()) {
 			auto size = ptr->size_approx();
 			if (size > 0) {
 				if (size > bestSize) {
@@ -1168,7 +1152,7 @@ public:
 			if ((details::likely)(best->dequeue(item))) {
 				return true;
 			}
-			for (auto ptr = producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
+			for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 				if (ptr != best && ptr->dequeue(item)) {
 					return true;
 				}
@@ -1189,7 +1173,7 @@ public:
 	template<typename U>
 	bool try_dequeue_non_interleaved(U& item)
 	{
-		for (auto ptr = producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
+		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			if (ptr->dequeue(item)) {
 				return true;
 			}
@@ -1210,7 +1194,7 @@ public:
 		// If there's no items where you're supposed to be, keep moving until you find a producer with some items
 		// If the global offset has not changed but you've run out of items to consume, move over from your current position until you find an producer with something in it
 		
-		if (token.desiredProducer == nullptr || token.lastKnownGlobalOffset != globalExplicitConsumerOffset.load(std::memory_order_relaxed)) {
+		if (token.desiredProducer == nullptr || token.lastKnownGlobalOffset != globalExplicitConsumerOffset.load()) {
 			if (!update_current_producer_after_rotation(token)) {
 				return false;
 			}
@@ -1220,12 +1204,12 @@ public:
 		// we try to dequeue from it, we need to make sure every queue's been tried
 		if (static_cast<ProducerBase*>(token.currentProducer)->dequeue(item)) {
 			if (++token.itemsConsumedFromCurrent == EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE) {
-				globalExplicitConsumerOffset.fetch_add(1, std::memory_order_relaxed);
+				globalExplicitConsumerOffset.fetch_add(1);
 			}
 			return true;
 		}
 		
-		auto tail = producerListTail.load(std::memory_order_acquire);
+		auto tail = producerListTail.load();
 		auto ptr = static_cast<ProducerBase*>(token.currentProducer)->next_prod();
 		if (ptr == nullptr) {
 			ptr = tail;
@@ -1253,7 +1237,7 @@ public:
 	size_t try_dequeue_bulk(It itemFirst, size_t max)
 	{
 		size_t count = 0;
-		for (auto ptr = producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
+		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			count += ptr->dequeue_bulk(itemFirst, max - count);
 			if (count == max) {
 				break;
@@ -1270,7 +1254,7 @@ public:
 	template<typename It>
 	size_t try_dequeue_bulk(consumer_token_t& token, It itemFirst, size_t max)
 	{
-		if (token.desiredProducer == nullptr || token.lastKnownGlobalOffset != globalExplicitConsumerOffset.load(std::memory_order_relaxed)) {
+		if (token.desiredProducer == nullptr || token.lastKnownGlobalOffset != globalExplicitConsumerOffset.load()) {
 			if (!update_current_producer_after_rotation(token)) {
 				return 0;
 			}
@@ -1279,14 +1263,14 @@ public:
 		size_t count = static_cast<ProducerBase*>(token.currentProducer)->dequeue_bulk(itemFirst, max);
 		if (count == max) {
 			if ((token.itemsConsumedFromCurrent += static_cast<std::uint32_t>(max)) >= EXPLICIT_CONSUMER_CONSUMPTION_QUOTA_BEFORE_ROTATE) {
-				globalExplicitConsumerOffset.fetch_add(1, std::memory_order_relaxed);
+				globalExplicitConsumerOffset.fetch_add(1);
 			}
 			return max;
 		}
 		token.itemsConsumedFromCurrent += static_cast<std::uint32_t>(count);
 		max -= count;
 		
-		auto tail = producerListTail.load(std::memory_order_acquire);
+		auto tail = producerListTail.load();
 		auto ptr = static_cast<ProducerBase*>(token.currentProducer)->next_prod();
 		if (ptr == nullptr) {
 			ptr = tail;
@@ -1347,7 +1331,7 @@ public:
 	size_t size_approx() const
 	{
 		size_t size = 0;
-		for (auto ptr = producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
+		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			size += ptr->size_approx();
 		}
 		return size;
@@ -1388,14 +1372,14 @@ private:
 	template<AllocationMode canAlloc, typename U>
 	inline bool inner_enqueue(producer_token_t const& token, U&& element)
 	{
-		return static_cast<ExplicitProducer*>(token.producer)->ConcurrentQueue::ExplicitProducer::template enqueue<canAlloc>(std::forward<U>(element));
+		return static_cast<ExplicitProducer*>(token.producer)->ConcurrentQueue::ExplicitProducer::template enqueue<canAlloc>(element);
 	}
 	
 	template<AllocationMode canAlloc, typename U>
 	inline bool inner_enqueue(U&& element)
 	{
 		auto producer = get_or_add_implicit_producer();
-		return producer == nullptr ? false : producer->ConcurrentQueue::ImplicitProducer::template enqueue<canAlloc>(std::forward<U>(element));
+		return producer == nullptr ? false : producer->ConcurrentQueue::ImplicitProducer::template enqueue<canAlloc>(element);
 	}
 	
 	template<AllocationMode canAlloc, typename It>
@@ -1414,12 +1398,12 @@ private:
 	inline bool update_current_producer_after_rotation(consumer_token_t& token)
 	{
 		// Ah, there's been a rotation, figure out where we should be!
-		auto tail = producerListTail.load(std::memory_order_acquire);
+		auto tail = producerListTail.load();
 		if (token.desiredProducer == nullptr && tail == nullptr) {
 			return false;
 		}
-		auto prodCount = producerCount.load(std::memory_order_relaxed);
-		auto globalOffset = globalExplicitConsumerOffset.load(std::memory_order_relaxed);
+		auto prodCount = producerCount.load();
+		auto globalOffset = globalExplicitConsumerOffset.load();
 		if ((details::unlikely)(token.desiredProducer == nullptr)) {
 			// Aha, first time we're dequeueing anything.
 			// Figure out our local position
@@ -1461,8 +1445,8 @@ private:
 	{
 		FreeListNode() : freeListRefs(0), freeListNext(nullptr) { }
 		
-		std::atomic<std::uint32_t> freeListRefs;
-		std::atomic<N*> freeListNext;
+		::cxx14::atomic<std::uint32_t> freeListRefs;
+		::cxx14::atomic<N*> freeListNext;
 	};
 	
 	// A simple CAS-based lock-free free list. Not the fastest thing in the world under heavy contention, but
@@ -1472,7 +1456,7 @@ private:
 	struct FreeList
 	{
 		FreeList() : freeListHead(nullptr) { }
-		FreeList(FreeList&& other) : freeListHead(other.freeListHead.load(std::memory_order_relaxed)) { other.freeListHead.store(nullptr, std::memory_order_relaxed); }
+		FreeList(const ::cxx14::tag<FreeList>& other) : freeListHead(other.get().freeListHead.load()) { other.get().freeListHead.store(nullptr); }
 		void swap(FreeList& other) { details::swap_relaxed(freeListHead, other.freeListHead); }
 		
 		FreeList(FreeList const&) MOODYCAMEL_DELETE_FUNCTION;
@@ -1485,7 +1469,7 @@ private:
 #endif		
 			// We know that the should-be-on-freelist bit is 0 at this point, so it's safe to
 			// set it using a fetch_add
-			if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST, std::memory_order_acq_rel) == 0) {
+			if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST) == 0) {
 				// Oh look! We were the last ones referencing this node, and we know
 				// we want to add it to the free list, so let's do it!
 		 		add_knowing_refcount_is_zero(node);
@@ -1497,32 +1481,32 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_FREELIST
 			debug::DebugLock lock(mutex);
 #endif		
-			auto head = freeListHead.load(std::memory_order_acquire);
+			auto head = freeListHead.load();
 			while (head != nullptr) {
 				auto prevHead = head;
-				auto refs = head->freeListRefs.load(std::memory_order_relaxed);
-				if ((refs & REFS_MASK) == 0 || !head->freeListRefs.compare_exchange_strong(refs, refs + 1, std::memory_order_acquire)) {
-					head = freeListHead.load(std::memory_order_acquire);
+				auto refs = head->freeListRefs.load();
+				if ((refs & REFS_MASK) == 0 || !head->freeListRefs.compare_exchange_strong(refs, refs + 1)) {
+					head = freeListHead.load();
 					continue;
 				}
 				
 				// Good, reference count has been incremented (it wasn't at zero), which means we can read the
 				// next and not worry about it changing between now and the time we do the CAS
-				auto next = head->freeListNext.load(std::memory_order_relaxed);
-				if (freeListHead.compare_exchange_strong(head, next, std::memory_order_acquire, std::memory_order_relaxed)) {
+				auto next = head->freeListNext.load();
+				if (freeListHead.compare_exchange_strong(head, next)) {
 					// Yay, got the node. This means it was on the list, which means shouldBeOnFreeList must be false no
 					// matter the refcount (because nobody else knows it's been taken off yet, it can't have been put back on).
-					assert((head->freeListRefs.load(std::memory_order_relaxed) & SHOULD_BE_ON_FREELIST) == 0);
+					assert((head->freeListRefs.load() & SHOULD_BE_ON_FREELIST) == 0);
 					
 					// Decrease refcount twice, once for our ref, and once for the list's ref
-					head->freeListRefs.fetch_sub(2, std::memory_order_release);
+					head->freeListRefs.fetch_sub(2);
 					return head;
 				}
 				
 				// OK, the head must have changed on us, but we still need to decrease the refcount we increased.
 				// Note that we don't need to release any memory effects, but we do need to ensure that the reference
 				// count decrement happens-after the CAS on the head.
-				refs = prevHead->freeListRefs.fetch_sub(1, std::memory_order_acq_rel);
+				refs = prevHead->freeListRefs.fetch_sub(1);
 				if (refs == SHOULD_BE_ON_FREELIST + 1) {
 					add_knowing_refcount_is_zero(prevHead);
 				}
@@ -1532,7 +1516,7 @@ private:
 		}
 		
 		// Useful for traversing the list when there's no contention (e.g. to destroy remaining nodes)
-		N* head_unsafe() const { return freeListHead.load(std::memory_order_relaxed); }
+		N* head_unsafe() const { return freeListHead.load(); }
 		
 	private:
 		inline void add_knowing_refcount_is_zero(N* node)
@@ -1545,13 +1529,13 @@ private:
 			// something non-zero, then the refcount increment is done by the other thread) -- so, if the CAS
 			// to add the node to the actual list fails, decrease the refcount and leave the add operation to
 			// the next thread who puts the refcount back at zero (which could be us, hence the loop).
-			auto head = freeListHead.load(std::memory_order_relaxed);
+			auto head = freeListHead.load();
 			while (true) {
-				node->freeListNext.store(head, std::memory_order_relaxed);
-				node->freeListRefs.store(1, std::memory_order_release);
-				if (!freeListHead.compare_exchange_strong(head, node, std::memory_order_release, std::memory_order_relaxed)) {
+				node->freeListNext.store(head);
+				node->freeListRefs.store(1);
+				if (!freeListHead.compare_exchange_strong(head, node)) {
 					// Hmm, the add failed, but we can only try again when the refcount goes back to zero
-					if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST - 1, std::memory_order_acq_rel) == 1) {
+					if (node->freeListRefs.fetch_add(SHOULD_BE_ON_FREELIST - 1) == 1) {
 						continue;
 					}
 				}
@@ -1561,7 +1545,7 @@ private:
 		
 	private:
 		// Implemented like a stack, but where node order doesn't matter (nodes are inserted out of order under contention)
-		std::atomic<N*> freeListHead;
+		::cxx14::atomic<N*> freeListHead;
 	
 	static const std::uint32_t REFS_MASK = 0x7FFFFFFF;
 	static const std::uint32_t SHOULD_BE_ON_FREELIST = 0x80000000;
@@ -1594,22 +1578,22 @@ private:
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
 				// Check flags
 				for (size_t i = 0; i < BLOCK_SIZE; ++i) {
-					if (!emptyFlags[i].load(std::memory_order_relaxed)) {
+					if (!emptyFlags[i].load()) {
 						return false;
 					}
 				}
 				
 				// Aha, empty; make sure we have all other memory effects that happened before the empty flags were set
-				std::atomic_thread_fence(std::memory_order_acquire);
+				::moodycamel::details::portstd::fence();
 				return true;
 			}
 			else {
 				// Check counter
-				if (elementsCompletelyDequeued.load(std::memory_order_relaxed) == BLOCK_SIZE) {
-					std::atomic_thread_fence(std::memory_order_acquire);
+				if (elementsCompletelyDequeued.load() == BLOCK_SIZE) {
+					::moodycamel::details::portstd::fence();
 					return true;
 				}
-				assert(elementsCompletelyDequeued.load(std::memory_order_relaxed) <= BLOCK_SIZE);
+				assert(elementsCompletelyDequeued.load() <= BLOCK_SIZE);
 				return false;
 			}
 		}
@@ -1620,13 +1604,13 @@ private:
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
 				// Set flag
-				assert(!emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].load(std::memory_order_relaxed));
-				emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].store(true, std::memory_order_release);
+				assert(!emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].load());
+				emptyFlags[BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1))].store(true);
 				return false;
 			}
 			else {
 				// Increment counter
-				auto prevVal = elementsCompletelyDequeued.fetch_add(1, std::memory_order_acq_rel);
+				auto prevVal = elementsCompletelyDequeued.fetch_add(1);
 				assert(prevVal < BLOCK_SIZE);
 				return prevVal == BLOCK_SIZE - 1;
 			}
@@ -1639,17 +1623,17 @@ private:
 		{
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
 				// Set flags
-				std::atomic_thread_fence(std::memory_order_release);
+				::moodycamel::details::portstd::fence();
 				i = BLOCK_SIZE - 1 - static_cast<size_t>(i & static_cast<index_t>(BLOCK_SIZE - 1)) - count + 1;
 				for (size_t j = 0; j != count; ++j) {
-					assert(!emptyFlags[i + j].load(std::memory_order_relaxed));
-					emptyFlags[i + j].store(true, std::memory_order_relaxed);
+					assert(!emptyFlags[i + j].load());
+					emptyFlags[i + j].store(true);
 				}
 				return false;
 			}
 			else {
 				// Increment counter
-				auto prevVal = elementsCompletelyDequeued.fetch_add(count, std::memory_order_acq_rel);
+				auto prevVal = elementsCompletelyDequeued.fetch_add(count);
 				assert(prevVal + count <= BLOCK_SIZE);
 				return prevVal + count == BLOCK_SIZE;
 			}
@@ -1661,12 +1645,12 @@ private:
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
 				// Set all flags
 				for (size_t i = 0; i != BLOCK_SIZE; ++i) {
-					emptyFlags[i].store(true, std::memory_order_relaxed);
+					emptyFlags[i].store(true);
 				}
 			}
 			else {
 				// Reset counter
-				elementsCompletelyDequeued.store(BLOCK_SIZE, std::memory_order_relaxed);
+				elementsCompletelyDequeued.store(BLOCK_SIZE);
 			}
 		}
 		
@@ -1676,12 +1660,12 @@ private:
 			MOODYCAMEL_CONSTEXPR_IF (context == explicit_context && BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD) {
 				// Reset flags
 				for (size_t i = 0; i != BLOCK_SIZE; ++i) {
-					emptyFlags[i].store(false, std::memory_order_relaxed);
+					emptyFlags[i].store(false);
 				}
 			}
 			else {
 				// Reset counter
-				elementsCompletelyDequeued.store(0, std::memory_order_relaxed);
+				elementsCompletelyDequeued.store(0);
 			}
 		}
 		
@@ -1689,22 +1673,22 @@ private:
 		inline T const* operator[](index_t idx) const MOODYCAMEL_NOEXCEPT { return static_cast<T const*>(static_cast<void const*>(elements)) + static_cast<size_t>(idx & static_cast<index_t>(BLOCK_SIZE - 1)); }
 		
 	private:
-		static_assert(std::alignment_of<T>::value <= sizeof(T), "The queue does not support types with an alignment greater than their size at this time");
+		static_assert(::cxx14::alignment_of<T>::value <= sizeof(T), "The queue does not support types with an alignment greater than their size at this time");
 		MOODYCAMEL_ALIGNED_TYPE_LIKE(char[sizeof(T) * BLOCK_SIZE], T) elements;
 	public:
 		Block* next;
-		std::atomic<size_t> elementsCompletelyDequeued;
-		std::atomic<bool> emptyFlags[BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD ? BLOCK_SIZE : 1];
+		::cxx14::atomic<size_t> elementsCompletelyDequeued;
+		::cxx14::atomic<bool> emptyFlags[BLOCK_SIZE <= EXPLICIT_BLOCK_EMPTY_COUNTER_THRESHOLD ? BLOCK_SIZE : 1];
 	public:
-		std::atomic<std::uint32_t> freeListRefs;
-		std::atomic<Block*> freeListNext;
+		::cxx14::atomic<std::uint32_t> freeListRefs;
+		::cxx14::atomic<Block*> freeListNext;
 		bool dynamicallyAllocated;		// Perhaps a better name for this would be 'isNotPartOfInitialBlockPool'
 		
 #ifdef MCDBGQ_TRACKMEM
 		void* owner;
 #endif
 	};
-	static_assert(std::alignment_of<Block>::value >= std::alignment_of<T>::value, "Internal error: Blocks must be at least as aligned as the type they are wrapping");
+	static_assert(::cxx14::alignment_of<Block>::value >= ::cxx14::alignment_of<T>::value, "Internal error: Blocks must be at least as aligned as the type they are wrapping");
 
 
 #ifdef MCDBGQ_TRACKMEM
@@ -1758,18 +1742,18 @@ private:
 		
 		inline size_t size_approx() const
 		{
-			auto tail = tailIndex.load(std::memory_order_relaxed);
-			auto head = headIndex.load(std::memory_order_relaxed);
+			auto tail = tailIndex.load();
+			auto head = headIndex.load();
 			return details::circular_less_than(head, tail) ? static_cast<size_t>(tail - head) : 0;
 		}
 		
-		inline index_t getTail() const { return tailIndex.load(std::memory_order_relaxed); }
+		inline index_t getTail() const { return tailIndex.load(); }
 	protected:
-		std::atomic<index_t> tailIndex;		// Where to enqueue to next
-		std::atomic<index_t> headIndex;		// Where to dequeue from next
+		::cxx14::atomic<index_t> tailIndex;		// Where to enqueue to next
+		::cxx14::atomic<index_t> headIndex;		// Where to dequeue from next
 		
-		std::atomic<index_t> dequeueOptimisticCount;
-		std::atomic<index_t> dequeueOvercommit;
+		::cxx14::atomic<index_t> dequeueOptimisticCount;
+		::cxx14::atomic<index_t> dequeueOvercommit;
 		
 		Block* tailBlock;
 		
@@ -1815,14 +1799,14 @@ private:
 			if (this->tailBlock != nullptr) {		// Note this means there must be a block index too
 				// First find the block that's partially dequeued, if any
 				Block* halfDequeuedBlock = nullptr;
-				if ((this->headIndex.load(std::memory_order_relaxed) & static_cast<index_t>(BLOCK_SIZE - 1)) != 0) {
+				if ((this->headIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1)) != 0) {
 					// The head's not on a block boundary, meaning a block somewhere is partially dequeued
 					// (or the head block is the tail block and was fully dequeued, but the head/tail are still not on a boundary)
 					size_t i = (pr_blockIndexFront - pr_blockIndexSlotsUsed) & (pr_blockIndexSize - 1);
-					while (details::circular_less_than<index_t>(pr_blockIndexEntries[i].base + BLOCK_SIZE, this->headIndex.load(std::memory_order_relaxed))) {
+					while (details::circular_less_than<index_t>(pr_blockIndexEntries[i].base + BLOCK_SIZE, this->headIndex.load())) {
 						i = (i + 1) & (pr_blockIndexSize - 1);
 					}
-					assert(details::circular_less_than<index_t>(pr_blockIndexEntries[i].base, this->headIndex.load(std::memory_order_relaxed)));
+					assert(details::circular_less_than<index_t>(pr_blockIndexEntries[i].base, this->headIndex.load()));
 					halfDequeuedBlock = pr_blockIndexEntries[i].block;
 				}
 				
@@ -1836,11 +1820,11 @@ private:
 					
 					size_t i = 0;	// Offset into block
 					if (block == halfDequeuedBlock) {
-						i = static_cast<size_t>(this->headIndex.load(std::memory_order_relaxed) & static_cast<index_t>(BLOCK_SIZE - 1));
+						i = static_cast<size_t>(this->headIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1));
 					}
 					
 					// Walk through all the items in the block; if this is the tail block, we need to stop when we reach the tail index
-					auto lastValidIndex = (this->tailIndex.load(std::memory_order_relaxed) & static_cast<index_t>(BLOCK_SIZE - 1)) == 0 ? BLOCK_SIZE : static_cast<size_t>(this->tailIndex.load(std::memory_order_relaxed) & static_cast<index_t>(BLOCK_SIZE - 1));
+					auto lastValidIndex = (this->tailIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1)) == 0 ? BLOCK_SIZE : static_cast<size_t>(this->tailIndex.load() & static_cast<index_t>(BLOCK_SIZE - 1));
 					while (i != BLOCK_SIZE && (block != this->tailBlock || i != lastValidIndex)) {
 						(*block)[i++]->~T();
 					}
@@ -1870,7 +1854,7 @@ private:
 		template<AllocationMode allocMode, typename U>
 		inline bool enqueue(U&& element)
 		{
-			index_t currentTailIndex = this->tailIndex.load(std::memory_order_relaxed);
+			index_t currentTailIndex = this->tailIndex.load();
 			index_t newTailIndex = 1 + currentTailIndex;
 			if ((currentTailIndex & static_cast<index_t>(BLOCK_SIZE - 1)) == 0) {
 				// We reached the end of a block, start a new one
@@ -1891,7 +1875,7 @@ private:
 					// Whatever head value we see here is >= the last value we saw here (relatively),
 					// and <= its current value. Since we have the most recent tail, the head must be
 					// <= to it.
-					auto head = this->headIndex.load(std::memory_order_relaxed);
+					auto head = this->headIndex.load();
 					assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 					if (!details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE)
 						|| (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head))) {
@@ -1934,11 +1918,11 @@ private:
 					++pr_blockIndexSlotsUsed;
 				}
 
-				MOODYCAMEL_CONSTEXPR_IF (!MOODYCAMEL_NOEXCEPT_CTOR(T, U, new (static_cast<T*>(nullptr)) T(std::forward<U>(element)))) {
+				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
 					// The constructor may throw. We want the element not to appear in the queue in
 					// that case (without corrupting the queue):
 					MOODYCAMEL_TRY {
-						new ((*this->tailBlock)[currentTailIndex]) T(std::forward<U>(element));
+						::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 					}
 					MOODYCAMEL_CATCH (...) {
 						// Revert change to the current block, but leave the new block available
@@ -1954,31 +1938,31 @@ private:
 				}
 				
 				// Add block to block index
-				auto& entry = blockIndex.load(std::memory_order_relaxed)->entries[pr_blockIndexFront];
+				auto& entry = blockIndex.load()->entries[pr_blockIndexFront];
 				entry.base = currentTailIndex;
 				entry.block = this->tailBlock;
-				blockIndex.load(std::memory_order_relaxed)->front.store(pr_blockIndexFront, std::memory_order_release);
+				blockIndex.load()->front.store(pr_blockIndexFront);
 				pr_blockIndexFront = (pr_blockIndexFront + 1) & (pr_blockIndexSize - 1);
 				
-				MOODYCAMEL_CONSTEXPR_IF (!MOODYCAMEL_NOEXCEPT_CTOR(T, U, new (static_cast<T*>(nullptr)) T(std::forward<U>(element)))) {
-					this->tailIndex.store(newTailIndex, std::memory_order_release);
+				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
+					this->tailIndex.store(newTailIndex);
 					return true;
 				}
 			}
 			
 			// Enqueue
-			new ((*this->tailBlock)[currentTailIndex]) T(std::forward<U>(element));
+			::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 			
-			this->tailIndex.store(newTailIndex, std::memory_order_release);
+			this->tailIndex.store(newTailIndex);
 			return true;
 		}
 		
 		template<typename U>
 		bool dequeue(U& element)
 		{
-			auto tail = this->tailIndex.load(std::memory_order_relaxed);
-			auto overcommit = this->dequeueOvercommit.load(std::memory_order_relaxed);
-			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load(std::memory_order_relaxed) - overcommit, tail)) {
+			auto tail = this->tailIndex.load();
+			auto overcommit = this->dequeueOvercommit.load();
+			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load() - overcommit, tail)) {
 				// Might be something to dequeue, let's give it a try
 				
 				// Note that this if is purely for performance purposes in the common case when the queue is
@@ -1995,10 +1979,10 @@ private:
 				// read-modify-write operations are guaranteed to work on the latest value in the modification order), but
 				// unfortunately that can't be shown to be correct using only the C++11 standard.
 				// See http://stackoverflow.com/questions/18223161/what-are-the-c11-memory-ordering-guarantees-in-this-corner-case
-				std::atomic_thread_fence(std::memory_order_acquire);
+				::moodycamel::details::portstd::fence();
 				
 				// Increment optimistic counter, then check if it went over the boundary
-				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(1, std::memory_order_relaxed);
+				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(1);
 				
 				// Note that since dequeueOvercommit must be <= dequeueOptimisticCount (because dequeueOvercommit is only ever
 				// incremented after dequeueOptimisticCount -- this is enforced in the `else` block below), and since we now
@@ -2010,7 +1994,7 @@ private:
 				// Note that we reload tail here in case it changed; it will be the same value as before or greater, since
 				// this load is sequenced after (happens after) the earlier load above. This is supported by read-read
 				// coherency (as defined in the standard), explained here: http://en.cppreference.com/w/cpp/atomic/memory_order
-				tail = this->tailIndex.load(std::memory_order_acquire);
+				tail = this->tailIndex.load();
 				if ((details::likely)(details::circular_less_than<index_t>(myDequeueCount - overcommit, tail))) {
 					// Guaranteed to be at least one element to dequeue!
 					
@@ -2022,25 +2006,25 @@ private:
 					// in such a case is necessarily visible on the thread that incremented it in the first
 					// place with the more current condition (they must have acquired a tail that is at least
 					// as recent).
-					auto index = this->headIndex.fetch_add(1, std::memory_order_acq_rel);
+					auto index = this->headIndex.fetch_add(1);
 					
 					
 					// Determine which block the element is in
 					
-					auto localBlockIndex = blockIndex.load(std::memory_order_acquire);
-					auto localBlockIndexHead = localBlockIndex->front.load(std::memory_order_acquire);
+					auto localBlockIndex = blockIndex.load();
+					auto localBlockIndexHead = localBlockIndex->front.load();
 					
 					// We need to be careful here about subtracting and dividing because of index wrap-around.
 					// When an index wraps, we need to preserve the sign of the offset when dividing it by the
 					// block size (in order to get a correct signed block count offset in all cases):
 					auto headBase = localBlockIndex->entries[localBlockIndexHead].base;
 					auto blockBaseIndex = index & ~static_cast<index_t>(BLOCK_SIZE - 1);
-					auto offset = static_cast<size_t>(static_cast<typename std::make_signed<index_t>::type>(blockBaseIndex - headBase) / static_cast<typename std::make_signed<index_t>::type>(BLOCK_SIZE));
+					auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(blockBaseIndex - headBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 					auto block = localBlockIndex->entries[(localBlockIndexHead + offset) & (localBlockIndex->size - 1)].block;
 					
 					// Dequeue
 					auto& el = *((*block)[index]);
-					if (!MOODYCAMEL_NOEXCEPT_ASSIGN(T, T&&, element = std::move(el))) {
+					if (!(::moodycamel::details::portstd::move_assign_nothrow<T>::value)) {
 						// Make sure the element is still fully dequeued and destroyed even if the assignment
 						// throws
 						struct Guard {
@@ -2054,10 +2038,10 @@ private:
 							}
 						} guard = { block, index };
 
-						element = std::move(el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
 					}
 					else {
-						element = std::move(el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
 						el.~T(); // NOLINT
 						block->ConcurrentQueue::Block::template set_empty<explicit_context>(index);
 					}
@@ -2066,7 +2050,7 @@ private:
 				}
 				else {
 					// Wasn't anything to dequeue after all; make the effective dequeue count eventually consistent
-					this->dequeueOvercommit.fetch_add(1, std::memory_order_release);		// Release so that the fetch_add on dequeueOptimisticCount is guaranteed to happen before this write
+					this->dequeueOvercommit.fetch_add(1);		// Release so that the fetch_add on dequeueOptimisticCount is guaranteed to happen before this write
 				}
 			}
 		
@@ -2079,7 +2063,7 @@ private:
 			// First, we need to make sure we have enough room to enqueue all of the elements;
 			// this means pre-allocating blocks and putting them in the block index (but only if
 			// all the allocations succeeded).
-			index_t startTailIndex = this->tailIndex.load(std::memory_order_relaxed);
+			index_t startTailIndex = this->tailIndex.load();
 			auto startBlock = this->tailBlock;
 			auto originalBlockIndexFront = pr_blockIndexFront;
 			auto originalBlockIndexSlotsUsed = pr_blockIndexSlotsUsed;
@@ -2098,7 +2082,7 @@ private:
 					this->tailBlock = this->tailBlock->next;
 					firstAllocatedBlock = firstAllocatedBlock == nullptr ? this->tailBlock : firstAllocatedBlock;
 					
-					auto& entry = blockIndex.load(std::memory_order_relaxed)->entries[pr_blockIndexFront];
+					auto& entry = blockIndex.load()->entries[pr_blockIndexFront];
 					entry.base = currentTailIndex;
 					entry.block = this->tailBlock;
 					pr_blockIndexFront = (pr_blockIndexFront + 1) & (pr_blockIndexSize - 1);
@@ -2109,7 +2093,7 @@ private:
 					blockBaseDiff -= static_cast<index_t>(BLOCK_SIZE);
 					currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
 					
-					auto head = this->headIndex.load(std::memory_order_relaxed);
+					auto head = this->headIndex.load();
 					assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 					bool full = !details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head));
 					if (pr_blockIndexRaw == nullptr || pr_blockIndexSlotsUsed == pr_blockIndexSize || full) {
@@ -2159,7 +2143,7 @@ private:
 					
 					++pr_blockIndexSlotsUsed;
 					
-					auto& entry = blockIndex.load(std::memory_order_relaxed)->entries[pr_blockIndexFront];
+					auto& entry = blockIndex.load()->entries[pr_blockIndexFront];
 					entry.base = currentTailIndex;
 					entry.block = this->tailBlock;
 					pr_blockIndexFront = (pr_blockIndexFront + 1) & (pr_blockIndexSize - 1);
@@ -2176,8 +2160,8 @@ private:
 					block = block->next;
 				}
 				
-				MOODYCAMEL_CONSTEXPR_IF (MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))) {
-					blockIndex.load(std::memory_order_relaxed)->front.store((pr_blockIndexFront - 1) & (pr_blockIndexSize - 1), std::memory_order_release);
+				MOODYCAMEL_CONSTEXPR_IF ((::moodycamel::details::portstd::ctor_nothrow<T, decltype(*itemFirst)>::value)) {
+					blockIndex.load()->front.store((pr_blockIndexFront - 1) & (pr_blockIndexSize - 1));
 				}
 			}
 			
@@ -2195,7 +2179,7 @@ private:
 				if (details::circular_less_than<index_t>(newTailIndex, stopIndex)) {
 					stopIndex = newTailIndex;
 				}
-				MOODYCAMEL_CONSTEXPR_IF (MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))) {
+				MOODYCAMEL_CONSTEXPR_IF ((::moodycamel::details::portstd::ctor_nothrow<T, decltype(*itemFirst)>::value)) {
 					while (currentTailIndex != stopIndex) {
 						new ((*this->tailBlock)[currentTailIndex++]) T(*itemFirst++);
 					}
@@ -2210,7 +2194,7 @@ private:
 							// may only define a (noexcept) move constructor, and so calls to the
 							// cctor will not compile, even if they are in an if branch that will never
 							// be executed
-							new ((*this->tailBlock)[currentTailIndex]) T(details::nomove_if<!MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))>::eval(*itemFirst));
+							::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], *itemFirst);
 							++currentTailIndex;
 							++itemFirst;
 						}
@@ -2257,46 +2241,46 @@ private:
 				this->tailBlock = this->tailBlock->next;
 			}
 			
-			MOODYCAMEL_CONSTEXPR_IF (!MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))) {
+			MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, decltype(*itemFirst)>::value)) {
 				if (firstAllocatedBlock != nullptr)
-					blockIndex.load(std::memory_order_relaxed)->front.store((pr_blockIndexFront - 1) & (pr_blockIndexSize - 1), std::memory_order_release);
+					blockIndex.load()->front.store((pr_blockIndexFront - 1) & (pr_blockIndexSize - 1));
 			}
 			
-			this->tailIndex.store(newTailIndex, std::memory_order_release);
+			this->tailIndex.store(newTailIndex);
 			return true;
 		}
 		
 		template<typename It>
 		size_t dequeue_bulk(It& itemFirst, size_t max)
 		{
-			auto tail = this->tailIndex.load(std::memory_order_relaxed);
-			auto overcommit = this->dequeueOvercommit.load(std::memory_order_relaxed);
-			auto desiredCount = static_cast<size_t>(tail - (this->dequeueOptimisticCount.load(std::memory_order_relaxed) - overcommit));
+			auto tail = this->tailIndex.load();
+			auto overcommit = this->dequeueOvercommit.load();
+			auto desiredCount = static_cast<size_t>(tail - (this->dequeueOptimisticCount.load() - overcommit));
 			if (details::circular_less_than<size_t>(0, desiredCount)) {
 				desiredCount = desiredCount < max ? desiredCount : max;
-				std::atomic_thread_fence(std::memory_order_acquire);
+				::moodycamel::details::portstd::fence();
 				
-				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(desiredCount, std::memory_order_relaxed);
+				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(desiredCount);
 				
-				tail = this->tailIndex.load(std::memory_order_acquire);
+				tail = this->tailIndex.load();
 				auto actualCount = static_cast<size_t>(tail - (myDequeueCount - overcommit));
 				if (details::circular_less_than<size_t>(0, actualCount)) {
 					actualCount = desiredCount < actualCount ? desiredCount : actualCount;
 					if (actualCount < desiredCount) {
-						this->dequeueOvercommit.fetch_add(desiredCount - actualCount, std::memory_order_release);
+						this->dequeueOvercommit.fetch_add(desiredCount - actualCount);
 					}
 					
 					// Get the first index. Note that since there's guaranteed to be at least actualCount elements, this
 					// will never exceed tail.
-					auto firstIndex = this->headIndex.fetch_add(actualCount, std::memory_order_acq_rel);
+					auto firstIndex = this->headIndex.fetch_add(actualCount);
 					
 					// Determine which block the first element is in
-					auto localBlockIndex = blockIndex.load(std::memory_order_acquire);
-					auto localBlockIndexHead = localBlockIndex->front.load(std::memory_order_acquire);
+					auto localBlockIndex = blockIndex.load();
+					auto localBlockIndexHead = localBlockIndex->front.load();
 					
 					auto headBase = localBlockIndex->entries[localBlockIndexHead].base;
 					auto firstBlockBaseIndex = firstIndex & ~static_cast<index_t>(BLOCK_SIZE - 1);
-					auto offset = static_cast<size_t>(static_cast<typename std::make_signed<index_t>::type>(firstBlockBaseIndex - headBase) / static_cast<typename std::make_signed<index_t>::type>(BLOCK_SIZE));
+					auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(firstBlockBaseIndex - headBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 					auto indexIndex = (localBlockIndexHead + offset) & (localBlockIndex->size - 1);
 					
 					// Iterate the blocks and dequeue
@@ -2306,10 +2290,10 @@ private:
 						index_t endIndex = (index & ~static_cast<index_t>(BLOCK_SIZE - 1)) + static_cast<index_t>(BLOCK_SIZE);
 						endIndex = details::circular_less_than<index_t>(firstIndex + static_cast<index_t>(actualCount), endIndex) ? firstIndex + static_cast<index_t>(actualCount) : endIndex;
 						auto block = localBlockIndex->entries[indexIndex].block;
-						if (MOODYCAMEL_NOEXCEPT_ASSIGN(T, T&&, details::deref_noexcept(itemFirst) = std::move((*(*block)[index])))) {
+						if (::moodycamel::details::portstd::move_assign_nothrow<T>::value) {
 							while (index != endIndex) {
 								auto& el = *((*block)[index]);
-								*itemFirst++ = std::move(el);
+								::moodycamel::details::portstd::move_assign(*itemFirst++, el);
 								el.~T();
 								++index;
 							}
@@ -2318,7 +2302,7 @@ private:
 							MOODYCAMEL_TRY {
 								while (index != endIndex) {
 									auto& el = *((*block)[index]);
-									*itemFirst = std::move(el);
+									::moodycamel::details::portstd::move_assign(*itemFirst, el);
 									++itemFirst;
 									el.~T();
 									++index;
@@ -2352,7 +2336,7 @@ private:
 				}
 				else {
 					// Wasn't anything to dequeue after all; make the effective dequeue count eventually consistent
-					this->dequeueOvercommit.fetch_add(desiredCount, std::memory_order_release);
+					this->dequeueOvercommit.fetch_add(desiredCount);
 				}
 			}
 			
@@ -2369,7 +2353,7 @@ private:
 		struct BlockIndexHeader
 		{
 			size_t size;
-			std::atomic<size_t> front;		// Current slot (not next, like pr_blockIndexFront)
+			::cxx14::atomic<size_t> front;		// Current slot (not next, like pr_blockIndexFront)
 			BlockIndexEntry* entries;
 			void* prev;
 		};
@@ -2381,7 +2365,7 @@ private:
 			
 			// Create the new block
 			pr_blockIndexSize <<= 1;
-			auto newRawPtr = static_cast<char*>((Traits::malloc)(sizeof(BlockIndexHeader) + std::alignment_of<BlockIndexEntry>::value - 1 + sizeof(BlockIndexEntry) * pr_blockIndexSize));
+			auto newRawPtr = static_cast<char*>((Traits::malloc)(sizeof(BlockIndexHeader) + ::cxx14::alignment_of<BlockIndexEntry>::value - 1 + sizeof(BlockIndexEntry) * pr_blockIndexSize));
 			if (newRawPtr == nullptr) {
 				pr_blockIndexSize >>= 1;		// Reset to allow graceful retry
 				return false;
@@ -2402,20 +2386,20 @@ private:
 			// Update everything
 			auto header = new (newRawPtr) BlockIndexHeader;
 			header->size = pr_blockIndexSize;
-			header->front.store(numberOfFilledSlotsToExpose - 1, std::memory_order_relaxed);
+			header->front.store(numberOfFilledSlotsToExpose - 1);
 			header->entries = newBlockIndexEntries;
 			header->prev = pr_blockIndexRaw;		// we link the new block to the old one so we can free it later
 			
 			pr_blockIndexFront = j;
 			pr_blockIndexEntries = newBlockIndexEntries;
 			pr_blockIndexRaw = newRawPtr;
-			blockIndex.store(header, std::memory_order_release);
+			blockIndex.store(header);
 			
 			return true;
 		}
 		
 	private:
-		std::atomic<BlockIndexHeader*> blockIndex;
+		::cxx14::atomic<BlockIndexHeader*> blockIndex;
 		
 		// To be used by producer only -- consumer must use the ones in referenced by blockIndex
 		size_t pr_blockIndexSlotsUsed;
@@ -2459,14 +2443,14 @@ private:
 			
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 			// Unregister ourselves for thread termination notification
-			if (!this->inactive.load(std::memory_order_relaxed)) {
+			if (!this->inactive.load()) {
 				details::ThreadExitNotifier::unsubscribe(&threadExitListener);
 			}
 #endif
 			
 			// Destroy all remaining elements!
-			auto tail = this->tailIndex.load(std::memory_order_relaxed);
-			auto index = this->headIndex.load(std::memory_order_relaxed);
+			auto tail = this->tailIndex.load();
+			auto index = this->headIndex.load();
 			Block* block = nullptr;
 			assert(index == tail || details::circular_less_than(index, tail));
 			bool forceFreeLastBlock = index != tail;		// If we enter the loop, then the last (tail) block will not be freed
@@ -2477,7 +2461,7 @@ private:
 						this->parent->add_block_to_free_list(block);
 					}
 					
-					block = get_block_index_entry_for_index(index)->value.load(std::memory_order_relaxed);
+					block = get_block_index_entry_for_index(index)->value.load();
 				}
 				
 				((*block)[index])->~T();
@@ -2491,7 +2475,7 @@ private:
 			}
 			
 			// Destroy block index
-			auto localBlockIndex = blockIndex.load(std::memory_order_relaxed);
+			auto localBlockIndex = blockIndex.load();
 			if (localBlockIndex != nullptr) {
 				for (size_t i = 0; i != localBlockIndex->capacity; ++i) {
 					localBlockIndex->index[i]->~BlockIndexEntry();
@@ -2508,11 +2492,11 @@ private:
 		template<AllocationMode allocMode, typename U>
 		inline bool enqueue(U&& element)
 		{
-			index_t currentTailIndex = this->tailIndex.load(std::memory_order_relaxed);
+			index_t currentTailIndex = this->tailIndex.load();
 			index_t newTailIndex = 1 + currentTailIndex;
 			if ((currentTailIndex & static_cast<index_t>(BLOCK_SIZE - 1)) == 0) {
 				// We reached the end of a block, start a new one
-				auto head = this->headIndex.load(std::memory_order_relaxed);
+				auto head = this->headIndex.load();
 				assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 				if (!details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head))) {
 					return false;
@@ -2530,7 +2514,7 @@ private:
 				auto newBlock = this->parent->ConcurrentQueue::template requisition_block<allocMode>();
 				if (newBlock == nullptr) {
 					rewind_block_index_tail();
-					idxEntry->value.store(nullptr, std::memory_order_relaxed);
+					idxEntry->value.store(nullptr);
 					return false;
 				}
 #ifdef MCDBGQ_TRACKMEM
@@ -2538,34 +2522,34 @@ private:
 #endif
 				newBlock->ConcurrentQueue::Block::template reset_empty<implicit_context>();
 
-				MOODYCAMEL_CONSTEXPR_IF (!MOODYCAMEL_NOEXCEPT_CTOR(T, U, new (static_cast<T*>(nullptr)) T(std::forward<U>(element)))) {
+				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
 					// May throw, try to insert now before we publish the fact that we have this new block
 					MOODYCAMEL_TRY {
-						new ((*newBlock)[currentTailIndex]) T(std::forward<U>(element));
+						::moodycamel::details::portstd::construct<T>((*newBlock)[currentTailIndex], element);
 					}
 					MOODYCAMEL_CATCH (...) {
 						rewind_block_index_tail();
-						idxEntry->value.store(nullptr, std::memory_order_relaxed);
+						idxEntry->value.store(nullptr);
 						this->parent->add_block_to_free_list(newBlock);
 						MOODYCAMEL_RETHROW;
 					}
 				}
 				
 				// Insert the new block into the index
-				idxEntry->value.store(newBlock, std::memory_order_relaxed);
+				idxEntry->value.store(newBlock);
 				
 				this->tailBlock = newBlock;
 				
-				MOODYCAMEL_CONSTEXPR_IF (!MOODYCAMEL_NOEXCEPT_CTOR(T, U, new (static_cast<T*>(nullptr)) T(std::forward<U>(element)))) {
-					this->tailIndex.store(newTailIndex, std::memory_order_release);
+				MOODYCAMEL_CONSTEXPR_IF (!(::moodycamel::details::portstd::ctor_nothrow<T, U>::value)) {
+					this->tailIndex.store(newTailIndex);
 					return true;
 				}
 			}
 			
 			// Enqueue
-			new ((*this->tailBlock)[currentTailIndex]) T(std::forward<U>(element));
+			::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], element);
 			
-			this->tailIndex.store(newTailIndex, std::memory_order_release);
+			this->tailIndex.store(newTailIndex);
 			return true;
 		}
 		
@@ -2573,24 +2557,24 @@ private:
 		bool dequeue(U& element)
 		{
 			// See ExplicitProducer::dequeue for rationale and explanation
-			index_t tail = this->tailIndex.load(std::memory_order_relaxed);
-			index_t overcommit = this->dequeueOvercommit.load(std::memory_order_relaxed);
-			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load(std::memory_order_relaxed) - overcommit, tail)) {
-				std::atomic_thread_fence(std::memory_order_acquire);
+			index_t tail = this->tailIndex.load();
+			index_t overcommit = this->dequeueOvercommit.load();
+			if (details::circular_less_than<index_t>(this->dequeueOptimisticCount.load() - overcommit, tail)) {
+				::moodycamel::details::portstd::fence();
 				
-				index_t myDequeueCount = this->dequeueOptimisticCount.fetch_add(1, std::memory_order_relaxed);
-				tail = this->tailIndex.load(std::memory_order_acquire);
+				index_t myDequeueCount = this->dequeueOptimisticCount.fetch_add(1);
+				tail = this->tailIndex.load();
 				if ((details::likely)(details::circular_less_than<index_t>(myDequeueCount - overcommit, tail))) {
-					index_t index = this->headIndex.fetch_add(1, std::memory_order_acq_rel);
+					index_t index = this->headIndex.fetch_add(1);
 					
 					// Determine which block the element is in
 					auto entry = get_block_index_entry_for_index(index);
 					
 					// Dequeue
-					auto block = entry->value.load(std::memory_order_relaxed);
+					auto block = entry->value.load();
 					auto& el = *((*block)[index]);
 					
-					if (!MOODYCAMEL_NOEXCEPT_ASSIGN(T, T&&, element = std::move(el))) {
+					if (!(::moodycamel::details::portstd::move_assign_nothrow<T>::value)) {
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
 						// Note: Acquiring the mutex with every dequeue instead of only when a block
 						// is released is very sub-optimal, but it is, after all, purely debug code.
@@ -2606,16 +2590,16 @@ private:
 							{
 								(*block)[index]->~T();
 								if (block->ConcurrentQueue::Block::template set_empty<implicit_context>(index)) {
-									entry->value.store(nullptr, std::memory_order_relaxed);
+									entry->value.store(nullptr);
 									parent->add_block_to_free_list(block);
 								}
 							}
 						} guard = { block, index, entry, this->parent };
 
-						element = std::move(el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
 					}
 					else {
-						element = std::move(el); // NOLINT
+						::moodycamel::details::portstd::move_assign(element, el); // NOLINT
 						el.~T(); // NOLINT
 
 						if (block->ConcurrentQueue::Block::template set_empty<implicit_context>(index)) {
@@ -2624,7 +2608,7 @@ private:
 								debug::DebugLock lock(mutex);
 #endif
 								// Add the block back into the global free pool (and remove from block index)
-								entry->value.store(nullptr, std::memory_order_relaxed);
+								entry->value.store(nullptr);
 							}
 							this->parent->add_block_to_free_list(block);		// releases the above store
 						}
@@ -2633,7 +2617,7 @@ private:
 					return true;
 				}
 				else {
-					this->dequeueOvercommit.fetch_add(1, std::memory_order_release);
+					this->dequeueOvercommit.fetch_add(1);
 				}
 			}
 		
@@ -2656,7 +2640,7 @@ private:
 			// the first index of the next block which is not yet allocated), then dequeued
 			// completely (putting it on the free list) before we enqueue again.
 			
-			index_t startTailIndex = this->tailIndex.load(std::memory_order_relaxed);
+			index_t startTailIndex = this->tailIndex.load();
 			auto startBlock = this->tailBlock;
 			Block* firstAllocatedBlock = nullptr;
 			auto endBlock = this->tailBlock;
@@ -2676,7 +2660,7 @@ private:
 					BlockIndexEntry* idxEntry = nullptr;  // initialization here unnecessary but compiler can't always tell
 					Block* newBlock;
 					bool indexInserted = false;
-					auto head = this->headIndex.load(std::memory_order_relaxed);
+					auto head = this->headIndex.load();
 					assert(!details::circular_less_than<index_t>(currentTailIndex, head));
 					bool full = !details::circular_less_than<index_t>(head, currentTailIndex + BLOCK_SIZE) || (MAX_SUBQUEUE_SIZE != details::const_numeric_max<size_t>::value && (MAX_SUBQUEUE_SIZE == 0 || MAX_SUBQUEUE_SIZE - BLOCK_SIZE < currentTailIndex - head));
 
@@ -2685,13 +2669,13 @@ private:
 						// and index insertions done so far for this operation
 						if (indexInserted) {
 							rewind_block_index_tail();
-							idxEntry->value.store(nullptr, std::memory_order_relaxed);
+							idxEntry->value.store(nullptr);
 						}
 						currentTailIndex = (startTailIndex - 1) & ~static_cast<index_t>(BLOCK_SIZE - 1);
 						for (auto block = firstAllocatedBlock; block != nullptr; block = block->next) {
 							currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
 							idxEntry = get_block_index_entry_for_index(currentTailIndex);
-							idxEntry->value.store(nullptr, std::memory_order_relaxed);
+							idxEntry->value.store(nullptr);
 							rewind_block_index_tail();
 						}
 						this->parent->add_blocks_to_free_list(firstAllocatedBlock);
@@ -2707,7 +2691,7 @@ private:
 					newBlock->next = nullptr;
 					
 					// Insert the new block into the index
-					idxEntry->value.store(newBlock, std::memory_order_relaxed);
+					idxEntry->value.store(newBlock);
 					
 					// Store the chain of blocks so that we can undo if later allocations fail,
 					// and so that we can find the blocks when we do the actual enqueueing
@@ -2734,7 +2718,7 @@ private:
 				if (details::circular_less_than<index_t>(newTailIndex, stopIndex)) {
 					stopIndex = newTailIndex;
 				}
-				MOODYCAMEL_CONSTEXPR_IF (MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))) {
+				MOODYCAMEL_CONSTEXPR_IF ((::moodycamel::details::portstd::ctor_nothrow<T, decltype(*itemFirst)>::value)) {
 					while (currentTailIndex != stopIndex) {
 						new ((*this->tailBlock)[currentTailIndex++]) T(*itemFirst++);
 					}
@@ -2742,7 +2726,7 @@ private:
 				else {
 					MOODYCAMEL_TRY {
 						while (currentTailIndex != stopIndex) {
-							new ((*this->tailBlock)[currentTailIndex]) T(details::nomove_if<!MOODYCAMEL_NOEXCEPT_CTOR(T, decltype(*itemFirst), new (static_cast<T*>(nullptr)) T(details::deref_noexcept(itemFirst)))>::eval(*itemFirst));
+							::moodycamel::details::portstd::construct<T>((*this->tailBlock)[currentTailIndex], *itemFirst);
 							++currentTailIndex;
 							++itemFirst;
 						}
@@ -2776,7 +2760,7 @@ private:
 						for (auto block = firstAllocatedBlock; block != nullptr; block = block->next) {
 							currentTailIndex += static_cast<index_t>(BLOCK_SIZE);
 							auto idxEntry = get_block_index_entry_for_index(currentTailIndex);
-							idxEntry->value.store(nullptr, std::memory_order_relaxed);
+							idxEntry->value.store(nullptr);
 							rewind_block_index_tail();
 						}
 						this->parent->add_blocks_to_free_list(firstAllocatedBlock);
@@ -2791,7 +2775,7 @@ private:
 				}
 				this->tailBlock = this->tailBlock->next;
 			}
-			this->tailIndex.store(newTailIndex, std::memory_order_release);
+			this->tailIndex.store(newTailIndex);
 			return true;
 		}
 #ifdef _MSC_VER
@@ -2801,26 +2785,26 @@ private:
 		template<typename It>
 		size_t dequeue_bulk(It& itemFirst, size_t max)
 		{
-			auto tail = this->tailIndex.load(std::memory_order_relaxed);
-			auto overcommit = this->dequeueOvercommit.load(std::memory_order_relaxed);
-			auto desiredCount = static_cast<size_t>(tail - (this->dequeueOptimisticCount.load(std::memory_order_relaxed) - overcommit));
+			auto tail = this->tailIndex.load();
+			auto overcommit = this->dequeueOvercommit.load();
+			auto desiredCount = static_cast<size_t>(tail - (this->dequeueOptimisticCount.load() - overcommit));
 			if (details::circular_less_than<size_t>(0, desiredCount)) {
 				desiredCount = desiredCount < max ? desiredCount : max;
-				std::atomic_thread_fence(std::memory_order_acquire);
+				::moodycamel::details::portstd::fence();
 				
-				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(desiredCount, std::memory_order_relaxed);
+				auto myDequeueCount = this->dequeueOptimisticCount.fetch_add(desiredCount);
 				
-				tail = this->tailIndex.load(std::memory_order_acquire);
+				tail = this->tailIndex.load();
 				auto actualCount = static_cast<size_t>(tail - (myDequeueCount - overcommit));
 				if (details::circular_less_than<size_t>(0, actualCount)) {
 					actualCount = desiredCount < actualCount ? desiredCount : actualCount;
 					if (actualCount < desiredCount) {
-						this->dequeueOvercommit.fetch_add(desiredCount - actualCount, std::memory_order_release);
+						this->dequeueOvercommit.fetch_add(desiredCount - actualCount);
 					}
 					
 					// Get the first index. Note that since there's guaranteed to be at least actualCount elements, this
 					// will never exceed tail.
-					auto firstIndex = this->headIndex.fetch_add(actualCount, std::memory_order_acq_rel);
+					auto firstIndex = this->headIndex.fetch_add(actualCount);
 					
 					// Iterate the blocks and dequeue
 					auto index = firstIndex;
@@ -2832,11 +2816,11 @@ private:
 						endIndex = details::circular_less_than<index_t>(firstIndex + static_cast<index_t>(actualCount), endIndex) ? firstIndex + static_cast<index_t>(actualCount) : endIndex;
 						
 						auto entry = localBlockIndex->index[indexIndex];
-						auto block = entry->value.load(std::memory_order_relaxed);
-						if (MOODYCAMEL_NOEXCEPT_ASSIGN(T, T&&, details::deref_noexcept(itemFirst) = std::move((*(*block)[index])))) {
+						auto block = entry->value.load();
+						if (::moodycamel::details::portstd::move_assign_nothrow<T>::value) {
 							while (index != endIndex) {
 								auto& el = *((*block)[index]);
-								*itemFirst++ = std::move(el);
+								::moodycamel::details::portstd::move_assign(*itemFirst++, el);
 								el.~T();
 								++index;
 							}
@@ -2845,7 +2829,7 @@ private:
 							MOODYCAMEL_TRY {
 								while (index != endIndex) {
 									auto& el = *((*block)[index]);
-									*itemFirst = std::move(el);
+									::moodycamel::details::portstd::move_assign(*itemFirst, el);
 									++itemFirst;
 									el.~T();
 									++index;
@@ -2854,7 +2838,7 @@ private:
 							MOODYCAMEL_CATCH (...) {
 								do {
 									entry = localBlockIndex->index[indexIndex];
-									block = entry->value.load(std::memory_order_relaxed);
+									block = entry->value.load();
 									while (index != endIndex) {
 										(*block)[index++]->~T();
 									}
@@ -2863,7 +2847,7 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODBLOCKINDEX
 										debug::DebugLock lock(mutex);
 #endif
-										entry->value.store(nullptr, std::memory_order_relaxed);
+										entry->value.store(nullptr);
 										this->parent->add_block_to_free_list(block);
 									}
 									indexIndex = (indexIndex + 1) & (localBlockIndex->capacity - 1);
@@ -2883,7 +2867,7 @@ private:
 #endif
 								// Note that the set_many_empty above did a release, meaning that anybody who acquires the block
 								// we're about to free can use it safely since our writes (and reads!) will have happened-before then.
-								entry->value.store(nullptr, std::memory_order_relaxed);
+								entry->value.store(nullptr);
 							}
 							this->parent->add_block_to_free_list(block);		// releases the above store
 						}
@@ -2893,7 +2877,7 @@ private:
 					return actualCount;
 				}
 				else {
-					this->dequeueOvercommit.fetch_add(desiredCount, std::memory_order_release);
+					this->dequeueOvercommit.fetch_add(desiredCount);
 				}
 			}
 			
@@ -2906,14 +2890,14 @@ private:
 		
 		struct BlockIndexEntry
 		{
-			std::atomic<index_t> key;
-			std::atomic<Block*> value;
+			::cxx14::atomic<index_t> key;
+			::cxx14::atomic<Block*> value;
 		};
 		
 		struct BlockIndexHeader
 		{
 			size_t capacity;
-			std::atomic<size_t> tail;
+			::cxx14::atomic<size_t> tail;
 			BlockIndexEntry* entries;
 			BlockIndexEntry** index;
 			BlockIndexHeader* prev;
@@ -2922,17 +2906,17 @@ private:
 		template<AllocationMode allocMode>
 		inline bool insert_block_index_entry(BlockIndexEntry*& idxEntry, index_t blockStartIndex)
 		{
-			auto localBlockIndex = blockIndex.load(std::memory_order_relaxed);		// We're the only writer thread, relaxed is OK
+			auto localBlockIndex = blockIndex.load();		// We're the only writer thread, relaxed is OK
 			if (localBlockIndex == nullptr) {
 				return false;  // this can happen if new_block_index failed in the constructor
 			}
-			size_t newTail = (localBlockIndex->tail.load(std::memory_order_relaxed) + 1) & (localBlockIndex->capacity - 1);
+			size_t newTail = (localBlockIndex->tail.load() + 1) & (localBlockIndex->capacity - 1);
 			idxEntry = localBlockIndex->index[newTail];
-			if (idxEntry->key.load(std::memory_order_relaxed) == INVALID_BLOCK_BASE ||
-				idxEntry->value.load(std::memory_order_relaxed) == nullptr) {
+			if (idxEntry->key.load() == INVALID_BLOCK_BASE ||
+				idxEntry->value.load() == nullptr) {
 				
-				idxEntry->key.store(blockStartIndex, std::memory_order_relaxed);
-				localBlockIndex->tail.store(newTail, std::memory_order_release);
+				idxEntry->key.store(blockStartIndex);
+				localBlockIndex->tail.store(newTail);
 				return true;
 			}
 			
@@ -2944,20 +2928,20 @@ private:
 				return false;
 			}
 			else {
-				localBlockIndex = blockIndex.load(std::memory_order_relaxed);
-				newTail = (localBlockIndex->tail.load(std::memory_order_relaxed) + 1) & (localBlockIndex->capacity - 1);
+				localBlockIndex = blockIndex.load();
+				newTail = (localBlockIndex->tail.load() + 1) & (localBlockIndex->capacity - 1);
 				idxEntry = localBlockIndex->index[newTail];
-				assert(idxEntry->key.load(std::memory_order_relaxed) == INVALID_BLOCK_BASE);
-				idxEntry->key.store(blockStartIndex, std::memory_order_relaxed);
-				localBlockIndex->tail.store(newTail, std::memory_order_release);
+				assert(idxEntry->key.load() == INVALID_BLOCK_BASE);
+				idxEntry->key.store(blockStartIndex);
+				localBlockIndex->tail.store(newTail);
 				return true;
 			}
 		}
 		
 		inline void rewind_block_index_tail()
 		{
-			auto localBlockIndex = blockIndex.load(std::memory_order_relaxed);
-			localBlockIndex->tail.store((localBlockIndex->tail.load(std::memory_order_relaxed) - 1) & (localBlockIndex->capacity - 1), std::memory_order_relaxed);
+			auto localBlockIndex = blockIndex.load();
+			localBlockIndex->tail.store((localBlockIndex->tail.load() - 1) & (localBlockIndex->capacity - 1));
 		}
 		
 		inline BlockIndexEntry* get_block_index_entry_for_index(index_t index) const
@@ -2973,27 +2957,27 @@ private:
 			debug::DebugLock lock(mutex);
 #endif
 			index &= ~static_cast<index_t>(BLOCK_SIZE - 1);
-			localBlockIndex = blockIndex.load(std::memory_order_acquire);
-			auto tail = localBlockIndex->tail.load(std::memory_order_acquire);
-			auto tailBase = localBlockIndex->index[tail]->key.load(std::memory_order_relaxed);
+			localBlockIndex = blockIndex.load();
+			auto tail = localBlockIndex->tail.load();
+			auto tailBase = localBlockIndex->index[tail]->key.load();
 			assert(tailBase != INVALID_BLOCK_BASE);
 			// Note: Must use division instead of shift because the index may wrap around, causing a negative
 			// offset, whose negativity we want to preserve
-			auto offset = static_cast<size_t>(static_cast<typename std::make_signed<index_t>::type>(index - tailBase) / static_cast<typename std::make_signed<index_t>::type>(BLOCK_SIZE));
+			auto offset = static_cast<size_t>(static_cast<typename ::cxx14::make_signed<index_t>::type>(index - tailBase) / static_cast<typename ::cxx14::make_signed<index_t>::type>(BLOCK_SIZE));
 			size_t idx = (tail + offset) & (localBlockIndex->capacity - 1);
-			assert(localBlockIndex->index[idx]->key.load(std::memory_order_relaxed) == index && localBlockIndex->index[idx]->value.load(std::memory_order_relaxed) != nullptr);
+			assert(localBlockIndex->index[idx]->key.load() == index && localBlockIndex->index[idx]->value.load() != nullptr);
 			return idx;
 		}
 		
 		bool new_block_index()
 		{
-			auto prev = blockIndex.load(std::memory_order_relaxed);
+			auto prev = blockIndex.load();
 			size_t prevCapacity = prev == nullptr ? 0 : prev->capacity;
 			auto entryCount = prev == nullptr ? nextBlockIndexCapacity : prevCapacity;
 			auto raw = static_cast<char*>((Traits::malloc)(
 				sizeof(BlockIndexHeader) +
-				std::alignment_of<BlockIndexEntry>::value - 1 + sizeof(BlockIndexEntry) * entryCount +
-				std::alignment_of<BlockIndexEntry*>::value - 1 + sizeof(BlockIndexEntry*) * nextBlockIndexCapacity));
+				::cxx14::alignment_of<BlockIndexEntry>::value - 1 + sizeof(BlockIndexEntry) * entryCount +
+				::cxx14::alignment_of<BlockIndexEntry*>::value - 1 + sizeof(BlockIndexEntry*) * nextBlockIndexCapacity));
 			if (raw == nullptr) {
 				return false;
 			}
@@ -3002,7 +2986,7 @@ private:
 			auto entries = reinterpret_cast<BlockIndexEntry*>(details::align_for<BlockIndexEntry>(raw + sizeof(BlockIndexHeader)));
 			auto index = reinterpret_cast<BlockIndexEntry**>(details::align_for<BlockIndexEntry*>(reinterpret_cast<char*>(entries) + sizeof(BlockIndexEntry) * entryCount));
 			if (prev != nullptr) {
-				auto prevTail = prev->tail.load(std::memory_order_relaxed);
+				auto prevTail = prev->tail.load();
 				auto prevPos = prevTail;
 				size_t i = 0;
 				do {
@@ -3013,16 +2997,16 @@ private:
 			}
 			for (size_t i = 0; i != entryCount; ++i) {
 				new (entries + i) BlockIndexEntry;
-				entries[i].key.store(INVALID_BLOCK_BASE, std::memory_order_relaxed);
+				entries[i].key.store(INVALID_BLOCK_BASE);
 				index[prevCapacity + i] = entries + i;
 			}
 			header->prev = prev;
 			header->entries = entries;
 			header->index = index;
 			header->capacity = nextBlockIndexCapacity;
-			header->tail.store((prevCapacity - 1) & (nextBlockIndexCapacity - 1), std::memory_order_relaxed);
+			header->tail.store((prevCapacity - 1) & (nextBlockIndexCapacity - 1));
 			
-			blockIndex.store(header, std::memory_order_release);
+			blockIndex.store(header);
 			
 			nextBlockIndexCapacity <<= 1;
 			
@@ -3031,7 +3015,7 @@ private:
 		
 	private:
 		size_t nextBlockIndexCapacity;
-		std::atomic<BlockIndexHeader*> blockIndex;
+		::cxx14::atomic<BlockIndexHeader*> blockIndex;
 
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 	public:
@@ -3077,11 +3061,11 @@ private:
 	
 	inline Block* try_get_block_from_initial_pool()
 	{
-		if (initialBlockPoolIndex.load(std::memory_order_relaxed) >= initialBlockPoolSize) {
+		if (initialBlockPoolIndex.load() >= initialBlockPoolSize) {
 			return nullptr;
 		}
 		
-		auto index = initialBlockPoolIndex.fetch_add(1, std::memory_order_relaxed);
+		auto index = initialBlockPoolIndex.fetch_add(1);
 		
 		return index < initialBlockPoolSize ? (initialBlockPool + index) : nullptr;
 	}
@@ -3165,10 +3149,10 @@ private:
 				while (block != nullptr) {
 					++stats.allocatedBlocks;
 					++stats.freeBlocks;
-					block = block->freeListNext.load(std::memory_order_relaxed);
+					block = block->freeListNext.load();
 				}
 				
-				for (auto ptr = q->producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
+				for (auto ptr = q->producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 					bool implicit = dynamic_cast<ImplicitProducer*>(ptr) != nullptr;
 					stats.implicitProducers += implicit ? 1 : 0;
 					stats.explicitProducers += implicit ? 0 : 1;
@@ -3176,12 +3160,12 @@ private:
 					if (implicit) {
 						auto prod = static_cast<ImplicitProducer*>(ptr);
 						stats.queueClassBytes += sizeof(ImplicitProducer);
-						auto head = prod->headIndex.load(std::memory_order_relaxed);
-						auto tail = prod->tailIndex.load(std::memory_order_relaxed);
-						auto hash = prod->blockIndex.load(std::memory_order_relaxed);
+						auto head = prod->headIndex.load();
+						auto tail = prod->tailIndex.load();
+						auto hash = prod->blockIndex.load();
 						if (hash != nullptr) {
 							for (size_t i = 0; i != hash->capacity; ++i) {
-								if (hash->index[i]->key.load(std::memory_order_relaxed) != ImplicitProducer::INVALID_BLOCK_BASE && hash->index[i]->value.load(std::memory_order_relaxed) != nullptr) {
+								if (hash->index[i]->key.load() != ImplicitProducer::INVALID_BLOCK_BASE && hash->index[i]->value.load() != nullptr) {
 									++stats.allocatedBlocks;
 									++stats.ownedBlocksImplicit;
 								}
@@ -3213,7 +3197,7 @@ private:
 								block = block->next;
 							} while (block != tailBlock);
 						}
-						auto index = prod->blockIndex.load(std::memory_order_relaxed);
+						auto index = prod->blockIndex.load();
 						while (index != nullptr) {
 							stats.explicitBlockIndexBytes += sizeof(typename ExplicitProducer::BlockIndexHeader) + index->size * sizeof(typename ExplicitProducer::BlockIndexEntry);
 							index = static_cast<typename ExplicitProducer::BlockIndexHeader*>(index->prev);
@@ -3221,7 +3205,7 @@ private:
 					}
 				}
 				
-				auto freeOnInitialPool = q->initialBlockPoolIndex.load(std::memory_order_relaxed) >= q->initialBlockPoolSize ? 0 : q->initialBlockPoolSize - q->initialBlockPoolIndex.load(std::memory_order_relaxed);
+				auto freeOnInitialPool = q->initialBlockPoolIndex.load() >= q->initialBlockPoolSize ? 0 : q->initialBlockPoolSize - q->initialBlockPoolIndex.load();
 				stats.allocatedBlocks += freeOnInitialPool;
 				stats.freeBlocks += freeOnInitialPool;
 				
@@ -3252,10 +3236,10 @@ private:
 		debug::DebugLock lock(implicitProdMutex);
 #endif
 		// Try to re-use one first
-		for (auto ptr = producerListTail.load(std::memory_order_acquire); ptr != nullptr; ptr = ptr->next_prod()) {
-			if (ptr->inactive.load(std::memory_order_relaxed) && ptr->isExplicit == isExplicit) {
+		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
+			if (ptr->inactive.load() && ptr->isExplicit == isExplicit) {
 				bool expected = true;
-				if (ptr->inactive.compare_exchange_strong(expected, /* desired */ false, std::memory_order_acquire, std::memory_order_relaxed)) {
+				if (ptr->inactive.compare_exchange_strong(expected, /* desired */ false)) {
 					// We caught one! It's been marked as activated, the caller can have it
 					return ptr;
 				}
@@ -3272,26 +3256,26 @@ private:
 			return nullptr;
 		}
 		
-		producerCount.fetch_add(1, std::memory_order_relaxed);
+		producerCount.fetch_add(1);
 		
 		// Add it to the lock-free list
-		auto prevTail = producerListTail.load(std::memory_order_relaxed);
+		auto prevTail = producerListTail.load();
 		do {
 			producer->next = prevTail;
-		} while (!producerListTail.compare_exchange_weak(prevTail, producer, std::memory_order_release, std::memory_order_relaxed));
+		} while (!producerListTail.compare_exchange_weak(prevTail, producer));
 		
 #ifdef MOODYCAMEL_QUEUE_INTERNAL_DEBUG
 		if (producer->isExplicit) {
-			auto prevTailExplicit = explicitProducers.load(std::memory_order_relaxed);
+			auto prevTailExplicit = explicitProducers.load();
 			do {
 				static_cast<ExplicitProducer*>(producer)->nextExplicitProducer = prevTailExplicit;
-			} while (!explicitProducers.compare_exchange_weak(prevTailExplicit, static_cast<ExplicitProducer*>(producer), std::memory_order_release, std::memory_order_relaxed));
+			} while (!explicitProducers.compare_exchange_weak(prevTailExplicit, static_cast<ExplicitProducer*>(producer)));
 		}
 		else {
-			auto prevTailImplicit = implicitProducers.load(std::memory_order_relaxed);
+			auto prevTailImplicit = implicitProducers.load();
 			do {
 				static_cast<ImplicitProducer*>(producer)->nextImplicitProducer = prevTailImplicit;
-			} while (!implicitProducers.compare_exchange_weak(prevTailImplicit, static_cast<ImplicitProducer*>(producer), std::memory_order_release, std::memory_order_relaxed));
+			} while (!implicitProducers.compare_exchange_weak(prevTailImplicit, static_cast<ImplicitProducer*>(producer)));
 		}
 #endif
 		
@@ -3303,7 +3287,7 @@ private:
 		// After another instance is moved-into/swapped-with this one, all the
 		// producers we stole still think their parents are the other queue.
 		// So fix them up!
-		for (auto ptr = producerListTail.load(std::memory_order_relaxed); ptr != nullptr; ptr = ptr->next_prod()) {
+		for (auto ptr = producerListTail.load(); ptr != nullptr; ptr = ptr->next_prod()) {
 			ptr->parent = this;
 		}
 	}
@@ -3315,15 +3299,24 @@ private:
 	
 	struct ImplicitProducerKVP
 	{
-		std::atomic<details::thread_id_t> key;
+		::cxx14::atomic<details::thread_id_t> key;
 		ImplicitProducer* value;		// No need for atomicity since it's only read by the thread that sets it in the first place
 		
 		ImplicitProducerKVP() : value(nullptr) { }
 		
+		ImplicitProducerKVP(const ::cxx14::tag<ImplicitProducerKVP>& other) MOODYCAMEL_NOEXCEPT
+			: key(other.get().key.load()), value(other.get().value)
+		{ }
+		
 		ImplicitProducerKVP(ImplicitProducerKVP&& other) MOODYCAMEL_NOEXCEPT
+			: ImplicitProducerKVP(::cxx14::move(other))
+		{ }
+		
+		inline ImplicitProducerKVP& operator=(const ::cxx14::tag<ImplicitProducerKVP>& other) MOODYCAMEL_NOEXCEPT
 		{
-			key.store(other.key.load(std::memory_order_relaxed), std::memory_order_relaxed);
-			value = other.value;
+			key.store(other.get().key.load());
+			value = other.get().value;
+			return *this;
 		}
 		
 		inline ImplicitProducerKVP& operator=(ImplicitProducerKVP&& other) MOODYCAMEL_NOEXCEPT
@@ -3336,7 +3329,7 @@ private:
 		{
 			if (this != &other) {
 				details::swap_relaxed(key, other.key);
-				std::swap(value, other.value);
+				::moodycamel::details::portstd::swap(value, other.value);
 			}
 		}
 	};
@@ -3357,15 +3350,15 @@ private:
 			return;
 		}
 		else {
-			implicitProducerHashCount.store(0, std::memory_order_relaxed);
+			implicitProducerHashCount.store(0);
 			auto hash = &initialImplicitProducerHash;
 			hash->capacity = INITIAL_IMPLICIT_PRODUCER_HASH_SIZE;
 			hash->entries = &initialImplicitProducerHashEntries[0];
 			for (size_t i = 0; i != INITIAL_IMPLICIT_PRODUCER_HASH_SIZE; ++i) {
-				initialImplicitProducerHashEntries[i].key.store(details::invalid_thread_id, std::memory_order_relaxed);
+				initialImplicitProducerHashEntries[i].key.store(details::invalid_thread_id);
 			}
 			hash->prev = nullptr;
-			implicitProducerHash.store(hash, std::memory_order_relaxed);
+			implicitProducerHash.store(hash);
 		}
 	}
 	
@@ -3383,22 +3376,22 @@ private:
 			details::swap_relaxed(implicitProducerHashCount, other.implicitProducerHashCount);
 			
 			details::swap_relaxed(implicitProducerHash, other.implicitProducerHash);
-			if (implicitProducerHash.load(std::memory_order_relaxed) == &other.initialImplicitProducerHash) {
-				implicitProducerHash.store(&initialImplicitProducerHash, std::memory_order_relaxed);
+			if (implicitProducerHash.load() == &other.initialImplicitProducerHash) {
+				implicitProducerHash.store(&initialImplicitProducerHash);
 			}
 			else {
 				ImplicitProducerHash* hash;
-				for (hash = implicitProducerHash.load(std::memory_order_relaxed); hash->prev != &other.initialImplicitProducerHash; hash = hash->prev) {
+				for (hash = implicitProducerHash.load(); hash->prev != &other.initialImplicitProducerHash; hash = hash->prev) {
 					continue;
 				}
 				hash->prev = &initialImplicitProducerHash;
 			}
-			if (other.implicitProducerHash.load(std::memory_order_relaxed) == &initialImplicitProducerHash) {
-				other.implicitProducerHash.store(&other.initialImplicitProducerHash, std::memory_order_relaxed);
+			if (other.implicitProducerHash.load() == &initialImplicitProducerHash) {
+				other.implicitProducerHash.store(&other.initialImplicitProducerHash);
 			}
 			else {
 				ImplicitProducerHash* hash;
-				for (hash = other.implicitProducerHash.load(std::memory_order_relaxed); hash->prev != &initialImplicitProducerHash; hash = hash->prev) {
+				for (hash = other.implicitProducerHash.load(); hash->prev != &initialImplicitProducerHash; hash = hash->prev) {
 					continue;
 				}
 				hash->prev = &other.initialImplicitProducerHash;
@@ -3426,7 +3419,7 @@ private:
 		auto id = details::thread_id();
 		auto hashedId = details::hash_thread_id(id);
 		
-		auto mainHash = implicitProducerHash.load(std::memory_order_acquire);
+		auto mainHash = implicitProducerHash.load();
 		assert(mainHash != nullptr);  // silence clang-tidy and MSVC warnings (hash cannot be null)
 		for (auto hash = mainHash; hash != nullptr; hash = hash->prev) {
 			// Look for the id in this hash
@@ -3434,7 +3427,7 @@ private:
 			while (true) {		// Not an infinite loop because at least one slot is free in the hash table
 				index &= hash->capacity - 1u;
 				
-				auto probedKey = hash->entries[index].key.load(std::memory_order_relaxed);
+				auto probedKey = hash->entries[index].key.load();
 				if (probedKey == id) {
 					// Found it! If we had to search several hashes deep, though, we should lazily add it
 					// to the current main hash table to avoid the extended search next time.
@@ -3449,10 +3442,10 @@ private:
 							auto empty = details::invalid_thread_id;
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 							auto reusable = details::invalid_thread_id2;
-							if (mainHash->entries[index].key.compare_exchange_strong(empty,    id, std::memory_order_seq_cst, std::memory_order_relaxed) ||
-								mainHash->entries[index].key.compare_exchange_strong(reusable, id, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+							if (mainHash->entries[index].key.compare_exchange_strong(empty,    id) ||
+								mainHash->entries[index].key.compare_exchange_strong(reusable, id)) {
 #else
-							if (mainHash->entries[index].key.compare_exchange_strong(empty,    id, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+							if (mainHash->entries[index].key.compare_exchange_strong(empty,    id)) {
 #endif
 								mainHash->entries[index].value = value;
 								break;
@@ -3471,25 +3464,25 @@ private:
 		}
 		
 		// Insert!
-		auto newCount = 1 + implicitProducerHashCount.fetch_add(1, std::memory_order_relaxed);
+		auto newCount = 1 + implicitProducerHashCount.fetch_add(1);
 		while (true) {
 			// NOLINTNEXTLINE(clang-analyzer-core.NullDereference)
-			if (newCount >= (mainHash->capacity >> 1) && !implicitProducerHashResizeInProgress.test_and_set(std::memory_order_acquire)) {
+			if (newCount >= (mainHash->capacity >> 1) && !implicitProducerHashResizeInProgress.test_and_set()) {
 				// We've acquired the resize lock, try to allocate a bigger hash table.
 				// Note the acquire fence synchronizes with the release fence at the end of this block, and hence when
 				// we reload implicitProducerHash it must be the most recent version (it only gets changed within this
 				// locked block).
-				mainHash = implicitProducerHash.load(std::memory_order_acquire);
+				mainHash = implicitProducerHash.load();
 				if (newCount >= (mainHash->capacity >> 1)) {
 					size_t newCapacity = mainHash->capacity << 1;
 					while (newCount >= (newCapacity >> 1)) {
 						newCapacity <<= 1;
 					}
-					auto raw = static_cast<char*>((Traits::malloc)(sizeof(ImplicitProducerHash) + std::alignment_of<ImplicitProducerKVP>::value - 1 + sizeof(ImplicitProducerKVP) * newCapacity));
+					auto raw = static_cast<char*>((Traits::malloc)(sizeof(ImplicitProducerHash) + ::cxx14::alignment_of<ImplicitProducerKVP>::value - 1 + sizeof(ImplicitProducerKVP) * newCapacity));
 					if (raw == nullptr) {
 						// Allocation failed
-						implicitProducerHashCount.fetch_sub(1, std::memory_order_relaxed);
-						implicitProducerHashResizeInProgress.clear(std::memory_order_relaxed);
+						implicitProducerHashCount.fetch_sub(1);
+						implicitProducerHashResizeInProgress.clear();
 						return nullptr;
 					}
 					
@@ -3498,15 +3491,15 @@ private:
 					newHash->entries = reinterpret_cast<ImplicitProducerKVP*>(details::align_for<ImplicitProducerKVP>(raw + sizeof(ImplicitProducerHash)));
 					for (size_t i = 0; i != newCapacity; ++i) {
 						new (newHash->entries + i) ImplicitProducerKVP;
-						newHash->entries[i].key.store(details::invalid_thread_id, std::memory_order_relaxed);
+						newHash->entries[i].key.store(details::invalid_thread_id);
 					}
 					newHash->prev = mainHash;
-					implicitProducerHash.store(newHash, std::memory_order_release);
-					implicitProducerHashResizeInProgress.clear(std::memory_order_release);
+					implicitProducerHash.store(newHash);
+					implicitProducerHashResizeInProgress.clear();
 					mainHash = newHash;
 				}
 				else {
-					implicitProducerHashResizeInProgress.clear(std::memory_order_release);
+					implicitProducerHashResizeInProgress.clear();
 				}
 			}
 			
@@ -3516,7 +3509,7 @@ private:
 			if (newCount < (mainHash->capacity >> 1) + (mainHash->capacity >> 2)) {
 				auto producer = static_cast<ImplicitProducer*>(recycle_or_create_producer(false));
 				if (producer == nullptr) {
-					implicitProducerHashCount.fetch_sub(1, std::memory_order_relaxed);
+					implicitProducerHashCount.fetch_sub(1);
 					return nullptr;
 				}
 				
@@ -3532,13 +3525,13 @@ private:
 					auto empty = details::invalid_thread_id;
 #ifdef MOODYCAMEL_CPP11_THREAD_LOCAL_SUPPORTED
 					auto reusable = details::invalid_thread_id2;
-					if (mainHash->entries[index].key.compare_exchange_strong(reusable, id, std::memory_order_seq_cst, std::memory_order_relaxed)) {
-						implicitProducerHashCount.fetch_sub(1, std::memory_order_relaxed);  // already counted as a used slot
+					if (mainHash->entries[index].key.compare_exchange_strong(reusable, id)) {
+						implicitProducerHashCount.fetch_sub(1);  // already counted as a used slot
 						mainHash->entries[index].value = producer;
 						break;
 					}
 #endif
-					if (mainHash->entries[index].key.compare_exchange_strong(empty,    id, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+					if (mainHash->entries[index].key.compare_exchange_strong(empty,    id)) {
 						mainHash->entries[index].value = producer;
 						break;
 					}
@@ -3550,7 +3543,7 @@ private:
 			// Hmm, the old hash is quite full and somebody else is busy allocating a new one.
 			// We need to wait for the allocating thread to finish (if it succeeds, we add, if not,
 			// we try to allocate ourselves).
-			mainHash = implicitProducerHash.load(std::memory_order_acquire);
+			mainHash = implicitProducerHash.load();
 		}
 	}
 	
@@ -3561,7 +3554,7 @@ private:
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH
 		debug::DebugLock lock(implicitProdMutex);
 #endif
-		auto hash = implicitProducerHash.load(std::memory_order_acquire);
+		auto hash = implicitProducerHash.load();
 		assert(hash != nullptr);		// The thread exit listener is only registered if we were added to a hash in the first place
 		auto id = details::thread_id();
 		auto hashedId = details::hash_thread_id(id);
@@ -3574,7 +3567,7 @@ private:
 			do {
 				index &= hash->capacity - 1u;
 				probedKey = id;
-				if (hash->entries[index].key.compare_exchange_strong(probedKey, details::invalid_thread_id2, std::memory_order_seq_cst, std::memory_order_relaxed)) {
+				if (hash->entries[index].key.compare_exchange_strong(probedKey, details::invalid_thread_id2)) {
 					break;
 				}
 				++index;
@@ -3582,7 +3575,7 @@ private:
 		}
 		
 		// Mark the queue as being recyclable
-		producer->inactive.store(true, std::memory_order_release);
+		producer->inactive.store(true);
 	}
 	
 	static void implicit_producer_thread_exited_callback(void* userData)
@@ -3600,10 +3593,10 @@ private:
 	template<typename TAlign>
 	static inline void* aligned_malloc(size_t size)
 	{
-		MOODYCAMEL_CONSTEXPR_IF (std::alignment_of<TAlign>::value <= std::alignment_of<details::max_align_t>::value)
+		MOODYCAMEL_CONSTEXPR_IF (::cxx14::alignment_of<TAlign>::value <= ::cxx14::alignment_of<details::max_align_t>::value)
 			return (Traits::malloc)(size);
 		else {
-			size_t alignment = std::alignment_of<TAlign>::value;
+			size_t alignment = ::cxx14::alignment_of<TAlign>::value;
 			void* raw = (Traits::malloc)(size + alignment - 1 + sizeof(void*));
 			if (!raw)
 				return nullptr;
@@ -3616,7 +3609,7 @@ private:
 	template<typename TAlign>
 	static inline void aligned_free(void* ptr)
 	{
-		MOODYCAMEL_CONSTEXPR_IF (std::alignment_of<TAlign>::value <= std::alignment_of<details::max_align_t>::value)
+		MOODYCAMEL_CONSTEXPR_IF (::cxx14::alignment_of<TAlign>::value <= ::cxx14::alignment_of<details::max_align_t>::value)
 			return (Traits::free)(ptr);
 		else
 			(Traits::free)(ptr ? *(reinterpret_cast<void**>(ptr) - 1) : nullptr);
@@ -3657,7 +3650,7 @@ private:
 	static inline U* create(A1&& a1)
 	{
 		void* p = aligned_malloc<U>(sizeof(U));
-		return p != nullptr ? new (p) U(std::forward<A1>(a1)) : nullptr;
+		return p != nullptr ? new (p) U(a1) : nullptr;
 	}
 
 	template<typename U>
@@ -3669,10 +3662,10 @@ private:
 	}
 
 private:
-	std::atomic<ProducerBase*> producerListTail;
-	std::atomic<std::uint32_t> producerCount;
+	::cxx14::atomic<ProducerBase*> producerListTail;
+	::cxx14::atomic<std::uint32_t> producerCount;
 	
-	std::atomic<size_t> initialBlockPoolIndex;
+	::cxx14::atomic<size_t> initialBlockPoolIndex;
 	Block* initialBlockPool;
 	size_t initialBlockPoolSize;
 	
@@ -3682,22 +3675,22 @@ private:
 	debug::DebugFreeList<Block> freeList;
 #endif
 	
-	std::atomic<ImplicitProducerHash*> implicitProducerHash;
-	std::atomic<size_t> implicitProducerHashCount;		// Number of slots logically used
+	::cxx14::atomic<ImplicitProducerHash*> implicitProducerHash;
+	::cxx14::atomic<size_t> implicitProducerHashCount;		// Number of slots logically used
 	ImplicitProducerHash initialImplicitProducerHash;
-	std::array<ImplicitProducerKVP, INITIAL_IMPLICIT_PRODUCER_HASH_SIZE> initialImplicitProducerHashEntries;
-	std::atomic_flag implicitProducerHashResizeInProgress;
+	::cxx14::array<ImplicitProducerKVP, INITIAL_IMPLICIT_PRODUCER_HASH_SIZE> initialImplicitProducerHashEntries;
+	::cxx14::atomic_flag implicitProducerHashResizeInProgress;
 	
-	std::atomic<std::uint32_t> nextExplicitConsumerId;
-	std::atomic<std::uint32_t> globalExplicitConsumerOffset;
+	::cxx14::atomic<std::uint32_t> nextExplicitConsumerId;
+	::cxx14::atomic<std::uint32_t> globalExplicitConsumerOffset;
 	
 #ifdef MCDBGQ_NOLOCKFREE_IMPLICITPRODHASH
 	debug::DebugMutex implicitProdMutex;
 #endif
 	
 #ifdef MOODYCAMEL_QUEUE_INTERNAL_DEBUG
-	std::atomic<ExplicitProducer*> explicitProducers;
-	std::atomic<ImplicitProducer*> implicitProducers;
+	::cxx14::atomic<ExplicitProducer*> explicitProducers;
+	::cxx14::atomic<ImplicitProducer*> implicitProducers;
 #endif
 };
 
@@ -3724,7 +3717,7 @@ template<typename T, typename Traits>
 ConsumerToken::ConsumerToken(ConcurrentQueue<T, Traits>& queue)
 	: itemsConsumedFromCurrent(0), currentProducer(nullptr), desiredProducer(nullptr)
 {
-	initialOffset = queue.nextExplicitConsumerId.fetch_add(1, std::memory_order_release);
+	initialOffset = queue.nextExplicitConsumerId.fetch_add(1);
 	lastKnownGlobalOffset = static_cast<std::uint32_t>(-1);
 }
 
@@ -3732,7 +3725,7 @@ template<typename T, typename Traits>
 ConsumerToken::ConsumerToken(BlockingConcurrentQueue<T, Traits>& queue)
 	: itemsConsumedFromCurrent(0), currentProducer(nullptr), desiredProducer(nullptr)
 {
-	initialOffset = reinterpret_cast<ConcurrentQueue<T, Traits>*>(&queue)->nextExplicitConsumerId.fetch_add(1, std::memory_order_release);
+	initialOffset = reinterpret_cast<ConcurrentQueue<T, Traits>*>(&queue)->nextExplicitConsumerId.fetch_add(1);
 	lastKnownGlobalOffset = static_cast<std::uint32_t>(-1);
 }
 

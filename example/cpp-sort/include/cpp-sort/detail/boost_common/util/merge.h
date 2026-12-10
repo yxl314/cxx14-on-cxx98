@@ -30,6 +30,7 @@
 #include "../../iterator_traits.h"
 #include "../../merge_move.h"
 #include "../../move.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -69,12 +70,12 @@ namespace util
             if (buf1 == end_buf1) return cppsort::detail::move(buf2, end_buf2, buf_out);
             if (buf2 == end_buf2) return cppsort::detail::move(buf1, end_buf1, buf_out);
 
-            if (not comp(proj(*buf2), proj(*std::prev(end_buf1)))) {
+            if (not comp(proj(*buf2), proj(*cxx14::prev(end_buf1)))) {
                 auto mid = cppsort::detail::move(buf1, end_buf1, buf_out);
                 return cppsort::detail::move(buf2, end_buf2, mid);
             }
 
-            if (comp(proj(*std::prev(end_buf2)), proj(*buf1))) {
+            if (comp(proj(*cxx14::prev(end_buf2)), proj(*buf1))) {
                 auto mid = cppsort::detail::move(buf2, end_buf2, buf_out);
                 return cppsort::detail::move(buf1, end_buf1, mid);
             }
@@ -119,12 +120,12 @@ namespace util
             if (buf1 == end_buf1) return end_buf2;
             if (buf2 == end_buf2) return cppsort::detail::move(buf1, end_buf1, buf_out);
 
-            if (not comp(proj(*buf2), proj(*std::prev(end_buf1)))) {
+            if (not comp(proj(*buf2), proj(*cxx14::prev(end_buf1)))) {
                 cppsort::detail::move(buf1, end_buf1, buf_out);
                 return end_buf2;
             }
 
-            if (comp(proj(*std::prev(end_buf2)), proj(*buf1))) {
+            if (comp(proj(*cxx14::prev(end_buf2)), proj(*buf1))) {
                 auto mid = cppsort::detail::move(buf2, end_buf2, buf_out);
                 return cppsort::detail::move(buf1, end_buf1, mid);
             }

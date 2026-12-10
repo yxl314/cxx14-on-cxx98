@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_ANY_HPP
 #define RANGES_V3_UTILITY_ANY_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <memory>
 #include <type_traits>
 #include <typeinfo>
@@ -47,13 +49,13 @@ namespace ranges
         "this header and maintain it yourself).") any;
 
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any &);
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any &);
 
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any const &);
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any const &);
 
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any &&);
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any &&);
 
     template<typename T>
     T * any_cast(any *) noexcept;
@@ -65,14 +67,14 @@ namespace ranges
     {
     private:
         template<typename T>
-        friend meta::if_c<std::is_reference<T>() || (bool)copyable<T>, T> any_cast(any &);
+        friend meta::if_c<ranges::cxx14_port::is_reference<T>() || (bool)copyable<T>, T> any_cast(any &);
 
         template<typename T>
-        friend meta::if_c<std::is_reference<T>() || (bool)copyable<T>, T> any_cast(
+        friend meta::if_c<ranges::cxx14_port::is_reference<T>() || (bool)copyable<T>, T> any_cast(
             any const &);
 
         template<typename T>
-        friend meta::if_c<std::is_reference<T>() || (bool)copyable<T>, T> any_cast(
+        friend meta::if_c<ranges::cxx14_port::is_reference<T>() || (bool)copyable<T>, T> any_cast(
             any &&);
 
         template<typename T>
@@ -181,7 +183,7 @@ namespace ranges
 
     /// \throw bad_any_cast
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any & x)
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any & x)
     {
         if(x.type() != typeid(detail::decay_t<T>))
             throw bad_any_cast{};
@@ -190,7 +192,7 @@ namespace ranges
 
     /// \overload
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any const & x)
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any const & x)
     {
         if(x.type() != typeid(detail::decay_t<T>))
             throw bad_any_cast{};
@@ -199,7 +201,7 @@ namespace ranges
 
     /// \overload
     template<typename T>
-    meta::if_c<std::is_reference<T>() || copyable<T>, T> any_cast(any && x)
+    meta::if_c<ranges::cxx14_port::is_reference<T>() || copyable<T>, T> any_cast(any && x)
     {
         if(x.type() != typeid(detail::decay_t<T>))
             throw bad_any_cast{};

@@ -18,6 +18,7 @@
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/longest_non_descending_subsequence.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -29,7 +30,7 @@ namespace probe
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare> && (
@@ -55,7 +56,7 @@ namespace probe
                 auto res = cppsort::detail::longest_non_descending_subsequence<false>(
                     std::begin(iterable), std::end(iterable),
                     utility::size(iterable),
-                    std::move(compare), std::move(projection)
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
                 auto lnds_size = res.second - res.first;
                 return lnds_size >= 0 ? lnds_size : 0;
@@ -63,7 +64,7 @@ namespace probe
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -77,7 +78,7 @@ namespace probe
                 // is also used by the non-random-access iterators version as the
                 // initial value used for the size count
                 auto res = cppsort::detail::longest_non_descending_subsequence<true>(
-                    first, last, 0, std::move(compare), std::move(projection)
+                    first, last, 0, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
                 auto lnds_size = res.second - res.first;
                 return lnds_size >= 0 ? lnds_size : 0;

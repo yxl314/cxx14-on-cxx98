@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ITERATOR_TRAITS_HPP
 #define RANGES_V3_ITERATOR_TRAITS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <type_traits>
 
@@ -51,12 +53,12 @@ namespace ranges
     namespace detail
     {
         template<typename I, typename = iter_reference_t<I>,
-                 typename R = decltype(iter_move(std::declval<I &>())), typename = R &>
+                 typename R = decltype(iter_move(cxx14::declval<I &>())), typename = R &>
         using iter_rvalue_reference_t = R;
 
         template<typename I>
         RANGES_INLINE_VAR constexpr bool has_nothrow_iter_move_v =
-            noexcept(iter_rvalue_reference_t<I>(ranges::iter_move(std::declval<I &>())));
+            noexcept(iter_rvalue_reference_t<I>(ranges::iter_move(cxx14::declval<I &>())));
     } // namespace detail
     /// \endcond
 
@@ -97,19 +99,19 @@ namespace ranges
     {
         template<typename I>
         using iter_size_t =
-            meta::_t<meta::conditional_t<std::is_integral<iter_difference_t<I>>::value,
-                               std::make_unsigned<iter_difference_t<I>>,
+            meta::_t<meta::conditional_t<cxx14::is_integral<iter_difference_t<I>>::value,
+                               cxx14::make_unsigned<iter_difference_t<I>>,
                                meta::id<iter_difference_t<I>>>>;
 
         template<typename I>
-        using iter_arrow_t = decltype(std::declval<I &>().operator->());
+        using iter_arrow_t = decltype(cxx14::declval<I &>().operator->());
 
         template<typename I>
         using iter_pointer_t =
             meta::_t<meta::conditional_t<
                         meta::is_trait<meta::defer<iter_arrow_t, I>>::value,
                         meta::defer<iter_arrow_t, I>,
-                        std::add_pointer<iter_reference_t<I>>>>;
+                        ranges::cxx14_port::add_pointer<iter_reference_t<I>>>>;
 
         template<typename T>
         struct difference_type_ : meta::defer<iter_difference_t, T>

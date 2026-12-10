@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_SLICE_HPP
 #define RANGES_V3_VIEW_SLICE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -43,7 +45,7 @@ namespace ranges
     namespace detail
     {
         template<typename Rng, typename Int>
-        iterator_t<Rng> pos_at_(Rng && rng, Int i, input_range_tag, std::true_type)
+        iterator_t<Rng> pos_at_(Rng && rng, Int i, input_range_tag, ranges::cxx14_port::true_type)
         {
             RANGES_EXPECT(0 <= i);
             return next(ranges::begin(rng), i);
@@ -51,7 +53,7 @@ namespace ranges
 
         template<typename Rng, typename Int>
         iterator_t<Rng> pos_at_(Rng && rng, Int i, bidirectional_range_tag,
-                                std::false_type)
+                                ranges::cxx14_port::false_type)
         {
             if(0 > i)
             {
@@ -65,7 +67,7 @@ namespace ranges
         }
 
         template<typename Rng, typename Int>
-        iterator_t<Rng> pos_at_(Rng && rng, Int i, input_range_tag, std::false_type)
+        iterator_t<Rng> pos_at_(Rng && rng, Int i, input_range_tag, ranges::cxx14_port::false_type)
         {
             RANGES_EXPECT(i >= 0 || (bool)sized_range<Rng> || (bool)forward_range<Rng>);
             if(0 > i)

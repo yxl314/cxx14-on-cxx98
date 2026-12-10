@@ -18,6 +18,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include "checkers.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -27,7 +28,7 @@ namespace cppsort
         detail::check_iterator_category<Sorter>,
         detail::sorter_facade_fptr<
             stable_adapter<self_sort_adapter<Sorter>>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         ////////////////////////////////////////////////////////////
@@ -37,7 +38,7 @@ namespace cppsort
 
         constexpr explicit stable_adapter(self_sort_adapter<Sorter> sorter):
             utility::adapter_storage<stable_t<Sorter>>(
-                stable_t<Sorter>(std::move(sorter.get()))
+                stable_t<Sorter>(static_cast<typename std::remove_reference<decltype((sorter.get()))>::type&&>(sorter.get()))
             )
         {}
 
@@ -48,27 +49,27 @@ namespace cppsort
         auto operator()(Iterable&& iterable, Args&&... args) const
             -> detail::enable_if_t<
                 detail::has_stable_sort_method<Iterable, Args...>,
-                decltype(std::forward<Iterable>(iterable).stable_sort(utility::as_function(args)...))
+                decltype(static_cast<Iterable&&>(iterable).stable_sort(utility::as_function(args)...))
             >
         {
-            return std::forward<Iterable>(iterable).stable_sort(utility::as_function(args)...);
+            return static_cast<Iterable&&>(iterable).stable_sort(utility::as_function(args)...);
         }
 
         template<typename Iterable, typename... Args>
         auto operator()(Iterable&& iterable, Args&&... args) const
             -> detail::enable_if_t<
                 not detail::has_stable_sort_method<Iterable, Args...>,
-                decltype(this->get()(std::forward<Iterable>(iterable), std::forward<Args>(args)...))
+                decltype(this->get()(static_cast<Iterable&&>(iterable), static_cast<Args&&>(args)...))
             >
         {
-            return this->get()(std::forward<Iterable>(iterable), std::forward<Args>(args)...);
+            return this->get()(static_cast<Iterable&&>(iterable), static_cast<Args&&>(args)...);
         }
 
         template<typename Iterator, typename... Args>
         auto operator()(Iterator first, Iterator last, Args&&... args) const
-            -> decltype(this->get()(first, last, std::forward<Args>(args)...))
+            -> decltype(this->get()(first, last, static_cast<Args&&>(args)...))
         {
-            return this->get()(first, last, std::forward<Args>(args)...);
+            return this->get()(first, last, static_cast<Args&&>(args)...);
         }
 
         ////////////////////////////////////////////////////////////
@@ -76,7 +77,7 @@ namespace cppsort
         // method implements a stable sort
 
         template<typename T>
-        auto operator()(std::forward_list<T>& iterable) const
+        auto operator()(cxx14::forward_list<T>& iterable) const
             -> void
         {
             iterable.sort();
@@ -85,16 +86,16 @@ namespace cppsort
         template<
             typename T,
             typename Compare,
-            typename = detail::enable_if_t<not is_projection_v<Compare, std::forward_list<T>&>>
+            typename = detail::enable_if_t<not is_projection_v<Compare, cxx14::forward_list<T>&>>
         >
-        auto operator()(std::forward_list<T>& iterable, Compare compare) const
+        auto operator()(cxx14::forward_list<T>& iterable, Compare compare) const
             -> void
         {
             iterable.sort(utility::as_function(compare));
         }
 
         template<typename T>
-        auto operator()(std::list<T>& iterable) const
+        auto operator()(cxx14::list<T>& iterable) const
             -> void
         {
             iterable.sort();
@@ -103,9 +104,9 @@ namespace cppsort
         template<
             typename T,
             typename Compare,
-            typename = detail::enable_if_t<not is_projection_v<Compare, std::list<T>&>>
+            typename = detail::enable_if_t<not is_projection_v<Compare, cxx14::list<T>&>>
         >
-        auto operator()(std::list<T>& iterable, Compare compare) const
+        auto operator()(cxx14::list<T>& iterable, Compare compare) const
             -> void
         {
             iterable.sort(utility::as_function(compare));
@@ -114,7 +115,7 @@ namespace cppsort
         ////////////////////////////////////////////////////////////
         // Sorter traits
 
-        using is_always_stable = std::true_type;
+        using is_always_stable = cxx14::true_type;
     };
 }
 

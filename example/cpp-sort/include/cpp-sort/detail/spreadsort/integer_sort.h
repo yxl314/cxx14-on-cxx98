@@ -31,6 +31,7 @@ Doxygen comments by Paul A. Bristow Jan 2015
 #include "detail/constants.h"
 #include "detail/integer_sort.h"
 #include "../pdqsort.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -65,7 +66,7 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
    which returns an integer-type right-shifted a specified number of bits.
    \post The elements in the range [@c first, @c last) are sorted in ascending order.
 
-   \throws std::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
+   \throws cxx14::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
    the right shift, subtraction of right-shifted elements, projections, or any operations on iterators throw.
 
    \warning Throwing an exception may cause data loss. This will also throw if a small vector resize throws, in which case there will be no data loss.
@@ -87,11 +88,11 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
 
     // Don't sort if it's too small to optimize.
     if (last - first < detail::min_sort_size)
-      pdqsort(std::move(first), std::move(last),
-              std::less<>{}, std::move(projection));
+      pdqsort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+              cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     else
-      detail::integer_sort(std::move(first), std::move(last),
-                           proj(*first) >> 0, std::move(projection));
+      detail::integer_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                           proj(*first) >> 0, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
   }
 }}}
 

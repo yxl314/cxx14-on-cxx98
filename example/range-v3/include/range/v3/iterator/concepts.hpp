@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ITERATOR_CONCEPTS_HPP
 #define RANGES_V3_ITERATOR_CONCEPTS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <type_traits>
 
@@ -180,10 +182,10 @@ namespace ranges
     {
 #if RANGES_CXX_INLINE_VARIABLES >= RANGES_CXX_INLINE_VARIABLES_17
         template<typename D>
-        inline constexpr bool _is_integer_like_ = std::is_integral<D>::value;
+        inline constexpr bool _is_integer_like_ = cxx14::is_integral<D>::value;
 #else
         template<typename D, typename = void>
-        constexpr bool _is_integer_like_ = std::is_integral<D>::value;
+        constexpr bool _is_integer_like_ = cxx14::is_integral<D>::value;
 #endif
 
         // gcc10 uses for std::ranges::range_difference_t<
@@ -228,8 +230,8 @@ namespace ranges
         template(typename D)(
         concept (signed_integer_like_impl_)(D),
             integer_like_<D> AND
-            concepts::type<std::integral_constant<bool, (D(-1) < D(0))>> AND
-            std::integral_constant<bool, (D(-1) < D(0))>::value
+            concepts::type<ranges::cxx14_port::integral_constant<bool, (D(-1) < D(0))>> AND
+            ranges::cxx14_port::integral_constant<bool, (D(-1) < D(0))>::value
         );
 
         /// \concept signed_integer_like_
@@ -323,7 +325,7 @@ namespace ranges
     /// \brief The \c sized_sentinel_for_ concept
     template(typename S, typename I)(
     concept (sized_sentinel_for_)(S, I),
-        (!disable_sized_sentinel<std::remove_cv_t<S>, std::remove_cv_t<I>>) AND
+        (!disable_sized_sentinel<cxx14::remove_cv_t<S>, cxx14::remove_cv_t<I>>) AND
         sentinel_for<S, I>);
 
     /// \concept sized_sentinel_for
@@ -424,7 +426,7 @@ namespace ranges
     /// \brief The \c contiguous_iterator_ concept
     template(typename I)(
     concept (contiguous_iterator_)(I),
-        std::is_lvalue_reference<iter_reference_t<I>>::value AND
+        ranges::cxx14_port::is_lvalue_reference<iter_reference_t<I>>::value AND
         same_as<iter_value_t<I>, uncvref_t<iter_reference_t<I>>> AND
         derived_from<detail::iter_concept_t<I>, ranges::contiguous_iterator_tag>
     );
@@ -441,7 +443,7 @@ namespace ranges
     // iterator_tag_of
     template<typename Rng>
     using iterator_tag_of =                              //
-        std::enable_if_t<                                //
+        cxx14::enable_if_t<                                //
             input_iterator<Rng>,                         //
             meta::conditional_t<                           //
                 contiguous_iterator<Rng>,                //
@@ -470,7 +472,7 @@ namespace ranges
             using type = iterator_tag_of<I>;
         };
 
-        template<typename T, typename U = meta::_t<std::remove_const<T>>>
+        template<typename T, typename U = meta::_t<cxx14::remove_const<T>>>
         using iterator_category = iterator_category_<U, (bool)input_iterator<U>>;
     } // namespace detail
     /// \endcond
@@ -874,7 +876,7 @@ namespace ranges
 
     template<typename S, typename I>
     using sentinel_tag_of =               //
-        std::enable_if_t<                 //
+        cxx14::enable_if_t<                 //
             sentinel_for<S, I>,           //
             meta::conditional_t<            //
                 sized_sentinel_for<S, I>, //

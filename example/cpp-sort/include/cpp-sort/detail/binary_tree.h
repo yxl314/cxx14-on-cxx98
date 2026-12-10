@@ -10,6 +10,7 @@
 ////////////////////////////////////////////////////////////
 #include <type_traits>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -45,9 +46,9 @@ namespace detail
         constexpr binary_tree_node(T&& value, binary_tree_node_base* parent,
                                    binary_tree_node_base* left_child = nullptr,
                                    binary_tree_node_base* right_child = nullptr)
-            noexcept(std::is_nothrow_move_constructible<T>::value):
+            noexcept(cxx14::is_nothrow_move_constructible<T>::value):
             binary_tree_node_base(parent, left_child, right_child),
-            value(std::move(value))
+            value(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value))
         {}
 
         // Stored value

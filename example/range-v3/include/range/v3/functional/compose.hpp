@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_FUNCTIONAL_COMPOSE_HPP
 #define RANGES_V3_FUNCTIONAL_COMPOSE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -40,12 +42,12 @@ namespace ranges
         // clang-format off
         template<typename A, typename B, typename... Ts>
         static constexpr auto //
-        CPP_auto_fun(do_)(A &&a, B &&b, std::false_type, Ts &&... ts)
+        CPP_auto_fun(do_)(A &&a, B &&b, ranges::cxx14_port::false_type, Ts &&... ts)
         (
             return invoke((B &&) b, invoke((A &&) a, (Ts &&) ts...))
         )
         template<typename A, typename B, typename... Ts>
-        static constexpr auto CPP_auto_fun(do_)(A &&a, B &&b, std::true_type, Ts &&... ts)
+        static constexpr auto CPP_auto_fun(do_)(A &&a, B &&b, ranges::cxx14_port::true_type, Ts &&... ts)
         (
             return (invoke((A &&) a, (Ts &&) ts...), invoke((B &&) b))
         )
@@ -62,7 +64,7 @@ namespace ranges
         (
             return composed::do_(first_,
                                  second_,
-                                 std::is_void<invoke_result_t<First &, Ts...>>{},
+                                 ranges::cxx14_port::is_void<invoke_result_t<First &, Ts...>>{},
                                  (Ts &&) ts...)
         )
         template<typename... Ts>
@@ -70,7 +72,7 @@ namespace ranges
         (
             return composed::do_((First const &)first_,
                                  (Second const &)second_,
-                                 std::is_void<invoke_result_t<First const &, Ts...>>{},
+                                 ranges::cxx14_port::is_void<invoke_result_t<First const &, Ts...>>{},
                                  (Ts &&) ts...)
         )
         template<typename... Ts>
@@ -78,7 +80,7 @@ namespace ranges
         (
             return composed::do_((First &&)first_,
                                  (Second &&)second_,
-                                 std::is_void<invoke_result_t<First &&, Ts...>>{},
+                                 ranges::cxx14_port::is_void<invoke_result_t<First &&, Ts...>>{},
                                  (Ts &&) ts...)
         )
         // clang-format on

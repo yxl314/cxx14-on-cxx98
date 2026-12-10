@@ -15,6 +15,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <cpp-sort/utility/iter_move.h>
 #include <testing-tools/algorithm.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -24,9 +25,9 @@ namespace
             typename RandomAccessIterator,
             typename Compare = std::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<
+            typename = typename cxx14::enable_if<
                 cppsort::is_projection_iterator_v<Projection, RandomAccessIterator, Compare>
-            >
+            >::type
         >
         constexpr auto operator()(RandomAccessIterator first, RandomAccessIterator last,
                                   Compare compare={}, Projection projection={}) const
@@ -51,13 +52,13 @@ namespace
                     do {
                         *sift = iter_move(sift_1);
                     } while (--sift != first && comp(tmp_proj, proj(*--sift_1)));
-                    *sift = std::move(tmp);
+                    *sift = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
                 }
             }
         }
 
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::true_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::true_type;
     };
 
     struct constexpr_insertion_sorter:

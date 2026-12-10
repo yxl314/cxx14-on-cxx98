@@ -14,6 +14,7 @@
 #include "immovable_vector.h"
 #include "iterator_traits.h"
 #include "minmax_element_and_is_sorted.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -42,7 +43,7 @@ namespace detail
         }
 
         for (auto count: counts) {
-            first = std::fill_n(first, count, min++);
+            first = cxx14::fill_n(first, count, min++);
         }
     }
 
@@ -52,7 +53,7 @@ namespace detail
     {
         using difference_type = difference_type_t<ForwardIterator>;
 
-        auto info = minmax_element_and_is_sorted(first, last, std::greater<>{});
+        auto info = minmax_element_and_is_sorted(first, last, cxx14::greater<>{});
         if (info.is_sorted) return;
 
         auto min = *info.max;
@@ -69,8 +70,8 @@ namespace detail
         }
 
         for (auto rit = counts.end(); rit != counts.begin(); --rit) {
-            auto count = *std::prev(rit);
-            first = std::fill_n(first, count, max--);
+            auto count = *cxx14::prev(rit);
+            first = cxx14::fill_n(first, count, max--);
         }
     }
 }}

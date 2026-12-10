@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include "bitops.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,7 +29,7 @@ namespace detail
         auto&& proj = utility::as_function(projection);
 
         while (size > 0) {
-            auto it = std::next(first, half(size));;
+            auto it = cxx14::next(first, half(size));;
             if (comp(proj(*it), value)) {
                 first = ++it;
                 size -= half(size) + 1;
@@ -45,9 +46,9 @@ namespace detail
                      Compare compare, Projection projection)
         -> ForwardIterator
     {
-        return lower_bound_n(first, std::distance(first, last),
-                             std::forward<T>(value),
-                             std::move(compare), std::move(projection));
+        return lower_bound_n(first, cxx14::distance(first, last),
+                             static_cast<T&&>(value),
+                             static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename ForwardIterator, typename T,
@@ -64,7 +65,7 @@ namespace detail
         }
 
         while (size > 1) {
-            auto it = std::next(first, half(size));
+            auto it = cxx14::next(first, half(size));
             if (comp(proj(*it), value)) {
                 first = it;
             }

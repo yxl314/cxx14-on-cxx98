@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_RANGE_CONVERSION_HPP
 #define RANGES_V3_RANGE_CONVERSION_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <vector>
 
 #include <meta/meta.hpp>
@@ -314,12 +316,12 @@ namespace ranges
         {
         private:
             template<typename Cont, typename I, typename Rng>
-            static Cont impl(Rng && rng, std::false_type)
+            static Cont impl(Rng && rng, ranges::cxx14_port::false_type)
             {
                 return Cont(I{ranges::begin(rng)}, I{ranges::end(rng)});
             }
             template<typename Cont, typename I, typename Rng>
-            static auto impl(Rng && rng, std::true_type)
+            static auto impl(Rng && rng, ranges::cxx14_port::true_type)
             {
                 Cont c;
                 auto const rng_size = ranges::size(rng);

@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/adapters/hybrid_adapter.h>
 #include <cpp-sort/sorter_facade.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -30,13 +31,13 @@ namespace
 
         // Sort in descending order
         template<typename Iterator>
-        auto operator()(Iterator, Iterator, std::greater<>) const
+        auto operator()(Iterator, Iterator, cxx14::greater<>) const
             -> sorter_type
         {
             return sorter_type::descending;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct generic_sorter_impl
@@ -48,7 +49,7 @@ namespace
             return sorter_type::generic;
         }
 
-        using iterator_category = std::forward_iterator_tag;
+        using iterator_category = cxx14::forward_iterator_tag;
     };
 
     struct partial_comparison_sorter:
@@ -72,7 +73,7 @@ TEST_CASE( "hybrid_adapter over partial comparison sorter",
     > sorter;
 
     // Vector to "sort"
-    std::vector<int> vec(3);
+    cxx14::vector<int> vec(3);
 
     SECTION( "without a comparison function" )
     {
@@ -83,30 +84,30 @@ TEST_CASE( "hybrid_adapter over partial comparison sorter",
         CHECK( res2 == sorter_type::ascending );
     }
 
-    SECTION( "with std::less<>" )
+    SECTION( "with cxx14::less<>" )
     {
-        sorter_type res1 = sorter(vec, std::less<>{});
+        sorter_type res1 = sorter(vec, cxx14::less<>{});
         CHECK( res1 == sorter_type::ascending );
 
-        sorter_type res2 = sorter(vec.begin(), vec.end(), std::less<>{});
+        sorter_type res2 = sorter(vec.begin(), vec.end(), cxx14::less<>{});
         CHECK( res2 == sorter_type::ascending );
     }
 
-    SECTION( "with std::greater<>" )
+    SECTION( "with cxx14::greater<>" )
     {
-        sorter_type res1 = sorter(vec, std::greater<>{});
+        sorter_type res1 = sorter(vec, cxx14::greater<>{});
         CHECK( res1 == sorter_type::descending );
 
-        sorter_type res2 = sorter(vec.begin(), vec.end(), std::greater<>{});
+        sorter_type res2 = sorter(vec.begin(), vec.end(), cxx14::greater<>{});
         CHECK( res2 == sorter_type::descending );
     }
 
     SECTION( "with another function object" )
     {
-        sorter_type res1 = sorter(vec, std::less_equal<>{});
+        sorter_type res1 = sorter(vec, cxx14::less_equal<>{});
         CHECK( res1 == sorter_type::generic );
 
-        sorter_type res2 = sorter(vec.begin(), vec.end(), std::less_equal<>{});
+        sorter_type res2 = sorter(vec.begin(), vec.end(), cxx14::less_equal<>{});
         CHECK( res2 == sorter_type::generic );
     }
 }

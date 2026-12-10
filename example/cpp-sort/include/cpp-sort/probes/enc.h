@@ -22,6 +22,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/lower_bound.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -30,10 +31,10 @@ namespace probe
     namespace detail
     {
         template<typename ForwardIterator, typename T, typename Compare, typename Projection>
-        auto enc_lower_bound(std::vector<std::pair<ForwardIterator, ForwardIterator>>& lists,
+        auto enc_lower_bound(cxx14::vector<cxx14::pair<ForwardIterator, ForwardIterator>>& lists,
                              T& value, Compare compare, Projection projection,
-                             ForwardIterator std::pair<ForwardIterator, ForwardIterator>::* accessor)
-            -> typename std::vector<std::pair<ForwardIterator, ForwardIterator>>::iterator
+                             ForwardIterator cxx14::pair<ForwardIterator, ForwardIterator>::* accessor)
+            -> typename cxx14::vector<cxx14::pair<ForwardIterator, ForwardIterator>>::iterator
         {
             using value_type = cppsort::detail::value_type_t<ForwardIterator>;
             using projected_type = cppsort::detail::projected_t<ForwardIterator, Projection>;
@@ -44,14 +45,14 @@ namespace probe
             if (can_optimize) {
                 return cppsort::detail::lower_monobound_n(
                     lists.begin(), lists.size() - 1, value,
-                    std::move(compare),
-                    accessor | utility::indirect{} | std::move(projection)
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                    accessor | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
             } else {
                 return cppsort::detail::lower_bound_n(
                     lists.begin(), lists.size() - 1, value,
-                    std::move(compare),
-                    accessor | utility::indirect{} | std::move(projection)
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare),
+                    accessor | utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
             }
         }
@@ -60,7 +61,7 @@ namespace probe
         {
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -73,12 +74,12 @@ namespace probe
                 auto&& comp = utility::as_function(compare);
                 auto&& proj = utility::as_function(projection);
 
-                if (first == last || std::next(first) == last) {
+                if (first == last || cxx14::next(first) == last) {
                     return 0;
                 }
 
                 // Heads an tails of encroaching lists
-                std::vector<std::pair<ForwardIterator, ForwardIterator>> lists;
+                cxx14::vector<cxx14::pair<ForwardIterator, ForwardIterator>> lists;
                 lists.emplace_back(first, first);
                 ++first;
 
@@ -93,14 +94,14 @@ namespace probe
                         // Element belongs to the tails (bigger elements)
                         auto insertion_point = enc_lower_bound(
                             lists, value, cppsort::flip(compare), proj,
-                            &std::pair<ForwardIterator, ForwardIterator>::second
+                            &cxx14::pair<ForwardIterator, ForwardIterator>::second
                         );
                         insertion_point->second = first;
                     } else if (not comp(proj(*last_list.first), value)) {
                         // Element belongs to the heads (smaller elements)
                         auto insertion_point = enc_lower_bound(
                             lists, value, compare, proj,
-                            &std::pair<ForwardIterator, ForwardIterator>::first
+                            &cxx14::pair<ForwardIterator, ForwardIterator>::first
                         );
                         insertion_point->first = first;
                     } else {

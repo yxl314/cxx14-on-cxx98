@@ -16,6 +16,7 @@
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/floating_point_weight.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,7 +27,7 @@ namespace cppsort
 
         template<typename T>
         auto weak_greater(T lhs, T rhs)
-            -> detail::enable_if_t<std::is_floating_point<T>::value, bool>
+            -> detail::enable_if_t<cxx14::is_floating_point<T>::value, bool>
         {
             if (std::isfinite(lhs) && std::isfinite(rhs)) {
                 return lhs > rhs;
@@ -44,7 +45,7 @@ namespace cppsort
         constexpr auto weak_greater(const T& lhs, const T& rhs)
             noexcept(noexcept(cppsort::total_greater(lhs, rhs)))
             -> detail::enable_if_t<
-                not std::is_floating_point<T>::value,
+                not cxx14::is_floating_point<T>::value,
                 decltype(cppsort::total_greater(lhs, rhs))
             >
         {
@@ -58,10 +59,10 @@ namespace cppsort
         {
             template<typename T, typename U>
             constexpr auto operator()(T&& lhs, U&& rhs) const
-                noexcept(noexcept(weak_greater(std::forward<T>(lhs), std::forward<U>(rhs))))
-                -> decltype(weak_greater(std::forward<T>(lhs), std::forward<U>(rhs)))
+                noexcept(noexcept(weak_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                -> decltype(weak_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
             {
-                return weak_greater(std::forward<T>(lhs), std::forward<U>(rhs));
+                return weak_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
             }
 
             using is_transparent = void;
@@ -83,7 +84,7 @@ namespace cppsort
     {
         template<typename T>
         struct is_probably_branchless_comparison<cppsort::weak_greater_t, T>:
-            std::is_integral<T>
+            cxx14::is_integral<T>
         {};
     }
 }

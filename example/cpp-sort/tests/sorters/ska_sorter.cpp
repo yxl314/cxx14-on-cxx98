@@ -15,6 +15,7 @@
 #include <cpp-sort/sorters/ska_sorter.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/random.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "ska_sorter tests", "[ska_sorter]" )
 {
@@ -22,63 +23,63 @@ TEST_CASE( "ska_sorter tests", "[ska_sorter]" )
 
     SECTION( "sort with int iterable" )
     {
-        std::vector<int> vec;
+        cxx14::vector<int> vec;
         vec.reserve(100'000);
-        distribution(std::back_inserter(vec), 100'000);
+        distribution(cxx14::back_inserter(vec), 100'000);
         cppsort::ska_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with unsigned int iterators" )
     {
-        std::vector<unsigned> vec;
+        cxx14::vector<unsigned> vec;
         vec.reserve(100'000);
-        distribution(std::back_inserter(vec), 100'000);
+        distribution(cxx14::back_inserter(vec), 100'000);
         cppsort::ska_sort(vec.begin(), vec.end());
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
 #ifdef __SIZEOF_INT128__
     SECTION( "sort with int128 iterable" )
     {
-        std::vector<__int128_t> vec;
+        cxx14::vector<__int128_t> vec;
         vec.reserve(100'000);
-        distribution(std::back_inserter(vec), 100'000, -10'000);
+        distribution(cxx14::back_inserter(vec), 100'000, -10'000);
         cppsort::ska_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with unsigned int128 iterable" )
     {
-        std::vector<__uint128_t> vec;
+        cxx14::vector<__uint128_t> vec;
         vec.reserve(100'000);
-        distribution(std::back_inserter(vec), 100'000);
+        distribution(cxx14::back_inserter(vec), 100'000);
         cppsort::ska_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 #endif
 
     SECTION( "sort with float iterable" )
     {
-        std::vector<float> vec;
+        cxx14::vector<float> vec;
         vec.reserve(100'000);
-        distribution.call<float>(std::back_inserter(vec), 100'000);
+        distribution.call<float>(cxx14::back_inserter(vec), 100'000);
         cppsort::ska_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with double iterators" )
     {
-        std::vector<double> vec;
+        cxx14::vector<double> vec;
         vec.reserve(100'000);
-        distribution.call<double>(std::back_inserter(vec), 100'000);
+        distribution.call<double>(cxx14::back_inserter(vec), 100'000);
         cppsort::ska_sort(vec.begin(), vec.end());
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with std::string" )
     {
-        std::vector<std::string> vec;
+        cxx14::vector<std::string> vec;
         vec.reserve(100'000);
         for (int i = 0 ; i < 100'000 ; ++i) {
             vec.push_back(std::to_string(i));
@@ -86,11 +87,11 @@ TEST_CASE( "ska_sorter tests", "[ska_sorter]" )
 
         std::shuffle(vec.begin(), vec.end(), hasard::engine());
         cppsort::ska_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
 
         std::shuffle(vec.begin(), vec.end(), hasard::engine());
         cppsort::ska_sort(vec.begin(), vec.end());
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }
 
@@ -146,24 +147,24 @@ TEST_CASE( "is_ska_sortable", "[ska_sorter]" )
         STATIC_CHECK( is_ska_sortable<std::basic_string<char16_t>> );
 
         // Other collections
-        STATIC_CHECK( is_ska_sortable<std::vector<int>> );
-        STATIC_CHECK( is_ska_sortable<std::vector<std::string>> );
-        STATIC_CHECK( is_ska_sortable<std::vector<std::vector<std::string>>> );
-        STATIC_CHECK( is_ska_sortable<std::deque<std::vector<long long>>> );
-        STATIC_CHECK_FALSE( is_ska_sortable<std::deque<long double>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::vector<int>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::vector<std::string>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::vector<cxx14::vector<std::string>>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::deque<cxx14::vector<long long>>> );
+        STATIC_CHECK_FALSE( is_ska_sortable<cxx14::deque<long double>> );
     }
 
     SECTION( "pairs and tuples" )
     {
-        // std::pair
-        STATIC_CHECK( is_ska_sortable<std::pair<int, int>> );
-        STATIC_CHECK( is_ska_sortable<std::pair<int, std::deque<bool>>> );
-        STATIC_CHECK( is_ska_sortable<std::pair<std::vector<std::pair<int, long>>, std::deque<bool>>> );
-        STATIC_CHECK_FALSE( is_ska_sortable<std::pair<std::vector<std::pair<int, long double>>, std::deque<bool>>> );
+        // cxx14::pair
+        STATIC_CHECK( is_ska_sortable<cxx14::pair<int, int>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::pair<int, cxx14::deque<bool>>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::pair<cxx14::vector<cxx14::pair<int, long>>, cxx14::deque<bool>>> );
+        STATIC_CHECK_FALSE( is_ska_sortable<cxx14::pair<cxx14::vector<cxx14::pair<int, long double>>, cxx14::deque<bool>>> );
 
-        // std::tuple
-        STATIC_CHECK( is_ska_sortable<std::tuple<int>> );
-        STATIC_CHECK( is_ska_sortable<std::tuple<long int, int, std::string, std::vector<unsigned long long>>> );
-        STATIC_CHECK_FALSE( is_ska_sortable<std::tuple<std::string, std::vector<unsigned long long>, std::deque<long double>>> );
+        // cxx14::tuple
+        STATIC_CHECK( is_ska_sortable<cxx14::tuple<int>> );
+        STATIC_CHECK( is_ska_sortable<cxx14::tuple<long int, int, std::string, cxx14::vector<unsigned long long>>> );
+        STATIC_CHECK_FALSE( is_ska_sortable<cxx14::tuple<std::string, cxx14::vector<unsigned long long>, cxx14::deque<long double>>> );
     }
 }

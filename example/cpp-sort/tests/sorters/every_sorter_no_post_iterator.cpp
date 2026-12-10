@@ -12,6 +12,7 @@
 #include <testing-tools/distributions.h>
 #include <testing-tools/no_post_iterator.h>
 #include <testing-tools/random.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test most sorters with no_post_iterator", "[sorters]",
                     cppsort::adaptive_shivers_sorter,
@@ -42,9 +43,9 @@ TEMPLATE_TEST_CASE( "test most sorters with no_post_iterator", "[sorters]",
                     cppsort::verge_sorter,
                     cppsort::wiki_sorter<cppsort::utility::fixed_buffer<0>> )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 310, -56);
+    distribution(cxx14::back_inserter(collection), 310, -56);
 
     // Iterators with no post-increment and no post-decrement
     auto first = make_no_post_iterator(collection.begin());
@@ -52,7 +53,7 @@ TEMPLATE_TEST_CASE( "test most sorters with no_post_iterator", "[sorters]",
 
     TestType sorter;
     sorter(first, last);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }
 
 TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
@@ -63,27 +64,27 @@ TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
     TestType sorter;
     auto distribution = dist::shuffled{};
 
-    std::vector<float> collection_float;
-    distribution.call<float>(std::back_inserter(collection_float), 310, -56);
+    cxx14::vector<float> collection_float;
+    distribution.call<float>(cxx14::back_inserter(collection_float), 310, -56);
 
     // Iterators with no post-increment and no post-decrement
     auto first_float = make_no_post_iterator(collection_float.begin());
     auto last_float = make_no_post_iterator(collection_float.end());
 
     sorter(first_float, last_float);
-    CHECK( std::is_sorted(collection_float.begin(), collection_float.end()) );
+    CHECK( cxx14::is_sorted(collection_float.begin(), collection_float.end()) );
 
-    std::vector<double> collection_double;
-    distribution.call<double>(std::back_inserter(collection_double), 310, -56);
+    cxx14::vector<double> collection_double;
+    distribution.call<double>(cxx14::back_inserter(collection_double), 310, -56);
 
     // Iterators with no post-increment and no post-decrement
     auto first_double = make_no_post_iterator(collection_double.begin());
     auto last_double = make_no_post_iterator(collection_double.end());
 
     sorter(first_double, last_double);
-    CHECK( std::is_sorted(collection_double.begin(), collection_double.end()) );
+    CHECK( cxx14::is_sorted(collection_double.begin(), collection_double.end()) );
 
-    std::vector<std::string> collection_str;
+    cxx14::vector<std::string> collection_str;
     for (long i = 56 ; i < 366 ; ++i) {
         collection_str.emplace_back(std::to_string(i));
     }
@@ -94,5 +95,5 @@ TEMPLATE_TEST_CASE( "test type-specific sorters with no_post_iterator further",
     auto last_str = make_no_post_iterator(collection_str.end());
 
     sorter(first_str, last_str);
-    CHECK( std::is_sorted(collection_str.begin(), collection_str.end()) );
+    CHECK( cxx14::is_sorted(collection_str.begin(), collection_str.end()) );
 }

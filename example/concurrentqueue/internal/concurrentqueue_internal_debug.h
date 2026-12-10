@@ -22,14 +22,14 @@ namespace moodycamel { namespace debug {
 	};
 } }
 #else
-#include <mutex>
+#include <cxx14/cxx14.hpp>
 namespace moodycamel { namespace debug {
 	struct DebugMutex {
 		void lock() { m.lock(); }
 		void unlock() { m.unlock(); }
 		
 	private:
-		std::mutex m;
+		::cxx14::mutex m;
 	};
 } }
 #define
@@ -57,7 +57,7 @@ namespace moodycamel { namespace debug {
 	struct DebugFreeList {
 		DebugFreeList() : head(nullptr) { }
 		DebugFreeList(DebugFreeList&& other) : head(other.head) { other.head = nullptr; }
-		void swap(DebugFreeList& other) { std::swap(head, other.head); }
+		void swap(DebugFreeList& other) { ::moodycamel::details::portstd::swap(head, other.head); }
 		
 		inline void add(N* node)
 		{

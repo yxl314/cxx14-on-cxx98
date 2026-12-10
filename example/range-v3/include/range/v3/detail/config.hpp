@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_DETAIL_CONFIG_HPP
 #define RANGES_V3_DETAIL_CONFIG_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 // Grab some version information.
 #ifndef __has_include
 #include <iosfwd>
@@ -693,7 +695,7 @@ namespace ranges
 #elif RANGES_CXX_TRAIT_VARIABLE_TEMPLATES
 #define RANGES_IS_SAME(...) std::is_same_v<__VA_ARGS__>
 #else
-#define RANGES_IS_SAME(...) std::is_same<__VA_ARGS__>::value
+#define RANGES_IS_SAME(...) cxx14::is_same<__VA_ARGS__>::value
 #endif
 
 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=93667

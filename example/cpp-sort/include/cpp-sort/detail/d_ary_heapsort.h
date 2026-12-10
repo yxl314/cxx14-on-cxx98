@@ -22,6 +22,7 @@
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/iter_move.h>
 #include "min_element.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -56,8 +57,8 @@ namespace detail
 
         return detail::min_element(
             first_child, last_child,
-            cppsort::flip(std::move(compare)),
-            std::move(projection)
+            cppsort::flip(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)),
+            static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 
@@ -117,7 +118,7 @@ namespace detail
                          Compare compare, Projection projection)
         -> void
     {
-        siftup<D>(first, std::prev(last), std::move(compare), std::move(projection));
+        siftup<D>(first, cxx14::prev(last), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<int D, typename RandomAccessIterator, typename Compare, typename Projection>
@@ -129,7 +130,7 @@ namespace detail
         iter_swap(first, --last);
         if (first == last) return;
 
-        siftdown<D>(first, last, first, std::move(compare), std::move(projection));
+        siftdown<D>(first, last, first, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<int D, typename RandomAccessIterator, typename Compare, typename Projection>
@@ -139,11 +140,11 @@ namespace detail
     {
         if (first == last) return;
 
-        for (auto it = std::next(first); it != last; ++it) {
+        for (auto it = cxx14::next(first); it != last; ++it) {
             push_d_ary_heap<D>(first, it, compare, projection);
         }
         // Take the last element into consideration
-        push_d_ary_heap<D>(first, last, std::move(compare), std::move(projection));
+        push_d_ary_heap<D>(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<int D, typename RandomAccessIterator, typename Compare, typename Projection>
@@ -162,8 +163,8 @@ namespace detail
         -> void
     {
         make_d_ary_heap<D>(first, last, compare, projection);
-        sort_d_ary_heap<D>(std::move(first), std::move(last),
-                           std::move(compare), std::move(projection));
+        sort_d_ary_heap<D>(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

@@ -40,6 +40,7 @@
 #include "swap_ranges.h"
 #include "type_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -158,7 +159,7 @@ namespace detail
             }
 
             // check if reverse sorted
-            if (it != std::next(rng_data.first)) {
+            if (it != cxx14::next(rng_data.first)) {
                 return false;
             }
 
@@ -170,7 +171,7 @@ namespace detail
             // reverse the elements between first and it1
             auto nreverse = it - rng_data.first;
             auto mid = rng_data.first + nreverse / 2;
-            detail::swap_ranges_overlap(rng_data.first, mid, std::make_reverse_iterator(it));
+            detail::swap_ranges_overlap(rng_data.first, mid, cxx14::make_reverse_iterator(it));
 
             // insert the elements between it1 and last
             if (it != rng_data.last) {
@@ -199,7 +200,7 @@ namespace detail
         template<typename RandomAccessIterator1, typename RandomAccessIterator2, typename Compare, typename Projection>
         auto range_sort(const range<RandomAccessIterator1>& range1, const range<RandomAccessIterator2>& range2,
                         Compare compare, Projection projection,
-                        std::make_unsigned_t<difference_type_t<RandomAccessIterator1>> level)
+                        typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator1>>::type level)
             -> void
         {
             using range_it1 = range<RandomAccessIterator1>;
@@ -235,7 +236,7 @@ namespace detail
             }
 
             merge(range2, range_input1, range_input2,
-                  std::move(compare), std::move(projection));
+                  static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
 
         //-----------------------------------------------------------------------------
@@ -320,7 +321,7 @@ namespace detail
                     auto size = range_input.size();
                     if (size <= Sort_min * 2) {
                         insertion_sort(range_input.first, range_input.last,
-                                       std::move(compare), std::move(projection));
+                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                         return;
                     }
 
@@ -329,14 +330,14 @@ namespace detail
 
                     // Buffer used by the merge operations
                     auto buffer_size = nelem_1;
-                    std::unique_ptr<rvalue_type, operator_deleter> buffer(
+                    cxx14::unique_ptr<rvalue_type, operator_deleter> buffer(
                         static_cast<rvalue_type*>(::operator new(buffer_size * sizeof(rvalue_type))),
                         operator_deleter(buffer_size * sizeof(rvalue_type))
                     );
                     range_buf range_aux(buffer.get(), (buffer.get() + buffer_size));
 
                     destruct_n<rvalue_type> d(0);
-                    std::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
+                    cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buffer.get(), d);
 
                     //---------------------------------------------------------------------
                     //                  Process
@@ -392,8 +393,8 @@ namespace detail
         -> void
     {
         spin_detail::spinsort<RandomAccessIterator, Compare, Projection>(
-            std::move(first), std::move(last),
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 }}

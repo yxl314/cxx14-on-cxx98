@@ -41,11 +41,13 @@ void SimpleThread::join()
 	}
 }
 #else
-#include <thread>
+#include <cxx14/cxx14.hpp>
 
 struct SimpleThread::ThreadRef
 {
-	std::thread thread;
+	void* callbackObj;
+	CallbackFunc callbackFunc;
+	::cxx14::thread thread;   // 声明在最后：构造时成员已就绪，线程可安全启动
 
 	static void threadProc(ThreadRef* threadRef)
 	{
@@ -53,18 +55,14 @@ struct SimpleThread::ThreadRef
 	}
 	
 	ThreadRef(void* callbackObj, CallbackFunc callbackFunc)
-		: callbackObj(callbackObj), callbackFunc(callbackFunc)
+		: callbackObj(callbackObj), callbackFunc(callbackFunc), thread(&ThreadRef::threadProc, this)
 	{
 	}
-	
-	void* callbackObj;
-	CallbackFunc callbackFunc;
 };
 
 void SimpleThread::startThread(void* callbackObj, CallbackFunc callbackFunc)
 {
 	thread = new ThreadRef(callbackObj, callbackFunc);
-	thread->thread = std::thread(&ThreadRef::threadProc, thread);
 }
 
 void SimpleThread::join()

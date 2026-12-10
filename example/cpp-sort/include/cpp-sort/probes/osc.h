@@ -26,6 +26,7 @@
 #include "../detail/iterator_traits.h"
 #include "../detail/pdqsort.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -54,11 +55,11 @@ namespace probe
                 auto&& value = proj(*it);
 
                 auto current = first;
-                auto next = std::next(first);
+                auto next = cxx14::next(first);
 
                 while (next != last) {
-                    if (comp((std::min)(proj(*current), proj(*next), comp), value) &&
-                        comp(value, (std::max)(proj(*current), proj(*next), comp))) {
+                    if (comp((cxx14::min)(proj(*current), proj(*next), comp), value) &&
+                        comp(value, (cxx14::max)(proj(*current), proj(*next), comp))) {
                         ++count;
                     }
                     ++current;
@@ -116,18 +117,18 @@ namespace probe
             //       twice as slow. Comments in the code contain the lines
             //       required to reduce the search space again.
 
-            std::vector<difference_type> cross(size, 0);
+            cxx14::vector<difference_type> cross(size, 0);
 
             auto prev_bounds = cppsort::detail::equal_range(
                 iterators.begin(), iterators.end(), proj(*first),
                 compare, utility::indirect{} | projection
             );
 
-            for (auto prev = first, current = std::next(prev); current != last; ++prev, (void)++current) {
+            for (auto prev = first, current = cxx14::next(prev); current != last; ++prev, (void)++current) {
                 difference_type min_idx, max_idx;
                 if (comp(proj(*prev), proj(*current))) {
                     auto current_bounds = cppsort::detail::equal_range(
-                        //prev_bounds.second, std::prev(iterators.end()), proj(*current),
+                        //prev_bounds.second, cxx14::prev(iterators.end()), proj(*current),
                         iterators.begin(), iterators.end(), proj(*current),
                         compare, utility::indirect{} | projection
                     );
@@ -152,8 +153,8 @@ namespace probe
                 cross[max_idx] -= 1;
             }
 
-            std::partial_sum(cross.begin(), cross.end(), cross.begin());
-            return std::accumulate(cross.begin(), cross.end(), difference_type(0));
+            cxx14::partial_sum(cross.begin(), cross.end(), cross.begin());
+            return cxx14::accumulate(cross.begin(), cross.end(), difference_type(0));
         }
 
         template<typename ForwardIterator, typename Compare, typename Projection>
@@ -167,7 +168,7 @@ namespace probe
             } catch (std::bad_alloc&) {
                 return inplace_osc_algo(
                     first, last, size,
-                    std::move(compare), std::move(projection)
+                    static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
                 );
             }
         }
@@ -176,7 +177,7 @@ namespace probe
         {
             template<
                 typename ForwardIterable,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_v<Projection, ForwardIterable, Compare>
@@ -187,12 +188,12 @@ namespace probe
             {
                 return osc_algo(std::begin(iterable), std::end(iterable),
                                 utility::size(iterable),
-                                std::move(compare), std::move(projection));
+                                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -202,8 +203,8 @@ namespace probe
                             Compare compare={}, Projection projection={}) const
                 -> decltype(auto)
             {
-                return osc_algo(first, last, std::distance(first, last),
-                                std::move(compare), std::move(projection));
+                return osc_algo(first, last, cxx14::distance(first, last),
+                                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<typename Integer>

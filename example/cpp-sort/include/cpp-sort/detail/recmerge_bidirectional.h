@@ -27,6 +27,7 @@
 #include "lower_bound.h"
 #include "rotate.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -43,7 +44,7 @@ namespace detail
                   difference_type_t<BidirectionalIterator> len1,
                   difference_type_t<BidirectionalIterator> len2,
                   RandomAccessIterator buff, std::ptrdiff_t buff_size,
-                  std::bidirectional_iterator_tag tag)
+                  cxx14::bidirectional_iterator_tag tag)
         -> void
     {
         using difference_type = difference_type_t<BidirectionalIterator>;
@@ -56,7 +57,7 @@ namespace detail
                 return;
             if (len1 <= buff_size || len2 <= buff_size) {
                 buffered_inplace_merge(first, middle, last,
-                                       std::move(compare), std::move(projection),
+                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                        len1, len2, buff);
                 return;
             }
@@ -84,9 +85,9 @@ namespace detail
                 // len >= 1, len2 >= 2
                 len21 = len2 / 2;
                 m2 = middle;
-                std::advance(m2, len21);
+                cxx14::advance(m2, len21);
                 m1 = upper_bound(first, middle, proj(*m2), compare, projection);
-                len11 = std::distance(first, m1);
+                len11 = cxx14::distance(first, m1);
             } else {
                 if (len1 == 1) {
                     // len1 >= len2 && len2 > 0, therefore len2 == 1
@@ -98,9 +99,9 @@ namespace detail
                 // len1 >= 2, len2 >= 1
                 len11 = len1 / 2;
                 m1 = first;
-                std::advance(m1, len11);
+                cxx14::advance(m1, len11);
                 m2 = lower_bound(middle, last, proj(*m1), compare, projection);
-                len21 = std::distance(middle, m2);
+                len21 = cxx14::distance(middle, m2);
             }
             difference_type len12 = len1 - len11;  // distance(m1, middle)
             difference_type len22 = len2 - len21;  // distance(m2, last)

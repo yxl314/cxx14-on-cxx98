@@ -10,11 +10,12 @@
 #include <cpp-sort/fixed/sorting_network_sorter.h>
 #include <cpp-sort/utility/sorting_networks.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "sorting with index pairs", "[utility][sorting_networks]" )
 {
     // Index pairs for a "brick" sorting network to sort 8 inputs
-    constexpr std::array<cppsort::utility::index_pair<int>, 28> pairs = {{
+    constexpr cxx14::array<cppsort::utility::index_pair<int>, 28> pairs = {{
         {0, 1}, {2, 3}, {4, 5}, {6, 7},
         {1, 2}, {3, 4}, {5, 6},
         {0, 1}, {2, 3}, {4, 5}, {6, 7},
@@ -25,20 +26,20 @@ TEST_CASE( "sorting with index pairs", "[utility][sorting_networks]" )
         {1, 2}, {3, 4}, {5, 6},
     }};
 
-    std::vector<int> vec;
+    cxx14::vector<int> vec;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 8);
+    distribution(cxx14::back_inserter(vec), 8);
 
     SECTION( "swap_index_pairs" )
     {
         cppsort::utility::swap_index_pairs(vec.begin(), pairs);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "swap_index_pairs_force_unroll" )
     {
         cppsort::utility::swap_index_pairs_force_unroll(vec.begin(), pairs);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }
 
@@ -47,19 +48,19 @@ TEST_CASE( "sorting with index pairs from sorting_network_sorter",
 {
     constexpr auto pairs = cppsort::sorting_network_sorter<8>::index_pairs<int>();
 
-    std::vector<int> vec;
+    cxx14::vector<int> vec;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 8);
+    distribution(cxx14::back_inserter(vec), 8);
 
     SECTION( "swap_index_pairs" )
     {
         cppsort::utility::swap_index_pairs(vec.begin(), pairs);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "swap_index_pairs_force_unroll" )
     {
         cppsort::utility::swap_index_pairs_force_unroll(vec.begin(), pairs);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }

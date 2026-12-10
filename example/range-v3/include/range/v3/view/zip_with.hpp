@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_ZIP_WITH_HPP
 #define RANGES_V3_VIEW_ZIP_WITH_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <limits>
 #include <tuple>
 #include <type_traits>
@@ -119,7 +121,7 @@ namespace ranges
         RANGES_INLINE_VARIABLE(_max_, max_)
 
         template<typename State, typename Value>
-        using zip_cardinality = std::integral_constant<
+        using zip_cardinality = ranges::cxx14_port::integral_constant<
             cardinality,
             State::value >= 0 && Value::value >= 0
                 ? min_(State::value, Value::value)
@@ -162,7 +164,7 @@ namespace ranges
     struct iter_zip_with_view
       : view_facade<iter_zip_with_view<Fun, Rngs...>,
                     meta::fold<meta::list<range_cardinality<Rngs>...>,
-                               std::integral_constant<cardinality, cardinality::infinite>,
+                               ranges::cxx14_port::integral_constant<cardinality, cardinality::infinite>,
                                meta::quote<detail::zip_cardinality>>::value>
     {
     private:
@@ -300,9 +302,9 @@ namespace ranges
                 return invoke(fun_, move_tag{}, std::get<Is>(its_)...)
             )
                 // clang-format on
-                auto move() const noexcept(noexcept(std::declval<cursor const &>().move_(
+                auto move() const noexcept(noexcept(cxx14::declval<cursor const &>().move_(
                     meta::make_index_sequence<sizeof...(Rngs)>{})))
-                    -> decltype(std::declval<cursor const &>().move_(
+                    -> decltype(cxx14::declval<cursor const &>().move_(
                         meta::make_index_sequence<sizeof...(Rngs)>{}))
             {
                 return move_(meta::make_index_sequence<sizeof...(Rngs)>{});

@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ALGORITHM_UNIQUE_COPY_HPP
 #define RANGES_V3_ALGORITHM_UNIQUE_COPY_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <meta/meta.hpp>
 
 #include <range/v3/range_fwd.hpp>
@@ -49,7 +51,7 @@ namespace ranges
                                                             C pred, 
                                                             P proj,
                                                             std::input_iterator_tag,
-                                                            std::false_type)
+                                                            ranges::cxx14_port::false_type)
         {
             if(first != last)
             {
@@ -80,7 +82,7 @@ namespace ranges
                                                             C pred, 
                                                             P proj,
                                                             std::forward_iterator_tag,
-                                                            std::false_type)
+                                                            ranges::cxx14_port::false_type)
         {
             if(first != last)
             {
@@ -107,7 +109,7 @@ namespace ranges
                                                             O out, 
                                                             C pred, 
                                                             P proj,
-                                                            std::input_iterator_tag, std::true_type)
+                                                            std::input_iterator_tag, ranges::cxx14_port::true_type)
         {
             if(first != last)
             {

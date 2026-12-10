@@ -27,6 +27,7 @@ Phil Endecott and Frank Gennari
 #include "detail/constants.h"
 #include "detail/string_sort.h"
 #include "../pdqsort.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -63,7 +64,7 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
    which returns an integer-type right-shifted a specified number of bits.
    \post The elements in the range [@c first, @c last) are sorted in ascending order.
 
-   \throws std::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
+   \throws cxx14::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
    the right shift, subtraction of right-shifted elements, callables,
    or any operations on iterators throw.
 
@@ -86,11 +87,11 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
   {
     //Don't sort if it's too small to optimize
     if (last - first < detail::min_sort_size)
-      pdqsort(std::move(first), std::move(last),
-              std::less<>{}, std::move(projection));
+      pdqsort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+              cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     else
-      detail::string_sort(std::move(first), std::move(last),
-                          std::move(projection), unused);
+      detail::string_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                          static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), unused);
   }
 
 /*! \brief String sort algorithm using random access iterators, allowing character-type overloads.
@@ -128,7 +129,7 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
 
    \return @c void.
 
-   \throws  std::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
+   \throws  cxx14::exception Propagates exceptions if any of the element comparisons, the element swaps (or moves),
    the right shift, subtraction of right-shifted elements, callables,
    or any operations on iterators throw.
 
@@ -151,11 +152,11 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
   {
     //Don't sort if it's too small to optimize.
     if (last - first < detail::min_sort_size)
-      pdqsort(std::move(first), std::move(last),
-              std::move(comp), std::move(projection));
+      pdqsort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+              static_cast<typename std::remove_reference<decltype((comp))>::type&&>(comp), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     else
-      detail::reverse_string_sort(std::move(first), std::move(last),
-                                  std::move(projection), unused);
+      detail::reverse_string_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                  static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), unused);
   }
 }}}
 

@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_FUNCTIONAL_NOT_FN_HPP
 #define RANGES_V3_FUNCTIONAL_NOT_FN_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <concepts/concepts.hpp>
@@ -39,7 +41,7 @@ namespace ranges
     public:
         CPP_member
         constexpr CPP_ctor(logical_negate)()(                          //
-            noexcept(std::is_nothrow_default_constructible<FD>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<FD>::value) //
                 requires default_constructible<FD>)
         {}
         template(typename T)(

@@ -14,6 +14,7 @@
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/sorter_traits.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -22,13 +23,13 @@ namespace
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>
+            typename Compare = cxx14::less<>
         >
         auto operator()(RandomAccessIterator, RandomAccessIterator, Compare={}) const
             -> void
         {}
 
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
     template<std::size_t N>
@@ -36,18 +37,18 @@ namespace
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
-            >>
+            >>::type
         >
         auto operator()(RandomAccessIterator, RandomAccessIterator,
                         Compare={}, Projection={}) const
             -> void
         {}
 
-        using is_always_stable = std::true_type;
+        using is_always_stable = cxx14::true_type;
     };
 
     template<std::size_t N>
@@ -66,23 +67,23 @@ namespace cppsort
     template<>
     struct fixed_sorter_traits<fixed_sorter>
     {
-        using is_always_stable = std::false_type;
-        using iterator_category = std::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     template<>
     struct fixed_sorter_traits<fixed_sorter_with_domain>
     {
         using domain = std::make_index_sequence<9>;
-        using is_always_stable = std::true_type;
-        using iterator_category = std::random_access_iterator_tag;
+        using is_always_stable = cxx14::true_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 }
 
 TEST_CASE( "small_array_adapter stability",
            "[small_array_adapter][schwartz_adapter][is_stable]" )
 {
-    std::array<int, 6u> array;
+    cxx14::array<int, 6u> array;
     int big_array[25u];
 
     using sorter1 = cppsort::small_array_adapter<fixed_sorter>;
@@ -98,11 +99,11 @@ TEST_CASE( "small_array_adapter stability",
     {
         STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(array))>::value );
         STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(big_array))>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(array), std::less<>)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(big_array), std::less<>)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(array), cxx14::less<>)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter1(decltype(big_array), cxx14::less<>)>::value );
 
         STATIC_CHECK( cppsort::is_stable<sorter2(decltype(array))>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter2(decltype(array), std::less<>)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter2(decltype(array), cxx14::less<>)>::value );
         STATIC_CHECK( cppsort::is_stable<sorter2(decltype(array), std::negate<>)>::value );
     }
 
@@ -113,11 +114,11 @@ TEST_CASE( "small_array_adapter stability",
 
         STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(array))>::value );
         STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(big_array))>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(array), std::less<>)>::value );
-        STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(big_array), std::less<>)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(array), cxx14::less<>)>::value );
+        STATIC_CHECK( not cppsort::is_stable<sorter3(decltype(big_array), cxx14::less<>)>::value );
 
         STATIC_CHECK( cppsort::is_stable<sorter4(decltype(array))>::value );
-        STATIC_CHECK( cppsort::is_stable<sorter4(decltype(array), std::less<>)>::value );
+        STATIC_CHECK( cppsort::is_stable<sorter4(decltype(array), cxx14::less<>)>::value );
         STATIC_CHECK( cppsort::is_stable<sorter4(decltype(array), std::negate<>)>::value );
     }
 }

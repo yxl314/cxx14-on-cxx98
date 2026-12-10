@@ -17,6 +17,7 @@
 #include <testing-tools/distributions.h>
 #include <testing-tools/span.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 using wrapper = generic_wrapper<int>;
 
@@ -27,25 +28,25 @@ TEST_CASE( "basic metrics::moves tests",
 
     SECTION( "without projections" )
     {
-        std::vector<int> collection;
+        cxx14::vector<int> collection;
         auto distribution = dist::descending_plateau{};
-        distribution(std::back_inserter(collection), 65);
+        distribution(cxx14::back_inserter(collection), 65);
 
         auto res = sorter(collection);
         CHECK( res == 463 );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with projections" )
     {
-        std::vector<wrapper> collection;
+        cxx14::vector<wrapper> collection;
         auto distribution = dist::descending_plateau{};
-        distribution(std::back_inserter(collection), 80);
+        distribution(cxx14::back_inserter(collection), 80);
 
         auto res = sorter(collection, &wrapper::value);
         CHECK( res == 573 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }
 
@@ -56,25 +57,25 @@ TEST_CASE( "metrics::moves with span",
 
     SECTION( "without projections" )
     {
-        std::vector<int> collection;
+        cxx14::vector<int> collection;
         auto distribution = dist::descending_plateau{};
-        distribution(std::back_inserter(collection), 65);
+        distribution(cxx14::back_inserter(collection), 65);
 
         auto res = sorter(make_span(collection));
         CHECK( res == 463 );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with projections" )
     {
-        std::vector<wrapper> collection;
+        cxx14::vector<wrapper> collection;
         auto distribution = dist::descending_plateau{};
-        distribution(std::back_inserter(collection), 80);
+        distribution(cxx14::back_inserter(collection), 80);
 
         auto res = sorter(make_span(collection), &wrapper::value);
         CHECK( res == 573 );
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }
 
@@ -89,18 +90,18 @@ TEST_CASE( "metrics::moves over iterator-category-sensitive sorters",
     > sorter;
     auto distribution = dist::descending_plateau{};
 
-    std::vector<int> vec;
-    distribution(std::back_inserter(vec), 65);
-    std::list<int> li(vec.begin(), vec.end());
+    cxx14::vector<int> vec;
+    distribution(cxx14::back_inserter(vec), 65);
+    cxx14::list<int> li(vec.begin(), vec.end());
 
     {
         auto res = sorter(vec);
         CHECK( res == 463 );
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
     {
         auto res = sorter(li);
         CHECK( res == 1977 );
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 }

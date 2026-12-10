@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_ALGORITHM_FOLD_LEFT_HPP
 #define RANGES_V3_ALGORITHM_FOLD_LEFT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <meta/meta.hpp>
 
 #include <range/v3/functional/identity.hpp>
@@ -44,8 +46,8 @@ namespace ranges
         indirectly_readable<I> &&
         invocable<F&, T, iter_reference_t<I>> &&
         convertible_to<invoke_result_t<F&, T, iter_reference_t<I>>,
-          std::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>> &&
-        indirectly_binary_left_foldable_impl<F, T, I, std::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>>;
+          ranges::cxx14_port::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>> &&
+        indirectly_binary_left_foldable_impl<F, T, I, ranges::cxx14_port::decay_t<invoke_result_t<F&, T, iter_reference_t<I>>>>;
     // clang-format on
 
     /// \addtogroup group-algorithms
@@ -58,7 +60,7 @@ namespace ranges
             constexpr auto
             RANGES_FUNC(fold_left)(I first, S last, T init, Op op)
         {
-            using U = std::decay_t<invoke_result_t<Op &, T, iter_reference_t<I>>>;
+            using U = ranges::cxx14_port::decay_t<invoke_result_t<Op &, T, iter_reference_t<I>>>;
 
             if(first == last)
             {

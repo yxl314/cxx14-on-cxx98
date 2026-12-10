@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 #include <algorithm>
+#include <testing-tools/cxx14_init.h>
 #include <vector>
 #include <catch2/catch_template_test_macros.hpp>
 #include <cpp-sort/sorters.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test every sorter with small collections", "[sorters]",
                     cppsort::adaptive_shivers_sorter,
@@ -42,43 +44,43 @@ TEMPLATE_TEST_CASE( "test every sorter with small collections", "[sorters]",
 
     SECTION( "empty collection" )
     {
-        std::vector<int> collection;
+        cxx14::vector<int> collection;
         sorter(collection);
         SUCCEED();
     }
 
     SECTION( "one element" )
     {
-        std::vector<int> collection = { 5 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 5 });
         sorter(collection);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "2 elements" )
     {
-        std::vector<int> collection = { 8, 2 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 8, 2 });
         sorter(collection);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "3 elements" )
     {
-        std::vector<int> collection = { 5, 6, 3 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 5, 6, 3 });
         sorter(collection);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "5 elements" )
     {
-        std::vector<int> collection = { 8, 0, 1, 6, 3 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 8, 0, 1, 6, 3 });
         sorter(collection);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "10 element" )
     {
-        std::vector<int> collection = { 5, 6, 7, 1, 2, 9, 3, 8, 0, 4 };
+        auto collection = cppsort_test::make<cxx14::vector<int>>({ 5, 6, 7, 1, 2, 9, 3, 8, 0, 4 });
         sorter(collection);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }

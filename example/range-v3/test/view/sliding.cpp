@@ -42,32 +42,32 @@ namespace
     CPP_assert(K < N);
 
     template<typename Adapted>
-    void test_size(Adapted& a, std::true_type)
+    void test_size(Adapted& a, ranges::cxx14_port::true_type)
     {
         CPP_assert(sized_range<decltype(a)>);
         CHECK(size(a), unsigned(N - K + 1));
     }
     template<typename Adapted>
-    void test_size(Adapted&, std::false_type)
+    void test_size(Adapted&, ranges::cxx14_port::false_type)
     {}
 
     template<typename Adapted>
-    void test_common(Adapted& a, std::true_type)
+    void test_common(Adapted& a, ranges::cxx14_port::true_type)
     {
         CPP_assert(common_range<decltype(a)>);
     }
     // template<typename Adapted>
-    // void test_common(Adapted&, std::false_type)
+    // void test_common(Adapted&, ranges::cxx14_port::false_type)
     // {}
 
     template<typename Adapted>
-    void test_prev(Adapted& a, iterator_t<Adapted> const& it, std::true_type)
+    void test_prev(Adapted& a, iterator_t<Adapted> const& it, ranges::cxx14_port::true_type)
     {
         CPP_assert(bidirectional_range<decltype(a)>);
         ::check_equal(*ranges::prev(it, 3), views::iota(N - K - 2, N - 2));
     }
     template<typename Adapted>
-    void test_prev(Adapted&, iterator_t<Adapted> const&, std::false_type)
+    void test_prev(Adapted&, iterator_t<Adapted> const&, ranges::cxx14_port::false_type)
     {}
 
     template<typename Rng, bool>

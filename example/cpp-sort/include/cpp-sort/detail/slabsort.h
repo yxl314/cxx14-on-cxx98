@@ -27,6 +27,7 @@
 #include "memory.h"
 #include "stable_partition.h"
 #include "nth_element.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -85,7 +86,7 @@ namespace detail
 
         return *nth_element(
             iterators_buffer.begin(), iterators_buffer.end(), size / 2, size,
-            std::move(compare), utility::indirect{} | std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), utility::indirect{} | static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 
@@ -108,9 +109,9 @@ namespace detail
         //       adaptivity to presortedness
 
         auto median_it = slabsort_get_median(first, size, iterators_buffer, compare, projection);
-        auto last_1 = std::prev(last);
+        auto last_1 = cxx14::prev(last);
 
-        // Put the pivot at position std::prev(last) and partition
+        // Put the pivot at position cxx14::prev(last) and partition
         iter_swap(median_it, last_1);
         auto&& pivot = proj(*last_1);
         auto middle = detail::stable_partition(
@@ -137,13 +138,13 @@ namespace detail
         auto&& proj = utility::as_function(projection);
 
         if (size < 32) {
-            insertion_sort(first, last, std::move(compare), std::move(projection));
+            insertion_sort(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return true;
         }
 
         // Encroaching lists
-        std::vector<fixed_size_list<node_type>> lists;
-        lists.emplace_back(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>);
+        cxx14::vector<fixed_size_list<node_type>> lists;
+        { fixed_size_list<node_type> new_list(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>); lists.push_back(cxx14::move(new_list)); }
         lists.back().push_back([&first](node_type* node) {
             ::new (&node->it) BidirectionalIterator(first);
         });
@@ -151,16 +152,16 @@ namespace detail
         ////////////////////////////////////////////////////////////
         // Create encroaching lists
 
-        for (auto it = std::next(first) ; it != last ; ++it) {
+        for (auto it = cxx14::next(first) ; it != last ; ++it) {
             auto&& value = proj(*it);
 
             auto& last_list = lists.back();
-            if (not comp(value, proj(*std::prev(last_list.end()).base()->it))) {
+            if (not comp(value, proj(*cxx14::prev(last_list.end()).base()->it))) {
                 // Element belongs to the tails (bigger elements)
                 auto insertion_point = detail::lower_bound(
-                    lists.begin(), std::prev(lists.end()), value, cppsort::flip(compare),
+                    lists.begin(), cxx14::prev(lists.end()), value, cppsort::flip(compare),
                     [&proj](auto& list) -> decltype(auto) {
-                        return proj(*std::prev(list.end()).base()->it);
+                        return proj(*cxx14::prev(list.end()).base()->it);
                     }
                 );
                 insertion_point->push_back([&it](node_type* node) {
@@ -169,7 +170,7 @@ namespace detail
             } else if (not comp(proj(*last_list.begin().base()->it), value)) {
                 // Element belongs to the heads (smaller elements)
                 auto insertion_point = detail::lower_bound(
-                    lists.begin(), std::prev(lists.end()), value, compare,
+                    lists.begin(), cxx14::prev(lists.end()), value, compare,
                     [&proj](auto& list) -> decltype(auto) {
                         return proj(*list.begin().base()->it);
                     }
@@ -180,7 +181,7 @@ namespace detail
             } else {
                 // Element does not belong to the existing encroaching lists,
                 // create a new list for it
-                lists.emplace_back(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>);
+                { fixed_size_list<node_type> new_list(node_pool, destroy_node_contents<BidirectionalIterator, node_type, &node_type::it>); lists.push_back(cxx14::move(new_list)); }
                 lists.back().push_back([&it](node_type* node) {
                     ::new (&node->it) BidirectionalIterator(it);
                 });
@@ -215,7 +216,7 @@ namespace detail
         // We only ever reach this point in the algorithm when only
         // a few encroaching lists have been created, therefore the
         // edges extraction optimization can never be worth it
-        merge_encroaching_lists(lists, first, false, std::move(compare), std::move(projection));
+        merge_encroaching_lists(lists, first, false, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return true;
     }
 
@@ -234,7 +235,7 @@ namespace detail
         }
 
         auto middle = slabsort_partition(first, last, size, iterators_buffer, compare, projection);
-        auto size_left = std::distance(first, middle);
+        auto size_left = cxx14::distance(first, middle);
         auto size_right = size - size_left;
         CPPSORT_ASSERT(size_left <= size / 2);
 
@@ -292,7 +293,7 @@ namespace detail
         return slabsort_impl(
             first, last, size, original_p, original_p,
             iterators_buffer, node_pool,
-            std::move(compare), std::move(projection)
+            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)
         );
     }
 }}

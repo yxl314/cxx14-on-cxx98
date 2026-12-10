@@ -109,7 +109,7 @@ macro(configure_tests target)
         if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
             set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -fuse-ld=lld")
         else()
-            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -fuse-ld=gold")
+            set_property(TARGET ${target} APPEND_STRING PROPERTY LINK_FLAGS " -fuse-ld=bfd")
         endif()
     endif()
 

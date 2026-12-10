@@ -21,6 +21,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -28,11 +29,11 @@ namespace
     {
         template<
             typename ForwardIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, ForwardIterator, Compare
-            >>
+            >>::type
         >
         auto operator()(ForwardIterator, ForwardIterator, Compare={}, Projection={}) const
             -> void
@@ -40,8 +41,8 @@ namespace
             throw std::logic_error("throwing_sorter has been used");
         }
 
-        using iterator_category = std::forward_iterator_tag;
-        using is_always_stable = std::true_type;
+        using iterator_category = cxx14::forward_iterator_tag;
+        using is_always_stable = cxx14::true_type;
     };
 
     struct throwing_sorter:
@@ -52,14 +53,14 @@ namespace
 TEST_CASE( "hybrid_adapter over adapters that change iterator category",
            "[hybrid_adapter][indirect_adapter][out_of_place_adapter]" )
 {
-    // In these tests we sort an instance of std::list with a sorter
+    // In these tests we sort an instance of cxx14::list with a sorter
     // that can only sort random-access iterators wrapped in an adapter
     // that changes that property: typically the adapter performs some
     // kind of out-of-place sort over a memory buffer
 
-    std::list<int> li;
+    cxx14::list<int> li;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(li), 100, 10'000);
+    distribution(cxx14::back_inserter(li), 100, 10'000);
 
     SECTION( "hybrid_adapter over indirect_adapter" )
     {
@@ -71,7 +72,7 @@ TEST_CASE( "hybrid_adapter over adapters that change iterator category",
         > sorter;
 
         sorter(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "hybrid_adapter over out_of_place_adapter" )
@@ -84,7 +85,7 @@ TEST_CASE( "hybrid_adapter over adapters that change iterator category",
         > sorter;
 
         sorter(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 }
 
@@ -93,9 +94,9 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 {
     using wrapper = generic_wrapper<short>;
 
-    std::vector<wrapper> collection;
+    cxx14::vector<wrapper> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 334, -93);
+    distribution(cxx14::back_inserter(collection), 334, -93);
 
     SECTION( "schwartz_adapter over indirect_adapter" )
     {
@@ -107,7 +108,7 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 
         sorter(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "indirect_adapter over schwartz_adapter" )
@@ -120,7 +121,7 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 
         sorter(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "schwartz_adapter over schwartz_adapter" )
@@ -133,7 +134,7 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 
         sorter(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "indirect_adapter over indirect_adapter" )
@@ -146,7 +147,7 @@ TEST_CASE( "indirect sort with Schwartzian transform",
 
         sorter(collection, &wrapper::value);
         CHECK( helpers::is_sorted(collection.begin(), collection.end(),
-                                  std::less<>{}, &wrapper::value) );
+                                  cxx14::less<>{}, &wrapper::value) );
     }
 }
 
@@ -177,33 +178,33 @@ TEST_CASE( "stability of counting_adapter over self_sort_adapter",
     {
         using cppsort::is_stable;
 
-        STATIC_CHECK( is_stable<sorter1(std::list<int>&)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>&)>::value );
-        STATIC_CHECK( is_stable<sorter1(std::list<int>&, std::greater<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>&, std::greater<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::list<int>&, std::negate<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>&, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter1(cxx14::list<int>&)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( is_stable<sorter1(cxx14::list<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::list<int>&, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>&, std::negate<>)>::value );
 
-        STATIC_CHECK( not is_stable<sorter1(std::list<int>::iterator, std::list<int>::iterator)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>::iterator, std::vector<int>::iterator)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::list<int>::iterator, std::list<int>::iterator, std::greater<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>::iterator, std::vector<int>::iterator, std::greater<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::list<int>::iterator, std::list<int>::iterator, std::negate<>)>::value );
-        STATIC_CHECK( not is_stable<sorter1(std::vector<int>::iterator, std::vector<int>::iterator, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::list<int>::iterator, cxx14::list<int>::iterator)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::list<int>::iterator, cxx14::list<int>::iterator, cxx14::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator, cxx14::greater<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::list<int>::iterator, cxx14::list<int>::iterator, std::negate<>)>::value );
+        STATIC_CHECK( not is_stable<sorter1(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator, std::negate<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter2(std::list<int>&)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>&)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::list<int>&, std::greater<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>&, std::greater<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::list<int>&, std::negate<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>&, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>&)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>&)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>&, cxx14::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>&, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>&, std::negate<>)>::value );
 
-        STATIC_CHECK( is_stable<sorter2(std::list<int>::iterator, std::list<int>::iterator)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>::iterator, std::vector<int>::iterator)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::list<int>::iterator, std::list<int>::iterator, std::greater<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>::iterator, std::vector<int>::iterator, std::greater<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::list<int>::iterator, std::list<int>::iterator, std::negate<>)>::value );
-        STATIC_CHECK( is_stable<sorter2(std::vector<int>::iterator, std::vector<int>::iterator, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>::iterator, cxx14::list<int>::iterator)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>::iterator, cxx14::list<int>::iterator, cxx14::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator, cxx14::greater<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::list<int>::iterator, cxx14::list<int>::iterator, std::negate<>)>::value );
+        STATIC_CHECK( is_stable<sorter2(cxx14::vector<int>::iterator, cxx14::vector<int>::iterator, std::negate<>)>::value );
     }
 }
 
@@ -247,12 +248,12 @@ TEST_CASE( "stable_t<hybrid_adapter>", "[stable_adapter][hybrid_adapter]" )
     using stable_sorter_t = cppsort::stable_t<sorter_t>;
 
     sorter_t sorter;
-    stable_sorter_t stable_sorter(std::move(sorter));
+    stable_sorter_t stable_sorter(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter));
 
-    std::list<int> li;
+    cxx14::list<int> li;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(li), 100, 10'000);
+    distribution(cxx14::back_inserter(li), 100, 10'000);
     stable_sorter(li);
 
-    CHECK( std::is_sorted(li.begin(),li.end()) );
+    CHECK( cxx14::is_sorted(li.begin(),li.end()) );
 }

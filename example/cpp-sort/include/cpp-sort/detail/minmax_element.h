@@ -27,6 +27,7 @@
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include "config.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -35,16 +36,16 @@ namespace detail
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto unchecked_minmax_element(ForwardIterator begin, ForwardIterator end,
                                   Compare compare, Projection projection)
-        -> std::pair<ForwardIterator, ForwardIterator>
+        -> cxx14::pair<ForwardIterator, ForwardIterator>
     {
         // Same as minmax_element, except that it assumes that the collection
         // contains at least two elements
         CPPSORT_ASSUME(begin != end);
-        CPPSORT_ASSUME(std::next(begin) != end);
+        CPPSORT_ASSUME(cxx14::next(begin) != end);
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
-        std::pair<ForwardIterator, ForwardIterator> result{begin, begin};
+        cxx14::pair<ForwardIterator, ForwardIterator> result{begin, begin};
 
         while (++begin != end) {
             ForwardIterator tmp = begin;
@@ -77,14 +78,14 @@ namespace detail
     template<typename ForwardIterator, typename Compare, typename Projection>
     auto minmax_element(ForwardIterator begin, ForwardIterator end,
                         Compare compare, Projection projection)
-        -> std::pair<ForwardIterator, ForwardIterator>
+        -> cxx14::pair<ForwardIterator, ForwardIterator>
     {
-        std::pair<ForwardIterator, ForwardIterator> result{begin, begin};
-        if (begin == end || std::next(begin) == end) {
+        cxx14::pair<ForwardIterator, ForwardIterator> result{begin, begin};
+        if (begin == end || cxx14::next(begin) == end) {
             return result;
         }
-        return unchecked_minmax_element(std::move(begin), std::move(end),
-                                        std::move(compare), std::move(projection));
+        return unchecked_minmax_element(static_cast<typename std::remove_reference<decltype((begin))>::type&&>(begin), static_cast<typename std::remove_reference<decltype((end))>::type&&>(end),
+                                        static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

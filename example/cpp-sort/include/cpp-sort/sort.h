@@ -14,6 +14,7 @@
 #include <cpp-sort/sorters/default_sorter.h>
 #include "detail/config.h"
 #include "detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -25,7 +26,7 @@ namespace cppsort
     auto sort(Iterable&& iterable)
         -> void
     {
-        default_sorter{}(std::forward<Iterable>(iterable));
+        default_sorter{}(static_cast<Iterable&&>(iterable));
     }
 
     template<
@@ -37,7 +38,7 @@ namespace cppsort
     auto sort(Iterable&& iterable, Compare compare)
         -> void
     {
-        default_sorter{}(std::forward<Iterable>(iterable), std::move(compare));
+        default_sorter{}(static_cast<Iterable&&>(iterable), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
     }
 
     template<
@@ -55,8 +56,8 @@ namespace cppsort
     auto sort(Iterable&& iterable, Compare compare, Projection projection)
         -> void
     {
-        default_sorter{}(std::forward<Iterable>(iterable),
-                         std::move(compare), std::move(projection));
+        default_sorter{}(static_cast<Iterable&&>(iterable),
+                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename Iterator>
@@ -64,7 +65,7 @@ namespace cppsort
     auto sort(Iterator first, Iterator last)
         -> void
     {
-        default_sorter{}(std::move(first), std::move(last));
+        default_sorter{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
     }
 
     template<
@@ -76,7 +77,7 @@ namespace cppsort
     auto sort(Iterator first, Iterator last, Func func)
         -> void
     {
-        default_sorter{}(std::move(first), std::move(last), std::move(func));
+        default_sorter{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((func))>::type&&>(func));
     }
 
     template<
@@ -92,8 +93,8 @@ namespace cppsort
     auto sort(Iterator first, Iterator last, Compare compare, Projection projection)
         -> void
     {
-        return default_sorter{}(std::move(first), std::move(last),
-                                std::move(compare), std::move(projection));
+        return default_sorter{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
@@ -108,7 +109,7 @@ namespace cppsort
     auto sort(const Sorter& sorter, Iterable&& iterable)
         -> decltype(auto)
     {
-        return sorter(std::forward<Iterable>(iterable));
+        return sorter(static_cast<Iterable&&>(iterable));
     }
 
     template<
@@ -124,7 +125,7 @@ namespace cppsort
     auto sort(const Sorter& sorter, Iterable&& iterable, Func func)
         -> decltype(auto)
     {
-        return sorter(std::forward<Iterable>(iterable), std::move(func));
+        return sorter(static_cast<Iterable&&>(iterable), static_cast<typename std::remove_reference<decltype((func))>::type&&>(func));
     }
 
     template<
@@ -138,8 +139,8 @@ namespace cppsort
               Compare compare, Projection projection)
         -> decltype(auto)
     {
-        return sorter(std::forward<Iterable>(iterable),
-                      std::move(compare), std::move(projection));
+        return sorter(static_cast<Iterable&&>(iterable),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<
@@ -151,7 +152,7 @@ namespace cppsort
     auto sort(const Sorter& sorter, Iterator first, Iterator last)
         -> decltype(auto)
     {
-        return sorter(std::move(first), std::move(last));
+        return sorter(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last));
     }
 
     template<
@@ -167,7 +168,7 @@ namespace cppsort
     auto sort(const Sorter& sorter, Iterator first, Iterator last, Func func)
         -> decltype(auto)
     {
-        return sorter(std::move(first), std::move(last), std::move(func));
+        return sorter(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((func))>::type&&>(func));
     }
 
     template<
@@ -181,8 +182,8 @@ namespace cppsort
               Compare compare, Projection projection)
         -> decltype(auto)
     {
-        return sorter(std::move(first), std::move(last),
-                      std::move(compare), std::move(projection));
+        return sorter(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                      static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }
 

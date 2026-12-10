@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_COMMON_TYPE_HPP
 #define RANGES_V3_UTILITY_COMMON_TYPE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <tuple>
 #include <utility>
 
@@ -26,8 +28,8 @@
 #include <range/v3/detail/prologue.hpp>
 
 // Sadly, this is necessary because of:
-//  - std::common_type is !SFINAE-friendly, and
-//  - The specification of std::common_type makes it impossibly
+//  - cxx14::common_type is !SFINAE-friendly, and
+//  - The specification of cxx14::common_type makes it impossibly
 //    difficult to specialize on user-defined types without spamming
 //    out a bajillion copies to handle all combinations of cv and ref
 //    qualifiers.

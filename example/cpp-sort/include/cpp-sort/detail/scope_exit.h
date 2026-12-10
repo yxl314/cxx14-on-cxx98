@@ -11,6 +11,7 @@
 #include <exception>
 #include <type_traits>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -28,15 +29,15 @@ namespace detail
 
             template<typename EFP>
             explicit scope_exit(EFP&& func)
-                noexcept(std::is_nothrow_constructible<EF, EFP>::value ||
-                         std::is_nothrow_constructible<EF, EFP&>::value):
-                exit_function(std::forward<EFP>(func))
+                noexcept(cxx14::is_nothrow_constructible<EF, EFP>::value ||
+                         cxx14::is_nothrow_constructible<EF, EFP&>::value):
+                exit_function(static_cast<EFP&&>(func))
             {}
 
             scope_exit(scope_exit&& rhs)
-                noexcept(std::is_nothrow_move_constructible<EF>::value ||
-                         std::is_nothrow_copy_constructible<EF>::value):
-                exit_function(std::forward<EF>(rhs.exit_function))
+                noexcept(cxx14::is_nothrow_move_constructible<EF>::value ||
+                         cxx14::is_nothrow_copy_constructible<EF>::value):
+                exit_function(static_cast<EF&&>(rhs.exit_function))
             {}
 
             ~scope_exit()
@@ -68,7 +69,7 @@ namespace detail
     auto make_scope_exit(EF&& function)
         -> scope_exit<EF>
     {
-        return scope_exit<EF>(std::forward<EF>(function));
+        return scope_exit<EF>(static_cast<EF&&>(function));
     }
 
 #ifdef __cpp_lib_uncaught_exceptions
@@ -85,15 +86,15 @@ namespace detail
 
             template<typename EFP>
             explicit scope_success(EFP&& func)
-                noexcept(std::is_nothrow_constructible<EF, EFP>::value ||
-                         std::is_nothrow_constructible<EF, EFP&>::value):
-                exit_function(std::forward<EFP>(func))
+                noexcept(cxx14::is_nothrow_constructible<EF, EFP>::value ||
+                         cxx14::is_nothrow_constructible<EF, EFP&>::value):
+                exit_function(static_cast<EFP&&>(func))
             {}
 
             scope_success(scope_success&& rhs)
-                noexcept(std::is_nothrow_move_constructible<EF>::value ||
-                         std::is_nothrow_copy_constructible<EF>::value):
-                exit_function(std::forward<EF>(rhs.exit_function))
+                noexcept(cxx14::is_nothrow_move_constructible<EF>::value ||
+                         cxx14::is_nothrow_copy_constructible<EF>::value):
+                exit_function(static_cast<EF&&>(rhs.exit_function))
             {}
 
             ~scope_success()
@@ -125,7 +126,7 @@ namespace detail
     auto make_scope_success(EF&& function)
         -> scope_success<EF>
     {
-        return scope_success<EF>(std::forward<EF>(function));
+        return scope_success<EF>(static_cast<EF&&>(function));
     }
 #endif // __cpp_lib_uncaught_exceptions
 }}

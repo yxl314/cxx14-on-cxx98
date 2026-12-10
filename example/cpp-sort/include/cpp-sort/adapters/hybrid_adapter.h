@@ -20,6 +20,7 @@
 #include "../detail/checkers.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -50,13 +51,13 @@ namespace cppsort
             std::size_t iterator_category_value;
 
             template<>
-            constexpr std::size_t iterator_category_value<std::random_access_iterator_tag> = 2;
+            constexpr std::size_t iterator_category_value<cxx14::random_access_iterator_tag> = 2;
 
             template<>
-            constexpr std::size_t iterator_category_value<std::bidirectional_iterator_tag> = 1;
+            constexpr std::size_t iterator_category_value<cxx14::bidirectional_iterator_tag> = 1;
 
             template<>
-            constexpr std::size_t iterator_category_value<std::forward_iterator_tag> = 0;
+            constexpr std::size_t iterator_category_value<cxx14::forward_iterator_tag> = 0;
         }
 
         // Avoid just a bit of redundancy
@@ -83,7 +84,7 @@ namespace cppsort
             hybrid_adapter_storage_leaf() = default;
 
             constexpr hybrid_adapter_storage_leaf(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {};
 
             // Add a dispatch to the operator() so that a sorter is
@@ -92,9 +93,9 @@ namespace cppsort
 
             template<typename... Args>
             constexpr auto operator()(choice<Ind>, Args&&... args) const
-                -> decltype(this->get()(std::forward<Args>(args)...))
+                -> decltype(this->get()(static_cast<Args&&>(args)...))
             {
-                return this->get()(std::forward<Args>(args)...);
+                return this->get()(static_cast<Args&&>(args)...);
             }
 
             template<typename... Args>
@@ -112,8 +113,8 @@ namespace cppsort
             hybrid_adapter_storage_impl() = default;
 
             constexpr hybrid_adapter_storage_impl(Head&& head, Tail&&... tail):
-                Head(std::move(head)),
-                hybrid_adapter_storage_impl<Tail...>(std::move(tail)...)
+                Head(static_cast<typename std::remove_reference<decltype((head))>::type&&>(head)),
+                hybrid_adapter_storage_impl<Tail...>(static_cast<typename std::remove_reference<decltype((tail))>::type&&>(tail)...)
             {};
 
             using Head::operator();
@@ -130,7 +131,7 @@ namespace cppsort
             hybrid_adapter_storage_impl() = default;
 
             constexpr hybrid_adapter_storage_impl(Head&& head):
-                Head(std::move(head))
+                Head(static_cast<typename std::remove_reference<decltype((head))>::type&&>(head))
             {};
 
             using Head::operator();
@@ -224,7 +225,7 @@ namespace cppsort
             detail::check_is_always_stable<Sorters...>,
             detail::sorter_facade_fptr<
                 hybrid_adapter_impl<Sorters...>,
-                detail::all(std::is_empty<Sorters>::value...)
+                detail::all(cxx14::is_empty<Sorters>::value...)
             >
         {
             private:
@@ -244,12 +245,12 @@ namespace cppsort
                 template<std::size_t... Indices>
                 constexpr explicit hybrid_adapter_impl(std::tuple<Sorters&&...>&& sorters,
                                                        std::index_sequence<Indices...>):
-                    base_class(std::move(std::get<Indices>(sorters))...)
+                    base_class(static_cast<typename std::remove_reference<decltype((std::get<Indices>(sorters)))>::type&&>(std::get<Indices>(sorters))...)
                 {}
 
                 template<std::size_t... Indices>
                 constexpr explicit hybrid_adapter_impl(std::tuple<Sorters&&...>&& sorters):
-                    hybrid_adapter_impl(std::move(sorters), std::make_index_sequence<sizeof...(Sorters)>{})
+                    hybrid_adapter_impl(static_cast<typename std::remove_reference<decltype((sorters))>::type&&>(sorters), std::make_index_sequence<sizeof...(Sorters)>{})
                 {}
 
                 ////////////////////////////////////////////////////////////
@@ -259,14 +260,14 @@ namespace cppsort
                 constexpr auto operator()(Iterable&& iterable, Args&&... args) const
                     -> decltype(base_class::operator()(
                         detail::choice_for_it<decltype(std::begin(iterable)), sizeof...(Sorters)>{},
-                        std::forward<Iterable>(iterable),
-                        std::forward<Args>(args)...
+                        static_cast<Iterable&&>(iterable),
+                        static_cast<Args&&>(args)...
                     ))
                 {
                     return base_class::operator()(
                         detail::choice_for_it<decltype(std::begin(iterable)), sizeof...(Sorters)>{},
-                        std::forward<Iterable>(iterable),
-                        std::forward<Args>(args)...
+                        static_cast<Iterable&&>(iterable),
+                        static_cast<Args&&>(args)...
                     );
                 }
 
@@ -274,14 +275,14 @@ namespace cppsort
                 constexpr auto operator()(Iterator first, Iterator last, Args&&... args) const
                     -> decltype(base_class::operator()(
                             detail::choice_for_it<Iterator, sizeof...(Sorters)>{},
-                            std::move(first), std::move(last),
-                            std::forward<Args>(args)...
+                            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                            static_cast<Args&&>(args)...
                     ))
                 {
                     return base_class::operator()(
                         detail::choice_for_it<Iterator, sizeof...(Sorters)>{},
-                        std::move(first), std::move(last),
-                        std::forward<Args>(args)...
+                        static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                        static_cast<Args&&>(args)...
                     );
                 }
 
@@ -292,16 +293,16 @@ namespace cppsort
                 static constexpr auto _detail_stability(Iterable&& iterable, Args&&... args)
                     -> decltype(base_class::_detail_stability(
                         detail::choice_for_it<decltype(std::begin(iterable)), sizeof...(Sorters)>{},
-                        std::forward<Iterable>(iterable),
-                        std::forward<Args>(args)...
+                        static_cast<Iterable&&>(iterable),
+                        static_cast<Args&&>(args)...
                     ));
 
                 template<typename Iterator, typename... Args>
                 static constexpr auto _detail_stability(Iterator first, Iterator last, Args&&... args)
                     -> decltype(base_class::_detail_stability(
                             detail::choice_for_it<Iterator, sizeof...(Sorters)>{},
-                            std::move(first), std::move(last),
-                            std::forward<Args>(args)...
+                            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                            static_cast<Args&&>(args)...
                     ));
         };
 
@@ -373,7 +374,7 @@ namespace cppsort
             static constexpr auto get_sorters_from_impl(detail::hybrid_adapter_impl<Args...>&& value)
                 -> decltype(auto)
             {
-                return get_sorters_from_impl(std::move(value), std::make_index_sequence<sizeof...(Args)>{});
+                return get_sorters_from_impl(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value), std::make_index_sequence<sizeof...(Args)>{});
             }
 
             template<typename Sorter>
@@ -383,17 +384,17 @@ namespace cppsort
                     std::tuple<std::remove_reference_t<Sorter>&&>
                 >
             {
-                return std::forward_as_tuple(std::move(value));
+                return std::forward_as_tuple(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
             }
 
             template<typename Sorter>
             static constexpr auto get_flat_tuple(Sorter&& value)
                 -> detail::enable_if_t<
                     detail::is_specialization_of_v<detail::remove_cvref_t<Sorter>, cppsort::hybrid_adapter>,
-                    decltype(get_sorters_from_impl(std::move(value)))
+                    decltype(get_sorters_from_impl(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value)))
                 >
             {
-                return get_sorters_from_impl(std::move(value));
+                return get_sorters_from_impl(static_cast<typename std::remove_reference<decltype((value))>::type&&>(value));
             }
 
         public:
@@ -401,7 +402,7 @@ namespace cppsort
             hybrid_adapter() = default;
 
             constexpr hybrid_adapter(Sorters... sorters):
-                base_class(std::tuple_cat(get_flat_tuple(std::move(sorters))...))
+                base_class(std::tuple_cat(get_flat_tuple(static_cast<typename std::remove_reference<decltype((sorters))>::type&&>(sorters))...))
             {}
     };
 
@@ -410,7 +411,7 @@ namespace cppsort
 
     template<typename... Sorters, typename... Args>
     struct is_stable<hybrid_adapter<Sorters...>(Args...)>:
-        decltype(hybrid_adapter<Sorters...>::_detail_stability(std::declval<Args&>()...))
+        decltype(hybrid_adapter<Sorters...>::_detail_stability(cxx14::declval<Args&>()...))
     {};
 }
 

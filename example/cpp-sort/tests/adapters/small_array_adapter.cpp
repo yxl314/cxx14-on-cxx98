@@ -15,6 +15,7 @@
 #include <cpp-sort/sorter_traits.h>
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -30,7 +31,7 @@ namespace
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>
+            typename Compare = cxx14::less<>
         >
         auto operator()(RandomAccessIterator, RandomAccessIterator, Compare={}) const
             -> sorter_type
@@ -44,11 +45,11 @@ namespace
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
-            >>
+            >>::type
         >
         auto operator()(RandomAccessIterator, RandomAccessIterator,
                         Compare={}, Projection={}) const
@@ -62,11 +63,11 @@ namespace
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = cppsort::utility::identity,
-            typename = std::enable_if_t<cppsort::is_projection_iterator_v<
+            typename = typename cxx14::enable_if<cppsort::is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
-            >>
+            >>::type
         >
         auto operator()(RandomAccessIterator, RandomAccessIterator,
                         Compare={}, Projection={}) const
@@ -75,7 +76,7 @@ namespace
             return sorter_type::regular;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     template<std::size_t N>
@@ -98,22 +99,22 @@ namespace cppsort
     template<>
     struct fixed_sorter_traits<fixed_sorter>
     {
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     template<>
     struct fixed_sorter_traits<fixed_sorter_with_domain>
     {
         using domain = std::make_index_sequence<9>;
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 }
 
 TEST_CASE( "small array adapter",
            "[small_array_adapter][hybrid_adapter]" )
 {
-    std::array<int, 6u> array;
-    std::array<int, 25u> big_array;
+    cxx14::array<int, 6u> array;
+    cxx14::array<int, 25u> big_array;
 
     SECTION( "without explicit indices not domain" )
     {
@@ -176,13 +177,13 @@ TEST_CASE( "small array adapter",
     SECTION( "with domain and projections" )
     {
         using wrapper = generic_wrapper<int>;
-        std::array<wrapper, 7> collection;
+        cxx14::array<wrapper, 7> collection;
 
         cppsort::small_array_adapter<
             fixed_sorter_with_domain
         > sorter;
 
-        auto res1 = sorter(collection, std::greater<>{}, &wrapper::value);
+        auto res1 = sorter(collection, cxx14::greater<>{}, &wrapper::value);
         CHECK( res1 == sorter_type::fixed_with_domain );
         auto res2 = sorter(collection, &wrapper::value);
         CHECK( res2 == sorter_type::fixed_with_domain );

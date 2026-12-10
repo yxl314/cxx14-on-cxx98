@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_MAP_HPP
 #define RANGES_V3_VIEW_MAP_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -37,22 +39,22 @@ namespace ranges
     namespace detail
     {
         template<typename T>
-        constexpr T & get_first_second_helper(T & t, std::true_type) noexcept
+        constexpr T & get_first_second_helper(T & t, ranges::cxx14_port::true_type) noexcept
         {
             return t;
         }
 
         template(typename T)(
             requires move_constructible<T>)
-        constexpr T get_first_second_helper(T & t, std::false_type) //
-            noexcept(std::is_nothrow_move_constructible<T>::value)
+        constexpr T get_first_second_helper(T & t, ranges::cxx14_port::false_type) //
+            noexcept(ranges::cxx14_port::is_nothrow_move_constructible<T>::value)
         {
             return std::move(t);
         }
 
         template<typename P, typename E>
-        using get_first_second_tag = meta::bool_<std::is_lvalue_reference<P>::value ||
-                                                 std::is_lvalue_reference<E>::value>;
+        using get_first_second_tag = meta::bool_<ranges::cxx14_port::is_lvalue_reference<P>::value ||
+                                                 ranges::cxx14_port::is_lvalue_reference<E>::value>;
 
         struct get_first
         {

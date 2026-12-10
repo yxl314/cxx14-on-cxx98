@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_SINGLE_HPP
 #define RANGES_V3_VIEW_SINGLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -41,15 +43,15 @@ namespace ranges
     {
     private:
         CPP_assert(copy_constructible<T>);
-        static_assert(std::is_object<T>::value,
+        static_assert(cxx14::is_object<T>::value,
                       "The template parameter of single_view must be an object type");
         semiregular_box_t<T> value_;
         template<typename... Args>
-        constexpr single_view(in_place_t, std::true_type, Args &&... args)
+        constexpr single_view(in_place_t, ranges::cxx14_port::true_type, Args &&... args)
           : value_{static_cast<Args &&>(args)...}
         {}
         template<typename... Args>
-        constexpr single_view(in_place_t, std::false_type, Args &&... args)
+        constexpr single_view(in_place_t, ranges::cxx14_port::false_type, Args &&... args)
           : value_{in_place, static_cast<Args &&>(args)...}
         {}
 
@@ -128,7 +130,7 @@ namespace ranges
             using ranges::views::single;
         }
         template(typename T)(
-            requires std::is_object<T>::value) //
+            requires cxx14::is_object<T>::value) //
             using single_view = ranges::single_view<T>;
     } // namespace cpp20
     /// @}

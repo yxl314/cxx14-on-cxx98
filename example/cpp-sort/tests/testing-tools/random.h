@@ -14,9 +14,46 @@
 #include <cpp-sort/detail/bitops.h>
 #include <cpp-sort/utility/as_function.h>
 #include <cpp-sort/utility/functional.h>
+#include <cxx14/cxx14.hpp>
 
 namespace hasard // Blame POSIX for picking the good name
 {
+    // Port adaptation: cxx14 containers (and their back_insert_iterator) only
+    // accept the tag/rvalue move spelling; C++11 prvalues would require a copy.
+    // Construct the element first, then hand it over as a tag value.
+    namespace detail
+    {
+        template<typename OutputIterator, typename U>
+        auto assign_out(OutputIterator& out, U&& value)
+            -> decltype(*out = static_cast<U&&>(value))
+        {
+            return *out = static_cast<U&&>(value);
+        }
+
+        template<typename Container, typename U>
+        auto assign_out(cxx14::back_insert_iterator<Container>& out, U&& value)
+            -> void
+        {
+            typename Container::value_type elem(static_cast<U&&>(value));
+            out = cxx14::move(elem);
+        }
+
+        template<typename Container, typename U>
+        auto assign_out(cxx14::front_insert_iterator<Container>& out, U&& value)
+            -> void
+        {
+            typename Container::value_type elem(static_cast<U&&>(value));
+            out = cxx14::move(elem);
+        }
+    }
+
+    template<typename OutputIterator, typename U>
+    auto assign_out(OutputIterator& out, U&& value)
+        -> void
+    {
+        detail::assign_out(out, static_cast<U&&>(value));
+    }
+
     ////////////////////////////////////////////////////////////
     // xoshiro256**
     // https://prng.di.unimi.it/xoshiro256starstar.c
@@ -109,7 +146,7 @@ namespace hasard // Blame POSIX for picking the good name
             using result_type = typename URBG::result_type;
 
             explicit rand_bit_generator(URBG&& engine):
-                engine(std::move(engine)),
+                engine(static_cast<typename std::remove_reference<decltype((engine))>::type&&>(engine)),
                 word(0),
                 pos(0)
             {}
@@ -198,7 +235,7 @@ namespace hasard // Blame POSIX for picking the good name
             do {
                 x = (x * a + c) % m;
             } while (x >= size);
-            *out = static_cast<T>(proj(x + start));
+            hasard::assign_out(out, static_cast<T>(proj(x + start)));
             ++out;
         }
     }

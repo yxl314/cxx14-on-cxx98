@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_SPAN_HPP
 #define RANGES_V3_VIEW_SPAN_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 
 #include <meta/meta.hpp>
@@ -151,10 +153,10 @@ namespace ranges
             span<T, N>, (N == dynamic_extent ? finite : static_cast<cardinality>(N))>
       , public detail::span_extent<N>
     {
-        CPP_assert(std::is_object<T>::value);
+        CPP_assert(cxx14::is_object<T>::value);
 
         using element_type = T;
-        using value_type = meta::_t<std::remove_cv<T>>;
+        using value_type = meta::_t<cxx14::remove_cv<T>>;
         using index_type = detail::span_index_t;
         using difference_type = index_type;
         using pointer = T *;

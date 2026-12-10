@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_ITERATOR_ACCESS_HPP
 #define RANGES_V3_ITERATOR_ACCESS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <type_traits>
 #include <utility>
@@ -44,12 +46,12 @@ namespace ranges
         template<typename I,
 #ifdef RANGES_WORKAROUND_MSVC_683388
                  typename R = meta::conditional_t<
-                     std::is_pointer<uncvref_t<I>>::value &&
-                         std::is_array<std::remove_pointer_t<uncvref_t<I>>>::value,
-                     std::add_lvalue_reference_t<std::remove_pointer_t<uncvref_t<I>>>,
-                     decltype(*std::declval<I &>())>,
+                     cxx14::is_pointer<uncvref_t<I>>::value &&
+                         cxx14::is_array<cxx14::remove_pointer_t<uncvref_t<I>>>::value,
+                     ranges::cxx14_port::add_lvalue_reference_t<cxx14::remove_pointer_t<uncvref_t<I>>>,
+                     decltype(*cxx14::declval<I &>())>,
 #else
-                 typename R = decltype(*std::declval<I &>()),
+                 typename R = decltype(*cxx14::declval<I &>()),
 #endif
                  typename = R &>
         using iter_reference_t_ = R;
@@ -128,22 +130,22 @@ namespace ranges
     {
         template<typename I, typename O>
         auto is_indirectly_movable_(I & (*i)(), O & (*o)(), iter_value_t<I> * v = nullptr)
-            -> always_<std::true_type,
+            -> always_<ranges::cxx14_port::true_type,
                        decltype(iter_value_t<I>(iter_move(i()))),
                        decltype(*v = iter_move(i())),
                        decltype(*o() = (iter_value_t<I> &&) * v),
                        decltype(*o() = iter_move(i()))>;
         template<typename I, typename O>
-        auto is_indirectly_movable_(...) -> std::false_type;
+        auto is_indirectly_movable_(...) -> ranges::cxx14_port::false_type;
 
         template<typename I, typename O>
         auto is_nothrow_indirectly_movable_(iter_value_t<I> * v) -> meta::bool_<
-            noexcept(iter_value_t<I>(iter_move(std::declval<I &>()))) &&
-            noexcept(*v = iter_move(std::declval<I &>())) &&
-            noexcept(*std::declval<O &>() = (iter_value_t<I> &&) * v) &&
-            noexcept(*std::declval<O &>() = iter_move(std::declval<I &>()))>;
+            noexcept(iter_value_t<I>(iter_move(cxx14::declval<I &>()))) &&
+            noexcept(*v = iter_move(cxx14::declval<I &>())) &&
+            noexcept(*cxx14::declval<O &>() = (iter_value_t<I> &&) * v) &&
+            noexcept(*cxx14::declval<O &>() = iter_move(cxx14::declval<I &>()))>;
         template<typename I, typename O>
-        auto is_nothrow_indirectly_movable_(...) -> std::false_type;
+        auto is_nothrow_indirectly_movable_(...) -> ranges::cxx14_port::false_type;
     } // namespace detail
     /// \endcond
 
@@ -260,15 +262,15 @@ namespace ranges
     {
         template<typename T, typename U>
         auto is_indirectly_swappable_(T & (*t)(), U & (*u)())
-            -> detail::always_<std::true_type, decltype(iter_swap(t(), u()))>;
+            -> detail::always_<ranges::cxx14_port::true_type, decltype(iter_swap(t(), u()))>;
         template<typename T, typename U>
-        auto is_indirectly_swappable_(...) -> std::false_type;
+        auto is_indirectly_swappable_(...) -> ranges::cxx14_port::false_type;
 
         template<typename T, typename U>
         auto is_nothrow_indirectly_swappable_(int)
-            -> meta::bool_<noexcept(iter_swap(std::declval<T &>(), std::declval<U &>()))>;
+            -> meta::bool_<noexcept(iter_swap(cxx14::declval<T &>(), cxx14::declval<U &>()))>;
         template<typename T, typename U>
-        auto is_nothrow_indirectly_swappable_(long) -> std::false_type;
+        auto is_nothrow_indirectly_swappable_(long) -> ranges::cxx14_port::false_type;
     } // namespace detail
     /// \endcond
 

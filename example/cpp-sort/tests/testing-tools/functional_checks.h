@@ -10,6 +10,7 @@
 ////////////////////////////////////////////////////////////
 #include <stdexcept>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 ////////////////////////////////////////////////////////////
 // Move-only type for benchmarks
@@ -44,12 +45,12 @@ struct move_check_compare
 
         template<typename T, typename U>
         auto operator()(T&& lhs, U&& rhs)
-            -> decltype(std::forward<T>(lhs) < std::forward<U>(rhs))
+            -> decltype(static_cast<T&&>(lhs) < static_cast<U&&>(rhs))
         {
             if (not valid) {
                 throw std::logic_error("illegal use of a moved-from comparison");
             }
-            return std::forward<T>(lhs) < std::forward<U>(rhs);
+            return static_cast<T&&>(lhs) < static_cast<U&&>(rhs);
         }
 
     private:
@@ -84,7 +85,7 @@ struct move_check_projection
             if (not valid) {
                 throw std::logic_error("illegal use of a moved-from projection");
             }
-            return std::forward<T>(value);
+            return static_cast<T&&>(value);
         }
 
         private:

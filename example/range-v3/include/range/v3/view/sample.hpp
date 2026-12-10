@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_SAMPLE_HPP
 #define RANGES_V3_VIEW_SAMPLE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <meta/meta.hpp>
 
 #include <range/v3/algorithm/shuffle.hpp>
@@ -187,7 +189,7 @@ namespace ranges
         explicit sample_view(Rng rng, D sample_size, URNG & generator)
           : rng_(std::move(rng))
           , size_(sample_size)
-          , engine_(std::addressof(generator))
+          , engine_(cxx14::addressof(generator))
         {
             RANGES_EXPECT(sample_size >= 0);
         }

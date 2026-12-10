@@ -15,6 +15,7 @@
 #include "iterator_traits.h"
 #include "rotate.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -61,7 +62,7 @@ namespace detail
 
             if (len1 <= buff_size || len2 <= buff_size) {
                 buffered_inplace_merge(arr + first, arr + middle, arr + last,
-                                       std::move(compare), std::move(projection),
+                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
                                        len1, len2, buff);
                 return;
             }

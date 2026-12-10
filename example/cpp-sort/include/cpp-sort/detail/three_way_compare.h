@@ -12,6 +12,7 @@
 #include <string>
 #include <type_traits>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -27,36 +28,36 @@ namespace detail
                 -> int
             {
                 auto&& compare = derived().base();
-                return compare(std::forward<T>(lhs), std::forward<U>(rhs)) ? -1 :
-                       compare(std::forward<U>(rhs), std::forward<T>(lhs));
+                return compare(static_cast<T&&>(lhs), static_cast<U&&>(rhs)) ? -1 :
+                       compare(static_cast<U&&>(rhs), static_cast<T&&>(lhs));
             }
 
             template<typename T, typename U>
             auto lt(T&& x, U&& y) const
                 -> decltype(auto)
             {
-                return derived().base()(std::forward<T>(x), std::forward<U>(y));
+                return derived().base()(static_cast<T&&>(x), static_cast<U&&>(y));
             }
 
             template<typename T, typename U>
             auto le(T&& x, U&& y) const
                 -> decltype(auto)
             {
-                return not derived().base()(std::forward<U>(y), std::forward<T>(x));
+                return not derived().base()(static_cast<U&&>(y), static_cast<T&&>(x));
             }
 
             template<typename T, typename U>
             auto gt(T&& x, U&& y) const
                 -> decltype(auto)
             {
-                return derived().base()(std::forward<U>(y), std::forward<T>(x));
+                return derived().base()(static_cast<U&&>(y), static_cast<T&&>(x));
             }
 
             template<typename T, typename U>
             auto ge(T&& x, U&& y) const
                 -> decltype(auto)
             {
-                return not derived().base()(std::forward<T>(x), std::forward<U>(y));
+                return not derived().base()(static_cast<T&&>(x), static_cast<U&&>(y));
             }
 
         private:
@@ -76,7 +77,7 @@ namespace detail
 
     template<
         typename Compare,
-        bool = std::is_empty<Compare>::value && std::is_default_constructible<Compare>::value
+        bool = cxx14::is_empty<Compare>::value && cxx14::is_default_constructible<Compare>::value
     >
     struct three_way_compare:
         three_way_compare_base<three_way_compare<Compare>>
@@ -84,7 +85,7 @@ namespace detail
         public:
 
             constexpr explicit three_way_compare(Compare compare):
-                compare(std::move(compare))
+                compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare))
             {}
 
             constexpr auto base() const noexcept
@@ -115,12 +116,12 @@ namespace detail
     };
 
     template<>
-    struct three_way_compare<std::less<>, true>:
-        three_way_compare_base<three_way_compare<std::less<>>>
+    struct three_way_compare<cxx14::less<>, true>:
+        three_way_compare_base<three_way_compare<cxx14::less<>>>
     {
-        constexpr explicit three_way_compare(std::less<>) {}
+        constexpr explicit three_way_compare(cxx14::less<>) {}
 
-        using three_way_compare_base<three_way_compare<std::less<>>>::operator();
+        using three_way_compare_base<three_way_compare<cxx14::less<>>>::operator();
 
         template<
             typename CharT,
@@ -135,7 +136,7 @@ namespace detail
         }
 
         constexpr auto base() const noexcept
-            -> std::less<>
+            -> cxx14::less<>
         {
             return {};
         }
@@ -171,12 +172,12 @@ namespace detail
 #endif
 
     template<>
-    struct three_way_compare<std::greater<>, true>:
-        three_way_compare_base<three_way_compare<std::greater<>>>
+    struct three_way_compare<cxx14::greater<>, true>:
+        three_way_compare_base<three_way_compare<cxx14::greater<>>>
     {
-        constexpr explicit three_way_compare(std::greater<>) {}
+        constexpr explicit three_way_compare(cxx14::greater<>) {}
 
-        using three_way_compare_base<three_way_compare<std::greater<>>>::operator();
+        using three_way_compare_base<three_way_compare<cxx14::greater<>>>::operator();
 
         template<
             typename CharT,
@@ -192,7 +193,7 @@ namespace detail
         }
 
         constexpr auto base() const noexcept
-            -> std::greater<>
+            -> cxx14::greater<>
         {
             return {};
         }

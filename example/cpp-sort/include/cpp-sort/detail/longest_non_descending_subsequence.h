@@ -16,6 +16,7 @@
 #include <cpp-sort/utility/functional.h>
 #include "iterator_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -34,17 +35,17 @@ namespace detail
     auto longest_non_descending_subsequence(ForwardIterator first, ForwardIterator last,
                                             difference_type_t<ForwardIterator> size,
                                             Compare compare, Projection projection)
-        -> std::pair<difference_type_t<ForwardIterator>, difference_type_t<ForwardIterator>>
+        -> cxx14::pair<difference_type_t<ForwardIterator>, difference_type_t<ForwardIterator>>
     {
         constexpr bool is_random_access = std::is_base_of<
-            std::random_access_iterator_tag,
+            cxx14::random_access_iterator_tag,
             iterator_category_t<ForwardIterator>
         >::value;
 
         if (first == last) {
             return { 0, 0 };
         }
-        if (std::next(first) == last) {
+        if (cxx14::next(first) == last) {
             return { 1, 1 };
         }
 
@@ -53,13 +54,13 @@ namespace detail
         // making two passes over the sequence - when the sequence is made
         // of random-access iterators, we only compute it once
         if (RecomputeSize && is_random_access) {
-            size = std::distance(first, last);
+            size = cxx14::distance(first, last);
         }
 
         auto&& proj = utility::as_function(projection);
 
         // Top (smaller) elements in patience sorting stacks
-        std::vector<ForwardIterator> stack_tops;
+        cxx14::vector<ForwardIterator> stack_tops;
 
         while (first != last) {
             auto it = detail::upper_bound(
@@ -83,7 +84,7 @@ namespace detail
             }
         }
 
-        return { stack_tops.size(), size };
+        return { static_cast<difference_type_t<ForwardIterator>>(stack_tops.size()), size };
     }
 }}
 

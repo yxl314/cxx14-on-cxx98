@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define RANGES_V3_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -79,15 +81,15 @@ namespace ranges
         using base_::t_;
 
     public:
-        using type = meta::_t<std::remove_reference<T>>;
-        using reference = meta::if_<std::is_reference<T>, T, T &>;
+        using type = meta::_t<ranges::cxx14_port::remove_reference<T>>;
+        using reference = meta::if_<ranges::cxx14_port::is_reference<T>, T, T &>;
 
         constexpr reference_wrapper() = default;
         template(typename U)(
             requires (!same_as<uncvref_t<U>, reference_wrapper>) AND
                 constructible_from<base_, U>)
         constexpr reference_wrapper(U && u) noexcept(
-            std::is_nothrow_constructible<base_, U>::value)
+            ranges::cxx14_port::is_nothrow_constructible<base_, U>::value)
           : detail::reference_wrapper_<T>{static_cast<U &&>(u)}
         {}
         constexpr reference get() const noexcept
@@ -99,7 +101,7 @@ namespace ranges
             return get();
         }
         template(typename...)(
-            requires (!std::is_rvalue_reference<T>::value)) //
+            requires (!ranges::cxx14_port::is_rvalue_reference<T>::value)) //
         constexpr operator std::reference_wrapper<type>() const noexcept
         {
             return {get()};

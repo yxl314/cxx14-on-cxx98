@@ -14,6 +14,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "config.h"
 #include "memory.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -22,11 +23,11 @@ namespace detail
     ////////////////////////////////////////////////////////////
     // Immovable vector
     //
-    // Lightweight class similar to std::vector, but with a few
+    // Lightweight class similar to cxx14::vector, but with a few
     // key differences: it allocates a buffer sufficient to store
     // a given number of elements during construction, and it can
     // not be moved. While its original goal was to provide an
-    // std::vector-like class for immovable types, it is also
+    // cxx14::vector-like class for immovable types, it is also
     // through the library as a light contiguous collection when
     // the number of elements to allocate is already known at
     // construction time.
@@ -126,8 +127,8 @@ namespace detail
                 -> T*
             {
                 CPPSORT_ASSERT(end_ - memory_ < capacity_);
-                ::new(end_) T(std::forward<Args>(args)...);
-                return std::exchange(end_, end_ + 1);
+                ::new(end_) T(static_cast<Args&&>(args)...);
+                return cxx14::exchange(end_, end_ + 1);
             }
 
             template<typename Iterator>

@@ -15,6 +15,7 @@
 #include <utility>
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -46,7 +47,7 @@ namespace cppsort
             using char_type = remove_cvref_t<decltype(*std::begin(lhs))>;
             const auto& ct = std::use_facet<std::ctype<char_type>>(loc);
 
-            return std::lexicographical_compare(std::begin(lhs), std::end(lhs),
+            return cxx14::lexicographical_compare(std::begin(lhs), std::end(lhs),
                                                 std::begin(rhs), std::end(rhs),
                                                 char_less<char_type>(ct));
         }
@@ -74,7 +75,7 @@ namespace cppsort
 
         template<typename T>
         using can_be_refined_for_t
-            = decltype(*std::begin(std::declval<T&>()));
+            = decltype(*std::begin(cxx14::declval<T&>()));
 
         template<typename T>
         constexpr bool can_be_refined_for
@@ -94,10 +95,10 @@ namespace cppsort
 
                 template<typename T, typename U>
                 constexpr auto operator()(T&& lhs, U&& rhs) const
-                    noexcept(noexcept(case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs), loc)))
-                    -> decltype(case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs), loc))
+                    noexcept(noexcept(case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs), loc)))
+                    -> decltype(case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs), loc))
                 {
-                    return case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs), loc);
+                    return case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs), loc);
                 }
 
                 template<
@@ -117,10 +118,10 @@ namespace cppsort
         {
             template<typename T, typename U>
             constexpr auto operator()(T&& lhs, U&& rhs) const
-                noexcept(noexcept(case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs))))
-                -> decltype(case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs)))
+                noexcept(noexcept(case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                -> decltype(case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
             {
-                return case_insensitive_less(std::forward<T>(lhs), std::forward<U>(rhs));
+                return case_insensitive_less(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
             }
 
             template<
@@ -170,7 +171,7 @@ namespace cppsort
             {
                 private:
 
-                    using char_type = remove_cvref_t<decltype(*std::begin(std::declval<T&>()))>;
+                    using char_type = remove_cvref_t<decltype(*std::begin(cxx14::declval<T&>()))>;
 
                     std::locale loc;
                     const std::ctype<char_type>& ct;
@@ -199,7 +200,7 @@ namespace cppsort
                             bool
                         >
                     {
-                        return std::lexicographical_compare(std::begin(lhs), std::end(lhs),
+                        return cxx14::lexicographical_compare(std::begin(lhs), std::end(lhs),
                                                             std::begin(rhs), std::end(rhs),
                                                             char_less<char_type>(ct));
                     }
@@ -210,7 +211,7 @@ namespace cppsort
             {
                 private:
 
-                    using char_type = remove_cvref_t<decltype(*std::begin(std::declval<T&>()))>;
+                    using char_type = remove_cvref_t<decltype(*std::begin(cxx14::declval<T&>()))>;
 
                     std::locale loc;
                     const std::ctype<char_type>& ct;
@@ -255,7 +256,7 @@ namespace cppsort
                             bool
                         >
                     {
-                        return std::lexicographical_compare(std::begin(lhs), std::end(lhs),
+                        return cxx14::lexicographical_compare(std::begin(lhs), std::end(lhs),
                                                             std::begin(rhs), std::end(rhs),
                                                             char_less<char_type>(ct));
                     }

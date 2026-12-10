@@ -16,14 +16,15 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/internal_compare.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "test most adapters with a pointer to member function comparison",
            "[adapters][as_function]" )
 {
-    std::vector<internal_compare<int>> collection;
+    cxx14::vector<internal_compare<int>> collection;
     collection.reserve(65);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 65, 0);
+    distribution(cxx14::back_inserter(collection), 65, 0);
 
     SECTION( "counting_adapter" )
     {
@@ -34,7 +35,7 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         // Sort and check it's sorted
         std::size_t res = sorter{}(collection, &internal_compare<int>::compare_to);
         CHECK( res == 2080 );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "hybrid_adapter" )
@@ -45,7 +46,7 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "indirect_adapter" )
@@ -55,7 +56,7 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "out_of_place_adapter" )
@@ -65,13 +66,13 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        std::list<internal_compare<int>> li;
-        distribution(std::back_inserter(li), 65, 0);
+        cxx14::list<internal_compare<int>> li;
+        distribution(cxx14::back_inserter(li), 65, 0);
 
         sorter{}(li, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "schwartz_adapter" )
@@ -81,7 +82,7 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to, std::negate<>{});
-        CHECK( std::is_sorted(collection.begin(), collection.end(), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "self_sort_adapter" )
@@ -91,13 +92,13 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        std::list<internal_compare<int>> li;
-        distribution(std::back_inserter(li), 65, 0);
+        cxx14::list<internal_compare<int>> li;
+        distribution(cxx14::back_inserter(li), 65, 0);
 
         sorter{}(li, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "stable_adapter<self_sort_adapter>" )
@@ -107,32 +108,32 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 
-        std::list<internal_compare<int>> li;
-        distribution(std::back_inserter(li), 65, 0);
+        cxx14::list<internal_compare<int>> li;
+        distribution(cxx14::back_inserter(li), 65, 0);
 
         sorter{}(li, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "small_array_adapter" )
     {
         using namespace cppsort;
 
-        std::array<internal_compare<int>, 6> arr = {{ {4}, {3}, {2}, {5}, {6}, {1} }};
+        cxx14::array<internal_compare<int>, 6> arr = {{ {4}, {3}, {2}, {5}, {6}, {1} }};
 
         auto to_sort = arr;
         small_array_adapter<low_comparisons_sorter>{}(to_sort, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
 
         to_sort = arr;
         small_array_adapter<low_moves_sorter>{}(to_sort, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
 
         to_sort = arr;
         small_array_adapter<sorting_network_sorter>{}(to_sort, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(to_sort.begin(), to_sort.end()) );
+        CHECK( cxx14::is_sorted(to_sort.begin(), to_sort.end()) );
     }
 
     SECTION( "stable_adapter" )
@@ -142,7 +143,7 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "verge_adapter" )
@@ -152,6 +153,6 @@ TEST_CASE( "test most adapters with a pointer to member function comparison",
         >;
 
         sorter{}(collection, &internal_compare<int>::compare_to);
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }

@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/adapters/hybrid_adapter.h>
 #include <cpp-sort/sorter_facade.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -27,7 +28,7 @@ namespace
             return sorter_type::random_access;
         }
 
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
     };
 
     struct bidirectional_sorter_impl
@@ -39,7 +40,7 @@ namespace
             return sorter_type::bidirectional;
         }
 
-        using iterator_category = std::bidirectional_iterator_tag;
+        using iterator_category = cxx14::bidirectional_iterator_tag;
     };
 
     template<int N>
@@ -69,11 +70,11 @@ TEST_CASE( "hybrid_adapter with many sorters",
         random_access_sorter<5>
     > sorter;
 
-    std::vector<int> vec;
+    cxx14::vector<int> vec;
     auto res1 = sorter(vec);
     CHECK( res1 == sorter_type::random_access );
 
-    std::list<int> li;
+    cxx14::list<int> li;
     auto res2 = sorter(li);
     CHECK( res2 == sorter_type::bidirectional );
 }

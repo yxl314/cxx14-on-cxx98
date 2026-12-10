@@ -11,63 +11,64 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/sorters/merge_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "merge_sorter tests", "[merge_sorter]" )
 {
     // Collection to sort
-    std::vector<int> vec; vec.reserve(80);
+    cxx14::vector<int> vec; vec.reserve(80);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 80, 0);
+    distribution(cxx14::back_inserter(vec), 80, 0);
 
     SECTION( "sort with random-access iterable" )
     {
         cppsort::merge_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with random-access iterable and compare" )
     {
-        cppsort::merge_sort(vec, std::greater<>{});
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        cppsort::merge_sort(vec, cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with random-access iterators" )
     {
         cppsort::merge_sort(vec.begin(), vec.end());
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 
     SECTION( "sort with random-access iterators and compare" )
     {
-        cppsort::merge_sort(vec.begin(), vec.end(), std::greater<>{});
-        CHECK( std::is_sorted(vec.begin(), vec.end(), std::greater<>{}) );
+        cppsort::merge_sort(vec.begin(), vec.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with bidirectional iterators" )
     {
-        std::list<int> li(vec.begin(), vec.end());
+        cxx14::list<int> li(vec.begin(), vec.end());
         cppsort::merge_sort(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with bidirectional iterators and compare" )
     {
-        std::list<int> li(vec.begin(), vec.end());
-        cppsort::merge_sort(li.begin(), li.end(), std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        cxx14::list<int> li(vec.begin(), vec.end());
+        cppsort::merge_sort(li.begin(), li.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 
     SECTION( "sort with forward iterators" )
     {
-        std::forward_list<int> li(vec.begin(), vec.end());
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
         cppsort::merge_sort(li.begin(), li.end());
-        CHECK( std::is_sorted(li.begin(), li.end()) );
+        CHECK( cxx14::is_sorted(li.begin(), li.end()) );
     }
 
     SECTION( "sort with forward iterators and compare" )
     {
-        std::forward_list<int> li(vec.begin(), vec.end());
-        cppsort::merge_sort(li.begin(), li.end(), std::greater<>{});
-        CHECK( std::is_sorted(li.begin(), li.end(), std::greater<>{}) );
+        cxx14::forward_list<int> li(vec.begin(), vec.end());
+        cppsort::merge_sort(li.begin(), li.end(), cxx14::greater<>{});
+        CHECK( cxx14::is_sorted(li.begin(), li.end(), cxx14::greater<>{}) );
     }
 }

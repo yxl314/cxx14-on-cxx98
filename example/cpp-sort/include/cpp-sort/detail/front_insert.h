@@ -36,7 +36,7 @@ namespace detail
     auto front_insert(RandomAccessIterator first, Compare compare, Projection projection)
         -> decltype(auto)
     {
-        return front_inserter_n<N>{}(std::move(first), std::move(compare), std::move(projection));
+        return front_inserter_n<N>{}(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 
@@ -53,5 +53,6 @@ namespace detail
 #include "front_inserter/inserter9.h"
 #include "front_inserter/inserter10.h"
 #include "front_inserter/inserter11.h"
+#include <cxx14/cxx14.hpp>
 
 #endif // CPPSORT_DETAIL_FRONT_INSERT_H_

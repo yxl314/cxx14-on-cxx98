@@ -13,6 +13,7 @@
 #include <cpp-sort/sorters/verge_sorter.h>
 #include <cpp-sort/sorter_facade.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -28,7 +29,7 @@ namespace
         auto operator()(Args&&... args) const
             -> sorter_type
         {
-            cppsort::verge_sorter{}(std::forward<Args>(args)...);
+            cppsort::verge_sorter{}(static_cast<Args&&>(args)...);
             return sorter_type::dummy_sorter;
         }
     };
@@ -41,7 +42,7 @@ namespace
     // does not accept a comparator
     struct non_comparison_self_sortable
     {
-        std::list<int> elements;
+        cxx14::list<int> elements;
 
         template<typename... Args>
         explicit non_comparison_self_sortable(Args... args):
@@ -80,15 +81,15 @@ TEST_CASE( "self-sortable object without comparison",
         > sorter;
 
         // Fill the collection
-        std::vector<int> tmp; tmp.reserve(size);
+        cxx14::vector<int> tmp; tmp.reserve(size);
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(tmp), size, 0);
-        std::copy(tmp.begin(), tmp.end(), collection.begin());
+        distribution(cxx14::back_inserter(tmp), size, 0);
+        cxx14::copy(tmp.begin(), tmp.end(), collection.begin());
 
         // Sort and check it's sorted
         auto res = sorter(collection);
         CHECK( res == sorter_type::self_sortable );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 
     SECTION( "with a comparator" )
@@ -101,14 +102,14 @@ TEST_CASE( "self-sortable object without comparison",
         > sorter;
 
         // Fill the collection
-        std::vector<int> tmp; tmp.reserve(size);
+        cxx14::vector<int> tmp; tmp.reserve(size);
         auto distribution = dist::shuffled{};
-        distribution(std::back_inserter(tmp), size, 0);
-        std::copy(tmp.begin(), tmp.end(), collection.begin());
+        distribution(cxx14::back_inserter(tmp), size, 0);
+        cxx14::copy(tmp.begin(), tmp.end(), collection.begin());
 
         // Sort and check it's sorted
-        auto res = sorter(collection, std::less<>{});
+        auto res = sorter(collection, cxx14::less<>{});
         CHECK( res == sorter_type::dummy_sorter );
-        CHECK( std::is_sorted(collection.begin(), collection.end()) );
+        CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     }
 }

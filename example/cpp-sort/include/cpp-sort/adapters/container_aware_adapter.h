@@ -31,25 +31,25 @@ namespace cppsort
         {
             template<typename Sorter, typename Iterable>
             auto operator()(Sorter sorter, Iterable& iterable) const
-                -> decltype(sort(std::move(sorter), iterable))
+                -> decltype(sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable))
             {
-                return sort(std::move(sorter), iterable);
+                return sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable);
             }
 
             template<typename Sorter, typename Iterable, typename Function>
             auto operator()(Sorter sorter, Iterable& iterable, Function function) const
-                -> decltype(sort(std::move(sorter), iterable, std::move(function)))
+                -> decltype(sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable, static_cast<typename std::remove_reference<decltype((function))>::type&&>(function)))
             {
-                return sort(std::move(sorter), iterable, std::move(function));
+                return sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable, static_cast<typename std::remove_reference<decltype((function))>::type&&>(function));
             }
 
             template<typename Sorter, typename Iterable, typename Compare, typename Projection>
             auto operator()(Sorter sorter, Iterable& iterable, Compare compare, Projection projection) const
-                -> decltype(sort(std::move(sorter), iterable,
-                                 std::move(compare), std::move(projection)))
+                -> decltype(sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable,
+                                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
             {
-                return sort(std::move(sorter), iterable,
-                            std::move(compare), std::move(projection));
+                return sort(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter), iterable,
+                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         };
 
@@ -95,7 +95,7 @@ namespace cppsort
             container_aware_adapter_base() = default;
 
             constexpr explicit container_aware_adapter_base(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
@@ -107,7 +107,7 @@ namespace cppsort
                     detail::can_sort<Sorter, Iterable>::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
+                        cxx14::false_type,
                         decltype(detail::adl_despair{}(this->get(), iterable))
                     >
                 >
@@ -142,12 +142,12 @@ namespace cppsort
                     detail::can_comparison_sort<Sorter, Iterable, Compare>::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
-                        decltype(detail::adl_despair{}(this->get(), iterable, std::move(compare)))
+                        cxx14::false_type,
+                        decltype(detail::adl_despair{}(this->get(), iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                     >
                 >
             {
-                return detail::adl_despair{}(this->get(), iterable, std::move(compare));
+                return detail::adl_despair{}(this->get(), iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
             template<
@@ -162,11 +162,11 @@ namespace cppsort
                     conditional_t<
                         Stability,
                         cppsort::is_stable<Sorter(Iterable&, Compare)>,
-                        decltype(this->get()(iterable, std::move(compare)))
+                        decltype(this->get()(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare)))
                     >
                 >
             {
-                return this->get()(iterable, std::move(compare));
+                return this->get()(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare));
             }
 
             template<
@@ -180,12 +180,12 @@ namespace cppsort
                     detail::can_projection_sort<Sorter, Iterable, Projection>::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
-                        decltype(detail::adl_despair{}(this->get(), iterable, std::move(projection)))
+                        cxx14::false_type,
+                        decltype(detail::adl_despair{}(this->get(), iterable, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
                     >
                 >
             {
-                return detail::adl_despair{}(this->get(), iterable, std::move(projection));
+                return detail::adl_despair{}(this->get(), iterable, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
@@ -196,17 +196,17 @@ namespace cppsort
             auto operator()(Iterable& iterable, Projection projection) const
                 -> detail::enable_if_t<
                     not detail::can_projection_sort<Sorter, Iterable, Projection>::value &&
-                    detail::can_comparison_projection_sort<Sorter, Iterable, std::less<>, Projection>::value,
+                    detail::can_comparison_projection_sort<Sorter, Iterable, cxx14::less<>, Projection>::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
+                        cxx14::false_type,
                         decltype(detail::adl_despair{}(this->get(), iterable,
-                                                       std::less<>{}, std::move(projection)))
+                                                       cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
                     >
                 >
             {
                 return detail::adl_despair{}(this->get(), iterable,
-                                             std::less<>{}, std::move(projection));
+                                             cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
@@ -217,22 +217,22 @@ namespace cppsort
             auto operator()(Iterable& iterable, Projection projection) const
                 -> detail::enable_if_t<
                     not detail::can_projection_sort<Sorter, Iterable, Projection>::value &&
-                    not detail::can_comparison_projection_sort<Sorter, Iterable, std::less<>, Projection>::value &&
+                    not detail::can_comparison_projection_sort<Sorter, Iterable, cxx14::less<>, Projection>::value &&
                     detail::can_comparison_sort<
                         Sorter,
                         Iterable,
-                        projection_compare<std::less<>, Projection>
+                        projection_compare<cxx14::less<>, Projection>
                     >::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
+                        cxx14::false_type,
                         decltype(detail::adl_despair{}(this->get(), iterable,
-                                                       make_projection_compare(std::less<>{}, std::move(projection))))
+                                                       make_projection_compare(cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
                     >
                 >
             {
                 return detail::adl_despair{}(this->get(), iterable,
-                                             make_projection_compare(std::less<>{}, std::move(projection)));
+                                             make_projection_compare(cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
             }
 
             template<
@@ -244,20 +244,20 @@ namespace cppsort
                 -> detail::enable_if_t<
                     is_projection_v<Projection, Iterable> &&
                     not detail::can_projection_sort<Sorter, Iterable, Projection>::value &&
-                    not detail::can_comparison_projection_sort<Sorter, Iterable, std::less<>, Projection>::value &&
+                    not detail::can_comparison_projection_sort<Sorter, Iterable, cxx14::less<>, Projection>::value &&
                     not detail::can_comparison_sort<
                         Sorter,
                         Iterable,
-                        projection_compare<std::less<>, Projection>
+                        projection_compare<cxx14::less<>, Projection>
                     >::value,
                     conditional_t<
                         Stability,
                         cppsort::is_stable<Sorter(Iterable&, Projection)>,
-                        decltype(this->get()(iterable, std::move(projection)))
+                        decltype(this->get()(iterable, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
                     >
                 >
             {
-                return this->get()(iterable, std::move(projection));
+                return this->get()(iterable, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
@@ -271,14 +271,14 @@ namespace cppsort
                     detail::can_comparison_projection_sort<Sorter, Iterable, Compare, Projection>::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
+                        cxx14::false_type,
                         decltype(detail::adl_despair{}(this->get(), iterable,
-                                                       std::move(compare), std::move(projection)))
+                                                       static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
                     >
                 >
             {
                 return detail::adl_despair{}(this->get(), iterable,
-                                             std::move(compare), std::move(projection));
+                                             static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             template<
@@ -297,14 +297,14 @@ namespace cppsort
                     >::value,
                     conditional_t<
                         Stability,
-                        std::false_type,
+                        cxx14::false_type,
                         decltype(detail::adl_despair{}(this->get(), iterable,
-                                                       make_projection_compare(std::move(compare), std::move(projection))))
+                                                       make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection))))
                     >
                 >
             {
                 return detail::adl_despair{}(this->get(), iterable,
-                                             make_projection_compare(std::move(compare), std::move(projection)));
+                                             make_projection_compare(static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)));
             }
 
             template<
@@ -324,11 +324,11 @@ namespace cppsort
                     conditional_t<
                         Stability,
                         cppsort::is_stable<Sorter(Iterable&, Compare, Projection)>,
-                        decltype(this->get()(iterable, std::move(compare), std::move(projection)))
+                        decltype(this->get()(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)))
                     >
                 >
             {
-                return this->get()(iterable, std::move(compare), std::move(projection));
+                return this->get()(iterable, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         };
     }
@@ -338,13 +338,13 @@ namespace cppsort
         detail::container_aware_adapter_base<Sorter>,
         detail::sorter_facade_fptr<
             container_aware_adapter<Sorter>,
-            std::is_empty<Sorter>::value
+            cxx14::is_empty<Sorter>::value
         >
     {
         container_aware_adapter() = default;
 
         constexpr explicit container_aware_adapter(Sorter sorter):
-            detail::container_aware_adapter_base<Sorter>(std::move(sorter))
+            detail::container_aware_adapter_base<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 
@@ -353,7 +353,7 @@ namespace cppsort
 
     template<typename Sorter, typename... Args>
     struct is_stable<container_aware_adapter<Sorter>(Args...)>:
-        decltype(container_aware_adapter<Sorter>{}.template operator()<true>(std::declval<Args&>()...))
+        decltype(container_aware_adapter<Sorter>{}.template operator()<true>(cxx14::declval<Args&>()...))
     {};
 }
 
@@ -371,6 +371,7 @@ namespace cppsort
 
 #ifdef CPPSORT_SORTERS_SELECTION_SORTER_DONE_
 #include "../detail/container_aware/selection_sort.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #define CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_DONE_

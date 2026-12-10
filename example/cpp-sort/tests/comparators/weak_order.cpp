@@ -11,6 +11,7 @@
 #include <cpp-sort/comparators/weak_less.h>
 #include <cpp-sort/sorters/heap_sorter.h>
 #include <testing-tools/comparators.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "Weak ordering of integers", "[comparison]" )
 {
@@ -19,13 +20,13 @@ TEST_CASE( "Weak ordering of integers", "[comparison]" )
     SECTION( "weak_less" )
     {
         cppsort::heap_sort(array, cppsort::weak_less);
-        CHECK( std::is_sorted(std::begin(array), std::end(array)) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array)) );
     }
 
     SECTION( "weak_greater" )
     {
         cppsort::heap_sort(array, cppsort::weak_greater);
-        CHECK( std::is_sorted(std::begin(array), std::end(array), std::greater<>{}) );
+        CHECK( cxx14::is_sorted(std::begin(array), std::end(array), cxx14::greater<>{}) );
     }
 }
 

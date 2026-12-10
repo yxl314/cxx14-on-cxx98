@@ -20,6 +20,7 @@
 #include "immovable_vector.h"
 #include "iterator_traits.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -124,7 +125,7 @@ namespace detail
         }
 
         tree_type tree(first, last, size, compare, projection);
-        std::vector<binary_tree_node_base*> pq; // Priority queue
+        cxx14::vector<binary_tree_node_base*> pq; // Priority queue
         pq.push_back(tree.root());
 
         auto&& comp = cppsort::flip(compare);
@@ -137,7 +138,7 @@ namespace detail
             auto* node = pq.front();
 
             // Add the element back to the original collection
-            *first = std::move(static_cast<node_type*>(node)->value);
+            *first = static_cast<typename std::remove_reference<decltype((static_cast<node_type*>(node)->value))>::type&&>(static_cast<node_type*>(node)->value);
             ++first;
 
             // Add the node's children to the priority queue

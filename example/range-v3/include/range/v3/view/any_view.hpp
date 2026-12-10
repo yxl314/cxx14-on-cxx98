@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_VIEW_ANY_VIEW_HPP
 #define RANGES_V3_VIEW_ANY_VIEW_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
@@ -59,28 +61,28 @@ namespace ranges
     constexpr category operator&(category lhs, category rhs) noexcept
     {
         return static_cast<category>(
-            static_cast<meta::_t<std::underlying_type<category>>>(lhs) &
-            static_cast<meta::_t<std::underlying_type<category>>>(rhs));
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(lhs) &
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(rhs));
     }
 
     constexpr category operator|(category lhs, category rhs) noexcept
     {
         return static_cast<category>(
-            static_cast<meta::_t<std::underlying_type<category>>>(lhs) |
-            static_cast<meta::_t<std::underlying_type<category>>>(rhs));
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(lhs) |
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(rhs));
     }
 
     constexpr category operator^(category lhs, category rhs) noexcept
     {
         return static_cast<category>(
-            static_cast<meta::_t<std::underlying_type<category>>>(lhs) ^
-            static_cast<meta::_t<std::underlying_type<category>>>(rhs));
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(lhs) ^
+            static_cast<meta::_t<cxx14::underlying_type<category>>>(rhs));
     }
 
     constexpr category operator~(category lhs) noexcept
     {
         return static_cast<category>(
-            ~static_cast<meta::_t<std::underlying_type<category>>>(lhs));
+            ~static_cast<meta::_t<cxx14::underlying_type<category>>>(lhs));
     }
 
     constexpr category & operator&=(category & lhs, category rhs) noexcept
@@ -192,7 +194,7 @@ namespace ranges
 
         template<typename Rng>
         struct any_view_sentinel_impl<
-            Rng, meta::void_<decltype(ranges::end(std::declval<Rng const &>()))>>
+            Rng, meta::void_<decltype(ranges::end(cxx14::declval<Rng const &>()))>>
         {
             any_view_sentinel_impl() = default;
             any_view_sentinel_impl(Rng &) noexcept
@@ -223,7 +225,7 @@ namespace ranges
         template<typename Ref>
         struct any_input_cursor
         {
-            using single_pass = std::true_type;
+            using single_pass = ranges::cxx14_port::true_type;
 
             any_input_cursor() = default;
             constexpr any_input_cursor(any_input_view_interface<Ref> & view) noexcept
@@ -586,11 +588,11 @@ namespace ranges
         template<typename Rng>
         using impl_t = detail::any_view_impl<views::all_t<Rng>, Ref, Cat>;
         template<typename Rng>
-        any_view(Rng && rng, std::true_type)
+        any_view(Rng && rng, ranges::cxx14_port::true_type)
           : ptr_{detail::make_unique<impl_t<Rng>>(views::all(static_cast<Rng &&>(rng)))}
         {}
         template<typename Rng>
-        any_view(Rng &&, std::false_type)
+        any_view(Rng &&, ranges::cxx14_port::false_type)
         {
             static_assert(
                 (get_categories<Rng>() & Cat) == Cat,

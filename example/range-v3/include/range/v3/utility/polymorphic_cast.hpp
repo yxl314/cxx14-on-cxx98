@@ -6,6 +6,8 @@
 #ifndef RANGES_V3_UTILITY_POLYMORPHIC_CAST_HPP
 #define RANGES_V3_UTILITY_POLYMORPHIC_CAST_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <memory>
 #include <type_traits>
 
@@ -19,7 +21,7 @@ namespace ranges
 {
     template<typename Target, typename Source>
     auto polymorphic_downcast(Source * x) noexcept
-        -> meta::if_<std::is_pointer<Target>,
+        -> meta::if_<cxx14::is_pointer<Target>,
                      decltype((static_cast<Target>(x), dynamic_cast<Target>(x)))>
     {
         auto result = static_cast<Target>(x);
@@ -28,14 +30,14 @@ namespace ranges
     }
     template<typename Target, typename Source>
     auto polymorphic_downcast(Source && x) noexcept
-        -> meta::if_<std::is_reference<Target>,
+        -> meta::if_<ranges::cxx14_port::is_reference<Target>,
                      decltype((static_cast<Target>(std::declval<Source>()),
                                dynamic_cast<Target>(std::declval<Source>())))>
     {
         auto && result = static_cast<Target>(static_cast<Source &&>(x));
 #ifndef NDEBUG
         auto && dresult = dynamic_cast<Target>(static_cast<Source &&>(x));
-        RANGES_ASSERT(std::addressof(dresult) == std::addressof(result));
+        RANGES_ASSERT(cxx14::addressof(dresult) == cxx14::addressof(result));
 #endif
         return static_cast<Target>(result);
     }

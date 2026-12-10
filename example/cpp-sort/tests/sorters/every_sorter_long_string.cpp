@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/random.h>
+#include <cxx14/cxx14.hpp>
 
 namespace
 {
@@ -23,13 +24,13 @@ namespace
         auto operator()(OutputIterator out, long long int size, T start=T(0)) const
             -> void
         {
-            std::vector<std::string> vec;
+            cxx14::vector<std::string> vec;
             vec.reserve(size);
 
             T end = start + size;
             for (auto i = start ; i < end ; ++i) {
                 auto s = std::to_string(i);
-                vec.push_back(std::string(100 - s.size(), '0') + std::move(s));
+                vec.push_back(std::string(100 - s.size(), '0') + static_cast<typename std::remove_reference<decltype((s))>::type&&>(s));
             }
             std::shuffle(vec.begin(), vec.end(), hasard::engine());
             std::move(vec.begin(), vec.end(), out);
@@ -76,20 +77,20 @@ TEMPLATE_TEST_CASE( "test every sorter with long std::string", "[sorters]",
     // thus give incorrect results or even destroy the values of the collection
     //
     // Instead of checking that the result is sorted, we check that it is equal
-    // to the same array is sorted exactly the same way with std::sort, which
+    // to the same array is sorted exactly the same way with cxx14::sort, which
     // is actually a stronger check and even requires a total order for the
     // comparison function
 
-    std::vector<std::string> collection;
+    cxx14::vector<std::string> collection;
     collection.reserve(491);
     auto distribution = shuffled_string{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
     auto copy = collection;
-    std::sort(copy.begin(), copy.end());
+    cxx14::sort(copy.begin(), copy.end());
 
     TestType sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
     CHECK( bool(collection == copy) );
 }

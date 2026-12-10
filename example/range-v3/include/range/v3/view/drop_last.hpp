@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_DROP_LAST_HPP
 #define RANGES_V3_VIEW_DROP_LAST_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -76,7 +78,7 @@ namespace ranges
             };
 
             template<mode_enum Mode>
-            using mode_t = std::integral_constant<mode_enum, Mode>;
+            using mode_t = ranges::cxx14_port::integral_constant<mode_enum, Mode>;
 
             using mode_bidi = mode_t<mode_enum::bidi>;
             using mode_forward = mode_t<mode_enum::forward>;

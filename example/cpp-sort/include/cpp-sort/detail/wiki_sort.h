@@ -33,6 +33,7 @@
 #include "swap_ranges.h"
 #include "type_traits.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -47,8 +48,8 @@ namespace detail
         Range() {}
 
         Range(Iterator start, Iterator end):
-            start(std::move(start)),
-            end(std::move(end))
+            start(static_cast<typename std::remove_reference<decltype((start))>::type&&>(start)),
+            end(static_cast<typename std::remove_reference<decltype((end))>::type&&>(end))
         {}
 
         auto length() const
@@ -73,18 +74,18 @@ namespace detail
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
-        auto&& value_proj = proj(std::forward<T>(value));
-        difference_type skip = std::max<difference_type>(size / unique, 1);
+        auto&& value_proj = proj(static_cast<T&&>(value));
+        difference_type skip = cxx14::max<difference_type>(size / unique, 1);
 
         RandomAccessIterator index;
-        for (index = first + skip ; comp(proj(*std::prev(index)), value_proj) ; index += skip) {
+        for (index = first + skip ; comp(proj(*cxx14::prev(index)), value_proj) ; index += skip) {
             if (index >= last - skip) {
                 return lower_bound(index, last, value_proj,
-                                   std::move(compare), std::move(projection));
+                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         }
         return lower_bound(index - skip, index, value_proj,
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename T, typename Compare, typename Projection>
@@ -100,18 +101,18 @@ namespace detail
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
-        auto&& value_proj = proj(std::forward<T>(value));
-        difference_type skip = std::max<difference_type>(size / unique, 1);
+        auto&& value_proj = proj(static_cast<T&&>(value));
+        difference_type skip = cxx14::max<difference_type>(size / unique, 1);
 
         RandomAccessIterator index;
-        for (index = first + skip ; not comp(value_proj, proj(*std::prev(index))) ; index += skip) {
+        for (index = first + skip ; not comp(value_proj, proj(*cxx14::prev(index))) ; index += skip) {
             if (index >= last - skip) {
                 return upper_bound(index, last, value_proj,
-                                   std::move(compare), std::move(projection));
+                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         }
         return upper_bound(index - skip, index, value_proj,
-                           std::move(compare), std::move(projection));
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename T, typename Compare, typename Projection>
@@ -127,17 +128,17 @@ namespace detail
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
-        auto&& value_proj = proj(std::forward<T>(value));
-        difference_type skip = std::max<difference_type>(size / unique, 1);
+        auto&& value_proj = proj(static_cast<T&&>(value));
+        difference_type skip = cxx14::max<difference_type>(size / unique, 1);
 
         RandomAccessIterator index;
-        for (index = last - skip ; index > first && not comp(proj(*std::prev(index)), value_proj) ; index -= skip) {
+        for (index = last - skip ; index > first && not comp(proj(*cxx14::prev(index)), value_proj) ; index -= skip) {
             if (index < first + skip) {
                 return lower_bound(first, index, value_proj,
-                                   std::move(compare), std::move(projection));
+                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         }
-        return lower_bound_n(index, skip, value_proj, std::move(compare), std::move(projection));
+        return lower_bound_n(index, skip, value_proj, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename T, typename Compare, typename Projection>
@@ -153,17 +154,17 @@ namespace detail
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
-        auto&& value_proj = proj(std::forward<T>(value));
-        difference_type skip = std::max<difference_type>(size / unique, 1);
+        auto&& value_proj = proj(static_cast<T&&>(value));
+        difference_type skip = cxx14::max<difference_type>(size / unique, 1);
 
         RandomAccessIterator index;
-        for (index = last - skip ; index > first && comp(value_proj, proj(*std::prev(index))) ; index -= skip) {
+        for (index = last - skip ; index > first && comp(value_proj, proj(*cxx14::prev(index))) ; index -= skip) {
             if (index < first + skip) {
                 return upper_bound(first, index, value_proj,
-                                   std::move(compare), std::move(projection));
+                                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
         }
-        return upper_bound_n(index, skip, value_proj, std::move(compare), std::move(projection));
+        return upper_bound_n(index, skip, value_proj, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     namespace Wiki
@@ -206,7 +207,7 @@ namespace detail
             }
 
             // BlockSwap
-            detail::swap_ranges_overlap(std::move(A_index), std::move(A_last), std::move(insert_index));
+            detail::swap_ranges_overlap(static_cast<typename std::remove_reference<decltype((A_index))>::type&&>(A_index), static_cast<typename std::remove_reference<decltype((A_last))>::type&&>(A_last), static_cast<typename std::remove_reference<decltype((insert_index))>::type&&>(insert_index));
         }
 
         // merge operation without a buffer
@@ -340,8 +341,8 @@ namespace detail
 
             difference_type size = last - first;
             if (size < 15) {
-                insertion_sort(std::move(first), std::move(last),
-                               std::move(compare), std::move(projection));
+                insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                               static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                 return;
             }
 
@@ -423,18 +424,18 @@ namespace detail
                             auto A2 = iterator.nextRange(first);
                             auto B2 = iterator.nextRange(first);
 
-                            if (comp(proj(*std::prev(B1.end)), proj(*A1.start))) {
+                            if (comp(proj(*cxx14::prev(B1.end)), proj(*A1.start))) {
                                 // the two ranges are in reverse order, so move them in reverse order into the cache
                                 detail::move(A1.start, A1.end, cache_begin + B1.length());
                                 detail::move(B1.start, B1.end, cache_begin);
-                            } else if (comp(proj(*B1.start), proj(*std::prev(A1.end)))) {
+                            } else if (comp(proj(*B1.start), proj(*cxx14::prev(A1.end)))) {
                                 // these two ranges weren't already in order, so merge them into the cache
                                 merge_move(A1.start, A1.end, B1.start, B1.end, cache_begin,
                                            compare, projection, projection);
                             } else {
                                 // if A1, B1, A2, and B2 are all in order, skip doing anything else
-                                if (not comp(proj(*B2.start), proj(*std::prev(A2.end))) &&
-                                    not comp(proj(*A2.start), proj(*std::prev(B1.end)))) continue;
+                                if (not comp(proj(*B2.start), proj(*cxx14::prev(A2.end))) &&
+                                    not comp(proj(*A2.start), proj(*cxx14::prev(B1.end)))) continue;
 
                                 // move A1 and B1 into the cache in the same order
                                 detail::move(A1.start, B1.end, cache_begin);
@@ -442,11 +443,11 @@ namespace detail
                             A1 = { A1.start, B1.end };
 
                             // merge A2 and B2 into the cache
-                            if (comp(proj(*std::prev(B2.end)), proj(*A2.start))) {
+                            if (comp(proj(*cxx14::prev(B2.end)), proj(*A2.start))) {
                                 // the two ranges are in reverse order, so move them in reverse order into the cache
                                 detail::move(A2.start, A2.end, cache_begin + (A1.length() + B2.length()));
                                 detail::move(B2.start, B2.end, cache_begin + A1.length());
-                            } else if (comp(proj(*B2.start), proj(*std::prev(A2.end)))) {
+                            } else if (comp(proj(*B2.start), proj(*cxx14::prev(A2.end)))) {
                                 // these two ranges weren't already in order, so merge them into the cache
                                 merge_move(A2.start, A2.end, B2.start, B2.end, cache_begin + A1.length(),
                                            compare, projection, projection);
@@ -463,11 +464,11 @@ namespace detail
                                 cache_begin + (A1.length() + A2.length())
                             };
 
-                            if (comp(proj(*std::prev(B3.end)), proj(*A3.start))) {
+                            if (comp(proj(*cxx14::prev(B3.end)), proj(*A3.start))) {
                                 // the two ranges are in reverse order, so move them in reverse order into the array
                                 detail::move(A3.start, A3.end, A1.start + A2.length());
                                 detail::move(B3.start, B3.end, A1.start);
-                            } else if (comp(proj(*B3.start), proj(*std::prev(A3.end)))) {
+                            } else if (comp(proj(*B3.start), proj(*cxx14::prev(A3.end)))) {
                                 // these two ranges weren't already in order, so merge them back into the array
                                 merge_move(A3.start, A3.end, B3.start, B3.end, A1.start,
                                            compare, projection, projection);
@@ -487,10 +488,10 @@ namespace detail
                             auto A = iterator.nextRange(first);
                             auto B = iterator.nextRange(first);
 
-                            if (comp(proj(*std::prev(B.end)), proj(*A.start))) {
+                            if (comp(proj(*cxx14::prev(B.end)), proj(*A.start))) {
                                 // the two ranges are in reverse order, so a simple rotation should fix it
                                 detail::rotate(A.start, A.end, B.end);
-                            } else if (comp(proj(*B.start), proj(*std::prev(A.end)))) {
+                            } else if (comp(proj(*B.start), proj(*cxx14::prev(A.end)))) {
                                 // these two ranges weren't already in order, so we need to merge them
                                 buffered_inplace_merge(A.start, A.end, B.end, compare, projection,
                                                        A.length(), B.length(), cache_begin);
@@ -566,7 +567,7 @@ namespace detail
                         // check A for the number of unique values we need to fill an internal buffer
                         // these values will be pulled out to the start of A
                         for (last = A.start, count = 1; count < find ; last = index, (void) ++count) {
-                            index = FindLastForward(std::next(last), A.end, *last, compare, projection, find - count);
+                            index = FindLastForward(cxx14::next(last), A.end, *last, compare, projection, find - count);
                             if (index == A.end) break;
                             CPPSORT_ASSERT(index < A.end);
                         }
@@ -609,7 +610,7 @@ namespace detail
 
                         // check B for the number of unique values we need to fill an internal buffer
                         // these values will be pulled out to the end of B
-                        for (last = std::prev(B.end), count = 1; count < find; last = std::prev(index), (void) ++count) {
+                        for (last = cxx14::prev(B.end), count = 1; count < find; last = cxx14::prev(index), (void) ++count) {
                             index = FindFirstBackward(B.start, last, *last, compare, projection, find - count);
                             if (index == B.start) break;
                             CPPSORT_ASSERT(index > B.start);
@@ -667,23 +668,23 @@ namespace detail
                             index = pull[pull_index].from;
                             for (count = 1; count < length; ++count) {
                                 index = FindFirstBackward(pull[pull_index].to, pull[pull_index].from - (count - 1),
-                                                          *std::prev(index), compare, projection, length - count);
+                                                          *cxx14::prev(index), compare, projection, length - count);
                                 Range<RandomAccessIterator> range = {
-                                    std::next(index),
-                                    std::next(pull[pull_index].from)
+                                    cxx14::next(index),
+                                    cxx14::next(pull[pull_index].from)
                                 };
                                 detail::rotate(range.start, range.end - count, range.end);
                                 pull[pull_index].from = index + count;
                             }
                         } else if (pull[pull_index].to > pull[pull_index].from) {
                             // we're pulling values out to the right, which means the end of a B subarray
-                            index = std::next(pull[pull_index].from);
+                            index = cxx14::next(pull[pull_index].from);
                             for (count = 1; count < length; ++count) {
                                 index = FindLastForward(index, pull[pull_index].to, *index,
                                                         compare, projection, length - count);
-                                Range<RandomAccessIterator> range = { pull[pull_index].from, std::prev(index) };
+                                Range<RandomAccessIterator> range = { pull[pull_index].from, cxx14::prev(index) };
                                 detail::rotate(range.start, range.start + count, range.end);
-                                pull[pull_index].from = std::prev(index - count);
+                                pull[pull_index].from = cxx14::prev(index - count);
                             }
                         }
                     }
@@ -727,10 +728,10 @@ namespace detail
                             }
                         }
 
-                        if (comp(proj(*std::prev(B.end)), proj(*A.start))) {
+                        if (comp(proj(*cxx14::prev(B.end)), proj(*A.start))) {
                             // the two ranges are in reverse order, so a simple rotation should fix it
                             detail::rotate(A.start, A.end, B.end);
-                        } else if (comp(proj(*B.start), proj(*std::prev(A.end)))) {
+                        } else if (comp(proj(*B.start), proj(*cxx14::prev(A.end)))) {
                             // these two ranges weren't already in order, so we'll need to merge them!
 
                             // break the remainder of A into blocks. firstA is the uneven-sized first A block
@@ -747,7 +748,7 @@ namespace detail
                             // when we leave an A block behind we'll need to merge the previous A block with any B blocks that follow it, so track that information as well
                             Range<RandomAccessIterator> lastA = firstA;
                             Range<RandomAccessIterator> lastB = { first, first };
-                            Range<RandomAccessIterator> blockB = { B.start, B.start + (std::min)(block_size, B.length()) };
+                            Range<RandomAccessIterator> blockB = { B.start, B.start + (cxx14::min)(block_size, B.length()) };
                             blockA.start += firstA.length();
                             RandomAccessIterator indexA = buffer1.start;
 
@@ -763,7 +764,7 @@ namespace detail
                                 while (true) {
                                     // if there's a previous B block and the first value of the minimum A block is <= the last value of the previous B block,
                                     // then drop that minimum A block behind. or if there are no B blocks left then keep dropping the remaining A blocks.
-                                    if ((lastB.length() > 0 && not comp(proj(*std::prev(lastB.end)), proj(*indexA))) ||
+                                    if ((lastB.length() > 0 && not comp(proj(*cxx14::prev(lastB.end)), proj(*indexA))) ||
                                         blockB.length() == 0) {
                                         // figure out where to split the previous B block, and rotate it at the split
                                         RandomAccessIterator B_split = lower_bound(lastB.start, lastB.end, proj(*indexA),
@@ -790,7 +791,7 @@ namespace detail
                                         if (cache_size > 0 && lastA.length() <= cache_size) {
                                             half_inplace_merge(cache_begin, cache_begin + lastA.length(),
                                                                lastA.end, B_split, lastA.start,
-                                                               (std::min)(lastA.length(), B_split - lastA.end),
+                                                               (cxx14::min)(lastA.length(), B_split - lastA.end),
                                                                compare, projection);
                                         } else if (buffer2.length() > 0) {
                                             MergeInternal(lastA.start, lastA.end, lastA.end, B_split,
@@ -852,7 +853,7 @@ namespace detail
                             if (cache_size > 0 && lastA.length() <= cache_size) {
                                 half_inplace_merge(cache_begin, cache_begin + lastA.length(),
                                                    lastA.end, B.end, lastA.start,
-                                                   (std::min)(lastA.length(), B.end - lastA.end),
+                                                   (cxx14::min)(lastA.length(), B.end - lastA.end),
                                                    compare, projection);
                             } else if (buffer2.length() > 0) {
                                 MergeInternal(lastA.start, lastA.end, lastA.end, B.end,
@@ -866,7 +867,7 @@ namespace detail
                     // when we're finished with this merge step we should have the one or two internal buffers left over, where the second buffer is all jumbled up
                     // insertion sort the second buffer, then redistribute the buffers back into the array using the opposite process used for creating the buffer
 
-                    // while an unstable sort like std::sort could be applied here, in benchmarks it was consistently slightly slower than a simple insertion sort,
+                    // while an unstable sort like cxx14::sort could be applied here, in benchmarks it was consistently slightly slower than a simple insertion sort,
                     // even for tens of millions of items. this may be because insertion sort is quite fast when the data is already somewhat sorted, like it is here
                     insertion_sort(buffer2.start, buffer2.end, compare, projection);
 
@@ -895,7 +896,7 @@ namespace detail
                             };
                             while (buffer.length() > 0) {
                                 index = FindLastBackward(pull[pull_index].range.start, buffer.start,
-                                                         *std::prev(buffer.end), compare, projection, unique);
+                                                         *cxx14::prev(buffer.end), compare, projection, unique);
                                 difference_type amount = buffer.start - index;
                                 detail::rotate(index, index + amount, buffer.end);
                                 buffer.start -= amount;
@@ -924,9 +925,9 @@ namespace detail
         using rvalue_type = rvalue_type_t<RandomAccessIterator>;
         typename BufferProvider::template buffer<rvalue_type> cache(last - first);
 
-        Wiki::sort(std::move(first), std::move(last),
+        Wiki::sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
                    cache.begin(), cache.size(),
-                   std::move(compare), std::move(projection));
+                   static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

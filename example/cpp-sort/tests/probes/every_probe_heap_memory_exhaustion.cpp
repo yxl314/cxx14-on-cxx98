@@ -11,6 +11,7 @@
 #include <cpp-sort/probes.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/memory_exhaustion.h>
+#include <cxx14/cxx14.hpp>
 
 //
 // Specific tests to check that a selection of probes still run fine
@@ -25,11 +26,11 @@ TEMPLATE_TEST_CASE( "heap exhaustion for random-access probes", "[probe][heap_ex
                     decltype(cppsort::probe::osc),
                     decltype(cppsort::probe::runs) )
 {
-    std::vector<int> collection; collection.reserve(491);
+    cxx14::vector<int> collection; collection.reserve(491);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
-    std::vector<int>::difference_type mop;
+    cxx14::vector<int>::difference_type mop;
     using probe = TestType;
     {
         scoped_memory_exhaustion _;
@@ -44,11 +45,11 @@ TEMPLATE_TEST_CASE( "heap exhaustion for bidirectional probes", "[probe][heap_ex
                     decltype(cppsort::probe::osc),
                     decltype(cppsort::probe::runs) )
 {
-    std::list<int> collection;
+    cxx14::list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 491, -125);
+    distribution(cxx14::back_inserter(collection), 491, -125);
 
-    std::list<int>::difference_type mop;
+    cxx14::list<int>::difference_type mop;
     using probe = TestType;
     {
         scoped_memory_exhaustion _;
@@ -63,11 +64,11 @@ TEMPLATE_TEST_CASE( "heap exhaustion for forward probes", "[probe][heap_exhausti
                     decltype(cppsort::probe::osc),
                     decltype(cppsort::probe::runs) )
 {
-    std::forward_list<int> collection;
+    cxx14::forward_list<int> collection;
     auto distribution = dist::shuffled{};
-    distribution(std::front_inserter(collection), 491, -125);
+    distribution(cxx14::front_inserter(collection), 491, -125);
 
-    std::forward_list<int>::difference_type mop;
+    cxx14::forward_list<int>::difference_type mop;
     using probe = TestType;
     {
         scoped_memory_exhaustion _;

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ITERATOR_STREAM_ITERATORS_HPP
 #define RANGES_V3_ITERATOR_STREAM_ITERATORS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstddef>
 #include <iosfwd>
 #include <iterator>
@@ -37,7 +39,7 @@ namespace ranges
     {
     private:
         template<class U>
-        using value_t = meta::if_<std::is_void<T>, U, T>;
+        using value_t = meta::if_<ranges::cxx14_port::is_void<T>, U, T>;
 
     public:
         using difference_type = std::ptrdiff_t;
@@ -91,12 +93,12 @@ namespace ranges
         constexpr ostream_joiner() = default;
         ostream_joiner(ostream_type & s, Delim const & d)
           : delim_(d)
-          , sout_(std::addressof(s))
+          , sout_(cxx14::addressof(s))
           , first_(true)
         {}
         ostream_joiner(ostream_type & s, Delim && d)
           : delim_(std::move(d))
-          , sout_(std::addressof(s))
+          , sout_(cxx14::addressof(s))
           , first_(true)
         {}
         template<typename T>
@@ -224,7 +226,7 @@ namespace ranges
         unformatted_ostream_iterator & operator=(T const & t)
         {
             RANGES_EXPECT(out_);
-            out_->write(reinterpret_cast<char const *>(std::addressof(t)), sizeof(T));
+            out_->write(reinterpret_cast<char const *>(cxx14::addressof(t)), sizeof(T));
             return *this;
         }
 

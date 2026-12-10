@@ -12,6 +12,7 @@
 #include <cpp-sort/sorter_traits.h>
 #include "any_all.h"
 #include "raw_checkers.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,9 +27,9 @@ namespace detail
     template<typename... Sorters>
     struct check_iterator_category_impl<true, Sorters...>
     {
-        using iterator_category = std::common_type_t<
+        using iterator_category = typename cxx14::common_type<
             typename sorter_traits<Sorters>::iterator_category...
-        >;
+        >::type;
     };
 
     template<typename... Sorters>
@@ -45,9 +46,9 @@ namespace detail
     template<typename... Sorters>
     struct check_is_always_stable_impl<true, Sorters...>
     {
-        using is_always_stable = std::integral_constant<
+        using is_always_stable = cxx14::integral_constant<
             bool,
-            all(typename sorter_traits<Sorters>::is_always_stable{}()...)
+            all(sorter_traits<Sorters>::is_always_stable::value...)
         >;
     };
 

@@ -13,6 +13,7 @@
 #include <cpp-sort/utility/iter_move.h>
 #include "iterator_traits.h"
 #include "move.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -87,9 +88,9 @@ namespace detail
 
         inversions += count_inversions<ResultType>(first, middle, cache, compare, projection);
         inversions += count_inversions<ResultType>(middle, last, cache, compare, projection);
-        inversions += count_inversions_merge<ResultType>(std::move(first), std::move(middle),
-                                                         std::move(last), std::move(cache),
-                                                         std::move(compare), std::move(projection));
+        inversions += count_inversions_merge<ResultType>(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((middle))>::type&&>(middle),
+                                                         static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), static_cast<typename std::remove_reference<decltype((cache))>::type&&>(cache),
+                                                         static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         return inversions;
     }
 }}

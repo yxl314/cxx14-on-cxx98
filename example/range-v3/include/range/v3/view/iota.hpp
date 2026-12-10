@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_IOTA_HPP
 #define RANGES_V3_VIEW_IOTA_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <climits>
 #include <cstdint>
 #include <limits>
@@ -72,7 +74,7 @@ namespace ranges
 
         template<typename I>
         using iota_difference_t = typename meta::conditional_t<
-            std::is_integral<I>::value && sizeof(I) == sizeof(iter_difference_t<I>),
+            cxx14::is_integral<I>::value && sizeof(I) == sizeof(iter_difference_t<I>),
             promote_as_signed_<sizeof(iter_difference_t<I>) * CHAR_BIT>,
             with_difference_type_<iter_difference_t<I>>>::difference_type;
 
@@ -292,11 +294,11 @@ namespace ranges
             return {};
         }
 
-        constexpr void check_bounds_(std::true_type)
+        constexpr void check_bounds_(ranges::cxx14_port::true_type)
         {
             RANGES_EXPECT(from_ <= to_);
         }
-        constexpr void check_bounds_(std::false_type)
+        constexpr void check_bounds_(ranges::cxx14_port::false_type)
         {}
 
     public:
@@ -317,7 +319,7 @@ namespace ranges
     template(typename From, typename To)(
         requires weakly_incrementable<From> AND semiregular<To> AND
         (!integral<From> || !integral<To> ||
-         std::is_signed<From>::value == std::is_signed<To>::value)) //
+         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
         closed_iota_view(From, To)
             ->closed_iota_view<From, To>;
 #endif
@@ -327,7 +329,7 @@ namespace ranges
       : view_facade<iota_view<From, To>,
                     same_as<To, unreachable_sentinel_t>
                         ? infinite
-                        : std::is_integral<From>::value && std::is_integral<To>::value
+                        : cxx14::is_integral<From>::value && cxx14::is_integral<To>::value
                               ? finite
                               : unknown>
     {
@@ -432,11 +434,11 @@ namespace ranges
         {
             return meta::conditional_t<same_as<From, To>, cursor, sentinel>{to_};
         }
-        constexpr void check_bounds_(std::true_type)
+        constexpr void check_bounds_(ranges::cxx14_port::true_type)
         {
             RANGES_EXPECT(from_ <= to_);
         }
-        constexpr void check_bounds_(std::false_type)
+        constexpr void check_bounds_(ranges::cxx14_port::false_type)
         {}
 
     public:
@@ -462,7 +464,7 @@ namespace ranges
     template(typename From, typename To)(
         requires weakly_incrementable<From> AND semiregular<To> AND
         (!integral<From> || !integral<To> ||
-         std::is_signed<From>::value == std::is_signed<To>::value)) //
+         cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
         iota_view(From, To)
             ->iota_view<From, To>;
 #endif
@@ -481,7 +483,7 @@ namespace ranges
                 requires weakly_incrementable<From> AND semiregular<To> AND
                     detail::weakly_equality_comparable_with_<From, To> AND
                 (!integral<From> || !integral<To> ||
-                 std::is_signed<From>::value == std::is_signed<To>::value)) //
+                 cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
             iota_view<From, To> operator()(From from, To to) const
             {
                 return {std::move(from), std::move(to)};
@@ -494,7 +496,7 @@ namespace ranges
                 requires weakly_incrementable<From> AND semiregular<To> AND
                         detail::weakly_equality_comparable_with_<From, To> AND
                     (!integral<From> || !integral<To> ||
-                     std::is_signed<From>::value == std::is_signed<To>::value)) //
+                     cxx14::is_signed<From>::value == cxx14::is_signed<To>::value)) //
             closed_iota_view<From, To> operator()(From from, To to) const
             {
                 return {std::move(from), std::move(to)};

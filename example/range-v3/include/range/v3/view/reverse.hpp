@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_REVERSE_HPP
 #define RANGES_V3_VIEW_REVERSE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <utility>
 
@@ -49,11 +51,11 @@ namespace ranges
     private:
         CPP_assert(bidirectional_range<Rng>);
         Rng rng_;
-        constexpr reverse_iterator<iterator_t<Rng>> begin_(std::true_type)
+        constexpr reverse_iterator<iterator_t<Rng>> begin_(ranges::cxx14_port::true_type)
         {
             return make_reverse_iterator(ranges::end(rng_));
         }
-        constexpr reverse_iterator<iterator_t<Rng>> begin_(std::false_type)
+        constexpr reverse_iterator<iterator_t<Rng>> begin_(ranges::cxx14_port::false_type)
         {
             using cache_t =
                 detail::non_propagating_cache<iterator_t<Rng>, reverse_view<Rng>>;

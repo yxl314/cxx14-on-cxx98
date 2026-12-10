@@ -9,6 +9,7 @@
 #include <cpp-sort/sorters.h>
 #include <cpp-sort/utility/buffer.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test extended compatibility with LWG 3031", "[sorters]",
                     cppsort::adaptive_shivers_sorter,
@@ -41,12 +42,12 @@ TEMPLATE_TEST_CASE( "test extended compatibility with LWG 3031", "[sorters]",
     // said predicate takes non-const references on either side as long as
     // it doesn't modify its parameters
 
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     collection.reserve(50);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 50, -25);
+    distribution(cxx14::back_inserter(collection), 50, -25);
 
     TestType sorter;
     sorter(collection, [](int& lhs, int& rhs) { return lhs < rhs; });
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

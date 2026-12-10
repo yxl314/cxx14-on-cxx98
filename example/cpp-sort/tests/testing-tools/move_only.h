@@ -11,11 +11,12 @@
 #include <stdexcept>
 #include <unordered_set>
 #include <utility>
+#include <cxx14/cxx14.hpp>
 
 ////////////////////////////////////////////////////////////
 // Move-only type for benchmarks
 //
-// std::sort and std::stable_sort are supposed to be able to
+// cxx14::sort and cxx14::stable_sort are supposed to be able to
 // sort collections of types that are move-only and that are
 // not default-constructible. The class template move_only
 // wraps such a type and can be fed to algorithms to check
@@ -35,7 +36,7 @@ inline namespace i_need_a_namespace_for_proper_adl
     struct move_only
     {
         // Keep track of the constructed instances() of move_only<T>
-        static std::unordered_set<move_only*> instances;
+        static cxx14::unordered_set<move_only*> instances;
 
 
         // Not default-constructible
@@ -57,12 +58,12 @@ inline namespace i_need_a_namespace_for_proper_adl
 
         move_only(move_only&& other):
             can_read(true),
-            value(std::move(other.value))
+            value(static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value))
         {
             if (instances.find(&other) == instances.end()) {
                 throw std::logic_error("read from a ghost move_only instance");
             }
-            if (not std::exchange(other.can_read, false)) {
+            if (not cxx14::exchange(other.can_read, false)) {
                 throw std::logic_error("illegal read from a moved-from value");
             }
             instances.insert(this);
@@ -95,16 +96,29 @@ inline namespace i_need_a_namespace_for_proper_adl
 
             // Assign before overwriting other.can_read
             can_read = other.can_read;
-            value = std::move(other.value);
+            value = static_cast<typename std::remove_reference<decltype((other.value))>::type&&>(other.value);
 
             // If the two objects are not the same and we try to read from an
             // object in a moved-from state, then it's a hard error because
             // data might be lost
-            if (not std::exchange(other.can_read, false) && &other != this) {
+            if (not cxx14::exchange(other.can_read, false) && &other != this) {
                 throw std::logic_error("illegal read from a moved-from value");
             }
 
             return *this;
+        }
+
+        // Port adaptation: cxx14 containers own the C++98 tag/rvalue move model,
+        // so move_only additionally provides the tag entry points. Semantics are
+        // identical to the C++11 move constructor/assignment above.
+        move_only(const cxx14::tag<move_only>& other):
+            move_only(static_cast<move_only&&>(other.get()))
+        {}
+
+        auto operator=(const cxx14::tag<move_only>& other)
+            -> move_only&
+        {
+            return *this = static_cast<move_only&&>(other.get());
         }
 
         // Whether the value can be read
@@ -114,7 +128,7 @@ inline namespace i_need_a_namespace_for_proper_adl
     };
 
     template<typename T>
-    std::unordered_set<move_only<T>*> move_only<T>::instances;
+    cxx14::unordered_set<move_only<T>*> move_only<T>::instances;
 
     template<typename T>
     auto operator<(const move_only<T>& lhs, const move_only<T>& rhs)

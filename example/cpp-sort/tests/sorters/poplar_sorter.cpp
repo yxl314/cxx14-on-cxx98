@@ -8,6 +8,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cpp-sort/sorters/poplar_sorter.h>
 #include <testing-tools/distributions.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "poplar_sorter tests", "[poplar_sorter]" )
 {
@@ -22,9 +23,9 @@ TEST_CASE( "poplar_sorter tests", "[poplar_sorter]" )
         // made the algorithm fail
 
         auto size = 131073; // This part matters the most
-        std::vector<int> vec; vec.reserve(size);
-        distribution(std::back_inserter(vec), size, -1568);
+        cxx14::vector<int> vec; vec.reserve(size);
+        distribution(cxx14::back_inserter(vec), size, -1568);
         cppsort::poplar_sort(vec);
-        CHECK( std::is_sorted(vec.begin(), vec.end()) );
+        CHECK( cxx14::is_sorted(vec.begin(), vec.end()) );
     }
 }

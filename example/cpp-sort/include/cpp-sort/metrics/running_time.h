@@ -15,6 +15,7 @@
 #include <cpp-sort/utility/adapter_storage.h>
 #include <cpp-sort/utility/metrics_tools.h>
 #include "../detail/checkers.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -40,18 +41,18 @@ namespace metrics
         running_time() = default;
 
         constexpr explicit running_time(Sorter sorter):
-            utility::adapter_storage<Sorter>(std::move(sorter))
+            utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
 
         template<typename... Args>
         auto operator()(Args&&... args) const
             -> decltype(
-                this->get()(std::forward<Args>(args)...),
-                metric_t(std::declval<DurationType>())
+                this->get()(static_cast<Args&&>(args)...),
+                metric_t(cxx14::declval<DurationType>())
             )
         {
             auto start = std::chrono::steady_clock::now();
-            this->get()(std::forward<Args>(args)...);
+            this->get()(static_cast<Args&&>(args)...);
             auto stop = std::chrono::steady_clock::now();
             return metric_t(std::chrono::duration_cast<DurationType>(stop - start));
         }

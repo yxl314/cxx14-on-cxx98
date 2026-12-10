@@ -12,6 +12,7 @@
 #include <testing-tools/algorithm.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/wrapper.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE( "merge_sorter tests with projections",
            "[merge_sorter][projection]" )
@@ -20,59 +21,59 @@ TEST_CASE( "merge_sorter tests with projections",
     using wrapper = generic_wrapper<int>;
 
     // Collection to sort
-    std::vector<wrapper> vec;
+    cxx14::vector<wrapper> vec;
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(vec), 80);
+    distribution(cxx14::back_inserter(vec), 80);
 
     SECTION( "sort with random-access iterable" )
     {
         cppsort::merge_sort(vec, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterable and compare" )
     {
-        cppsort::merge_sort(vec, std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::greater<>{}, &wrapper::value) );
+        cppsort::merge_sort(vec, cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterators" )
     {
         cppsort::merge_sort(vec.begin(), vec.end(), &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with random-access iterators and compare" )
     {
-        cppsort::merge_sort(vec.begin(), vec.end(), std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(vec.begin(), vec.end(), std::greater<>{}, &wrapper::value) );
+        cppsort::merge_sort(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(vec.begin(), vec.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with bidirectional iterators" )
     {
-        std::list<wrapper> li(vec.begin(), vec.end());
+        cxx14::list<wrapper> li(vec.begin(), vec.end());
         cppsort::merge_sort(li.begin(), li.end(), &wrapper::value);
-        CHECK( helpers::is_sorted(li.begin(), li.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(li.begin(), li.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with bidirectional iterators and compare" )
     {
-        std::list<wrapper> li(vec.begin(), vec.end());
-        cppsort::merge_sort(li.begin(), li.end(), std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(li.begin(), li.end(), std::greater<>{}, &wrapper::value) );
+        cxx14::list<wrapper> li(vec.begin(), vec.end());
+        cppsort::merge_sort(li.begin(), li.end(), cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(li.begin(), li.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with forward iterators" )
     {
-        std::forward_list<wrapper> li(vec.begin(), vec.end());
+        cxx14::forward_list<wrapper> li(vec.begin(), vec.end());
         cppsort::merge_sort(li.begin(), li.end(), &wrapper::value);
-        CHECK( helpers::is_sorted(li.begin(), li.end(), std::less<>{}, &wrapper::value) );
+        CHECK( helpers::is_sorted(li.begin(), li.end(), cxx14::less<>{}, &wrapper::value) );
     }
 
     SECTION( "sort with forward iterators and compare" )
     {
-        std::forward_list<wrapper> li(vec.begin(), vec.end());
-        cppsort::merge_sort(li.begin(), li.end(), std::greater<>{}, &wrapper::value);
-        CHECK( helpers::is_sorted(li.begin(), li.end(), std::greater<>{}, &wrapper::value) );
+        cxx14::forward_list<wrapper> li(vec.begin(), vec.end());
+        cppsort::merge_sort(li.begin(), li.end(), cxx14::greater<>{}, &wrapper::value);
+        CHECK( helpers::is_sorted(li.begin(), li.end(), cxx14::greater<>{}, &wrapper::value) );
     }
 }

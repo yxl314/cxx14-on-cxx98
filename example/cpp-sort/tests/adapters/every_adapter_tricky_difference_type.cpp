@@ -10,6 +10,7 @@
 #include <cpp-sort/sorters/poplar_sorter.h>
 #include <testing-tools/distributions.h>
 #include <testing-tools/test_vector.h>
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test adapters with an int8_t difference_type", "[adapters]",
                     cppsort::indirect_adapter<cppsort::poplar_sorter>,
@@ -24,9 +25,9 @@ TEMPLATE_TEST_CASE( "test adapters with an int8_t difference_type", "[adapters]"
 
     test_vector<int, std::int8_t> collection(127);
     auto distribution = dist::shuffled{};
-    distribution(std::back_inserter(collection), 127);
+    distribution(cxx14::back_inserter(collection), 127);
 
     TestType sorter;
     sorter(collection);
-    CHECK( std::is_sorted(collection.begin(), collection.end()) );
+    CHECK( cxx14::is_sorted(collection.begin(), collection.end()) );
 }

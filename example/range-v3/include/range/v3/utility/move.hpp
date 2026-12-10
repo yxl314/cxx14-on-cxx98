@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_MOVE_HPP
 #define RANGES_V3_UTILITY_MOVE_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 
 #include <meta/meta.hpp>
@@ -32,10 +34,10 @@ namespace ranges
         struct move_fn : move_tag
         {
             template<typename T>
-            constexpr meta::_t<std::remove_reference<T>> && operator()(T && t) const //
+            constexpr meta::_t<ranges::cxx14_port::remove_reference<T>> && operator()(T && t) const //
                 noexcept
             {
-                return static_cast<meta::_t<std::remove_reference<T>> &&>(t);
+                return static_cast<meta::_t<ranges::cxx14_port::remove_reference<T>> &&>(t);
             }
 
             /// \ingroup group-utility
@@ -55,7 +57,7 @@ namespace ranges
         /// \sa `move_fn`
         template<typename R>
         using move_t =
-            meta::if_c<std::is_reference<R>::value, meta::_t<std::remove_reference<R>> &&,
+            meta::if_c<ranges::cxx14_port::is_reference<R>::value, meta::_t<ranges::cxx14_port::remove_reference<R>> &&,
                        detail::decay_t<R>>;
     } // namespace aux
 } // namespace ranges

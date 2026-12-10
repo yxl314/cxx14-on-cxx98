@@ -15,6 +15,8 @@
 #ifndef RANGES_V3_UTILITY_COMPRESSED_PAIR_HPP
 #define RANGES_V3_UTILITY_COMPRESSED_PAIR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -55,7 +57,7 @@ namespace ranges
             template<typename... Args,
                      meta::if_<meta::and_c<META_IS_CONSTRUCTIBLE(Ts, Args)...>, int> = 0>
             constexpr compressed_tuple_(Args &&... args) noexcept(
-                meta::strict_and<std::is_nothrow_constructible<storage<Ts, Is, Ts...>,
+                meta::strict_and<ranges::cxx14_port::is_nothrow_constructible<storage<Ts, Is, Ts...>,
                                                                Args>...>::value)
               : storage<Ts, Is, Ts...>{static_cast<Args &&>(args)}...
             {}
@@ -64,7 +66,7 @@ namespace ranges
                 typename... Us,
                 meta::if_<meta::and_c<META_IS_CONSTRUCTIBLE(Us, Ts const &)...>, int> = 0>
             constexpr operator std::tuple<Us...>() const noexcept(
-                meta::strict_and<std::is_nothrow_constructible<Us, Ts const &>...>::value)
+                meta::strict_and<ranges::cxx14_port::is_nothrow_constructible<Us, Ts const &>...>::value)
             {
                 return std::tuple<Us...>{get<Is>(*this)...};
             }

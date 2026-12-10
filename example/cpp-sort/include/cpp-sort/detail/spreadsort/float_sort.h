@@ -27,6 +27,7 @@ Phil Endecott and Frank Gennari
 #include "detail/constants.h"
 #include "detail/float_sort.h"
 #include "../pdqsort.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -63,11 +64,11 @@ Some performance plots of runtime vs. n and log(range) are provided:\n
       -> void
   {
     if (last - first < detail::min_sort_size)
-      pdqsort(std::move(first), std::move(last),
-              std::less<>{}, std::move(projection));
+      pdqsort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+              cxx14::less<>{}, static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     else
-      detail::float_sort(std::move(first), std::move(last),
-                         std::move(projection));
+      detail::float_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                         static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
   }
 }}}
 

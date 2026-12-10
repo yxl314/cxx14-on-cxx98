@@ -8,6 +8,7 @@
 #include <cpp-sort/sorter_facade.h>
 #include <cpp-sort/utility/adapter_storage.h>
 #include <cpp-sort/utility/metrics_tools.h>
+#include <cxx14/cxx14.hpp>
 
 TEST_CASE("simple utility::metric tests", "[utility][metrics]")
 {
@@ -26,7 +27,7 @@ TEST_CASE("simple utility::metric tests", "[utility][metrics]")
 
 TEST_CASE("simple utility::metrics tests", "[utility][metrics]")
 {
-    using std::get;
+    using cxx14::get;
     using namespace cppsort::utility;
 
     struct foo_tag {};

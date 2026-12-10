@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_REPEAT_HPP
 #define RANGES_V3_VIEW_REPEAT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <range/v3/range_fwd.hpp>
@@ -54,7 +56,7 @@ namespace ranges
         public:
             cursor() = default;
             explicit cursor(Val const & value)
-              : value_(std::addressof(value))
+              : value_(cxx14::addressof(value))
             {}
             Val const & read() const noexcept
             {

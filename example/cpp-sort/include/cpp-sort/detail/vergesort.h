@@ -24,6 +24,7 @@
 #include "rotate.h"
 #include "sized_range.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -46,7 +47,7 @@ namespace verge
     // Merge a list of runs with a k-way merge
 
     template<typename BidirectionalIterator, typename Compare, typename Projection>
-    auto merge_runs(BidirectionalIterator first, std::list<verge::run<BidirectionalIterator>>& runs,
+    auto merge_runs(BidirectionalIterator first, cxx14::list<verge::run<BidirectionalIterator>>& runs,
                     Compare compare, Projection projection)
         -> void
     {
@@ -58,8 +59,8 @@ namespace verge
         // Merge runs pairwise until there are no runs left
         do {
             auto begin = first;
-            for (auto it = runs.begin() ; it != runs.end() && it != std::prev(runs.end()) ; ++it) {
-                auto next_it = std::next(it);
+            for (auto it = runs.begin() ; it != runs.end() && it != cxx14::prev(runs.end()) ; ++it) {
+                auto next_it = cxx14::next(it);
 
                 // Merge the runs, micro-optimize for size 1 because it can happen,
                 // and the generic inplace_merge algorithm cares not
@@ -71,8 +72,8 @@ namespace verge
                     } else {
                     }
                 } else if (next_it->size == 1) {
-                    auto&& target = proj(*std::prev(next_it->end));
-                    if (comp(target, proj(*std::prev(it->end)))) {
+                    auto&& target = proj(*cxx14::prev(next_it->end));
+                    if (comp(target, proj(*cxx14::prev(it->end)))) {
                         auto insert_it = detail::upper_bound_n(begin, it->size, target, compare, projection);
                         detail::rotate_right(insert_it, next_it->end);
                     }
@@ -101,7 +102,7 @@ namespace verge
         typename Projection,
         typename Fallback
     >
-    auto sort(std::bidirectional_iterator_tag,
+    auto sort(cxx14::bidirectional_iterator_tag,
               BidirectionalIterator first, BidirectionalIterator last,
               difference_type_t<BidirectionalIterator> size,
               Compare compare, Projection projection, Fallback fallback)
@@ -110,7 +111,7 @@ namespace verge
         if (size < 128) {
             // vergesort is inefficient for small collections
             fallback(make_sized_range(first, last, size),
-                     std::move(compare), std::move(projection));
+                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
@@ -124,7 +125,7 @@ namespace verge
         // Vergesort detects big runs in ascending or descending order,
         // and remembers where each run ends by storing the end iterator
         // of each run in this list, then it performs a k-way merge
-        std::list<verge::run<BidirectionalIterator>> runs;
+        cxx14::list<verge::run<BidirectionalIterator>> runs;
 
         // Beginning of an "unsorted" partition, last if the previous
         // partition is sorted: as long as the algorithm does not find a
@@ -139,7 +140,7 @@ namespace verge
 
         // Pair of iterators to iterate through the collection
         auto current = first;
-        auto next = std::next(current);
+        auto next = cxx14::next(current);
 
         // Choose whether to look for an ascending or descending
         // run depending on the value of the first two elements;
@@ -314,7 +315,7 @@ namespace verge
         }
 
         // Last step: merge the runs
-        verge::merge_runs(first, runs, std::move(compare), std::move(projection));
+        verge::merge_runs(first, runs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<
@@ -324,7 +325,7 @@ namespace verge
         typename Projection,
         typename Fallback
     >
-    auto sort(std::random_access_iterator_tag,
+    auto sort(cxx14::random_access_iterator_tag,
               RandomAccessIterator first, RandomAccessIterator last,
               difference_type_t<RandomAccessIterator> size,
               Compare compare, Projection projection, Fallback fallback)
@@ -332,20 +333,20 @@ namespace verge
     {
         if (size < 128) {
             // Vergesort is inefficient for small collections
-            fallback(std::move(first), std::move(last),
-                     std::move(compare), std::move(projection));
+            fallback(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
         // See the bidirectional overload for the description of
         // the following variables
         const difference_type_t<RandomAccessIterator> minrun_limit = size / log2(size);
-        std::list<verge::run<RandomAccessIterator>> runs;
+        cxx14::list<verge::run<RandomAccessIterator>> runs;
         auto begin_unsorted = last;
 
         // Pair of iterators to iterate through the collection
         auto current = first;
-        auto next = std::next(first);
+        auto next = cxx14::next(first);
 
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
@@ -481,8 +482,8 @@ namespace verge
 
             if (next2 == last) break;
 
-            current = std::next(current2);
-            next = std::next(next2);
+            current = cxx14::next(current2);
+            next = cxx14::next(next2);
         }
 
         if (begin_unsorted != last) {
@@ -492,24 +493,24 @@ namespace verge
         }
 
         // Last step: merge the runs
-        verge::merge_runs(first, runs, std::move(compare), std::move(projection));
+        verge::merge_runs(first, runs, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     ////////////////////////////////////////////////////////////
     // Vergesort main interface
 
     template<typename Sorter>
-    auto get_maybe_stable(std::true_type, Sorter&& sorter)
+    auto get_maybe_stable(cxx14::true_type, Sorter&& sorter)
         -> cppsort::stable_t<Sorter>
     {
-        return cppsort::stable_t<Sorter>(std::move(sorter));
+        return cppsort::stable_t<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter));
     }
 
     template<typename Sorter>
-    auto get_maybe_stable(std::false_type, Sorter&& sorter)
+    auto get_maybe_stable(cxx14::false_type, Sorter&& sorter)
         -> Sorter
     {
-        return std::move(sorter);
+        return static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter);
     }
 
     template<
@@ -527,9 +528,9 @@ namespace verge
         // Adapt the fallback sorter depending on whether a stable
         // or an unstable sort is wanted
         verge::sort<Stable>(iterator_category_t<BidirectionalIterator>{},
-                            std::move(first), std::move(last), size,
-                            std::move(compare), std::move(projection),
-                            get_maybe_stable(std::integral_constant<bool, Stable>{}, std::move(fallback)));
+                            static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last), size,
+                            static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection),
+                            get_maybe_stable(cxx14::integral_constant<bool, Stable>{}, static_cast<typename std::remove_reference<decltype((fallback))>::type&&>(fallback)));
     }
 }}}
 

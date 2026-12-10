@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_FUNCTIONAL_BIND_HPP
 #define RANGES_V3_FUNCTIONAL_BIND_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <functional>
 #include <type_traits>
 
@@ -33,18 +35,18 @@ namespace ranges
     /// @{
     template<typename T,
              typename U = meta::if_<
-                 std::is_lvalue_reference<T>,
-                 std::reference_wrapper<meta::_t<std::remove_reference<T>>>, T &&>>
-    U bind_forward(meta::_t<std::remove_reference<T>> & t) noexcept
+                 ranges::cxx14_port::is_lvalue_reference<T>,
+                 std::reference_wrapper<meta::_t<ranges::cxx14_port::remove_reference<T>>>, T &&>>
+    U bind_forward(meta::_t<ranges::cxx14_port::remove_reference<T>> & t) noexcept
     {
         return static_cast<U>(t);
     }
 
     template<typename T>
-    T && bind_forward(meta::_t<std::remove_reference<T>> && t) noexcept
+    T && bind_forward(meta::_t<ranges::cxx14_port::remove_reference<T>> && t) noexcept
     {
         // This is to catch way sketchy stuff like: forward<int const &>(42)
-        static_assert(!std::is_lvalue_reference<T>::value, "You didn't just do that!");
+        static_assert(!ranges::cxx14_port::is_lvalue_reference<T>::value, "You didn't just do that!");
         return static_cast<T &&>(t);
     }
 

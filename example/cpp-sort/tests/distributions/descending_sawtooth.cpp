@@ -10,6 +10,7 @@
 #include <cpp-sort/utility/functional.h>
 #include <testing-tools/distributions.h>
 #include "test_distribution.h"
+#include <cxx14/cxx14.hpp>
 
 TEMPLATE_TEST_CASE( "test random-access sorters with descending_sawtooth distribution", "[distributions]",
                     cppsort::adaptive_shivers_sorter,
@@ -42,7 +43,7 @@ TEMPLATE_TEST_CASE( "test random-access sorters with descending_sawtooth distrib
                         cppsort::utility::dynamic_buffer<cppsort::utility::half>
                     > )
 {
-    std::vector<int> collection;
+    cxx14::vector<int> collection;
     helpers::test_distribution<TestType>(collection, 10'000, dist::descending_sawtooth{});
 }
 
@@ -56,6 +57,6 @@ TEMPLATE_TEST_CASE( "test bidirectional sorters with descending_sawtooth distrib
                     cppsort::splay_sorter,
                     cppsort::verge_sorter )
 {
-    std::list<int> collection;
+    cxx14::list<int> collection;
     helpers::test_distribution<TestType>(collection, 1000, dist::descending_sawtooth{});
 }

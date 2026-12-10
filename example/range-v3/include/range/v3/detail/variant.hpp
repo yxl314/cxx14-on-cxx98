@@ -13,6 +13,8 @@
 #ifndef RANGES_V3_DETAIL_VARIANT_HPP
 #define RANGES_V3_DETAIL_VARIANT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <iterator>
 #include <memory>
 #include <new>
@@ -70,11 +72,11 @@ namespace ranges
     struct indexed_element
     {
     private:
-        std::add_pointer_t<T> t_;
+        ranges::cxx14_port::add_pointer_t<T> t_;
 
     public:
         constexpr explicit indexed_element(T & t) noexcept
-          : t_(std::addressof(t))
+          : t_(cxx14::addressof(t))
         {}
         constexpr T & get() const noexcept
         {
@@ -89,7 +91,7 @@ namespace ranges
 
     public:
         constexpr explicit indexed_element(T && t) noexcept
-          : t_(std::addressof(t))
+          : t_(cxx14::addressof(t))
         {}
         constexpr T && get() const noexcept
         {
@@ -113,7 +115,7 @@ namespace ranges
         O uninitialized_copy(I first, S last, O out)
         {
             for(; first != last; ++first, ++out)
-                ::new((void *)std::addressof(*out)) iter_value_t<O>(*first);
+                ::new((void *)cxx14::addressof(*out)) iter_value_t<O>(*first);
             return out;
         }
 
@@ -141,20 +143,20 @@ namespace ranges
         public:
             CPP_member
             constexpr CPP_ctor(indexed_datum)()(                          //
-                noexcept(std::is_nothrow_default_constructible<T>::value) //
+                noexcept(ranges::cxx14_port::is_nothrow_default_constructible<T>::value) //
                     requires default_constructible<T>)
               : datum_{}
             {}
             template(typename... Ts)(
                 requires constructible_from<T, Ts...> AND (sizeof...(Ts) != 0)) //
             constexpr indexed_datum(Ts &&... ts) noexcept(
-                    std::is_nothrow_constructible<T, Ts...>::value)
+                    ranges::cxx14_port::is_nothrow_constructible<T, Ts...>::value)
               : datum_(static_cast<Ts &&>(ts)...)
             {}
             template(typename U)(
                 requires (!same_as<T, U>) AND convertible_to<U, T>)
             constexpr indexed_datum(indexed_datum<U, Index> that) //
-                noexcept(std::is_nothrow_constructible<T, U>::value) //
+                noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value) //
               : datum_(std::move(that.datum_))
             {}
             constexpr auto ref() noexcept
@@ -188,7 +190,7 @@ namespace ranges
 
         public:
             constexpr indexed_datum(T & t) noexcept
-              : t_(std::addressof(t))
+              : t_(cxx14::addressof(t))
             {}
             constexpr T & get() const noexcept
             {
@@ -209,7 +211,7 @@ namespace ranges
 
         public:
             constexpr indexed_datum(T && t) noexcept
-              : t_(std::addressof(t))
+              : t_(cxx14::addressof(t))
             {}
             constexpr T && get() const noexcept
             {
@@ -241,7 +243,7 @@ namespace ranges
         template<typename Ts,
                  bool Trivial = meta::apply<
                      meta::quote<meta::and_>,
-                     meta::transform<Ts, meta::quote<std::is_trivially_destructible>>>::
+                     meta::transform<Ts, meta::quote<cxx14::is_trivially_destructible>>>::
                      type::value>
         struct variant_data_
         {
@@ -265,12 +267,12 @@ namespace ranges
                 {}
                 template<typename... Args>
                 constexpr type(meta::size_t<0>, Args &&... args) noexcept(
-                    std::is_nothrow_constructible<head_t, Args...>::value)
+                    ranges::cxx14_port::is_nothrow_constructible<head_t, Args...>::value)
                   : head{((Args &&) args)...}
                 {}
                 template<std::size_t N, typename... Args>
                 constexpr type(meta::size_t<N>, Args &&... args) noexcept(
-                    std::is_nothrow_constructible<tail_t, meta::size_t<N - 1>,
+                    ranges::cxx14_port::is_nothrow_constructible<tail_t, meta::size_t<N - 1>,
                                                   Args...>::value)
                   : tail{meta::size_t<N - 1>{}, ((Args &&) args)...}
                 {}
@@ -296,12 +298,12 @@ namespace ranges
                 {}
                 template<typename... Args>
                 constexpr type(meta::size_t<0>, Args &&... args) noexcept(
-                    std::is_nothrow_constructible<head_t, Args...>::value)
+                    ranges::cxx14_port::is_nothrow_constructible<head_t, Args...>::value)
                   : head{((Args &&) args)...}
                 {}
                 template<std::size_t N, typename... Args>
                 constexpr type(meta::size_t<N>, Args &&... args) noexcept(
-                    std::is_nothrow_constructible<tail_t, meta::size_t<N - 1>,
+                    ranges::cxx14_port::is_nothrow_constructible<tail_t, meta::size_t<N - 1>,
                                                   Args...>::value)
                   : tail{meta::size_t<N - 1>{}, ((Args &&) args)...}
                 {}
@@ -411,14 +413,14 @@ namespace ranges
 
             template<typename U, std::size_t... Is>
             void construct_(U & u, meta::index_sequence<Is...>) noexcept(
-                std::is_nothrow_constructible<U, Ts...>::value)
+                ranges::cxx14_port::is_nothrow_constructible<U, Ts...>::value)
             {
-                ::new((void *)std::addressof(u))
+                ::new((void *)cxx14::addressof(u))
                     U(static_cast<Ts &&>(std::get<Is>(args_))...);
             }
 
             construct_fn(Ts &&... ts) noexcept(
-                std::is_nothrow_constructible<std::tuple<Ts...>, Ts...>::value)
+                ranges::cxx14_port::is_nothrow_constructible<std::tuple<Ts...>, Ts...>::value)
               : args_{static_cast<Ts &&>(ts)...}
             {}
             template<typename U, std::size_t M>
@@ -428,16 +430,16 @@ namespace ranges
                 RANGES_EXPECT(false);
             }
             template<typename U>
-            meta::if_<std::is_object<U>> operator()(
+            meta::if_<cxx14::is_object<U>> operator()(
                 indexed_datum<U, meta::size_t<N>> &
-                    u) noexcept(std::is_nothrow_constructible<U, Ts...>::value)
+                    u) noexcept(ranges::cxx14_port::is_nothrow_constructible<U, Ts...>::value)
             {
                 this->construct_(u.get(), meta::make_index_sequence<sizeof...(Ts)>{});
             }
             template<typename U>
-            meta::if_<meta::not_<std::is_object<U>>> operator()(
+            meta::if_<meta::not_<cxx14::is_object<U>>> operator()(
                 indexed_datum<U, meta::size_t<N>> &
-                    u) noexcept(std::is_nothrow_constructible<detail::decay_t<U>,
+                    u) noexcept(ranges::cxx14_port::is_nothrow_constructible<detail::decay_t<U>,
                                                               Ts...>::value)
             {
                 this->construct_(u, meta::make_index_sequence<sizeof...(Ts)>{});
@@ -457,13 +459,13 @@ namespace ranges
             template<typename U>
             void operator()(indexed_element<U, N> t) const noexcept
             {
-                *t_ = std::addressof(t.get());
+                *t_ = cxx14::addressof(t.get());
             }
             template<typename U>
             void operator()(indexed_element<U &&, N> t) const noexcept
             {
                 U && u = t.get();
-                *t_ = std::addressof(u);
+                *t_ = cxx14::addressof(u);
             }
             void operator()(indexed_element<void, N>) const noexcept
             {}
@@ -500,7 +502,7 @@ namespace ranges
         template<typename Variant, typename Fun>
         variant_visitor<Fun, Variant> make_variant_visitor(
             Variant & var,
-            Fun fun) noexcept(std::is_nothrow_move_constructible<Fun>::value)
+            Fun fun) noexcept(ranges::cxx14_port::is_nothrow_move_constructible<Fun>::value)
         {
             return {detail::move(fun), &var};
         }
@@ -540,11 +542,11 @@ namespace ranges
             // get
             template<std::size_t N>
             friend meta::_t<
-                std::add_lvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>
+                ranges::cxx14_port::add_lvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>
             get(Variant & var)
             {
                 using elem_t = meta::_t<
-                    std::remove_reference<meta::at_c<meta::as_list<Variant>, N>>>;
+                    ranges::cxx14_port::remove_reference<meta::at_c<meta::as_list<Variant>, N>>>;
                 elem_t * elem = nullptr;
                 auto & data_var = detail::variant_core_access::data(var);
                 detail::variant_visit_(
@@ -553,11 +555,11 @@ namespace ranges
             }
             template<std::size_t N>
             friend meta::_t<
-                std::add_lvalue_reference<meta::at_c<meta::as_list<Variant>, N> const>>
+                ranges::cxx14_port::add_lvalue_reference<meta::at_c<meta::as_list<Variant>, N> const>>
             get(Variant const & var)
             {
                 using elem_t = meta::_t<
-                    std::remove_reference<meta::at_c<meta::as_list<Variant>, N> const>>;
+                    ranges::cxx14_port::remove_reference<meta::at_c<meta::as_list<Variant>, N> const>>;
                 elem_t * elem = nullptr;
                 auto & data_var = detail::variant_core_access::data(var);
                 detail::variant_visit_(
@@ -566,23 +568,23 @@ namespace ranges
             }
             template<std::size_t N>
             friend meta::_t<
-                std::add_rvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>
+                ranges::cxx14_port::add_rvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>
             get(Variant && var)
             {
                 using elem_t = meta::_t<
-                    std::remove_reference<meta::at_c<meta::as_list<Variant>, N>>>;
+                    ranges::cxx14_port::remove_reference<meta::at_c<meta::as_list<Variant>, N>>>;
                 elem_t * elem = nullptr;
                 auto & data_var = detail::variant_core_access::data(var);
                 detail::variant_visit_(
                     var.index(), data_var, detail::get_fn<elem_t, N>{&elem});
                 using res_t = meta::_t<
-                    std::add_rvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>;
+                    ranges::cxx14_port::add_rvalue_reference<meta::at_c<meta::as_list<Variant>, N>>>;
                 return static_cast<res_t>(detail::variant_deref_(elem));
             }
         };
 
         template<typename Variant,
-                 bool Trivial = std::is_trivially_destructible<meta::apply<
+                 bool Trivial = cxx14::is_trivially_destructible<meta::apply<
                      meta::quote<variant_data>, meta::as_list<Variant>>>::value>
         struct variant_base : variant_get<Variant>
         {
@@ -627,7 +629,7 @@ namespace ranges
         template<std::size_t Index>
         using datum_t = detail::variant_datum_t<Index, Ts...>;
         template<typename T>
-        using add_const_t = meta::if_<std::is_void<T>, void, T const>;
+        using add_const_t = meta::if_<ranges::cxx14_port::is_void<T>, void, T const>;
         using unbox_fn = detail::get_datum_fn;
 
         detail::variant_data<Ts...> & data_() & noexcept
@@ -679,14 +681,14 @@ namespace ranges
     public:
         CPP_member
         constexpr CPP_ctor(variant)()(                                         //
-            noexcept(std::is_nothrow_default_constructible<datum_t<0>>::value) //
+            noexcept(ranges::cxx14_port::is_nothrow_default_constructible<datum_t<0>>::value) //
                 requires default_constructible<datum_t<0>>)
           : variant{emplaced_index<0>}
         {}
         template(std::size_t N, typename... Args)(
             requires constructible_from<datum_t<N>, Args...>)
             constexpr variant(emplaced_index_t<N>, Args &&... args) noexcept(
-                std::is_nothrow_constructible<datum_t<N>, Args...>::value)
+                ranges::cxx14_port::is_nothrow_constructible<datum_t<N>, Args...>::value)
           : detail::variant_data<Ts...>{meta::size_t<N>{}, static_cast<Args &&>(args)...}
           , index_(N)
         {}
@@ -707,7 +709,7 @@ namespace ranges
         template(std::size_t N)(
             requires constructible_from<datum_t<N>, meta::nil_>)
         constexpr variant(emplaced_index_t<N>, meta::nil_)
-            noexcept(std::is_nothrow_constructible<datum_t<N>, meta::nil_>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<datum_t<N>, meta::nil_>::value)
           : detail::variant_data<Ts...>{meta::size_t<N>{}, meta::nil_{}}
           , index_(N)
         {}

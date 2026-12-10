@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_ISTREAM_HPP
 #define RANGES_V3_VIEW_ISTREAM_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <istream>
 
 #include <range/v3/range_fwd.hpp>
@@ -40,7 +42,7 @@ namespace ranges
         {
         private:
             friend range_access;
-            using single_pass = std::true_type;
+            using single_pass = ranges::cxx14_port::true_type;
             istream_view * rng_ = nullptr;
 
         public:

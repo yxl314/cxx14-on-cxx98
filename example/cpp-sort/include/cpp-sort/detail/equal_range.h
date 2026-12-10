@@ -24,6 +24,7 @@
 #include "iterator_traits.h"
 #include "lower_bound.h"
 #include "upper_bound.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -33,17 +34,17 @@ namespace detail
              typename Compare, typename Projection>
     auto equal_range(ForwardIterator first, ForwardIterator last, const T& value,
                      Compare compare, Projection projection)
-        -> std::pair<ForwardIterator, ForwardIterator>
+        -> cxx14::pair<ForwardIterator, ForwardIterator>
     {
         auto&& comp = utility::as_function(compare);
         auto&& proj = utility::as_function(projection);
 
         using difference_type = difference_type_t<ForwardIterator>;
-        difference_type len = std::distance(first, last);
+        difference_type len = cxx14::distance(first, last);
         while (len != 0) {
             difference_type l2 = half(len);
             ForwardIterator m = first;
-            std::advance(m, l2);
+            cxx14::advance(m, l2);
             if (comp(proj(*m), value)) {
                 first = ++m;
                 len -= l2 + 1;
@@ -52,13 +53,13 @@ namespace detail
                 len = l2;
             } else {
                 ForwardIterator mp1 = m;
-                return std::make_pair(
+                return cxx14::make_pair(
                     lower_bound(first, m, value, compare, projection),
                     upper_bound(++mp1, last, value, compare, projection)
                 );
             }
         }
-        return std::make_pair(first, first);
+        return cxx14::make_pair(first, first);
     }
 }}
 

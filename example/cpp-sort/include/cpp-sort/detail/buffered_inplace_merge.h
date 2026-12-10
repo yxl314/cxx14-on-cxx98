@@ -28,6 +28,7 @@
 #include "memory.h"
 #include "move.h"
 #include "type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -111,19 +112,19 @@ namespace detail
         using utility::iter_move;
         using rvalue_type = rvalue_type_t<BidirectionalIterator>;
         destruct_n<rvalue_type> d(0);
-        std::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buff, d);
+        cxx14::unique_ptr<rvalue_type, destruct_n<rvalue_type>&> h2(buff, d);
         if (len1 <= len2) {
             auto ptr = uninitialized_move(first, middle, buff, d);
             half_inplace_merge(buff, ptr, middle, last, first, len1,
-                               std::move(compare), std::move(projection));
+                               static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         } else {
             auto ptr = uninitialized_move(middle, last, buff, d);
-            using rbi = std::reverse_iterator<BidirectionalIterator>;
-            using rv = std::reverse_iterator<rvalue_type*>;
+            using rbi = cxx14::reverse_iterator<BidirectionalIterator>;
+            using rv = cxx14::reverse_iterator<rvalue_type*>;
             half_inplace_merge(rv(ptr), rv(buff),
                                rbi(middle), rbi(first),
                                rbi(last), len2,
-                               cppsort::flip(compare), std::move(projection));
+                               cppsort::flip(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     }
 }}

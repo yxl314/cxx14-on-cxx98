@@ -26,14 +26,14 @@ namespace cppsort
 
         template<typename T, typename=void>
         struct has_domain:
-            std::false_type
+            cxx14::false_type
         {
             using domain = void;
         };
 
         template<typename T>
         struct has_domain<T, void_t<typename T::domain>>:
-            std::true_type
+            cxx14::true_type
         {
             using domain = typename T::domain;
         };
@@ -62,27 +62,27 @@ namespace cppsort
         fixed_sorter_traits<FixedSizeSorter>,
         detail::sorter_facade_fptr<
             small_array_adapter<FixedSizeSorter, std::index_sequence<Indices...>>,
-            detail::all(std::is_empty<FixedSizeSorter<Indices>>::value...)
+            detail::all(cxx14::is_empty<FixedSizeSorter<Indices>>::value...)
         >
     {
         template<typename T, std::size_t N, typename... Args>
-        auto operator()(std::array<T, N>& array, Args&&... args) const
+        auto operator()(cxx14::array<T, N>& array, Args&&... args) const
             -> detail::enable_if_t<
                 detail::is_in_pack<N, Indices...>,
-                decltype(FixedSizeSorter<N>{}(array, std::forward<Args>(args)...))
+                decltype(FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...))
             >
         {
-            return FixedSizeSorter<N>{}(array, std::forward<Args>(args)...);
+            return FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...);
         }
 
         template<typename T, std::size_t N, typename... Args>
         auto operator()(T (&array)[N], Args&&... args) const
             -> detail::enable_if_t<
                 detail::is_in_pack<N, Indices...>,
-                decltype(FixedSizeSorter<N>{}(array, std::forward<Args>(args)...))
+                decltype(FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...))
             >
         {
-            return FixedSizeSorter<N>{}(array, std::forward<Args>(args)...);
+            return FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...);
         }
     };
 
@@ -95,17 +95,17 @@ namespace cppsort
         >
     {
         template<typename T, std::size_t N, typename... Args>
-        auto operator()(std::array<T, N>& array, Args&&... args) const
-            -> decltype(FixedSizeSorter<N>{}(array, std::forward<Args>(args)...))
+        auto operator()(cxx14::array<T, N>& array, Args&&... args) const
+            -> decltype(FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...))
         {
-            return FixedSizeSorter<N>{}(array, std::forward<Args>(args)...);
+            return FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...);
         }
 
         template<typename T, std::size_t N, typename... Args>
         auto operator()(T (&array)[N], Args&&... args) const
-            -> decltype(FixedSizeSorter<N>{}(array, std::forward<Args>(args)...))
+            -> decltype(FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...))
         {
-            return FixedSizeSorter<N>{}(array, std::forward<Args>(args)...);
+            return FixedSizeSorter<N>{}(array, static_cast<Args&&>(args)...);
         }
     };
 
@@ -118,8 +118,8 @@ namespace cppsort
         typename T, std::size_t N,
         typename... Args
     >
-    struct is_stable<small_array_adapter<FixedSizeSorter, Indices>(std::array<T, N>&, Args...)>:
-        is_stable<FixedSizeSorter<N>(std::array<T, N>&, Args...)>
+    struct is_stable<small_array_adapter<FixedSizeSorter, Indices>(cxx14::array<T, N>&, Args...)>:
+        is_stable<FixedSizeSorter<N>(cxx14::array<T, N>&, Args...)>
     {};
 
     template<
@@ -135,6 +135,7 @@ namespace cppsort
 
 #ifdef CPPSORT_ADAPTERS_SCHWARTZ_ADAPTER_H_
 #include "../detail/schwartz_small_array.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #endif // CPPSORT_ADAPTERS_SMALL_ARRAY_ADAPTER_H_

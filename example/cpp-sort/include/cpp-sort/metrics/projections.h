@@ -21,6 +21,7 @@
 #include "../detail/checkers.h"
 #include "../detail/iterator_traits.h"
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -37,7 +38,7 @@ namespace cppsort
             public:
 
                 projection_counter(Projection projection, CountType& count):
-                    projection(std::move(projection)),
+                    projection(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection)),
                     count(count)
                 {}
 
@@ -47,7 +48,7 @@ namespace cppsort
                 {
                     ++count;
                     auto&& proj = utility::as_function(projection);
-                    return proj(std::forward<T>(value));
+                    return proj(static_cast<T&&>(value));
                 }
 
                 // Accessible member data
@@ -103,12 +104,12 @@ namespace metrics
             projections_impl() = default;
 
             constexpr explicit projections_impl(Sorter&& sorter):
-                utility::adapter_storage<Sorter>(std::move(sorter))
+                utility::adapter_storage<Sorter>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
             {}
 
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = cppsort::detail::enable_if_t<is_projection_iterator_v<
                     Projection, ForwardIterator, Compare
@@ -119,9 +120,9 @@ namespace metrics
                 -> metric_t
             {
                 CountType count(0);
-                projection_counter<Projection, CountType> counter(std::move(projection), count);
+                projection_counter<Projection, CountType> counter(static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection), count);
 
-                this->get()(first, last, std::move(compare), std::move(counter));
+                this->get()(first, last, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((counter))>::type&&>(counter));
                 return metric_t(count);
             }
         };
@@ -134,7 +135,7 @@ namespace metrics
         projections() = default;
 
         constexpr explicit projections(Sorter sorter):
-            sorter_facade<detail::projections_impl<Sorter, CountType>>(std::move(sorter))
+            sorter_facade<detail::projections_impl<Sorter, CountType>>(static_cast<typename std::remove_reference<decltype((sorter))>::type&&>(sorter))
         {}
     };
 }}

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_STD_DETAIL_ASSOCIATED_TYPES_HPP
 #define RANGES_V3_STD_DETAIL_ASSOCIATED_TYPES_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <climits>
 #include <cstdint>
 
@@ -40,9 +42,9 @@ namespace ranges
         // MSVC laughs at your silly micro-optimizations and implements
         // conditional_t, enable_if_t, is_object_v, and is_integral_v in the
         // compiler.
-        using std::conditional_t;
-        using std::enable_if;
-        using std::enable_if_t;
+        using cxx14::conditional_t;
+        using cxx14::enable_if;
+        using cxx14::enable_if_t;
 #else  // ^^^ MSVC / not MSVC vvv
         template<bool>
         struct _cond
@@ -76,7 +78,7 @@ namespace ranges
         // pointers to implicitly convert to void*.
         void is_objptr_(void const volatile *);
 
-        // std::is_object, optimized for compile time.
+        // cxx14::is_object, optimized for compile time.
         template<typename T>
         constexpr bool is_object_(long)
         {
@@ -118,7 +120,7 @@ namespace ranges
 
         template<typename T>
         using difference_result_t =
-            decltype(std::declval<T const &>() - std::declval<T const &>());
+            decltype(cxx14::declval<T const &>() - cxx14::declval<T const &>());
 
         template<typename, typename = void>
         struct incrementable_traits_2_
@@ -128,14 +130,14 @@ namespace ranges
         struct incrementable_traits_2_<
             T,
 #if defined(_MSC_VER) && !defined(__clang__) && !defined(__EDG__)
-            std::enable_if_t<std::is_integral_v<difference_result_t<T>>>>
+            cxx14::enable_if_t<std::is_integral_v<difference_result_t<T>>>>
 #elif defined(RANGES_WORKAROUND_GCC_91923)
-            std::enable_if_t<std::is_integral<difference_result_t<T>>::value>>
+            cxx14::enable_if_t<cxx14::is_integral<difference_result_t<T>>::value>>
 #else
             always_<void, int[is_integral_<difference_result_t<T>>(0)]>>
 #endif // detect MSVC
         {
-            using difference_type = std::make_signed_t<difference_result_t<T>>;
+            using difference_type = cxx14::make_signed_t<difference_result_t<T>>;
         };
 
         template<typename T, typename = void>

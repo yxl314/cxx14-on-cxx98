@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_EXCLUSIVE_SCAN_HPP
 #define RANGES_V3_VIEW_EXCLUSIVE_SCAN_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <concepts/concepts.hpp>
 
 #include <range/v3/range_fwd.hpp>
@@ -70,13 +72,13 @@ namespace ranges
             exclusive_scan_view_t * rng_;
 
             // clang-format off
-            auto CPP_auto_fun(move_or_copy_init)(std::false_type)
+            auto CPP_auto_fun(move_or_copy_init)(ranges::cxx14_port::false_type)
             (
                 return (rng_->init_)
             )
 
             // If the base range is single-pass, we can move the init value.
-            auto CPP_auto_fun(move_or_copy_init)(std::true_type)
+            auto CPP_auto_fun(move_or_copy_init)(ranges::cxx14_port::true_type)
             (
                 return std::move(rng_->init_)
             )

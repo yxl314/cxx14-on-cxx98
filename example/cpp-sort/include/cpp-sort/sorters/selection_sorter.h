@@ -31,7 +31,7 @@ namespace cppsort
         {
             template<
                 typename ForwardIterator,
-                typename Compare = std::less<>,
+                typename Compare = cxx14::less<>,
                 typename Projection = utility::identity,
                 typename = detail::enable_if_t<
                     is_projection_iterator_v<Projection, ForwardIterator, Compare>
@@ -49,15 +49,15 @@ namespace cppsort
                     "selection_sorter requires at least forward iterators"
                 );
 
-                selection_sort(std::move(first), std::move(last),
-                               std::move(compare), std::move(projection));
+                selection_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                               static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             }
 
             ////////////////////////////////////////////////////////////
             // Sorter traits
 
-            using iterator_category = std::forward_iterator_tag;
-            using is_always_stable = std::false_type;
+            using iterator_category = cxx14::forward_iterator_tag;
+            using is_always_stable = cxx14::false_type;
         };
     }
 
@@ -77,6 +77,7 @@ namespace cppsort
 
 #ifdef CPPSORT_ADAPTERS_CONTAINER_AWARE_ADAPTER_DONE_
 #include "../detail/container_aware/selection_sort.h"
+#include <cxx14/cxx14.hpp>
 #endif
 
 #define CPPSORT_SORTERS_SELECTION_SORTER_DONE_

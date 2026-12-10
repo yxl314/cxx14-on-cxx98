@@ -17,6 +17,7 @@
 #include "bitops.h"
 #include "insertion_sort.h"
 #include "iterator_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -26,7 +27,7 @@ namespace detail
     struct poplar
     {
         RandomAccessIterator begin, end;
-        std::make_unsigned_t<difference_type_t<RandomAccessIterator>> size;
+        typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator>>::type size;
 
         auto root() const
             -> RandomAccessIterator
@@ -71,7 +72,7 @@ namespace detail
                 };
 
                 root = max_root;
-                child_root1 = std::prev(root);
+                child_root1 = cxx14::prev(root);
                 child_root2 = root - (size - size / 2);
 
                 auto max_child_it = child_root2;
@@ -82,12 +83,12 @@ namespace detail
                     max_root = max_child_it;
                 }
             } while (max_root != root);
-            *max_root = std::move(value);
+            *max_root = static_cast<typename std::remove_reference<decltype((value))>::type&&>(value);
         }
     }
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
-    auto relocate(const std::vector<poplar<RandomAccessIterator>>& poplars,
+    auto relocate(const cxx14::vector<poplar<RandomAccessIterator>>& poplars,
                   Compare compare, Projection projection)
         -> void
     {
@@ -96,7 +97,7 @@ namespace detail
 
         // Find the poplar with the bigger root
         // We can assume that there is always at least one poplar
-        auto last = std::prev(poplars.end());
+        auto last = cxx14::prev(poplars.end());
         auto bigger = last;
         for (auto it = poplars.begin() ; it != last ; ++it) {
             if (comp(proj(*bigger->root()), proj(*it->root()))) {
@@ -108,7 +109,7 @@ namespace detail
             using utility::iter_swap;
             iter_swap(bigger->root(), last->root());
             sift(bigger->begin, bigger->size,
-                 std::move(compare), std::move(projection));
+                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
         }
     }
 
@@ -122,15 +123,15 @@ namespace detail
             // A sorted collection is a valid poplar heap;
             // when the heap is small, using insertion sort
             // should be faster
-            insertion_sort(std::move(first), std::move(last),
-                           std::move(compare), std::move(projection));
+            insertion_sort(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                           static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
             return;
         }
 
         auto middle = first + size / 2;
         make_poplar(first, middle, compare, projection);
-        make_poplar(middle, std::prev(last), compare, projection);
-        sift(std::move(first), size, std::move(compare), std::move(projection));
+        make_poplar(middle, cxx14::prev(last), compare, projection);
+        sift(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), size, static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 
     template<typename RandomAccessIterator, typename Compare, typename Projection>
@@ -138,13 +139,13 @@ namespace detail
                      Compare compare, Projection projection)
         -> void
     {
-        using poplar_size_t = std::make_unsigned_t<difference_type_t<RandomAccessIterator>>;
+        using poplar_size_t = typename cxx14::make_unsigned<difference_type_t<RandomAccessIterator>>::type;
 
         // Size of the unsorted subsequence
         poplar_size_t size = last - first;
         if (size < 2) return;
 
-        std::vector<poplar<RandomAccessIterator>> poplars;
+        cxx14::vector<poplar<RandomAccessIterator>> poplars;
         // Harvey & Zatloukal, The Post-Order Heap:
         // [...] the number of trees, k, is at most floor(lg(n + 1)) + 1
         poplars.reserve(log2(size + 1) + 1);

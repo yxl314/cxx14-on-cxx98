@@ -24,6 +24,7 @@
 #include "iterator_traits.h"
 #include "move.h"
 #include "swap_ranges.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -36,8 +37,8 @@ namespace detail
         using utility::iter_move;
 
         auto tmp = iter_move(first);
-        ForwardIterator lm1 = detail::move(std::next(first), last, first);
-        *lm1 = std::move(tmp);
+        ForwardIterator lm1 = detail::move(cxx14::next(first), last, first);
+        *lm1 = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
         return lm1;
     }
 
@@ -47,10 +48,10 @@ namespace detail
     {
         using utility::iter_move;
 
-        BidirectionalIterator lm1 = std::prev(last);
+        BidirectionalIterator lm1 = cxx14::prev(last);
         auto tmp = iter_move(lm1);
         BidirectionalIterator fp1 = detail::move_backward(first, lm1, last);
-        *first = std::move(tmp);
+        *first = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
         return fp1;
     }
 
@@ -135,20 +136,20 @@ namespace detail
                 else
                     p2 = first + (m1 - d);
             } while (p2 != p);
-            *p1 = std::move(t);
+            *p1 = static_cast<typename std::remove_reference<decltype((t))>::type&&>(t);
         }
         return first + m2;
     }
 
     template<typename ForwardIterator>
     auto rotate_impl(ForwardIterator first, ForwardIterator middle, ForwardIterator last,
-                     std::forward_iterator_tag)
+                     cxx14::forward_iterator_tag)
         -> ForwardIterator
     {
         using value_type = value_type_t<ForwardIterator>;
-        if (std::is_trivially_move_assignable<value_type>::value)
+        if (cxx14::is_trivially_move_assignable<value_type>::value)
         {
-            if (std::next(first) == middle)
+            if (cxx14::next(first) == middle)
                 return rotate_left(first, last);
         }
         return rotate_forward(first, middle, last);
@@ -156,15 +157,15 @@ namespace detail
 
     template<typename BidirectionalIterator>
     auto rotate_impl(BidirectionalIterator first, BidirectionalIterator middle, BidirectionalIterator last,
-                     std::bidirectional_iterator_tag)
+                     cxx14::bidirectional_iterator_tag)
         -> BidirectionalIterator
     {
         using value_type = value_type_t<BidirectionalIterator>;
-        if (std::is_trivially_move_assignable<value_type>::value)
+        if (cxx14::is_trivially_move_assignable<value_type>::value)
         {
-            if (std::next(first) == middle)
+            if (cxx14::next(first) == middle)
                 return rotate_left(first, last);
-            if (std::next(middle) == last)
+            if (cxx14::next(middle) == last)
                 return rotate_right(first, last);
         }
         return rotate_forward(first, middle, last);
@@ -172,15 +173,15 @@ namespace detail
 
     template<typename RandomAccessIterator>
     auto rotate_impl(RandomAccessIterator first, RandomAccessIterator middle, RandomAccessIterator last,
-                     std::random_access_iterator_tag)
+                     cxx14::random_access_iterator_tag)
         -> RandomAccessIterator
     {
         using value_type = value_type_t<RandomAccessIterator>;
-        if (std::is_trivially_move_assignable<value_type>::value)
+        if (cxx14::is_trivially_move_assignable<value_type>::value)
         {
-            if (std::next(first) == middle)
+            if (cxx14::next(first) == middle)
                 return rotate_left(first, last);
-            if (std::next(middle) == last)
+            if (cxx14::next(middle) == last)
                 return rotate_right(first, last);
             return rotate_gcd(first, middle, last);
         }

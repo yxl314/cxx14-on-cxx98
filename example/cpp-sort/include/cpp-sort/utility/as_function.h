@@ -25,6 +25,7 @@
 #include <utility>
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -38,7 +39,7 @@ namespace utility
             constexpr auto operator()(T&& t) const
                 noexcept(noexcept(std::mem_fn(t)))
                 -> cppsort::detail::enable_if_t<
-                    std::is_member_pointer<cppsort::detail::remove_cvref_t<T>>::value,
+                    cxx14::is_member_pointer<cppsort::detail::remove_cvref_t<T>>::value,
                     decltype(std::mem_fn(t))
                 >
             {
@@ -47,13 +48,13 @@ namespace utility
 
             template<typename T>
             constexpr auto operator()(T&& t) const
-                noexcept(std::is_nothrow_constructible<T, T>::value)
+                noexcept(cxx14::is_nothrow_constructible<T, T>::value)
                 -> cppsort::detail::enable_if_t<
-                    not std::is_member_pointer<cppsort::detail::remove_cvref_t<T>>::value,
+                    not cxx14::is_member_pointer<cppsort::detail::remove_cvref_t<T>>::value,
                     T
                 >
             {
-                return std::forward<T>(t);
+                return static_cast<T&&>(t);
             }
         };
     }

@@ -11,6 +11,7 @@
 #include <utility>
 #include <cpp-sort/utility/as_function.h>
 #include "config.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -43,8 +44,8 @@ namespace detail
         -> ForwardIterator
     {
         if (first == last) return last;
-        return unchecked_min_element(std::move(first), std::move(last),
-                                     std::move(compare), std::move(projection));
+        return unchecked_min_element(static_cast<typename std::remove_reference<decltype((first))>::type&&>(first), static_cast<typename std::remove_reference<decltype((last))>::type&&>(last),
+                                     static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
     }
 }}
 

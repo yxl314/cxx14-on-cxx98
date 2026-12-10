@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_SEMIREGULAR_BOX_HPP
 #define RANGES_V3_UTILITY_SEMIREGULAR_BOX_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -73,31 +75,31 @@ namespace ranges
         template<typename... Args>
         void construct_from(Args &&... args)
         {
-            new((void *)std::addressof(data_)) T(static_cast<Args &&>(args)...);
+            new((void *)cxx14::addressof(data_)) T(static_cast<Args &&>(args)...);
             engaged_ = true;
         }
-        void move_assign(T && t, std::true_type)
+        void move_assign(T && t, ranges::cxx14_port::true_type)
         {
             data_ = detail::move(t);
         }
-        void move_assign(T && t, std::false_type)
+        void move_assign(T && t, ranges::cxx14_port::false_type)
         {
             reset();
             construct_from(detail::move(t));
         }
-        void copy_assign(T const & t, std::true_type)
+        void copy_assign(T const & t, ranges::cxx14_port::true_type)
         {
             data_ = t;
         }
-        void copy_assign(T && t, std::false_type)
+        void copy_assign(T && t, ranges::cxx14_port::false_type)
         {
             reset();
             construct_from(t);
         }
-        constexpr semiregular_box(tag, std::false_type) noexcept
+        constexpr semiregular_box(tag, ranges::cxx14_port::false_type) noexcept
         {}
-        constexpr semiregular_box(tag, std::true_type) noexcept(
-            std::is_nothrow_default_constructible<T>::value)
+        constexpr semiregular_box(tag, ranges::cxx14_port::true_type) noexcept(
+            ranges::cxx14_port::is_nothrow_default_constructible<T>::value)
           : data_{}
           , engaged_(true)
         {}
@@ -118,18 +120,18 @@ namespace ranges
 
     public:
         constexpr semiregular_box() noexcept(
-            std::is_nothrow_default_constructible<T>::value ||
-            !std::is_default_constructible<T>::value)
-          : semiregular_box(tag{}, std::is_default_constructible<T>{})
+            ranges::cxx14_port::is_nothrow_default_constructible<T>::value ||
+            !ranges::cxx14_port::is_default_constructible<T>::value)
+          : semiregular_box(tag{}, ranges::cxx14_port::is_default_constructible<T>{})
         {}
         semiregular_box(semiregular_box && that) noexcept(
-            std::is_nothrow_move_constructible<T>::value)
+            ranges::cxx14_port::is_nothrow_move_constructible<T>::value)
         {
             if(that.engaged_)
                 this->construct_from(detail::move(that.data_));
         }
         semiregular_box(semiregular_box const & that) noexcept(
-            std::is_nothrow_copy_constructible<T>::value)
+            ranges::cxx14_port::is_nothrow_copy_constructible<T>::value)
         {
             if(that.engaged_)
                 this->construct_from(that.data_);
@@ -139,7 +141,7 @@ namespace ranges
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
                 constructible_from<T, U>)
         explicit(!convertible_to<U, T>) constexpr semiregular_box(U && u)
-            noexcept(std::is_nothrow_constructible<T, U>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value)
           : semiregular_box(in_place, static_cast<U &&>(u))
         {}
 #else
@@ -147,21 +149,21 @@ namespace ranges
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
                 constructible_from<T, U> AND (!convertible_to<U, T>)) //
         constexpr explicit semiregular_box(U && u)
-            noexcept(std::is_nothrow_constructible<T, U>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value)
           : semiregular_box(in_place, static_cast<U &&>(u))
         {}
         template(typename U)(
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
                 constructible_from<T, U> AND convertible_to<U, T>)
         constexpr semiregular_box(U && u)
-            noexcept(std::is_nothrow_constructible<T, U>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<T, U>::value)
           : semiregular_box(in_place, static_cast<U &&>(u))
         {}
 #endif
         template(typename... Args)(
             requires constructible_from<T, Args...>)
         constexpr semiregular_box(in_place_t, Args &&... args) //
-            noexcept(std::is_nothrow_constructible<T, Args...>::value)
+            noexcept(ranges::cxx14_port::is_nothrow_constructible<T, Args...>::value)
           : data_(static_cast<Args &&>(args)...)
           , engaged_(true)
         {}
@@ -170,12 +172,12 @@ namespace ranges
             reset();
         }
         semiregular_box & operator=(semiregular_box && that) noexcept(
-            std::is_nothrow_move_constructible<T>::value &&
-            (!std::is_move_assignable<T>::value ||
-             std::is_nothrow_move_assignable<T>::value))
+            ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
+            (!ranges::cxx14_port::is_move_assignable<T>::value ||
+             ranges::cxx14_port::is_nothrow_move_assignable<T>::value))
         {
             if(engaged_ && that.engaged_)
-                this->move_assign(detail::move(that.data_), std::is_move_assignable<T>());
+                this->move_assign(detail::move(that.data_), ranges::cxx14_port::is_move_assignable<T>());
             else if(that.engaged_)
                 this->construct_from(detail::move(that.data_));
             else if(engaged_)
@@ -183,12 +185,12 @@ namespace ranges
             return *this;
         }
         semiregular_box & operator=(semiregular_box const & that) noexcept(
-            std::is_nothrow_copy_constructible<T>::value &&
-            (!std::is_copy_assignable<T>::value ||
-             std::is_nothrow_copy_assignable<T>::value))
+            ranges::cxx14_port::is_nothrow_copy_constructible<T>::value &&
+            (!ranges::cxx14_port::is_copy_assignable<T>::value ||
+             ranges::cxx14_port::is_nothrow_copy_assignable<T>::value))
         {
             if(engaged_ && that.engaged_)
-                this->copy_assign(that.data_, std::is_copy_assignable<T>());
+                this->copy_assign(that.data_, ranges::cxx14_port::is_copy_assignable<T>());
             else if(that.engaged_)
                 this->construct_from(that.data_);
             else if(engaged_)
@@ -268,7 +270,7 @@ namespace ranges
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
             constructible_from<ranges::reference_wrapper<T &>, U>)
         constexpr semiregular_box(U && u) noexcept(
-            std::is_nothrow_constructible<ranges::reference_wrapper<T &>, U>::value)
+            ranges::cxx14_port::is_nothrow_constructible<ranges::reference_wrapper<T &>, U>::value)
           : ranges::reference_wrapper<T &>{static_cast<U &&>(u)}
         {}
 #else
@@ -296,7 +298,7 @@ namespace ranges
             requires (!same_as<uncvref_t<U>, semiregular_box>) AND
             constructible_from<ranges::reference_wrapper<T &&>, U>)
         constexpr semiregular_box(U && u) noexcept(
-            std::is_nothrow_constructible<ranges::reference_wrapper<T &&>, U>::value)
+            ranges::cxx14_port::is_nothrow_constructible<ranges::reference_wrapper<T &&>, U>::value)
           : ranges::reference_wrapper<T &&>{static_cast<U &&>(u)}
         {}
 #else
@@ -310,7 +312,7 @@ namespace ranges
     template<typename T, bool IsConst = false>
     using semiregular_box_ref_or_val_t = meta::if_c<
         (bool)semiregular<T>,
-        meta::if_c<IsConst || std::is_empty<T>::value, T, reference_wrapper<T>>,
+        meta::if_c<IsConst || cxx14::is_empty<T>::value, T, reference_wrapper<T>>,
         reference_wrapper<
             meta::if_c<IsConst, semiregular_box<T> const, semiregular_box<T>>>>;
     /// @}

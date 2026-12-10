@@ -13,6 +13,8 @@
 #ifndef CPP_SWAP_HPP
 #define CPP_SWAP_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <tuple>
 #include <utility>
 #include <type_traits>
@@ -115,9 +117,9 @@ namespace concepts
     {
         template<typename T>
         CPP_INLINE_VAR constexpr bool is_movable_v =
-            std::is_object<T>::value &&
-            std::is_move_constructible<T>::value &&
-            std::is_move_assignable<T>::value;
+            cxx14::is_object<T>::value &&
+            ranges::cxx14_port::is_move_constructible<T>::value &&
+            ranges::cxx14_port::is_move_assignable<T>::value;
 
         template<typename T>
         struct static_const
@@ -144,12 +146,12 @@ namespace concepts
     template<typename T, typename U = T>
     CPP_CXX14_CONSTEXPR
     meta::if_c<
-        std::is_move_constructible<T>::value &&
-        std::is_assignable<T &, U>::value, T>
+        ranges::cxx14_port::is_move_constructible<T>::value &&
+        ranges::cxx14_port::is_assignable<T &, U>::value, T>
     exchange(T &t, U &&u)
         noexcept(
-            std::is_nothrow_move_constructible<T>::value &&
-            std::is_nothrow_assignable<T &, U>::value)
+            ranges::cxx14_port::is_nothrow_move_constructible<T>::value &&
+            ranges::cxx14_port::is_nothrow_assignable<T &, U>::value)
     {
         T tmp((T &&) t);
         t = (U &&) u;
@@ -272,14 +274,14 @@ namespace concepts
 
         template<typename T, typename U, typename = void>
         struct is_swappable_with_
-            : std::false_type
+            : ranges::cxx14_port::false_type
         {};
 
         template<typename T, typename U>
         struct is_swappable_with_<T, U, meta::void_<
             decltype(swap_fn()(std::declval<T>(), std::declval<U>())),
             decltype(swap_fn()(std::declval<U>(), std::declval<T>()))>>
-            : std::true_type
+            : ranges::cxx14_port::true_type
         {};
 
         template<typename T, typename U>

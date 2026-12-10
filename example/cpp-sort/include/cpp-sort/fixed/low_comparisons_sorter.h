@@ -54,21 +54,21 @@ namespace cppsort
     template<std::size_t N>
     struct sorter_traits<low_comparisons_sorter<N>>
     {
-        using iterator_category = std::random_access_iterator_tag;
+        using iterator_category = cxx14::random_access_iterator_tag;
 
         // Some of the algorithms are stable, some other are not,
         // the stability *could* be documented depending on which
         // fixed-size algorithms are used, but it would be lots of
         // work...
-        using is_always_stable = std::false_type;
+        using is_always_stable = cxx14::false_type;
     };
 
     template<>
     struct fixed_sorter_traits<low_comparisons_sorter>
     {
         using domain = std::make_index_sequence<14>;
-        using iterator_category = std::random_access_iterator_tag;
-        using is_always_stable = std::false_type;
+        using iterator_category = cxx14::random_access_iterator_tag;
+        using is_always_stable = cxx14::false_type;
     };
 }
 
@@ -95,5 +95,6 @@ namespace cppsort
 #include "../detail/low_comparisons/sort11.h"
 #include "../detail/low_comparisons/sort12.h"
 #include "../detail/low_comparisons/sort13.h"
+#include <cxx14/cxx14.hpp>
 
 #endif // CPPSORT_FIXED_LOW_COMPARISONS_SORTER_H_

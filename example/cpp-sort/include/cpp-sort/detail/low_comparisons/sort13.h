@@ -1,3 +1,4 @@
+#include <cxx14/cxx14.hpp>
 /*
  * Copyright (c) 2015-2021 Morwenn
  * SPDX-License-Identifier: MIT
@@ -14,7 +15,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -85,7 +86,7 @@ namespace detail
                                                 if (comp(proj(first[3u]), proj(first[2u]))) {
                                                     iter_swap(first + 2u, first + 3u);
                                                     iter_swap_if(first + 1u, first + 2u,
-                                                                 std::move(compare), std::move(projection));
+                                                                 static_cast<typename std::remove_reference<decltype((compare))>::type&&>(compare), static_cast<typename std::remove_reference<decltype((projection))>::type&&>(projection));
                                                 }
                                             }
                                         }

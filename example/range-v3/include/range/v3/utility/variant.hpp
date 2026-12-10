@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_UTILITY_VARIANT_HPP
 #define RANGES_V3_UTILITY_VARIANT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <range/v3/algorithm/copy.hpp>
 #include <range/v3/algorithm/move.hpp>
 #include <range/v3/detail/variant.hpp>
@@ -39,12 +41,12 @@ namespace ranges
                 char c;
                 T data_[N];
             };
-            void fill_default_(T * p, std::true_type)
+            void fill_default_(T * p, ranges::cxx14_port::true_type)
             {
                 for(; p != ranges::end(data_); ++p)
                     ::new((void *)p) T{};
             }
-            void fill_default_(T * p, std::false_type)
+            void fill_default_(T * p, ranges::cxx14_port::false_type)
             {
                 RANGES_EXPECT(p == ranges::end(data_));
             }

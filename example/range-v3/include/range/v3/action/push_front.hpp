@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ACTION_PUSH_FRONT_HPP
 #define RANGES_V3_ACTION_PUSH_FRONT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <utility>
 
 #include <meta/meta.hpp>
@@ -39,11 +41,11 @@ namespace ranges
         /// \endcond
         template<typename Cont, typename T>
         using push_front_t = decltype(static_cast<void>(
-            unwrap_reference(std::declval<Cont &>()).push_front(std::declval<T>())));
+            unwrap_reference(cxx14::declval<Cont &>()).push_front(std::declval<T>())));
 
         template<typename Cont, typename Rng>
         using insert_t = decltype(static_cast<void>(
-            ranges::insert(std::declval<Cont &>(), std::declval<iterator_t<Cont>>(),
+            ranges::insert(cxx14::declval<Cont &>(), std::declval<iterator_t<Cont>>(),
                            std::declval<Rng>())));
 
         template(typename Cont, typename T)(

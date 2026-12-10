@@ -19,6 +19,8 @@
 #ifndef CPP_CONCEPTS_HPP
 #define CPP_CONCEPTS_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 // clang-format off
 
 #include <initializer_list>
@@ -295,7 +297,7 @@
 /// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_0(...) ,                                        \
     bool CPP_true = true,                                                       \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_SFINAE_AUX_3_, __VA_ARGS__) &&                  \
         CPP_BOOL(CPP_true),                                                     \
         int> = 0>                                                               \
@@ -305,7 +307,7 @@
 /// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_1(DECL, ...) ,                                  \
         bool CPP_true = true,                                                   \
-        std::enable_if_t<__VA_ARGS__ && CPP_BOOL(CPP_true), int> = 0>           \
+        cxx14::enable_if_t<__VA_ARGS__ && CPP_BOOL(CPP_true), int> = 0>           \
     auto CPP_CONCEPT_NAME_(DECL)(                                               \
         ::concepts::detail::tag<CPP_CONCEPT_PARAMS_(DECL)>*)                    \
         -> char(&)[1];                                                          \
@@ -331,7 +333,7 @@
 
 /// INTERNAL ONLY
 #define CPP_and_sfinae                                                          \
-    && CPP_BOOL(CPP_true), int> = 0, std::enable_if_t<
+    && CPP_BOOL(CPP_true), int> = 0, cxx14::enable_if_t<
 
 /// INTERNAL ONLY
 #define CPP_template_def_sfinae(...)                                            \
@@ -340,14 +342,14 @@
 /// INTERNAL ONLY
 #define CPP_TEMPLATE_DEF_SFINAE_AUX_(...) ,                                     \
     bool CPP_true,                                                              \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_SFINAE_AUX_3_, __VA_ARGS__) &&                  \
         CPP_BOOL(CPP_true),                                                     \
         int>>
 
 /// INTERNAL ONLY
 #define CPP_and_sfinae_def                                                      \
-    && CPP_BOOL(CPP_true), int>, std::enable_if_t<
+    && CPP_BOOL(CPP_true), int>, cxx14::enable_if_t<
 
 /// INTERNAL ONLY
 #define CPP_TEMPLATE_SFINAE_AUX_3_requires
@@ -387,7 +389,7 @@
 // No noexcept-clause:
 /// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_REQUIRES_0(...)                                         \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_TEMPLATE_SFINAE_AUX_3_, __VA_ARGS__) && CPP_TRUE_FN,     \
         ::concepts::detail::Nil                                                 \
     > = {})                                                                     \
@@ -396,7 +398,7 @@
 // Yes noexcept-clause:
 /// INTERNAL ONLY
 #define CPP_CTOR_SFINAE_REQUIRES_1(...)                                         \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(CPP_PP_CAT,                                                 \
             CPP_TEMPLATE_SFINAE_AUX_3_,                                         \
             CPP_PP_CAT(CPP_CTOR_SFINAE_EAT_NOEXCEPT_, __VA_ARGS__)) && CPP_TRUE_FN,\
@@ -422,7 +424,7 @@
 #define CPP_broken_friend_ret(...)                                              \
     ::concepts::return_t<                                                       \
         __VA_ARGS__,                                                            \
-        std::enable_if_t<CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_
+        cxx14::enable_if_t<CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_
 
 /// INTERNAL ONLY
 #define CPP_BROKEN_FRIEND_RETURN_TYPE_AUX_(...)                                 \
@@ -562,7 +564,7 @@
 
 /// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_0(...)                               \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
             CPP_PP_CAT,                                                         \
             CPP_FUN_IMPL_EAT_REQUIRES_,                                         \
@@ -573,7 +575,7 @@
 
 /// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_CONST_NOEXCEPT_1(...)                               \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
             CPP_PP_CAT,                                                         \
             CPP_FUN_IMPL_EAT_REQUIRES_,                                         \
@@ -605,7 +607,7 @@
 
 /// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_0(...)                            \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_CAT(CPP_FUN_IMPL_EAT_REQUIRES_, __VA_ARGS__) && CPP_TRUE_FN,     \
         ::concepts::detail::Nil                                                 \
     > = {})                                                                     \
@@ -613,7 +615,7 @@
 
 /// INTERNAL ONLY
 #define CPP_FUN_IMPL_SELECT_NONCONST_NOEXCEPT_1(...)                            \
-    std::enable_if_t<                                                           \
+    cxx14::enable_if_t<                                                           \
         CPP_PP_EVAL(                                                            \
             CPP_PP_CAT,                                                         \
             CPP_FUN_IMPL_EAT_REQUIRES_,                                         \
@@ -716,7 +718,7 @@
 namespace concepts
 {
     template<bool B>
-    using bool_ = std::integral_constant<bool, B>;
+    using bool_ = ranges::cxx14_port::integral_constant<bool, B>;
 
 #if defined(__cpp_fold_expressions) && __cpp_fold_expressions >= 201603
     template<bool...Bs>
@@ -814,11 +816,11 @@ namespace concepts
 
 #if defined(__clang__) || defined(_MSC_VER)
     template<bool B>
-    std::enable_if_t<B> requires_()
+    cxx14::enable_if_t<B> requires_()
     {}
 #else
     template<bool B>
-    CPP_INLINE_VAR constexpr std::enable_if_t<B, int> requires_ = 0;
+    CPP_INLINE_VAR constexpr cxx14::enable_if_t<B, int> requires_ = 0;
 #endif
 
     inline namespace defs
@@ -869,7 +871,7 @@ namespace concepts
         /// \brief The \c implicitly_convertible_to concept
         template<typename From, typename To>
         CPP_concept implicitly_convertible_to =
-            std::is_convertible<std::add_rvalue_reference_t<From>, To>::value;
+            ranges::cxx14_port::is_convertible<ranges::cxx14_port::add_rvalue_reference_t<From>, To>::value;
 
         /// \concept explicitly_convertible_to_
         /// \brief The \c explicitly_convertible_to_ concept
@@ -927,13 +929,13 @@ namespace concepts
             convertible_to<T, common_type_t<T, U>> CPP_and
             convertible_to<U, common_type_t<T, U>> CPP_and
             common_reference_with<
-                std::add_lvalue_reference_t<T const>,
-                std::add_lvalue_reference_t<U const>> CPP_and
+                ranges::cxx14_port::add_lvalue_reference_t<T const>,
+                ranges::cxx14_port::add_lvalue_reference_t<U const>> CPP_and
             common_reference_with<
-                std::add_lvalue_reference_t<common_type_t<T, U>>,
+                ranges::cxx14_port::add_lvalue_reference_t<common_type_t<T, U>>,
                 common_reference_t<
-                    std::add_lvalue_reference_t<T const>,
-                    std::add_lvalue_reference_t<U const>>>
+                    ranges::cxx14_port::add_lvalue_reference_t<T const>,
+                    ranges::cxx14_port::add_lvalue_reference_t<U const>>>
         );
         /// \concept common_with
         /// \brief The \c common_with concept
@@ -945,14 +947,14 @@ namespace concepts
         /// \brief The \c integral concept
         template<typename T>
         CPP_concept integral =
-            std::is_integral<T>::value;
+            cxx14::is_integral<T>::value;
 
         /// \concept signed_integral
         /// \brief The \c signed_integral concept
         template<typename T>
         CPP_concept signed_integral =
             integral<T> &&
-            std::is_signed<T>::value;
+            cxx14::is_signed<T>::value;
 
         /// \concept unsigned_integral
         /// \brief The \c unsigned_integral concept
@@ -974,7 +976,7 @@ namespace concepts
         /// \brief The \c assignable_from concept
         template<typename T, typename U>
         CPP_concept assignable_from =
-            std::is_lvalue_reference<T>::value &&
+            ranges::cxx14_port::is_lvalue_reference<T>::value &&
             common_reference_with<detail::as_cref_t<T>, detail::as_cref_t<U>> &&
             CPP_requires_ref(defs::assignable_from_, T, U);
 
@@ -1143,7 +1145,7 @@ namespace concepts
         /// \brief The \c destructible concept
         template<typename T>
         CPP_concept destructible =
-            std::is_nothrow_destructible<T>::value;
+            ranges::cxx14_port::is_nothrow_destructible<T>::value;
 
         /// \concept constructible_from
         /// \brief The \c constructible_from concept
@@ -1192,7 +1194,7 @@ namespace concepts
         /// \brief The \c movable concept
         template<typename T>
         CPP_concept movable =
-            std::is_object<T>::value &&
+            cxx14::is_object<T>::value &&
             move_constructible<T> &&
             CPP_concept_ref(concepts::move_assignable_, T) &&
             swappable<T>;

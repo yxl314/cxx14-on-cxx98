@@ -1,3 +1,4 @@
+#include <cxx14/cxx14.hpp>
 /*
 * Copyright (c) 2023-2024 Morwenn
 * SPDX-License-Identifier: MIT
@@ -14,7 +15,7 @@ namespace detail
     {
         template<
             typename RandomAccessIterator,
-            typename Compare = std::less<>,
+            typename Compare = cxx14::less<>,
             typename Projection = utility::identity,
             typename = detail::enable_if_t<is_projection_iterator_v<
                 Projection, RandomAccessIterator, Compare
@@ -450,7 +451,7 @@ namespace detail
         template<typename DifferenceType=std::ptrdiff_t>
         CPPSORT_ATTRIBUTE_NODISCARD
         static constexpr auto index_pairs() noexcept
-            -> std::array<utility::index_pair<DifferenceType>, 421>
+            -> cxx14::array<utility::index_pair<DifferenceType>, 421>
         {
             return {{
                 {0, 13}, {1, 12}, {2, 15}, {3, 14}, {4, 8}, {5, 6}, {7, 11}, {9, 10}, {16, 35}, {17, 34}, {18, 37}, {19, 36}, {20, 30}, {21, 22}, {23, 33}, {24, 29}, {25, 27}, {26, 28}, {31, 32}, {38, 51}, {39, 50}, {40, 53}, {41, 52}, {42, 46}, {43, 44}, {45, 49}, {47, 48},

@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_ITERATOR_COMMON_ITERATOR_HPP
 #define RANGES_V3_ITERATOR_COMMON_ITERATOR_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <cstdint>
 #include <iterator>
 #include <type_traits>
@@ -96,7 +98,7 @@ namespace ranges
         public:
             const iter_value_t<I> * operator->() const noexcept
             {
-                return std::addressof(keep_);
+                return cxx14::addressof(keep_);
             }
         };
         template<typename T>
@@ -110,11 +112,11 @@ namespace ranges
             return j;
         }
         template(typename J, typename R = iter_reference_t<J>)(
-            requires std::is_reference<R>::value) //
-        static meta::_t<std::add_pointer<R>> operator_arrow_(J const & j, long) noexcept
+            requires ranges::cxx14_port::is_reference<R>::value) //
+        static meta::_t<ranges::cxx14_port::add_pointer<R>> operator_arrow_(J const & j, long) noexcept
         {
             auto && r = *j;
-            return std::addressof(r);
+            return cxx14::addressof(r);
         }
         template(typename J, typename V = iter_value_t<J>)(
             requires constructible_from<V, iter_reference_t<J>>)
@@ -148,13 +150,13 @@ namespace ranges
             return *this;
         }
         iter_reference_t<I> operator*() //
-            noexcept(noexcept(iter_reference_t<I>(*std::declval<I &>())))
+            noexcept(noexcept(iter_reference_t<I>(*cxx14::declval<I &>())))
         {
             return *ranges::get<0>(data_);
         }
         CPP_member
         auto operator*() const //
-            noexcept(noexcept(iter_reference_t<I>(*std::declval<I const &>())))
+            noexcept(noexcept(iter_reference_t<I>(*cxx14::declval<I const &>())))
             -> CPP_ret(iter_reference_t<I>)(
                 requires indirectly_readable<I const>)
         {
@@ -164,8 +166,8 @@ namespace ranges
             requires indirectly_readable<J>)
         auto operator->() const //
             noexcept(
-                noexcept(common_iterator::operator_arrow_(std::declval<I const &>(), 42)))
-            -> decltype(common_iterator::operator_arrow_(std::declval<J const &>(), 42))
+                noexcept(common_iterator::operator_arrow_(cxx14::declval<I const &>(), 42)))
+            -> decltype(common_iterator::operator_arrow_(cxx14::declval<J const &>(), 42))
         {
             return common_iterator::operator_arrow_(ranges::get<0>(data_), 42);
         }
@@ -178,14 +180,14 @@ namespace ranges
         template(typename I2 = I)(
             requires (!forward_iterator<I2>)) //
         auto operator++(int) //
-            -> decltype(std::declval<I2 &>()++)
+            -> decltype(cxx14::declval<I2 &>()++)
         {
             return ranges::get<0>(data_)++;
         }
 #else  // ^^^ workaround ^^^ / vvv no workaround vvv
         CPP_member
         auto operator++(int) //
-            -> CPP_ret(decltype(std::declval<I &>()++))(
+            -> CPP_ret(decltype(cxx14::declval<I &>()++))(
                 requires (!forward_iterator<I>))
         {
             return ranges::get<0>(data_)++;

@@ -14,6 +14,7 @@
 #include <cpp-sort/utility/branchless_traits.h>
 #include <cpp-sort/utility/static_const.h>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -24,7 +25,7 @@ namespace cppsort
 
         template<typename T>
         auto partial_greater(T lhs, T rhs) noexcept
-            -> detail::enable_if_t<std::is_floating_point<T>::value, bool>
+            -> detail::enable_if_t<cxx14::is_floating_point<T>::value, bool>
         {
             return lhs > rhs;
         }
@@ -36,7 +37,7 @@ namespace cppsort
         constexpr auto partial_greater(const T& lhs, const T& rhs)
             noexcept(noexcept(cppsort::weak_greater(lhs, rhs)))
             -> detail::enable_if_t<
-                not std::is_floating_point<T>::value,
+                not cxx14::is_floating_point<T>::value,
                 decltype(cppsort::weak_greater(lhs, rhs))
             >
         {
@@ -50,10 +51,10 @@ namespace cppsort
         {
             template<typename T, typename U>
             constexpr auto operator()(T&& lhs, U&& rhs) const
-                noexcept(noexcept(partial_greater(std::forward<T>(lhs), std::forward<U>(rhs))))
-                -> decltype(partial_greater(std::forward<T>(lhs), std::forward<U>(rhs)))
+                noexcept(noexcept(partial_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs))))
+                -> decltype(partial_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs)))
             {
-                return partial_greater(std::forward<T>(lhs), std::forward<U>(rhs));
+                return partial_greater(static_cast<T&&>(lhs), static_cast<U&&>(rhs));
             }
 
             using is_transparent = void;
@@ -75,7 +76,7 @@ namespace cppsort
     {
         template<typename T>
         struct is_probably_branchless_comparison<cppsort::partial_greater_t, T>:
-            std::is_arithmetic<T>
+            cxx14::is_arithmetic<T>
         {};
     }
 }

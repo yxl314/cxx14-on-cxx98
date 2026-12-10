@@ -12,6 +12,7 @@
 #include <type_traits>
 #include <utility>
 #include "../detail/type_traits.h"
+#include <cxx14/cxx14.hpp>
 
 namespace cppsort
 {
@@ -30,11 +31,11 @@ namespace cppsort
                 -> decltype(iter_move(it));
 
             template<typename Iterator>
-            auto operator()(std::move_iterator<Iterator> it) const
+            auto operator()(cxx14::move_iterator<Iterator> it) const
                 -> decltype(iter_move(it.base()));
 
             template<typename Iterator>
-            auto operator()(std::reverse_iterator<Iterator> it) const
+            auto operator()(cxx14::reverse_iterator<Iterator> it) const
                 -> decltype(iter_move(it.base()));
         };
 
@@ -45,11 +46,11 @@ namespace cppsort
                 -> decltype(iter_swap(it1, it2));
 
             template<typename Iterator>
-            auto operator()(std::move_iterator<Iterator> it1, std::move_iterator<Iterator> it2) const
+            auto operator()(cxx14::move_iterator<Iterator> it1, cxx14::move_iterator<Iterator> it2) const
                 -> decltype(iter_swap(it1.base(), it2.base()));
 
             template<typename Iterator>
-            auto operator()(std::reverse_iterator<Iterator> it1, std::reverse_iterator<Iterator> it2) const
+            auto operator()(cxx14::reverse_iterator<Iterator> it1, cxx14::reverse_iterator<Iterator> it2) const
                 -> decltype(iter_swap(it1.base(), it2.base()));
         };
 
@@ -64,23 +65,47 @@ namespace cppsort
 
         template<typename Iterator>
         using iter_move_t = cppsort::detail::conditional_t<
-            std::is_reference<typename std::iterator_traits<Iterator>::reference>::value,
-            std::remove_reference_t<typename std::iterator_traits<Iterator>::reference>&&,
-            std::decay_t<typename std::iterator_traits<Iterator>::reference>
+            std::is_reference<typename cxx14::iterator_traits<Iterator>::reference>::value,
+            std::remove_reference_t<typename cxx14::iterator_traits<Iterator>::reference>&&,
+            std::decay_t<typename cxx14::iterator_traits<Iterator>::reference>
         >;
     }
 
     namespace utility
     {
+        // Port adaptation: ADL-first swap used by the iter_swap fallback.
+        // (a plain "using std::swap; swap(a, b)" is ambiguous for cxx14
+        // class types because cxx14::swap is found through ADL)
+        template<typename T>
+        auto swap_adl_or_std_test(T& a, T& b, int)
+            -> decltype(swap(a, b))
+        {
+            return swap(a, b);
+        }
+
+        template<typename T>
+        auto swap_adl_or_std_test(T& a, T& b, ...)
+            -> void
+        {
+            std::swap(a, b);
+        }
+
+        template<typename T>
+        auto swap_adl_or_std(T& a, T& b)
+            -> void
+        {
+            swap_adl_or_std_test(a, b, 0);
+        }
+
         ////////////////////////////////////////////////////////////
         // Generic iter_move and iter_swap
 
         template<typename Iterator>
         constexpr auto iter_move(Iterator it)
-            noexcept(noexcept(cppsort::detail::iter_move_t<Iterator>(std::move(*it))))
+            noexcept(noexcept(cppsort::detail::iter_move_t<Iterator>(static_cast<typename std::remove_reference<decltype((*it))>::type&&>(*it))))
             -> cppsort::detail::iter_move_t<Iterator>
         {
-            return std::move(*it);
+            return static_cast<typename std::remove_reference<decltype((*it))>::type&&>(*it);
         }
 
         template<
@@ -95,7 +120,7 @@ namespace cppsort
         {
             auto tmp = iter_move(lhs);
             *lhs = iter_move(rhs);
-            *rhs = std::move(tmp);
+            *rhs = static_cast<typename std::remove_reference<decltype((tmp))>::type&&>(tmp);
         }
 
         template<
@@ -113,47 +138,46 @@ namespace cppsort
             // ensures that an ADL-found swap is used when the
             // iterator type does not have a dedicated iter_move
             // ADL-found overload
-            using std::swap;
-            swap(*lhs, *rhs);
+            cppsort::utility::swap_adl_or_std(*lhs, *rhs);
         }
 
         ////////////////////////////////////////////////////////////
-        // std::reverse_iterator overloads
+        // cxx14::reverse_iterator overloads
 
         template<
             typename Iterator,
             typename = cppsort::detail::enable_if_t<
-                not cppsort::detail::has_iter_move_v<std::reverse_iterator<Iterator>>
+                not cppsort::detail::has_iter_move_v<cxx14::reverse_iterator<Iterator>>
             >
         >
-        auto iter_move(const std::reverse_iterator<Iterator>& it)
+        auto iter_move(const cxx14::reverse_iterator<Iterator>& it)
             -> decltype(iter_move(it.base()))
         {
-            return iter_move(std::prev(it.base()));
+            return iter_move(cxx14::prev(it.base()));
         }
 
         template<
             typename Iterator,
             typename = cppsort::detail::enable_if_t<
-                not cppsort::detail::has_iter_swap_v<std::reverse_iterator<Iterator>>
+                not cppsort::detail::has_iter_swap_v<cxx14::reverse_iterator<Iterator>>
             >
         >
-        auto iter_swap(std::reverse_iterator<Iterator> lhs, std::reverse_iterator<Iterator> rhs)
+        auto iter_swap(cxx14::reverse_iterator<Iterator> lhs, cxx14::reverse_iterator<Iterator> rhs)
             -> void
         {
-            iter_swap(std::prev(lhs.base()), std::prev(rhs.base()));
+            iter_swap(cxx14::prev(lhs.base()), cxx14::prev(rhs.base()));
         }
 
         ////////////////////////////////////////////////////////////
-        // std::move_iterator overloads
+        // cxx14::move_iterator overloads
 
         template<
             typename Iterator,
             typename = cppsort::detail::enable_if_t<
-                not cppsort::detail::has_iter_move_v<std::move_iterator<Iterator>>
+                not cppsort::detail::has_iter_move_v<cxx14::move_iterator<Iterator>>
             >
         >
-        auto iter_move(const std::move_iterator<Iterator>& it)
+        auto iter_move(const cxx14::move_iterator<Iterator>& it)
             -> decltype(iter_move(it.base()))
         {
             return iter_move(it.base());
@@ -162,10 +186,10 @@ namespace cppsort
         template<
             typename Iterator,
             typename = cppsort::detail::enable_if_t<
-                not cppsort::detail::has_iter_swap_v<std::move_iterator<Iterator>>
+                not cppsort::detail::has_iter_swap_v<cxx14::move_iterator<Iterator>>
             >
         >
-        auto iter_swap(std::move_iterator<Iterator> lhs, std::move_iterator<Iterator> rhs)
+        auto iter_swap(cxx14::move_iterator<Iterator> lhs, cxx14::move_iterator<Iterator> rhs)
             -> void
         {
             iter_swap(lhs.base(), rhs.base());
@@ -175,7 +199,7 @@ namespace cppsort
         // rvalue_reference_t type trait
 
         template<typename Iterator>
-        using rvalue_reference_t = decltype(iter_move(std::declval<Iterator>()));
+        using rvalue_reference_t = decltype(iter_move(cxx14::declval<Iterator>()));
     }
 }
 

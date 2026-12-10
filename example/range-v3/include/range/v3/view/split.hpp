@@ -14,6 +14,8 @@
 #ifndef RANGES_V3_VIEW_SPLIT_HPP
 #define RANGES_V3_VIEW_SPLIT_HPP
 
+#include <range/v3/detail/cxx14_compat.hpp>
+
 #include <type_traits>
 #include <utility>
 
@@ -60,14 +62,14 @@ namespace ranges
         template<typename R>
         CPP_concept tiny_range =
             sized_range<R> &&
-            detail::_is_tiny_range_(static_cast<std::add_pointer_t<R>>(nullptr));
+            detail::_is_tiny_range_(static_cast<ranges::cxx14_port::add_pointer_t<R>>(nullptr));
 #else // ^^^^ workaround / no workaround vvvv
         /// \concept tiny_range_
         /// \brief The \c tiny_range_ concept
         template(typename R)(
         concept (tiny_range_)(R),
             ranges::type<
-                std::integral_constant<decltype(R::size()), R::size()>> AND
+                ranges::cxx14_port::integral_constant<decltype(R::size()), R::size()>> AND
             (R::size() <= 1)
         );
         /// \concept tiny_range
@@ -75,7 +77,7 @@ namespace ranges
         template<typename R>
         CPP_concept tiny_range =
             sized_range<R> &&
-            CPP_concept_ref(detail::tiny_range_, std::remove_reference_t<R>);
+            CPP_concept_ref(detail::tiny_range_, ranges::cxx14_port::remove_reference_t<R>);
 #endif
         // clang-format on
     } // namespace detail
@@ -175,24 +177,24 @@ namespace ranges
                 return false;
             }
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
-            constexpr void pre_inc(std::true_type) // Forward
+            constexpr void pre_inc(ranges::cxx14_port::true_type) // Forward
             {
                 ++current_();
             }
-            constexpr void pre_inc(std::false_type) // Input
+            constexpr void pre_inc(ranges::cxx14_port::false_type) // Input
             {
                 if(Pattern::size() != 0)
                     ++current_();
             }
-            constexpr split_inner_iterator post_inc(std::true_type) // Forward
+            constexpr split_inner_iterator post_inc(ranges::cxx14_port::true_type) // Forward
             {
                 auto tmp = *this;
-                pre_inc(std::true_type{});
+                pre_inc(ranges::cxx14_port::true_type{});
                 return tmp;
             }
-            constexpr void post_inc(std::false_type) // Input
+            constexpr void post_inc(ranges::cxx14_port::false_type) // Input
             {
-                pre_inc(std::false_type{});
+                pre_inc(ranges::cxx14_port::false_type{});
             }
 #endif
         public:
@@ -348,13 +350,13 @@ namespace ranges
                 return (parent_->base_);
             }
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
-            constexpr split_outer_iterator post_inc(std::true_type) // Forward
+            constexpr split_outer_iterator post_inc(ranges::cxx14_port::true_type) // Forward
             {
                 auto tmp = *this;
                 ++*this;
                 return tmp;
             }
-            constexpr void post_inc(std::false_type) // Input
+            constexpr void post_inc(ranges::cxx14_port::false_type) // Input
             {
                 ++*this;
             }
@@ -533,21 +535,21 @@ namespace ranges
         using outer_iterator = detail::split_outer_iterator<split_view, Const>;
 
 #if RANGES_CXX_IF_CONSTEXPR < RANGES_CXX_IF_CONSTEXPR_17
-        outer_iterator<simple_view<V>()> begin_(std::true_type)
+        outer_iterator<simple_view<V>()> begin_(ranges::cxx14_port::true_type)
         {
             return outer_iterator<simple_view<V>()>{this, ranges::begin(base_)};
         }
-        outer_iterator<false> begin_(std::false_type)
+        outer_iterator<false> begin_(ranges::cxx14_port::false_type)
         {
             this->curr_ = ranges::begin(base_);
             return outer_iterator<false>{this};
         }
 
-        outer_iterator<simple_view<V>()> end_(std::true_type) const
+        outer_iterator<simple_view<V>()> end_(ranges::cxx14_port::true_type) const
         {
             return outer_iterator<true>{this, ranges::end(base_)};
         }
-        default_sentinel_t end_(std::false_type) const
+        default_sentinel_t end_(ranges::cxx14_port::false_type) const
         {
             return default_sentinel;
         }
