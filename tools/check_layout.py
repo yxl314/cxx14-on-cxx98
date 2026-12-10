@@ -46,6 +46,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                          # noqa: E402
+from gate.console import configure_stdio  # noqa: E402
 from gate.source import (include_re, read_text, rel_posix,  # noqa: E402
                          write_text)
 
@@ -238,6 +239,7 @@ def selftest():
 
 
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(description="cxx14 头文件公开面布局守卫")
     ap.add_argument("--repo", default=DEFAULT_REPO,
                     help="含 include/cxx14/、tests/、tools/ 的目录（默认 src/）")

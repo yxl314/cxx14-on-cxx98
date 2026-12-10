@@ -74,7 +74,8 @@ _GATE_MODE = True
 class Guard(Checker):
     """CTest 登记集合 ↔ 源码期望集合对账。"""
 
-    def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True):
+    def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True,
+                 excludes=None):
         Checker.__init__(self)
         layout = resolve_repo(repo, PROF.package, tool="fake_green_guard")
         self.repo_root = layout.root
@@ -86,13 +87,21 @@ class Guard(Checker):
         self.do_compile = do_compile        # --no-compile 兼容保留（无副作用）
         self.expected = set()
         self.registered = set()
+        # 显式排除的 TU（相对 tests/ 的 POSIX 路径）：sanitizer 构建下
+        # CXX14_SANITIZER_SAFE=ON 在注册层排除了与 runtime 冲突的 TU，
+        # tests/CMakeLists.txt 用 --exclude 同步给本门禁，避免误报“未登记”。
+        self.excludes = set(excludes or [])
         self.infra = False
 
     # -- 源 → 目标名（与 tests/CMakeLists.txt cxx14_add_test_exe 同算法） ------
     @staticmethod
     def target_name(rel_from_tests):
-        """unit/demo/x_test.cpp → <prefix>unit_demo_x_test。"""
-        name = rel_from_tests.replace("/", "_")
+        """unit/demo/x_test.cpp → <prefix>unit_demo_x_test。
+
+        路径分隔符先规范化：CMake 2.8 的 GLOB_RECURSE 会产出双 `/`，目标名
+        推导必须与 tests/CMakeLists.txt 一致（矩阵 C-2/R29）。
+        """
+        name = re.sub(r"/+", "/", rel_from_tests).replace("/", "_")
         if name.endswith(".cpp"):
             name = name[:-4]
         return TARGET_PREFIX + name
@@ -105,6 +114,9 @@ class Guard(Checker):
             pattern = os.path.join(base, "**", "*" + GTEST_SUFFIX)
             for path in glob.glob(pattern, recursive=True):
                 rel = os.path.relpath(path, self.tests_root).replace(os.sep, "/")
+                rel = re.sub(r"/+", "/", rel)
+                if rel in self.excludes:
+                    continue
                 out.add(self.target_name(rel))
         return out
 
@@ -290,6 +302,23 @@ def run_selftest():
         checks.expect("infra 门禁用例未登记被判 FAIL",
                rc == 1 and any("门禁用例未登记" in x for x in bad),
                "rc=%d violations=%s" % (rc, bad[:3]))
+
+        # --exclude：只排除显式登记的 TU（CXX14_SANITIZER_SAFE 同步），
+        # 未被排除的“源未登记”仍必须 FAIL（不能把排除当放行通道）。
+        root, build = _fixture(base, "exclude_ok")
+        write_text(os.path.join(root, "tests/unit/demo/demo_extra_test.cpp"),
+                   "#include <cxx14/cxx14.hpp>\n")
+        guard = Guard(root, build, excludes=["unit/demo/demo_extra_test.cpp"])
+        rc = guard.run()
+        checks.expect("--exclude 的 TU 不进入期望集合（不误报未登记）",
+               rc == 0 and not guard.violations,
+               "rc=%d violations=%s" % (rc, guard.violations[:3]))
+        guard = Guard(root, build)
+        rc = guard.run()
+        checks.expect("--exclude 不掩盖未排除的“源未登记”",
+               rc == 1 and any("未登记" in x or "静默丢弃" in x
+                               for x in guard.violations),
+               "rc=%d violations=%s" % (rc, guard.violations[:3]))
     finally:
         shutil.rmtree(base, ignore_errors=True)
 
@@ -301,12 +330,16 @@ def main():
     def setup(parser):
         parser.add_argument("--no-compile", action="store_true",
                             help="兼容保留：新架构不再做 oracle 真编译检查")
+        parser.add_argument("--exclude", action="append", default=[],
+                            metavar="TU",
+                            help="排除的测试 TU（相对 tests/ 的路径，可重复）："
+                                 "与 CXX14_SANITIZER_SAFE=ON 的注册层排除同步")
 
     def make_guard(repo, args):
         global _GATE_MODE
         _GATE_MODE = bool(args.gate)
         return Guard(repo, args.build_dir, args.cxx,
-                     do_compile=not args.no_compile)
+                     do_compile=not args.no_compile, excludes=args.exclude)
 
     return guard_main(
         "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration 测试源对账"

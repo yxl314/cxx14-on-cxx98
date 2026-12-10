@@ -60,6 +60,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
 from gate import profile                                    # noqa: E402
+from gate.console import configure_stdio  # noqa: E402
 from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
                          resolve_repo)
 from gate.markdown import (find_column, is_divider_row,     # noqa: E402
@@ -422,7 +423,15 @@ def evaluate(repo_arg, module=None):
     markers, malformed, marker_files = scan_markers(root, layout, selected_stems)
     filtered = [m for m in markers
                 if (m["stem"] in selected_stems if module else True)]
-    ghosts = _ghost_markers(parsed, filtered)
+    # 幽灵标记必须在「按 stem 过滤之前」的全量标记里查：未知契约文件（stem 不
+    # 在任何契约文件中）会被 selected_stems 过滤掉，导致 `--selftest` 的
+    # ghost_file 反例漏判（未知契约文件应 FAIL）。--module 下只忽略「已知但
+    # 未选中」的 stem，未知 stem 仍判幽灵。
+    all_stems = set(c["stem"] for c in contracts)
+    all_markers, _all_bad, _all_files = scan_markers(root, layout, None)
+    ghost_scope = [m for m in all_markers
+                   if m["stem"] in selected_stems or m["stem"] not in all_stems]
+    ghosts = _ghost_markers(parsed, ghost_scope)
     testless = _testless_files(marker_files)
     coverage = _coverage_rows(selected, parsed, filtered)
     ok = not (parse_errors or ghosts or testless or malformed
@@ -670,6 +679,7 @@ def selftest():
 
 # --------------------------------------------------------------------- CLI --
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(
         description="契约覆盖对账：docs/test-contract §1 A/B 契约行 ↔ "
                     "tests/** 的 // CONTRACT: 标记")

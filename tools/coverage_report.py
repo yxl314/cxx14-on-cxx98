@@ -52,6 +52,7 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                    # noqa: E402
 
 PROF = profile.load()
@@ -732,6 +733,7 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
 # 主流程
 # ---------------------------------------------------------------------------
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(
         description="公开接口覆盖率报表/门禁（Phase 0 测试重写，task-45）")
     ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")

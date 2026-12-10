@@ -20,6 +20,51 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/cxx14_cmake_compat.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/cxx14_module.cmake")
 include(GNUInstallDirs)
 
+# ---------------------------------------------------------------------------
+# CMake 2.8 兼容补丁（放在顶层 CMakeLists，不动共享兼容层）：
+#   * cxx14_set_test_labels：compat 层按“2.8 没有 LABELS”实现（旧版本不设置），
+#     但实测 CMake 2.8.12.2 的 ctest 已支持 LABELS/`ctest -L`；这里覆盖为
+#     新老 CMake 统一打标签（矩阵 C-7/R34）。
+#   * cxx14_probe_safe_flags：try_compile 能力探测的旗标净化（剔除
+#     -Werror/-pedantic-errors 等严格档），避免探测源码的 long long/5LL 被
+#     判失败而误报环境缺能力（矩阵 D-1/D-2，R26/R27）。
+# 函数定义在顶层、add_subdirectory 之前，src/ 与 tests/ 子目录同样可见。
+# ---------------------------------------------------------------------------
+function(cxx14_set_test_labels name labels)
+  if(CMAKE_VERSION VERSION_LESS "2.8.12")
+    return()
+  endif()
+  set_tests_properties(${name} PROPERTIES LABELS "${labels}")
+endfunction()
+
+function(cxx14_probe_safe_flags outvar)
+  # ARGN 通常是单个空格分隔的旗标串（CMAKE_CXX_FLAGS 的形态）：按空格拆成
+  # 列表、逐项过滤、再拼回空格分隔字符串。不用 separate_arguments：其
+  # NATIVE_COMMAND 形态在 CMake 2.8.12 上不存在（centos6 实测 unknown
+  # argument），而旗标串里没有需要保留的引号/转义，空格拆分后原样拼回即可。
+  string(REPLACE " " ";" _cxx14_flags "${ARGN}")
+  set(_cxx14_safe "")
+  foreach(_cxx14_flag ${_cxx14_flags})
+    set(_cxx14_drop FALSE)
+    if(_cxx14_flag MATCHES "^-Werror(=.*)?$")
+      set(_cxx14_drop TRUE)
+    elseif(_cxx14_flag STREQUAL "-pedantic-errors")
+      set(_cxx14_drop TRUE)
+    elseif(_cxx14_flag STREQUAL "-pedantic")
+      set(_cxx14_drop TRUE)
+    elseif(_cxx14_flag STREQUAL "-Wlong-long")
+      set(_cxx14_drop TRUE)
+    elseif(_cxx14_flag STREQUAL "-Wc++11-long-long")
+      set(_cxx14_drop TRUE)
+    endif()
+    if(NOT _cxx14_drop)
+      list(APPEND _cxx14_safe "${_cxx14_flag}")
+    endif()
+  endforeach()
+  string(REPLACE ";" " " _cxx14_safe_str "${_cxx14_safe}")
+  set(${outvar} "${_cxx14_safe_str}" PARENT_SCOPE)
+endfunction()
+
 # 路径事实源：所有子目录（src/ include/ tests/）只消费这些变量，不各自拼路径。
 set(CXX14_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(CXX14_INCLUDE_DIR "${CXX14_REPO_ROOT}/include")
@@ -195,6 +240,14 @@ int main() {
   return (int)a.load();
 }
 ")
+# 探测只回答「该目标/工具链能否内联 8 字节 __atomic_*」这一能力问题：必须先
+# 剥离构建旗标里的严格告警选项（-Werror / -pedantic-errors / -Wlong-long …）。
+# 否则探测源码里的 long long / 5LL 在严格档下被判失败，误报“不可内联且未找到
+# libatomic”（矩阵 D-1/R26；实测 ubuntu16/ubuntu26/macOS/win11 各配置）。
+# -m32/-march 等影响代码生成的旗标保留（32 位目标才是真实降级场景）。
+  set(_cxx14_saved_probe_flags "${CMAKE_CXX_FLAGS}")
+  cxx14_probe_safe_flags(_cxx14_probe_flags "${CMAKE_CXX_FLAGS}")
+  set(CMAKE_CXX_FLAGS "${_cxx14_probe_flags}")
   set(CMAKE_REQUIRED_QUIET TRUE)
   set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
   check_cxx_source_compiles("${_cxx14_atomic_probe}" CXX14_ATOMIC_LINKABLE)
@@ -228,6 +281,9 @@ int main() {
         "（安装 libatomic，或改用 -march=i686+ / 64 位目标）")
     endif()
   endif()
+  set(CMAKE_CXX_FLAGS "${_cxx14_saved_probe_flags}")
+  unset(_cxx14_saved_probe_flags)
+  unset(_cxx14_probe_flags)
 endif()
 
 # C++14 std::atomic 参考侧：libatomic 链接探测。
@@ -242,6 +298,10 @@ if(NOT MSVC)
   include(CheckCXXSourceCompiles)
   set(_cxx14_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
   set(CMAKE_REQUIRED_QUIET TRUE)
+# 与 8 字节原子探测同口径：探测源码只回答能力问题，不继承严格告警旗标。
+  set(_cxx14_saved_probe_flags2 "${CMAKE_CXX_FLAGS}")
+  cxx14_probe_safe_flags(_cxx14_probe_flags2 "${CMAKE_CXX_FLAGS}")
+  set(CMAKE_CXX_FLAGS "${_cxx14_probe_flags2}")
   set(CMAKE_REQUIRED_FLAGS "-std=c++14")
   check_cxx_source_compiles("int main() { return 0; }" CXX14_HAS_CXX14_MODE)
   if(CXX14_HAS_CXX14_MODE)
@@ -280,6 +340,9 @@ int main() {
     endif()
   endif()
   set(CMAKE_REQUIRED_FLAGS "${_cxx14_saved_required_flags}")
+  set(CMAKE_CXX_FLAGS "${_cxx14_saved_probe_flags2}")
+  unset(_cxx14_saved_probe_flags2)
+  unset(_cxx14_probe_flags2)
 endif()
 
 # 测试 TU 的 `#pragma clang diagnostic ignored "-Wself-assign-overloaded"` 能力探测：

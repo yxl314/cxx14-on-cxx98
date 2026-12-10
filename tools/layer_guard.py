@@ -30,6 +30,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                        # noqa: E402
 from gate.configio import load_rules as _load_rules  # noqa: E402
 from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
@@ -351,6 +352,7 @@ def selftest(verbose=False):
 # CLI
 # ---------------------------------------------------------------------------
 def main():
+    configure_stdio()
     import argparse
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],

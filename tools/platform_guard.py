@@ -46,6 +46,7 @@ import sys
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                          # noqa: E402
 from gate.layout import resolve_repo              # noqa: E402
 from gate.results import Results as Result        # noqa: E402
@@ -967,6 +968,7 @@ def report(scan, include_root):
 
 
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)

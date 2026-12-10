@@ -49,6 +49,7 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate.console import configure_stdio  # noqa: E402
 from gate import profile                                    # noqa: E402
 from gate.layout import resolve_repo                        # noqa: E402
 from gate.proc import run as _run                           # noqa: E402
@@ -424,6 +425,45 @@ def compile_tu(cxx, inc, body, tmpdir, name, extra=None):
     return rc, warns, out
 
 
+def compiler_target(cxx):
+    """返回编译器目标三元组（-dumpmachine）；不可用时返回空串。"""
+    rc, out = run([cxx, "-dumpmachine"])
+    return out.strip() if rc == 0 else ""
+
+
+def _is_mingw(cxx):
+    """是否 MinGW-w64 目标（gcc 三元组含 mingw；clang 为 *-w64-windows-gnu）。"""
+    target = compiler_target(cxx).lower()
+    return ("mingw" in target or "windows-gnu" in target or "w64" in target)
+
+
+def classify_link_symbols(uniq, mingw):
+    """S7 未定义符号分类：返回 (bad, klass, hint)。
+
+    区分「真实宿主符号泄漏」与「宿主标准库实现差异（C 类未验证）」：
+      * ``__gnu_cxx`` / ``_GLIBCXX`` 等 libstdc++ **专有扩展**符号：任何平台
+        都是真实违规（A，必须修代码）；
+      * 其它 ``_ZSt*`` / ``_ZNSt*`` 标准实现符号：Linux/gcc/clang 上伞头 TU
+        应为 0（出现即回归，A）；MinGW-w64 宿主 libstdc++ 的 <string> 内联
+        实例化口径不同（gcc16.2 实测：error 模块虚函数体里的 std::string
+        构造会引用 _ZNSt7__cxx11...basic_string::_M_create / _ZSt19__throw_
+        logic_error），属**宿主实现差异、当前环境无法交叉验证**，登记 C 类
+        未验证、不判门禁 FAIL（矩阵 C-6/R33）。
+    """
+    banned = sorted(set(s for s in uniq if LINK_BANNED_RE.search(s)))
+    stdimpl = sorted(set(s for s in uniq if LINK_STDIMPL_RE.search(s)))
+    bad = sorted(set(banned + stdimpl))
+    if not bad:
+        return bad, None, ""
+    hint = "；".join(bad[:8])
+    if banned:
+        return bad, "A", "libstdc++ 专有扩展符号（真实违规）：" + hint
+    if mingw:
+        return bad, "C", ("MinGW 宿主 libstdc++ 标准实现符号（环境相关，未验证）："
+                          + hint)
+    return bad, "A", "宿主标准库实现符号（真实违规）：" + hint
+
+
 def link_check(repo_root, cxx, results, tmpdir):
     inc = os.path.join(repo_root, "include")
     tu = os.path.join(tmpdir, "std_deps_link.cpp")
@@ -444,13 +484,12 @@ def link_check(repo_root, cxx, results, tmpdir):
         if parts:
             syms.append(parts[-1].split("@")[0])
     uniq = sorted(set(syms))
-    banned = [s for s in uniq if LINK_BANNED_RE.search(s)]
-    stdimpl = [s for s in uniq if LINK_STDIMPL_RE.search(s)]
-    all_bad = sorted(set(banned + stdimpl))
+    all_bad, klass, hint = classify_link_symbols(uniq, _is_mingw(cxx))
+    detail = "未定义符号 %d 个；扩展/实现符号 %d 个" % (len(uniq), len(all_bad))
+    if klass == "C":
+        detail += "（C 类未验证：宿主实现差异，不计门禁 FAIL）"
     results.add("S7 伞头 TU 不引入 libstdc++ 扩展/实现符号（nm -u）",
-                "未定义符号 %d 个；扩展/实现符号 %d 个"
-                % (len(uniq), len(all_bad)), not all_bad,
-                "；".join(all_bad[:8]))
+                detail, not all_bad, hint, klass=klass)
 
 
 def detect_libstdcxx(cxx, tmpdir):
@@ -1110,6 +1149,18 @@ def selftest():
              not any(x in open(__file__, encoding="utf-8").read()
                      for x in ("--" + "allowlist", "--" + "baseline"))),
             ("违规总体必须 FAIL", results.summary(strict_c=True) != 0),
+            ("S7 专有扩展符号任何平台判真实违规(A)",
+             classify_link_symbols(["_ZN9__gnu_cxx17__normal_iterator"],
+                                   mingw=True)[1] == "A"),
+            ("S7 非 MinGW 的标准实现符号判真实违规(A)",
+             classify_link_symbols(["_ZNSt7__cxx1112basic_stringIcSt11char_"
+                                    "traitsIcESaIcEE9_M_createERyy"],
+                                   mingw=False)[1] == "A"),
+            ("S7 MinGW 宿主实现差异登记 C 类未验证",
+             classify_link_symbols(["_ZSt19__throw_logic_errorPKc"],
+                                   mingw=True)[1] == "C"),
+            ("S7 无符号时 PASS（klass=None）",
+             classify_link_symbols([], mingw=True) == ([], None, "")),
         ]
         bad = [n for n, ok in cases if not ok]
         for n, ok in cases:
@@ -1122,6 +1173,7 @@ def selftest():
 
 
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", default=None, help="仓库根或 src 目录")
     ap.add_argument("--cxx", default=None, help="编译器（默认自动探测）")

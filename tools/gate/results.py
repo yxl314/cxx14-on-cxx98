@@ -12,6 +12,8 @@ A/B/C 分类（不参与判定的只做交接标注）：
 """
 from __future__ import print_function
 
+from .console import safe_print
+
 CLASS_LABEL = {"A": "[A]", "B": "[B]", "C": "[C]"}
 
 
@@ -26,7 +28,7 @@ class Results(object):
         self.rows.append({"item": item, "detail": detail, "ok": bool(ok),
                           "hint": hint, "klass": klass})
         tag = CLASS_LABEL.get(klass, "")
-        print("%-*s %s%s%s" % (self.width, item[:self.width],
+        safe_print("%-*s %s%s%s" % (self.width, item[:self.width],
                                "PASS" if ok else "FAIL", tag,
                                "" if ok else "  <- " + hint))
         return ok
@@ -42,21 +44,21 @@ class Results(object):
         hard = [r for r in bad if r.get("klass") != "C"]
         if strict_c:
             hard = bad
-        print("\n小结：%d 项，FAIL %d 项"
+        safe_print("\n小结：%d 项，FAIL %d 项"
               "（A 真实违规 %d 项、C 客观未验证 %d 项%s、B 已按 owner 规则收口 %d 项）"
               % (len(self.rows), len(hard), len(a), len(c),
                  "" if not strict_c else "，--strict-c 计 FAIL", len(b)))
-        print("  C 类处置：%s" % (
+        safe_print("  C 类处置：%s" % (
             "计 FAIL（--strict-c）" if strict_c else "已登记明细、默认不计 FAIL"))
         if a:
-            print("  A 类真实违规清单：")
+            safe_print("  A 类真实违规清单：")
             for r in a:
-                print("    - %s：%s" % (r["item"], r["hint"]))
+                safe_print("    - %s：%s" % (r["item"], r["hint"]))
         if c:
-            print("  C 类客观未验证（%s）：" % (
+            safe_print("  C 类客观未验证（%s）：" % (
                 "计 FAIL" if strict_c else "登记，不计 FAIL"))
             for r in c:
-                print("    - %s：%s" % (r["item"], r["detail"]))
+                safe_print("    - %s：%s" % (r["item"], r["detail"]))
         return 0 if not hard else 1
 
 
@@ -78,15 +80,15 @@ class Checker(object):
         return bool(cond)
 
     def report(self, title, gate_mode, pass_extra="", env_error=False):
-        print("%s：检查 %d 项" % (title, self.checks))
+        safe_print("%s：检查 %d 项" % (title, self.checks))
         if self.violations:
-            print("违规 %d 项：" % len(self.violations))
+            safe_print("违规 %d 项：" % len(self.violations))
             for item in self.violations:
-                print("  - %s" % item)
-            print("小结：FAIL（违规 %d）" % len(self.violations))
+                safe_print("  - %s" % item)
+            safe_print("小结：FAIL（违规 %d）" % len(self.violations))
             if env_error:
                 return 2
             return 1 if gate_mode else 0
-        print("SUMMARY violations=0")
-        print("小结：PASS（%s）" % pass_extra)
+        safe_print("SUMMARY violations=0")
+        safe_print("小结：PASS（%s）" % pass_extra)
         return 0

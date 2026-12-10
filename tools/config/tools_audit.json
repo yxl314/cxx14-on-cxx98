@@ -1,5 +1,9 @@
 {
   "_doc": "tools_audit.py 的可审计例外（仅 --profile gate 生效）：按「工具文件 + 规则」登记，必须写理由。只允许登记本轮未修订的存量工具；本轮修订/新增的工具必须修到阈值内，不得靠例外掩盖。",
+  "cpd": {
+    "missing_tool_exit_code": 77,
+    "_doc": "CPD 外部工具（jscpd / pmd cpd）都缺失时的退出码：77 = CTest SKIP 约定（CTest >= 3.9 用 SKIP_RETURN_CODE 77 记 Skipped；无该属性的旧 CTest 由 tests/CMakeLists.txt 传 --cpd-missing-ok 改为 0）。工具存在时 CPD 仍按重复块严格判 FAIL。"
+  },
   "exceptions": [
     {
       "path": "api_guard.py",

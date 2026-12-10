@@ -11,4 +11,4 @@
 # 本文件共 1 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/move/move.hpp
-cxx14/move/move.hpp:583 sha=c2b7df6201fd [EH] make_rvalue 返回 rvalue<T> 的 cleanup landing-pad 收尾行（函数体已覆盖）
+cxx14/move/move.hpp:606 sha=c2b7df6201fd [EH] make_rvalue 返回 rvalue<T> 的 cleanup landing-pad 收尾行（函数体已覆盖）

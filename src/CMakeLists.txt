@@ -83,14 +83,21 @@ if(NOT MSVC)
   include(CheckLibraryExists)
   # 编译器切换后必须重测（缓存变量不跨工具链复用）。
   unset(CXX14_ATOMIC_LOCK_FREE_LINKS CACHE)
+  unset(CXX14_ATOMIC_LOCK_FREE_LINKS_WITH_LIBATOMIC CACHE)
   unset(CXX14_HAVE_LIBATOMIC CACHE)
   set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
   # 必须继承构建旗标（-m32 等）：否则 32 位构建下探针按 64 位内联通过，
   # 漏掉 libatomic 依赖（clang22 -m32 实测 __atomic_compare_exchange 未定义）。
-  set(CMAKE_REQUIRED_FLAGS "-std=c++98 ${CMAKE_CXX_FLAGS}")
+  # 但**必须剥离严格告警旗标**（-Werror/-pedantic-errors/…）：探针源码里的
+  # long long/5LL 在严格档下被判失败，会让“工具链本就自足”误报成链接不自足，
+  # 进而无谓追加 libatomic 或打印 AUD-001 WARNING（矩阵 D-2/R27）。
+  set(_cxx14_saved_probe_flags "${CMAKE_CXX_FLAGS}")
+  cxx14_probe_safe_flags(_cxx14_probe_flags "${CMAKE_CXX_FLAGS}")
+  set(CMAKE_CXX_FLAGS "${_cxx14_probe_flags}")
+  set(CMAKE_REQUIRED_FLAGS "-std=c++98")
   # 老 glibc（<2.34）上 pthread 符号不在 libc，探针需与库目标同口径。
   set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_THREAD_LIBS_INIT}")
-  check_cxx_source_compiles("
+  set(_cxx14_lock_free_probe "
 #include <cxx14/atomic/atomic.hpp>
 int main() {
   cxx14::atomic<int> __a(0);
@@ -103,22 +110,36 @@ int main() {
   __ll.fetch_add(1);
   ++__ll;
   return __a.is_lock_free() ? 0 : 1;
-}"
+}")
+  check_cxx_source_compiles("${_cxx14_lock_free_probe}"
     CXX14_ATOMIC_LOCK_FREE_LINKS)
+  if(NOT CXX14_ATOMIC_LOCK_FREE_LINKS)
+    # 与 R26 的 libatomic 探测同口径：check_library_exists 只查隐式库路径，
+    # clang -m32 等驱动看不到 gcc 的 32 位 libatomic 目录 → 会误判“未找到”并
+    # 打印 AUD-001 WARNING。这里退回裸名 -latomic 做真实链接探测，能链上就
+    # 视为“按证据需要 libatomic”，不再当链接不自足（矩阵 D-2/R27）。
+    set(CMAKE_REQUIRED_LIBRARIES "${CMAKE_THREAD_LIBS_INIT};atomic")
+    check_cxx_source_compiles("${_cxx14_lock_free_probe}"
+      CXX14_ATOMIC_LOCK_FREE_LINKS_WITH_LIBATOMIC)
+  endif()
   unset(CMAKE_REQUIRED_INCLUDES)
   unset(CMAKE_REQUIRED_FLAGS)
   unset(CMAKE_REQUIRED_LIBRARIES)
+  set(CMAKE_CXX_FLAGS "${_cxx14_saved_probe_flags}")
+  unset(_cxx14_saved_probe_flags)
+  unset(_cxx14_probe_flags)
   if(NOT CXX14_ATOMIC_LOCK_FREE_LINKS)
     check_library_exists(atomic __atomic_is_lock_free "" CXX14_HAVE_LIBATOMIC)
-    if(CXX14_HAVE_LIBATOMIC)
+    if(CXX14_HAVE_LIBATOMIC OR CXX14_ATOMIC_LOCK_FREE_LINKS_WITH_LIBATOMIC)
       target_link_libraries(cxx14_smart_ptr PUBLIC atomic)
-      message(STATUS "AUD-001: is_lock_free 需要 libatomic（clang≤18 库调用），已为 cxx14_smart_ptr 追加 PUBLIC 链接")
+      message(STATUS "AUD-001: is_lock_free 需要 libatomic（clang≤18 库调用 / 32 位目标），已为 cxx14_smart_ptr 追加 PUBLIC 链接")
     else()
       message(WARNING "AUD-001: atomic<T>::is_lock_free() 链接不自足且未找到 libatomic（clang≤18 需要，g++/clang22 不需要）")
     endif()
   else()
     message(STATUS "AUD-001: 原子内建自足（is_lock_free 已内联，无需 libatomic）")
   endif()
+  unset(_cxx14_lock_free_probe)
 endif()
 
 # Apple clang 走 libc++/libc++abi：exception_ptr 的 __cxa_* 入口在

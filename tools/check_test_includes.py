@@ -22,6 +22,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                            # noqa: E402
+from gate.console import configure_stdio  # noqa: E402
 from gate.source import INCLUDE_ANGLE_RE, iter_files  # noqa: E402
 
 PROF = profile.load()
@@ -62,6 +63,7 @@ def scan(root, include_root, tests_root):
 
 
 def main():
+    configure_stdio()
     ap = argparse.ArgumentParser(description="测试包含粒度守卫")
     ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")
     args = ap.parse_args()
