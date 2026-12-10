@@ -27,37 +27,37 @@ cxx14/container/deque.hpp:3337 sha=d12de150912b [defensive] map 富余压缩分�
 cxx14/container/deque.hpp:3338 sha=43c3f4e0269c [defensive] map 富余压缩分支不可达（见 3326）
 
 ## cxx14/container/forward_list.hpp
-cxx14/container/forward_list.hpp:215 sha=31c88d320a00 [UB] _M_transfer_after 的 __end==0 分支：仅 splice_after(pos,other,before_first,before_last) 传入 before_last==before_begin()（UB 前置条件违反）时可达
-cxx14/container/forward_list.hpp:221 sha=30c23ca45cf0 [UB] 同上：UB 前置条件违反时把后继置 0
-cxx14/container/forward_list.hpp:326 sha=adf85ebb115e [defensive] _Fwd_list_iterator::_M_next() 的 _M_node==0 防御臂：resize 游标从 before_begin 出发、迭代器均非 end
-cxx14/container/forward_list.hpp:329 sha=6a683b4e69c1 [defensive] 同上：_M_node==0 时返回默认迭代器的防御性 return
-cxx14/container/forward_list.hpp:1066 sha=d6c3495955ad [measurement] 分配器相等比较臂：有状态 IdAlloc 的不等分派在 gcov 记到 1067 行（已覆盖），本行仅默认无状态分配器的编译期恒真臂
-cxx14/container/forward_list.hpp:2246 sha=826abf3a973b [UB] _M_splice_after 游标走到 null：仅 before_last 不可从 before 到达（UB 前置条件违反）时可达
+cxx14/container/forward_list.hpp:199 sha=31c88d320a00 [UB] _M_transfer_after 的 __end==0 分支：仅 splice_after(pos,other,before_first,before_last) 传入 before_last==before_begin()（UB 前置条件违反）时可达
+cxx14/container/forward_list.hpp:205 sha=30c23ca45cf0 [UB] 同上：UB 前置条件违反时把后继置 0
+cxx14/container/forward_list.hpp:310 sha=adf85ebb115e [defensive] _Fwd_list_iterator::_M_next() 的 _M_node==0 防御臂：resize 游标从 before_begin 出发、迭代器均非 end
+cxx14/container/forward_list.hpp:313 sha=6a683b4e69c1 [defensive] 同上：_M_node==0 时返回默认迭代器的防御性 return
+cxx14/container/forward_list.hpp:1050 sha=d6c3495955ad [measurement] 分配器相等比较臂：有状态 IdAlloc 的不等分派在 gcov 记到 1067 行（已覆盖），本行仅默认无状态分配器的编译期恒真臂
+cxx14/container/forward_list.hpp:2230 sha=826abf3a973b [UB] _M_splice_after 游标走到 null：仅 before_last 不可从 before 到达（UB 前置条件违反）时可达
 
 ## cxx14/container/list.hpp
-cxx14/container/list.hpp:967 sha=6d5f54989e9f [measurement] POC-MA/always_equal 编译期常量臂：默认分配器恒 true；有状态 IdAlloc 的不等分派记到 968-970 行（已覆盖）
-cxx14/container/list.hpp:1635 sha=0478632495e4 [UB] list::swap 分配器不等的简化 C++98 契约：前置条件违反（UB）才进入 abort 分支
-cxx14/container/list.hpp:1636 sha=0be69d739129 [UB] 同上：分配器不等 swap 为 UB，abort 仅前置条件违反可达
-cxx14/container/list.hpp:2009 sha=83beae66f527 [measurement] _M_merge 比较调用的跨实例化块号合并残臂（block 1 全臂已覆盖等价语义）
-cxx14/container/list.hpp:2261 sha=5b196b280b76 [defensive] _List_node_base::_M_transfer 的空区间守卫：所有 splice 调用点先排除空区间
+cxx14/container/list.hpp:948 sha=6d5f54989e9f [measurement] POC-MA/always_equal 编译期常量臂：默认分配器恒 true；有状态 IdAlloc 的不等分派记到 968-970 行（已覆盖）
+cxx14/container/list.hpp:1616 sha=0478632495e4 [UB] list::swap 分配器不等的简化 C++98 契约：前置条件违反（UB）才进入 abort 分支
+cxx14/container/list.hpp:1617 sha=0be69d739129 [UB] 同上：分配器不等 swap 为 UB，abort 仅前置条件违反可达
+cxx14/container/list.hpp:1990 sha=83beae66f527 [measurement] _M_merge 比较调用的跨实例化块号合并残臂（block 1 全臂已覆盖等价语义）
+cxx14/container/list.hpp:2242 sha=5b196b280b76 [defensive] _List_node_base::_M_transfer 的空区间守卫：所有 splice 调用点先排除空区间
 
 ## cxx14/container/vector.hpp
-cxx14/container/vector.hpp:548 sha=c8899b5d6848 [defensive] __vector_shrink_to_fit 的 capacity==size 守卫：公开 _M_shrink_to_fit 已先短路，冗余防御
-cxx14/container/vector.hpp:549 sha=3fa97fd8f89f [defensive] 同上：冗余防御 return false
-cxx14/container/vector.hpp:633 sha=2245f3cf71bc [EH] _Vector_base 析构签名行 EH 行映射（函数体 667-668 已覆盖）
-cxx14/container/vector.hpp:1220 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/container/vector.hpp:1421 sha=1e463d484649 [EH] ~vector() 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:1762 sha=9a10235d9400 [EH] back() const 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:1814 sha=789be81c5a19 [EH] pop_back() 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:1934 sha=bf05f859c7ca [EH] swap(vector&) 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:2166 sha=930f93c1bc83 [defensive] _M_check_len 的上溢防御臂：前置 max_size()-size()<n 检查已排除 __len<size()/__len>max_size()
-cxx14/container/vector.hpp:2174 sha=e9fee0774473 [EH] _M_erase_at_end 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:2770 sha=9a7aec8413c0 [EH] vector<bool> tag 移动构造签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:2813 sha=df307b6288e0 [defensive] vector<bool> tag 移动赋值的位分配器相等比较：默认无状态分配器实例化下该比较编译期恒真，其「不等」臂为编译期不可达；运行期不等的有状态分配器分派由同一条件在 gcov 归属行 2814 的实例覆盖
-cxx14/container/vector.hpp:3049 sha=bf05f859c7ca [EH] vector<bool>::swap 签名行 EH 行映射（函数体已覆盖）
-cxx14/container/vector.hpp:3352 sha=930f93c1bc83 [defensive] vector<bool>::_M_check_len 的上溢防御臂（同上）
-cxx14/container/vector.hpp:3789 sha=19fd5c1745d1 [defensive] _M_default_append 仅在 resize 增长时调用，__n 恒 >0
-cxx14/container/vector.hpp:4106 sha=03146d138207 [measurement] tag insert 的 `&& __position == end()` 跨实例化块号合并残臂（其余 6 臂 covered，等价路径已覆盖）
+cxx14/container/vector.hpp:545 sha=c8899b5d6848 [defensive] __vector_shrink_to_fit 的 capacity==size 守卫：公开 _M_shrink_to_fit 已先短路，冗余防御
+cxx14/container/vector.hpp:546 sha=3fa97fd8f89f [defensive] 同上：冗余防御 return false
+cxx14/container/vector.hpp:630 sha=2245f3cf71bc [EH] _Vector_base 析构签名行 EH 行映射（函数体 667-668 已覆盖）
+cxx14/container/vector.hpp:1215 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
+cxx14/container/vector.hpp:1416 sha=1e463d484649 [EH] ~vector() 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:1757 sha=9a10235d9400 [EH] back() const 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:1809 sha=789be81c5a19 [EH] pop_back() 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:1929 sha=bf05f859c7ca [EH] swap(vector&) 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:2161 sha=930f93c1bc83 [defensive] _M_check_len 的上溢防御臂：前置 max_size()-size()<n 检查已排除 __len<size()/__len>max_size()
+cxx14/container/vector.hpp:2169 sha=e9fee0774473 [EH] _M_erase_at_end 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:2765 sha=9a7aec8413c0 [EH] vector<bool> tag 移动构造签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:2808 sha=df307b6288e0 [defensive] vector<bool> tag 移动赋值的位分配器相等比较：默认无状态分配器实例化下该比较编译期恒真，其「不等」臂为编译期不可达；运行期不等的有状态分配器分派由同一条件在 gcov 归属行 2814 的实例覆盖
+cxx14/container/vector.hpp:3044 sha=bf05f859c7ca [EH] vector<bool>::swap 签名行 EH 行映射（函数体已覆盖）
+cxx14/container/vector.hpp:3347 sha=930f93c1bc83 [defensive] vector<bool>::_M_check_len 的上溢防御臂（同上）
+cxx14/container/vector.hpp:3784 sha=19fd5c1745d1 [defensive] _M_default_append 仅在 resize 增长时调用，__n 恒 >0
+cxx14/container/vector.hpp:4101 sha=03146d138207 [measurement] tag insert 的 `&& __position == end()` 跨实例化块号合并残臂（其余 6 臂 covered，等价路径已覆盖）
 
 ## cxx14/container/map.hpp
 cxx14/container/map.hpp:506 sha=042b5ff46e38 [measurement] at() 的 `lower_bound` 短路表达式：跨实例化 lcov 块号合并残臂（block 1 全臂 covered，命中/未命中语义已覆盖）

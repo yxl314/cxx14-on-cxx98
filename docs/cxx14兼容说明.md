@@ -26,7 +26,6 @@ C++11/14 已废弃/移除项一律不提供（P6）。
 
 公开面：仓库内部一律 `std::` → `cxx14::`；消费者只包含伞头 `<cxx14/cxx14.hpp>` 或 17 个模块聚合头
 `<cxx14/<域>/<域>.hpp>`（单头自足、任意顺序）；细头与 `detail/` 不承诺兼容（`check_layout.py` 强制）。
-`detail/platform/support/ext_shim.hpp` 必须与 `ext_shim_end.hpp` 成对使用（伞头有防护诊断）。
 
 ## 2. 语言特性
 
@@ -214,9 +213,28 @@ over-aligned 1..256 支持，>256 或非法对齐在实例化期编译期拒绝�
 
 **编译器开关边界**：
 
-- `-fno-exceptions`：`error` 模块的 `error_code`/`system_error`/`error_category` 等非抛路径完整可用；
-  内部 `__throw_*` 助手退化为 `abort()`；`exception_ptr`/`nested_exception`/`future` 不提供
-  （`future` 以 `#error` 明确拒绝）。其它模块不在承诺内。
+- `-fno-exceptions`：**承诺仅限 `error` 模块公开面**——`error` 模块的 `error_code`/`system_error`/
+  `error_category` 等非抛路径完整可用；内部 `__throw_*` 助手退化为 `abort()`；
+  `exception_ptr`/`nested_exception`/`future` 不提供（`future` 以 `#error` 明确拒绝）。
+  **容器 / 智能指针等其它模块依赖异常，不在 `-fno-exceptions` 承诺内**：`smart_ptr` 聚合头在
+  `-fno-exceptions` 下直接编译失败（`shared_ptr_base.hpp:301 throw bad_weak_ptr()`），`container`
+  聚合头单独包含虽可通过，但实例化容器插入等会抛路径即失败。实测（本机 g++ 15.2 / clang++ 22.1）：
+  ```bash
+  $ cat > noexc.cpp <<'EOF'
+  #include <cxx14/error/error.hpp>
+  int main() { return 0; }
+  EOF
+  $ g++ -std=c++98 -fno-exceptions -Iinclude -c noexc.cpp -o noexc.o && echo GXX_OK
+  GXX_OK
+  $ clang++ -std=c++98 -fno-exceptions -Iinclude -c noexc.cpp -o noexc.o && echo CLANG_OK
+  CLANG_OK
+  $ g++ -std=c++98 -fno-exceptions -Iinclude -c - <<'EOF'
+  #include <cxx14/smart_ptr/smart_ptr.hpp>
+  int main() { return 0; }
+  EOF
+  include/cxx14/smart_ptr/shared_ptr_base.hpp:301:24: error: exception handling disabled,
+        use '-fexceptions' to enable
+  ```
 - `-fno-rtti`：`type_index` 构造在编译层明确报错（不静默坏语义）；`get_deleter` 返回 0。
 - 未测试即未确认：仅承诺第四节所列平台/编译器组合，其余组合不做保证。
 
@@ -226,7 +244,7 @@ over-aligned 1..256 支持，>256 或非法对齐在实例化期编译期拒绝�
 |---|---|---|---|
 | `initializer_list` 构造/插入 | C++11 | C | 数组 + 迭代器 / 逐个 `push_back` |
 | `constexpr` 求值（变量/函数/构造） | C++11/14 | C | `enum` / `static const` / 运行期函数 |
-| `nullptr` / `nullptr_t` | C++11 | C | `NULL` / `0`（内部替身仅用于逐字保留 GCC 源） |
+| `nullptr` / `nullptr_t` | C++11 | C | `NULL` / `0`；公开面不提供 `nullptr_t`，内部仅有 smart_ptr 忠实移植 GCC 源所需的 `_Sp_nullptr_t*` 标记类型（不属于公开面；历史 `cxx14::null_ptr` 替身对象已随兼容层删除） |
 | `char16_t` / `char32_t` / `u16string` / `u32string` | C++11 | C | 不提供 |
 | `auto` / `decltype` / 尾置返回 / range-for / lambda | C++11 | C | 见 §2 |
 | `thread_local` / `alignas` / UDL / 继承构造 / 委托构造 | C++11 | C | 见 §2 |
