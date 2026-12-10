@@ -1,11 +1,9 @@
-// ===========================================================================
 // atomic_flag_test.cpp —— atomic_flag 契约（[atomics.flag]）
 //
 // test_and_set / clear 的返回值与状态迁移；默认构造即 clear（本库文档化差异，
 // ATOMIC_FLAG_INIT 属 D 类不提供）；自由函数 atomic_flag_test_and_set /
 // atomic_flag_clear；同一 flag 的多次 test_and_set 幂等；不同 flag 独立。
 // 黑盒：只 include <cxx14/atomic/atomic.hpp>。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 

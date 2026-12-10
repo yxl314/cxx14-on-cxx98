@@ -1,18 +1,12 @@
-// ===========================================================================
 // 最小复现（不依赖本库）：GCC 15.2 在 -O1/-Os 下会把一对可替换
 // operator new/delete 优化消除（-O0/-O2/-O3、clang++、GCC 4.4.7 不消除），
-// 使「替换全局 new/delete 计数」的测试在 -O1/-Os 误报失败。
+// 使「替换全局 new/delete 计数」的测试在 -O1/-Os 误报失败（与库语义无关）。
 //
 //   g++ -std=c++98 -O0 repro_new_delete_elision.cpp && ./a.out   # delta=1
 //   g++ -std=c++98 -O1 repro_new_delete_elision.cpp && ./a.out   # delta=0（被消除）
 //
-// 影响：本库 move_optim_test/move_exception_test 用替换 new/delete 计数，
-// 在 g++15 -O1/-Os 下 move_optim_test 出现 1 个误报（与库语义无关）。
-//
-// 门禁口径：本文件是「复现/证据」，只做**编译成功**门禁（CTest
-// cxx14_cross_compile_repro_new_delete_elision）；delta 取值依赖优化器行为
-// （-O0=1、g++15 -O1=0），不做运行断言。
-// ===========================================================================
+// 门禁口径：本文件是「复现/证据」，只做**编译成功**门禁；delta 取值依赖优化器
+// 行为（-O0=1、g++15 -O1=0），不做运行断言。
 #include <cstdio>
 #include <cstdlib>
 #include <new>

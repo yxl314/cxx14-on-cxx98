@@ -1,23 +1,13 @@
-/* 覆盖率补充（A-R4 修复后置任务）：packaged_task / async 的 tag<_Fn> 构造
- * 0..8 元**每一种元数**都实例化并真实执行，thread 的丢弃结果调用补 8 元。
- *
- * 背景：A-R4-COMPOSITE-002/003 为 concurrency/future.hpp 新增了 tag 形参族
- * （packaged_task 9 个 tag 构造、async tag 策略/默认策略 0..8 元、
- * _Task_state/_Deferred_state/_Async_state_impl/_Bind_simple 的 tag 构造、
- * _Async_tag_maker::_M_make_async/_M_make_deferred 0..8 元、_Task_state::_M_reset
- * 的移动重建），既有测试只覆盖 0..2 元，其余元数模板实例化后代码行无执行记录。
- * 本 TU 对每种元数各建/执行/取值一次，并覆盖：
- *   * packaged_task tag 构造 0..8 元：构造 + get_future + operator() + get +
- *     reset()（_Task_state::_M_reset 的 tag 移动行）+ 异常传播（1 例）；
- *   * async tag 载体重载 0..8 元：launch::async（_M_make_async 行）、
- *     launch::deferred（_M_make_deferred 行）、默认策略（async|deferred），
- *     各自 wait/get；异常传播 1 例；
- *   * thread：无 result_type 非 void 函数对象 0..7 元 + tag 载体 8 元
- *     （_Invoke_discard 0..8 元直接调用行；thread 普通构造上限 callable+7，
- *      8 元经 tag 构造达成）。
- * 结构性不可达（不可注入）：__async_run 的 system_error 回退分支、任务体
- * 抛异常时的 EH landing-pad —— 由 lead 统一在覆盖率例外文件登记。
- */
+/* packaged_task / async 的 tag<_Fn> 构造 0..8 元每一种元数都实例化并真实执行，
+ * thread 的丢弃结果调用补 8 元。
+ * packaged_task 覆盖构造 + get_future + operator() + get + reset()
+ * （_Task_state::_M_reset 的 tag 移动行）+ 异常传播；async tag 载体重载覆盖
+ * launch::async（_M_make_async 行）、launch::deferred（_M_make_deferred 行）与
+ * 默认策略（async|deferred）各自 wait/get 及异常传播；thread 覆盖无
+ * result_type 的非 void 函数对象 0..7 元 + tag 载体 8 元（thread 普通构造上限
+ * callable+7，8 元经 tag 构造达成）。
+ * 结构性不可达（不可注入）：__async_run 的 system_error 回退分支、任务体抛异常
+ * 时的 EH landing-pad。 */
 #include <cxx14/concurrency/concurrency.hpp>
 
 #include <gtest/gtest.h>
@@ -122,7 +112,6 @@ private:
 
 } // namespace
 
-/* packaged_task tag 构造 0 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity0)
 {
   MoveOnlyArity fn(10);
@@ -139,7 +128,6 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity0)
   pt();
   EXPECT_EQ(20, fu2.get());
 }
-/* packaged_task tag 构造 1 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity1)
 {
   MoveOnlyArity fn(10);
@@ -149,14 +137,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity1)
   pt(1);
   EXPECT_EQ(10 + 1, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1);
   EXPECT_EQ(22, fu2.get());
 }
-/* packaged_task tag 构造 2 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity2)
 {
   MoveOnlyArity fn(10);
@@ -166,14 +152,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity2)
   pt(1, 1);
   EXPECT_EQ(10 + 2, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1);
   EXPECT_EQ(24, fu2.get());
 }
-/* packaged_task tag 构造 3 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity3)
 {
   MoveOnlyArity fn(10);
@@ -183,14 +167,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity3)
   pt(1, 1, 1);
   EXPECT_EQ(10 + 3, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1, 1);
   EXPECT_EQ(26, fu2.get());
 }
-/* packaged_task tag 构造 4 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity4)
 {
   MoveOnlyArity fn(10);
@@ -200,14 +182,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity4)
   pt(1, 1, 1, 1);
   EXPECT_EQ(10 + 4, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1, 1, 1);
   EXPECT_EQ(28, fu2.get());
 }
-/* packaged_task tag 构造 5 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity5)
 {
   MoveOnlyArity fn(10);
@@ -217,14 +197,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity5)
   pt(1, 1, 1, 1, 1);
   EXPECT_EQ(10 + 5, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1, 1, 1, 1);
   EXPECT_EQ(30, fu2.get());
 }
-/* packaged_task tag 构造 6 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity6)
 {
   MoveOnlyArity fn(10);
@@ -234,14 +212,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity6)
   pt(1, 1, 1, 1, 1, 1);
   EXPECT_EQ(10 + 6, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1, 1, 1, 1, 1);
   EXPECT_EQ(32, fu2.get());
 }
-/* packaged_task tag 构造 7 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity7)
 {
   MoveOnlyArity fn(10);
@@ -251,14 +227,12 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity7)
   pt(1, 1, 1, 1, 1, 1, 1);
   EXPECT_EQ(10 + 7, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
   pt(1, 1, 1, 1, 1, 1, 1);
   EXPECT_EQ(34, fu2.get());
 }
-/* packaged_task tag 构造 8 元：构造 + get_future + 执行 + get + reset 移动重建。 */
 TEST(FutureTagArity, PackagedTaskTagCtorArity8)
 {
   MoveOnlyArity fn(10);
@@ -268,7 +242,6 @@ TEST(FutureTagArity, PackagedTaskTagCtorArity8)
   pt(1, 1, 1, 1, 1, 1, 1, 1);
   EXPECT_EQ(10 + 8, fu1.get());
 
-  /* reset()：_Task_state::_M_reset 以 tag 移动重建状态（累加器状态保留）。 */
   pt.reset();
   EXPECT_TRUE(pt.valid());
   cxx14::future<int> fu2 = pt.get_future();
@@ -286,7 +259,6 @@ TEST(FutureTagArity, PackagedTaskTagCtorPropagatesException)
   EXPECT_THROW(fu.get(), std::runtime_error);
 }
 
-/* async tag 重载 0 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity0)
 {
   MoveOnlyArity fn(10);
@@ -294,7 +266,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity0)
   fu.wait();
   EXPECT_EQ(10 + 0, fu.get());
 }
-/* async tag 重载 1 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity1)
 {
   MoveOnlyArity fn(10);
@@ -302,7 +273,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity1)
   fu.wait();
   EXPECT_EQ(10 + 1, fu.get());
 }
-/* async tag 重载 2 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity2)
 {
   MoveOnlyArity fn(10);
@@ -310,7 +280,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity2)
   fu.wait();
   EXPECT_EQ(10 + 2, fu.get());
 }
-/* async tag 重载 3 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity3)
 {
   MoveOnlyArity fn(10);
@@ -318,7 +287,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity3)
   fu.wait();
   EXPECT_EQ(10 + 3, fu.get());
 }
-/* async tag 重载 4 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity4)
 {
   MoveOnlyArity fn(10);
@@ -326,7 +294,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity4)
   fu.wait();
   EXPECT_EQ(10 + 4, fu.get());
 }
-/* async tag 重载 5 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity5)
 {
   MoveOnlyArity fn(10);
@@ -334,7 +301,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity5)
   fu.wait();
   EXPECT_EQ(10 + 5, fu.get());
 }
-/* async tag 重载 6 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity6)
 {
   MoveOnlyArity fn(10);
@@ -342,7 +308,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity6)
   fu.wait();
   EXPECT_EQ(10 + 6, fu.get());
 }
-/* async tag 重载 7 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity7)
 {
   MoveOnlyArity fn(10);
@@ -350,7 +315,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity7)
   fu.wait();
   EXPECT_EQ(10 + 7, fu.get());
 }
-/* async tag 重载 8 元（launch::async）。 */
 TEST(FutureTagArity, AsyncLaunchAsyncTagArity8)
 {
   MoveOnlyArity fn(10);
@@ -358,7 +322,6 @@ TEST(FutureTagArity, AsyncLaunchAsyncTagArity8)
   fu.wait();
   EXPECT_EQ(10 + 8, fu.get());
 }
-/* async tag 重载 0 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity0)
 {
   MoveOnlyArity fn(10);
@@ -366,98 +329,81 @@ TEST(FutureTagArity, AsyncLaunchDeferredTagArity0)
   /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 0, fu.get());
 }
-/* async tag 重载 1 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity1)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 1, fu.get());
 }
-/* async tag 重载 2 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity2)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 2, fu.get());
 }
-/* async tag 重载 3 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity3)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 3, fu.get());
 }
-/* async tag 重载 4 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity4)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 4, fu.get());
 }
-/* async tag 重载 5 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity5)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 5, fu.get());
 }
-/* async tag 重载 6 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity6)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1, 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 6, fu.get());
 }
-/* async tag 重载 7 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity7)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1, 1, 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 7, fu.get());
 }
-/* async tag 重载 8 元（launch::deferred）。 */
 TEST(FutureTagArity, AsyncLaunchDeferredTagArity8)
 {
   MoveOnlyArity fn(10);
   cxx14::future<int> fu = cxx14::async(cxx14::launch::deferred, cxx14::move(fn), 1, 1, 1, 1, 1, 1, 1, 1);
-  /* deferred：get 时在调用线程执行（_M_make_deferred 行）。 */
   EXPECT_EQ(cxx14::future_status::deferred,
             fu.wait_for(cxx14::chrono::milliseconds(0)));
-  fu.wait(); /* deferred：wait 触发任务执行 */
+  fu.wait();
   EXPECT_EQ(10 + 8, fu.get());
 }
-/* async tag 重载 0 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity0)
 {
   MoveOnlyArity fn(10);
@@ -465,7 +411,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity0)
   fu.wait();
   EXPECT_EQ(10 + 0, fu.get());
 }
-/* async tag 重载 1 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity1)
 {
   MoveOnlyArity fn(10);
@@ -473,7 +418,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity1)
   fu.wait();
   EXPECT_EQ(10 + 1, fu.get());
 }
-/* async tag 重载 2 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity2)
 {
   MoveOnlyArity fn(10);
@@ -481,7 +425,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity2)
   fu.wait();
   EXPECT_EQ(10 + 2, fu.get());
 }
-/* async tag 重载 3 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity3)
 {
   MoveOnlyArity fn(10);
@@ -489,7 +432,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity3)
   fu.wait();
   EXPECT_EQ(10 + 3, fu.get());
 }
-/* async tag 重载 4 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity4)
 {
   MoveOnlyArity fn(10);
@@ -497,7 +439,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity4)
   fu.wait();
   EXPECT_EQ(10 + 4, fu.get());
 }
-/* async tag 重载 5 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity5)
 {
   MoveOnlyArity fn(10);
@@ -505,7 +446,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity5)
   fu.wait();
   EXPECT_EQ(10 + 5, fu.get());
 }
-/* async tag 重载 6 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity6)
 {
   MoveOnlyArity fn(10);
@@ -513,7 +453,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity6)
   fu.wait();
   EXPECT_EQ(10 + 6, fu.get());
 }
-/* async tag 重载 7 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity7)
 {
   MoveOnlyArity fn(10);
@@ -521,7 +460,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagArity7)
   fu.wait();
   EXPECT_EQ(10 + 7, fu.get());
 }
-/* async tag 重载 8 元（默认策略 async|deferred）。 */
 TEST(FutureTagArity, AsyncDefaultPolicyTagArity8)
 {
   MoveOnlyArity fn(10);
@@ -546,7 +484,6 @@ TEST(FutureTagArity, AsyncDefaultPolicyTagPropagatesException)
   EXPECT_THROW(fu.get(), std::runtime_error);
 }
 
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 0 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity0)
 {
   int sink = 0;
@@ -555,7 +492,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity0)
   t.join();
   EXPECT_EQ(1, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 1 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity1)
 {
   int sink = 0;
@@ -564,7 +500,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity1)
   t.join();
   EXPECT_EQ(2, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 2 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity2)
 {
   int sink = 0;
@@ -573,7 +508,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity2)
   t.join();
   EXPECT_EQ(3, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 3 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity3)
 {
   int sink = 0;
@@ -582,7 +516,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity3)
   t.join();
   EXPECT_EQ(4, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 4 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity4)
 {
   int sink = 0;
@@ -591,7 +524,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity4)
   t.join();
   EXPECT_EQ(5, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 5 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity5)
 {
   int sink = 0;
@@ -600,7 +532,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity5)
   t.join();
   EXPECT_EQ(6, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 6 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity6)
 {
   int sink = 0;
@@ -609,7 +540,6 @@ TEST(FutureTagArity, ThreadDiscardResultArity6)
   t.join();
   EXPECT_EQ(7, sink);
 }
-/* thread 丢弃结果：无 result_type 的非 void 函数对象 7 元。 */
 TEST(FutureTagArity, ThreadDiscardResultArity7)
 {
   int sink = 0;
@@ -629,4 +559,3 @@ TEST(FutureTagArity, ThreadDiscardResultArity8ViaTag)
   t.join();
   EXPECT_EQ(8, sink);
 }
-

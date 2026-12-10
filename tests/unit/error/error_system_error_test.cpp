@@ -657,12 +657,10 @@ TEST(ErrorSystemError, ComparisonBranchCoverage)
 	             == cxx14::error_code(6, cxx14::generic_category()));
 }
 
-/* BUG-ERROR-009 回归（2026-12-07 已修复转绿）：历史上
- * _System_error_category::equivalent(const error_code&, int) 多了一个
- * `default_error_condition(i) == code` 操作数，使 generic_category 的 code
- * 被 system_category 误判等价；C++14 std 语义 = *this == code.category()
- * && code.value() == i（GCC 6.4 参考源 system_error.cc 也只有基类实现）。
- * 本用例保留为回归保护：任何人重新引入该操作数会立即失败。 */
+/* 回归保护：_System_error_category::equivalent(const error_code&, int) 不得多出
+ * `default_error_condition(i) == code` 操作数（会把 generic_category 的 code 误判
+ * 为 system_category 等价）；C++14 语义 = *this == code.category()
+ * && code.value() == i。重新引入该操作数会立即失败。 */
 TEST(ErrorSystemError, KnownBugSystemCategoryEquivalentCode)
 {
 	const cxx14::error_code generic_enoent(ENOENT, cxx14::generic_category());
@@ -704,10 +702,10 @@ TEST(ErrorSystemError, MatchesStdOracle)
 	ASSERT_EQ((int)(sizeof(err_se_local_cases) / sizeof(err_se_local_cases[0])),
 	          std_count);
 	const ERR_SE_CASE *std_cases = err_se_std_cases();
-	/* 参考侧宿主能力（task-137）：旧 libstdc++（5.4 实测）未实现 system_category()
-	 * 的 POSIX errno → generic 映射（C++14 [syserr] 要求）。这类“旧宿主参考侧
-	 * 语义差异”按 D 类平台边界处理：参考侧放宽（跳过等值比对），C++98 侧仍断言
-	 * 标准语义（cxx14=1）。现代宿主上参考侧值=1，等值比对照常严格。 */
+	/* 参考侧宿主能力：旧 libstdc++ 未实现 system_category() 的 POSIX errno →
+	 * generic 映射（C++14 [syserr] 要求）。这类“旧宿主参考侧语义差异”按 D 类平台
+	 * 边界处理：参考侧放宽（跳过等值比对），C++98 侧仍断言标准语义。现代宿主上
+	 * 参考侧值=1，等值比对照常严格。 */
 	const int std_posix_system_mapping = err_se_std_has_posix_system_mapping();
 	for (int i = 0; i < std_count; ++i)
 	{
@@ -732,12 +730,10 @@ TEST(ErrorSystemError, MatchesStdOracle)
 	}
 }
 
-/* -O0 覆盖率重基线（task-139）暴露的 BUG-ERROR-009 修复缺口：
- * `_System_error_category::equivalent(const error_code&, int)` 的
- * `*this == __code.category() && __code.value() == __i` 中，**category 相同、
- * value 不同** 时第二个操作数 false 方向从未被测（-O3 时该臂因行号偏移
- * 被误当作 cleanup landing-pad 登记为不可达；-O0 下归属回真实条件分支）。
- * C++14 [syserr.errcat.virtuals]/7 默认行为：类别相同且值相等才等价。 */
+/* `_System_error_category::equivalent(const error_code&, int)` 的
+ * `*this == __code.category() && __code.value() == __i` 中，category 相同、
+ * value 不同时第二个操作数 false 方向：C++14 [syserr.errcat.virtuals]/7 默认行为
+ * 是类别相同且值相等才等价。 */
 TEST(ErrorSystemError, SystemCategoryEquivalentCodeValueMismatch)
 {
 	const cxx14::error_code system_enoent(ENOENT, cxx14::system_category());

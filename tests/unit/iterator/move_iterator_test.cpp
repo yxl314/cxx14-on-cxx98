@@ -1,13 +1,7 @@
-/* ===========================================================================
- * move_iterator（[move.iterator] 24.5.5）契约：
- *   - 五件套 typedef：普通迭代器 reference = tag<T>（类）/T（非类）、proxy 迭代器
- *     原样保留底层 reference（BUG-ITERATOR-004 回归）、pointer = 底层迭代器；
- *   - base()/构造（默认、显式、跨类型转换）/解引用/->/算术/比较；
- *   - make_move_iterator（A）；
- *   - tag 移动语义：*mi 可移动构造目标对象并搬空源（后端用 Counted 计数）；
- *   - 代理引用（vector<bool> 形态）写穿透与 operator[]（BUG-ITERATOR-004 回归）；
- *   - 已知 B 边界：move_iterator<const 类*> 的 reference 仍是 tag<T>（文档化）。
- * =========================================================================== */
+/* move_iterator（[move.iterator] 24.5.5）契约：五件套 typedef（普通迭代器 reference =
+ * tag<T>（类）/T（非类），proxy 迭代器原样保留底层 reference，pointer = 底层迭代器）、
+ * base()/构造/解引用/算术/比较、make_move_iterator、tag 移动语义、代理引用写穿透；
+ * 已知 B 边界：move_iterator<const 类*> 的 reference 仍是 tag<T>（文档化）。 */
 
 #include <cxx14/iterator/iterator.hpp>
 
@@ -150,8 +144,8 @@ TEST(IteratorMove, MakeMoveIteratorAndKnownBoundary)
 	EXPECT_EQ(m.base(), a);
 	EXPECT_EQ(*m, 1);
 
-	/* 已知 B 边界（fix_iterator 报告 §未解决 2）：const 类指针的 reference
-	 * 仍映射为 tag<T>（判据 value_type 去 cv），不承诺解引用消费；类型层面锁定。 */
+	/* 已知 B 边界：const 类指针的 reference 仍映射为 tag<T>（判据 value_type 去 cv），
+	 * 不承诺解引用消费；类型层面锁定。 */
 	typedef cxx14::move_iterator<const itest::Counted *> MC;
 	EXPECT_TRUE((same_type<MC::reference, cxx14::tag<itest::Counted> >::value));
 }

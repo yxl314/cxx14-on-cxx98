@@ -1,20 +1,18 @@
-// ===========================================================================
-// unordered_hash_cache_test.cpp —— D-001：unordered_map/unordered_multimap
-// 缓存用户 hash code（与 unordered_set/multiset 及 GCC 6.4 基线一致）
+// unordered_hash_cache_test.cpp —— unordered_map/unordered_multimap 缓存用户
+// hash code（与 unordered_set/multiset 及 GCC 6.4 基线一致）
 //
-// 缺陷（v8.0.0）：map/multimap 的 `_Hashtable_traits` 第一参数
-// （__cache_hash_code）被硬编码为 false，而 set/multiset 为 true：
+// 缺陷面：map/multimap 的 `_Hashtable_traits` 第一参数（__cache_hash_code）若为
+// false，而 set/multiset 为 true：
 //   * 建表时同一元素重复计算用户 hash（map 27 次 vs set 10 次）；
 //   * rehash 期间再次调用用户 hash —— 用户 hash 抛异常时穿过 `throw()` 的
 //     桶下标计算 -> std::terminate；rehash 被打断后桶/链不一致。
 //
-// 修复后（缓存 hash code，与 std C++14 / GCC 6.4 默认 __cache_default 一致）：
+// 契约（缓存 hash code，与 std C++14 / GCC 6.4 默认 __cache_default 一致）：
 //   * 建表 hash 调用次数 == 元素数；
 //   * rehash 不调用用户 hash（用户 hash 处于“抛异常”状态也不受影响）；
 //   * insert 时用户 hash 抛异常可正常传播（可 catch），容器保持可用。
 //
 // 黑盒：只 include <cxx14/container/container.hpp>，不触 detail/。
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -100,7 +98,7 @@ TEST(UnorderedHashCache, MultiMapBuildHashesOncePerElement)
   EXPECT_EQ(std::size_t(10), __m.size());
 }
 
-// set 侧是既有基线：同样 = 元素数（防止 map/multimap 修复后策略漂移）。
+// set 侧同样 = 元素数（防止 map/multimap 策略漂移）。
 TEST(UnorderedHashCache, SetBuildHashesOncePerElement)
 {
   g_hash_calls = 0;

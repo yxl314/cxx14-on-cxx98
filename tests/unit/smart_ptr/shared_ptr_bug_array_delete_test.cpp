@@ -1,32 +1,5 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_array_delete_test.cpp
-//
-// 【缺陷回归 BUG-SMARTPTR-001】shared_ptr<T[]> 从裸数组指针构造时用
-// delete 而非 delete[] 释放 → bad-free / 堆破坏，且只析构首元素。
-//
-// 复现（修复前）：
-//   cxx14::shared_ptr<C[]> p(new C[3]);  // 控制块 _Sp_counted_ptr
-//   p.reset();                           // _M_dispose -> delete（单对象）
-//   → free(): invalid pointer / rc=134；ASan:
-//     alloc-dealloc-mismatch (operator new [] vs operator delete)；
-//     g++ 另报 -Wmismatched-new-delete（违背 0 告警口径）。
-//   探针对照：probe/smart_ptr/p70_sp_array_shared.cpp、
-//   probe/smart_ptr/fix_001_sp_array_delete.cpp。
-//
-// 根因：C++98 移植版为支持 shared_ptr<T[]> 数组形态，把 __shared_ptr /
-// __weak_ptr 的 element_type 从 GCC 6.4 的 _Tp 改为
-// remove_extent<_Tp>::type（shared_ptr<T[]> 因此可从 T* 构造），但控制块仍是
-// 单对象 _Sp_counted_ptr（_M_dispose 走 delete）。判定采用**方案 B**
-// （数组感知控制块，而不是恢复 element_type 的编译期拒绝）：恢复会回归
-// 已注册真实用例 tests/gcc/fail_lib_repros/shared_from_unique_array.cpp
-// 与 shared_ptr<T[]> 的数组语义（GCC 6.4 testsuite 的失败库缺陷）。
-// 修复：数组形态的裸指针构造改走 _Sp_counted_deleter + __sp_array_delete
-// （delete[]），与 GCC 6.4 之后的 libstdc++ 上游实现一致；单对象路径保持
-// delete 不变。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_bug_array_delete_test.cpp
-// ===========================================================================
+// shared_ptr<T[]> 数组感知控制块回归：从裸数组指针构造的数组形态必须走 delete[]
+// （单对象 delete 会 bad-free 且只析构首元素）；单对象路径保持 delete 不变。
 
 #include <gtest/gtest.h>
 

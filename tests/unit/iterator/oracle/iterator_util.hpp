@@ -1,5 +1,4 @@
-// iterator 测试共享夹具（纯 C++98；放 oracle/ 目录以进入被测 TU 的 include 路径，
-// 同时避免 test_scope_matrix 的未登记资产检查）。
+// iterator 测试共享夹具（纯 C++98）。
 #ifndef CXX14_TEST_ITERATOR_UTIL_HPP
 #define CXX14_TEST_ITERATOR_UTIL_HPP 1
 
@@ -72,7 +71,7 @@ struct ForwardArrayIter
 	bool operator!=(const ForwardArrayIter &o) const { return p != o.p; }
 };
 
-/* 没有 pointer/reference/iterator_category 的迭代器（P4 文档化：C++14 SFINAE-
+/* 没有 pointer/reference/iterator_category 的迭代器（C++14 SFINAE-
  * friendly traits 差异，C++98 回退实现硬错误；负向用例锁定）。 */
 struct SparseIter
 {
@@ -82,7 +81,7 @@ struct SparseIter
 };
 
 /* 宿主 std tag 的前向迭代器（std::forward_iterator_tag 派生自 std::input_iterator_tag
- * → 可被 BUG-ITERATOR-001 修复的 ::std::input_iterator_tag 互操作重载归一接收，
+ * → 可被 ::std::input_iterator_tag 互操作重载归一接收，
  * 等价 C++14 的 std::forward_list::iterator 形态）。 */
 struct HostStdForwardIter
 {
@@ -188,7 +187,7 @@ struct CountingRandomIter
 };
 
 /* ------------------------------------------------------------------------- */
-/* operator& 三形态（BUG-ITERATOR-002/003 回归）：                            */
+/* operator& 三形态：                            */
 /*   AddrProxy  : operator& 返回代理对象（错误地址被读成别的对象）            */
 /*   NullAddr   : operator& 返回 0（裸 & 会段错误）                           */
 /*   ConstAddr  : 仅 const 版 operator&（裸 & 编译错误）                     */
@@ -240,7 +239,7 @@ inline std::istream &operator>>(std::istream &__is, ConstAddr &__v)
 { return __is >> __v.v; }
 
 /* ------------------------------------------------------------------------- */
-/* 代理引用迭代器（vector<bool> 形态；BUG-ITERATOR-004 回归）：               */
+/* 代理引用迭代器（vector<bool> 形态）：               */
 /*   value_type = bool，reference = BitRef（非引用）→ move_iterator::reference */
 /*   必须原样保留 BitRef（C++14 语义），不能退化为 bool。                     */
 /* ------------------------------------------------------------------------- */
@@ -251,7 +250,7 @@ struct BitRef
 	BitRef() : byte(0), bit(0) {}
 	// 显式拷贝构造：`BitRef` 有用户自定义拷贝赋值，clang -Wextra 会对隐式
 	// 拷贝构造报 -Wdeprecated-copy-with-user-provided-copy；C++98 无法用
-	// `= default`，手写等价的成员逐一拷贝（hunt/iterator P3-3）。
+	// `= default`，手写等价的成员逐一拷贝。
 	BitRef(const BitRef &__o) : byte(__o.byte), bit(__o.bit) {}
 	BitRef(unsigned char *__b, int __i) : byte(__b), bit(__i) {}
 	operator bool() const { return ((*byte) >> bit) & 1u; }

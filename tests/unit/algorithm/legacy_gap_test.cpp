@@ -1,20 +1,6 @@
-/* ===========================================================================
- * legacy_gap_test.cpp —— 合并回归映射补齐的 5 条覆盖缺口（task-125）
- *
- * 来源：git 历史归档（merge-regression-mapping.md） 的 5 条 🔴 缺口（旧回归测试
- * `algorithm_fix_regression_test.cpp` 的 nodefault_* / hetero_* 语义在合并时
- * 随旧套件删除，新契约套件无等价断言）。本 TU 按 C++14 标准语义补齐：
- *   1) stable_sort / partial_sort 作用于**无默认构造**元素；
- *   2) stable_partition 作用于无默认构造元素（临时缓冲区路径）；
- *   3) inplace_merge 作用于无默认构造元素；
- *   4) 异构键 binary_search / lower_bound / upper_bound / equal_range
- *      （int 键查 double 区间；默认比较器即标准要求的异构比较）；
- *   5) 异构键 merge / set_union / set_intersection / set_difference /
- *      set_symmetric_difference / includes（int 区间 + double 区间）。
- *
- * 判据：g++ -std=c++14 下 std:: 同名算法均可编译且结果如断言（见
- * git 历史归档（coverage-gaps-merge.md）），本库 C++98 移植结果与之逐位一致。
- * =========================================================================== */
+/* legacy_gap_test.cpp —— 5 条覆盖缺口补齐：stable_sort / partial_sort / stable_partition /
+ * inplace_merge 作用于无默认构造元素；异构键二分查找与 merge/set_* 集合操作 + includes。
+ * 判据：算法结果与 g++ -std=c++14 下 std:: 同名算法逐位一致。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 #include <gtest/gtest.h>
@@ -54,9 +40,7 @@ struct EvenKey
 
 } // namespace
 
-/* ---------------------------------------------------------------------------
- * 1) 无默认构造元素：stable_sort（稳定性）+ partial_sort
- * ------------------------------------------------------------------------- */
+/* 1) 无默认构造元素：stable_sort（稳定性）+ partial_sort */
 TEST(LegacyGap, NonDefaultStableSort)
 {
   NoDefault __a[6] = {
@@ -85,9 +69,7 @@ TEST(LegacyGap, NonDefaultStableSort)
   EXPECT_EQ(3, __b[2].key);
 }
 
-/* ---------------------------------------------------------------------------
- * 2) 无默认构造元素：stable_partition（返回划分点 + 相对顺序保持）
- * ------------------------------------------------------------------------- */
+/* 2) 无默认构造元素：stable_partition（返回划分点 + 相对顺序保持） */
 TEST(LegacyGap, NonDefaultStablePartition)
 {
   NoDefault __a[6] = {
@@ -108,9 +90,7 @@ TEST(LegacyGap, NonDefaultStablePartition)
       }
 }
 
-/* ---------------------------------------------------------------------------
- * 3) 无默认构造元素：inplace_merge（两有序半区合并 + 稳定）
- * ------------------------------------------------------------------------- */
+/* 3) 无默认构造元素：inplace_merge（两有序半区合并 + 稳定） */
 TEST(LegacyGap, NonDefaultInplaceMerge)
 {
   NoDefault __a[6] = {
@@ -134,9 +114,7 @@ TEST(LegacyGap, NonDefaultInplaceMerge)
   EXPECT_EQ(3, __b[3].seq);
 }
 
-/* ---------------------------------------------------------------------------
- * 4) 异构键二分查找（double 区间 + int/double 键；默认比较器即异构比较）
- * ------------------------------------------------------------------------- */
+/* 4) 异构键二分查找（double 区间 + int/double 键；默认比较器即异构比较） */
 TEST(LegacyGap, HeteroBinarySearch)
 {
   double __v[5] = { 1.5, 2.5, 3.5, 4.5, 5.5 };
@@ -162,10 +140,8 @@ TEST(LegacyGap, HeteroBinarySearch)
   EXPECT_EQ(0, static_cast<int>(cxx14::upper_bound(__v, __v + 5, 0.5) - __v));
 }
 
-/* ---------------------------------------------------------------------------
- * 5) 异构键 merge / set_union / set_intersection / set_difference /
- *    set_symmetric_difference / includes（int 区间 + double 区间）
- * ------------------------------------------------------------------------- */
+/* 5) 异构键 merge / set_union / set_intersection / set_difference /
+ *    set_symmetric_difference / includes（int 区间 + double 区间） */
 TEST(LegacyGap, HeteroMergeAndSetOps)
 {
   int __a[4] = { 1, 3, 5, 7 };
@@ -209,12 +185,8 @@ TEST(LegacyGap, HeteroMergeAndSetOps)
   EXPECT_FALSE(cxx14::includes(__a, __a + 2, __b, __b + 1));
 }
 
-/* ---------------------------------------------------------------------------
- * __lg（GCC bits/stl_algobase.h 内部辅助：向下取 log2）边界：
- * int/long 内建 clz 快速路径 + 其它整型（long long 等价）模板兜底路径。
- * 覆盖变异 algorithm-001/003（内建 clz 返回式算术翻转 → 全值域 +1）与
- * algorithm-005（模板兜底 while 条件 >1 → >=1 → __lg(1) 误返回 1）。
- * ------------------------------------------------------------------------- */
+/* __lg（GCC bits/stl_algobase.h 内部辅助：向下取 log2）边界：int/long 内建 clz 快速路径
+ * + 其它整型（long long 等价）模板兜底路径。 */
 TEST(AlgorithmLgBoundary, LgOverloadsAndFallback)
 {
 	EXPECT_EQ(0, cxx14::__lg(1));

@@ -1,14 +1,7 @@
 /* ===========================================================================
- * algorithm 边界与内部路径覆盖测试（覆盖率补强 + 异常路径）。
- *
- * 目的：把公开接口的**边界组合**系统化跑一遍，覆盖实现里的分派/短路/回退
- * 分支；并显式覆盖三类异常路径：
- *   ① 临时缓冲区分配失败（替换全局 operator new 制造 OOM）→
- *      stable_sort / inplace_merge / stable_partition 的 in-place 回退；
- *   ② 部分缓冲区（分配被限制为请求量的 1/4）→ adaptive 与 divide 双路径；
- *   ③ 元素拷贝构造抛异常 → _Temporary_buffer 的构造失败清理路径。
- * 另覆盖：排序族 n=0..20 全尺寸、二分/集合/归并长度组合、堆序列全尺寸、
- * 排列全尺寸、稳定划分谓词图案等。
+ * algorithm 边界与内部路径覆盖测试：系统化跑公开接口的边界组合，覆盖实现里的
+ * 分派/短路/回退分支；显式覆盖三类异常路径：临时缓冲分配失败 → in-place 回退、
+ * 部分缓冲 → adaptive 与 divide 双路径、元素拷贝构造抛异常 → 构造失败清理。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -386,9 +379,8 @@ TEST(AlgorithmEdge, TemporaryBufferCopyThrowCleansUp)
 void make_median_killer(int *a, int n)
 {
 	/* 用「位反转」序：0..n-1 按 bit-reversal 排列，使相邻递归子区间的最小值
-	   恰好落在 median-of-3 的候选位置上。实现采用迭代构造：
-	     for i: a[bit_reverse(i)] = i
-	   该序列对 median-of-3 introsort 的划分接近最坏（经验证触发深度回退）。 */
+	   恰好落在 median-of-3 的候选位置上；该序列对 median-of-3 introsort 的
+	   划分接近最坏。 */
 	if (n <= 0)
 		return;
 	/* 找 >= n 的最小 2 的幂的位数 */
@@ -436,10 +428,9 @@ TEST(AlgorithmEdge, SortAdversarialDepthFallback)
 
 bool probe_less_int(int a, int b) { return a < b; }
 
-/* 直接以 depth_limit=0 驱动 __introselect 的堆选择兜底（algorithm.hpp
- * 1754-1757）：公开入口 nth_element 传入 2*__lg(n) 深度，纯公共随机输入
- * 难以在可接受规模内稳定耗尽深度；本用例按与 nth_element 相同的内部契约
- * 入口（算法实现在公开聚合头内）确定性覆盖兜底体，并断言选择语义：
+/* 直接以 depth_limit=0 驱动 __introselect 的堆选择兜底：公开入口 nth_element
+ * 传入 2*__lg(n) 深度，纯公共随机输入难以在可接受规模内稳定耗尽深度；本用例
+ * 按与 nth_element 相同的内部契约入口确定性覆盖兜底体，并断言选择语义：
  * 兜底后 *nth 为第 nth-smallest，左半区元素全部 ≤ 右半区。 */
 TEST(AlgorithmEdge, IntroselectDepthZeroHeapSelectFallback)
 {
@@ -457,7 +448,7 @@ TEST(AlgorithmEdge, IntroselectDepthZeroHeapSelectFallback)
 /* 构造：严格降序 + nth 指向 last-1（求最大值）。median-of-3 对降序取
  * first/last 中的最小者作 pivot，划分后 nth 始终落在大小为 n-1 的右半区，
  * 每次循环只缩小 1 个元素 → 深度上限 2*floor(log2(n)) 必被耗尽，触发
- * __introselect 的堆选择兜底分支（algorithm.hpp:1754-1757 原 0 次执行）。
+ * __introselect 的堆选择兜底分支。
  * 断言：nth 位置为最大值、左侧全部不大于它（选择语义）。 */
 TEST(AlgorithmEdge, NthElementDepthFallbackDescendingExtremum)
 {

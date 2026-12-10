@@ -1,19 +1,6 @@
-/* ===========================================================================
- * tuple 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/tuple.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。行为正确性由 tuple_*_test.cpp /
- * oracle 差分保证；本文件负责行为测试抓不到的那一类缺陷：
- *   - 接口不存在 / 重载缺失            → 编译失败（正是要的 bug 信号）
- *   - 返回类型不符（如承诺 iterator 却返回 void）
- *   - 参数类型 / 引用性 / 常量性不符
- *   - 构造/转换应为隐式却被写成 explicit（历史 T-01/T-02）
- *   - 模板接口从未被实例化
- *
- * 门禁：tools/conformance_guard.py 强制每个 A/B 契约行有
- * `// CONFORMANCE-ROW: tuple:<行号>` 标记，且标记块内必须有
- * CXX14_CONFORMANCE_* 宏（空标记不允许）；探针文件禁止条件编译。
- * =========================================================================== */
+/* tuple 公开接口签名级一致性探针：把 docs/test-contract/tuple.md §1 的
+ * 每条 A/B 契约行变成可编译的精确签名检查 + 真实调用（接口存在性、返回/
+ * 参数类型与引用性、隐式转换性）；行为正确性由 tuple_*_test.cpp 保证。 */
 
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp>
@@ -58,7 +45,6 @@ struct MoveOnly
 
 } // namespace
 
-// 1. tuple<>（0 元特化的默认/拷贝构造、赋值、swap、比较）
 TEST(ApiConformanceTuple, Row01_EmptyTuple)
 {
   // CONFORMANCE-ROW: tuple:1
@@ -73,7 +59,6 @@ TEST(ApiConformanceTuple, Row01_EmptyTuple)
   EXPECT_FALSE(a < b);
 }
 
-// 2. 默认构造（0~8 元，元素值初始化）
 TEST(ApiConformanceTuple, Row02_DefaultConstructArities)
 {
   // CONFORMANCE-ROW: tuple:2
@@ -90,7 +75,6 @@ TEST(ApiConformanceTuple, Row02_DefaultConstructArities)
   EXPECT_EQ(0, cxx14::get<7>(t8));
 }
 
-// 3. explicit tuple(const Types&...) 逐元素构造（1~8 元；引用元素绑定）
 TEST(ApiConformanceTuple, Row03_ElementwiseCtor)
 {
   // CONFORMANCE-ROW: tuple:3
@@ -109,7 +93,6 @@ TEST(ApiConformanceTuple, Row03_ElementwiseCtor)
   EXPECT_EQ(&x, &cxx14::get<0>(tr));
 }
 
-// 4. 转发构造（1~8 元，按值定长形参；可隐式转换）
 TEST(ApiConformanceTuple, Row04_ForwardingCtorImplicit)
 {
   // CONFORMANCE-ROW: tuple:4
@@ -119,7 +102,6 @@ TEST(ApiConformanceTuple, Row04_ForwardingCtorImplicit)
   EXPECT_EQ(5, cxx14::get<0>(t));
 }
 
-// 5. 拷贝构造 / 拷贝赋值（返回 tuple&，逐元素）
 TEST(ApiConformanceTuple, Row05_CopyCtorAssign)
 {
   // CONFORMANCE-ROW: tuple:5
@@ -132,7 +114,6 @@ TEST(ApiConformanceTuple, Row05_CopyCtorAssign)
   EXPECT_TRUE(a == b);
 }
 
-// 6. 转换拷贝构造 / 转换拷贝赋值（1~8 元，元素可转换；隐式）
 TEST(ApiConformanceTuple, Row06_ConvertingCopy)
 {
   // CONFORMANCE-ROW: tuple:6
@@ -146,7 +127,6 @@ TEST(ApiConformanceTuple, Row06_ConvertingCopy)
   EXPECT_EQ(1L, cxx14::get<0>(l));
 }
 
-// 7. tag 移动构造 / 移动赋值（C++14 移动语义的 C++98 载体）
 TEST(ApiConformanceTuple, Row07_TagMoveCtorAssign)
 {
   // CONFORMANCE-ROW: tuple:7
@@ -159,7 +139,6 @@ TEST(ApiConformanceTuple, Row07_TagMoveCtorAssign)
   EXPECT_EQ(1, cxx14::get<0>(c));
 }
 
-// 8. 转换移动构造 / 转换移动赋值（2~8 元）
 TEST(ApiConformanceTuple, Row08_ConvertingMove)
 {
   // CONFORMANCE-ROW: tuple:8
@@ -172,7 +151,6 @@ TEST(ApiConformanceTuple, Row08_ConvertingMove)
   EXPECT_EQ(3L, cxx14::get<0>(dst));
 }
 
-// 9. pair 互操作（tuple 2 元特化：pair→tuple 构造/赋值，隐式）
 TEST(ApiConformanceTuple, Row09_PairInterop)
 {
   // CONFORMANCE-ROW: tuple:9
@@ -184,7 +162,6 @@ TEST(ApiConformanceTuple, Row09_PairInterop)
   EXPECT_DOUBLE_EQ(2.5, cxx14::get<1>(t));
 }
 
-// 10. get<I> 三种形态（左值/const 左值/tag 右值载体）
 TEST(ApiConformanceTuple, Row10_GetByIndex)
 {
   // CONFORMANCE-ROW: tuple:10
@@ -198,7 +175,6 @@ TEST(ApiConformanceTuple, Row10_GetByIndex)
   EXPECT_EQ(7, cxx14::get<0>(cxx14::move(t)));
 }
 
-// 11. get<T> 按类型取（左值/const 左值）
 TEST(ApiConformanceTuple, Row11_GetByType)
 {
   // CONFORMANCE-ROW: tuple:11
@@ -210,7 +186,6 @@ TEST(ApiConformanceTuple, Row11_GetByType)
   EXPECT_EQ(10, cxx14::get<int>(ct));
 }
 
-// 12. tuple_size（含 cv 特化）
 TEST(ApiConformanceTuple, Row12_TupleSize)
 {
   // CONFORMANCE-ROW: tuple:12
@@ -223,7 +198,6 @@ TEST(ApiConformanceTuple, Row12_TupleSize)
   EXPECT_EQ(2, (int)cxx14::tuple_size<const TD>::value);
 }
 
-// 13. tuple_element<I>（引用/const 保留、cv 形式）
 TEST(ApiConformanceTuple, Row13_TupleElement)
 {
   // CONFORMANCE-ROW: tuple:13
@@ -250,7 +224,6 @@ TEST(ApiConformanceTuple, Row14_MakeTuple)
   EXPECT_EQ(&x, &cxx14::get<0>(r));
 }
 
-// 15. tie（0~8 元；引用 tuple；ignore 占位）
 TEST(ApiConformanceTuple, Row15_Tie)
 {
   // CONFORMANCE-ROW: tuple:15
@@ -262,7 +235,6 @@ TEST(ApiConformanceTuple, Row15_Tie)
   EXPECT_DOUBLE_EQ(2.5, y);
 }
 
-// 16. ignore（_Swallow_assign 常量）
 TEST(ApiConformanceTuple, Row16_Ignore)
 {
   // CONFORMANCE-ROW: tuple:16
@@ -284,7 +256,6 @@ TEST(ApiConformanceTuple, Row17_ForwardAsTuple)
   EXPECT_EQ(8, x);
 }
 
-// 18. tuple_cat（单源/双源；引用与 const 保留）
 TEST(ApiConformanceTuple, Row18_TupleCat)
 {
   // CONFORMANCE-ROW: tuple:18
@@ -295,7 +266,6 @@ TEST(ApiConformanceTuple, Row18_TupleCat)
   EXPECT_EQ(1, cxx14::get<0>(c));
 }
 
-// 19. 成员 swap（0~8 元；引用元素交换被引用对象）
 TEST(ApiConformanceTuple, Row19_MemberSwap)
 {
   // CONFORMANCE-ROW: tuple:19
@@ -307,7 +277,6 @@ TEST(ApiConformanceTuple, Row19_MemberSwap)
   EXPECT_DOUBLE_EQ(4.5, cxx14::get<1>(a));
 }
 
-// 20. 自由 swap
 TEST(ApiConformanceTuple, Row20_FreeSwap)
 {
   // CONFORMANCE-ROW: tuple:20
@@ -319,15 +288,10 @@ TEST(ApiConformanceTuple, Row20_FreeSwap)
   EXPECT_DOUBLE_EQ(2.5, cxx14::get<1>(b));
 }
 
-// 21. 比较六件套（0~8 元，同元数）
 TEST(ApiConformanceTuple, Row21_Comparisons)
 {
   // CONFORMANCE-ROW: tuple:21
   CXX14_CONFORMANCE_TYPE(TD);
-  
-  
-  
-  
   
   TD a(1, 2.5);
   TD b(1, 3.5);
@@ -337,7 +301,6 @@ TEST(ApiConformanceTuple, Row21_Comparisons)
   EXPECT_FALSE(a == b);
 }
 
-// 22. 布局 / EBO（空元素、空 tuple 尺寸 1）
 TEST(ApiConformanceTuple, Row22_LayoutEbo)
 {
   // CONFORMANCE-ROW: tuple:22
@@ -350,7 +313,6 @@ TEST(ApiConformanceTuple, Row22_LayoutEbo)
   EXPECT_EQ(sizeof(int), sizeof(cxx14::tuple<Empty, int>));
 }
 
-// 23. 引用元素 tuple<T&...>
 TEST(ApiConformanceTuple, Row23_ReferenceElements)
 {
   // CONFORMANCE-ROW: tuple:23
@@ -364,7 +326,6 @@ TEST(ApiConformanceTuple, Row23_ReferenceElements)
   EXPECT_EQ(5, x);
 }
 
-// 24. const 元素 tuple<const T...>
 TEST(ApiConformanceTuple, Row24_ConstElements)
 {
   // CONFORMANCE-ROW: tuple:24
@@ -374,7 +335,6 @@ TEST(ApiConformanceTuple, Row24_ConstElements)
   EXPECT_EQ(1, cxx14::get<0>(t));
 }
 
-// 25. move-only 元素（tag 移动入口）
 TEST(ApiConformanceTuple, Row25_MoveOnlyElements)
 {
   // CONFORMANCE-ROW: tuple:25
@@ -385,7 +345,6 @@ TEST(ApiConformanceTuple, Row25_MoveOnlyElements)
   EXPECT_EQ(7, cxx14::get<0>(t).v);
 }
 
-// 26. 构造异常安全（已构造元素析构；第 k 个抛异常）
 namespace
 {
 struct ThrowOnCopy
@@ -414,7 +373,6 @@ TEST(ApiConformanceTuple, Row26_ExceptionSafety)
   EXPECT_GE(ThrowOnCopy::live, 1);
 }
 
-// 27. pair 的 tuple 接口（tuple_size/tuple_element/get(pair)）
 TEST(ApiConformanceTuple, Row27_PairTupleInterface)
 {
   // CONFORMANCE-ROW: tuple:27
@@ -531,7 +489,7 @@ TEST(ApiConformanceTuple, Row40_ImplicitArityMismatch)
   EXPECT_EQ(1, cxx14::get<0>(t));
 }
 
-// 41. get<T> 唯一性（T 恰出现一次；重复类型编译期拒绝，TB-TUPLE-01）
+// 41. get<T> 唯一性（T 恰出现一次；重复类型编译期拒绝）
 TEST(ApiConformanceTuple, Row41_GetTypeUniqueness)
 {
   // CONFORMANCE-ROW: tuple:41
@@ -543,7 +501,6 @@ TEST(ApiConformanceTuple, Row41_GetTypeUniqueness)
   EXPECT_DOUBLE_EQ(1.5, cxx14::get<double>(t));
 }
 
-// 42. 比较短路语义（第 k 元素决定后不再比较；计数元素验证）
 namespace
 {
 struct CountedLess
@@ -588,7 +545,6 @@ TEST(ApiConformanceTuple, Row42_CompareShortCircuit)
   EXPECT_FALSE(x == z);
 }
 
-// 43. 异常边（EH）覆盖：元素构造/比较抛异常时的清理路径（gcov EH 分支）
 namespace
 {
 struct ThrowCtor

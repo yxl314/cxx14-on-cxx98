@@ -1,30 +1,18 @@
 #ifndef CXX14_DETAIL_ERROR_THROW_HELPERS_HPP
 #define CXX14_DETAIL_ERROR_THROW_HELPERS_HPP 1
 
-// ===========================================================================
-// cxx14/detail/error/throw_helpers.hpp —— __throw_* 异常助手唯一实现（P22 / D4）
+// cxx14/detail/error/throw_helpers.hpp —— __throw_* 异常助手唯一实现
 //
-// GCC 6.4 的 bits/functexcept.h 提供一组 __throw_* 助手（libstdc++ 内部；
-// 调用点不依赖 <stdexcept> 的类定义顺序，只在此处集中抛出）。本移植原先有
-// 四组重复实现：
-//   * container/vector.hpp 与 container/array.hpp（用 CXX14_CONTAINER_THROW_HELPERS
-//     宏互相规避重复定义）；
-//   * bitset/bitset.hpp（含 __throw_out_of_range_fmt / __throw_overflow_error）；
-//   * error/system_error.hpp（runtime/invalid_argument/out_of_range/logic_error）；
-//   * detail/container/allocator.hpp（__throw_bad_alloc）。
-// P22 起本头是唯一实现；上述位置只做 using 转发（异常类型/消息与 GCC 原文一致）：
-//   std::length_error / std::out_of_range / std::logic_error / std::invalid_argument
-//   / std::overflow_error / std::runtime_error / std::bad_alloc。
-//
+// GCC 6.4 的 bits/functexcept.h 提供一组 __throw_* 助手（libstdc++ 内部；调用点不依赖
+// <stdexcept> 类定义顺序，只在此处集中抛出）。本头是唯一实现，container/bitset/error/
+// allocator 等位置只做 using 转发（异常类型/消息与 GCC 原文一致）：
+//   std::length_error / out_of_range / logic_error / invalid_argument /
+//   overflow_error / runtime_error / bad_alloc。
 // system_error 的 __throw_system_error(int) 依赖 cxx14::system_error 类型，仍留在
-// error/system_error.hpp（避免 error 模块内的循环依赖）。
-//
-// cxx14 适配（BUG-ERROR-007）：GCC 6.4 原文用 __try/__throw_exception_again 宏
-// （bits/exception_defines.h）在 -fno-exceptions 下把 throw 退化为手动
-// __builtin_abort()；本库同样的降级通过 CXX14_COMPILER_HAS_EXCEPTIONS 实现：
-// 无异常时 __throw_* 助手直接 abort()（保持 CXX14_NORETURN 契约），使
-// <cxx14/error/error.hpp> 在 -fno-exceptions 下可编译/可用（不抛路径）。
-// ===========================================================================
+// error/system_error.hpp（避免 error 模块内循环依赖）。
+// cxx14 适配：GCC 原文用 __try/__throw_exception_again 宏在 -fno-exceptions 下把 throw
+// 退化为 __builtin_abort()；本库同样经 CXX14_COMPILER_HAS_EXCEPTIONS 降级为 abort()
+// （保持 CXX14_NORETURN 契约），使 <cxx14/error/error.hpp> 在 -fno-exceptions 下可用。
 
 #include <cstdarg>
 #include <cstdio>
@@ -33,7 +21,7 @@
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 
-/* 抛异常原语：异常开启 → throw；异常的关闭（-fno-exceptions）→ abort()。
+/* 抛异常原语：异常开启 → throw；-fno-exceptions → abort()。
  * 命名遵守 S3（CXX14_ 前缀），文件末尾 #undef（不泄漏）。 */
 #if CXX14_COMPILER_HAS_EXCEPTIONS
 # define CXX14_DETAIL_ERROR_THROW(__exception_object) throw __exception_object

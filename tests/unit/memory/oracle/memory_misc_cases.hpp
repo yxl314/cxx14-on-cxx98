@@ -1,15 +1,10 @@
 #ifndef CXX14_TESTS_MEMORY_MISC_CASES_HPP
 #define CXX14_TESTS_MEMORY_MISC_CASES_HPP 1
 
-/* ===========================================================================
- * memory 模块 oracle 组 2（pointer_traits / align / addressof /
- * uses_allocator / uninitialized_* 异常安全）共享声明/类型。
- *
- * 被测侧：memory_misc_oracle_test.cpp（gtest，-std=c++98，cxx14::）
- * 参考侧：oracle/memory_misc_oracle_stdref.cpp（-std=c++14，std::）
- * 两侧按同一张用例名表各自求值，运行期逐项比对（名字 + int 值）。
- * 本文件必须是纯 C++98 语法。
- * =========================================================================== */
+/* memory oracle 组 2（pointer_traits / align / addressof / uses_allocator /
+ * uninitialized_* 异常安全）共享声明/类型：被测侧（gtest，-std=c++98，cxx14::）与
+ * 参考侧（-std=c++14，std::）按同一张用例名表各自求值，运行期逐项比对（名字+int 值）。
+ * 本文件必须是纯 C++98 语法。 */
 
 struct MEM_MISC_CASE
 {

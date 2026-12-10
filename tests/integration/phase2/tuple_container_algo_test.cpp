@@ -1,12 +1,11 @@
 /* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 2：tuple + 容器 + 算法
+ * 集成测试 · 日常调用线 2：tuple + 容器 + 算法
  *
  * 真实场景：用户记录表——vector<tuple<id, name, score>> 按字段排序/查找、
  * tie 解构、make_tuple/tuple_cat 组合复合键、以 tuple 为 map 键建立索引。
- * 调用链跨 4 个模块：
- *   tuple（get<>/tie/make_tuple/tuple_cat/比较/元素类型） + container（vector/
- *   map/insert/operator[]） + algorithm（sort/find_if/for_each/stable_sort） +
- *   utility（make_pair/pair 互操作）
+ * 调用链跨 4 个模块：tuple（get<>/tie/make_tuple/tuple_cat/比较/元素类型） +
+ * container（vector/map/insert/operator[]） + algorithm（sort/find_if/
+ * for_each/stable_sort） + utility（make_pair/pair 互操作）。
  * 黑盒：只 include 伞头。
  * =========================================================================== */
 
@@ -69,7 +68,6 @@ TEST(IntegrationTupleContainerAlgo, SortByFieldsAndFind)
 	rows.push_back(Record(4, std::string("dave"), 60.5));
 	ASSERT_EQ(4u, rows.size());
 
-	/* get<> 取字段 + algorithm 排序。 */
 	cxx14::sort(rows.begin(), rows.end(), ById());
 	EXPECT_EQ(1, cxx14::get<0>(rows[0]));
 	EXPECT_EQ("alice", cxx14::get<1>(rows[0]));

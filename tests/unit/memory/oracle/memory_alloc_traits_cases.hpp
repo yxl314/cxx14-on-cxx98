@@ -2,16 +2,14 @@
 #define CXX14_TESTS_MEMORY_ALLOC_TRAITS_CASES_HPP 1
 
 /* ===========================================================================
- * memory 模块 oracle 组 1（allocator_traits 契约）共享声明/类型。
- *
- * 被测侧：memory_alloc_traits_oracle_test.cpp（gtest，-std=c++98，cxx14::）
- * 参考侧：oracle/memory_alloc_traits_stdref.cpp（-std=c++14，std::）
- * 两侧按同一张用例名表各自求值，运行期逐项比对（名字 + int 值）。
- *
- * 本文件被 C++98 侧 include，必须是纯 C++98 语法。
- * 已知差异（B 类）不进等值比对表：由 mem_oracle_std_known_* 单独导出 std
- * 侧期望值，测试里两侧期望都写死（差异消失/扩散都会失败）。
- * =========================================================================== */
+* memory 模块 oracle 组 1（allocator_traits 契约）共享声明/类型。
+*
+* 被测侧：memory_alloc_traits_oracle_test.cpp（gtest，-std=c++98，cxx14::）
+* 参考侧：oracle/memory_alloc_traits_stdref.cpp（-std=c++14，std::）
+* 两侧按同一张用例名表各自求值，运行期逐项比对（名字 + int 值）。
+* 本文件被 C++98 侧 include，必须是纯 C++98 语法。已知差异（B 类）不进等值
+* 比对表：由 mem_oracle_std_known_* 单独导出 std 侧期望值，两侧期望都写死。
+* =========================================================================== */
 
 struct MEM_ORACLE_CASE
 {
@@ -27,7 +25,7 @@ extern "C" int mem_oracle_std_count(void);
  * 返回 std 侧谓词值（std：1）。被测侧断言本库谓词为 0。 */
 extern "C" int mem_oracle_std_known_alloc_max_size_uses_ptrdiff(void);
 
-/* 已知差异 K2：over-aligned 类型的 max_size()（BUG-MEMORY-001 修复后按
+/* 已知差异 K2：over-aligned 类型的 max_size()（按
  * (SIZE_MAX - align - sizeof(void*))/sizeof(T) 扣减头部，保证
  * allocate(max_size()) 必抛 bad_alloc 而不是回绕；std 侧无该扣减）。 */
 extern "C" int mem_oracle_std_known_overaligned_max_size_uses_ptrdiff(void);
@@ -143,7 +141,7 @@ struct MemNonEmptyAlloc
   std::size_t max_size() const { return 23; }
 };
 
-// 无 max_size 成员（BUG-MEMORY-004 回退观测量）
+// 无 max_size 成员（回退观测量）
 struct MemNoMaxAlloc
 {
   typedef int value_type;

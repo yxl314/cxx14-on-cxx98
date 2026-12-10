@@ -1,10 +1,4 @@
 // tuple swap 与比较运算符（C++98 黑盒；[tuple.swap] 20.4.2.8、[tuple.rel] 20.4.2.7）。
-//
-// 覆盖契约：
-//   * 成员 swap / 自由 swap 0~8 元（值交换、自交换安全）；
-//   * ADL 定制 swap 必须被调用（BUG-TUPLE-003）；私有拷贝赋值 + ADL swap 类型；
-//   * move-only 元素（tag 三交换）swap 可用；引用元素 swap 交换被引用对象值；
-//   * 六件套比较 == != < <= > >=：逐元素短路、字典序、1~8 元、嵌套元素。
 #include <cxx14/tuple/tuple.hpp>
 
 #include <gtest/gtest.h>
@@ -92,7 +86,6 @@ struct Point
 
 TEST(TupleSwapCompare, MemberSwapArities)
 {
-  // 0~8 元成员 swap
   cxx14::tuple<> t0;
   t0.swap(t0);
 
@@ -136,7 +129,6 @@ TEST(TupleSwapCompare, MemberSwapArities)
   a8.swap(b8);
   EXPECT_EQ(16, cxx14::get<7>(a8));
 
-  // 自交换（内建元素）安全
   a2.swap(a2);
   EXPECT_EQ(3, cxx14::get<0>(a2));
 }
@@ -163,7 +155,7 @@ TEST(TupleSwapCompare, FreeSwapArities)
 
 TEST(TupleSwapCompare, AdlCustomSwap)
 {
-  // BUG-TUPLE-003：ADL 定制 swap 必须被调用
+  // ADL 定制 swap 必须被调用
   AdlSwap s1(1), s2(2);
   cxx14::tuple<AdlSwap, AdlSwap> a(s1, s2);
   cxx14::tuple<AdlSwap, AdlSwap> b(AdlSwap(3), AdlSwap(4));
@@ -175,12 +167,10 @@ TEST(TupleSwapCompare, AdlCustomSwap)
   EXPECT_EQ(1, cxx14::get<0>(b).v);
   EXPECT_EQ(2, cxx14::get<1>(b).v);
 
-  // 自由 swap 同样走 ADL
   g_adl_swap_calls = 0;
   cxx14::swap(a, b);
   EXPECT_EQ(2, g_adl_swap_calls);
 
-  // move-only 元素（tag 三交换）
   MoveOnly m1(11), m2(22);
   cxx14::tuple<MoveOnly> c(cxx14::move(m1));
   cxx14::tuple<MoveOnly> d(cxx14::move(m2));
@@ -206,15 +196,11 @@ TEST(TupleSwapCompare, ReferenceElementSwap)
   EXPECT_EQ(2, x);
   EXPECT_EQ(1, y);
 
-  // const 引用元素 swap 不要求可写 referent（只交换引用？C++ 不能重绑）
-  // 本库对 const T& 元素 swap 会替换 referent 的地址？—— 引用元素 swap 走
-  // tuple_swap_one：对引用类型即交换 referent 值（const referent 不可写 →
-  // 该组合不提供，矩阵记录）。此处不实例化。
+  // const T& 元素：交换的是 referent 值，const referent 不可写 → 该组合不提供，此处不实例化。
 }
 
 TEST(TupleSwapCompare, ComparisonOperators)
 {
-  // 1 元
   cxx14::tuple<int> a1(1), b1(2), a1copy(a1);
   EXPECT_TRUE(a1 == a1copy);
   EXPECT_TRUE(a1 != b1);
@@ -223,7 +209,6 @@ TEST(TupleSwapCompare, ComparisonOperators)
   EXPECT_TRUE(b1 > a1);
   EXPECT_TRUE(b1 >= a1);
 
-  // 2~8 元字典序
   cxx14::tuple<int, int> a2(1, 2), b2(1, 3), c2(1, 2);
   EXPECT_TRUE(a2 == c2);
   EXPECT_TRUE(a2 != b2);
@@ -256,14 +241,12 @@ TEST(TupleSwapCompare, ComparisonOperators)
                                                           9);
   EXPECT_TRUE(a8 < b8);
 
-  // 0 元比较
   cxx14::tuple<> e0, e1;
   EXPECT_TRUE(e0 == e1);
   EXPECT_FALSE(e0 != e1);
   EXPECT_FALSE(e0 < e1);
   EXPECT_TRUE(e0 <= e1);
 
-  // 嵌套自定义类型（operator< / operator==）
   cxx14::tuple<int, Point> p1(1, Point(1, 2));
   cxx14::tuple<int, Point> p2(1, Point(1, 3));
   EXPECT_TRUE(p1 < p2);
@@ -293,12 +276,11 @@ TEST(TupleSwapCompare, ComparisonOperators)
   EXPECT_THROW((void)(td2 < td1), int);
 }
 
-// A-005 回归：异元数 tuple 不可比较（SFINAE 拒绝）——正向侧只能锁“同元数仍可用”；
+// 异元数 tuple 不可比较（SFINAE 拒绝）：正向侧只能锁“同元数仍可用”，
 // 编译期拒绝由负向用例 neg_compare_arity_mismatch.cpp 锁定。
 TEST(TupleSwapCompare, HeterogeneousSameArityComparison)
 {
-  // 异构元素类型、同元数：6 算子全部可用且语义按元素比较（A-007 回归，
-  // 修复前 > / <= 因 __tuple_compare 实参-模板实参反向而硬错）
+  // 异构元素类型、同元数：6 算子全部可用且语义按元素比较。
   cxx14::tuple<int> a1(1), b1(2);
   cxx14::tuple<long> c1(1L), d1(2L);
   EXPECT_TRUE(a1 == c1);
@@ -314,7 +296,6 @@ TEST(TupleSwapCompare, HeterogeneousSameArityComparison)
   EXPECT_TRUE(c1 < b1);
   EXPECT_TRUE(b1 > c1);
 
-  // 多元素混合元素类型（int/char vs long/char），字典序 + 6 算子
   cxx14::tuple<int, char> m1(1, 'a');
   cxx14::tuple<long, char> m2(1L, 'b');
   cxx14::tuple<long, char> m3(2L, 'a');
@@ -329,7 +310,6 @@ TEST(TupleSwapCompare, HeterogeneousSameArityComparison)
   EXPECT_FALSE(m1 >= m3);
   EXPECT_TRUE(m1 <= m3);
 
-  // const 异构元素
   const cxx14::tuple<int> ca(1);
   const cxx14::tuple<long> cl(2L);
   EXPECT_TRUE(ca < cl);
@@ -339,7 +319,6 @@ TEST(TupleSwapCompare, HeterogeneousSameArityComparison)
   EXPECT_FALSE(ca == cl);
   EXPECT_TRUE(ca != cl);
 
-  // 引用成员 vs 值成员（同元数、异构元素）
   int x = 5;
   cxx14::tuple<int &> rx(x);
   cxx14::tuple<long> lv(5L);

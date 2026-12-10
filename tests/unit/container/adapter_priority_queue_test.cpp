@@ -1,22 +1,17 @@
-// tests/unit/container/adapter_priority_queue_test.cpp
 // cxx14/container/priority_queue.hpp 的 C++14 公开面自测 TU（纯 C++98）。
 //
-// 覆盖：
+// 契约：
 //   1) 类型别名全表（含 value_compare）；
 //   2) 构造：默认（大顶堆）/ compare-only（小顶堆）/ 容器 / compare+容器 /
 //      迭代器区间 / 区间+比较器 / 拷贝 / tag 移动 / tag 移动赋值；
 //   3) empty/size/top（const）、push（const& 与 tag）、pop、emplace 0~8、
-//      swap（成员 + 自由函数）；**不含比较运算符**（C++14 口径，编译期固化：
+//      swap（成员 + 自由函数）；**不含比较运算符**（C++14 口径：
 //      GCC 6.4 stl_queue.h:613 与 GCC 4.4.7 均明写 priority_queue 不提供）；
 //   4) 有状态比较器（比较次数、swap 后比较器状态随容器交换）；
-//   5) 仅 tag 可移动元素（可拷贝；堆算法按值拷贝，见矩阵文档 §2.2）的
-//   push/pop/emplace； 6)
-//   异常安全（元素拷贝抛异常）与计数分配器配平（不泄漏）； 7) 随机操作序列与
-//   std::priority_queue 对照（大顶/小顶/自定义比较器），
+//   5) 仅 tag 可移动元素（可拷贝；堆算法按值拷贝）的 push/pop/emplace；
+//   6) 异常安全（元素拷贝抛异常）与计数分配器配平（不泄漏）；
+//   7) 随机操作序列与 std::priority_queue 对照（大顶/小顶/自定义比较器），
 //      并验证 pop 序列有序。
-//
-// 构建：CMake 目标 cxx14_test_unit_container_container_priority_queue_test
-//       （C++98 + vendored GoogleTest 1.8.1；原 CXX14_CHECK 已迁移为 TEST/EXPECT_TRUE）
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -29,9 +24,7 @@
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 测试用类型
-// ---------------------------------------------------------------------------
 struct Eight
 {
   int total;
@@ -211,9 +204,7 @@ __drain(_PQ __q)
   return __seq;
 }
 
-// ---------------------------------------------------------------------------
 // 1) 类型别名
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, type_aliases)
 {
   typedef cxx14::priority_queue<int> PQ;
@@ -232,9 +223,7 @@ TEST(ContainerPriorityQueue, type_aliases)
                  std::less<int> >::value));
 }
 
-// ---------------------------------------------------------------------------
 // 1b) 比较运算符口径：不提供（探针自检 + 与 std 一致）
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, no_comparison_operators)
 {
   // 探针自检：std::queue 在 C++98 标准里提供 operator==，探针应能检出
@@ -245,9 +234,7 @@ TEST(ContainerPriorityQueue, no_comparison_operators)
   EXPECT_TRUE(has_equal_operator<std::priority_queue<int> >::value == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 2) 构造 / 赋值
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, constructors)
 {
   // 默认：大顶堆
@@ -297,9 +284,7 @@ TEST(ContainerPriorityQueue, constructors)
   EXPECT_TRUE(j.size() == 4 && j.top() == 8);
 }
 
-// ---------------------------------------------------------------------------
 // 3) 访问 / 修改 / swap（不含比较运算符）
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, modifiers)
 {
   cxx14::priority_queue<int> q;
@@ -346,9 +331,7 @@ TEST(ContainerPriorityQueue, modifiers)
   EXPECT_TRUE(a.top() == 2 && b.top() == 7);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 有状态比较器（拷贝进容器 + swap 随容器交换）
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, stateful_compare)
 {
   StatefulCmp::calls = 0;
@@ -379,9 +362,7 @@ TEST(ContainerPriorityQueue, stateful_compare)
   EXPECT_TRUE(StatefulCmp::calls > before);
 }
 
-// ---------------------------------------------------------------------------
 // 5) 异常安全 + 分配计数配平
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, exception_and_alloc)
 {
   // vector 强保证：push 拷贝抛异常时 size 不变、存活计数配平
@@ -423,9 +404,7 @@ TEST(ContainerPriorityQueue, exception_and_alloc)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 6) 随机操作序列与 std::priority_queue 差分 + pop 有序性
-// ---------------------------------------------------------------------------
 TEST(ContainerPriorityQueue, differential)
 {
   // 大顶堆
@@ -487,5 +466,3 @@ TEST(ContainerPriorityQueue, differential)
 }
 
 } // namespace
-
-

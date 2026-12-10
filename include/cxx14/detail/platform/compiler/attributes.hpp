@@ -1,44 +1,21 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_ATTRIBUTES_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/compiler/attributes.hpp —— 声明/类型属性与语法扩展（P4a）
+// cxx14/detail/platform/compiler/attributes.hpp —— 声明/类型属性与语法扩展
 //
-// 平台层差异优化方案 P4a：GNU 属性语法在 MSVC 上的等价物集中在本文件。
-// 宏名/展开值/放置位置与 P1 前的 detail/compiler/compiler.hpp **逐字一致**
-// （所有调用点不受影响）；旧 detail/compiler/compiler.hpp 兼容转发已在 P6b 删除。
+// GNU 属性语法在 MSVC 上的等价物集中在本文件（GNU 无等价的属性在 MSVC 展开为空；
+// __typeof__ → decltype、_Pragma → __pragma）。
 //
-//     GNU/Clang                          MSVC 19.51
-//     __attribute__((aligned(N)))        __declspec(align(N))
-//     __alignof__(T)                     __alignof(T)
-//     __attribute__((noreturn))          __declspec(noreturn)
-//     __attribute__((always_inline))     __forceinline
-//     __attribute__((noinline))          __declspec(noinline)
-//     __attribute__((pure/const))        （无等价；空）
-//     __attribute__((unused/may_alias))  （无等价；空）
-//     __extension__                      （空）
-//     __typeof__(x)                      decltype(x)（C++11 起）
-//     _Pragma("...") / #pragma GCC ...   __pragma(...)
+// 位置约定（每个宏只有一种合法位置，调用点按此摆放）：CXX14_ALIGNAS(n) 放
+// struct/class/union 关键字之后、名字之前；CXX14_NORETURN / CXX14_FORCE_INLINE /
+// CXX14_NOINLINE / CXX14_ATTRIBUTE_WEAK 是声明说明符前缀（MSVC 无 weak 语义）；
+// CXX14_PURE / CXX14_CONST / CXX14_ATTRIBUTE_UNUSED / CXX14_ATTRIBUTE_MAY_ALIAS
+// 是声明尾部；CXX14_EXTENSION 是语句前缀（压 -pedantic 告警）；CXX14_ALIGNOF /
+// CXX14_ALIGNOF_OBJ 是表达式、CXX14_TYPEOF 是类型/表达式推导、CXX14_PRAGMA 是
+// pragma 算子；CXX14_SYSTEM_HEADER 独占文件顶部一行。
 //
-// 位置约定（每个宏只有一种合法位置，调用点按此摆放）：
-//   CXX14_ALIGNAS(n)          放在 struct/class/union 关键字之后、名字之前；
-//   CXX14_ALIGNOF(type)       alignof 表达式；
-//   CXX14_NORETURN            声明说明符前缀；
-//   CXX14_FORCE_INLINE        声明说明符前缀（GNU 展开含 inline 关键字）；
-//   CXX14_NOINLINE            声明说明符前缀；
-//   CXX14_PURE / CXX14_CONST  声明尾部属性（GNU）；MSVC 空；
-//   CXX14_ATTRIBUTE_UNUSED    声明尾部；
-//   CXX14_ATTRIBUTE_MAY_ALIAS 成员声明尾部；
-//   CXX14_ATTRIBUTE_WEAK      声明前缀（GNU）；MSVC 空（无 weak 语义）；
-//   CXX14_EXTENSION           GNU 扩展语句前缀（压 -pedantic 告警）；MSVC 空；
-//   CXX14_TYPEOF(x)           类型/表达式推导；
-//   CXX14_PRAGMA(x)           pragma 算子；
-//   CXX14_SYSTEM_HEADER       文件顶部独占一行（把本文件当系统头）。
-//
-// 业务头纪律（P4a 起，P6a platform_guard 机器校验）：不允许新增裸
-// __attribute__ / __declspec / _MSC_VER；一律使用本文件的 CXX14_* 宏。
-// 本目录是 compiler 轴后端：允许 GNU/MSVC 属性拼写与编译器原始宏。
-// ===========================================================================
+// 业务头纪律：不允许新增裸 __attribute__ / __declspec / _MSC_VER；一律使用本文件
+// 的 CXX14_* 宏。本目录是 compiler 轴后端：允许 GNU/MSVC 属性拼写与编译器原始宏。
 
 #include <cxx14/detail/platform/detect.hpp>
 
@@ -64,15 +41,14 @@
 
 # define CXX14_ALIGNAS(n) __attribute__((aligned(n)))
 
-/* AUD-002：C++98 无 alignof，GNU/Clang 的 `__alignof__` 在 **C++98 模式**
- * 返回“首选对齐”（preferred alignment）：i386 SysV 上 double / long long
- * 等 8 字节标量的首选对齐是 8，而 C++11 alignof / ABI 布局对齐是 4
- * （-m32 下 cxx14::alignment_of<double>=8 vs std=4，差分测试 FAIL）。
- * 用“char 前缀 + T 成员”的探针结构体反推 ABI 布局对齐：成员偏移 ==
- * alignof(T)，结构体自身对齐 == max(1, alignof(T)) == alignof(T)。该式由
- * 编译器实际布局决定，-malign-double、显式 aligned 属性、i386 Windows ABI
- * （double 对齐 8）等目标差异自动正确；同一表达式在 GCC 4.4.7 / GCC 15 /
- * Clang 18 上均为常量表达式。
+/* C++98 无 alignof，GNU/Clang 的 `__alignof__` 在 **C++98 模式**返回
+ * “首选对齐”（preferred alignment）：i386 SysV 上 double / long long 等 8
+ * 字节标量的首选对齐是 8，而 C++11 alignof / ABI 布局对齐是 4（-m32 下
+ * cxx14::alignment_of<double>=8 vs std=4）。用“char 前缀 + T 成员”的探针结构体
+ * 反推 ABI 布局对齐：成员偏移 == alignof(T)，结构体自身对齐 == max(1, alignof(T))
+ * == alignof(T)。该式由编译器实际布局决定，-malign-double、显式 aligned 属性、
+ * i386 Windows ABI（double 对齐 8）等目标差异自动正确；同一表达式在 GCC/Clang
+ * 各版本上均为常量表达式。
  * 仅在 32 位 x86（__i386__）启用；64 位目标 `__alignof__` 与 alignof 一致，
  * 保持原展开不变（最小影响面）。MSVC 分支的 __alignof(T) 已返回 ABI 对齐。 */
 #if defined(__i386__)
@@ -110,10 +86,9 @@ struct alignof_abi
 #endif
 
 /* 表达式版对齐查询（GNU/Clang 的 __alignof__ 也接受表达式实参）。
- * AUD-002 之后 CXX14_ALIGNOF 在 i386 上改为按 ABI 对齐的探针结构体求值，
- * 只接受**类型**实参；原子后端构造 __atomic_is_lock_free 的“最小对齐指针”
- * 提示时传的是成员表达式（`_M_i`），故单独保留表达式口径，语义与值都
- * 保持 AUD-002 之前完全一致（不参与 alignment_of 的 C++14 等价性）。 */
+ * CXX14_ALIGNOF 在 i386 上按 ABI 对齐的探针结构体求值，只接受**类型**实参；
+ * 原子后端构造 __atomic_is_lock_free 的“最小对齐指针”提示时传的是成员表达式
+ * （`_M_i`），故单独保留表达式口径（不参与 alignment_of 的 C++14 等价性）。 */
 # define CXX14_ALIGNOF_OBJ(x) __alignof__(x)
 
 # define CXX14_NORETURN __attribute__((noreturn))

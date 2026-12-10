@@ -1,19 +1,8 @@
-/* ===========================================================================
- * move 模块契约测试：move(x) 调用点入口表（task-56）
- *
- * 契约来源：<cxx14/move/move.hpp> “move 入口表”（公开文档）：
- *   ① 平凡类型（算术/指针/枚举/成员指针/编译器扩展算术）-> T 副本（move 即
- *      拷贝，源不变）；
- *   ② 非平凡资源左值 -> tag<T>（可被 tag 移动构造/载体消费）；
- *   ③ tag<T> -> tag<T>（幂等）；
- *   ④ rvalue<T> -> tag<T>（转基类标记，转移推迟到消费点）；
- *   ⑤ 数组 T(&)[N]（四 cv 形态）-> 原样返回数组引用（no-op）；
- *   ⑥ const 左值 -> const T&（降级；消费端走拷贝）；
- *   ⑦ volatile 左值 -> volatile T&（no-op；不可被正常消费，负向锁定）；
- *   ⑧ 函数左值 -> 函数引用（no-op）。
- *   裸临时量/字面量没有可用重载（负向锁定）。
- * 判定入口 ①/② 的分界：is_trivial_for_move = 非类/联合、非数组、非函数。
- * =========================================================================== */
+/* move(x) 调用点入口表（契约来源 <cxx14/move/move.hpp>）：① 平凡类型 -> T 副本（move
+ * 即拷贝，源不变）；② 非平凡资源左值 -> tag<T>；③ tag<T> 幂等；④ rvalue<T> -> tag<T>
+ *（转移推迟到消费点）；⑤ 数组 T(&)[N] 四 cv 形态原样返回；⑥ const 左值 -> const T&；
+ * ⑦ volatile 左值 -> volatile T&（不可正常消费，负向锁定）；⑧ 函数左值 -> 函数引用。
+ * 裸临时量/字面量无可用重载；①/② 分界：is_trivial_for_move = 非类/联合、非数组、非函数。 */
 
 #include <cxx14/move/move.hpp>
 
@@ -146,7 +135,6 @@ TEST(MoveEntries, UnionLvalueReturnsTag)
 	EXPECT_EQ(5, t.get().i);
 
 	/* union 是 class type：tag 载体消费走拷贝回退（无 tag 移动构造）。 */
-	/* union 无 tag 移动构造：用载体消费（move_traits 默认协议拷贝回退）。 */
 	cxx14::rvalue<UnionValue> out(cxx14::move(u));
 	EXPECT_EQ(5, out.get().i);
 	EXPECT_EQ(5, u.i);

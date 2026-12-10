@@ -173,7 +173,7 @@ TEST(Thread, IdComparisonsAndHash)
   cxx14::thread t(set_latch, &latch);
   cxx14::thread::id tid = t.get_id();
   EXPECT_TRUE(a != tid);
-  EXPECT_TRUE(tid == t.get_id()); /* 同一线程 id 自反（避免恒真表达式门禁） */
+  EXPECT_TRUE(tid == t.get_id()); /* 同一线程 id 自反 */
   EXPECT_TRUE(a < tid || tid < a); /* 不同线程 id 在总序中可比 */
   cxx14::hash<cxx14::thread::id> hasher;
   std::size_t h = hasher(tid);

@@ -24,53 +24,21 @@
 #ifndef CXX14_DETAIL_ATOMIC_FUTEX_HPP
 #define CXX14_DETAIL_ATOMIC_FUTEX_HPP 1
 
-// ===========================================================================
 // cxx14/detail/atomic/atomic_futex.hpp —— GCC 6.4 bits/atomic_futex.h 的 C++98 改造
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/atomic_futex.h（290 行）。
-// 口径（docs/cxx14差分-02-STL.md §0）：按 C++14 语义逐段拷贝参考实现，
-// 保留 CXX14_ATOMIC_FUTEX_UNSIGNED 的类名/成员名/注释/控制流；
-// 只替换 C++98 不可表达的设施。
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/atomic_futex.h（290 行）；
+// 按 C++14 语义逐段拷贝参考实现（docs/cxx14差分-02-STL.md §0），只替换 C++98
+// 不可表达的设施。本文件不带等待后端分支：统一委托 detail/platform/os/backend.hpp
+// （backend_wait_address / backend_clock），后端由 CXX14_GTHREAD_* 归一化宏选择；
+// -DCXX14_ATOMIC_FUTEX_NO_LINUX 经 detect.hpp 关掉 HAS_FUTEX，POSIX 后端自动落到
+// pthread condvar 回退。
 //
-// ★ P5 平台层收拢（本文件的等待后端选择）：
-//   GCC 原文件在 <bits/atomic_futex.h> 内部按「Linux futex / pthread condvar /
-//   忙等」三分支编译。P5 起本文件**不再自带任何后端分支**，统一委托给平台层
-//   detail/platform/os/backend.hpp：
-//     * backend_wait_address（os/{posix,win32,single}/wait_address.hpp）
-//       —— wait / notify_one / notify_all，语义见 INTERFACE.md §2；
-//     * backend_clock（os/{posix,win32,single}/clock.hpp）
-//       —— 相对超时 → 绝对 CLOCK_REALTIME 纳秒的换算口径。
-//   后端由 CXX14_GTHREAD_* 归一化宏选择；Linux futex / macOS+MinGW pthread
-//   回退 / Win32 WaitOnAddress / SINGLE 忙等分别由对应 OS 后端提供实现，
-//   本文件不再重复判断平台。既有用户开关 -DCXX14_ATOMIC_FUTEX_NO_LINUX
-//   （强制关闭 Linux futex）仍有效：它经 detect.hpp 关掉 HAS_FUTEX，POSIX 后端
-//   自动落到 pthread condvar 回退。
-//   等待语义（seq_cst、waiter bit、超时返回 false、唤醒丢失/伪唤醒处理）
-//   与 GCC 6.4 futex 路径逐项一致：futex 等后端把 expected 当**完整 32 位字**
-//   （含 waiter bit）比较；值已变/EAGAIN/EINTR/伪唤醒返回 true，调用方重读。
-//
-//   语义差异（有意、已验证）：
-//     * 无 futex 平台不再在CXX14_ATOMIC_FUTEX_UNSIGNED 对象内嵌 pthread mutex/cond，
-//       改由 OS 后端的地址哈希等待池实现（与 futex 路径同布局：对象只含
-//       atomic<unsigned>；不再因平台改变本 detail 类型布局）。
-//     * SINGLE 后端的 wait 是显式忙等退化（P2b 契约）：可编译可运行、占 CPU，
-//       超时按墙钟；仅在显式选择 SINGLE 后端时出现，非静默降级。
-//
-//   等待字约束（arch 轴 P5）：_M_data 必须是「原生 4 字节原子宽度」且位于对象
-//   偏移 0——futex/WaitOnAddress 直接按 32 位字地址等待。本文件用
-//   detail/platform/arch/cache_line.hpp 的 is_native_atomic_width 做编译期
-//   自检（不满足的平台会在编译期拒绝，而不是运行期算错）。
-//
-// 其它依赖与已知差异（与 GCC 原文/本库历史）：
-//   * 时间参数仍是「纳秒整数」：`_M_load_when_equal_for(..., long long
-//     __rtime_ns)`（相对）、`_M_load_when_equal_until(..., long long
-//     __atime_ns)`（**绝对** CLOCK_REALTIME 纳秒）。chrono 接线后由 future
-//     任务在前缀处做 duration/time_point → 纳秒适配（接口名/语义不变）。
-//   * GCC 8+ 把公开接口改名为 `_M_wait/_M_wait_until/_M_notify_one/
-//     _M_notify_all`；本库以 GCC 6.4 名字为主，另提供这 4 个名字作为兼容别名。
-//   * `_M_futex_wait_until` 在 GCC 里是 out-of-line 的库函数（src/c++11/
-//     futex.cc）；本库 header-only，落为 inline 并转发到 backend_wait_address。
-// ===========================================================================
+// 关键约束：_M_data 必须是原生 4 字节原子宽度且位于对象偏移 0（futex/WaitOnAddress
+// 直接按 32 位字地址等待，编译期自检）；等待语义与 GCC 6.4 一致（seq_cst、waiter
+// bit、超时返回 false、伪唤醒重读）；无 futex 平台改由 OS 后端地址哈希等待池实现
+// （对象布局不变），SINGLE 后端 wait 为显式忙等退化（非静默降级）；时间参数仍是
+// 纳秒整数，chrono 接线后在前缀适配；GCC 8+ 的 _M_wait/_M_wait_until/_M_notify_one/
+// _M_notify_all 提供兼容别名，_M_futex_wait_until 落为 inline 转发。
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/detail/atomic/atomic_futex_platform.hpp>
@@ -81,9 +49,9 @@
 # define CXX14_DETAIL_ATOMIC_FUTEX_LOCAL_ALWAYS_INLINE 1
 #endif
 
-/* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错）。P22（D5）：
- * 平台/编译器 typedef 由 atomic 模块私有平台胶水统一提供（first batch raw
- * 穿透收口）；该 typedef 仍在全局作用域（既有测试按 ::__cxx14_futex_ll 引用）。 */
+/* cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错）。平台/编译器
+ * typedef 由 atomic 模块私有平台胶水统一提供；该 typedef 仍在全局作用域（既有
+ * 测试按 ::__cxx14_futex_ll 引用）。 */
 typedef ::cxx14::detail::atomic_futex_platform::futex_ll __cxx14_futex_ll;
 
 namespace cxx14
@@ -93,13 +61,10 @@ namespace detail
 namespace atomic_futex
 {
 
-// ---------------------------------------------------------------------------
-// 编译期自检：等待字（32 位）必须是原生原子宽度（arch 轴 P5 提供判据）。
-//
-// futex/WaitOnAddress 直接对对象内 32 位字做原子比较/等待，因此 atomic<unsigned>
-// 必须与 unsigned 同布局且宽度是目标架构的「无撕裂」宽度。失败时这里因
+// 编译期自检：等待字（32 位）必须是原生原子宽度。futex/WaitOnAddress 直接对
+// 对象内 32 位字做原子比较/等待，因此 atomic<unsigned> 必须与 unsigned 同布局
+// 且宽度是目标架构的「无撕裂」宽度。失败时这里因
 // CXX14_ATOMIC_FUTEX_WORD_CHECK<false> 不完整而在编译期报错（不会运行期算错）。
-// ---------------------------------------------------------------------------
 template <bool>
 struct CXX14_ATOMIC_FUTEX_WORD_CHECK;
 
@@ -113,15 +78,13 @@ typedef CXX14_ATOMIC_FUTEX_WORD_CHECK<
     ::cxx14::detail::atomic_futex_platform::is_native_atomic_width<
         (unsigned)sizeof(unsigned)>::value>::type CXX14_ATOMIC_FUTEX_WORD_CHECK_T;
 
-// ===========================================================================
 // GCC 6.4 bits/atomic_futex.h: CXX14_ATOMIC_FUTEX_UNSIGNED_BASE（库函数入口）
 //
-// GCC 原文是两个 out-of-line 库函数（futex.cc 内联汇编/syscall）；本库是
-// header-only，且 P5 起后端选择下沉到平台层 os/backend.hpp，故这里只做
-// 转发。签名/返回值/错误口径与 GCC 6.4 完全一致：
+// GCC 原文是两个 out-of-line 库函数（futex.cc 内联汇编/syscall）；本库
+// header-only，后端选择在平台层 os/backend.hpp，故这里只做转发。签名/返回值/
+// 错误口径与 GCC 6.4 完全一致：
 //   _M_futex_wait_until(addr, val, has_timeout, s, ns) -> bool
 //     false 当且仅当超时；其它（值已变/EAGAIN/EINTR/伪唤醒/错误）true。
-// ===========================================================================
 struct CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 {
 	// Returns false iff a timeout occurred.
@@ -129,7 +92,7 @@ struct CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 	_M_futex_wait_until(unsigned* __addr, unsigned __val, bool __has_timeout,
 	                    long __s, long __ns)
 	{
-		// P5：唯一等待入口——当前 OS 后端（futex / WaitOnAddress / condvar /
+		// 唯一等待入口——当前 OS 后端（futex / WaitOnAddress / condvar /
 		// SINGLE 忙等）由 detail/platform/os/backend.hpp 在编译期选定。
 		return ::cxx14::detail::atomic_futex_platform::wait(
 		    __addr, __val, __has_timeout, __s, __ns);
@@ -149,12 +112,10 @@ struct CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 	}
 };
 
-// ===========================================================================
 // GCC 6.4 bits/atomic_futex.h: CXX14_ATOMIC_FUTEX_UNSIGNED<>（原文 futex 分支）
 //
-// 控制流/成员名/注释与 GCC 原文逐段对应；P5 只把等待与时钟换成平台后端。
+// 控制流/成员名/注释与 GCC 原文逐段对应；只有等待与时钟换成平台后端。
 // requires lock-free
-// ===========================================================================
 template <unsigned _Waiter_bit = 0x80000000>
 class CXX14_ATOMIC_FUTEX_UNSIGNED : CXX14_ATOMIC_FUTEX_UNSIGNED_BASE
 {
@@ -188,7 +149,7 @@ private:
 		{
 			// Don't bother checking the value again because we expect the
 			// caller to have done it recently.
-			// cxx14（T1 单序政策）：本库只有 seq_cst 语义，fetch_or 无需 order
+			// cxx14 单序政策：本库只有 seq_cst 语义，fetch_or 无需 order
 			// 形参（全栅栏强于原 memory_order_relaxed 用例）。
 			_M_data.fetch_or(_Waiter_bit);
 			bool __ret = _M_futex_wait_until(
@@ -307,7 +268,7 @@ public:
 	}
 
 private:
-	// 绝对 CLOCK_REALTIME 纳秒（P5：复用平台 clock 后端；POSIX=clock_gettime
+	// 绝对 CLOCK_REALTIME 纳秒（复用平台 clock 后端；POSIX=clock_gettime
 	// 口径、Win32=GetSystemTimeAsFileTime、SINGLE=time() 秒级——各后端在其
 	// 头内文档化精度与 B 边界；不在这里再判断平台/时钟源）。
 	static __cxx14_futex_ll

@@ -47,14 +47,11 @@ import tempfile
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
-from check_contract_refs import split_cells  # noqa: E402
+from gate import profile                                      # noqa: E402
+from gate.markdown import (iter_tables, split_cells,  # noqa: E402
+                           strip_md)
 
-PUBLIC_MODULES = [
-    "algorithm", "atomic", "bitset", "chrono", "concurrency", "container",
-    "error", "functional", "iterator", "memory", "move", "smart_ptr", "tuple",
-    "typeindex", "type_traits", "utility", "variadic",
-]
-UMBRELLA_MODULE = "cxx14"
+PROF = profile.load()
 
 # 契约文件名 → 模块目录（container 两半区共用一个模块目录）
 CONTRACT_TO_MODULE = {
@@ -75,10 +72,6 @@ def die(msg, code=2):
     sys.exit(code)
 
 
-def strip_md(cell):
-    return cell.replace("*", "").replace("`", "").strip()
-
-
 def section_one(text):
     """返回 §1 文本行列表；找不到节标题返回 None。"""
     lines = text.splitlines()
@@ -95,17 +88,6 @@ def section_one(text):
             end = j
             break
     return lines[start + 1:end]
-
-
-def iter_tables(lines):
-    """把连续 markdown 表格行分组为「行文本列表」列表。"""
-    table = []
-    for ln in lines + [""]:
-        if ln.strip().startswith("|"):
-            table.append(ln)
-        elif table:
-            yield table
-            table = []
 
 
 def parse_class(value):
@@ -182,7 +164,7 @@ def contract_rows(path):
 
 
 def collect_contracts(repo):
-    cdir = os.path.join(repo, "docs", "test-contract")
+    cdir = os.path.join(repo, PROF.contract_dir)
     out = []
     for path in sorted(glob.glob(os.path.join(cdir, "*.md"))):
         base = os.path.basename(path)
@@ -401,8 +383,8 @@ def main():
     ap.add_argument("--selftest", action="store_true", help="合成 fixture 自检")
     args = ap.parse_args()
     repo = os.path.abspath(args.repo)
-    if not os.path.isdir(os.path.join(repo, "docs", "test-contract")):
-        die("--repo 必须指向仓库根（缺 docs/test-contract）")
+    if not os.path.isdir(os.path.join(repo, PROF.contract_dir)):
+        die("--repo 必须指向仓库根（缺 %s）" % PROF.contract_dir)
     if args.selftest:
         return selftest()
     report = []

@@ -1,6 +1,3 @@
-// ===========================================================================
-// tests/unit/functional/functional_function_objects_test.cpp
-//
 // 契约簇：<functional> 函数对象（[arithmetic.operations] /
 //         [comparisons] / [logical.operations] / [bitwise.operations] /
 //         [func.identity] + C++14 透明比较/逻辑 [comparisons] p3）
@@ -8,7 +5,6 @@
 //
 // 本模块覆盖 functional/function_objects.hpp 提供的 C++14 透明特化（void 形态）
 // 与 cxx14::less/less<void>；其余非透明函数对象由容器支撑头提供（契约联动验证）。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -35,9 +31,7 @@ struct has_is_transparent
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // cxx14::less / less<void>（function_objects.hpp 的公开主模板与透明特化）
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, LessAndTransparentLess)
 {
   EXPECT_TRUE(cxx14::less<int>()(1, 2));
@@ -56,15 +50,13 @@ TEST(FunctionalFunctionObjects, LessAndTransparentLess)
   EXPECT_FALSE((has_is_transparent<cxx14::less<int> >::value != 0));
 }
 
-// ---------------------------------------------------------------------------
 // 比较函数对象透明特化（8 个：greater/equal_to/not_equal_to/less_equal/
 // greater_equal + 3 个逻辑（单独测））
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, TransparentComparisons)
 {
   EXPECT_TRUE(cxx14::greater<void>()(2.5, 1));
   EXPECT_FALSE(cxx14::greater<void>()(1, 2.5));
-  // 等值边界（D11 存活变异 `>`→`>=` 的抓取点；B-D-06 补测）
+  // 等值边界：确保 `>` 未被放宽为 `>=`
   EXPECT_FALSE(cxx14::greater<void>()(2, 2));
   EXPECT_FALSE(cxx14::greater<void>()(2.5, 2.5));
   EXPECT_TRUE((has_is_transparent<cxx14::greater<void> >::value != 0));
@@ -88,9 +80,7 @@ TEST(FunctionalFunctionObjects, TransparentComparisons)
   EXPECT_TRUE((has_is_transparent<cxx14::greater_equal<void> >::value != 0));
 }
 
-// ---------------------------------------------------------------------------
 // 逻辑函数对象透明特化（logical_and/or 二元、logical_not 一元）
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, TransparentLogical)
 {
   EXPECT_TRUE(cxx14::logical_and<void>()(true, 1));
@@ -108,11 +98,9 @@ TEST(FunctionalFunctionObjects, TransparentLogical)
   EXPECT_TRUE((has_is_transparent<cxx14::logical_not<void> >::value != 0));
 }
 
-// ---------------------------------------------------------------------------
-// C2（v8.3.1）：透明比较器主模板的 `= void` 默认实参 —— `cxx14::less<>` 等
+// 透明比较器主模板的 `= void` 默认实参 —— `cxx14::less<>` 等
 // 空模板实参形态必须可构造（C++98 合法），且混合类型可比较（透明语义）。
 // 契约：docs/test-contract/functional.md #2/#3。
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, TransparentComparatorsEmptyTemplateArgument)
 {
   // 六个比较器均以 `<>` 空实参构造（默认实参 = void → 选择 <void> 特化）。
@@ -153,9 +141,7 @@ TEST(FunctionalFunctionObjects, TransparentComparatorsEmptyTemplateArgument)
   EXPECT_TRUE((has_is_transparent<cxx14::greater_equal<> >::value != 0));
 }
 
-// ---------------------------------------------------------------------------
 // 非透明函数对象（容器支撑头提供，functional 聚合头下可用）：等价性校验
-// ---------------------------------------------------------------------------
 TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
 {
   EXPECT_EQ(5, cxx14::plus<int>()(2, 3));
@@ -172,7 +158,7 @@ TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
   EXPECT_TRUE(cxx14::equal_to<int>()(3, 3));
   EXPECT_TRUE(cxx14::not_equal_to<int>()(3, 4));
   EXPECT_TRUE(cxx14::greater<int>()(4, 3));
-  EXPECT_FALSE(cxx14::greater<int>()(3, 3)); // 等值边界（B-D-06）
+  EXPECT_FALSE(cxx14::greater<int>()(3, 3)); // 等值边界
   EXPECT_TRUE(cxx14::less<int>()(3, 4));
   EXPECT_TRUE(cxx14::greater_equal<int>()(3, 3));
   EXPECT_TRUE(cxx14::less_equal<int>()(3, 3));

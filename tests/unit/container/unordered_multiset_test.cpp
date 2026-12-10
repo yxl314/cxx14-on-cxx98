@@ -1,21 +1,7 @@
-// ===========================================================================
-// unordered_multiset_test.cpp —— cxx14::unordered_multiset 自测
-// （GCC 6.4 bits/unordered_set.h 的 unordered_multiset 段 C++98 改造版，
-//   底层 _Hashtable + multi traits）
-//
-// 覆盖：
-//   1. 类型别名 / 默认构造 / empty/size/max_size
-//   2. 构造族（n/hf/eq/a、range、copy、copy+alloc、tag 移动、allocator 形态）
-//      与赋值；range/copy 构造必须保留等价键
-//   3. insert（value/hint/range/tag）的多键语义
-//   4. emplace 0~8 / emplace_hint（返回 iterator）
-//   5. erase（pos/range/key：key 删除全部等价元素）、clear、swap、==/!=
-//   6. 迭代器：begin/end/cbegin/cend、find/count/equal_range
-//   7. bucket 接口 / hash 策略
-//   8. 有状态哈希器/相等谓词
-//   9. std::string 键（std 类型参与的 ADL 回归）
-//  10. 分配计数（alloc == dealloc）
-// ===========================================================================
+// cxx14::unordered_multiset 自测（GCC 6.4 bits/unordered_set.h 的 unordered_multiset
+// 段 C++98 改造版，底层 _Hashtable + multi traits）：构造族与赋值（range/copy 构造必须
+// 保留等价键）、insert/emplace 多键语义、erase(key 删除全部等价元素)、迭代器/bucket/
+// hash 策略、有状态哈希器、std::string 键 ADL 回归、分配计数（alloc == dealloc）。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -24,8 +10,6 @@
 #include <cstddef>
 #include <cstdio>
 #include <string>
-
-
 
 namespace
 {
@@ -112,11 +96,9 @@ struct ProbeEq
 
 } // namespace
 
-
 TEST(ContainerUnorderedMultiset, main_cases)
 {
 
-  // 1. 类型别名与基本容量
   {
     typedef cxx14::unordered_multiset<int> S;
     S s;
@@ -141,7 +123,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     static_cast<void>(sizeof(S::difference_type));
   }
 
-  // 2. 构造族与赋值
   {
     int arr[5] = {3, 3, 1, 2, 3};
     cxx14::unordered_multiset<int> a(arr, arr + 5);
@@ -199,7 +180,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     static_cast<void>(asg2.get_allocator());
   }
 
-  // 3. insert 多键语义
   {
     cxx14::unordered_multiset<int> s;
     cxx14::unordered_multiset<int>::iterator it = s.insert(5);
@@ -217,7 +197,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(s.count(7) == 2 && s.size() == 7);
   }
 
-  // 4. emplace 0~8 / emplace_hint
   {
     cxx14::unordered_multiset<int> s;
     s.emplace(); // 0 元：值初始化 0
@@ -242,7 +221,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(ps.count(Probe(1, 2)) == 2);
   }
 
-  // 5. erase/clear/swap/==
   {
     cxx14::unordered_multiset<int> a;
     a.insert(1);
@@ -276,7 +254,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(!(b == c));
   }
 
-  // 6. find/count/equal_range（多键）
   {
     cxx14::unordered_multiset<int> s;
     for (int i = 0; i < 5; ++i)
@@ -301,7 +278,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(n == 5);
   }
 
-  // 7. bucket 接口与 hash 策略
   {
     cxx14::unordered_multiset<int> s;
     s.max_load_factor(0.6f);
@@ -326,7 +302,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(s.load_factor() <= s.max_load_factor());
   }
 
-  // 8. 有状态哈希器/相等谓词
   {
     typedef cxx14::unordered_multiset<int, IdHash, ModEq> S;
     S s(16, IdHash(5), ModEq(2));
@@ -339,7 +314,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(t.hash_function().id == 5 && s.hash_function().id == 6);
   }
 
-  // 9. std::string 键（ADL 回归）
   {
     cxx14::unordered_multiset<std::string> s;
     s.insert(std::string("a"));
@@ -358,7 +332,6 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(s.count(std::string("c")) == 2);
   }
 
-  // 10. 分配计数
   {
     typedef cxx14::unordered_multiset<
       int, cxx14::hash<int>, std::equal_to<int>,
@@ -374,6 +347,4 @@ TEST(ContainerUnorderedMultiset, main_cases)
     EXPECT_TRUE(g_allocs == g_deallocs);
   }
 
-
 }
-

@@ -6,119 +6,15 @@
  * @brief 纯 C++98 类型萃取模块：判定（is_*）、变换（remove_* / add_*）、
  *        编译期常量与静态断言。
  *
- * 本模块是智能指针等后续模块的基础设施。判定口径来自三份规范文档：
- *   - docs/cxx14兼容说明.md（P1–P6 原则、§3 语言特性映射、§7.13 对齐设施）；
- *   - docs/cxx14差分-01-类型萃取.md（120 条目的接口清单）；
- *   - docs/cxx14模拟-01-类型萃取.md（A/B/C/D 逐组判定）。
- *
- * 合规对照（本轮 2026-12 按文档清理后的状态）：
- *
- *   A 类（可模拟，必须有；语义等价或仅语言层边界）：
- *     - 类别判定 30 项：is_void/is_integral/is_floating_point/is_array/is_pointer/
- *       is_lvalue_reference/is_rvalue_reference/is_reference/is_enum/is_union/
- *       is_class/is_function/is_member_pointer/is_member_object_pointer/
- *       is_member_function_pointer/is_fundamental/is_arithmetic/is_scalar/
- *       is_object/is_compound/is_const/is_volatile/is_signed/is_unsigned/
- *       is_same/is_base_of/is_convertible/is_empty/is_polymorphic/is_abstract；
- *     - 变换：remove_const/volatile/cv、add_const/volatile/cv、remove_reference、
- *       add_lvalue_reference、add_rvalue_reference（**C++98 无右值引用：与
- *       add_lvalue_reference 同值，见该 trait 注释**）、remove_pointer/
- *       add_pointer、make_signed/make_unsigned、remove_extent/remove_all_extents、
- *       decay、conditional、enable_if；
- *     - 常量：integral_constant、true_type/false_type、rank、extent、
- *       declval、alignment_of、aligned_storage；
- *     - 数组版 swap：由 move 模块 cxx14::swap（move/move.hpp）提供，同 namespace
- *       复用；type_traits 不重复定义（P2 复用优先，重复定义会重定义冲突）。
- *
- *   B 类（有边界，必须有；依赖编译器内建 `__is_*`/`__alignof__`/
- *   `__underlying_type`，无内建时降级为近似并**可能误判**）：
- *     - 可构造/可赋值/可析构 8 项：is_default/copy/move_constructible、
- *       is_constructible、is_assignable、is_copy/move_assignable、
- *       is_destructible；
- *     - trivial 族：is_trivial、is_trivially_copyable、is_standard_layout、
- *       is_trivially_{default,copy,move}_constructible、is_trivially_constructible、
- *       is_trivially_assignable、is_trivially_{copy,move}_assignable、
- *       is_trivially_destructible；
- *     - nothrow 族 8 项：is_nothrow_{default,copy,move}_constructible、
- *       is_nothrow_constructible、is_nothrow_assignable、
- *       is_nothrow_{copy,move}_assignable、is_nothrow_destructible；
- *     - is_polymorphic、is_abstract、has_virtual_destructor；
- *     - alignment_of/aligned_storage/aligned_union（`__alignof__` +
- *       `__attribute__((aligned(N)))`；对齐桶 1/2/4/8/16/32/64/128/256；aligned_*
- *       元数上限 8）；
- *     - common_type（1~8 元定长，0 元形态不可表达；无公共类型时硬错误）；
- *     - underlying_type（依赖 `__underlying_type`；无该内建的老编译器**不提供
- *       type**——诚实失败，不伪造 int）。
- *     每个 B 项的边界写在该 trait 前的注释里；无内建编译器的近似方向以假阴性
- *     为主（宁可不判定，不返回误导性 true）。
- *
- *   C 类（不可诚实模拟，**不提供**；原近似实现已删除，负向测试固化）：
- *     - 23 个 `_t` 别名模板（C++98 无 alias template；等价写法 typename X<T>::type
- *       存在，但不是同一接口）；
- *     - is_null_pointer（C++98 无 nullptr_t，恒 false 属误导）；
- *     - is_final（C++98 无 final 语义，无法判定）；
- *     - 编译期求值型 trait（constexpr 语义）：本头的 integral_constant 用
- *       static const / 枚举给编译期常量，但**不承诺** C++14 constexpr 求值语义。
- *
- *   D 类（C++11/14 之后废弃/移除，P6 一律不提供；本模块从未提供，负向固化）：
- *     - is_pod（C++20 废弃）、is_literal_type（C++17 废弃/C++20 移除）、
- *       result_of（C++17 废弃/C++20 移除）、has_trivial_* 族（C++17 废弃）。
- *     内部实现使用内建 __is_pod/__has_trivial_* 做 B 类近似（内建不是公开接口名，
- *     不在 D 类禁令内）；公开面不出现这些名字。
- *
- * 编译器内建依赖（B 类精度来源，探测见文件前部 CXX14_TT_*）：
- *   - 经典集（GCC 4.4+ / Clang）：__is_class/__is_union/__is_enum/__is_pod/
- *     __is_empty/__is_polymorphic/__is_abstract/__has_virtual_destructor/
- *     __has_trivial_* / __has_nothrow_*；
- *   - 现代集（GCC 5+ / Clang）：__is_trivial/__is_standard_layout/
- *     __is_trivially_copyable/__is_constructible/__is_trivially_constructible/
- *     __is_assignable/__is_trivially_assignable/__underlying_type；
- *   - Clang 另有 __is_destructible/__is_nothrow_destructible/
- *     __is_trivially_destructible/__is_nothrow_constructible/__is_nothrow_assignable
- *     （GCC 15 也有后两者）。
- *   - GCC 4.4–4.9 无 __has_builtin：按版本分档假定现代集；GCC 4.4.7 实测只用
- *     经典集 + 纯 C++98 近似（B 类可编译、可用，误差见各 trait 注释）。
- *
- * 其它编译器设施（**非**标准 C++98 手段，仅在标准 C++98 无法表达处使用）：
- *   __alignof__ / __attribute__((aligned(N))) / __typeof__ / __extension__ /
- *   long long 告警抑制 pragma；均属 GCC/Clang 扩展，三端实测零告警。
- *
- * 编译器后端：以上设施统一经 <cxx14/detail/platform/compiler/compiler.hpp> 的
- * CXX14_ALIGNOF / CXX14_ALIGNAS / CXX14_TYPEOF / CXX14_EXTENSION 宏表达。
- * MSVC 19.51（/std:c++14）走 __alignof / __declspec(align) / decltype / 空
- * 展开；B 类内建按 _MSC_VER 整体启用（实测经典集与现代集齐备）。
- *
- * C++98 固有边界（各 trait 处另有说明）：
- *   - is_base_of 已改为**访问无关**（纯 C++98 重载消歧，A-R5-TT-001）：私有/
- *     保护/歧义/虚基均判真且不再硬错误；is_convertible 对私有/歧义基类的
- *     假阳性近似属 B 类边界（见 is_convertible 注释）；
- *   - is_base_of 对不完整 Derived 返回假（标准要求 D 完整，属前置条件）；
- *     is_empty/is_polymorphic 等要求 T 完整；
- *   - is_convertible 的目标类型 To 必须完整或为 void；
- *   - is_function/is_object 等对函数类型**不设形参个数上限**（形态无关判定：
- *     函数指针不是对象指针）；cv/ref 限定函数类型（abominable）用 0~16 元
- *     签名形态匹配兜底老编译器。ref 限定类型是 C++11 独占语法，C++98 交付
- *     口径下只能经成员函数指针 pointee 取得。
- *   - is_assignable/is_copy_assignable 的 C++14 "隐式赋值 deleted" 语义依赖
- *     C++11 的 deleted 函数概念：C++98 语言模式下含 const/引用成员的类判真
- *     （C++98 语义合法），与 C++14 std 的假值存在**语言范围差异**
- *     （BUG-TT-003，由差分测试"已知差异"清单与 README 固化）。
- *   - GCC 档的 `-std=c++98` 下 0 元 `__is_trivially_constructible` 不可靠
- *     （A-R5-TT-003）：GCC 5–9 会实例化隐式默认构造、对不可默认构造的类**硬
- *     错误**；GCC 10–13 不再硬错误但把 const/引用成员类判真（std=0）。GCC 档
- *     统一改走 `__is_trivial` 的安全保守判定（平台层 CXX14_TT_TRIVIALLY_
- *     CONSTRUCTIBLE_0ARG_UNSAFE），代价是「隐式平凡默认构造 + 用户自定义拷贝
- *     赋值」类会假阴性（B 类近似，登记于该 trait 注释）。
- *   - is_default_constructible 在 GCC 4.8+ 档改用「`new X` 默认初始化 +
- *     析构可达」探针（A-R5-TT-010，平台层 CXX14_TT_DEFAULT_CONSTRUCT_PROBE；
- *     GCC 10+ 再与 `__is_constructible` 取交）：GCC 的该内建在 `-std=c++98`
- *     档按值初始化口径判真（`struct A { const int a; };`），与 std C++14 语义
- *     不符。探针档实测与 std 一致（B 边界见该 trait 注释）；GCC 4.4–4.7 与
- *     Clang 档保留旧近似（4.4.7 的访问检查不参与替换失败，探针会硬错误）。
- *
+ * A 类（可模拟）：判定/变换/常量与 C++14 语义等价（无右值引用，
+ *   add_rvalue_reference 与 add_lvalue_reference 同值）；数组版 swap 由 move 模块提供。
+ * B 类（近似）：可构造/可赋值/trivial 族依赖编译器内建 `__is_*`/`__alignof__`/
+ *   `__underlying_type`；无内建时降级近似，误差以假阴性为主（宁可不判定）。
+ * C 类（不提供）：`_t` 别名模板、is_null_pointer、is_final、constexpr 求值语义。
+ * D 类（不提供）：is_pod、is_literal_type、result_of、has_trivial_* 族。
+ * 平台：统一经 <cxx14/detail/platform/compiler/compiler.hpp> 的 CXX14_ALIGNOF/
+ *   ALIGNAS/TYPEOF/EXTENSION 宏；MSVC 走 __alignof / __declspec / decltype。
  * 头文件自足：只依赖 <cstddef>，namespace cxx14。
- * 历史说明：旧注释提到的 docs/cxx14差分-01-类型萃取.md 已随文档体系重构删除，
- * 现行依据见上方三份文档。
  */
 
 #include <cstddef>
@@ -717,16 +613,10 @@ struct is_abstract_class : is_abstract_class_impl<T>
 };
 } // namespace detail
 
-/* ────────────────────── C++17 逻辑 trait：不提供（合规删除）──────────────────────
- *
- * std::conjunction / disjunction / negation / bool_constant 均为 **C++17** 接口，
- * 不在本库「C++11 计入 C++14、C++17 及以后排除」的目标范围内，故不提供：
- *   - 原实现按 C++98 定长 5 元模拟且**不短路实例化**（C++17 要求短路），语义上
- *     也无法诚实对齐；提供即误导（P3 诚实原则）；
- *   - 负向测试 neg_type_traits_conjunction.cpp / neg_type_traits_disjunction.cpp
- *     / neg_type_traits_negation.cpp 固化「不提供」。
- * （`bool_constant` 已按此口径删除；全库统一使用 `integral_constant<bool, B>`。）
- */
+/* ── C++17 逻辑 trait：不提供 ──
+   std::conjunction / disjunction / negation / bool_constant 均为 C++17 接口，
+   不在目标范围内；C++98 定长模拟无法诚实对齐（不短路实例化），提供即误导。
+   全库统一使用 integral_constant<bool, B>。 */
 
 /* ────────────────────────────── 条件选择 ────────────────────────────── */
 
@@ -852,20 +742,11 @@ struct add_lvalue_reference<const volatile void>
 	typedef const volatile void type;
 };
 
-/* add_rvalue_reference（A 项，**C++98 语言边界**：无右值引用类型可用）
+/* add_rvalue_reference（A 项，C++98 语言边界：无右值引用类型可用）
  *
- * C++11 语义：T 非引用/非 void/非不可引用函数时给出 `T&&`，否则返回 T。
- * C++98 类型空间里不存在右值引用，`T&&` 无法拼写；本库的“右值”用 move 模块的
- * 载体 cxx14::tag<T> 表达（docs/cxx14兼容说明.md §4.2）。类型层面唯一可表达的
- * “引用”形态是左值引用，故本 trait 与 add_lvalue_reference 同值（引用折叠到
- * 唯一可用形态）：
- *   - add_rvalue_reference<int>::type      == int &（C++11 为 int &&）
- *   - add_rvalue_reference<int &>::type    == int &（引用折叠等价）
- *   - add_rvalue_reference<void>::type     == void
- *   - 不可引用函数类型（cv 限定函数）返回自身
- * 使用效果一致：消费端“按引用接收 + 移动契约”由 tag<T> 重载承担；类型拼写
- * 不同是 C++98 语言的硬边界，文档化、不假装 `T&&`。 */
-/* C++98 边界：无右值引用类型可用，退化为 add_lvalue_reference（文档化）。 */
+ * C++11 语义为 `T&&`；C++98 类型空间不存在右值引用，本库“右值”用 move 模块
+ * 的载体 cxx14::tag<T> 表达，类型层面唯一可表达的是左值引用，故与
+ * add_lvalue_reference 同值（void/不可引用函数返回自身），文档化、不假装 T&&。 */
 template <typename T>
 struct add_rvalue_reference : add_lvalue_reference<T>
 {
@@ -1056,26 +937,10 @@ struct is_integral_impl<unsigned long> : true_type
 {
 };
 
-/* BUG-TT-012 修复：long long 拼写不再直接出现在本头。
- *
- * 根因：GCC 5.x 的 `-Wlong-long`（-pedantic 下的 C++98 扩展告警）**不受
- * `#pragma GCC diagnostic ignored "-Wlong-long"` 抑制**（GCC 5.4 实测：pragma
- * 被静默忽略；GCC 11+/Clang 正常），而本头原先用
- * `CXX14_DETAIL_LONG_LONG_PUSH CXX14_EXTENSION template <> struct
- * is_integral_impl<long long>` 的写法：`__extension__` 只作用于 `template`
- * 声明而**不覆盖模板实参里的 long long 记号**，故 GCC 5.4 上每个 long long
- * 拼写各报 1 条告警（共 11 条，见 task-40 报告）。
- *
- * 修法：统一下沉平台层已归一化的 64 位整型别名
- * `platform::compiler::long_long` / `unsigned_long_long`（其自身 typedef
- * 处在 platform/compiler/types.hpp 的 `__extension__` + 版本分档 pragma 抑制
- * 区段内，GCC 4.4.7/5.4/11/15、Clang、MSVC 实测零告警）。类型同一性不变
- * （别名即 long long），特化选择/`is_same` 语义与直接拼写完全一致；同时不再
- * 需要本头的 pragma push/pop 区段（平台层已收口）。
- *
- * 不采用「全局 -Wno-long-long / 关闭 -pedantic」：那会掩盖业务代码里的真实
- * 扩展用法，违背零容忍门禁；也不采用 `#pragma GCC system_header`（GCC 4.4
- * 回退档已有，但会把整个模块降级为系统头而失去告警）。 */
+/* long long 拼写经平台层别名 platform::compiler::long_long /
+   unsigned_long_long 表达：GCC 5.x 的 -Wlong-long 不受本头 pragma 抑制，
+   __extension__ 也不覆盖模板实参里的 long long 记号。类型同一性不变，
+   无需本头再维护 pragma push/pop 区段。 */
 template <>
 struct is_integral_impl<platform::compiler::long_long> : true_type
 {
@@ -1296,31 +1161,18 @@ struct rank<T[]> : integral_constant< ::std::size_t, 1 + rank<T>::value>
  *
  * 判据（与 C++14 std 语义等价，**不枚举签名形态**，因此没有形参个数上限）：
  *   1) 引用、void、成员指针不是函数类型；
- *   2) 能构成 T* 的类型：T* 是对象指针（可隐式转 void*）→ 非函数；
- *      T* 是函数指针（不可隐式转 void*）→ 函数；
- *   3) 不能构成 T* 的类型（C++98 类型空间里只剩 cv/ref 限定函数类型）→ 函数。
- *
- * 旧实现对 0~8 元签名 + 省略号逐个偏特化匹配（BUG-TT-001：>8 元判假）。
- * 新实现分两步：
- *   1) cv/ref 限定函数类型走签名形态匹配（0~16 元 × 3 cv × 省略号形态，
- *      老编译器对"对 cv 限定函数类型取指针"不是 SFINAE，不能只靠 T* 判定）；
- *   2) 其余类型利用 C++98 同样成立的事实「函数指针不是对象指针，不能隐式转
- *      void*」做形态无关判定，任意元数一次判对。
- * 实测 GCC 4.4.7 / 5.4 / 11.4 / 14 / 15、Clang 3.4 / 14 / 18 / 22 与 std
- * 一致（含 abominable function）。
- *
- * 不依赖任何内建 trait，全部目标编译器走同一条路径。 */
+ *   2) 能构成 T* 的类型：T* 可隐式转 void*（对象指针）→ 非函数；否则 → 函数；
+ *   3) 不能构成 T* 的类型（C++98 只剩 cv/ref 限定函数类型）→ 函数。
+ * cv/ref 限定函数类型走 0~16 元签名形态匹配（老编译器对"对 cv 限定函数类型
+ * 取指针"不是 SFINAE，不能只靠 T* 判定）；其余类型形态无关判定，任意元数
+ * 一次判对。不依赖任何内建 trait。 */
 namespace detail
 {
 #if defined(CXX14_TT_FUNCTION_SIZE_PROBE)
-/* MSVC：函数指针→void* 是编译器隐式扩展（见 type_traits_probe.hpp
-   CXX14_TT_FUNCTION_SIZE_PROBE），指针转 void* 探针在 MSVC 上无法区分
-   对象指针/函数指针（cl 19.51 实测四个 cv void* 重载全部可行 → C2668）。
-   改用 sizeof 探针：sizeof 只对完整对象类型合法；C++98 类型空间里
-   “不可 sizeof 且非 void/引用/数组/类/联合/枚举”的类型只剩函数类型
-   （含 cv 限定/省略号等全部形态，无人为形参个数上限）。实测 cl 19.51 与
-   std::is_function 在 24 个代表类型（对象/函数/引用/数组/不完整类/抽象类/
-   联合/枚举/cv 函数）上完全一致。 */
+/* MSVC：函数指针→void* 是编译器隐式扩展（CXX14_TT_FUNCTION_SIZE_PROBE），
+   指针转 void* 探针无法区分对象指针/函数指针；改用 sizeof 探针（只对完整
+   对象类型合法，非 void/引用/数组/类/联合/枚举的不可 sizeof 类型只剩函数
+   类型，含 cv 限定/省略号全部形态）。 */
 template <typename T>
 struct is_function_size_probe
 {
@@ -1483,19 +1335,12 @@ struct add_cv
 	typedef typename add_const<typename add_volatile<T>::type>::type type;
 };
 
-/* ────────────────────── make_signed / make_unsigned ──────────────────────
- *
- * 只覆盖整型表：
- *   - 枚举：C++98 没有标准手段取底层类型，仅当编译器提供 __underlying_type
- *     内建（CXX14_TT_UNDERLYING_TYPE，GCC 4.6+/Clang）时按底层类型映射；
- *     无该内建时维持"无 type"的诚实失败（文档记录）；
- *   - bool 是标准明确排除的类型（make_signed<bool> 无 type）；
- *   - long long 族按扩展类型纳入（guarded pragma + __extension__ 压 -pedantic）；
- *   - wchar_t 映射为 int / unsigned int（与 libstdc++ __make_signed(wchar_t)
-     的实测行为一致：x86_64 上 wchar_t 有符号、aarch64 上无符号，std 两端都
-     返回 int / unsigned int；按 is_signed<wchar_t> 映射会在 x86_64 上错给
-     wchar_t，是 bug）；
- *   - 公开层保留 cv（::std::make_signed<const int>::type 为 const int）。 */
+/* ── make_signed / make_unsigned ──
+ * 只覆盖整型表：枚举仅当有 __underlying_type 内建（CXX14_TT_UNDERLYING_TYPE）
+ * 时按底层类型映射，无内建时诚实失败（无 type）；bool 被标准排除；
+ * long long 族按扩展类型纳入；wchar_t 按**宽度**映射为 int / unsigned int
+ * （与 libstdc++ 一致；按 is_signed<wchar_t> 映射在部分平台会错）；
+ * 公开层保留 cv。 */
 namespace detail
 {
 template <typename T>
@@ -1833,21 +1678,12 @@ typename detail::declval_result<T>::type declval() throw();
 
 /* ────────────────────── common_type（B 项：1~8 元定长）──────────────────────
  *
- * C++14 的 common_type 是变参模板；C++98 用「哨兵 + 定长偏特化」模拟 1~8 元
- * （与 docs/cxx14兼容说明.md §5.4「变参接口统一 0~8 元」一致；超过 8 元 →
- * 编译失败 = 诚实失败；0 元形态只用于 SFINAE，C++98 无法表达，文档记边界）。
- *
- * 2 元语义与 std 一致：对 decay 后的两个类型求条件表达式
- *     false ? declval<A>() : declval<B>()
- * 的公共类型；两边都是 void 时结果为 void（[meta.trans.other]）。
- * C++98 没有 decltype，这里用 __typeof__（GNU/Clang 编译器设施，非标准
- * C++98 手段；三端实测零告警）。
- *
- * 边界（B 类）：
- *   - 无公共类型时，std 的 common_type 没有 type 成员（可用于 SFINAE），
- *     本实现在实例化 ::type 时是硬错误；
- *   - 元数上限 8；0 元形态不可表达（common_type<> 落到未定义的主模板）。
- */
+ * C++14 变参模板；C++98 用「哨兵 + 定长偏特化」模拟 1~8 元（>8 元编译失败
+ * = 诚实失败；0 元形态只用于 SFINAE，C++98 无法表达）。
+ * 2 元语义与 std 一致：decay 后条件表达式的公共类型；两边都是 void 时结果
+ * 为 void。实现用 __typeof__（GNU/Clang 设施）。
+ * B 边界：无公共类型时 std 可用于 SFINAE，本实现实例化 ::type 时硬错误；
+ * 元数上限 8；0 元形态不可表达（落到未定义主模板）。 */
 namespace detail
 {
 /* 哨兵类型：表示尾随实参未使用。用户不应显式使用。 */
@@ -1940,20 +1776,15 @@ struct common_type<detail::none, detail::none, detail::none, detail::none,
 
 /* ────────────────────────────── is_convertible ────────────────────────────── */
 
-/* ── 构造/转换/赋值近似的共享部件（六机预验证 N1/N2 修复）──
+/* ── 构造/转换/赋值近似的共享部件 ──
  * constructible1_expr_id：__typeof__ 表达式 SFINAE 的载体。
- * copy_construct_probe：目标类是否可拷贝构造。
- *   - CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）：__typeof__ 表达式 SFINAE，
- *     私有拷贝构造/抽象类型均为替换失败（实测 g++ 5.4），精确；
- *   - 其它编译器（GCC 4.4.7 / 未知）：乐观判真 —— C++98 无法安全判定拷贝
- *     构造可访问性，保守判假会连带禁掉 pair/容器的元素构造与赋值
- *     （centos6 实测大量 TU 编译失败），故取假阳性优先；B 类近似已登记。
- * constructible1_same_source<To, From>：From 退化后是否就是 To 或 To 的
- *   派生类（即“按值传参/按值转换需要 To 的拷贝构造”的形态）。
- * constructible_ref_probe<From, To>：From 能否隐式转换到 const To&（用引用
- *   绑定代替按值形参，避免目标拷贝构造不可访问时的硬错误）。
- * 说明：这些 helper 前移到 is_convertible 之前，供 is_convertible 的类目标
- * 分派与后面的 constructible1_approx/assign_impl 近似共用。 */
+ * copy_construct_probe：目标类是否可拷贝构造 —— CXX14_TT_CONSTRUCT_EXPR_SFINAE
+ *   （GCC 5.x）用表达式 SFINAE 精确判定（私有构造/抽象类型为替换失败）；
+ *   其它编译器乐观判真（C++98 无法安全判定可访问性，保守判假会禁掉 pair/
+ *   容器的元素构造与赋值，B 类近似）。
+ * constructible1_same_source<To, From>：From 退化后是否为 To 或其派生类。
+ * constructible_ref_probe：用引用绑定代替按值形参，避免目标拷贝构造不可访问
+ *   时的硬错误。 */
 template <typename T>
 struct constructible1_expr_id
 {
@@ -2057,24 +1888,15 @@ struct is_convertible_probe
 	static const bool value = sizeof(test(declval<From>())) == 1;
 };
 
-/* 目标为“非 const 左值引用”（含 volatile）时，C++11 的
-   declval<From>() 是 xvalue/prvalue：它不能绑定到非 const 左值引用，只有
-   “用户定义转换运算符返回左值引用”等少数合法路径。本库旧的左值 declval
-   近似在该场景判得过宽（P70 差分暴露：int -> int&、int -> volatile int&、
-   Derived -> Base& 等）。修正方式：这类目标改用“右值源探针”。
-
-   C++98 没有右值引用，用“只声明不定义、按值返回 From”的函数制造 prvalue
-   表达式（C++98 的 rvalue），再交给 To 形参做引用绑定判定。判定分派：
-     0 = 源是非类/非联合且非函数（标量、指针、成员指针、数组）：非 const
-         左值引用目标一律不可绑定，直接假（数组临时量不能绑定数组左值引用）；
-     1 = 源是类/联合且非抽象：用按值返回制造 prvalue，走引用绑定探针；
-     2 = 源是抽象类：不能作函数返回类型，回退旧左值探针（C++98 语言手段
-         无法表达抽象类的 prvalue，属无法消除的近似，不引入假阴性）；
-     3 = 源是函数类型（C++98 函数表达式恒为左值），或更高版本编译器下
-         出现的右值引用源（不在本库 C++98 语义模型内，不保证）：回退旧左值
-         探针，不新增假阴性。
-   仅在编译器提供经典集内建（CXX14_TT_CLASSIC：GCC 4.4+/Clang/MSVC）时
-   启用；无内建的老编译器保持旧左值探针（近似保留，不会假阴性）。 */
+/* 目标为“非 const 左值引用”（含 volatile）时，C++11 的 declval<From>() 是
+   xvalue/prvalue，不能绑定非 const 左值引用；旧左值 declval 近似判得过宽。
+   修正：用“只声明不定义、按值返回 From”制造 prvalue，再交给 To 形参做引用
+   绑定判定。按源类别分派：
+     0 = 标量/指针/成员指针/数组：非 const 左值引用目标一律不可绑定，直接假；
+     1 = 非抽象类/联合：用按值返回制造 prvalue，走引用绑定探针；
+     2 = 抽象类：不能作返回类型，回退旧左值探针（无法消除的近似，不引入假阴性）；
+     3 = 函数类型 / 右值引用源：回退旧左值探针，不新增假阴性。
+   仅在提供经典集内建（CXX14_TT_CLASSIC：GCC 4.4+/Clang/MSVC）时启用。 */
 /* rvalue 只能绑定到“const 且非 volatile”的左值引用（const T&）；
    volatile 限定（含 const volatile）左值引用不能绑定临时量。故目标为
    const T&（T 无 volatile）时旧左值探针与 std 一致，其它引用目标走右值源。 */
@@ -2273,78 +2095,18 @@ struct is_convertible_impl<From, To, 3> : true_type
  * 以 cxx14::none 显式公开为内部契约；实体仍是 detail::none，ABI/语义不变。 */
 using detail::none;
 
-/* is_convertible<From, To>：From 能否隐式转换为 To。
- *
- * 实现：尺寸探针 + declval。判定的是"以 To 形参调用 test 是否可行"，
- * 因而覆盖隐式转换序列（算术转换、派生到基类指针、用户定义转换、数组/函数
- * 到指针退化）。
- *
- * 引用目标语义（P70 起的修正）：
- *   - 目标为“非 const 左值引用”（含 volatile）时，按 C++11 declval 的
- *     xvalue/prvalue 语义判定：标量/指针/数组/函数源无法绑定 → 假；类源用
- *     “按值返回制造 prvalue”的探针判定（保留 `operator T&` 等合法路径，如
- *     is_convertible<ConvertibleToBase, Base &> 仍为真）；抽象类源因无法
- *     按值返回而回退旧左值探针（剩余近似，只可能假阳性，不产生假阴性）；
- *   - 目标为 const T&（T 非 volatile）时 rvalue 可绑定，仍走左值探针，
- *     结果与 std 一致；const volatile T& 目标不能绑定 rvalue，同样走右值源。
- *
- * 精度分档（task-106 起）：
- *   - **有 is_convertible 内建**（GCC 13+/Clang：`__is_convertible`；MSVC：
- *     内部内建 `__is_convertible_to`）→ 直接用内建，**访问检查参与判定**，
- *     语义与 std::is_convertible 一致（私有拷贝构造等返回假）。这是本头
- *     首选路径，宏见 detail/platform/compiler/type_traits_probe.hpp 的
- *     CXX14_TT_IS_CONVERTIBLE；该内建路径与 std 语义一致（不依赖语言模式
- *     分支，本库单一 C++98 口径）。
- *   - **无内建**（GCC 4.4–12、老 Clang）→ 下方 C++98 探针近似路径。
- *
- * 近似路径的已知局限（仅无内建编译器；C++98 固有，无法用标准手段完全对齐）：
- *   - 抽象类源 -> 非 const 左值引用目标的判定仍可能偏宽（见上）；
- *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
- *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
- *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
- *   - 访问检查不参与 SFINAE：直接实例化“目标为类类型、源为其同型/派生左值”
- *     的 is_convertible 在 GCC 4.4.7/5.4 上曾是**硬错误**；N1 修复把库内
- *     构造/赋值近似改走同型分派后不再命中，仅剩 C++98 探针的保守近似；
- *     To 必须完整类型（按值传参需要完整类型）；
- *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。
- *
- * 内建路径在 **-std=c++98 语言模式**下仍有一处 C++98 语言边界（无法在库内
- * 修复，已在 task-106 报告登记）：派生类的隐式拷贝构造因其基类拷贝构造
- * 不可访问而“使用即 ill-formed”，但 C++98 没有 deleted 函数，GCC/Clang 的
- * __is_convertible/__is_constructible 内建不做“隐式定义体”的合法性判定，
- * 故 `is_convertible<Der&, Der>` / `is_copy_constructible<Der>` 在 C++98
- * 口径下返回真；若消费方以更高语言版本编译，编译器内建可能返回假（编译器
- * 行为差异，不在本库 C++98 语义承诺内）。 */
-/* 目标形态分档（A-R4-TRAITS-001 修复）：
- *   - **有 `__is_convertible` 内建**（GCC 13+/Clang 的 `__is_convertible`；
- *     MSVC 的 `__is_convertible_to`，宏 CXX14_TT_IS_CONVERTIBLE）→ **所有**
- *     目标形态（类值、类引用、类指针、cv 限定与引用包装）一律走内建：访问/
- *     歧义检查参与判定，语义与 std::is_convertible 逐值一致（本机
- *     g++15.2/clang++22 的 15 项私有/歧义/保护/虚基矩阵 + 边界形态全对拍）。
- *   - **无内建**（GCC 4.4–12、老 Clang）→ C++98 尺寸探针近似，但先做
- *     “访问风险”预分类：私有/保护/歧义基类到基类的**引用/指针**转换在
- *     C++98 探针里是**硬编译错误**（访问/歧义检查不参与 SFINAE，g++ 4.4/
- *     4.8/5/7/9 实测），风险形态**不实例化**探针，直接假阳性优先判真
- *     （契约 §2.2/§7 #10 的保守近似：std 判 false 的私有/歧义/保护基类
- *     转换在旧编译器上判 true，但**绝不硬错误**）。
- *
- * 近似路径的已知局限（仅无内建编译器；C++98 固有，无法用标准手段完全对齐）：
- *   - 抽象类源 -> 非 const 左值引用目标的判定仍可能偏宽（见上）；
- *   - declval 在非引用目标场景仍返回左值引用（C++98 无右值引用）；
- *   - 目标为函数/数组类型时按标准一律判假（否则形参调整会把
- *     `int (*)()` -> `int ()` 这类错误判真），已显式屏蔽；
- *   - 访问检查不参与 SFINAE：私有**转换构造/转换运算符**（非基类关系）仍可能
- *     硬错误，C++98 无法探测（残余边界，文档登记）；
- *     To 必须完整类型（按值传参需要完整类型）；
- *   - 目标为不可引用函数的 cv 形态不在 C++98 表达范围内。
- *
- * 内建路径在 **-std=c++98 语言模式**下仍有一处 C++98 语言边界（无法在库内
- * 修复，已在 task-106 报告登记）：派生类的隐式拷贝构造因其基类拷贝构造
- * 不可访问而“使用即 ill-formed”，但 C++98 没有 deleted 函数，GCC/Clang 的
- * __is_convertible/__is_constructible 内建不做“隐式定义体”的合法性判定，
- * 故 `is_convertible<Der&, Der>` / `is_copy_constructible<Der>` 在 C++98
- * 口径下返回真；若消费方以更高语言版本编译，编译器内建可能返回假（编译器
- * 行为差异，不在本库 C++98 语义承诺内）。 */
+/* is_convertible<From, To>：From 能否隐式转换为 To（尺寸探针 + declval，
+   覆盖隐式转换序列）。目标为“非 const 左值引用”（含 volatile）时按 C++11
+   xvalue/prvalue 语义判定（标量/指针/数组/函数源判假，类源用 prvalue 探针）；
+   const T&（T 非 volatile）目标仍走左值探针，与 std 一致。
+   有 __is_convertible 内建（CXX14_TT_IS_CONVERTIBLE，GCC 13+/Clang/MSVC）时
+   所有目标形态直接走内建，访问/歧义检查参与判定，语义与 std 一致。
+   无内建（GCC 4.4–12、老 Clang）走 C++98 探针近似，B 类边界：抽象类源→非
+   const 左值引用目标可能偏宽；私有/保护/歧义基类的引用/指针转换属风险形态，
+   不实例化探针、假阳性优先判真但绝不硬错误；目标为函数/数组类型一律判假；
+   To 必须完整类型；访问检查不参与 SFINAE（私有转换构造/运算符可能硬错误）。
+   C++98 语言边界：无 deleted 函数，派生类隐式拷贝构造不可访问时
+   is_convertible<Der&, Der>/is_copy_constructible<Der> 在 C++98 口径判真。 */
 namespace detail
 {
 #if defined(CXX14_TT_IS_CONVERTIBLE)
@@ -2567,34 +2329,16 @@ struct is_compound
 
 namespace detail
 {
-/* 访问无关的「是基类」判定（A-R5-TT-001 修复）。
+/* 访问无关的「是基类」判定（不依赖任何编译器内建）。
  *
- * 旧实现是 C++98 指针转换尺寸探针（`test(B *)` 接收 `static_cast<D *>(0)`）：
- * D* → B* 的派生到基类指针转换在**私有/保护基类**上触发访问检查、在**歧义
- * 基类**上触发歧义检查，而访问/歧义诊断不参与模板替换失败 —— GCC 4.4–15
- * 实测均为硬编译错误（`error: 'Base' is an inaccessible base of 'DPriv'` /
- * `ambiguous base`），但 [meta.rel] 要求 is_base_of 对这些形态返回 true。
- *
- * 现改用「双重转换函数 + 重载消歧」的可移植判定（Rani Sharoni 1993 的
- * is_base_and_derived 思路，**不依赖任何编译器内建**）：
- *   - Host 同时声明 operator B const volatile *() const 与
- *     operator D const volatile *()（只声明、不定义）；
- *   - `test(Host(), 0)` 有两个候选：
- *       (1) 模板 `test(D const volatile *, T)`：首实参只需一次用户定义转换
- *           Host→D cv*（operator D cv*()），第二实参 0 精确匹配；
- *       (2) 非模板 `test(B const volatile *, int)`：B 是 D 的基类时，首实参
- *           可经 operator D cv*() 再走 D*→B* 标准转换（或 operator B cv*()
- *           直接转换），第二实参 int 也精确匹配。
- *   - B 是 D 的基类时，两候选的首实参用户定义转换序列按 [over.ics.rank] 的
- *     「最短子序列」规则比较：候选 (1) 的转换是候选 (2) 的真子序列（少一次
- *     派生到基类标准转换）→ 候选 (1) 胜出，判真；B 不是 D 的基类时，候选 (2)
- *     首实参不可转换、非模板候选无模板实参 → 只剩模板候选与省略号兜底，
- *     落到省略号 → 判假。
- *   - 关键性质：候选比较只用到 Host 的转换函数与 D*（不真正完成 D*→B* 的
- *     基类转换），因此**访问/歧义检查不参与诊断**；私有/保护/歧义/虚基一律
- *     判真且零硬错误。该技巧对不完整 D 也返回假（原实现同样返回假，无回归）。
- * 实测档位：GCC 4.9.4 / 5.4 / 6.5 / 8.5 / 9.5 / 15.2 与 Clang 22 的
- * `-std=c++98`，7 种基类形态 + cv/同型/非类/指针/联合全格与 std C++14 一致。 */
+ * 旧 C++98 指针转换尺寸探针在私有/保护基类上触发访问检查、歧义基类上触发
+ * 歧义检查，二者不参与模板替换失败 → 硬编译错误，而 [meta.rel] 要求
+ * is_base_of 对这些形态返回 true。
+ * 现用「双重转换函数 + 重载消歧」：Host 只声明 operator B cv*() 与
+ * operator D cv*()；test(Host(), 0) 的两候选里，B 是 D 基类时模板候选按
+ * [over.ics.rank]「最短子序列」规则胜出判真，否则落省略号兜底判假。候选比较
+ * 不真正完成 D*→B* 转换，故访问/歧义检查不参与诊断：私有/保护/歧义/虚基
+ * 一律判真且零硬错误。不完整 D 返回假（前置条件：D 需完整）。 */
 template <typename B, typename D>
 struct is_base_relation_probe
 {
@@ -2757,34 +2501,16 @@ struct has_virtual_destructor
 /* ═══════════════════════════════════════════════════════════════════════════
  * B 类：构造 / 赋值 / 析构可用性、trivial / nothrow 家族、underlying_type
  *
- * 规范依据：docs/cxx14模拟-01-类型萃取.md §2——「B 有边界」= 必须提供同名接口，
- * 但依赖编译器内建；无内建时只能近似且可能误判，边界逐项写在各 trait 注释里
- * （不隐藏）。**B 不是 A 的“精确等价物”**。
- *
- * 精度分档（CXX14_TT_* 见文件前部探测）：
- *   - CXX14_TT_CONSTRUCTIBLE / _TRIVIALLY_CONSTRUCTIBLE / _ASSIGNABLE /
- *     _TRIVIALLY_ASSIGNABLE：__is_constructible 等（GCC 5+、Clang）→ 精确；
- *   - GCC 4.4–4.9 没有这些内建、也没有表达式 SFINAE：按保守子集近似，误差
- *     方向以「假阴性」为主——宁可不判定，也不返回误导性 true；
- *   - CXX14_TT_NOTHROW_CONSTRUCTIBLE：__is_nothrow_constructible /
- *     __is_nothrow_assignable（Clang、GCC 11+）；否则用经典 __has_nothrow_*
- *     覆盖默认/拷贝构造成员（0/1 元），泛化形态近似；
- *     **语义边界（实测）**：现代内建在 `-std=c++98` 模式下按 **C++98 异常规格**
- *     判定——隐式默认构造/析构没有 `throw()` 规格，故 `is_nothrow_default_
- *     constructible<V>`（V 有虚析构、仅隐式构造）——现代内建判 false；而经典
- *     `__has_nothrow_constructor` 判 true（更接近 C++14 的“隐式构造默认
- *     noexcept”语义）。两种结果都属 B 类近似，测试按 CXX14_TT_* 分档断言；
- *     用户若需 C++14 语义的 nothrow 判定，应显式写 `throw()` 规格或改用
- *     move 模块的 move_traits 定制点。
- *   - CXX14_TT_DESTRUCTIBLE / _NOTHROW_DESTRUCTIBLE / _TRIVIALLY_DESTRUCTIBLE：
- *     __is_destructible 族（Clang）；GCC 无该组内建，析构族退化为保守近似
- *     （非 void/函数即真；类类型仅平凡析构判真——非平凡但可析构的类会误判
- *     false）。
- *
- * C++98 的「移动即拷贝」约定：C++98 没有右值引用/移动构造，任何“移动”操作都
- * 退化为拷贝（docs/cxx14兼容说明.md §4.5）。因此本组全部 *_move_* trait 定义为
- * 对应 *_copy_* trait 的同值（类型层面不存在“移动构造”），逐项注释注明。
- * ═══════════════════════════════════════════════════════════════════════════ */
+ * 「B 有边界」= 必须提供同名接口但依赖编译器内建；无内建时只能近似且可能
+ * 误判，边界逐项写在各 trait 注释里（不隐藏）；B 不是 A 的“精确等价物”。
+ * 精度分档（CXX14_TT_*）：__is_constructible/_assignable 等（GCC 5+/Clang）
+ * 精确；GCC 4.4–4.9 无内建也无表达式 SFINAE，按保守子集近似，误差以假阴性
+ * 为主（宁可不判定，不返回误导性 true）。nothrow 族有现代内建时按 C++98 异常
+ * 规格判定（隐式构造/析构无 throw() 规格 → 判 false，与 C++14 语义有差，属
+ * B 类近似）；析构族在 GCC 无内建时退化为保守近似（非 void/函数即真，类仅
+ * 平凡析构判真——非平凡但可析构的类会误判 false）。
+ * C++98 的「移动即拷贝」约定：无右值引用/移动构造，全部 *_move_* trait 与
+ * 对应 *_copy_* trait 同值。 */
 
 namespace detail
 {
@@ -2878,20 +2604,13 @@ struct default_constructible_approx<T, true> : false_type
    旧实现把抽象类直接交给按值探针是硬错误（g++ 5.4/4.4.7 实测）；
    void/函数/数组同样不能作按值构造目标。
 
-   N1 修复（六机预验证：GCC 4.4.7/5.4 构建硬错误）：C++98 的按值探针
-   `is_convertible<A1, T>::test(T)` 在“源退化后就是 T（或 T 的派生类）”的
-   拷贝/基类按值构造场景需要 T 的拷贝构造；其不可访问在 GCC 4.4.7/5.4 上
-   是**硬错误**而非替换失败（`is_copy_constructible<pair<NonCopy,int>>`
-   实测）。分派规则：
+   C++98 的按值探针 `is_convertible<A1,T>::test(T)` 在“源退化后就是 T（或其
+   派生类）”的拷贝/基类按值构造场景需要 T 的拷贝构造，其不可访问在 GCC 4.4/5.4
+   上是硬错误而非替换失败。分派规则：
      - 目标非类/联合：is_convertible（标量/指针/引用转换与访问无关）；
-     - 目标类/联合：
-         * 源不同型 → is_convertible（转换构造函数场景，不触碰目标拷贝构造）；
-         * 源同型/派生 → 拷贝构造判定（copy_construct_probe）：
-             - CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）：__typeof__ 表达式
-               SFINAE 精确判定（私有拷贝构造 = 替换失败，不硬错误）；
-             - 其它无内建编译器（GCC 4.4.7 / Clang / 未知）：乐观判真
-               （C++98 无法判定访问性；保守判假会破坏 pair/容器构造，
-               错误方向改为假阳性，已在报告登记为 B 类近似）。 */
+     - 目标类/联合：源不同型 → is_convertible（转换构造函数场景）；
+       源同型/派生 → 拷贝构造判定：CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）
+       用表达式 SFINAE 精确判定，其它编译器乐观判真（B 类近似，假阳性优先）。 */
 template <typename T, typename A1,
           bool = constructible1_same_source<T, A1>::value>
 struct constructible1_class_approx
@@ -2933,27 +2652,14 @@ struct constructible1_approx<T, A1, false>
 #endif /* !CXX14_TT_CONSTRUCTIBLE */
 
 /* 平凡默认构造（trivial default ctor）。
- *
- * 精度分档：
- *   - 有 __is_trivially_constructible 且 0 元内建安全（CXX14_TT_TRIVIALLY_
- *     CONSTRUCTIBLE 且非 _0ARG_UNSAFE 档，即 Clang / MSVC）：内建精确判定；
- *   - 有内建但 0 元内建**不可靠**（CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_
- *     UNSAFE 档，即 GCC 5+ 的 -std=c++98；见平台层宏注释）：
- *     该内建判断 0 元时会实例化 T 的隐式默认构造函数 —— GCC 5–9 遇到引用
- *     成员 / const 非类成员 / 不可默认构造的基类或成员 / 私有默认构造等
- *     C++98 语义非法的隐式构造时是**硬编译错误**而非判假；GCC 10–13 不再
- *     硬错误但把 const/引用成员类判真（std C++14 真值均为 0）（A-R5-TT-003）。
- *     GCC 档对类/联合改用 __is_trivial 的安全保守判定（实测与内建在成功
- *     路径上的取值一致，且对不可默认构造的类安全返回假）；非类类型（标量/
- *     枚举/指针/引用/void/函数/数组）仍走内建（对非类安全）。
- *     已知保守代价（B 类近似，如实登记）：「隐式平凡默认构造 + 用户自定义
- *     拷贝赋值」的类会假阴性（__is_trivial 为假）；GCC 14+ 的内建对引用/
- *     const 成员原本已判假，安全分派在其上只改变该假阴性一项。
- *   - 经典集（GCC 4.4–4.9）：__has_trivial_constructor（假阳性优先，不会硬错误）。
- *   另一条**既有** B 类近似偏差（非本修复引入，不硬错误）：Clang 的
- *   `-std=c++98` 档 0 元内建对「含 const 非类成员」的类返回真（C++98 值初始化
- *   口径），而 std C++14 为假；Clang 档无安全探针可用（访问检查会在替换期
- *   硬错误），保持内建值并在此登记。 */
+ * 精度分档：有 0 元安全内建（CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 且非
+ * _0ARG_UNSAFE，即 Clang/MSVC）时内建精确判定；GCC 5+ 的 -std=c++98 档 0 元
+ * 内建会实例化隐式默认构造（GCC 5–9 对不可默认构造的类硬错误，GCC 10–13 把
+ * const/引用成员类判真），故类/联合改用 __is_trivial 的安全保守判定（代价：
+ * 「隐式平凡默认构造 + 用户自定义拷贝赋值」类假阴性，B 类近似），非类仍走
+ * 内建。经典集（GCC 4.4–4.9）用 __has_trivial_constructor（假阳性优先）。
+ * 另一既有 B 类近似：Clang 的 -std=c++98 档对「含 const 非类成员」类返回真，
+ * 与 std C++14 不符（Clang 无安全探针可用），保持内建值并登记。 */
 #if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
 	&& !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
 template <typename T>
@@ -3232,46 +2938,26 @@ struct nothrow_construct1_approx
 /* 可赋值：有 __is_assignable 时用内建；无内建时为"左操作数须为左值引用、
    referent 非 const、右操作数可隐式转换为 referent"的近似。
 
-   **BUG-TT-003（C++98 语言边界，确认无法在 C++98 下完全消除）**：
-   C++14 std 的 is_assignable 对"含 const 成员/引用成员的类"判假，依据是
-   C++11 起隐式拷贝赋值运算符被**定义为 deleted**。C++98 没有 deleted 函数：
-   隐式拷贝赋值运算符是"已声明、其定义在 odr-use 时才 ill-formed"，因此在
-   未求值表达式 `declval<T&>() = declval<const T&>()` 里该表达式**合法**
-   （C++98 语言语义），SFINAE 判真；要观测其 ill-formed 必须实例化定义，而
-   那是 SFINAE 之外的硬错误（实测直接求值赋值语句才报 "can't use default
-   assignment operator"）。实测 GCC 4.4.7 / 5.4 / 11.4 / 15、Clang 3.4 /
-   14 / 18 / 22 上：C++98 模式的 __typeof__ 表达式 SFINAE 探针与内建
-   __is_assignable 均返回 true——这是语言范围差异，不是实现可修的缺陷。
-   因此：保留内建优先（库头无语言标准分支，宿主以 C++14/17 编译也不改变 C++98 语义）；C++98 交付口径
-   下该差异由 README「已知差异」、本注释与
-   tests/integration/type_traits/type_traits_cxx14_diff_test 的"已记录跨方言
-   差异"清单（C++98 侧期望 true / C++14 std 参考 false）共同固化。
-   无内建近似另有两处既有边界：类类型自定义 operator= 可接受不可转换类型的
-   场景（假阴性）；右操作数按左值 declval 近似（C++98 无右值引用）。 */
+   C++98 语言边界：C++14 std 对含 const/引用成员的类判假（C++11 起隐式拷贝赋值
+   定义为 deleted）；C++98 没有 deleted 函数，隐式拷贝赋值“使用即 ill-formed”，
+   未求值表达式 `declval<T&>() = declval<const T&>()` 合法，故内建与表达式探针
+   都返回 true —— 语言范围差异，不是实现可修的缺陷。保留内建优先（库头无语言
+   标准分支）；该差异由 README「已知差异」与 type_traits_cxx14_diff_test 固化。
+   无内建近似另有两处 B 边界：自定义 operator= 可接受不可转换类型（假阴性）；
+   右操作数按左值 declval 近似（C++98 无右值引用）。 */
 #if defined(CXX14_TT_ASSIGNABLE)
 template <typename T, typename U>
 struct assign_impl : integral_constant<bool, __is_assignable(T, U)>
 {
 };
 #else
-/* 赋值可用性近似（无 __is_assignable 内建时）。
-   原公式 `!is_const<referent> && is_convertible<U, referent>` 有两个问题
-   （六机预验证 N1/N2 修复）：
-     1) `&&` 不短路模板实例化：referent 为 const 时仍会实例化转换探针；
-     2) 同型/派生赋值 → is_convertible 的按值探针需要 referent 的拷贝构造，
-        其不可访问在 GCC 4.4.7/5.4 上是**硬错误**（本修复的直接触发点）。
-   分派（先在 const referent 处分派、再按 referent 类别）：
-     - referent 为 const → 恒假，不实例化转换探针；
-     - referent 为类/联合：
-         * GCC 5.x（CXX14_TT_CONSTRUCT_EXPR_SFINAE）：用赋值表达式
-           `declval<T&>() = declval<U>()` 的 __typeof__ SFINAE 精确判定
-           （私有/被约束禁用的 operator= 是替换失败，g++ 5.4 实测不硬错误）；
-           抽象类无法以对象形态赋值，回退到 is_convertible 分派；
-         * 其它编译器：同型/派生源乐观判真（避免把 pair 等容器判不可赋值
-           造成假阴性；私有赋值的一元查询为假阳性，属 B 类近似）；不同型源
-           保守判假（避免 pair<const K,V>& 这类“转换可构造但赋值被禁”的
-           假阳性）；
-     - referent 非类：is_convertible（标量/指针/引用转换与访问无关）。 */
+/* 赋值可用性近似（无 __is_assignable 内建时）。原公式
+   `!is_const<referent> && is_convertible<U, referent>` 的 && 不短路实例化，
+   且同型/派生赋值的按值探针需要 referent 拷贝构造（不可访问是硬错误）。
+   分派：referent 为 const → 恒假，不实例化转换探针；类/联合 → GCC 5.x 用
+   赋值表达式 __typeof__ SFINAE 精确判定（私有/受限 operator= 为替换失败），
+   其它编译器同型/派生源乐观判真（B 类近似）、不同型源保守判假；非类 →
+   is_convertible（标量/指针/引用转换与访问无关）。 */
 /* 赋值表达式的源表达式类型：U 通常写成 `const T&` / `T&`，先剥引用再取
    带 cv 的对象 lvalue（`*(const T*)0`），不能直接 `*(U*)0`（指向引用的指针
    非法，会把所有类目标误判为不可赋值——实测 g++ 5.4）。 */
@@ -3460,47 +3146,20 @@ struct standard_layout_impl : false_type
 
 /* ── 0~8 元定长分派原语 ── */
 
-/* A-R5-TT-010：is_default_constructible 的 C++98「默认初始化」探针。
+/* is_default_constructible 的 C++98「默认初始化」探针。
  *
- * 背景：GCC 的 `__is_constructible(T)` 内建在 `-std=c++98` 档按**值初始化**
- * 口径判定 —— `struct A { const int a; };` 判真；而 std C++14 的
- * is_default_constructible 语义是「变量定义 `T t;`（默认初始化）良构」→ 假，
- * C++98 语言本身也拒绝 `A x;`（uninitialized const member）。g++ 15.2 与
- * g++ 5.4 实测内建与 std 在该形态上不一致，故 GCC 档改用本探针
- * （平台层能力宏 CXX14_TT_DEFAULT_CONSTRUCT_PROBE）；Clang/MSVC 保持内建
- * （Clang 的 C++98 档对私有构造在替换期做访问检查会硬错误，探针不可用；
- * MSVC 恒为 C++14 语义，内建正确）。
- *
- * 探针组成（全部只在 sizeof 的不求值上下文使用，无运行期开销）：
- *   - construct_probe：`new X` 表示**默认初始化**（`new X()` 是值初始化、
- *     口径偏松，不可用）；良构时数组边界合法 → 返回 char（1 字节）；
- *   - dtor_probe：变量定义还要求析构可达（私有析构类判假）；
- *     `static_cast<X *>(0)->~X()` 对标量/类类型都合法（标量走伪析构调用）；
- *   - **两个探针的兜底重载都必须是模板**：调用形式是显式模板实参
- *     `construct_probe<X>(0)`，非模板重载不参与该调用，替换失败后若没有
- *     可行候选就退化为硬错误（g++ 15.2 实测）。
- *   - 先剥顶层 cv（`new const int` 非良构，而 std::is_default_constructible
- *     <const int> 为真）；数组按元素递归（int[3] 真、int[] 假、多维递归）；
- *     void/函数/引用类型由探针自然判假。
- *
- * 启用档位（平台层 CXX14_TT_DEFAULT_CONSTRUCT_PROBE）：
- *   - GCC 4.8+：访问检查参与替换失败（4.8.5 / 4.9.4 / 5.4 / 9.1.1 / 16.2
- *     `-std=c++98` 实测），启用探针；GCC 10+ 再与 __is_constructible 取交
- *     （见下方 construct_impl_0_dispatch）；
- *   - GCC 4.4.7：探针对私有默认构造/私有析构在替换期是**硬错误**（实机
- *     实测），不启用，保留旧近似；
- *   - Clang（3.4/3.8/22/23 实测）：私有构造同样会在替换期硬错误，不启用，
- *     保持内建/旧近似；MSVC 恒 C++14 语义，保持内建。
- *
- * 已知 B 边界（如实登记，不硬修）：
- *   - 隐式默认构造因**基类/成员不可默认构造**而非法时（如派生自仅带参构造
- *     基类的类、含私有构造成员的类），`sizeof(new X)` 在**不求值**上下文不
- *     报诊断 → 假阳性（GCC 4.8.5 / 5.4 / 16.2 实测）；
- *   - Clang 的 C++98 档保持内建：const 非类成员类的 C++98 值初始化口径假阳性
- *     仍在（clang 23 实测 1，std 0），属既有 B 类近似；
- *   - GCC 4.4–4.7 档保留旧近似：const/引用成员类假阳性仍在（B 类）。
- * 实测回归格见 tests/unit/type_traits/default_construct_test.cpp；GCC 探针档
- * 与 std C++14 逐格一致（除上述 B 边界）。 */
+ * 背景：GCC 的 __is_constructible(T) 在 -std=c++98 档按值初始化口径判定
+ * （`struct A { const int a; };` 判真），而 std C++14 要求 `T t;`（默认初始化）
+ * 良构 → 假。故 GCC 档改用本探针（CXX14_TT_DEFAULT_CONSTRUCT_PROBE）；Clang
+ * 的 C++98 档对私有构造在替换期做访问检查会硬错误、MSVC 恒 C++14 语义，
+ * 二者保持内建。
+ * 探针组成（全部在 sizeof 不求值上下文）：construct_probe 用 `new X` 表示默认
+ * 初始化（`new X()` 是值初始化、偏松）；dtor_probe 要求析构可达；两个探针的
+ * 兜底重载必须是模板（显式模板实参调用）。先剥顶层 cv，数组按元素递归。
+ * 启用档位：GCC 4.8+（访问检查参与替换失败），GCC 10+ 再与 __is_constructible
+ * 取交；GCC 4.4–4.7 / Clang 不启用（探针会硬错误），保留旧近似。
+ * 已知 B 边界：隐式默认构造因基类/成员不可默认构造而非法时，不求值上下文不
+ * 报诊断 → 假阳性；Clang 档 const 非类成员类与 GCC 4.4–4.7 档假阳性仍在。 */
 
 /* 定界数组探针：`sizeof(T)` 对不定界数组（int[]）非法 → 替换失败 → 假。 */
 template <typename T>
@@ -3946,7 +3605,6 @@ template <typename T, typename A1 = detail::none, typename A2 = detail::none, ty
 {
 };
 
-
 template <typename T>
 struct is_constructible<T, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
 	: detail::construct_impl_0<T>
@@ -3994,7 +3652,6 @@ struct is_constructible<T, A1, A2, A3, A4, A5, A6, A7, detail::none>
 	: detail::construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>
 {
 };
-
 
 /* is_default_constructible（B）：std 定义为 is_constructible<T>。
    精度同 is_constructible：有内建精确；无内建时假阴性见
@@ -4064,7 +3721,6 @@ template <typename T, typename A1 = detail::none, typename A2 = detail::none, ty
 {
 };
 
-
 template <typename T>
 struct is_trivially_constructible<T, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
 	: detail::trivial_construct_impl_0<T>
@@ -4112,7 +3768,6 @@ struct is_trivially_constructible<T, A1, A2, A3, A4, A5, A6, A7, detail::none>
 	: detail::trivial_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>
 {
 };
-
 
 /* is_trivially_default_constructible（B）= is_trivially_constructible<T>。 */
 template <typename T>
@@ -4192,7 +3847,6 @@ template <typename T, typename A1 = detail::none, typename A2 = detail::none, ty
 {
 };
 
-
 template <typename T>
 struct is_nothrow_constructible<T, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
 	: detail::nothrow_construct_impl_0<T>
@@ -4240,7 +3894,6 @@ struct is_nothrow_constructible<T, A1, A2, A3, A4, A5, A6, A7, detail::none>
 	: detail::nothrow_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>
 {
 };
-
 
 /* is_nothrow_default_constructible（B）= is_nothrow_constructible<T>。 */
 template <typename T>
@@ -4495,44 +4148,25 @@ struct aligned_union<Len, detail::none, detail::none, detail::none,
                      detail::none, detail::none, detail::none, detail::none,
                      detail::none>;
 
-/* ────────────────────── C / D 类：不提供（合规清理，2026-12）──────────────────────
- *
- * 依据 docs/cxx14模拟-01-类型萃取.md §3–§4：
- *
- * C 类（不可诚实模拟，**不提供**；本轮删除原近似实现）：
- *   - 23 个 `_t` 别名模板：C++98 无 alias template（代表负向：
- *     neg_type_traits_decay_t.cpp / _enable_if_t / _remove_cv_t 等）；
- *   - is_null_pointer：C++98 无 nullptr_t，恒 false 属误导（原实现已删；
- *     neg_type_traits_is_null_pointer.cpp）；
- *   - is_final：C++98 无 final 语义，无法判定（原恒 false 近似已删；
- *     neg_type_traits_is_final.cpp）；
- *   - 编译期求值型 trait（constexpr 语义）：C++98 只有运行时一致；本头的
- *     integral_constant 用 static const / 枚举给编译期常量，但**不承诺**
- *     constexpr 求值语义（例如不能保证在常量表达式上下文中与 C++14 等价）。
- *
- * D 类（C++11/14 之后被废弃/移除，P6 不模拟；本模块从未提供）：
- *   - is_pod（C++20 废弃）、is_literal_type（C++17 废弃/C++20 移除）、
- *     result_of（C++17 废弃/C++20 移除）、has_trivial_* 族（C++17 废弃）
- *     —— 负向测试 neg_type_traits_is_pod.cpp / _is_literal_type.cpp /
- *     _result_of.cpp / _has_trivial_*.cpp 固化「不提供」。
- * 说明：内部实现仍使用编译器内建 __is_pod 做 B 类近似（内建不是公开接口名，
- * 不在 D 类禁令内）；公开面不出现 is_pod。
- */
+/* ── C / D 类：不提供 ──
+ * C 类（不可诚实模拟）：23 个 `_t` 别名模板（C++98 无 alias template）、
+ * is_null_pointer（无 nullptr_t，恒 false 属误导）、is_final（无 final 语义）、
+ * 编译期求值型 trait（不承诺 constexpr 求值语义）。
+ * D 类（C++11/14 后被废弃/移除，P6 不模拟，本模块从未提供）：is_pod、
+ * is_literal_type、result_of、has_trivial_* 族。内部实现仍用内建 __is_pod 做
+ * B 类近似（内建不是公开接口名），公开面不出现这些名字。 */
 
 } // namespace cxx14
 
-/* ──────────────────────── 编译期静态断言 ────────────────────────
- *
- * 用法：CXX14_STATIC_ASSERT((cond), tag);
- *   - cond 为 false 时：detail::static_assertion<false> 是不完整类型，
- *     取 ::type 触发编译错误；
- *   - cond 为 true 时：定义 typedef，并加 __attribute__((unused)) 压住
+/* ── 编译期静态断言 ──
+ * 用法 CXX14_STATIC_ASSERT((cond), tag)：
+ *   - cond 为 false 时：detail::static_assertion<false> 不完整，取 ::type 触发错误；
+ *   - cond 为 true 时：定义 typedef 并加 __attribute__((unused)) 压
  *     -Wunused-local-typedefs（函数作用域内使用也不告警）；
  *   - 用数组尺寸 1 而非负尺寸，避免 -Wvla / 负数组尺寸诊断噪声；
  *   - tag 是标识符片段，与 __LINE__ 拼接以避免同一作用域重名；
  *   - cond 含逗号（模板实参）时用括号包一层，例如
- *     CXX14_STATIC_ASSERT((is_same<int, int>::value), tag);
- */
+ *     CXX14_STATIC_ASSERT((is_same<int, int>::value), tag)。 */
 #if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #define CXX14_DETAIL_UNUSED CXX14_ATTRIBUTE_UNUSED
 #else
@@ -4566,12 +4200,10 @@ struct static_assertion<true>
 		CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__))          \
 			CXX14_DETAIL_UNUSED
 
-// ---------------------------------------------------------------------------
 // 内部宏清理（F7）：只清「仅在本头内展开」的宏；CXX14_DETAIL_UNUSED /
 // CXX14_STATIC_ASSERT* 会被其它模块头在展开点使用，保留。
 // CXX14_DETAIL_PP_CAT 由 detail/variadic_pp.hpp 提供（P22/D12），在本头不再定义。
 // 其余跨头内部宏统一收敛到 CXX14_DETAIL_ 前缀（见 cxx14.hpp 的宏纪律说明）。
-// ---------------------------------------------------------------------------
 #undef CXX14_DETAIL_ALIGNED_STORAGE_SPEC
 /* 本头已不再需要 CXX14_DETAIL_LONG_LONG_PUSH/POP（long long 拼写全部下沉到
  * platform::compiler 别名，BUG-TT-012）；平台层的宏仍保留给其它业务头。 */

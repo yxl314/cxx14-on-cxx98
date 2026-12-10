@@ -8,7 +8,7 @@
   * line：gcov 可执行行（DA 记录）；branch：gcov 分支记录（BRDA）。
     注意 gcov 语义：**只统计真实编译过的行/分支**（模板未实例化的代码不会出现
     在分母里）——这是行覆盖率的标准口径；「头是否被 include / 接口是否可编译」
-    由 module_guard、test_scope_matrix、契约文件与 -fsyntax-only 类测试另管。
+    由契约文件与 -fsyntax-only 类测试另管。
   * 平台分支：gcov 只统计本平台编译过的行（未编译行无 DA 记录），因此
     `--platform linux` 天然只算 Linux 可达分支；`--platform` 只做合法性校验 +
     其它平台专属文件排除（不手工解析 #if；这是 lead 确认的最省事口径）。
@@ -49,15 +49,19 @@ import subprocess
 import sys
 import tempfile
 
-PUBLIC_MODULES = [
-    "algorithm", "atomic", "bitset", "chrono", "concurrency", "container",
-    "error", "functional", "iterator", "memory", "move", "smart_ptr", "tuple",
-    "typeindex", "type_traits", "utility", "variadic",
-]
-UMBRELLA_EXCLUDED = {"cxx14.hpp", "version.hpp"}
-INLINE_DETAIL_MARK = "/detail/"
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate import profile                    # noqa: E402
+
+PROF = profile.load()
+
+# 分母口径的模块清单/伞头与版本头/detail 标记全部来自项目档案。
+PUBLIC_MODULES = PROF.modules
+UMBRELLA_EXCLUDED = PROF.top_allowed_files
+INLINE_DETAIL_MARK = "/" + PROF.detail_dir + "/"
 PUBLIC_HEADER_EXTS = (".hpp", ".h")
-MODULE_DIR_RE = re.compile(r"(?:^|/)cxx14/([^/]+)/")
+MODULE_DIR_RE = re.compile(r"(?:^|/)%s/([^/]+)/" % re.escape(PROF.package))
 
 # 其它平台专属路径：Linux 分母排除 Windows 后端文件（当前公开模块目录下没有
 # 平台专属文件，保留此表给未来平台后端；--platform 只影响排除，不解析 #if）。
@@ -439,7 +443,7 @@ def classify_file(abs_path, include_root):
     if INLINE_DETAIL_MARK in ("/" + rel):
         return None
     parts = rel.split("/")
-    if len(parts) < 3 or parts[0] != "cxx14":
+    if len(parts) < 3 or parts[0] != PROF.package:
         return None
     mod = parts[1]
     if mod in UMBRELLA_EXCLUDED:
@@ -452,7 +456,7 @@ def classify_file(abs_path, include_root):
 
 
 def disk_module_headers(repo, module):
-    root = os.path.join(repo, "include", "cxx14", module)
+    root = os.path.join(repo, "include", PROF.package, module)
     out = []
     for dirpath, dirnames, filenames in os.walk(root):
         rel_dir = os.path.relpath(dirpath, root).replace(os.sep, "/")
@@ -461,8 +465,9 @@ def disk_module_headers(repo, module):
             continue
         for fn in sorted(filenames):
             if fn.lower().endswith(PUBLIC_HEADER_EXTS):
-                rel = ("cxx14/%s/%s" % (module, fn) if rel_dir == "."
-                       else "cxx14/%s/%s/%s" % (module, rel_dir, fn))
+                rel = ("%s/%s/%s" % (PROF.package, module, fn)
+                       if rel_dir == "." else
+                       "%s/%s/%s/%s" % (PROF.package, module, rel_dir, fn))
                 out.append(rel)
     return out
 
@@ -662,36 +667,47 @@ def is_decision_point(lines, lineno):
     return bool(_DECISION_RE.search(code))
 
 
-def uncovered_items(per_module, summary, repo, module, max_items, exceptions=None):
-    """返回 [(file:line, kind, snippet)]；kind=line/uncovered-branch。"""
-    items = []
-    mod_files = per_module.get(module, {})
-    if summary[module]["line_total"] == 0:
-        return [("", "无覆盖率数据",
-                 "模块 %d 个公开头文件均未被任何测试 TU 编译/实例化" %
-                 summary[module]["disk_headers"])]
+def iter_uncovered(per_module, summary, repo, module, exceptions=None):
+    """逐条产出模块的未覆盖项 (rel, lineno, kind, lines)。
+
+    kind：nodata（整个头文件无覆盖率数据，lineno=0）/ line / "branch b/n"；
+    统一 uncovered_items 与 uncovered_structured 两个视图的判定口径
+    （has_data、is_excepted、is_decision_point 只此一处）。
+    """
+    cov_mod = per_module.get(module, {})
     for row in sorted(summary[module]["files"], key=lambda r: r["file"]):
         rel = row["file"]
         if not row["has_data"]:
-            items.append((rel, "无覆盖率数据（该头文件未被任何测试 TU 编译/实例化）", ""))
+            yield rel, 0, "nodata", None
             continue
-        cov = mod_files.get(rel)
+        cov = cov_mod.get(rel)
         if cov is None:
             continue
         lines = read_source(repo, rel)
         for lineno in sorted(cov["lines"]):
             if cov["lines"][lineno] <= 0 and \
                     not is_excepted(exceptions, rel, lineno):
-                items.append(("%s:%d" % (rel, lineno), "line",
-                              snippet(lines, lineno)))
+                yield rel, lineno, "line", lines
         for (lineno, block, branch), taken in sorted(cov["branches"].items()):
             if taken <= 0 and not is_excepted(exceptions, rel, lineno) and \
                     is_decision_point(lines, lineno):
-                items.append(("%s:%d" % (rel, lineno),
-                              "branch %s/%s" % (block, branch),
-                              snippet(lines, lineno)))
-        if max_items and len(items) >= max_items:
-            break
+                yield rel, lineno, "branch %s/%s" % (block, branch), lines
+
+
+def uncovered_items(per_module, summary, repo, module, max_items, exceptions=None):
+    """返回 [(file:line, kind, snippet)]；kind=line/uncovered-branch。"""
+    if summary[module]["line_total"] == 0:
+        return [("", "无覆盖率数据",
+                 "模块 %d 个公开头文件均未被任何测试 TU 编译/实例化" %
+                 summary[module]["disk_headers"])]
+    items = []
+    for rel, lineno, kind, lines in iter_uncovered(
+            per_module, summary, repo, module, exceptions):
+        if kind == "nodata":
+            items.append((rel, "无覆盖率数据（该头文件未被任何测试 TU 编译/实例化）",
+                          ""))
+        else:
+            items.append(("%s:%d" % (rel, lineno), kind, snippet(lines, lineno)))
     if max_items and len(items) > max_items:
         items = items[:max_items] + [("...", "%d 条未覆盖项被截断" %
                                       (len(items) - max_items), "")]
@@ -705,27 +721,10 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
     -> [{"file","line","kind","snippet"}]；kind=line/uncovered-branch/nodata。
     """
     out = []
-    cov_mod = per_module.get(module, {})
-    for row in sorted(summary[module]["files"], key=lambda r: r["file"]):
-        rel = row["file"]
-        if not row["has_data"]:
-            out.append({"file": rel, "line": 0, "kind": "nodata", "snippet": ""})
-            continue
-        cov = cov_mod.get(rel)
-        if cov is None:
-            continue
-        lines = read_source(repo, rel)
-        for lineno in sorted(cov["lines"]):
-            if cov["lines"][lineno] <= 0 and \
-                    not is_excepted(exceptions, rel, lineno):
-                out.append({"file": rel, "line": lineno, "kind": "line",
-                            "snippet": snippet(lines, lineno)})
-        for (lineno, block, branch), taken in sorted(cov["branches"].items()):
-            if taken <= 0 and not is_excepted(exceptions, rel, lineno) and \
-                    is_decision_point(lines, lineno):
-                out.append({"file": rel, "line": lineno,
-                            "kind": "branch %s/%s" % (block, branch),
-                            "snippet": snippet(lines, lineno)})
+    for rel, lineno, kind, lines in iter_uncovered(
+            per_module, summary, repo, module, exceptions):
+        out.append({"file": rel, "line": lineno, "kind": kind,
+                    "snippet": snippet(lines, lineno) if lines else ""})
     return out
 
 
@@ -799,47 +798,41 @@ def main():
     # 导致「已登记例外仍计入分母」→ 13+ 模块假 FAIL。full 模式按 17 个公开模块
     # 合并加载全部例外文件与 module-zero-executable-lines 指令；--module 保持
     # 单模块自动加载；--exceptions 显式指定优先。
-    exceptions, bad_exc, directives = {}, [], {}
+    exceptions, directives = {}, {}
+
+    def load_one(cand, quiet=False):
+        """读单份 .coverage-exceptions：有不可解析行即 die；非 quiet 时报告条数。"""
+        exc, bad, d = load_coverage_exceptions(cand, repo)
+        if bad:
+            die("--exceptions 有 %d 行无法解析：%s（%s）" %
+                (len(bad), "；".join(bad[:3]), cand))
+        if args.verbose and not quiet:
+            print("[coverage] 例外登记：%s（%d 条）" %
+                  (cand, sum(len(v) for v in exc.values())))
+        return exc, d
+
     if args.no_exceptions:
         pass
     elif args.exceptions:
-        exceptions, bad_exc, directives = load_coverage_exceptions(args.exceptions, repo)
-        if bad_exc:
-            die("--exceptions 有 %d 行无法解析：%s" %
-                (len(bad_exc), "；".join(bad_exc[:3])))
-        if args.verbose:
-            total = sum(len(v) for v in exceptions.values())
-            print("[coverage] 例外登记：%s（%d 条）" % (args.exceptions, total))
+        exceptions, directives = load_one(args.exceptions)
     elif args.module:
-        cand = os.path.join(repo, "docs", "test-contract",
-                            "%s.coverage-exceptions" % args.module)
+        cand = os.path.join(repo, PROF.contract(
+            "%s.coverage-exceptions" % args.module))
         if os.path.isfile(cand):
-            exceptions, bad_exc, directives = load_coverage_exceptions(cand, repo)
-            if bad_exc:
-                die("--exceptions 有 %d 行无法解析：%s" %
-                    (len(bad_exc), "；".join(bad_exc[:3])))
-            if args.verbose:
-                total = sum(len(v) for v in exceptions.values())
-                print("[coverage] 例外登记：%s（%d 条）" % (cand, total))
+            exceptions, directives = load_one(cand)
     else:
-        exc_dir = os.path.join(repo, "docs", "test-contract")
         merged = {}
         directive_modules = set()
         for mod in PUBLIC_MODULES:
-            cand = os.path.join(exc_dir, "%s.coverage-exceptions" % mod)
+            cand = os.path.join(repo, PROF.contract(
+                "%s.coverage-exceptions" % mod))
             if not os.path.isfile(cand):
                 continue
-            exc, bad, d = load_coverage_exceptions(cand, repo)
-            if bad:
-                die("--exceptions 有 %d 行无法解析：%s（%s）" %
-                    (len(bad), "；".join(bad[:3]), cand))
+            exc, d = load_one(cand)
             merged.update(exc)
             if d.get("module-zero-executable-lines"):
                 directive_modules.add(mod)
             directives.update(d)
-            if args.verbose:
-                print("[coverage] 例外登记：%s（%d 条）" %
-                      (cand, sum(len(v) for v in exc.values())))
         exceptions = merged
         directives["_directive_modules"] = directive_modules
 
@@ -869,16 +862,13 @@ def main():
     else:
         per_module = aggregate(files, repo, None)
         summary = {}
-        exc_dir2 = os.path.join(repo, "docs", "test-contract")
         for mod in PUBLIC_MODULES:
             pm = aggregate(files, repo, mod)
             exc = {}
-            cand2 = os.path.join(exc_dir2, "%s.coverage-exceptions" % mod)
+            cand2 = os.path.join(repo, PROF.contract(
+                "%s.coverage-exceptions" % mod))
             if not args.no_exceptions and os.path.isfile(cand2):
-                exc, bad2, _d2 = load_coverage_exceptions(cand2, repo)
-                if bad2:
-                    die("--exceptions 有 %d 行无法解析：%s（%s）" %
-                        (len(bad2), "；".join(bad2[:3]), cand2))
+                exc, _d2 = load_one(cand2, quiet=True)
             _res = summarize(pm, repo, platform, exc)
             summary[mod] = _res[mod]
     modules = [args.module] if args.module else list(PUBLIC_MODULES)

@@ -1,14 +1,6 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 7：move 语义链
- *
- * 真实场景：资源转移流水线——vector 扩容对 move-only 元素零拷贝、载体
- * rvalue<T> 交付、tuple/unique_ptr 的移动、swap/exchange 组合。调用链跨
- * 5 个模块：
- *   move（move/rvalue/swap/exchange/move_if_noexcept/tag） + container（vector
- *   扩容/erase/swap） + smart_ptr（unique_ptr 转移） + tuple（move-only 元素
- *   的 tuple swap） + utility（pair/make_pair 移交）
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* Phase 2 集成测试 · 日常调用线 7：move 语义链——资源转移流水线（vector 扩容对
+ * move-only 元素零拷贝、rvalue<T> 载体交付、tuple/unique_ptr 移动、swap/exchange
+ * 组合），跨 move/container/smart_ptr/tuple/utility 五模块；黑盒只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

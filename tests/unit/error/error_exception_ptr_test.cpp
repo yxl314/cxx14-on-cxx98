@@ -11,7 +11,7 @@
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"
@@ -338,15 +338,10 @@ struct ThrowingCopyOnce
 int ThrowingCopyOnce::copies = 0;
 } // namespace
 
-/* C 类宿主能力缺失登记（task-140，centos6 acceptance delta）：
- * GCC < 5 的 C++98 运行库不提供 C++11 exception_ptr 在“被拷贝对象拷贝构造抛出”
- * 时把新异常吞入 exception_ptr 的运行时行为。centos6（g++4.4.7 主侧 + g++-9
- * 参考侧、el6_ci 混合链接）实测 `terminate called without an active exception`；
- * 同一测试全 g++-9 编译 12/12 PASS（task-123 证据）、g++5.4+ 正常 → 属旧编译器
- * EH 运行时能力缺失，不是库/测试缺陷。窄化为 GCC<5 且非 Clang（g++5.4 不能一起关）；
- * 其余 exception_ptr 断言（默认空/current/rethrow/多持有者/嵌套异常）在现代与
- * 旧宿主均保留。详见 git 历史归档（fix-centos6-acceptance-deltas.md） §3。
- */
+/* C 类宿主能力缺失：GCC < 5 的 C++98 运行库在“被拷贝对象拷贝构造抛出”时不把
+ * 新异常吞入 exception_ptr（terminate called without an active exception），
+ * 属旧编译器 EH 运行时能力缺失，不是库/测试缺陷。窄化为 GCC<5 且非 Clang；
+ * 其余 exception_ptr 断言（默认空/current/rethrow/多持有者/嵌套异常）均保留。 */
 #if !defined(__GNUC__) || defined(__clang__) || (__GNUC__ >= 5)
 TEST(ErrorExceptionPtr, MakeExceptionPtrSwallowsThrowCopyIntoPtr)
 {

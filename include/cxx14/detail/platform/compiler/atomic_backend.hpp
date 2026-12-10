@@ -1,38 +1,22 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_BACKEND_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_ATOMIC_BACKEND_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/compiler/atomic_backend.hpp —— 原子后端探测与选择
 //
-// 平台层差异优化方案 P6b：把 <cxx14/atomic/atomic.hpp> 开头的「编译器与内建
-// 能力探测 + 后端选择 + C++14 无锁属性宏」整段搬入 compiler 轴后端（原块
-// 逐字迁移，只把输出宏的消费名归一化；探测本身允许读原始编译器宏）：
-//
-//   CXX14_HAS_ATOMIC_BUILTINS / _SYNC_ / _MSVC_ATOMIC / _ALWAYS_LOCK_FREE
-//       后端能力事实（兼容宏：测试与历史调用方按名字读取，保持不变）
-//   CXX14_ATOMIC_USE_BUILTINS / _USE_SYNC / _USE_MSVC / _USE_ALWAYS_LOCK_FREE
-//       业务头归一化消费名（= 上面的能力事实；业务头只用这些）
-//   CXX14_ATOMIC_BACKEND(_LOCK/_SYNC/_ATOMIC/_MSVC) / CXX14_ATOMIC_SEQ_CST_ONLY
-//       后端选择结果与公开特性宏（语义不变）
-//   CXX14_ATOMIC_SYNC_ACTIVE     1 = 最终选中的是「__sync_* 内联可用」的 SYNC 后端；
-//       0 = 非 SYNC 或 SYNC 在无 486+ RMW 的目标上已降级锁池（task-17 新增，
-//       供测试/消费方按后端门控，见 §后端降级）
-//   CXX14_DETAIL_CPU_RELAX()   自旋等待提示（x86 pause / ARM yield / MSVC _mm_pause）
-//   ATOMIC_*_LOCK_FREE           C++14 无锁属性宏（取值口径不变）
-//
-// 选择规则（与迁移前逐字一致）：__atomic_* > __sync_* > MSVC _Interlocked* >
-// 锁池；-DCXX14_FORCE_*_BACKEND 显式覆盖优先。本文件是 compiler 轴后端：
-// 允许读编译器原始宏/写扩展拼写；业务头与 select/ 不得模仿。
-// ===========================================================================
+// 把原子后端探测 + 选择 + C++14 无锁属性宏收进 compiler 轴后端（探测允许读原始
+// 编译器宏）。对外名字分两类：兼容宏 CXX14_HAS_ATOMIC_*（测试/既有调用方按名字
+// 读取，保持不变）与归一化消费宏 CXX14_ATOMIC_USE_*、CXX14_ATOMIC_BACKEND*、
+// ATOMIC_*_LOCK_FREE、CXX14_DETAIL_CPU_RELAX。
+// 选择规则：__atomic_* > __sync_* > MSVC _Interlocked* > 锁池；
+// -DCXX14_FORCE_*_BACKEND 显式覆盖优先。本文件是 compiler 轴后端：允许读编译器
+// 原始宏/写扩展拼写；业务头与 select/ 不得模仿。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #include <cxx14/detail/platform/compiler/types.hpp>
 
-/* ======================================================================
- * 0. 编译器与内建能力探测（非 GCC <atomic> 原文；C++98 后端基础设施）
- * ====================================================================== */
+/* 0. 编译器与内建能力探测（非 GCC <atomic> 原文；C++98 后端基础设施） */
 
-/* ---- 单序政策特性宏（task-54；供使用方条件编译探测）---- */
+/* ---- 单序政策特性宏（供使用方条件编译探测）---- */
 #define CXX14_ATOMIC_SEQ_CST_ONLY 1
 
 /* ---- 编译器品牌（只用于诊断输出，后端一律按能力判据分派）---- */
@@ -148,30 +132,19 @@
 # error "CXX14_ATOMIC_BACKEND_MSVC: 目标编译器没有 MSVC intrinsics 后端（非 MSVC）。"
 #endif
 
-/* ---- SYNC 后端内联可用性 → 无 486+ RMW 目标降级锁池（task-17 / 狩猎 P1-2）----
+/* ---- SYNC 后端内联可用性 → 无 486+ RMW 目标降级锁池 ----
  *
- * 背景：`__sync_*` 内建只在目标支持对应原子 RMW 指令时内联展开；在没有
- * `cmpxchg` 的 i386 等目标上 GCC 会生成对 **libatomic** 的调用
- * （`__sync_val_compare_and_swap_4` / `__sync_fetch_and_add_4` …），而本库是
- * header-only、**不链接 libatomic**（BUG-atomic-002 的设计目标）。此时 SYNC
- * 后端会链接失败。
+ * `__sync_*` 内建只在目标支持对应原子 RMW 指令时内联展开；在没有 `cmpxchg` 的
+ * i386 等目标上 GCC 会生成对 **libatomic** 的调用，而本库 header-only、**不链接
+ * libatomic**，此时 SYNC 后端会链接失败。判据：目标支持 4 字节原子 RMW 时定义
+ * `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4`，未定义即「__sync_* 只能走 libatomic」。
  *
- * 判据：GCC/Clang 在目标支持 4 字节原子 RMW（486+；含 i686/x86_64/ARMv7+）
- * 时定义 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4`；未定义即「__sync_* 只能走
- * libatomic」。该判据与编译器实际代码生成一致（GCC 4.4.7/-march=i386 实测：
- * 未定义 → 生成 libatomic 调用；i686/x86_64 已定义 → 内联 lock 序列）。
- *
- * 处理：SYNC 后端（默认或 `-DCXX14_FORCE_SYNC_BACKEND`）在判据不满足时
- * **整体降级为锁池**（与「8 字节类型在 32 位上的降级」同一策略）：
- *   * 不产生任何 libatomic 引用 → 链接成功；
- *   * 语义仍为 seq_cst（自旋锁临界区）；
- *   * `is_lock_free()` 为 false、`ATOMIC_*_LOCK_FREE` 全 0（B3/B4 口径，
- *     与 LOCK 后端一致，宏与运行期不矛盾）。
- * 该降级是**平台边界**（无 486 RMW 的 i386），登记
- * docs/test-contract/atomic.md B5；有 486+ RMW 的目标（el6 i686、x86_64、
- * ARMv7+）行为不变。
- *
- * 注：MSVC 走 _Interlocked* 后端、与 __sync_* 无关；非 SYNC 后端不受影响。 */
+ * 处理：SYNC 后端（默认或 `-DCXX14_FORCE_SYNC_BACKEND`）在判据不满足时**整体
+ * 降级为锁池**：不产生 libatomic 引用（链接成功）、语义仍为 seq_cst（自旋锁临界
+ * 区）、`is_lock_free()` 为 false、`ATOMIC_*_LOCK_FREE` 全 0（与 LOCK 后端一致，
+ * 宏与运行期不矛盾）。这是平台边界（无 486 RMW 的 i386），登记
+ * docs/test-contract/atomic.md B5；有 486+ RMW 的目标（el6 i686、x86_64、ARMv7+）
+ * 行为不变。MSVC 走 _Interlocked* 后端、与 __sync_* 无关；非 SYNC 后端不受影响。 */
 #if (CXX14_ATOMIC_BACKEND == CXX14_ATOMIC_BACKEND_SYNC) \
     && !defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4)
 # define CXX14_ATOMIC_SYNC_DOWNGRADED 1
@@ -198,12 +171,9 @@
 # define CXX14_DETAIL_CPU_RELAX() ((void)0)
 #endif
 
-/* ======================================================================
- * 0b. C++14 无锁属性宏（GCC: bits/atomic_lockfree_defines.h 原文宏名）
- *
+/* 0b. C++14 无锁属性宏（GCC: bits/atomic_lockfree_defines.h 原文宏名）
  * 0 = 永不无锁，1 = 有时无锁，2 = 恒无锁。有 __GCC_ATOMIC_*_LOCK_FREE 时照抄
- * 编译器对当前目标的权威答案；GCC 4.4.7 等没有这组宏时按后端给保守值。
- * ====================================================================== */
+ * 编译器对当前目标的权威答案；GCC 4.4.7 等没有这组宏时按后端给保守值。 */
 
 /* B 边界：宏取值与后端实现一致。
  *   * LOCK 后端：所有原子类型都由自旋锁池实现 → 恒非无锁（0），且不使用
@@ -228,19 +198,17 @@
 
 /* MSVC 的 <atomic> 会**无条件**定义 ATOMIC_*_LOCK_FREE；若本头先定义，宿主
    <atomic> 之后再被包含（gtest/用户代码）就会 C4005 宏重定义，并且实质是
-   "伞头污染宿主宏环境"（BUG-CXX14-001 同类）。MSVC 恒为 C++14 模式，直接先
+   "伞头污染宿主宏环境"。MSVC 恒为 C++14 模式，直接先
    包含宿主 <atomic> 让宿主拥有这些宏；下列 #ifndef 保护随即自动跳过。
    GCC/Clang 侧 <atomic> 的定义与本头取值一致（同为 __GCC_ATOMIC_*），无冲突。 */
 #if defined(_MSC_VER)
 # include <atomic>
-/* cxx14 适配（R2-WIN-001，非 GCC 原文）：FORCE_LOCK 后端覆盖与宿主宏的冲突。
-   MSVC 的 <atomic> 会无条件定义 ATOMIC_*_LOCK_FREE；41d72db 为避免宏重定义改为
-   "先包含宿主 <atomic>"，但这样在 `-DCXX14_FORCE_LOCK_BACKEND` 下随后的
-   #ifndef 保护会全部跳过，宏仍报宿主值（MSVC x86/x64 恒 2），与强制锁后端
-   is_lock_free()==false 矛盾 → unit_atomic_atomic_backend_lock_test 在 MSVC
-   8 组稳定 FAIL（270/1/4）。这里在强制锁后端下 undef 宿主宏，让下面的
-   #ifndef 用 CXX14_ATOMIC_FALLBACK_LOCK_FREE（锁后端=0）重建；宿主 <atomic>
-   已包含过，include guard 保证不会再次定义，不会产生 C4005。 */
+/* cxx14 适配（非 GCC 原文）：FORCE_LOCK 后端覆盖与宿主宏的冲突。
+   MSVC 的 <atomic> 无条件定义 ATOMIC_*_LOCK_FREE；先包含宿主 <atomic> 后，在
+   `-DCXX14_FORCE_LOCK_BACKEND` 下 #ifndef 保护全部跳过、宏仍报宿主值（恒 2），
+   与 is_lock_free()==false 矛盾。故强制锁后端下 undef 宿主宏，让下面的 #ifndef
+   用 CXX14_ATOMIC_FALLBACK_LOCK_FREE（锁后端=0）重建；include guard 保证宿主
+   <atomic> 不会再次定义，不产生 C4005。 */
 # if defined(CXX14_FORCE_LOCK_BACKEND)
 #  undef ATOMIC_BOOL_LOCK_FREE
 #  undef ATOMIC_CHAR_LOCK_FREE
@@ -326,10 +294,8 @@
 # endif
 #endif
 
-/* ---------------------------------------------------------------------------
- * 业务头归一化消费名（P6b）：能力事实仍由本后端探测，业务头只用这些名字，
- * 不再出现 CXX14_HAS_* 能力分支（P6a platform_guard 规则 R5）。
- * ------------------------------------------------------------------------- */
+/* 业务头归一化消费名：能力事实仍由本后端探测，业务头只用这些名字，不再出现
+ * CXX14_HAS_* 能力分支。 */
 #define CXX14_ATOMIC_USE_BUILTINS          CXX14_HAS_ATOMIC_BUILTINS
 #define CXX14_ATOMIC_USE_SYNC              CXX14_HAS_SYNC_BUILTINS
 #define CXX14_ATOMIC_USE_MSVC              CXX14_HAS_MSVC_ATOMIC

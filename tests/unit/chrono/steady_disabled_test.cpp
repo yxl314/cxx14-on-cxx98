@@ -1,12 +1,7 @@
-/* ===========================================================================
- * chrono 契约测试：强制关闭 steady_clock（C 类诚实降级）。
- *
- * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 契约（docs/test-contract/chrono.md #36、#39）：源码内
- * `#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 可复现"无单调时钟源平台"，
- * 此时 steady_clock 类型必须不存在；system_clock/duration/time_point 必须完好，
- * 且 CXX14_CHRONO_HAS_STEADY_CLOCK==0（不提供、也不假实现）。
- * =========================================================================== */
+/* chrono 契约测试：强制关闭 steady_clock（C 类诚实降级）。黑盒只 include 模块聚合头；
+ * `#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 复现"无单调时钟源平台"：此时 steady_clock
+ * 类型必须不存在（负向用例证明），system_clock/duration/time_point 必须完好，且
+ * CXX14_CHRONO_HAS_STEADY_CLOCK==0（不提供、也不假实现）。 */
 
 #define CXX14_CHRONO_HAS_STEADY_CLOCK 0
 

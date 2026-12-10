@@ -1,20 +1,7 @@
-// ===========================================================================
-// sequence_forward_list_extra_test.cpp —— cxx14 序列容器契约测试（Phase 1）
-//
-// 补齐 forward_list 的**单链表专属边界**：
-//   * splice_after 三种形态：整表（pos, other）、单元素、区间；含 other 为空、
-//     区间到表尾（_M_transfer_after 的 __end == 0 分支）；
-//   * insert_after(pos, n, val) 的 n==0 返回 pos、n>0 返回末元素迭代器；
-//   * insert_after(pos, input_first, input_last) 的空/非空区间分派；
-//   * assign(input range) 的 insert_after / erase_after 两条分派；
-//   * insert_after(pos, n) 默认插入在元素构造抛出时的回滚（catch 分支）；
-//   * resize 增长/缩小、remove/remove_if 自引用（addressof 相等）路径；
-//   * before_begin/cbefore_begin、front、pop_front、无 size() 的标准口径。
-//
-// 标准依据：C++14 [forwardlist] 23.3.4 / [container.requirements] 23.2；
-// cppreference C++14 forward_list 页面。
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// sequence_forward_list_extra_test.cpp —— forward_list 的单链表专属边界契约：
+// splice_after 三形态（含空表/到表尾分支）、insert_after 各形态与回滚、assign 两条分派、
+// resize/remove 自引用、before_begin/front/pop_front、无 size() 的标准口径；
+// 契约见 docs/test-contract/container-sequences.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -79,9 +66,6 @@ long fl_size(const cxx14::forward_list<_Tp, _Alloc>& l)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. splice_after 三种形态（含整表 / 空表 / 到表尾）
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, splice_after_variants)
 {
   // 整表拼接：splice_after(pos, other)
@@ -135,9 +119,6 @@ TEST(SequenceForwardListExtra, splice_after_variants)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 2. insert_after / emplace_after 分派边界
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, insert_after_dispatch)
 {
   int a[2] = {1, 2};
@@ -179,9 +160,6 @@ TEST(SequenceForwardListExtra, insert_after_dispatch)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 3. assign(input range) 的两条分派（insert_after / erase_after）
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, assign_dispatch)
 {
   int a[2] = {1, 2};
@@ -205,9 +183,6 @@ TEST(SequenceForwardListExtra, assign_dispatch)
   EXPECT_EQ(4, l.front());
 }
 
-// ---------------------------------------------------------------------------
-// 4. resize 增长/缩小；insert_after(pos, n) 默认插入异常回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, resize_and_default_insert)
 {
   cxx14::forward_list<int> l;
@@ -237,9 +212,6 @@ TEST(SequenceForwardListExtra, resize_and_default_insert)
   EXPECT_EQ(0, ThrowDefault::live);
 }
 
-// ---------------------------------------------------------------------------
-// 5. remove / remove_if 自引用（addressof 相等）路径
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, remove_self_reference)
 {
   int a[4] = {1, 2, 3, 2};
@@ -255,9 +227,6 @@ TEST(SequenceForwardListExtra, remove_self_reference)
   EXPECT_EQ(1, m.front());
 }
 
-// ---------------------------------------------------------------------------
-// 6. 标准基本面：before_begin / cbefore_begin / front / 迭代器类别
-// ---------------------------------------------------------------------------
 TEST(SequenceForwardListExtra, basic_surface)
 {
   int a[3] = {1, 2, 3};

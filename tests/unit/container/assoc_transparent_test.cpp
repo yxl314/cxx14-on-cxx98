@@ -1,4 +1,3 @@
-// ===========================================================================
 // assoc_transparent_test.cpp —— 有序关联容器 C++14 透明查找自测
 // （cxx14::map/multimap/set/multiset 的 is_transparent 重载，底层
 //   detail/container/tree.hpp 的 _M_*_tr 助手）
@@ -13,15 +12,12 @@
 // 覆盖：map/multimap/set/multiset 各 5 组查找接口（const/非 const），
 //       有状态透明比较器、异构实参（const char* / std::string）、
 //       等价键分组语义（multimap/multiset 的 count/equal_range）。
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
 #include <cstddef>
 #include <cstdio>
 #include <string>
-
-
 
 // C++14 透明比较器契约：嵌套 typedef + 异构 operator()
 struct TransparentLess
@@ -48,7 +44,6 @@ struct StatefulLess
     return a < b;
   }
 };
-
 
 TEST(ContainerTransparentLookup, main_cases)
 {
@@ -216,6 +211,4 @@ TEST(ContainerTransparentLookup, main_cases)
     EXPECT_TRUE(m.count(key) == 1);
   }
 
-
 }
-

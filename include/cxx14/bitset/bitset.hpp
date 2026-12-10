@@ -1,36 +1,19 @@
-// ===========================================================================
-// cxx14/bitset/bitset.hpp —— <bitset> 的 C++98 改造版
+// cxx14/bitset/bitset.hpp —— <bitset> 的 C++98 改造版（GCC 6.4 libstdc++ 移植）。
 //
-// 源：GCC 6.4 libstdc++ `bitset`（1594 行，C++14 参考实现），
-// 逐段拷贝改造，保留 _Base_bitset/_WordT/_Sanitize/_Sanitize_val/
-// reference 代理/位运算/移位/比较/to_ulong/to_ullong/to_string 的结构、命名、
-// 注释与语句顺序。
-//
-// C++98 词汇替换（详见 docs/cxx14差分-02-STL.md）
-//   - namespace std → cxx14；constexpr/noexcept/花括号初始化/`= default` 去除；
-//   - C++14 分支的 unsigned long long → detail::uint64_t（宿主 <stdint.h> 定宽
-//     别名，见 detail/platform/compiler/stdint.hpp；避免 C++98 -pedantic 的 long long 警告）；
-//   - 异常助手 __throw_*（GCC bits/functexcept.h）→ detail::bitset::__throw_*
-//     （std::out_of_range/invalid_argument/overflow_error/logic_error 抛出）；
-//   - 流运算符使用宿主 C++98 iostream（本库不重写 iostream；GCC 原文的
-//     __catch/__cxxabiv1::__forced_unwind/__ios_base 内部设施替换为公共流接口）；
-//   - hash<bitset> 特化（C++11 分支）使用本库 ::cxx14::container::_Hash_impl
-//     （FNV-1a，等价 std::_Hash_impl::hash 的位置哈希）。
-// ===========================================================================
-//
-// B 类边界（C++98 载体，必须按此使用才可移植）：
-//   1) to_ullong/to_ulong 在值超出目标类型时抛 ::std::overflow_error
-//      （GCC 6.4 语义；C++11 起标准规定），调用点需保证位宽；
-//   2) 无 initializer_list 构造（C 类）；容器级 constexpr 求值不提供
-//      （operator[] 返回 reference 代理是运行时语义，逐位读写与 C++14 一致）；
-//   3) iostream 受限：本库未移植 <iostream>，operator<< / to_string 依赖
-//      调用点自行提供的流类型（模板化实现，模板参数推导后才需完整类型）。
+// 保留 _Base_bitset/_WordT/_Sanitize/reference 代理/位运算/移位/比较/
+// to_ulong/to_ullong/to_string 的结构、命名与语句顺序。
+// C++98 词汇替换：namespace std→cxx14；constexpr/noexcept/花括号初始化/`= default` 去除；
+//   unsigned long long → detail::uint64_t；__throw_* → detail::bitset::__throw_*；
+//   流运算符使用宿主 C++98 iostream（不重写 iostream）；
+//   hash<bitset> 用本库 container::_Hash_impl（FNV-1a）。
+// B 类边界（必须按此使用才可移植）：
+//   1) to_ullong/to_ulong 值超出目标类型时抛 std::overflow_error，调用点需保证位宽；
+//   2) 无 initializer_list 构造（C 类），无容器级 constexpr 求值；
+//   3) 未移植 <iostream>：operator<< / to_string 依赖调用点自行提供的流类型。
 #ifndef CXX14_BITSET_BITSET_HPP
 #define CXX14_BITSET_BITSET_HPP 1
 
-/* BUG-CXX14-003 修复（task-127）：libstdc++ 词汇宏窗口。聚合头 include 前
- * 诸宏状态由本头 push，末尾经对称 end 头 pop 恢复（libc++/MSVC 宿主不再
- * 永久泄漏 __try/__glibcxx_* 等宏；GNU 宿主窗口内行为不变）。 */
+/* 词汇宏窗口：本头 push、末尾对称 pop 恢复宿主 libstdc++ 宏，避免 __try/__glibcxx_* 泄漏。 */
 #include <cxx14/bitset/detail/cxx98_vocab_begin_include.hpp>
 
 #include <climits>
@@ -51,19 +34,16 @@
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/bitset/detail/cxx98_vocab_include.hpp>
 
-// GCC: CXX14_BITSET_BITS_PER_WORD / CXX14_BITSET_WORDS /
-//      CXX14_BITSET_BITS_PER_ULL。GCC 用 __CHAR_BIT__/__SIZEOF_LONG__*
-// 内建宏；C++98 移植改用 <climits> 的 CHAR_BIT 与 sizeof 常量表达式
-// （均可用作数组界/模板实参）。
+/* BITS_PER_WORD/WORDS/BITS_PER_ULL：GCC 用内建宏，C++98 改用 <climits> 的 CHAR_BIT
+ * 与 sizeof 常量表达式（均可用作数组界/模板实参）。 */
 #define CXX14_BITSET_BITS_PER_WORD  (CHAR_BIT * sizeof(unsigned long))
 #define CXX14_BITSET_WORDS(__n) \
   ((__n) / CXX14_BITSET_BITS_PER_WORD + \
    ((__n) % CXX14_BITSET_BITS_PER_WORD == 0 ? 0 : 1))
 #define CXX14_BITSET_BITS_PER_ULL (CHAR_BIT * sizeof(cxx14::detail::uint64_t))
 
-/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
- * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
- * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：bitset<0> 实例化的无符号<0 比较在 gcc4.4 的 -Wtype-limits 假阳性 */
+/* 旧 GCC（4.4/4.5）不支持 diagnostic push/pop，故对包含本头的 TU 关闭 -Wtype-limits
+ * （仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。 */
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 # pragma GCC diagnostic ignored "-Wtype-limits"
 #endif
@@ -78,9 +58,7 @@ namespace detail
 namespace bitset
 {
 
-// GCC: bits/functexcept.h 的 __throw_* 助手（C++98 词汇替换为宿主 std 异常）。
-// P22（D4）：唯一实现见 <detail/error/throw_helpers.hpp>，这里只做 using 转发
-// （含 __throw_out_of_range_fmt / __throw_overflow_error）。
+// __throw_* 助手：唯一实现在 detail/error/throw_helpers.hpp，这里只做 using 转发。
 using ::cxx14::detail::error::__throw_out_of_range;
 using ::cxx14::detail::error::__throw_invalid_argument;
 using ::cxx14::detail::error::__throw_overflow_error;
@@ -88,9 +66,8 @@ using ::cxx14::detail::error::__throw_logic_error;
 using ::cxx14::detail::error::__throw_length_error;
 using ::cxx14::detail::error::__throw_out_of_range_fmt;
 
-// GCC 的 bitset<_Nb> 用 `if (__position >= _Nb)` 做越界检查；_Nb == 0 时该比较
-// 恒真，C++98 下 -Wtype-limits（-Wextra）会告警（GCC 头是 system header
-// 故不告警）。用 tag 分派保持同一行为且 0 警告（C++98 词汇替换，语义不变）。
+// bitset<_Nb> 的越界检查：_Nb==0 时 `__position >= _Nb` 恒真（C++98 -Wtype-limits 告警），
+// 用 tag 分派保持同一行为且 0 告警。
 template<size_t _Nb>
 struct __check_position
 {
@@ -114,10 +91,8 @@ struct __check_position<0>
   }
 };
 
-/* 移位越界判定：`_Nb == 0` 时 `__position < _Nb` 恒假；GCC 4.4 的
-   -Wtype-limits（-Wextra）对无符号<0 的比较告警（GCC 头是 system header
-   故不告警）。用 tag 分派保持语义（_Nb==0 走 reset 分支）且 0 告警
-   （与 __check_position 同手法；C++98 词汇替换，语义不变）。 */
+/* 移位越界判定同 __check_position：_Nb==0 时 `__position < _Nb` 恒假，
+   tag 分派保持语义（_Nb==0 走 reset 分支）且 0 告警。 */
 template<size_t _Nb>
 struct __shift_position
 {
@@ -134,20 +109,15 @@ struct __shift_position<0>
 } // namespace bitset
 } // namespace detail
 
-
-
   /**
    *  Base class, general case.  It is a class invariant that _Nw will be
-   *  nonnegative.
-   *
-   *  See documentation for bitset.
-  */
+   *  nonnegative.  See documentation for bitset.
+   */
   template<size_t _Nw>
     struct _Base_bitset
     {
       typedef unsigned long _WordT;
 
-      /// 0 is the least significant word.
       _WordT 		_M_w[_Nw];
 
        _Base_bitset() 
@@ -157,13 +127,9 @@ struct __shift_position<0>
       : _M_w()
       {
 	_M_w[0] = _WordT(__val);
-	// BUG-BITSET-001 修复：GCC 6.4 的 C++14 分支在
-	// __SIZEOF_LONG_LONG__ > __SIZEOF_LONG__ 时把 __val 的高半字写入
-	// _M_w[1]；C++98 移植必须保持同一语义，否则 32 位 unsigned long 平台
-	// （Windows LLP64 / Linux -m32）上 bitset<N≥33>(64 位值) 会静默丢弃
-	// 32..63 位。LP64 上 __dw 恒为 false、该分支不求值；移位量经函数形参
-	// 传递（非整型常量表达式），避免 LP64 上把 `>> 64` 折叠成常量移位而
-	// 触发 -Wshift-count-overflow 或产生 UB。
+	/* 32 位 unsigned long 平台（Windows LLP64 / Linux -m32）上必须把 __val 的高半字
+	 * 写入 _M_w[1]，否则 bitset<N>=33 的 64 位值会静默丢弃高 32 位；移位量经函数
+	 * 形参传递，避免 LP64 上把 `>> 64` 折叠成常量移位（-Wshift-count-overflow/UB）。 */
 	_S_init_hi_word(_M_w, __val, CXX14_BITSET_BITS_PER_WORD,
 			sizeof(detail::uint64_t) > sizeof(unsigned long));
       }
@@ -302,11 +268,9 @@ struct __shift_position<0>
       detail::uint64_t
       _M_do_to_ullong() const;
 
-      // find first "on" bit
       size_t
       _M_do_find_first(size_t) const ;
 
-      // find the next "on" bit that follows "prev"
       size_t
       _M_do_find_next(size_t, size_t) const ;
     };
@@ -409,7 +373,6 @@ struct __shift_position<0>
 	    return (__i * CXX14_BITSET_BITS_PER_WORD
 		    + CXX14_BUILTIN_CTZL(__thisword));
 	}
-      // not found, so return an indication of failure.
       return __not_found;
     }
 
@@ -445,15 +408,12 @@ struct __shift_position<0>
 	    return (__i * CXX14_BITSET_BITS_PER_WORD
 		    + CXX14_BUILTIN_CTZL(__thisword));
 	}
-      // not found, so return an indication of failure.
       return __not_found;
     } // end _M_do_find_next
 
   /**
-   *  Base class, specialization for a single word.
-   *
-   *  See documentation for bitset.
-  */
+   *  Base class, specialization for a single word.  See documentation for bitset.
+   */
   template<>
     struct _Base_bitset<1>
     {
@@ -571,7 +531,6 @@ struct __shift_position<0>
           return __not_found;
       }
 
-      // find the next "on" bit that follows "prev"
       size_t
       _M_do_find_next(size_t __prev, size_t __not_found) const
 	
@@ -590,9 +549,8 @@ struct __shift_position<0>
 
   /**
    *  Base class, specialization for no storage (zero-length %bitset).
-   *
    *  See documentation for bitset.
-  */
+   */
   template<>
     struct _Base_bitset<0>
     {
@@ -674,9 +632,6 @@ struct __shift_position<0>
       _M_do_reset() 
       { }
 
-      // Are all empty bitsets equal to each other?  Are they equal to
-      // themselves?  How to compare a thing which has no state?  What is
-      // the sound of one zero-length bitset clapping?
       bool
       _M_is_equal(const _Base_bitset<0>&) const 
       { return true; }
@@ -712,7 +667,6 @@ struct __shift_position<0>
       _M_do_find_next(size_t, size_t) const 
       { return 0; }
     };
-
 
   // Helper class to zero out the unused high-order bits in the highest word.
   template<size_t _Extrabits>
@@ -751,68 +705,13 @@ struct __shift_position<0>
     };
 
   /**
-   *  @brief The %bitset class represents a @e fixed-size sequence of bits.
-   *  @ingroup utilities
+   *  @brief bitset：固定长度位序列（不满足 container 正式要求，无迭代器）。
    *
-   *  (Note that %bitset does @e not meet the formal requirements of a
-   *  <a href="tables.html#65">container</a>.  Mainly, it lacks iterators.)
-   *
-   *  The template argument, @a Nb, may be any non-negative number,
-   *  specifying the number of bits (e.g., "0", "12", "1024*1024").
-   *
-   *  In the general unoptimized case, storage is allocated in word-sized
-   *  blocks.  Let B be the number of bits in a word, then (Nb+(B-1))/B
-   *  words will be used for storage.  B - Nb%B bits are unused.  (They are
-   *  the high-order bits in the highest word.)  It is a class invariant
-   *  that those unused bits are always zero.
-   *
-   *  If you think of %bitset as <em>a simple array of bits</em>, be
-   *  aware that your mental picture is reversed: a %bitset behaves
-   *  the same way as bits in integers do, with the bit at index 0 in
-   *  the <em>least significant / right-hand</em> position, and the bit at
-   *  index Nb-1 in the <em>most significant / left-hand</em> position.
-   *  Thus, unlike other containers, a %bitset's index <em>counts from
-   *  right to left</em>, to put it very loosely.
-   *
-   *  This behavior is preserved when translating to and from strings.  For
-   *  example, the first line of the following program probably prints
-   *  <em>b(&apos;a&apos;) is 0001100001</em> on a modern ASCII system.
-   *
-   *  @code
-   *     #include <bitset>
-   *     #include <iostream>
-   *     #include <sstream>
-   *
-   *     using namespace std;
-   *
-   *     int main()
-   *     {
-   *         long         a = 'a';
-   *         bitset<10>   b(a);
-   *
-   *         cout << "b('a') is " << b << endl;
-   *
-   *         ostringstream s;
-   *         s << b;
-   *         string  str = s.str();
-   *         cout << "index 3 in the string is " << str[3] << " but\n"
-   *              << "index 3 in the bitset is " << b[3] << endl;
-   *     }
-   *  @endcode
-   *
-   *  Also see:
-   *  https://gcc.gnu.org/onlinedocs/libstdc++/manual/ext_containers.html
-   *  for a description of extensions.
-   *
-   *  Most of the actual code isn't contained in %bitset<> itself, but in the
-   *  base class _Base_bitset.  The base class works with whole words, not with
-   *  individual bits.  This allows us to specialize _Base_bitset for the
-   *  important special case where the %bitset is only a single word.
-   *
-   *  Extra confusion can result due to the fact that the storage for
-   *  _Base_bitset @e is a regular array, and is indexed as such.  This is
-   *  carefully encapsulated.
-  */
+   *  @tparam _Nb 位数（非负，可为 0）。
+   *  存储按机器字分块；最高字中未使用的位恒为零（类不变量）。
+   *  bit 0 在最低有效位（最右），位序号从右向左计；字符串转换保持该顺序。
+   *  实际实现主要在基类 _Base_bitset（按整字工作，单字特化），本类只做封装。
+   */
   template<size_t _Nb>
     class bitset
     : private _Base_bitset<CXX14_BITSET_WORDS(_Nb)>
@@ -850,16 +749,8 @@ struct __shift_position<0>
 
     public:
       /**
-       *  This encapsulates the concept of a single bit.  An instance of this
-       *  class is a proxy for an actual bit; this way the individual bit
-       *  operations are done as faster word-size bitwise instructions.
-       *
-       *  Most users will never need to use this class directly; conversions
-       *  to and from bool are automatic and should be transparent.  Overloaded
-       *  operators help to preserve the illusion.
-       *
-       *  (On a typical system, this <em>bit %reference</em> is 64
-       *  times the size of an actual bit.  Ha.)
+       *  单个 bit 的 reference 代理：位操作走字宽位运算。
+       *  大多数用户无需直接使用；与 bool 的转换自动完成。
        */
       class reference
       {
@@ -881,7 +772,6 @@ struct __shift_position<0>
 	~reference() 
 	{ }
 
-	// For b[i] = __x;
 	reference&
 	operator=(bool __x) 
 	{
@@ -892,7 +782,6 @@ struct __shift_position<0>
 	  return *this;
 	}
 
-	// For b[i] = b[__j];
 	reference&
 	operator=(const reference& __j) 
 	{
@@ -903,16 +792,13 @@ struct __shift_position<0>
 	  return *this;
 	}
 
-	// Flips the bit
 	bool
 	operator~() const 
 	{ return (*(_M_wp) & _Base::_S_maskbit(_M_bpos)) == 0; }
 
-	// For __x = b[i];
 	operator bool() const 
 	{ return (*(_M_wp) & _Base::_S_maskbit(_M_bpos)) != 0; }
 
-	// For b[i].flip();
 	reference&
 	flip() 
 	{
@@ -923,11 +809,9 @@ struct __shift_position<0>
       friend class reference;
 
       // 23.3.5.1 constructors:
-      /// All bits set to zero.
        bitset() 
       { }
 
-      /// Initial bits bitwise-copied from a single word (others set to zero).
       bitset(detail::uint64_t __val)
       : _Base(_Sanitize_val<_Nb>::_S_do_sanitize_val(__val)) { }
 
@@ -1012,12 +896,6 @@ struct __shift_position<0>
 
       // 23.3.5.2 bitset operations:
       //@{
-      /**
-       *  Operations on bitsets.
-       *  @param  __rhs  A same-sized bitset.
-       *
-       *  These should be self-explanatory.
-       */
       bitset<_Nb>&
       operator&=(const bitset<_Nb>& __rhs) 
       {
@@ -1041,18 +919,11 @@ struct __shift_position<0>
       //@}
       
       //@{
-      /**
-       *  Operations on bitsets.
-       *  @param  __position  The number of places to shift.
-       *
-       *  These should be self-explanatory.
-       */
       bitset<_Nb>&
       operator<<=(size_t __position) 
       {
-	/* _Nb == 0 时 `__position < _Nb` 恒假；GCC 4.4 的 -Wtype-limits
-	   （-Wextra）会报"无符号表达式永远不小于 0"（GCC 头是 system header
-	   故不告警）。显式短路保持语义（_Nb==0 走 reset）且 0 告警。 */
+	/* _Nb == 0 时 `__position < _Nb` 恒假（GCC 4.4 -Wtype-limits 告警）；
+	   显式短路保持语义（_Nb==0 走 reset）且 0 告警。 */
 	if (CXX14_BUILTIN_EXPECT(
 		detail::bitset::__shift_position<_Nb>::_S_in_range(__position), 1))
 	  {
@@ -1081,9 +952,7 @@ struct __shift_position<0>
       
       //@{
       /**
-       *  These versions of single-bit set, reset, flip, and test are
-       *  extensions from the SGI version.  They do no range checking.
-       *  @ingroup SGIextensions
+       *  SGI 扩展：单 bit 的 set/reset/flip/test，不做 range 检查。
        */
       bitset<_Nb>&
       _Unchecked_set(size_t __pos) 
@@ -1123,9 +992,6 @@ struct __shift_position<0>
       //@}
       
       // Set, reset, and flip.
-      /**
-       *  @brief Sets every bit to true.
-       */
       bitset<_Nb>&
       set() 
       {
@@ -1147,9 +1013,6 @@ struct __shift_position<0>
 	return _Unchecked_set(__position, __val);
       }
 
-      /**
-       *  @brief Sets every bit to false.
-       */
       bitset<_Nb>&
       reset() 
       {
@@ -1171,9 +1034,6 @@ struct __shift_position<0>
 	return _Unchecked_reset(__position);
       }
       
-      /**
-       *  @brief Toggles every bit to its opposite value.
-       */
       bitset<_Nb>&
       flip() 
       {
@@ -1343,18 +1203,15 @@ struct __shift_position<0>
         _M_copy_to_string(::std::basic_string<_CharT, _Traits,_Alloc>& __s) const
 	{ _M_copy_to_string(__s, _CharT('0'), _CharT('1')); }
 
-      /// Returns the number of bits which are set.
       size_t
       count() const 
       { return this->_M_do_count(); }
 
-      /// Returns the total number of bits.
        size_t
       size() const 
       { return _Nb; }
 
       //@{
-      /// These comparisons for equality/inequality are, well, @e bitwise.
       bool
       operator==(const bitset<_Nb>& __rhs) const 
       { return this->_M_is_equal(__rhs); }
@@ -1379,32 +1236,19 @@ struct __shift_position<0>
 
       // _GLIBCXX_RESOLVE_LIB_DEFECTS
       // DR 693. std::bitset::all() missing.
-      /**
-       *  @brief Tests whether all the bits are on.
-       *  @return  True if all the bits are set.
-       */
       bool
       all() const 
       { return this->template _M_are_all<_Nb>(); }
 
-      /**
-       *  @brief Tests whether any of the bits are on.
-       *  @return  True if at least one bit is set.
-       */
       bool
       any() const 
       { return this->_M_is_any(); }
 
-      /**
-       *  @brief Tests whether any of the bits are on.
-       *  @return  True if none of the bits are set.
-       */
       bool
       none() const 
       { return !this->_M_is_any(); }
 
       //@{
-      /// Self-explanatory.
       bitset<_Nb>
       operator<<(size_t __position) const 
       { return bitset<_Nb>(*this) <<= __position; }
@@ -1473,14 +1317,6 @@ struct __shift_position<0>
 
   // 23.3.5.3 bitset operations:
   //@{
-  /**
-   *  @brief  Global bitwise operations on bitsets.
-   *  @param  __x  A bitset.
-   *  @param  __y  A bitset of the same size as @a __x.
-   *  @return  A new bitset.
-   *
-   *  These should be self-explanatory.
-  */
   template<size_t _Nb>
     inline bitset<_Nb>
     operator&(const bitset<_Nb>& __x, const bitset<_Nb>& __y) 
@@ -1523,11 +1359,8 @@ struct __shift_position<0>
     operator>>(::std::basic_istream<_CharT, _Traits>& __is,
 	       bitset<_Nb>& __x)
     {
-      // GCC 原文用 __catch/__cxxabiv1::__forced_unwind/__ios_base 等 libstdc++
-      // 内部设施；C++98 词汇替换为公共流接口（行为：提取至多 _Nb 个 0/1
-      // 字符；遇非 0/1 字符时只终止提取、字符留在流中，不置 failbit；
-      // 仅当"一个字符都没提取到"时才由末尾 __tmp.empty() && _Nb 置 failbit
-      // —— 与 C++14 [bitset.operators] 及 GCC 6.4 实现一致）。
+      // 用公共流接口实现（GCC 原文用 libstdc++ 内部设施）：提取至多 _Nb 个 0/1 字符；
+      // 遇非 0/1 字符只终止提取（留下字符、不置 failbit），仅当一个字符都没提取到时置 failbit。
       typedef ::std::basic_string<_CharT, _Traits> __string_type;
       typedef typename __string_type::size_type __size_type;
       typedef typename _Traits::int_type __int_type;
@@ -1562,9 +1395,8 @@ struct __shift_position<0>
 		    }
 		  else
 		    {
-		      // BUG-BITSET-002 修复：非 0/1 字符只终止提取（不消费、
-		      // 不置 failbit）；failbit 仅在"一个字符都没提取到"时由
-		      // 后面的 __tmp.empty() && _Nb 统一设置（GCC 6.4 语义）。
+		      // 非 0/1 字符只终止提取（不消费、不置 failbit）；failbit 由
+		      // 末尾 __tmp.empty() && _Nb 统一设置（GCC 6.4 语义）。
 		      break;
 		    }
 		}
@@ -1599,12 +1431,7 @@ struct __shift_position<0>
     }
   //@}
 
-
-// ---------------------------------------------------------------------------
-// hash<bitset> 特化（GCC: bitset 尾部 C++11 分支，DR 1182）
-//   C++98 词汇替换：__hash_base → ::cxx14::container::__hash_base；
-//   std::_Hash_impl::hash → ::cxx14::container::_Hash_impl::hash（FNV-1a）。
-// ---------------------------------------------------------------------------
+// hash<bitset> 特化（DR 1182）：__hash_base / _Hash_impl 用本库 container 设施（FNV-1a）。
 template<size_t _Nb>
   struct hash< bitset<_Nb> >
   : public ::cxx14::container::__hash_base< ::std::size_t, bitset<_Nb> >
@@ -1628,13 +1455,11 @@ template<>
 
 } // namespace cxx14
 
-// BUG-BITSET-003 修复：内部宏在头末尾清理（GCC 6.4 原文同样 #undef 这 3 个宏），
-// 避免泄漏到包含本头的用户 TU 的预处理命名空间。
+// 内部宏在头末尾清理，避免泄漏到包含本头的用户 TU 的预处理命名空间。
 #undef CXX14_BITSET_WORDS
 #undef CXX14_BITSET_BITS_PER_WORD
 #undef CXX14_BITSET_BITS_PER_ULL
 
-
-/* BUG-CXX14-003：恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
+/* 恢复本聚合头 include 之前的 libstdc++ 词汇宏状态。 */
 #include <cxx14/bitset/detail/cxx98_vocab_end_include.hpp>
 #endif // CXX14_BITSET_BITSET_HPP

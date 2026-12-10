@@ -1,22 +1,11 @@
-// ===========================================================================
 // unordered_multimap_test.cpp —— cxx14::unordered_multimap 自测
 // （GCC 6.4 bits/unordered_map.h 的 unordered_multimap 段 C++98 改造版，
 //   底层 _Hashtable + multi traits）
 //
-// 覆盖：
-//   1. 类型别名 / 默认构造 / empty/size/max_size
-//   2. 构造族（n/hf/eq/a、range、copy、copy+alloc、tag 移动、allocator 形态）
-//      与赋值；range/copy 构造必须保留等价键
-//   3. insert（value/hint/range/tag）的多键语义（同一 key 可重复）
-//   4. emplace 0~8 / emplace_hint（返回 iterator）
-//   5. erase（pos/range/key：key 删除全部等价元素）、clear、swap、==/!=
-//   6. 迭代器：begin/end/cbegin/cend、find/count/equal_range
-//   7. bucket 接口：bucket_count/bucket/bucket_size/local begin/end
-//   8. load_factor/max_load_factor/rehash/reserve 语义与不变量
-//   9. 有状态哈希器/相等谓词（hash_function/key_eq 保留状态）
-//  10. std::string 键/值（std 类型参与的 ADL 回归：__addressof 历史缺陷）
-//  11. 分配计数（alloc == dealloc）
-// ===========================================================================
+// 契约要点：多键语义（同一 key 可重复；erase(key) 删除全部等价元素）、
+// 完整公开面（构造/赋值/insert/emplace 0~8/erase/查找/桶接口/哈希策略/
+// 有状态哈希器与判等器）、std::string 键的 ADL 路径、分配计数配平。
+// 边界：range/copy 构造必须保留等价键；tag 移动。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -26,8 +15,6 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-
-
 
 namespace
 {
@@ -115,7 +102,6 @@ std::size_t count_key(const M& m, const typename M::key_type& k)
 }
 
 } // namespace
-
 
 TEST(ContainerUnorderedMultimap, main_cases)
 {
@@ -222,8 +208,6 @@ TEST(ContainerUnorderedMultimap, main_cases)
     m.insert(cxx14::move(v)); // tag 载体
     EXPECT_TRUE(m.count(6) == 1);
 
-    // 普通数组：GCC 4.4.7 的 std::vector<pair<const K,V>>::push_back 实例化
-    // 会要求可赋值，而 first 是 const（不可赋值）。
     const cxx14::pair<const int, int> av2[2] = {
       cxx14::pair<const int, int>(7, 70),
       cxx14::pair<const int, int>(7, 71)};
@@ -369,7 +353,7 @@ TEST(ContainerUnorderedMultimap, main_cases)
     EXPECT_TRUE(m.count(1) == 0 && n.count(1) == 2);
   }
 
-  // 10. std::string 键/值（ADL 回归：__addressof 二义曾导致无法编译）
+  // 10. std::string 键/值（ADL：__addressof 二义会导致无法编译）
   {
     cxx14::unordered_multimap<std::string, std::string> m;
     m.insert(cxx14::make_pair(std::string("k"), std::string("a")));
@@ -402,6 +386,4 @@ TEST(ContainerUnorderedMultimap, main_cases)
     EXPECT_TRUE(g_allocs == g_deallocs);
   }
 
-
 }
-

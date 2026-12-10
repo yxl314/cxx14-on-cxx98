@@ -1,7 +1,7 @@
 #ifndef CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP
 #define CXX14_DETAIL_ERROR_ABI_EH_INCLUDE_HPP 1
 
-// 无主 detail 收口（first batch）：error 模块私有转发头。
+// error 模块私有转发头。
 // error/exception.hpp 需要 ABI 异常操作（exception_ptr_abi_storage/ops），
 // 但 platform facade 不能反向包含 abi/eh.hpp（abi/eh -> itanium ->
 // compiler/atomicity -> atomic 模块 atomic_ops，形成平台<->模块环）。

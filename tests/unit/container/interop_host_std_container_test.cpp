@@ -1,14 +1,9 @@
-// ===========================================================================
-// tests/unit/container/interop_host_std_container_test.cpp
-//
-// 正向互操作回归（BUG-CONTAINER-SEQ-001 修复面）：cxx14 容器区间构造/assign/
-// insert 必须接受**宿主 std 迭代器**（含 std::istream_iterator 这类 input
-// 迭代器；其 iterator_category 是 ::std::input_iterator_tag）。
-// 覆盖：std::istream_iterator<int> → cxx14::vector/list/deque 区间构造、
-//       assign、insert；std::vector/ std::list 迭代器 → cxx14 容器；
-//       cxx14::copy 从宿主 input 迭代器拷入 cxx14 容器。
+// 正向互操作回归：cxx14 容器区间构造/assign/insert 必须接受**宿主 std 迭代器**
+// （含 std::istream_iterator 这类 input 迭代器；其 iterator_category 是
+// ::std::input_iterator_tag）。覆盖：std::istream_iterator<int> → cxx14::vector/
+// list/deque 区间构造、assign、insert；std::vector/std::list 迭代器 → cxx14 容器；
+// cxx14::copy 从宿主 input 迭代器拷入 cxx14 容器。
 // 反向（宿主 std 容器构造拒绝 cxx14 迭代器）属 C++98 语言级 B 类边界，不修。
-// ===========================================================================
 #include <cxx14/container/container.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/iterator/iterator.hpp>
@@ -21,9 +16,7 @@
 #include <sstream>
 #include <vector>
 
-// ---------------------------------------------------------------------------
 // std::istream_iterator（input）→ cxx14::vector
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, VectorFromIstreamIterator)
 {
   std::istringstream input("1 2 3 4 5");
@@ -34,9 +27,7 @@ TEST(HostStdInteropContainer, VectorFromIstreamIterator)
   EXPECT_EQ(5, __v[4]);
 }
 
-// ---------------------------------------------------------------------------
 // std::istream_iterator（input）→ cxx14::list
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, ListFromIstreamIterator)
 {
   std::istringstream input("7 8 9");
@@ -47,9 +38,7 @@ TEST(HostStdInteropContainer, ListFromIstreamIterator)
   EXPECT_EQ(9, __l.back());
 }
 
-// ---------------------------------------------------------------------------
 // std::istream_iterator（input）→ cxx14::deque
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, DequeFromIstreamIterator)
 {
   std::istringstream input("10 20 30");
@@ -60,9 +49,7 @@ TEST(HostStdInteropContainer, DequeFromIstreamIterator)
   EXPECT_EQ(30, __d[2]);
 }
 
-// ---------------------------------------------------------------------------
 // 区间 assign（host input → cxx14 容器）
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, AssignFromIstreamIterator)
 {
   std::istringstream input("4 5 6 7");
@@ -81,9 +68,7 @@ TEST(HostStdInteropContainer, AssignFromIstreamIterator)
   EXPECT_EQ(11, __l.front());
 }
 
-// ---------------------------------------------------------------------------
 // 区间 insert（host input → cxx14 容器）
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, InsertFromIstreamIterator)
 {
   std::istringstream input("2 3");
@@ -97,9 +82,7 @@ TEST(HostStdInteropContainer, InsertFromIstreamIterator)
   EXPECT_EQ(3, __v[2]);
 }
 
-// ---------------------------------------------------------------------------
 // 宿主 std 随机访问/双向迭代器 → cxx14 容器（区间构造 / cxx14::copy）
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, FromHostContainers)
 {
   std::vector<int> __sv;
@@ -126,9 +109,7 @@ TEST(HostStdInteropContainer, FromHostContainers)
   EXPECT_EQ(4, __v2[0]);
 }
 
-// ---------------------------------------------------------------------------
 // cxx14::copy：宿主 input 迭代器 → cxx14 容器迭代器
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropContainer, CopyFromHostStreamIterator)
 {
   std::istringstream input("9 8 7");

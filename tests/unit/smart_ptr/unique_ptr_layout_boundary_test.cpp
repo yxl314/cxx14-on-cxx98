@@ -1,17 +1,10 @@
-// ===========================================================================
-// tests/unit/smart_ptr/unique_ptr_layout_boundary_test.cpp
-//
-// D11 收敛回归：unique_ptr 主模板/数组特化抽出共用存储 helper
-// （unique_ptr_detail::_Unique_ptr_ops）后：
+// unique_ptr 主模板/数组特化共用存储 helper（unique_ptr_detail::_Unique_ptr_ops）
+// 的布局与转换边界：
 //   * 布局不变：helper 不引入任何数据成员，sizeof/对齐/成员偏移与“指针 +
 //     删除器”存储逐字一致（空删除器 EBO 仍为指针大小）；
 //   * 转换构造/转换赋值/移动赋值/析构语义不变：源置空、旧指针恰好删除一次；
 //   * 引用删除器（_Ref_tuple 引用存储）的 get/release/swap/移动赋值路径；
 //   * 删除器转换抛出时源对象仍持有指针（数组特化复用同一 helper 的路径）。
-//
-// 编译（C++98，与 CMake 测试目标同口径）：
-//   g++ -std=c++98 -Wall -Wextra -I include <本文件>
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -140,9 +133,7 @@ struct del_throwing_arr
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1) 布局：helper 无数据成员，sizeof/对齐/偏移不变
-// ---------------------------------------------------------------------------
 TEST(UniquePtrLayoutBoundary, storage_layout_unchanged)
 {
   // 空删除器：EBO 后与裸指针同大小（主模板 + 数组特化）
@@ -183,9 +174,7 @@ TEST(UniquePtrLayoutBoundary, storage_layout_unchanged)
   EXPECT_TRUE(*p == 3);
 }
 
-// ---------------------------------------------------------------------------
 // 2) 转换构造/转换赋值/移动赋值/析构边界
-// ---------------------------------------------------------------------------
 TEST(UniquePtrLayoutBoundary, conversion_move_boundary)
 {
   base::live = 0;
@@ -226,9 +215,7 @@ TEST(UniquePtrLayoutBoundary, conversion_move_boundary)
   EXPECT_TRUE(derived::derived_live == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 3) 数组特化：转换构造/转换赋值 + 数组删除器计数
-// ---------------------------------------------------------------------------
 TEST(UniquePtrLayoutBoundary, array_conversion_and_delete_count)
 {
   del_arr::calls = 0;
@@ -249,9 +236,7 @@ TEST(UniquePtrLayoutBoundary, array_conversion_and_delete_count)
   EXPECT_TRUE(del_arr::calls == 3);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 引用删除器：helper 对 _Ref_tuple（引用存储）的 get/release/移动/交换
-// ---------------------------------------------------------------------------
 TEST(UniquePtrLayoutBoundary, reference_deleter_storage_ops)
 {
   del_ref::calls = 0;
@@ -281,9 +266,7 @@ TEST(UniquePtrLayoutBoundary, reference_deleter_storage_ops)
   EXPECT_TRUE(del_ref::calls == 2);
 }
 
-// ---------------------------------------------------------------------------
 // 5) 删除器转换抛出：源对象仍持有指针（数组特化复用同一 helper）
-// ---------------------------------------------------------------------------
 TEST(UniquePtrLayoutBoundary, throwing_deleter_conversion_keeps_source)
 {
   // 单对象：删除器拷贝构造抛出 → 源未被改动

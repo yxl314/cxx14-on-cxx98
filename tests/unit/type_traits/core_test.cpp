@@ -1,10 +1,5 @@
 /* ===========================================================================
- * type_traits 契约测试 · 编译期常量与辅助设施（C++14 [meta.help]/[meta.unary.prop]）
- *
- * 覆盖：integral_constant / true_type / false_type / declval / rank / extent /
- *       alignment_of / aligned_storage / aligned_union，以及 A 类判定 trait 的
- *       `::type` 身份要求（必须是 integral_constant）。
- *
+ * type_traits 契约测试 · 编译期常量与辅助设施（C++14 [meta.help]/[meta.unary.prop]）。
  * 断言写法约定：表达式统一加括号后与常量比较（避免 gtest 宏实参逗号问题）。
  * 黑盒：只 include 公开聚合头。
  * =========================================================================== */
@@ -63,7 +58,7 @@ TEST(TypeTraitsCore, IntegralConstantValueAndTypes)
 	EXPECT_TRUE(((int)cxx14::false_type()()) == 0);
 }
 
-/* BUG-type_traits-014 回归：value 是 static const 成员，取地址强迫类外定义
+/* value 是 static const 成员，取地址强迫类外定义
  * 存在（-O0 链接可发现 ODR 缺失；多 TU 由集成用例另行覆盖）。 */
 TEST(TypeTraitsCore, IntegralConstantValueHasOutOfClassDefinition)
 {
@@ -116,7 +111,7 @@ TEST(TypeTraitsCore, AlignmentOf)
 	   detail/platform/compiler/attributes.hpp 的 alignof_abi 探针结构体），
 	   不是 i386 上 GNU `__alignof__` 的“首选对齐”（i386 上 __alignof__(double)=8、
 	   ABI 布局对齐=4）。故 double 的期望值按平台分档：
-	     - i386 SysV（Linux -m32，四机 32 位组 32 组实测）：4；
+	     - i386 SysV（Linux -m32）：4；
 	     - x86-64 / AArch64 等 64 位宿主与 Windows x86（MSVC/MinGW，MS ABI）：8。 */
 #if defined(_WIN32) || !(defined(__i386__) || defined(_M_IX86))
 	const std::size_t double_align_expected = 8;

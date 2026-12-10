@@ -9,7 +9,7 @@
     静态 grep）：
       1. 从真实构建目录执行 install（不改构建、不重编）；
       2. 校验安装树：头文件树、静态库、CMake 包配置/版本文件/导出目标、许可文件
-         （COPYING3 + COPYING.RUNTIME + LICENSE，license_guard 的另一半）；
+         （COPYING3 + COPYING.RUNTIME + LICENSE，随安装包分发）；
       3. 写一个下游消费工程：find_package(cxx14 <major>.<minor> CONFIG REQUIRED)
          + 链接 cxx14::cxx14 与 cxx14::<module>，**真实编译并运行**；
       4. 版本兼容负向用例：find_package(cxx14 999.0) 必须失败（SameMajorVersion
@@ -29,14 +29,26 @@
 
 from __future__ import print_function
 
-import argparse
 import glob
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate import profile                 # noqa: E402
+from gate.cli import guard_main          # noqa: E402
+from gate.layout import resolve_repo     # noqa: E402
+from gate.proc import (cmake_configure as _cmake_configure,  # noqa: E402
+                       cmake_version as _cmake_version, find_cmake)
+from gate.proc import run as _run
+from gate.results import Checker         # noqa: E402
+from gate.source import read_text, write_text  # noqa: E402
+
+PROF = profile.load()
 
 CONSUMER_MAIN = r'''#include <cxx14/cxx14.hpp>
 
@@ -111,40 +123,18 @@ DERIVED_PROBE_FILES = [
 ALLOWED_INSTALL_HEADER_EXTS = (".hpp", ".h")
 
 
-def _write(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fp:
-        fp.write(text)
+_write = write_text
 
 
 def _read(path):
-    try:
-        with open(path, "r", encoding="utf-8", errors="replace") as fp:
-            return fp.read()
-    except OSError:
-        return ""
+    return read_text(path, default="")
 
 
-class Guard(object):
+class Guard(Checker):
     def __init__(self, repo, build_dir=None, cxx="g++", do_build=True):
-        self.repo = os.path.abspath(repo)
-        if os.path.isdir(os.path.join(self.repo, "src", "include", "cxx14")):
-            self.repo_root = self.repo
-            self.src = os.path.join(self.repo, "src")
-        elif os.path.isdir(os.path.join(self.repo, "include", "cxx14")):
-            # include/cxx14 直接位于 --repo 下：区分
-            #   新布局（--repo 仓库根，同时有 cmake/、config/、tools/）→ 根即仓库根；
-            #   旧布局（--repo .）→ 仓库根是上一级。
-            self.src = self.repo
-            if os.path.isdir(os.path.join(self.repo, "cmake")):
-                self.repo_root = self.repo
-            else:
-                self.repo_root = os.path.dirname(self.repo.rstrip(os.sep))
-        else:
-            raise SystemExit("无法定位仓库：%s（需要 include/cxx14）"
-                             % self.repo)
+        Checker.__init__(self)
+        layout = resolve_repo(repo, PROF.package, tool="install_export_guard")
+        self.repo_root, self.src = layout.root, layout.src
         self.build_dir = os.path.abspath(build_dir) if build_dir else None
         # task-55（32 位矩阵）：下游消费者必须继承构建架构，否则 32 位安装包
         # 的 version 文件按 CMAKE_SIZEOF_VOID_P 正确拒绝 64 位消费者（合理语义，
@@ -153,29 +143,20 @@ class Guard(object):
         self.cxx = cxx
         self.inherited_flags = self._read_build_cache_flags()
         self.do_build = do_build
-        self.violations = []
-        self.checks = 0
         self.version = self.read_version()
         self._tmp = tempfile.mkdtemp(prefix="cxx14_install_export_")
         self._tmp_build = None
 
-    def add(self, msg):
-        self.violations.append(msg)
-
-    def check(self, cond, msg):
-        self.checks += 1
-        if not cond:
-            self.add(msg)
-        return bool(cond)
-
     def read_version(self):
-        text = _read(os.path.join(self.src, "include", "cxx14",
+        text = _read(os.path.join(self.src, "include", PROF.package,
                                   "version.hpp"))
         vals = {}
         for key in ("MAJOR", "MINOR", "PATCH"):
-            m = re.search(r"#define\s+CXX14_VERSION_%s\s+(\d+)" % key, text)
+            m = re.search(r"#define\s+%s%s\s+(\d+)"
+                          % (PROF.version_macro_prefix, key), text)
             if not m:
-                raise SystemExit("version.hpp 缺 CXX14_VERSION_%s" % key)
+                raise SystemExit("version.hpp 缺 %s%s"
+                                 % (PROF.version_macro_prefix, key))
             vals[key] = m.group(1)
         return "%s.%s.%s" % (vals["MAJOR"], vals["MINOR"], vals["PATCH"])
 
@@ -222,28 +203,19 @@ class Guard(object):
 
     # -- cmake helpers ---------------------------------------------------
     def cmake(self):
-        return shutil.which("cmake") or shutil.which("cmake3")
+        return find_cmake()
 
     def cmake_version(self):
-        cmake = self.cmake()
-        try:
-            out = subprocess.run([cmake, "--version"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            return (0, 0)
-        m = re.search(r"version\s+(\d+)\.(\d+)",
-                      out.stdout.decode("utf-8", "replace"))
-        return (int(m.group(1)), int(m.group(2))) if m else (0, 0)
+        return _cmake_version(self.cmake())
 
     def run_cmd(self, cmd, cwd=None, timeout=900):
-        try:
-            proc = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE,
-                                  stderr=subprocess.STDOUT, timeout=timeout)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return 1, "命令失败：%s" % exc
-        return proc.returncode, proc.stdout.decode("utf-8", "replace")
+        return _run(cmd, timeout=timeout, cwd=cwd)
 
     # -- 1) 构建目录（无则临时 configure + 构建库目标） ------------------
+    def cmake_configure(self, cmake, src_dir, build_dir, extra_args):
+        # 新老 cmake 的 -S/-B 兼容统一在 gate.proc.cmake_configure。
+        return _cmake_configure(cmake, src_dir, build_dir, extra_args)
+
     def prepare_build(self):
         if self.build_dir and os.path.isfile(
                 os.path.join(self.build_dir, "cmake_install.cmake")):
@@ -256,14 +228,11 @@ class Guard(object):
         tmp = os.path.join(self._tmp, "build")
         os.makedirs(tmp)
         self._tmp_build = tmp
-        modern = self.cmake_version() >= (3, 13)
-        args = ["-DCXX14_BUILD_TESTS=OFF", "-DCXX14_ENABLE_INSTALL=ON",
-                "-DCMAKE_BUILD_TYPE=Release"]
-        if modern:
-            cmd = [cmake, "-S", self.src, "-B", tmp] + args
-        else:
-            cmd = [cmake, self.src] + args
-        rc, out = self.run_cmd(cmd, cwd=None if modern else tmp)
+        cmd, cwd = self.cmake_configure(
+            cmake, self.src, tmp,
+            ["-DCXX14_BUILD_TESTS=OFF", "-DCXX14_ENABLE_INSTALL=ON",
+             "-DCMAKE_BUILD_TYPE=Release"])
+        rc, out = self.run_cmd(cmd, cwd=cwd)
         if rc != 0:
             return False, "临时 configure 失败（rc=%d）：%s" % (rc, out[-600:])
         build_cmd = [cmake, "--build", tmp, "--target", "cxx14_smart_ptr"]
@@ -390,6 +359,17 @@ class Guard(object):
                        "docs/source-distribution.md" % (len(bad), shown))
 
     # -- 4) 下游消费者：find_package + 编译 + 运行 ----------------------
+    def _configure_downstream(self, cmake, con_dir, prefix, extra_args):
+        """下游工程公共步骤：建 build 目录 + configure（安装包 prefix、继承
+        构建架构旗标）；返回 (build, rc, out)。"""
+        build = os.path.join(con_dir, "build")
+        os.makedirs(build)
+        cmd, cwd = self.cmake_configure(
+            cmake, con_dir, build,
+            ["-DCMAKE_PREFIX_PATH=" + prefix] + list(extra_args)
+            + list(self.inherited_flags))
+        return build, self.run_cmd(cmd, cwd=cwd)
+
     def run_consumer(self, prefix):
         cmake = self.cmake()
         con_dir = os.path.join(self._tmp, "consumer")
@@ -397,20 +377,9 @@ class Guard(object):
         _write(os.path.join(con_dir, "CMakeLists.txt"),
                CONSUMER_CMAKE.replace("@VERSION@", self.version))
         _write(os.path.join(con_dir, "main.cpp"), CONSUMER_MAIN)
-        build = os.path.join(con_dir, "build")
-        os.makedirs(build)
-        modern = self.cmake_version() >= (3, 13)
-        arch_args = list(self.inherited_flags)
-        if modern:
-            cmd = [cmake, "-S", con_dir, "-B", build,
-                   "-DCMAKE_PREFIX_PATH=" + prefix,
-                   "-DCMAKE_CXX_COMPILER=" + self.cxx,
-                   "-DCMAKE_BUILD_TYPE=Release"] + arch_args
-        else:
-            cmd = [cmake, con_dir, "-DCMAKE_PREFIX_PATH=" + prefix,
-                   "-DCMAKE_CXX_COMPILER=" + self.cxx,
-                   "-DCMAKE_BUILD_TYPE=Release"] + arch_args
-        rc, out = self.run_cmd(cmd, cwd=None if modern else build)
+        build, (rc, out) = self._configure_downstream(
+            cmake, con_dir, prefix,
+            ["-DCMAKE_CXX_COMPILER=" + self.cxx, "-DCMAKE_BUILD_TYPE=Release"])
         if not self.check(rc == 0, "下游 find_package(cxx14 %s) 失败（rc=%d）：%s"
                           % (self.version, rc, out[-700:])):
             return
@@ -447,14 +416,10 @@ class Guard(object):
         _write(os.path.join(con_dir, "CMakeLists.txt"), VERSION_MISMATCH_CMAKE)
         build = os.path.join(con_dir, "build")
         os.makedirs(build)
-        modern = self.cmake_version() >= (3, 13)
-        arch_args = list(self.inherited_flags)
-        if modern:
-            cmd = [cmake, "-S", con_dir, "-B", build,
-                   "-DCMAKE_PREFIX_PATH=" + prefix] + arch_args
-        else:
-            cmd = [cmake, con_dir, "-DCMAKE_PREFIX_PATH=" + prefix] + arch_args
-        rc, out = self.run_cmd(cmd, cwd=None if modern else build)
+        cmd, cwd = self.cmake_configure(
+            cmake, con_dir, build,
+            ["-DCMAKE_PREFIX_PATH=" + prefix] + list(self.inherited_flags))
+        rc, out = self.run_cmd(cmd, cwd=cwd)
         self.check(rc != 0,
                    "find_package(cxx14 999.0) 竟然成功（版本兼容文件说谎）")
         self.check(("version" in out.lower() or "999" in out),
@@ -478,22 +443,13 @@ class Guard(object):
         return self.finish()
 
     def finish(self, env_error=False):
-        if self.violations:
-            print("install_export_guard：检查 %d 项（install 树/包配置/许可/"
-                  "下游 find_package+编译+运行/版本兼容）" % self.checks)
-            print("违规 %d 项：" % len(self.violations))
-            for item in self.violations:
-                print("  - %s" % item)
-            print("小结：FAIL（违规 %d）" % len(self.violations))
-            if env_error:
-                return 2
-            return 1 if _GATE_MODE else 0
-        print("install_export_guard：检查 %d 项（install 树/包配置/许可/"
-              "下游 find_package+编译+运行/版本兼容）" % self.checks)
-        print("SUMMARY violations=0")
-        print("小结：PASS（cxx14 %s 安装包 + find_package(cxx14) 下游真编译/真运行）"
-              % self.version)
-        return 0
+        return self.report(
+            "install_export_guard（install 树/包配置/许可/"
+            "下游 find_package+编译+运行/版本兼容）",
+            _GATE_MODE,
+            "cxx14 %s 安装包 + find_package(cxx14) 下游真编译/真运行"
+            % self.version,
+            env_error=env_error)
 
     def cleanup(self):
         shutil.rmtree(self._tmp, ignore_errors=True)
@@ -605,32 +561,18 @@ def run_selftest():
 
 
 def main():
-    global _GATE_MODE
-    parser = argparse.ArgumentParser(
-        description="install/export 包端到端门禁（find_package(cxx14) 下游真编译）")
-    parser.add_argument("--repo", default=None)
-    parser.add_argument("--build-dir", default=None)
-    parser.add_argument("--cxx", default="g++")
-    parser.add_argument("--gate", action="store_true")
-    parser.add_argument("--selftest", action="store_true")
-    parser.add_argument("--no-build", action="store_true",
-                        help="只校验安装树（不做下游构建；调试用）")
-    args = parser.parse_args()
-    _GATE_MODE = bool(args.gate)
+    def make_guard(repo, args):
+        global _GATE_MODE
+        _GATE_MODE = bool(args.gate)
+        return Guard(repo, args.build_dir, args.cxx,
+                     do_build=not args.no_build)
 
-    if args.selftest:
-        return run_selftest()
-
-    repo = args.repo
-    if not repo:
-        repo = os.path.normpath(
-            os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-    guard = Guard(repo, args.build_dir, args.cxx,
-                  do_build=not args.no_build)
-    try:
-        return guard.run()
-    finally:
-        guard.cleanup()
+    return guard_main(
+        "install/export 包端到端门禁（find_package(cxx14) 下游真编译）",
+        make_guard, run_selftest,
+        lambda parser: parser.add_argument(
+            "--no-build", action="store_true",
+            help="只校验安装树（不做下游构建；调试用）"))
 
 
 if __name__ == "__main__":

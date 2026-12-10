@@ -27,60 +27,31 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/pair.hpp —— 容器支撑层：pair
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_pair.h（取
-// C++14 语义，用 C++98 词汇表达）。
-//
-// C++98 改造约定：
-//   - namespace std → cxx14；pair 放顶层（与 smart_ptr/其它模块无重名）。
-//   - C++11 的移动构造/移动赋值/完美转发 → 跳过（本库移动走 tag/rvalue，
-//     容器任务在需要时用 tag 版本；pair 保持 C++98 值语义）。
-//   - std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件
-//     不引入 utility 依赖，避免容器 ↔ utility 循环包含；容器只用 first/second。
-//   - 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
-//
-// 与 GCC 6.4 C++98 分支的差异（均为修复 C++14 语义偏离，逐项对照 stl_pair.h）：
-//   - 二参构造参数类型对“引用元素”折叠为 A&（C++98 不能写 const _T1& 再指望
-//     C++11 的引用折叠；否则 pair<T&,U&> 形成“引用的引用”硬错）。
-//     GCC C++14 用 `const _T1&` + 引用折叠；C++98 等价见 detail::__pair_param。
-//   - 显式声明拷贝赋值（GCC 6.4 C++14: `pair& operator=(const pair&)`）。C++11
-//     起“非静态引用成员使隐式拷贝赋值被删除”，引用成员 pair 因此不可赋值；
-//     显式声明后按 std 语义逐个赋值（引用元素即改所指对象）。
-//   - 拷贝赋值/转换赋值/转换构造/二参构造按 GCC 6.4 的 _PCC* 约束做 SFINAE：
-//     C++98 无默认模板实参（函数模板）也不能写 = delete，故：
-//       * 转换构造/转换赋值（函数模板）用 deduced 参数 + enable_if（参数或缺省
-//         形参位置）实现；
-//       * 拷贝赋值/二参构造（非模板）用“条件形参类型”实现：条件不满足时形参
-//         退化为不可由 pair 转换的类型/不可绑定的引用，重载不可行（不触发
-//         函数体实例化，traits 得 std 语义的 false）。
-//   - 默认构造保持 C++98 的“值初始化”语义（first(), second()）。C++11 的
-//     “仅当元素默认可构造才参与重载”约束在 C++98 **无法表达**（函数模板默认
-//     模板实参是 C++11 特性；用条件默认实参则在 Clang 的 __is_constructible
-//     下是硬错误）——记为 C++98 语言边界，is_default_constructible<pair<NoDef,int>>
-//     仍报 true（与 GCC 6.4 的 C++98 分支一致）。
-//   - make_pair：按 C++14 std::make_pair 的 __decay_and_strip 语义，对
-//     reference_wrapper<T> 解包为 T&（GCC 6.4 的 C++98 分支不剥，属 C++14 语义
-//     补正；见 std::make_pair 的 C++14 分支）。
-//   - tag 转发构造（BUG-COMPOSITE-003 收尾）：C++14 `pair(U1&&, U2&&)` /
-//     piecewise 的 C++98 载体形态。容器节点内就地构造 pair<const K,V> 时，
-//     emplace(move(k), v) 传入的是 tag<K>（move() 的载体），pair 必须有入口
-//     把它就地移动进 first（map/unordered 的 move-only 键因此可用）。
-//     形参按“tag 载体元素类型”推导（template<typename _U1> pair(const tag<_U1>&, ...)），
-//     因此 _T1 = const K（map 的 value_type）时 tag<K> 可直接构造 const K。
-//     另加 `pair(const std::pair<U1,U2>&)` 互操作构造：C++98 的 std::make_pair
-//     返回 std::pair（与 cxx14::pair 是不同类型），`m.insert(std::make_pair(...))`
-//     这一 C++14 惯用法需要跨类型转换入口（std C++14 中二者是同一类型）。
-// ===========================================================================
+// 来源：third_party/gcc-6.4/include/c++/6/bits/stl_pair.h（C++14 语义，C++98
+// 词汇表达）；pair 放 cxx14 顶层。
+// 与 GCC 6.4 C++98 分支的差异（均为修复 C++14 语义偏离）：
+//   - 二参构造参数对“引用元素”折叠为 A&（C++98 无引用折叠，否则 pair<T&,U&>
+//     形成“引用的引用”硬错）；C++98 等价见 detail::__pair_param。
+//   - 显式声明拷贝赋值（C++11 起非静态引用成员使隐式拷贝赋值被删除），按 std
+//     语义逐个赋值；拷贝/转换赋值、转换/二参构造按 _PCC* 约束做 SFINAE。
+//   - 默认构造保持 C++98 值初始化语义；C++11 的“元素默认可构造才参与重载”
+//     在 C++98 无法表达（C++98 语言边界）。
+//   - make_pair 按 C++14 __decay_and_strip 对 reference_wrapper<T> 解包为 T&。
+//   - tag 转发构造/赋值：C++14 pair(U1&&,U2&&) 与 pair& operator=(pair&&)
+//     的 C++98 载体（容器节点就地构造 pair<const K,V>、move-only 键/元素）；
+//     另加 pair(const std::pair<U1,U2>&) 互操作构造。
+// std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件不引入
+// utility 依赖（避免容器 ↔ utility 循环包含），容器只用 first/second。
+// 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
 
 #include <utility>   // std::pair（C++98 标准设施）：pair 的 std::pair 互操作构造
 
 #include <cxx14/move/move.hpp>   // cxx14::tag（tag 转发构造的载体类型）
 #include <cxx14/detail/container/memory.hpp>
-// 共享引用折叠 traits（__pair_param / __pair_lref，owner = platform/support）：
-// 同时被 container 支撑层与 utility 公开 get() 签名使用，按无单模块 owner 的
-// 基础设施收口（v8.1 / T5 门禁收口，module_api_guard foreign detail 收口）。
+// 共享引用折叠 traits（__pair_param / __pair_lref）：container 支撑层与
+// utility 的公开 get() 共用，收口在 platform/support/pair_traits.hpp。
 #include <cxx14/detail/platform/support/pair_traits.hpp>
 
 namespace cxx14
@@ -95,11 +66,9 @@ class reference_wrapper;
 namespace detail
 {
 
-/* pair 二参构造的形参类型 / pair 元素可写引用类型（__pair_param / __pair_lref）
-   已迁到平台共享 support 层 <cxx14/detail/platform/support/pair_traits.hpp>
-   （v8.1 / T5 门禁收口：utility 公开 get() 签名也引用它们，属无单模块 owner
-   的共享基础设施）；本头顶部 include 该头，实体仍在 cxx14::detail 根命名空间，
-   下列引用保持不变。 */
+/* pair 二参构造的形参类型 / 元素可写引用类型（__pair_param / __pair_lref）实体在
+   平台共享 support 层 <cxx14/detail/platform/support/pair_traits.hpp>；本头顶部
+   include 该头，实体在 cxx14::detail 根命名空间。 */
 
 /* 占位形参类型：元素不可构造时二参构造退化为该类型，重载不可行（SFINAE）。 */
 class __pair_unusable
@@ -128,7 +97,7 @@ struct __pair_param_if<_Tp, true>
     typedef typename __pair_param<_Tp>::type type;
 };
 
-/* 直接初始化可用性探针（task-124）：`_To` 能否由实参类型 `_Arg` 直接初始化
+/* 直接初始化可用性探针：`_To` 能否由实参类型 `_Arg` 直接初始化
    （[dcl.init] 直接初始化语义：explicit 构造函数可用、访问检查按直接初始化）。
    动机：无 __is_constructible 内建的老编译器（GCC 4.4–5.4 / 老 Clang）上，
    is_constructible 的跨类型源近似走“隐式转换到 const To&”，会把 explicit
@@ -142,7 +111,7 @@ struct __pair_param_if<_Tp, true>
    （B 类近似）。
    注意：**不在 type_traits.hpp 全局改 is_constructible** —— 全局直接初始化
    探针会实例化 functional/function.hpp 的 ctor SFINAE 近似，在 GCC 4.4.7
-   上是硬错误（实测功能性 TU 构建红），故更精确的语义只限制在 pair 的元素
+   上是硬错误（功能性 TU 会硬错），故更精确的语义只限制在 pair 的元素
    构造判定内。 */
 template <typename _Tp>
 struct __pair_expr_id
@@ -152,7 +121,7 @@ struct __pair_expr_id
 
 /* 直接初始化表达式的实参形态：`_Arg` 是形参类型（`const T&` / 引用折叠后的
    `T&`），先剥引用再取对象左值（`*(_Arg*)0`），不能直接 `*(_Arg*)0`
-   （指向引用的指针非法——GCC 4.4.7/5.4 实测会把所有类目标误判为假）。 */
+   （指向引用的指针非法；GCC 4.4.7/5.4 会把所有类目标误判为假）。 */
 template <typename _Arg>
 struct __pair_probe_source
 {
@@ -224,9 +193,7 @@ struct __pair_is_tag<cxx14::tag<_U> > : true_type
    move-only 目标会因访问私有拷贝构造而硬错（是编译错误而非 SFINAE）。
    语义：tag<T> 对应 C++14 的 T&&，而 T 的 tag 构造入口非 explicit，故
    tag<T> → T 属隐式可转换；能走到本分支时 __pair_constructible_from 已为
-   真，直接 true_type。
-   代改说明：本节由 container 任务（task-100 R3）代打，utility owner 已知会
-   （lead 裁决），详见 git 历史归档（fix-composite-residual-container.md）。 */
+   真，直接 true_type。 */
 template <typename _To, typename _From,
           bool _IsTag = __pair_is_tag<_From>::value>
 struct __pair_conv_probe
@@ -309,24 +276,14 @@ __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
 }
 
 /* ---------------------------------------------------------------------------
- * pair 元素交换分派（R2-UTILITY-001，P1）
- *
- * GCC/std::pair::swap 是 `swap(first, other.first); swap(second, other.second)`。
- * 旧实现用"去引用类型的三拷贝"：对 `_T1 = pair<int&,int&>`（元素本身不是引用，
- * 但内部含引用）时，`_V1 __tmp1 = first` 拷贝构造出的临时量**绑定同一组引用**
- * 而不是独立值 —— 第二次赋值会把另一侧的 referent 写成已改写的值，静默丢值
- * （`pair<pair<int&,int&>,int>::swap` 实测 cxx14 得 c=3 d=4，std 得 c=1 d=2）。
- *
- * 分派顺序（与 tuple 模块 R2-TUPLE-001 修复同口径）：
- *   1) 元素有成员 swap（本库 pair 自身、unique_ptr 等）-> a.swap(b)，
- *      嵌套 pair 由此递归到最终标量，语义与 std 逐元素 swap 一致；
+ * pair 元素交换分派：逐元素可感知 swap（嵌套含引用成员 pair 的静默丢值修复）。
+ * 旧实现用“去引用类型的三拷贝”，对元素内部含引用的 pair 会把临时量绑定到同一
+ * 组引用、第二次赋值覆盖另一侧 referent 而静默丢值。分派顺序：
+ *   1) 元素有成员 swap -> a.swap(b)（嵌套 pair 递归到标量）；
  *   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换）；
- *   3) 其余 -> ::std::swap（C++98 拷贝三交换，平凡/内建/仅拷贝类型）。
- * 步骤 1/2 同时修复"pair::swap 不感知 tag 移动"（move-only / 拷贝抛异常元素）。
- *
- * v8.1（T5 门禁收口）：检测器与 3 个偏特化分派已收口到 move 模块的
- * move_detail::element_swap_dispatch（唯一实现，见 move/move.hpp）；本处只
- * 提供 pair 专属兜底策略（std::swap）并保持 __pair_swap_one 入口/语义不变。
+ *   3) 其余 -> ::std::swap（C++98 拷贝三交换）。
+ * 检测器与 3 个偏特化分派收口在 move 模块的 move_detail::element_swap_dispatch
+ * （见 move/move.hpp），本处只提供 pair 专属 std::swap 兜底策略。
  * --------------------------------------------------------------------------- */
 struct __pair_swap_fallback
 {
@@ -345,24 +302,16 @@ __pair_swap_one(_Tp &__a, _Tp &__b)
 /* ---------------------------------------------------------------------------
  * tag 转发赋值（C++14 `pair& operator=(pair&&)` 的 C++98 载体）
  *
- * 背景（狩猎 FIND-UTILITY-002）：`exchange(T&, const tag<T>&)` 的赋值步写作
- * `obj = cxx14::move(new_value)`，要求 `T` 提供 `operator=(const tag<T>&)`
- * 入口；pair 原先只有拷贝/转换赋值，`tag<pair>` 不匹配 → exchange 对 pair
- * 完全不可用（含 move-only 元素 pair 两条入口都失败）。
- *
- * 本补丁给 pair 增加逐元素 tag 赋值入口（C++14 移动赋值的 C++98 等价）：
- *   * 元素有 tag 移动赋值（`has_tag_assign`）→ 真移动（move-only 元素可用）；
- *   * 否则退回拷贝赋值 —— C++14 中 `pair` 的移动赋值对无移动赋值的元素
- *     按右值绑定 `const E&` 走拷贝赋值，语义等价；
- *   * 两者都不可赋值 → 与 C++14 一样编译失败（该 pair 本就不可移动赋值）。
- * 引用元素（`_T1 = T&`）经函数形参推导为 `T&`，赋值写穿 referent，与 std
- * 的 `pair<T&,U&>` 赋值语义一致。
- *
- * 探测不用 `is_assignable` 单档：C++98 无内建的老编译器（GCC 4.4 等）的
- * is_assignable 近似对“不同型源”保守判假，会把实现了 tag 赋值的元素误判进
- * 拷贝分支（move-only 元素因此硬错）。这里沿用 move.hpp `has_tag_ctor` 的
- * 两档策略：有 CXX14_TT_ASSIGNABLE 用内建，否则用赋值表达式 SFINAE 探针。
- * ------------------------------------------------------------------------- */
+ * exchange(T&, const tag<T>&) 的赋值步要求 `T` 有 operator=(const tag<T>&)；
+ * pair 原先只有拷贝/转换赋值。逐元素 tag 赋值入口（C++14 移动赋值等价）：
+ *   * 元素有 tag 移动赋值（has_tag_assign）→ 真移动（move-only 元素可用）；
+ *   * 否则退回拷贝赋值（C++14 中按右值绑定 const E& 走拷贝赋值，语义等价）；
+ *   * 两者都不可赋值 → 与 C++14 一样编译失败。
+ * 引用元素（_T1 = T&）经函数形参推导为 T&，赋值写穿 referent，与 std 一致。
+ * 探测沿用 move.hpp has_tag_ctor 的两档策略：有 CXX14_TT_ASSIGNABLE 用内建
+ * is_assignable，否则用赋值表达式 SFINAE 探针（C++98 老编译器的 is_assignable
+ * 近似对“不同型源”保守判假，会把实现了 tag 赋值的元素误判进拷贝分支）。
+ * --------------------------------------------------------------------------- */
 template <typename _Tp>
 struct __pair_has_tag_assign
 #if defined(CXX14_TT_ASSIGNABLE)
@@ -446,17 +395,15 @@ struct __pair_tag_assign_ok
 /* ---------------------------------------------------------------------------
  * tag 移动构造（C++14 `pair(pair&&)` 的 C++98 载体）
  *
- * exchange(T&, const tag<T>&) 的旧值交付走 `rvalue<T>` 载体，而 rvalue 的
- * 拷贝/窃取需要 T 有 tag 移动构造（move_traits 判据）；pair 原先没有
- * `pair(const tag<pair>&)`，导致 move-only 元素 pair 的 exchange 仍失败
- * （FIND-UTILITY-002 的深层依赖）。这里补逐元素 tag 构造：
+ * exchange(T&, const tag<T>&) 的旧值交付走 rvalue<T> 载体，需要 T 有 tag 移动
+ * 构造（move_traits 判据）；本处补逐元素 tag 构造：
  *   * 元素有 tag 移动构造 → 真移动；否则退回拷贝构造；
  *   * 引用元素（_T1 = E&）按 C++14 语义绑定同一 referent（不移动 referent）；
  *   * 元素既无 tag 构造也不可拷贝构造时本构造经 enable_if 退出（pair 不可
  *     移动/拷贝构造，与 std 一致）。
- * 形参推导用辅助 arg 包装，返回 `tag<E>` 或 `const E&`/`E&`，避免按值中转
- * 造成 move-only 元素被拷贝。
- * ------------------------------------------------------------------------- */
+ * 形参推导用辅助 arg 包装，返回 tag<E> 或 const E&/E&，避免按值中转造成
+ * move-only 元素被拷贝。
+ * --------------------------------------------------------------------------- */
 template <typename _Tp, bool _Move>
 struct __pair_tag_ctor_arg;
 
@@ -544,7 +491,7 @@ struct pair
     pair() : first(), second() {}
 
     /* 二参构造（GCC C++14: pair(const _T1&, const _T2&) + _ConstructiblePair
-       约束；引用元素参数类型折叠为 A&）。修复 BUG-UTILITY-001（引用的引用硬错）。 */
+       约束；引用元素参数类型折叠为 A&，避免“引用的引用”硬错）。 */
     pair(typename detail::__pair_param_if<_T1>::type __a,
          typename detail::__pair_param_if<_T2>::type __b)
         : first(__a), second(__b)
@@ -583,8 +530,8 @@ struct pair
     {
     }
 
-    /* 拷贝构造（GCC 6.4 C++14: `pair(const pair&) = default;` 的 C++98 等价；
-       修复 BUG-UTILITY-007 的 copy 构造面）。元素不可拷贝时形参退化为 pair&，
+    /* 拷贝构造（C++14 `pair(const pair&) = default` 的 C++98 等价）。
+       元素不可拷贝时形参退化为 pair&，
        const pair& 源不可绑定 -> 重载不可行，使
        is_copy_constructible<pair<NonCopy,int>> 与 std 一致为 false。 */
     pair(typename conditional<
@@ -597,11 +544,11 @@ struct pair
 
     /* tag 移动构造（C++14 `pair(pair&&)` 的 C++98 载体）：
        逐元素 tag 移动/拷贝回退；引用元素绑定同一 referent。
-       move-only 元素 pair 的 exchange/rvalue 载体依赖本构造（FIND-UTILITY-002）。 */
+       move-only 元素 pair 的 exchange/rvalue 载体依赖本构造。 */
     /* 显式：C++14 `pair(pair&&)` 语义上是“显式移动”，本库 tag 载体也遵循
        “移动必须显式”（move.hpp 约定 1）；且隐式转换会让容器 `insert(pos,
        tag<value_type>)` 与 `insert(pos, const value_type&)` 争抢同一实参
-       （map/vector 的 tag 重载是显式入口，实测 assoc_map_test 二义）。 */
+       （map/vector 的 tag 重载是显式入口，隐式转换会造成重载二义）。 */
     explicit pair(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value
                                            && detail::__pair_tag_ctor_ok<
                                                   _T2>::value,
@@ -644,8 +591,7 @@ struct pair
     {
     }
 
-    /* 拷贝赋值（GCC 6.4 C++14 显式声明 `pair& operator=(const pair&)`；
-       修复 BUG-UTILITY-002/003/007 的赋值面）。
+    /* 拷贝赋值（C++14 显式声明 `pair& operator=(const pair&)`）。
        C++11 起引用成员使隐式拷贝赋值被删除，故必须显式声明；元素不可赋值时
        形参退化为 pair&（const pair& 源不可绑定）使重载不可行，traits 得
        std 语义的 false（对应 GCC 的 __wrap_nonesuch 分支）。 */
@@ -659,8 +605,8 @@ struct pair
         return *this;
     }
 
-    /* 转换赋值（GCC: enable_if<is_assignable<_T1&, const _U1&>
-       && is_assignable<_T2&, const _U2&>> 的 template operator=）。 */
+    /* 转换赋值（GCC: enable_if<is_assignable<_T1&, const _U1&> &&
+       is_assignable<_T2&, const _U2&>> 的 template operator=）。 */
     template <typename _U1, typename _U2>
     typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value
                            && detail::__pair_assignable_from<_T2, _U2>::value,
@@ -673,8 +619,8 @@ struct pair
     }
 
     /* tag 转发赋值（C++14 `pair& operator=(pair&&)` 的 C++98 载体）：
-       逐元素 tag 赋值/拷贝回退；供 exchange(pair&, const tag<pair>&) 使用
-       （FIND-UTILITY-002 修复），move-only 元素要求元素实现 tag 移动赋值。
+       逐元素 tag 赋值/拷贝回退；供 exchange(pair&, const tag<pair>&) 使用，
+       move-only 元素要求元素实现 tag 移动赋值。
        元素均不可赋值时本重载经 enable_if 退出（pair 本就不移动赋值）。 */
     pair &operator=(typename conditional<detail::__pair_tag_assign_ok<_T1>::value
                                                 && detail::__pair_tag_assign_ok<
@@ -707,20 +653,16 @@ struct pair
     void
     swap(pair &__p)
     {
-        /* R2-UTILITY-001（P1）：改为逐元素可感知 swap 分派，修复嵌套含引用
-           成员 pair 的静默丢值；同时让 tag 可移动/move-only 元素可 swap
-           （细节见 detail::__pair_swap_impl 注释）。
-           引用元素（_T1 = T&）经 __pair_swap_one 的 `_Tp&` 形参推导为 T&，
-           交换 referent 值，与 std::pair::swap 一致。 */
+        /* 逐元素可感知 swap 分派（修复嵌套含引用成员 pair 的静默丢值，并让 tag
+           可移动/move-only 元素可 swap）；引用元素经 _Tp& 形参推导交换 referent
+           值，与 std::pair::swap 一致。 */
         detail::__pair_swap_one(this->first, __p.first);
         detail::__pair_swap_one(this->second, __p.second);
     }
 };
 
-/* GCC 6.4 C++14 make_pair：按 __decay_and_strip 推导元素类型，对
-   reference_wrapper<T> 解包成 T&（C++98 按值形参已天然完成数组/函数/顶层 cv
-   的 decay，故 __decay_and_strip 实际只剩 reference_wrapper 展开）。
-   修复 BUG-UTILITY-006（make_pair(ref(x),1) 类型应为 pair<int&,int>）。 */
+/* make_pair：按 __decay_and_strip 推导元素类型，对 reference_wrapper<T> 解包
+   成 T&（C++98 按值形参已天然完成数组/函数/顶层 cv 的 decay）。 */
 template <typename _T1, typename _T2>
 inline pair<typename detail::__pair_decay_and_strip<_T1>::__type,
             typename detail::__pair_decay_and_strip<_T2>::__type>

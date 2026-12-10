@@ -27,62 +27,21 @@
  *  Do not attempt to use it directly. @headername{unordered_set}
  */
 
-// ===========================================================================
 // cxx14/container/unordered_set.hpp —— std::unordered_set 的 C++98 改造版
 //
-// 来源：GCC 6.4 libstdc++ `bits/unordered_set.h`（1436 行，third_party 只读
-// 参考）。本文件取其 **unordered_set 部分**（GCC 同文件还定义
-// unordered_multiset，见 unordered_multiset.hpp）。
-// 保留类名 `unordered_set`、全部公开类型别名/成员名/重载形状/文档注释与
-// 声明顺序；底层直接复用 `detail/container/hashtable.hpp` 的 `_Hashtable`
-// （只读，不修改）。
-//
-// C++98 适配要点：
-//   - GCC 的 `__uset_traits/__uset_hashtable` 模板别名（C++11 using）→ 本文件
-//     直接写出 `_Hashtable` 的 8 参数实例化（本库 hashtable 已把 GCC 的
-//     `_H1/_H2/_Hash` 三件套简化为单 `_Hash`，见 hashtable.hpp 头注释）；
-//     GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取
-//     “缓存 hash code”（_Hashtable_traits<true, true, true>）——语义不变，只是
-//     节点多存一份 hash code，文档化差异；
-//   - 右值引用（unordered_set&&、value_type&&）→ cxx14::tag<T> 载体 +
-//     cxx14::move：容器 tag 移动 O(1) 交换 `_M_h`；元素 tag 插入为拷贝载体
-//     （同 set/deque，C++98 节点构造需要 const value_type&）；
-//   - 变参 emplace/emplace_hint → 0~8 元定长重载：emplace 转发 `_M_h.emplace`；
-//     emplace_hint 先构造 value_type 再走 `_M_h.insert(hint, v)`（本库 hashtable
-//     没有 GCC 的 emplace_hint；hint 只作提示，被忽略，语义一致）；
-//   - constexpr/noexcept/= default/using 别名/auto/decltype/range-for → 改写或
-//     去掉；initializer_list 构造/赋值/插入不实现；
-//   - C++17 node handle/merge/extract/insert_return_type、C++20 contains 不实现。
-//
-// 分配器/哈希器/判等器的 C++98 适配：
-//   - `std::allocator<_Value>` → `detail::container::allocator<_Value>`；
-//   - `hash<_Value>` 用顶层 `cxx14::hash`（functional_hash.hpp，容器聚合头在
-//     本文件之前包含）；`std::equal_to<_Value>` → detail::container::equal_to；
-//   - `allocator-extended` 构造：默认构造/范围构造/拷贝构造按“指定分配器逐元素
-//     复制”实现（hashtable 无该形参的拷贝构造，语义等价、复杂度 O(n)）；tag
-//     移动+分配器在分配器相等时 O(1) 接管，否则逐元素复制；
-//   - `max_size()`：hashtable 未暴露节点分配器的 max_size，按
-//     `get_allocator().max_size()` 近似（值类型计数的上界；GCC 用节点分配器，
-//     数值可能更大，文档化差异）。
-//
-// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
-//   - 无 noexcept/constexpr；无 initializer_list 形制；
-//   - tag 元素插入是拷贝语义；容器 tag 移动不拷贝元素；
-//   - cache-hash 固定开启（节点多存 hash code）；
-//   - max_size 为值类型分配器上界近似；
-//   - 迭代器/引用稳定性与 GCC 6.4 一致（rehash 使迭代器失效、引用保持；
-//     插入可能触发 rehash）。
-// ===========================================================================
+// 来源：GCC 6.4 libstdc++ bits/unordered_set.h 的 unordered_set 部分（类名/
+// 公开类型别名/成员名/重载形状保持）；底层复用 detail/container/hashtable.hpp
+// 的 _Hashtable（hasher/key_equal 简化为单 _Hash）。
+// C++98 适配：右值引用 → cxx14::tag<T> 载体 + cxx14::move（容器 tag 移动
+// O(1) 交换；元素 tag 插入为拷贝语义）；变参 emplace/emplace_hint → 0~8 元
+// 定长重载（hint 只作提示、被忽略）；无 noexcept/constexpr/initializer_list；
+// 不实现 C++17 node handle/merge/extract、C++20 contains。
+// 可观察差异：cache-hash 固定开启（节点多存 hash code）；max_size 为值类型
+// 分配器上界近似；迭代器/引用稳定性与 GCC 6.4 一致（rehash 使迭代器失效、
+// 引用保持）。
+// B 类边界：emplace 第 9 个实参必须编译失败；右值重载只认 cxx14::move(x)
+// 载体；initializer_list 构造/插入与 constexpr 求值不提供。
 
-//
-// B 类边界（C++98 载体，必须按此使用才可移植）：
-//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
-//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
-//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
-//      才会命中移动/载体重载，否则按 const T& 拷贝（运行时语义一致，无隐式
-//      右值推导）；
-//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
-//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
 #ifndef CXX14_CONTAINER_UNORDERED_SET_HPP
 #define CXX14_CONTAINER_UNORDERED_SET_HPP 1
 
@@ -105,24 +64,16 @@ namespace cxx14
 {
   /**
    *  @brief A standard container composed of unique keys (containing
-   *  at most one of each key value) in which the elements' keys are
-   *  the elements themselves.
-   *
-   *  @ingroup unordered_associative_containers
+   *  at most one of each key value) in which the elements' keys are the
+   *  elements themselves.
    *
    *  @tparam  _Value  Type of key objects.
    *  @tparam  _Hash  Hashing function object type, defaults to hash<_Value>.
+   *  @tparam _Pred Predicate function object type, defaults to equal_to<_Value>.
+   *  @tparam  _Alloc  Allocator type, defaults to allocator<_Value>.
    *
-   *  @tparam _Pred Predicate function object type, defaults to
-   *                equal_to<_Value>.
-   *
-   *  @tparam  _Alloc  Allocator type, defaults to allocator<_Key>.
-   *
-   *  Meets the requirements of a <a href="tables.html#65">container</a>, and
-   *  <a href="tables.html#xx">unordered associative container</a>
-   *
-   *  Base is _Hashtable, dispatched at compile time via template
-   *  alias __uset_hashtable.
+   *  Meets the requirements of a container and an unordered associative container.
+   *  Base is _Hashtable.
    */
   template<class _Value,
 	   class _Hash = cxx14::hash<_Value>,
@@ -136,21 +87,15 @@ namespace cxx14
 	_Pred, _Hash,
 	detail::container::_Prime_rehash_policy,
 	detail::container::_Hashtable_traits<true, true, true> > _Hashtable;
-      // task-30 重做后的 _Hashtable 已按 GCC 6.4 C++14 语义修复 const
-      // find/equal_range、bucket 头维护、load_factor 不变量与 swap 状态，
-      // 原先为旧重写版加的 mutable/兜底 rehash/erase 后重建等绕开已移除。
       _Hashtable _M_h;
 
     public:
-      // typedefs:
-      /// Public typedefs.
       typedef typename _Hashtable::key_type	key_type;
       typedef typename _Hashtable::value_type	value_type;
       typedef typename _Hashtable::hasher	hasher;
       typedef typename _Hashtable::key_equal	key_equal;
       typedef typename _Hashtable::allocator_type allocator_type;
 
-      ///  Iterator-related typedefs.
       typedef typename _Hashtable::pointer		pointer;
       typedef typename _Hashtable::const_pointer	const_pointer;
       typedef typename _Hashtable::reference		reference;
@@ -162,9 +107,6 @@ namespace cxx14
       typedef typename _Hashtable::size_type		size_type;
       typedef typename _Hashtable::difference_type	difference_type;
 
-      // construct/destroy/copy
-
-      /// Default constructor.
       unordered_set()
       { }
 
@@ -231,7 +173,6 @@ namespace cxx14
 	: _M_h(__first, __last, __n, __hf, key_equal(), __a)
 	{ }
 
-      /// Copy constructor.
       unordered_set(const unordered_set& __x)
       : _M_h(__x._M_h)
       { }
@@ -288,7 +229,6 @@ namespace cxx14
 	  }
       }
 
-      /// Allocator-extended range constructor.
       template<typename _InputIterator>
 	unordered_set(_InputIterator __first, _InputIterator __last,
 		      const allocator_type& __a)
@@ -297,7 +237,6 @@ namespace cxx14
 	  _M_h.insert(__first, __last);
 	}
 
-      /// Assignment operator.
       unordered_set&
       operator=(const unordered_set& __x)
       {
@@ -330,30 +269,21 @@ namespace cxx14
 	return *this;
       }
 
-      ///  Returns the allocator object with which the %unordered_set was
-      ///  constructed.
       allocator_type
       get_allocator() const
       { return _M_h.get_allocator(); }
 
-      // size and capacity:
-
-      ///  Returns true if the %unordered_set is empty.
       bool
       empty() const
       { return _M_h.empty(); }
 
-      ///  Returns the size of the %unordered_set.
       size_type
       size() const
       { return _M_h.size(); }
 
-      ///  Returns the maximum size of the %unordered_set.
       size_type
       max_size() const
       { return _M_h.get_allocator().max_size(); }
-
-      // iterators.
 
       /**
        *  Returns a read-only (constant) iterator that points to the first
@@ -394,8 +324,6 @@ namespace cxx14
       const_iterator
       cend() const
       { return _M_h.end(); }
-
-      // modifiers.
 
       /**
        *  @brief Attempts to build and insert an element into the
@@ -762,21 +690,13 @@ namespace cxx14
       swap(unordered_set& __x)
       { _M_h.swap(__x._M_h); }
 
-      // observers.
-
-      ///  Returns the hash functor object with which the %unordered_set was
-      ///  constructed.
       hasher
       hash_function() const
       { return _M_h.hash_function(); }
 
-      ///  Returns the key comparison object with which the %unordered_set was
-      ///  constructed.
       key_equal
       key_eq() const
       { return _M_h.key_eq(); }
-
-      // lookup.
 
       /**
        *  @brief Tries to locate an element in an %unordered_set.
@@ -826,14 +746,10 @@ namespace cxx14
       equal_range(const key_type& __x) const
       { return _M_h.equal_range(__x); }
 
-      // bucket interface.
-
-      /// Returns the number of buckets of the %unordered_set.
       size_type
       bucket_count() const
       { return _M_h.bucket_count(); }
 
-      /// Returns the maximum number of buckets of the %unordered_set.
       size_type
       max_bucket_count() const
       { return _M_h.max_bucket_count(); }
@@ -892,15 +808,10 @@ namespace cxx14
       cend(size_type __n) const
       { return _M_h.local_end(__n); }
 
-      // hash policy.
-
-      /// Returns the average number of elements per bucket.
       float
       load_factor() const
       { return _M_h.load_factor(); }
 
-      /// Returns a positive number that the %unordered_set tries to keep the
-      /// load factor less than or equal to.
       float
       max_load_factor() const
       { return _M_h.max_load_factor(); }
@@ -936,7 +847,6 @@ namespace cxx14
       { _M_h.reserve(__n); }
     };
 
-  /// See cxx14::unordered_set::swap().
   template<class _Value, class _Hash, class _Pred, class _Alloc>
     inline void
     swap(unordered_set<_Value, _Hash, _Pred, _Alloc>& __x,

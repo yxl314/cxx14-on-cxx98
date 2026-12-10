@@ -1,24 +1,17 @@
 #ifndef CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP
 #define CXX14_DETAIL_PLATFORM_SELECT_PLATFORM_ID_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/select/platform_id.hpp —— 平台 ID 枚举（TMP 分发地基）
 //
-// 平台层差异优化方案 P1：select/ 是「局部 TMP 分发」层 —— 只消费 detect.hpp
-// 产出的归一化宏/ID，**不出现原始平台宏、不包含系统头、不做 #include 选择**。
+// select/ 是「局部 TMP 分发」层：只消费 detect.hpp 产出的归一化宏/ID，**不出现
+// 原始平台宏、不包含系统头、不做 #include 选择**。本头只定义 4 个轴的 ID 枚举；
+// 能力查询见 traits.hpp，后端类型选择见 backend.hpp，异常 ABI 操作分发见
+// exception_ops.hpp。
 //
-// 本头只定义 4 个轴的 ID 枚举；具体能力查询见 traits.hpp，后端类型选择见
-// backend.hpp，异常 ABI 操作分发见 exception_ops.hpp。
-//
-// TMP 约束（方案 §规则）：
-//   * 只用非类型模板参数（枚举）+ 类模板全特化/偏特化；
-//   * C++98 下用 enum 常量表达能力；
-//   * 不使用 constexpr / decltype / variadic templates / 复杂 SFINAE。
-//
-// 注意：本头不含原始宏；各 ID 值由 detect.hpp 以 CXX14_*_ID 宏给出。枚举名与
-// detect.hpp 里的 token 一一对应，改动必须同步（P6a platform_guard 会约束
-// select/ 不出现原始宏）。
-// ===========================================================================
+// TMP 约束：只用非类型模板参数（枚举）+ 类模板全特化/偏特化；C++98 下用 enum
+// 常量表达；不使用 constexpr / decltype / variadic templates / 复杂 SFINAE。
+// 注意：各 ID 值由 detect.hpp 以 CXX14_*_ID 宏给出，枚举名与 detect.hpp 里的
+// token 一一对应，改动必须同步（platform_guard 会约束 select/ 不出现原始宏）。
 
 #include <cxx14/detail/platform/detect.hpp>
 

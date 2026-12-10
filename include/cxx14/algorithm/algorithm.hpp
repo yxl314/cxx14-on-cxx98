@@ -1,52 +1,23 @@
 #ifndef CXX14_ALGORITHM_ALGORITHM_HPP
 #define CXX14_ALGORITHM_ALGORITHM_HPP 1
 
-// ===========================================================================
 // cxx14/algorithm/algorithm.hpp —— <algorithm> 公开面（GCC 6.4 C++14 源改造）
 //
-// 来源（third_party/gcc-6.4 只读参考）：
-//   bits/stl_algobase.h（1423）、bits/stl_algo.h（5582）、bits/stl_heap.h（540）
-// 复用：detail/container/algorithm.hpp 已从 GCC 原文改造的
-//   copy/copy_backward/copy_n/fill/fill_n/equal/lexicographical_compare/
-//   iter_swap/swap_ranges/min/max/find/find_if/count/count_if/
-//   lower_bound/upper_bound/equal_range/binary_search/
-//   make_heap/push_heap/pop_heap/sort_heap 及 __push_heap/__adjust_heap/
-//   __make_heap/__pop_heap/__sort_heap；本头不重复定义这些实体。
+// 来源：GCC 6.4 的 bits/stl_algobase.h、bits/stl_algo.h、bits/stl_heap.h；
+// 复用 detail/container/algorithm.hpp 已改造的 copy/fill/equal/lexicographical_
+// compare/iter_swap/min/max/find/count/二分查找/堆算法等实体，本头不重复定义。
 //
-// C++14 → C++98 词汇替换（逐段结构保留）：
-//   - constexpr/noexcept 去掉；C++17 execution policy、C++20 ranges、
-//     initializer_list 重载不做（C 类：`min/max/minmax({...})` 不存在，负向
-//     测试 neg_algorithm_initlist_minmax.cpp 覆盖）；
-//   - C++14 的 move 算法（std::move/std::move_backward）按 B 类边界实现：
-//     元素经 cxx14::move 载体搬运 —— 类类型元素得到 tag<value_type>，由元素
-//     类型的 tag 移动赋值真正搬走；平凡类型（算术/指针）退化为拷贝；无 tag
-//     移动赋值的类类型则编译失败（诚实失败，改用 copy）。见 move/move_backward
-//     定义处注释；
-//   - GCC __introsort_loop/__unguarded_partition/__insertion_sort/
-//     __final_insertion_sort/__move_median_to_first/__lg、__adjust_heap/
-//     __is_heap 等内部函数保留原名与结构；排序/归并（__move_merge/
-//     __merge_adaptive/__merge_without_buffer）与 remove/remove_if/unique/
-//     stable_partition 经 __move_assign 的 tag 移动入口支持 move-only 元素
-//     （纯拷贝类型回退拷贝；R4 A-R4-ALGO-001/002/003），公开 merge 仍用
-//     __copy_merge 拷贝语义；
-//   - D 类 random_shuffle（C++14 弃用/C++17 移除）**不提供**（P6 红线），
-//     负向测试 neg_algorithm_random_shuffle.cpp 覆盖；随机重排请用 shuffle；
-//   - shuffle：GCC 6.4 用 uniform_int_distribution；C++98 适配为接受任何
-//     提供 `operator()(n)`（返回 [0,n) 均匀整数）的引擎（B 边界，文档化），
-//     与 C++11 UniformRandomBitGenerator 接口不同；
-//   - SFINAE `_RequireInputIter` 等约束用 C++98 整型 tag 分派近似；不合法
-//     实参的诊断与 GCC 不同，语义对合法实参一致。
-//
-// 合规口径（docs/cxx14差分-02-STL.md §4/§7、docs/cxx14模拟-02-STL.md §3）：
-//   A：all_of/any_of/none_of/copy_if/copy_n/find_if_not/is_partitioned/
-//      is_sorted/is_sorted_until/is_permutation/partition_copy/partition_point/
-//      minmax/minmax_element/shuffle + C++14 四迭代器 equal/mismatch/
-//      is_permutation 重载；
-//   B：move/move_backward（tag 载体，见上）、shuffle（引擎形态）、minmax
-//      两值版返回 pair 值（C++14 为 pair<const T&,const T&>，见定义处）；
-//   C：initializer_list 重载（min/max/minmax）、constexpr 求值；
-//   D：random_shuffle。
-// ===========================================================================
+// 边界（B = 部分可模拟，必须按此使用）：
+//   - move/move_backward 经 cxx14::move 载体搬运：类类型元素得到 tag<value_type>
+//     由 tag 移动赋值真正搬走；平凡类型退化为拷贝；无 tag 移动赋值的类类型编译
+//     失败（诚实失败，改用 copy）。排序/归并/remove/unique/stable_partition 经
+//     __move_assign 支持 move-only 元素，公开 merge 仍用 __copy_merge 拷贝语义。
+//   - shuffle 适配为接受 `operator()(n)`（[0,n) 均匀整数）的引擎，与 C++11
+//     UniformRandomBitGenerator 接口不同；SFINAE 迭代器约束用整型 tag 分派近似，
+//     非法实参诊断与 GCC 不同，合法实参语义一致。
+//   - 不提供：C++17 execution policy、C++20 ranges、initializer_list 重载
+//     （min/max/minmax({...})）、constexpr 求值、random_shuffle（C++14 弃用）；
+//     随机重排请用 shuffle。
 
 #include <cstddef>
 #include <cstdlib>
@@ -62,9 +33,10 @@
 
 
 
-/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警
- * 在实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭
- * 该单类告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。来源：introsort 的 __partial_sort/递归调用在 gcc4.4 -O2 的 -Wuninitialized 假阳性 */
+/* 旧 GCC（4.4/4.5）不支持 #pragma GCC diagnostic push/pop；这两类告警在
+ * 实例化点触发、无法用 push/pop 限定作用域 → 对包含本头的 TU 关闭该单类
+ * 告警（仅 GCC<4.6；gcc5+/clang/MSVC 不受影响）。introsort 的 __partial_sort/
+ * 递归调用在 gcc4.4 -O2 下有 -Wuninitialized 假阳性。 */
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 # pragma GCC diagnostic ignored "-Wuninitialized"
 #endif
@@ -143,12 +115,10 @@ inline long
 __lg(long __n)
 { return sizeof(long) * 8 - 1 - CXX14_BUILTIN_CLZL(__n); }
 
-// GCC 6.4 的 bits/stl_algobase.h 在 C++11 分支另有 __lg(long long)/
-// __lg(unsigned long long) 重载；本移植是 C++98（不引入 long long 拼写，避免
-// -pedantic 告警），改用**模板兜底**：对 long long 等其它整型，模板的精确匹配
-// 优先于 int/long 重载的整型提升，既消除歧义（LLP64 上 ptrdiff_t 即 long long，
-// Windows/MSYS2 g++16 实测 __lg(__last-__first) 二义），又保持 int/long 的
-// 内建快速路径。语义与 GCC 的 long long 重载一致（向下取 log2）。
+// GCC 6.4 在 C++11 分支另有 __lg(long long)/(unsigned long long) 重载；本移植
+// 不引入 long long 拼写（-pedantic），改用**模板兜底**：模板精确匹配优先于
+// int/long 重载的整型提升，既消除 LLP64 上 __lg(__last-__first) 的二义，又保留
+// int/long 内建快速路径；语义与 GCC 的 long long 重载一致（向下取 log2）。
 template<typename _Size>
 inline int
 __lg(_Size __n)
@@ -313,21 +283,14 @@ __find_if_not_n(_InputIterator __first, _Distance& __len, _Predicate __pred)
   return __first;
 }
 
-// ---------------------------------------------------------------------------
 // 0.5 内部临时缓冲区（GCC: bits/stl_tempbuf.h 的 _Temporary_buffer）
 //
-// C++98 改造说明：
-//   - GCC 公开的 std::get_temporary_buffer/return_temporary_buffer 属 C++17
-//     废弃/移除（本库文档 D 类明确不提供），故这里只做**算法内部**等价设施，
-//     名字带 __ 前缀不进入公开面；
-//   - 用 ::operator new 取原始存储，再对前 _M_len 个槽位逐元素**拷贝构造**
-//     （C++98 无移动语义；GCC 6.4 在 -std=c++98 下 _GLIBCXX_MOVE(x) 亦展开为
-//     x，即同一语义）。这修复了 `new _ValueType[n]` 额外要求元素
-//     DefaultConstructible 的缺陷：C++14 的 stable_sort/stable_partition/
-//     inplace_merge 只要求 Copy/MoveConstructible + Assignable；
-//   - 分配失败时按 GCC 语义把请求长度折半重试，直到 0；调用方据此回退到
-//     __inplace_stable_sort/__merge_without_buffer（不抛 bad_alloc）。
-// ---------------------------------------------------------------------------
+// 只做**算法内部**等价设施（__ 前缀、不进入公开面）：GCC 公开的
+// get_temporary_buffer/return_temporary_buffer 属 C++17 废弃，本库 D 类不提供。
+// 用 ::operator new 取原始存储再逐元素**拷贝构造**（C++98 无移动语义，GCC 6.4
+// 在 -std=c++98 下 _GLIBCXX_MOVE(x) 亦展开为 x），避免 `new _ValueType[n]` 额外
+// 要求 DefaultConstructible；分配失败按 GCC 语义折半重试直到 0，调用方回退到
+// __inplace_stable_sort/__merge_without_buffer（不抛 bad_alloc）。
 template<typename _Tp>
 pair<_Tp*, ptrdiff_t>
 __get_temporary_buffer(ptrdiff_t __len)
@@ -464,9 +427,7 @@ _Temporary_buffer<_ForwardIterator, _Tp>::~_Temporary_buffer()
     cxx14::__return_temporary_buffer(_M_buffer);
 }
 
-// ---------------------------------------------------------------------------
 // 1. 非修改序列算法（GCC: bits/stl_algo.h）
-// ---------------------------------------------------------------------------
 template<typename _InputIterator, typename _Predicate>
 inline bool
 all_of(_InputIterator __first, _InputIterator __last, _Predicate __pred)
@@ -689,16 +650,10 @@ mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
   return pair<_InputIterator1, _InputIterator2>(__first1, __first2);
 }
 
-// ---------------------------------------------------------------------------
-// C++14 四迭代器重载补齐（docs/cxx14差分-02-STL.md §4.1 “C++14 重载”）
-//
-// GCC 6.4 / C++14 的 <algorithm> 在 C++14 新增四个四迭代器形态：
-//   equal(f1,l1,f2,l2)、equal(f1,l1,f2,l2,pred)、
-//   mismatch(f1,l1,f2,l2)、mismatch(f1,l1,f2,l2,pred)。
-// 其中 equal 无谓词版与 mismatch 带谓词版由容器支撑层
-// （detail/container/algorithm.hpp）提供；本头补齐另外两个（公开面归属
-// algorithm 模块，避免与支撑层重复定义）。
-// ---------------------------------------------------------------------------
+// C++14 四迭代器重载补齐：GCC 6.4 / C++14 的 <algorithm> 新增四个四迭代器
+// 形态（equal / mismatch 各带/不带谓词）。其中 equal 无谓词版与 mismatch 带
+// 谓词版由容器支撑层 detail/container/algorithm.hpp 提供；本头补齐另外两个
+// （公开面归属 algorithm 模块，避免与支撑层重复定义）。
 template<typename _InputIterator1, typename _InputIterator2>
 pair<_InputIterator1, _InputIterator2>
 mismatch(_InputIterator1 __first1, _InputIterator1 __last1,
@@ -923,9 +878,7 @@ is_permutation(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
   return cxx14::is_permutation(__first1, __last1, __first2, __pred);
 }
 
-// ---------------------------------------------------------------------------
 // 2. 修改序列算法（GCC: bits/stl_algo.h）
-// ---------------------------------------------------------------------------
 template<typename _InputIterator, typename _OutputIterator,
 	 typename _Predicate>
 _OutputIterator
@@ -940,9 +893,8 @@ copy_if(_InputIterator __first, _InputIterator __last,
 
 // GCC: std::move（C++14 bits/stl_algobase.h 的 move 算法）
 //
-// B 边界（docs/cxx14模拟-02-STL.md §3“move/move_backward：元素按 tag 移动”）：
-//   C++14 的 `*__result = std::move(*__first)` 在本库写成
-//   `*__result = cxx14::move(*__first)`（move 模块载体），实际效果：
+// B 边界：C++14 的 `*__result = std::move(*__first)` 在本库写成
+// `*__result = cxx14::move(*__first)`（move 模块载体），实际效果：
 //     - 类类型元素 → 右侧是 tag<value_type>，由元素类型的 `operator=(const
 //       tag<T>&)` 消费，真正搬走资源（cxx14 容器/自研 tag 移动类型）；
 //     - 平凡类型（算术/指针等）→ cxx14::move 返回副本，等价于拷贝；
@@ -1019,7 +971,7 @@ generate_n(_OutputIterator __first, _Size __n, _Generator __gen)
 // 搬移方向恒为 __result < __first（被删元素先被 __find_if 跳过，__result
 // 由 __first 之前起步且只在保留元素时前进），不存在身份搬移；经
 // __move_assign 统一走 tag 移动入口：move-only 元素可搬移，纯拷贝类型回退
-// 拷贝赋值（A-R4-ALGO-003）。
+// 拷贝赋值。
 template<typename _ForwardIterator, typename _Tp>
 _ForwardIterator
 remove(_ForwardIterator __first, _ForwardIterator __last, const _Tp& __value)
@@ -1211,10 +1163,8 @@ rotate_copy(_ForwardIterator __first, _ForwardIterator __middle,
   return cxx14::copy(__first, __middle, __r);
 }
 
-// [D 类删除] random_shuffle（C++14 起弃用、C++17 移除）：按
-// docs/cxx14兼容说明.md P6 与差分-02 §7 不实现/不转发，负向测试
-// neg_algorithm_random_shuffle.cpp 证明 `cxx14::random_shuffle` 不存在。
-// 需要随机重排请用下面的 shuffle（C++11，非弃用接口）。
+// [D 类删除] random_shuffle（C++14 起弃用、C++17 移除）：按兼容说明 P6 与
+// 差分-02 §7 不实现/不转发，`cxx14::random_shuffle` 不存在；随机重排请用 shuffle。
 
 // shuffle（C++11；GCC 6.4 用 uniform_int_distribution。C++98 适配：引擎
 // 接受 operator()(n) 的 0..n-1 均匀整数——本库测试用自写引擎验证分布性质）
@@ -1235,10 +1185,9 @@ shuffle(_RandomAccessIterator __first, _RandomAccessIterator __last,
 // GCC 6.4: __unique（bits/stl_algo.h:959；C++14 经 _GLIBCXX_MOVE 搬移）。
 // 先跳过“前导已唯一段”，再从首个相邻等价组之后开始搬移：__dest 恒严格
 // 落后于 __first（起点是首个等价组的首元素，且该组至少两个元素），因此
-// 不存在“先搬空自己再写回”的身份搬移。旧移植的逐对搬移写法在第一对
-// 不相等时会出现 __result+1 == __first，move-only 元素会被自移动搬空
-// （A-R4-ALGO-003）。搬移经 __move_assign：move-only 可搬移，纯拷贝类型
-// 回退拷贝赋值。
+// 不存在“先搬空自己再写回”的身份搬移。逐对搬移的写法在第一对不相等时会出现
+// __result+1 == __first，move-only 元素会被自移动搬空。搬移经 __move_assign：
+// move-only 可搬移，纯拷贝类型回退拷贝赋值。
 template<typename _ForwardIterator>
 _ForwardIterator
 unique(_ForwardIterator __first, _ForwardIterator __last)
@@ -1307,9 +1256,7 @@ unique_copy(_InputIterator __first, _InputIterator __last,
   return __result;
 }
 
-// ---------------------------------------------------------------------------
 // 3. 划分（GCC: bits/stl_algo.h）
-// ---------------------------------------------------------------------------
 template<typename _ForwardIterator, typename _Predicate>
 _ForwardIterator
 partition(_ForwardIterator __first, _ForwardIterator __last,
@@ -1379,14 +1326,13 @@ partition_copy(_InputIterator __first, _InputIterator __last,
 
 // GCC: __stable_partition_adaptive（GCC 6.4 原文用 _GLIBCXX_MOVE 搬移；
 // 本移植经 __move_assign 的 tag 移动入口：move-only 元素可搬移，纯拷贝
-// 类型回退拷贝赋值/构造 —— A-R4-ALGO-003）。
+// 类型回退拷贝赋值/构造）。
 //
 // 原文前置条件（见 GCC 6.4 stl_algo.h:1540 注释）：
 //   __first != __last、!__pred(__first)、__len == distance(__first,__last)。
-// 公开层 __stable_partition 先做 __find_if_not，保证进入本函数时首元素
-// 不满足谓词——这正是单元素基例 `if (__len == 1) return __first;` 正确的
-// 前提（BUG-ALGO-004：旧移植删掉了该前置，导致单元素 pred=true 返回
-// begin 而非 end）。
+// 公开层 __stable_partition 先做 __find_if_not，保证进入本函数时首元素不满足
+// 谓词——这正是单元素基例 `if (__len == 1) return __first;` 正确的前提（缺该
+// 前置时单元素 pred=true 会返回 begin 而非 end）。
 template<typename _ForwardIterator, typename _Pointer, typename _Predicate,
 	 typename _Distance>
 _ForwardIterator
@@ -1476,9 +1422,7 @@ stable_partition(_ForwardIterator __first, _ForwardIterator __last,
   return cxx14::__stable_partition(__first, __last, __pred);
 }
 
-// ---------------------------------------------------------------------------
 // 4. 排序（GCC: bits/stl_algo.h 的 introsort/插入排序/堆选择）
-// ---------------------------------------------------------------------------
 template<typename _RandomAccessIterator, typename _Compare>
 void
 __move_median_to_first(_RandomAccessIterator __result,
@@ -1520,9 +1464,9 @@ __unguarded_partition(_RandomAccessIterator __first,
 // 先把首/中/尾三点的中位数换到 *__first 作为哨兵 pivot，再对
 // [__first+1, __last) 做无守卫划分。pivot 值是 __first 位置的元素值，
 // __unguarded_partition 内部只交换 __first+1 之后的迭代器，不会再改写
-// *__pivot —— 这是 introsort O(n log n) 的关键（BUG-ALGO-001：旧实现把
-// 内部分区点的迭代器 mid 直接当 pivot 传入，划分中被 iter_swap 改写，
-// 导致“左半 <= 右半”不变量破坏、__final_insertion_sort 前提失效 → O(n²)）。
+// *__pivot —— 这是 introsort O(n log n) 的关键（把内部分区点的迭代器 mid
+// 直接当 pivot 传入会在划分中被 iter_swap 改写，破坏“左半 <= 右半”不变量，
+// __final_insertion_sort 前提失效 → O(n²)）。
 template<typename _RandomAccessIterator, typename _Compare>
 inline _RandomAccessIterator
 __unguarded_partition_pivot(_RandomAccessIterator __first,
@@ -1738,9 +1682,8 @@ partial_sort_copy(_InputIterator __first, _InputIterator __last,
 // GCC: __introselect（bits/stl_algo.h:1974，逐段移植）
 //
 // 与 __introsort_loop 的结构差异：划分后只递归（迭代）**包含 nth 的一侧**，
-// 因此平均比较次数 = O(N)；深度用尽时改用堆选择 __heap_select 兜底，
-// 保证最坏 O(N log N)。BUG-ALGO-008：旧实现直接复用完整 introsort + 插入
-// 排序（全排序），复杂度 O(N log N) 且继承 BUG-001 的 O(N²)。
+// 因此平均比较次数 = O(N)；深度用尽时改用堆选择 __heap_select 兜底，保证最坏
+// O(N log N)（直接复用完整 introsort + 插入排序会退化为全排序且继承 O(N²)）。
 template<typename _RandomAccessIterator, typename _Size, typename _Compare>
 void
 __introselect(_RandomAccessIterator __first, _RandomAccessIterator __nth,
@@ -1827,10 +1770,8 @@ inline bool
 is_sorted(_ForwardIterator __first, _ForwardIterator __last, _Compare __comp)
 { return cxx14::is_sorted_until(__first, __last, __comp) == __last; }
 
-// ---------------------------------------------------------------------------
 // 5. 稳定排序（GCC: __merge_sort_loop/__merge_without_buffer/
 //    __merge_adaptive/__stable_sort_adaptive/inplace_merge）
-// ---------------------------------------------------------------------------
 // comp 重载定义在本段之后；C++98 模板函数调用要求先见声明（非依赖名不延迟查找）。
 template<typename _BidirectionalIterator, typename _Compare>
 void __inplace_merge(_BidirectionalIterator, _BidirectionalIterator,
@@ -1909,7 +1850,7 @@ __move_merge(_InputIterator1 __first1, _InputIterator1 __last1,
 }
 
 // GCC: __move_merge_adaptive_backward（bits/stl_algo.h:2323）：双向迭代器安全——
-// 预减 --__last（非 -1）+ 空半区提前返回；[alg.merge] 公开 inplace_merge 须接受 std::list（BUG-ALGO-001）。
+// 预减 --__last（非 -1）+ 空半区提前返回；[alg.merge] 公开 inplace_merge 须接受 std::list。
 template<typename _BidirectionalIterator1, typename _BidirectionalIterator2,
 	 typename _BidirectionalIterator3, typename _Compare>
 _BidirectionalIterator3
@@ -1964,8 +1905,8 @@ __merge_adaptive(_BidirectionalIterator __first,
 				  __comp);
 }
 
-// GCC: __move_merge 在 C++98 下改名为 __copy_merge（见文件头注释：
-// 无 move 语义，结构不变；GCC 6.4 -std=c++98 下 _GLIBCXX_MOVE(x) 即 x）。
+// GCC: __move_merge 在 C++98 下改名为 __copy_merge（结构不变；GCC 6.4
+// -std=c++98 下 _GLIBCXX_MOVE(x) 即 x）。
 template<typename _InputIterator, typename _OutputIterator, typename _Compare>
 _OutputIterator
 __copy_merge(_InputIterator __first1, _InputIterator __last1,
@@ -2151,8 +2092,7 @@ __stable_sort_adaptive(_RandomAccessIterator __first,
   else
     {
       // GCC: 半区可整段放入缓冲区时用带缓冲的自底向上归并（O(n log n)），
-      // 而不是插入排序（BUG-ALGO-002：旧移植在此处误用 __insertion_sort，
-      // 使整体退化为 O(n²)）。
+      // 而非插入排序（误用 __insertion_sort 会使整体退化为 O(n²)）。
       cxx14::__merge_sort_with_buffer(__first, __middle, __buffer, __comp);
       cxx14::__merge_sort_with_buffer(__middle, __last, __buffer, __comp);
     }
@@ -2177,8 +2117,7 @@ __stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
   typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Distance;
 
-  // GCC: _Temporary_buffer（原始存储，不要求 DefaultConstructible）；
-  // 分配失败回退 __inplace_stable_sort（不抛 bad_alloc）。
+  // GCC: _Temporary_buffer（原始存储，不要求 DefaultConstructible）；分配失败回退 __inplace_stable_sort（不抛 bad_alloc）。
   _Temporary_buffer<_RandomAccessIterator, _ValueType> __buf(__first, __last);
 
   if (__buf.begin() == 0)
@@ -2199,9 +2138,7 @@ stable_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	    _Compare __comp)
 { cxx14::__stable_sort(__first, __last, __comp); }
 
-// ---------------------------------------------------------------------------
 // 6. 堆补充：is_heap / is_heap_until（GCC: bits/stl_heap.h）
-// ---------------------------------------------------------------------------
 template<typename _RandomAccessIterator, typename _Compare>
 _RandomAccessIterator
 __is_heap_until(_RandomAccessIterator __first, _RandomAccessIterator __last,
@@ -2245,9 +2182,7 @@ is_heap(_RandomAccessIterator __first, _RandomAccessIterator __last,
 	_Compare __comp)
 { return cxx14::is_heap_until(__first, __last, __comp) == __last; }
 
-// ---------------------------------------------------------------------------
 // 7. 集合算法（GCC: bits/stl_algo.h）
-// ---------------------------------------------------------------------------
 template<typename _InputIterator1, typename _InputIterator2,
 	 typename _OutputIterator, typename _Compare>
 _OutputIterator
@@ -2273,7 +2208,7 @@ merge(_InputIterator1 __first1, _InputIterator1 __last1,
       _InputIterator2 __first2, _InputIterator2 __last2,
       _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（逐操作数异构比较，BUG-ALGO-007）
+  // GCC: __gnu_cxx::__ops::__iter_less_iter（逐操作数异构比较）
   cxx14::__less_hetero __comp;
   return cxx14::__merge(__first1, __last1, __first2, __last2, __result, __comp);
 }
@@ -2340,7 +2275,6 @@ inline bool
 includes(_InputIterator1 __first1, _InputIterator1 __last1,
 	 _InputIterator2 __first2, _InputIterator2 __last2)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
   cxx14::__less_hetero __comp;
   return cxx14::__includes(__first1, __last1, __first2, __last2, __comp);
 }
@@ -2379,7 +2313,6 @@ set_union(_InputIterator1 __first1, _InputIterator1 __last1,
 	  _InputIterator2 __first2, _InputIterator2 __last2,
 	  _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
   cxx14::__less_hetero __comp;
   return cxx14::__set_union(__first1, __last1, __first2, __last2,
 			    __result, __comp);
@@ -2418,7 +2351,6 @@ set_intersection(_InputIterator1 __first1, _InputIterator1 __last1,
 		 _InputIterator2 __first2, _InputIterator2 __last2,
 		 _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
   cxx14::__less_hetero __comp;
   return cxx14::__set_intersection(__first1, __last1, __first2, __last2,
 				   __result, __comp);
@@ -2457,7 +2389,6 @@ set_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 	       _InputIterator2 __first2, _InputIterator2 __last2,
 	       _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
   cxx14::__less_hetero __comp;
   return cxx14::__set_difference(__first1, __last1, __first2, __last2,
 				 __result, __comp);
@@ -2496,7 +2427,6 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 			 _InputIterator2 __first2, _InputIterator2 __last2,
 			 _OutputIterator __result)
 {
-  // GCC: __gnu_cxx::__ops::__iter_less_iter（异构比较，BUG-ALGO-007）
   cxx14::__less_hetero __comp;
   return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
 					   __last2, __result, __comp);
@@ -2511,9 +2441,7 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 { return cxx14::__set_symmetric_difference(__first1, __last1, __first2,
 					   __last2, __result, __comp); }
 
-// ---------------------------------------------------------------------------
 // 8. 极值
-// ---------------------------------------------------------------------------
 template<typename _ForwardIterator>
 _ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last)
@@ -2614,10 +2542,9 @@ minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 	       _Compare __comp)
 { return cxx14::__minmax_element(__first, __last, __comp); }
 
-// GCC: std::minmax(initializer_list) 跳过；保留两值形态（支撑层只有 min/max）
-// C++98 的 pair 不能承载引用成员（GCC 的 pair<const T&,const T&> 依赖引用
-// 折叠/完美转发），故本库 minmax 返回按值 pair（文档化差异；测试改用 .first
-// 的值语义）。C++14 语义中两值 minmax 的返回类型为 pair<const T&,const T&>。
+// GCC: std::minmax(initializer_list) 跳过；保留两值形态（支撑层只有 min/max）。
+// C++98 的 pair 不能承载引用成员，故本库 minmax 返回按值 pair（C++14 语义中
+// 返回类型为 pair<const T&, const T&>；文档化差异，测试改用 .first 的值语义）。
 template<typename _Tp>
 inline pair<_Tp, _Tp>
 minmax(const _Tp& __a, const _Tp& __b)
@@ -2633,9 +2560,7 @@ minmax(const _Tp& __a, const _Tp& __b, _Compare __comp)
 			  : pair<_Tp, _Tp>(__a, __b);
 }
 
-// ---------------------------------------------------------------------------
 // 9. 排列（GCC: bits/stl_algo.h）
-// ---------------------------------------------------------------------------
 template<typename _BidirectionalIterator, typename _Compare>
 bool
 __next_permutation(_BidirectionalIterator __first,

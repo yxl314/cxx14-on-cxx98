@@ -1,7 +1,5 @@
-// ===========================================================================
-// oracle/variadic_tag_util.hpp —— tag 交互测试专用辅助（需先 include 伞头
-// <cxx14/cxx14.hpp> 提供 move.hpp 的完整 tag 定义；本头不单独使用）。
-// ===========================================================================
+// tag 交互测试专用辅助（需先 include 伞头 <cxx14/cxx14.hpp> 提供 move.hpp 的完整
+// tag 定义；本头不单独使用）。
 #ifndef CXX14_TESTS_VARIADIC_TAG_UTIL_HPP
 #define CXX14_TESTS_VARIADIC_TAG_UTIL_HPP 1
 

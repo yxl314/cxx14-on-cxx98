@@ -32,7 +32,7 @@ class Repo(object):
         return os.path.join(getattr(self, base), *parts)
 
 
-def resolve_repo(path=None, pkg="cxx14", marker="cmake", tool="gate"):
+def resolve_repo(path, pkg, marker="cmake", tool="gate"):
     """把 ``--repo`` 入参解析为 :class:`Repo`；定位失败即 SystemExit。
 
     marker：新布局下用于区分「仓库根」与「旧布局的 src 目录」的标记目录。

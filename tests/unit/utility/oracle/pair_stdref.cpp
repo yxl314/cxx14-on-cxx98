@@ -153,8 +153,7 @@ int case_ref_assign_first()
 
 int case_get0()
 {
-	// SD-03：原实现 `std::get<0>(*new std::pair<int,int>(11,22))` 泄漏 8B（LSan）；
-	// 参考侧用例与所有权无关，改用栈对象，语义不变（返回值仍是 11）。
+	// 参考侧用例与所有权无关，用栈对象即可（返回值仍是 11）。
 	std::pair<int, int> __p(11, 22);
 	return std::get<0>(__p);
 }
@@ -236,14 +235,11 @@ extern "C" int ut_pair_std_count(void)
 extern "C" int ut_pair_std_no_def_default_ctor(void)
 {
 #if defined(__clang__) && (__clang_major__ < 4)
-	/* 参考侧宿主工具链限制（不是被测库行为）：Clang 3.x 搭配 libstdc++ 5.x 时，
-	   libstdc++ 的 std::is_default_constructible 用 `decltype(_Tp())` 表达式探针
-	   实现，会实例化 std::pair 的**未约束**默认构造函数 → 在 stl_pair.h 的
-	   `first()` 处硬错误（GCC 同版本不报）。ubuntu16 的 clang3.8 + libstdc++5.4
-	   实测如此；不处理会让 pair_test 在该组 LINK-FAIL。
-	   该版本 libstdc++ 尚未应用 LWG2510（pair 默认构造未 SFINAE 约束），std 侧
-	   语义值就是 1，故按文档值返回；被测侧在近似档只做 0/1 宽容断言
-	   （严格断言只在精确档 CXX14_TT_CONSTRUCTIBLE，见 pair_test.cpp）。 */
+	/* 参考侧宿主工具链限制（不是被测库行为）：Clang 3.x + libstdc++ 5.x 的
+	   std::is_default_constructible 用 `decltype(_Tp())` 表达式探针实现，会实例化
+	   std::pair 的未约束默认构造函数而在 first() 处硬错误（GCC 同版本不报）。
+	   该版本 libstdc++ 尚未应用 LWG2510，std 侧语义值就是 1，故按文档值返回；
+	   被测侧在近似档只做 0/1 宽容断言（严格断言只在 CXX14_TT_CONSTRUCTIBLE 精确档）。 */
 	return 1;
 #else
 	return std::is_default_constructible<std::pair<NoDef, int> >::value ? 1 : 0;

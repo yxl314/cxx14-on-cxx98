@@ -1,17 +1,9 @@
-// ===========================================================================
-// sequence_vector_insert_return_test.cpp —— F-01 回归：C++14
-// `vector::insert(const_iterator, size_type, const value_type&)` 与
-// `vector::insert(const_iterator, first, last)` 必须返回 iterator（指向首个
-// 插入元素；区间为空/n==0 时返回原 position）。
-//
-// 缺陷（task-24 狩猎发现，P2）：两重载返回 void，合法 C++14 代码
-//   `it = v.insert(pos, n, x);` 编译失败（cxx14 与 std::vector 的源码兼容缺口）；
-//   c++98 形参的 iterator 重载同样返回 void。修复见 include/cxx14/container/vector.hpp。
-//
-// 覆盖：填充插入（首/中/尾、n==0、扩容路径）、区间插入（指针/双向迭代器/
-// 空区间）、const_iterator 实参、返回值后续元素完整性；并顺带检查 vector<bool>
-// 的同名重载（原本已正确，防回归）。
-// ===========================================================================
+// 回归：C++14 `vector::insert(const_iterator, size_type, const value_type&)`
+// 与 `vector::insert(const_iterator, first, last)` 必须返回 iterator（指向首个
+// 插入元素；区间为空/n==0 时返回原 position）。两重载返回 void 会让合法 C++14
+// 代码 `it = v.insert(pos, n, x);` 编译失败（与 std::vector 的源码兼容缺口）。
+// 覆盖填充插入（首/中/尾、n==0、扩容路径）、区间插入（指针/双向迭代器/空区间）、
+// const_iterator 实参、返回值后续元素完整性；顺带检查 vector<bool> 同名重载。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 

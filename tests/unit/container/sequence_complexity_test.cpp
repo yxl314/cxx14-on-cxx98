@@ -1,18 +1,15 @@
-// ===========================================================================
-// sequence_complexity_test.cpp —— 序列容器复杂度契约实测（测试重写 Phase 1）
+// 序列容器复杂度契约实测。
 //
 // C++14 [container.requirements] 的复杂度要求必须可实测，而不是只写在文档里：
 //   * vector::push_back 均摊 O(1)：N 次扩容次数 O(log N)，元素搬移总次数 O(N)；
 //   * vector::insert/erase 中间位置 O(n)（搬移次数 ~ 距末尾/距离）；
 //   * deque::push_back/push_front 均摊 O(1)（既有元素引用/指针稳定，不整体搬移）；
-//   * list::splice O(1)（零元素拷贝、零节点分配，节点直接转移）；
-//   * forward_list::splice_after O(1)；
-//   * list::sort O(N log N) 比较（N log N 上界）；
+//   * list::splice / forward_list::splice_after O(1)；
+//   * list::sort O(N log N) 比较；
 //   * 容器 size()/empty() O(1)（以"不遍历元素"验证：计数元素被访问次数）。
 //
 // 计数设施：Tracked（拷贝/赋值/构造计数）与 CountAlloc（分配次数计数）。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -93,9 +90,6 @@ bool operator!=(const CountAlloc<T>&, const CountAlloc<T>&) { return false; }
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. vector::push_back 均摊 O(1)
-// ---------------------------------------------------------------------------
 TEST(SequenceComplexity, vector_push_back_amortized)
 {
   const int N = 8192;
@@ -126,9 +120,6 @@ TEST(SequenceComplexity, vector_push_back_amortized)
   EXPECT_EQ(N / 2, *(v.begin() + N / 2));
 }
 
-// ---------------------------------------------------------------------------
-// 2. vector::insert/erase 中间位置 O(n)
-// ---------------------------------------------------------------------------
 TEST(SequenceComplexity, vector_insert_erase_linear)
 {
   const int N = 512;
@@ -155,9 +146,6 @@ TEST(SequenceComplexity, vector_insert_erase_linear)
   EXPECT_GE(insert_moves, (long)(N / 2 - 2));
 }
 
-// ---------------------------------------------------------------------------
-// 3. deque::push_back/push_front 均摊 O(1)（既有元素指针稳定）
-// ---------------------------------------------------------------------------
 TEST(SequenceComplexity, deque_push_constant_amortized)
 {
   const int N = 4096;
@@ -187,9 +175,6 @@ TEST(SequenceComplexity, deque_push_constant_amortized)
   EXPECT_EQ(999, e[50]);
 }
 
-// ---------------------------------------------------------------------------
-// 4. list / forward_list splice O(1)（零元素拷贝、零节点分配）
-// ---------------------------------------------------------------------------
 TEST(SequenceComplexity, list_splice_constant)
 {
   const int N = 1000;
@@ -228,9 +213,6 @@ TEST(SequenceComplexity, list_splice_constant)
   EXPECT_EQ((long)N, n);
 }
 
-// ---------------------------------------------------------------------------
-// 5. list::sort O(N log N) 比较
-// ---------------------------------------------------------------------------
 namespace
 {
 struct Counter
@@ -265,9 +247,6 @@ TEST(SequenceComplexity, list_sort_nlogn)
     EXPECT_EQ(expect, it->v);
 }
 
-// ---------------------------------------------------------------------------
-// 6. size()/empty() O(1)：不遍历元素（以元素访问计数验证）
-// ---------------------------------------------------------------------------
 TEST(SequenceComplexity, size_constant_time)
 {
   const int N = 1000;

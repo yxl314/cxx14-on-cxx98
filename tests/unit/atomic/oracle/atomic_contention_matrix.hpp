@@ -3,8 +3,8 @@
  *
  * 覆盖只在实际竞争下才执行的代码路径：
  *   * spinlock 忙等提示行（CXX14_DETAIL_CPU_RELAX：抢锁失败才执行）；
- *   * sync/lock 后端 atomic<T*> 的 CAS 重试循环（fetch_add/sub、++/--、+=/-=
- *     的 for(;;) 回边：单线程一次成功=loop 回边 0 次，gcov 记为未执行）。
+ *   * sync/lock 后端 atomic<T*> 的 CAS 重试循环（for(;;) 回边：单线程一次
+ *     成功 = 循环回边 0 次）。
  * 由两个强制后端 TU include（sync / lock）；默认后端走内建无重试循环。
  * 握手用 mutex+condvar 确定性开跑 + join，不使用 sleep。
  * =========================================================================== */
@@ -176,8 +176,7 @@ inline void *ptr_worker(void *p)
 inline void run_pointer_contention(int *buffer, ::std::size_t buffer_size)
 {
 	/* 4 线程 × 1000 轮：仍保证 CAS 重试/失败路径在竞争下执行，同时避免
-	 * TSan（每个原子操作经运行时内部锁模拟）下 8×20000×6 次的锁护航
-	 * livelock（v8.3.1 实测 TSan 300s TIMEOUT；普通/ASan 构建无此问题）。 */
+	 * TSan（每个原子操作经运行时内部锁模拟）下 8×20000×6 次的锁护航 livelock。 */
 	const int kThreads = 4;
 	const int kIterations = 1000;
 	cxx14::atomic<int *> target(&buffer[0]);

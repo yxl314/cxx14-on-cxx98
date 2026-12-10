@@ -1,8 +1,5 @@
-// ===========================================================================
-// sequence_coverage_fill_test.cpp —— 序列容器契约边界补全（Phase 1）
-//
-// 目的：补齐公开头中**真实可达但尚未被触发**的契约路径（不是凑覆盖率数字：
-// 每条都对应标准/实现承诺的行为）：
+// 序列容器契约边界补全：公开头中真实可达但尚未被触发的契约路径（每条都对应
+// 标准/实现承诺的行为）：
 //   * deque：分块节点边界上的 emplace 2~8 元（aux 构造路径）、push_front/
 //     push_back tag 移动、首/尾块 insert 填充分派、map 扩容、assign 输入区间；
 //   * vector：emplace/insert(tag) 的快/慢路径、fill-insert 两侧、区间 assign
@@ -10,7 +7,6 @@
 //     多字快路径与扩容插入、self-tag 构造守卫。
 //
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -105,9 +101,7 @@ struct IntInputIt
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 1. deque：节点边界上的 emplace 2~8 元（aux 构造路径）
-// ---------------------------------------------------------------------------
 TEST(SequenceCoverageFill, deque_emplace_at_node_boundary)
 {
   // 初始 deque 的 start/finish 位于节点中部；块大小 = 512/sizeof(Arg8)。
@@ -160,9 +154,7 @@ TEST(SequenceCoverageFill, deque_emplace_at_node_boundary)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 2. deque：push_back/push_front 的 tag 移动与边界首块分配
-// ---------------------------------------------------------------------------
 TEST(SequenceCoverageFill, deque_tag_and_boundary)
 {
   // 空 deque 上 push_back(tag)/push_front(tag)（新节点 + tag 构造）
@@ -235,9 +227,7 @@ TEST(SequenceCoverageFill, deque_tag_and_boundary)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 3. deque：异常保证（拷贝构造区间抛出 / insert 搬移抛出 / assign 回滚）
-// ---------------------------------------------------------------------------
 TEST(SequenceCoverageFill, deque_exception_paths)
 {
   // 拷贝构造：元素拷贝抛出 -> 已分配节点回滚（_M_initialize_map 清理路径）
@@ -322,9 +312,7 @@ TEST(SequenceCoverageFill, deque_exception_paths)
   EXPECT_EQ(0, Tracked::live);
 }
 
-// ---------------------------------------------------------------------------
 // 4. vector：emplace / insert(tag) / fill-insert / 区间 assign 的边界
-// ---------------------------------------------------------------------------
 TEST(SequenceCoverageFill, vector_paths)
 {
   // emplace 2 元在中间位置（临时对象 + _M_insert_aux_arg 路径）
@@ -429,9 +417,7 @@ TEST(SequenceCoverageFill, vector_paths)
   EXPECT_EQ(0, Tracked::live);
 }
 
-// ---------------------------------------------------------------------------
 // 5. vector<bool>：多字快路径 / 扩容 fill 插入 / 区间插入 / tag 插入异常
-// ---------------------------------------------------------------------------
 TEST(SequenceCoverageFill, vector_bool_paths)
 {
   // insert(iterator, bool) 快路径：容量跨多字且 position==end() 时直接写位

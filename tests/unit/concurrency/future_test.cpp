@@ -321,7 +321,7 @@ TEST(PromiseFuture, ThrowingCopyAbandonsStateButDoesNotCrash)
 {
   /* 与 std/GCC 6.4 一致：promise::set_value 拷贝结果对象抛异常时异常原样
    * 传播（共享状态保持未就绪）；promise 析构后 future 得到 broken_promise。
-   * 该行为已用 std::promise 差分探针核对（两侧 escaped=1）。 */
+   * 该行为已用 std::promise 差分探针核对。 */
   cxx14::future<ThrowOnCopy> f;
   {
     cxx14::promise<ThrowOnCopy> p;

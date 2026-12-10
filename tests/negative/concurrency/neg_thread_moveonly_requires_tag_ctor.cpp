@@ -1,6 +1,5 @@
-/* A 类约束（A-012）：move-only 可调用体必须提供 cxx14 移动协议构造
- * `T(const cxx14::tag<T>&)` 才能移入 thread 存储；仅私有拷贝（无 tag 构造）
- * 应被干净拒绝（std::thread 的 MoveConstructible 要求）。 */
+/* A 类约束：move-only 可调用体必须提供 cxx14 移动协议构造 `T(const cxx14::tag<T>&)`
+ * 才能移入 thread 存储；仅私有拷贝（无 tag 构造）应被干净拒绝（std::thread 的 MoveConstructible 要求）。 */
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/move/move.hpp>
 

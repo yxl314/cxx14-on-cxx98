@@ -1,12 +1,6 @@
-/* ===========================================================================
- * reverse_iterator（[reverse.iterator] 24.5.1）契约：
- *   - 五件套 typedef / base() / 构造（默认、显式、拷贝、跨类型转换）；
- *   - operator* 语义（*r == *(base()-1)）、operator-> 返回真实元素地址
- *     （DR 2188：绕过用户重载 operator&；BUG-ITERATOR-002 回归三形态）；
- *   - ++/--/+=/-=/+/-/[]、混合 const/非 const 比较与差；
- *   - make_reverse_iterator（C++14）；
- *   - 容器/数组上的反向遍历。
- * =========================================================================== */
+/* reverse_iterator（[reverse.iterator] 24.5.1）契约：五件套 typedef / base() / 各类
+ * 构造；operator* 语义（*r == *(base()-1)）、operator-> 返回真实元素地址（DR 2188，
+ * 绕过用户重载 operator&）；全部算术/比较/差、make_reverse_iterator、容器反向遍历。 */
 
 #include <cxx14/iterator/iterator.hpp>
 
@@ -51,7 +45,7 @@ TEST(IteratorReverse, DereferenceAndArithmetic)
 	/* [expr.add]：指针算术只允许落在 [a, a + sizeof(a)/sizeof(a[0])]（one-past
 	 * 合法）。原写法 int a[5] 时 (r - 2).base() == a + 7 越过 one-past，是 UB，
 	 * gcc -Warray-bounds 会在内联的 operator- 处报错；把数组扩到 8 个元素，
-	 * 使 a + 7 成为合法的 one-past（hunt/iterator 发现 P3-1）。 */
+	 * 使 a + 7 成为合法的 one-past。 */
 	int a[8] = {10, 20, 30, 40, 50, 60, 70, 80};
 	cxx14::reverse_iterator<int *> r(a + 5);
 	EXPECT_EQ(*r, 50);
@@ -178,8 +172,7 @@ TEST(IteratorReverse, ContainerTraversal)
 
 /* 混合（不同底层迭代器类型、可比较）reverse_iterator 的不等比较：
  * 只有 operator!= 的混合重载（iterator.hpp 的 _IteratorL/_IteratorR 版）
- * 会被实例化——同型比较走同型重载。覆盖变异 iterator-body-007
- * （混合 operator!= 体从 !(__x == __y) 翻成 !(__x != __y) → 无限递归）。 */
+ * 会被实例化——同型比较走同型重载。 */
 TEST(IteratorReverse, MixedTypeInequalityOperator)
 {
 	int __a[3] = {10, 20, 30};

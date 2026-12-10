@@ -1,10 +1,6 @@
-/* container 决策点分支覆盖收口（task-70）
- *
- * 输入：（已归档，不入库）（lead 在 _covfull 新口径下的残余决策点分支）。
- * 目标：用真实、合法的公开接口调用补齐 deque/list/forward_list 及同模块被内联
- * 实例化带出的 map/unordered/vector 残余分支；不修改 include/。
- * 每个 TEST 只做公开接口调用与断言，不引入条件编译/运行时跳过。
- */
+/* container 决策点分支覆盖补全：用真实、合法的公开接口调用补齐 deque/list/
+* forward_list 及同模块内联实例化带出的 map/unordered/vector 残余分支；
+* 不修改 include/；每个 TEST 只做公开接口调用与断言。 */
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -126,9 +122,7 @@ struct MoveKeyLess
 
 } // namespace
 
-// ===========================================================================
 // deque
-// ===========================================================================
 
 TEST(CoverageGapDeque, EmptyAndMovedFromStructures)
 {
@@ -234,9 +228,7 @@ TEST(CoverageGapDeque, GrowthAndTagInsert)
   EXPECT_EQ(3u, g.size());
 }
 
-// ===========================================================================
 // forward_list
-// ===========================================================================
 
 TEST(CoverageGapForwardList, SpliceNoOpsAndLoops)
 {
@@ -268,9 +260,7 @@ TEST(CoverageGapForwardList, SpliceNoOpsAndLoops)
   e.splice_after(e.before_begin(), h);
 }
 
-// ===========================================================================
 // list
-// ===========================================================================
 
 TEST(CoverageGapList, MoveCtorAndAssignPaths)
 {
@@ -349,9 +339,7 @@ TEST(CoverageGapList, StatefulAllocatorMoveAssign)
   EXPECT_EQ(1u, pb.size());
 }
 
-// ===========================================================================
 // map / unordered（容器头内联模板实例化带出的分支臂）
-// ===========================================================================
 
 TEST(CoverageGapAssoc, TagSubscriptHintArms)
 {
@@ -409,9 +397,7 @@ TEST(CoverageGapAssoc, UnorderedEqualityMismatchArms)
   EXPECT_TRUE(ma == md);                   // second 相等（假臂）
 }
 
-// ===========================================================================
 // vector / vector<bool>（容器头内联模板实例化带出的分支臂）
-// ===========================================================================
 
 TEST(CoverageGapVector, ResizeShrinkAndInsertFastPaths)
 {
@@ -484,11 +470,6 @@ TEST(CoverageGapVector, BoolTagAssignUnequalAllocator)
   dst2 = cxx14::move(src2);                // allocator 相等：O(1) 接管分支
   EXPECT_EQ(2u, dst2.size());
 }
-
-// ===========================================================================
-// 第二轮：决策点真臂定向（end/middle emplace、resize 等长、输入迭代器区间、
-// move-only 键 tag 下标、容器空/非空 swap 等）
-// ===========================================================================
 
 TEST(CoverageGapDeque, EmplaceEndAndMiddleArms)
 {
@@ -608,8 +589,6 @@ TEST(CoverageGapVector, TinyAllocBoundaryArms)
   typedef TinyAlloc<bool> TB;
   typedef cxx14::vector<bool, TB> VBT;
   VBT vb;
-  // vector<bool> max_size = alloc_max * _S_word_bit（word=unsigned long）：
-  // LP64 8*64=512、ILP32 8*32=256，按平台字宽计算。
   const VBT::size_type vb_bits =
       (VBT::size_type)8u * (VBT::size_type)(CHAR_BIT * sizeof(unsigned long));
   vb.reserve(vb_bits);           // bit 容器 len==max_size：三元假臂

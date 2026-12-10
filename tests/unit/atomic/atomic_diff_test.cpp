@@ -1,10 +1,10 @@
 /* ===========================================================================
- * atomic_diff_test.cpp —— 双标准 oracle 差分：cxx14（-std=c++98）vs std（C++14）
+ * atomic 双标准 oracle 差分：cxx14（-std=c++98）vs std（C++14）。
  *
- * 18 条用例覆盖与 std::atomic 的可观察等价语义：store/load/exchange、赋值与
- * 转换、fetch_*、++/-- 与复合赋值的边界回绕、CAS 成功/失败 expected 回写、
- * 自由函数入口、bool/指针/atomic_flag 特化、64 位整型算术、is_lock_free
- * 两侧一致（平台相关量只对拍、不写死数值）、单线程 seq_cst 可见性。
+ * 对拍 store/load/exchange、赋值与转换、fetch_*、++/-- 与复合赋值的边界回绕、
+ * CAS 成功/失败 expected 回写、自由函数入口、bool/指针/atomic_flag 特化、64 位
+ * 整型算术、is_lock_free 两侧一致（平台相关量只对拍、不写死数值）、单线程
+ * seq_cst 可见性。
  * =========================================================================== */
 #include <gtest/gtest.h>
 
@@ -67,7 +67,7 @@ TEST(AtomicDiff, Cxx14MatchesStdValues)
 
 		EXPECT_EQ(std_val, local_val) << atomic_local_table[i].name;
 		/* 后端相关量（is_lock_free 的位图）允许 std 与 cxx14 不同：
-		 * 判定已由 A9 的宏/运行期一致性用例覆盖（B3/B4），此处不跨实现比较。 */
+		 * 判定已由宏/运行期一致性用例覆盖，此处不跨实现比较。 */
 		if (atomic_local_table[i].aux_check != ATOMIC_DIFF_AUX_BACKEND_DEPENDENT)
 			{
 				EXPECT_EQ(std_aux, local_aux)

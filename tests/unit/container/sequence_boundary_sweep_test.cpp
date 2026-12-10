@@ -1,14 +1,8 @@
-// ===========================================================================
-// sequence_boundary_sweep_test.cpp —— 分块边界 + 回滚阶段的**全偏移扫描**
-//
-// 与 sequence_exception_sweep_test 相同思想，但把「第 n 次构造/分配抛出」的
-// 扫描范围扩大到**跨越分块节点边界**（n 覆盖 0..3×block），从而命中
-// deque 的 `_M_push_back_aux` / `_M_push_back_aux_ctor` / `_M_reallocate_map`
-// 等仅在节点边界才进入的辅助函数内部的异常回滚臂；同时补齐 vector 的
-// 8 元 emplace 扩容、拷贝赋值 else 分支、fill/range insert 扩容回滚。
-//
-// 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// 分块边界 + 回滚阶段的全偏移扫描：把「第 n 次构造/分配抛出」的扫描范围扩大
+// 到跨越分块节点边界（n 覆盖 0..3×block），命中 deque 的 _M_push_back_aux /
+// _M_push_back_aux_ctor / _M_reallocate_map 等仅在节点边界才进入的辅助函数内部
+// 的异常回滚臂；同时补齐 vector 的 8 元 emplace 扩容、拷贝赋值 else 分支、
+// fill/range insert 扩容回滚。契约文件：docs/test-contract/container-sequences.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -67,7 +61,7 @@ struct ThrowAlloc
   {
     typedef ThrowAlloc<U> other;
   };
-  static long outstanding;  // B-001：当前未释放的分配块数（每轮扫描须归零）
+  static long outstanding;  // 当前未释放的分配块数（每轮扫描须归零）
   static void reset() { g_alloc_throw_at = -1; }
   static void arm(long n) { g_alloc_throw_at = n; }
   static void maybe_throw()
@@ -142,11 +136,9 @@ struct FwdIt
 const long BLOCK = 512L / (long)sizeof(Counted);
 const long SWEEP_MAX = 3 * BLOCK + 8;
 
-// 构造计数抛出的「操作」包装（C++98 无 lambda）
-// B-001 扩展（Wave-2 D2）：逐轮校验异常注入后的强保证不变量。
-// 旧实现 helper 内 0 断言，仅靠 TEST 末尾一次 live==0，无法定位抛出行、也
-// 无法发现“跨轮次累积/抵消”的构造-析构失衡。每轮记录进入时 live 基线，fn
-// 内局部容器在成功/异常展开后都必须完全析构 → live 必须回到基线。
+// 构造计数抛出的「操作」包装（C++98 无 lambda）。
+// 每轮记录进入时 live 基线，fn 内局部容器在成功/异常展开后都必须完全析构
+// → live 必须回到基线（仅靠 TEST 末尾一次 live==0 无法定位抛出行/发现跨轮失衡）。
 template <typename _Fn>
 void run_ctor_sweep(_Fn __fn, long __max_arm)
 {
@@ -167,9 +159,8 @@ void run_ctor_sweep(_Fn __fn, long __max_arm)
     }
 }
 
-// B-001 扩展（Wave-2 D2）：分配失败注入轮逐轮校验“分配合计=释放合计”。
-// 旧实现 helper 内 0 断言：异常回滚漏 deallocate 只能依赖最终内存检查；
-// 这里用 outstanding 计数器在每一轮后立即断言归零（强保证的分配器侧不变量）。
+// 分配失败注入轮逐轮校验“分配合计=释放合计”：用 outstanding 计数器在每一轮后
+// 立即断言归零（异常回滚漏 deallocate 不必依赖最终内存检查）。
 template <typename _Fn>
 void run_alloc_sweep(_Fn __fn, long __max_arm)
 {
@@ -490,9 +481,7 @@ struct OpDequeFillInsertFrontAlloc
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 1. deque 两端 aux 构造（0~8 元）× 全偏移扫描
-// ---------------------------------------------------------------------------
 TEST(SequenceBoundarySweep, deque_push_aux_sweep)
 {
   run_ctor_sweep(OpPushBackAux(), SWEEP_MAX);
@@ -525,9 +514,7 @@ TEST(SequenceBoundarySweep, deque_emplace_pos_sweep)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
 // 2. deque 插入扩容（map 重分配）各阶段回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceBoundarySweep, deque_insert_realloc_sweep)
 {
   run_ctor_sweep(OpInsertTagRealloc(), SWEEP_MAX);
@@ -549,9 +536,7 @@ TEST(SequenceBoundarySweep, deque_insert_realloc_sweep)
   run_alloc_sweep(OpDequeFillInsertFrontAlloc(), 30);
 }
 
-// ---------------------------------------------------------------------------
 // 3. vector 8 元 emplace / fill & range insert 扩容回滚
-// ---------------------------------------------------------------------------
 TEST(SequenceBoundarySweep, vector_realloc_sweep)
 {
   run_ctor_sweep(OpVecEmplace8End(), SWEEP_MAX);
@@ -565,9 +550,7 @@ TEST(SequenceBoundarySweep, vector_realloc_sweep)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
 // 4. forward_list 区间 erase_after 的返回值形态
-// ---------------------------------------------------------------------------
 TEST(SequenceBoundarySweep, forward_list_erase_range)
 {
   int a[5] = {1, 2, 3, 4, 5};

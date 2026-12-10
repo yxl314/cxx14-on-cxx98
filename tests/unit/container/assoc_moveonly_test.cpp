@@ -1,5 +1,5 @@
 /* ===========================================================================
- * 关联/无序容器 move-only 键契约（BUG-COMPOSITE-003 回归，C++14 语义）：
+ * 关联/无序容器 move-only 键契约（C++14 语义）：
  * map / multimap / set / multiset / unordered_map / unordered_multimap
  * 以 cxx14::unique_ptr<int> 为键（只可移动）。
  *
@@ -40,9 +40,7 @@ struct ptr_eq
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // map：emplace(move(k), v) / insert(std::make_pair) / operator[](move(k))
-// ---------------------------------------------------------------------------
 TEST(AssocMoveOnly, MapKeyEmplace)
 {
   typedef cxx14::map<cxx14::unique_ptr<int>, int> M;
@@ -136,9 +134,7 @@ TEST(AssocMoveOnly, MultimapKeyEmplace)
   EXPECT_TRUE(k1.get() == 0 && k2.get() == 0);
 }
 
-// ---------------------------------------------------------------------------
 // set / multiset：emplace(move(k)) 与 insert(tag<value_type>)
-// ---------------------------------------------------------------------------
 TEST(AssocMoveOnly, SetKeyEmplace)
 {
   typedef cxx14::set<cxx14::unique_ptr<int> > S;
@@ -160,9 +156,7 @@ TEST(AssocMoveOnly, MultisetKeyEmplace)
   EXPECT_EQ(ms.size(), 2u);
 }
 
-// ---------------------------------------------------------------------------
-// unordered_map：emplace(move(k), v)（BUG-COMPOSITE-003 主场景）
-// ---------------------------------------------------------------------------
+// unordered_map：emplace(move(k), v)
 TEST(AssocMoveOnly, UnorderedMapKeyEmplace)
 {
   typedef cxx14::unordered_map<cxx14::unique_ptr<int>, int, ptr_hash, ptr_eq> M;
@@ -193,9 +187,7 @@ TEST(AssocMoveOnly, UnorderedMultimapKeyEmplace)
   EXPECT_EQ(mm.size(), 2u);
 }
 
-// ---------------------------------------------------------------------------
 // mapped_type 为 move-only（值侧 tag 构造）
-// ---------------------------------------------------------------------------
 TEST(AssocMoveOnly, MappedTypeMove)
 {
   typedef cxx14::map<int, cxx14::unique_ptr<int> > M;

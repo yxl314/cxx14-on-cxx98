@@ -1,4 +1,4 @@
-/* 覆盖率续补 TU（task-112）：模板实例化矩阵 + 状态机错误路径 + 超时/重试路径。
+/* 覆盖率续补 TU：模板实例化矩阵 + 状态机错误路径 + 超时/重试路径。
  * 全部并发握手用 mutex+condition_variable（Latch/Barrier），无 sleep 同步。
  * 标准依据：同各契约行（[thread]/[futures] 各条款）。 */
 #include <cxx14/concurrency/concurrency.hpp>
@@ -135,20 +135,9 @@ struct HoldRecursiveTimed
   }
 };
 
-/* lock(...) 重试路径（确定性版，第三轮 Wave-3 覆盖确定化 task-213）：
- *
- * 原实现用「线程先 set entered 再 lock 全部；main 等 latch 后解锁最后一个」制造
- * 竞争，靠调度时序触发 retry 循环 —— v7 更快/负载不同时常首次 try_lock 即成功，
- * mutex.hpp:945-1049 的 retry 臂（while 回边 + 回滚 unlock 链）不被覆盖
- * （branch 593/607 flaky）。
- *
- * 确定性方案：自定义 Lockable 探针，try_lock() 首次必返回 false 并记录，第二次起
- * 返回 true。cxx14::lock(probe...) 的实现是
- *   while (true) { unique_lock first(l1); idx = try_lock(l2..ln);
- *                  if (idx == -1) { first.release(); return; } }
- * 因此只要让某个探针首次失败，就必然走一次「回滚 + while 重试」；对 2..8 元每个
- * 失败位置各跑一次，即可确定性覆盖全部 retry 臂（无 sleep/race）。保留原测试语义：
- * 验证 lock() 对「暂时不可锁定」对象的重试行为。 */
+/* lock(...) 重试路径（确定性，无 sleep/race）：自定义 Lockable 探针 try_lock()
+ * 首次必返回 false，cxx14::lock 必然走一次「回滚 + while 重试」；对 2..8 元每个
+ * 失败位置各跑一次，覆盖全部 retry 臂。验证 lock() 对暂时不可锁定对象的重试行为。 */
 struct RetryProbe
 {
   int _M_attempts;     /* try_lock 调用次数 */
@@ -720,13 +709,9 @@ TEST(CoverageFill, TryLockFailureIndexMatrix)
   }
 
 /* future.hpp:697/698（`_M_complete_async(); return ready;`）只在「wait 期间由
- * 其它线程置 ready」时经过：value 必须先于 wait 进入 futex 等待。这里用
- * Latch（mutex+condition_variable，本文件既有握手设施，见文件头约定）放行
- * 工作线程，再用有界本地自旋（不共享任何变量）放宽竞态窗口，循环多次确保
- * 覆盖该就绪路径。
- * 修复（HUNT-CONCURRENCY-001）：原实现用 `volatile int *go` 跨线程自旋闩锁，
- * volatile 不是 C++ 内存模型同步原语，TSan 报 data race；改为 Latch 后无共享
- * 非原子读写。 */
+ * 其它线程置 ready」时经过：用 Latch 放行工作线程，再用有界本地自旋（不共享
+ * 变量）放宽窗口、循环多次确保覆盖。volatile 不能作跨线程同步原语（TSan data
+ * race），故握手一律用 Latch。 */
 struct ReadyWhileWaitingSetter
 {
   cxx14::promise<int> *p;
@@ -954,23 +939,19 @@ TEST(CoverageFill, NotifyAllAtThreadExitSecondInstance)
  * H. shared_mutex/shared_lock 状态矩阵
  * ============================================================ */
 
-/* GCC 15 对 shared_lock 析构内联出的 pthread_rwlock_unlock 报 -Wnonnull 假阳性
- * （误用矩阵故意在空 device 上调用成员；运行时由 system_error 兜底）。测试侧
- * 抑制该诊断，保证合并基线 0 告警；clang 不产生该告警，不加 pragma。 */
-/* GCC >= 11 的 -Wnonnull 假阳性才需要抑制；更老 GCC 不支持该 diagnostic
- * pragma 选项（g++4.4.7 报 -Wpragmas；g++5.4 不产生该告警），故按版本门控
- * （HUNT-CONCURRENCY-003）。 */
+/* GCC >= 11 对 shared_lock 析构内联出的 pthread_rwlock_unlock 报 -Wnonnull 假
+ * 阳性（误用矩阵故意在空 device 上调用成员；运行时由 system_error 兜底），按
+ * 版本门控抑制：更老 GCC 不支持该 diagnostic pragma（g++4.4.7 报 -Wpragmas），
+ * clang 不产生该告警。 */
 #if defined(__GNUC__) && !defined(__clang__) && (__GNUC__ >= 11)
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wnonnull"
 #endif
 
-/* 默认构造（不拥有任何 mutex）的 shared_lock 误用路径：故意进入
- * "无 device" 的防御分支（shared_lock 无 device 时 lock/try_lock 抛
- * system_error）。GCC11 -O3 会把解锁/定时加锁内联后推断出 native_handle==0，
- * 对 pthread_* 报 -Wnonnull 静态假阳性；这里通过 noinline 工厂把对象构造
- * 藏到优化边界之后，使编译器无法静态证明句柄为空，从根上消除假阳性
- * （A/C 类登记，见 task-145 报告）。 */
+/* 默认构造（不拥有 mutex）的 shared_lock 误用路径：故意进入 "无 device" 的
+ * 防御分支（lock/try_lock 抛 system_error）。GCC11 -O3 内联后推断
+ * native_handle==0，对 pthread_* 报 -Wnonnull 静态假阳性；用 noinline 工厂把
+ * 对象构造藏到优化边界之后，使编译器无法静态证明句柄为空。 */
 #if defined(__GNUC__) && !defined(__clang__)
 __attribute__((noinline))
 #endif

@@ -1,18 +1,12 @@
 #ifndef CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP
 #define CXX14_DETAIL_SMART_PTR_COMPARE_OPS_HPP 1
 
-// ===========================================================================
 // cxx14/detail/smart_ptr/compare_ops.hpp —— 智能指针比较运算的单一实现
 //
-// shared_ptr / unique_ptr 的 ==/!=/</<=/>/>= 与 nullptr 比较在语义上相同；
-// 本头提供唯一实现，两个智能指针头只做一行转发，不再复制同一组运算符。
-//
-// 保持行为：
-//   * 双指针比较先取 get()，再按原「std::less<common_type<...>>」口径比较
-//     （unique_ptr 的 MSVC 分支保留原直接 `<` 比较）。
-//   * nullptr 比较使用 std::less<指针类型>，与原实现一致。
+// shared_ptr / unique_ptr 的 ==/!=/</<=/>/>= 与 nullptr 比较语义相同，本头提供唯一实现。
+// 契约：双指针比较先取 get()，再按 std::less<common_type<...>> 口径比较（unique_ptr 的
+// MSVC 分支保留原直接 `<` 比较）；nullptr 比较用 std::less<指针类型>。
 // 本头不定义任何公开 API，只是实现细节。
-// ===========================================================================
 
 #include <functional>
 

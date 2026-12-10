@@ -1,13 +1,7 @@
-// ===========================================================================
-// tests/unit/algorithm/interop_host_std_algorithm_test.cpp
-//
-// 正向互操作回归（BUG-ALGORITHM-001 修复面）：cxx14 算法必须接受**宿主
-// std 容器迭代器**（其 iterator_category 是 ::std::*_iterator_tag）。
-// 覆盖：std::vector / std::list / std::deque 迭代器 → cxx14::find_end /
-//       reverse / rotate / copy / distance / advance；
-// 反向（宿主 std 算法拒绝 cxx14 迭代器）是 C++98 语言级 B 类边界，不在此测、
-// 也不修（见 git 历史归档（fix-host-std-iterator-interop.md））。
-// ===========================================================================
+// 正向互操作：cxx14 算法必须接受宿主 std 容器迭代器（其 iterator_category 是
+// ::std::*_iterator_tag）——std::vector / std::list / std::deque / std::istream_iterator
+// → cxx14::find_end / reverse / rotate / copy / distance / advance。
+// 反向（宿主 std 算法拒绝 cxx14 迭代器）是 C++98 语言级 B 类边界，不在此测、也不修。
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/iterator/iterator.hpp>
 
@@ -30,9 +24,6 @@ bool both_even(int __a, int __b) { return is_even(__a) && is_even(__b); }
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// std::vector（宿主随机访问迭代器）→ 算法
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropAlgorithm, VectorIterators)
 {
   std::vector<int> __v;
@@ -83,9 +74,6 @@ TEST(HostStdInteropAlgorithm, VectorIterators)
   EXPECT_EQ(__v[0], *__it);
 }
 
-// ---------------------------------------------------------------------------
-// std::list（宿主双向迭代器）→ 算法
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropAlgorithm, ListIterators)
 {
   std::list<int> __l;
@@ -118,9 +106,6 @@ TEST(HostStdInteropAlgorithm, ListIterators)
   EXPECT_EQ(5, *__it);
 }
 
-// ---------------------------------------------------------------------------
-// std::deque（宿主随机访问迭代器）→ 算法
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropAlgorithm, DequeIterators)
 {
   std::deque<int> __d;
@@ -140,9 +125,6 @@ TEST(HostStdInteropAlgorithm, DequeIterators)
   EXPECT_EQ(3, static_cast<int>(cxx14::distance(__d.begin(), __d.end())));
 }
 
-// ---------------------------------------------------------------------------
-// std::istream_iterator（宿主输入迭代器）→ cxx14::copy / distance / advance
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropAlgorithm, StreamIteratorInput)
 {
   // copy：宿主输入迭代器 → 宿主输出
@@ -171,9 +153,7 @@ TEST(HostStdInteropAlgorithm, StreamIteratorInput)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 混合：宿主 std 迭代器 + cxx14 算法受谓词/返回值契约
-// ---------------------------------------------------------------------------
 TEST(HostStdInteropAlgorithm, MixedPredicates)
 {
   std::vector<int> __v;

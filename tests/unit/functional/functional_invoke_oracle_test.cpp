@@ -1,7 +1,5 @@
-// ===========================================================================
-// functional_invoke_oracle_test.cpp —— invoke/mem_fn 的双标准 oracle 差分。
-// 同一张用例表由 cxx14/C++98 与 std/C++14 两侧各自求值，运行期逐项比对。
-// ===========================================================================
+// invoke/mem_fn 的双标准 oracle 差分：同一张用例表由 cxx14/C++98 与
+// std/C++14 两侧各自求值，运行期逐项比对。
 #include <gtest/gtest.h>
 
 #include <cxx14/functional/functional.hpp>

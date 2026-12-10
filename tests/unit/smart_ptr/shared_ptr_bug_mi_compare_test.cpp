@@ -1,29 +1,5 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_mi_compare_test.cpp
-//
-// 【缺陷回归 BUG-SMARTPTR-002】多继承 / 虚继承下 shared_ptr 跨类型关系比较
-// 破坏严格弱序：同一对象 pd==pb 为真，同时 pd<pb 也为真（自相矛盾）。
-//
-// 复现（修复前）：
-//   struct B1 {...}; struct B2 {...}; struct D : B1, B2 {...};
-//   cxx14::shared_ptr<D>  pd(new D);
-//   cxx14::shared_ptr<B2> pb = pd;
-//   (pd == pb) == true 且 (pd < pb) == true   // 修复前
-//   探针对照：probe/smart_ptr/p74_mi_compare.cpp、
-//             probe/smart_ptr/fix_002_sp_mi_compare.cpp
-//
-// 根因：operator< 用 cxx14::std 的 C++98 shim
-// （detail/platform/support/ext_shim.hpp 的 common_type），对任意异型指针退化
-// 为 const void*，丢失派生→基地址调整；而 == 直接用 get() 比较（含调整），
-// 于是 < 与 == 矛盾。unique_ptr 走 cxx14::common_type（条件表达式语义）正确。
-//
-// 修复：shared_ptr 的 operator< 改用 cxx14::common_type<_Tp1*, _Tp2*>::type
-// （得到标准复合指针类型 B2*，比较前完成派生→基地址调整）。不改
-// ext_shim.hpp（platform 写作用域），在 shared_ptr 侧规避。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_bug_mi_compare_test.cpp
-// ===========================================================================
+// shared_ptr 跨类型关系比较的严格弱序回归：多继承/虚继承下同一对象的 pd==pb 与
+// pd<pb 必须互斥（< 与 == 须用同一调整后地址）；owner_before 才是所有者语义。
 
 #include <gtest/gtest.h>
 
@@ -77,11 +53,8 @@ struct VD : virtual V1, virtual V2
   ~VD() {}
 };
 
-// 严格弱序（针对“同一对象的不同静态类型”这一等价类）不变量：
-//   irreflexive: !(a<a)
-//   antisymmetry: !(a<b && b<a)
-//   equivalence: (a==b) => (!(a<b) && !(b<a))
-//   total order on comparable: (a<b) || (b<a) || (a==b)
+// 严格弱序（针对“同一对象的不同静态类型”这一等价类）不变量：irreflexive/
+// antisymmetry/equivalence/total order on comparable。
 template <typename _P1, typename _P2>
 void
 expect_same_object_ordered_equal(const _P1 &__a, const _P2 &__b)

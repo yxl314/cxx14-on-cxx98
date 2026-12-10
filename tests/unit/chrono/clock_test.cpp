@@ -2,10 +2,9 @@
  * chrono 契约测试：时钟（[time.clock] 20.11.7）。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 覆盖契约（docs/test-contract/chrono.md §1.4 #35~#38）：
- *   system_clock（类型面/is_steady/now/to_time_t/from_time_t）、
- *   steady_clock（类型面/is_steady/单调性，条件编译）、
- *   high_resolution_clock（允许为 system 或 steady 的实现定义别名）、
+ * 覆盖契约（docs/test-contract/chrono.md §1.4）：system_clock（类型面/is_steady/
+ *   now/to_time_t/from_time_t）、steady_clock（类型面/is_steady/单调性，条件
+ *   编译）、high_resolution_clock（允许为 system 或 steady 的实现定义别名）、
  *   is_steady 的 ODR 使用（取地址/绑定引用）。
  *
  * 不依赖真实时间：不断言绝对时刻，只做「同源往返误差上界」「同一进程内差值」
@@ -28,9 +27,6 @@ typedef cxx14::chrono::seconds seconds;
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. system_clock 类型面与 is_steady（契约 #35）                             */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoClock, SystemClockTypeFace)
 {
 	EXPECT_TRUE(!!(cxx14::is_same<cxx14::chrono::system_clock::duration,
@@ -52,9 +48,6 @@ TEST(ChronoClock, SystemClockTypeFace)
 	EXPECT_TRUE((sizeof(now) == sizeof(cxx14::chrono::system_clock::time_point)));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. system_clock::now() 语义：不依赖绝对时刻的「合理墙钟」断言             */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoClock, SystemClockNowSemantics)
 {
 	/* now() 必须可重复调用，且落在 time_point 的合法范围 [min, max] 内 */
@@ -76,9 +69,6 @@ TEST(ChronoClock, SystemClockNowSemantics)
 	EXPECT_TRUE((diff >= -2 && diff <= 2));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. to_time_t / from_time_t 往返（契约 #35：秒级截断，误差 <= 1s）          */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoClock, TimeTConversion)
 {
 	cxx14::chrono::system_clock::time_point now =
@@ -109,9 +99,6 @@ TEST(ChronoClock, TimeTConversion)
 	EXPECT_TRUE((cxx14::chrono::system_clock::to_time_t(tpn) == neg));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. steady_clock（契约 #36；条件提供：无单调时钟源平台不提供该类型）       */
-/* ------------------------------------------------------------------------- */
 #if CXX14_CHRONO_HAS_STEADY_CLOCK
 TEST(ChronoClock, SteadyClockMonotonic)
 {
@@ -154,9 +141,6 @@ TEST(ChronoClock, SteadyClockMonotonic)
 }
 #endif
 
-/* ------------------------------------------------------------------------- */
-/* 5. high_resolution_clock（契约 #37：允许 system 或 steady 的实现定义别名） */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoClock, HighResolutionClock)
 {
 	typedef cxx14::chrono::high_resolution_clock hires;
@@ -185,9 +169,6 @@ TEST(ChronoClock, HighResolutionClock)
 #endif
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. system_clock 与 steady_clock 的组合使用（跨时钟不混算，只做换算链）    */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoClock, CrossClockUsagePatterns)
 {
 	/* 标准用法：各自取 now()，各自算区间，再换算到同一单位比较耗时上界 */

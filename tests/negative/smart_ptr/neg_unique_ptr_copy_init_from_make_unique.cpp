@@ -1,4 +1,3 @@
-// ===========================================================================
 // neg_unique_ptr_copy_init_from_make_unique.cpp —— 工厂结果的 copy-init 形态
 // 必须是编译错误（这是 C++98 的固有限制，不是实现缺陷）
 //
@@ -9,7 +8,6 @@
 //     unique_ptr<X> p(make_unique<X>(...));      // 合法（直接初始化）
 //     rvalue<unique_ptr<X> > w = make_unique<X>(); // 合法（存包装）
 // 三种形态在 docs/cxx14兼容说明.md 里有完整矩阵。
-// ===========================================================================
 // NEG-EXPECT: private|deleted|no viable conversion|cannot convert
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

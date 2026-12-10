@@ -1,16 +1,14 @@
-/* ===========================================================================
- * type_traits 模块 · oracle 双标准差分（被测 cxx14 侧，-std=c++98）
+/* type_traits 模块 · oracle 双标准差分（被测 cxx14 侧，-std=c++98）。
  *
  * 同一张用例表（oracle/oracle_contract_cases.hpp）在本 TU 里用 **C++98 + cxx14**
  * 求值，在 oracle/oracle_contract_stdref.cpp 里用 **C++14 + std::** 求值；运行期
- * 逐项比对。这样 C++98 交付口径下的缺陷不会被 C++14 语义掩盖（历史教训：
- * BUG-TT-003/005 曾因“被测实现与 std 同在 C++14 TU”而假通过）。
+ * 逐项比对——C++98 交付口径下的缺陷不会被 C++14 语义掩盖。
  *
- * A 类用例：两侧 ::value 必须逐项一致（400 项）。
+ * A 类用例：两侧 ::value 必须逐项一致。
  * B 类已知方言差异：双向写死（std 期望 / C++98 期望），差异消失或扩散均 FAIL。
  *
  * 黑盒铁律：只 include 公开聚合头，不 include 私有 detail 头。
- * =========================================================================== */
+ */
 
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -58,8 +56,8 @@ const int local_known_diff_count =
 
 } // namespace
 
-/* 参考侧宿主工具链的已知偏差（**不是被测库缺陷**，matrix C6）：
- * ubuntu16 的 g++5.4 / clang++3.8 + libstdc++5.4 在 **i386（-m32）** 下
+/* 参考侧宿主工具链的已知偏差（**不是被测库缺陷**）：
+ * 老 libstdc++（g++5.4 / clang++3.8）在 **i386（-m32）** 下
  * `std::alignment_of<double>` 走 GNU `__alignof__`（i386 的“首选对齐”=8），
  * 而 C++11 alignof 的 ABI 布局对齐是 4；cxx14 的 alignment_of 按 ABI 布局求值
  * （=4，正确）。GCC 15 的 libstdc++ 在 i386 已按 ABI 返回 4，故该偏差只出现在

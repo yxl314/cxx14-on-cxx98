@@ -1,17 +1,12 @@
 #ifndef CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP
 #define CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP 1
 
-// ===========================================================================
 // cxx14/smart_ptr/detail/default_delete.hpp —— default_delete 唯一实现源
 //
-// 来源：GCC 6.4 libstdc++ `bits/unique_ptr.h` 的 `default_delete`（C++14 分支）。
-// 本头是**唯一实现源**：<cxx14/memory/memory.hpp> 与
-// <cxx14/smart_ptr/unique_ptr.hpp> 都只包含本头并转发同名实体，因此两个模块
-// 以任意顺序包含都不会重定义（模块级包含顺序契约，见兼容说明 §10）。
-//
-// make_unique 不在此处：它是 unique_ptr.hpp 的实体（返回 rvalue 载体），
-// 由 unique_ptr.hpp 末尾转发进 cxx14::memory（仅该头被包含后可用）。
-// ===========================================================================
+// 来源：GCC 6.4 libstdc++ bits/unique_ptr.h 的 default_delete（C++14 分支）。
+// 本头是唯一实现源：<cxx14/memory/memory.hpp> 与 <cxx14/smart_ptr/unique_ptr.hpp>
+// 都只包含本头并转发同名实体，任意顺序包含都不会重定义。make_unique 不在本头
+// （unique_ptr.hpp 的实体，末尾转发进 cxx14::memory）。
 
 #include <cstddef>
 #include <new>

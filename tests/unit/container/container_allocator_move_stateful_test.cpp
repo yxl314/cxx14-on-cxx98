@@ -1,10 +1,8 @@
 /* 有状态 allocator 下 12 容器 tag 移动构造/赋值：allocator 传播与错配释放检测。
  *
- * A-011 修复（CAP-CONT 发现）：序列/无序容器 tag 移动赋值在 POCMA=false 且
- * allocator 不相等时直接窃取存储，导致目标容器用自身 allocator 释放源
- * allocator 分配的内存（UB）。修复后按 allocator 相等性分派：相等 → O(1)
- * 窃取；不等 → 逐元素 move_if_noexcept 到自身 allocator 存储（源分别正确
- * 释放/保留元素），错配释放计数必须为 0。
+ * 序列/无序容器 tag 移动赋值在 POCMA=false 且 allocator 不相等时必须逐元素
+ * move_if_noexcept 到自身 allocator 存储（源分别正确释放/保留元素），不能直接
+ * 窃取存储（否则目标用自身 allocator 释放源内存，UB）；错配释放计数必须为 0。
  *
  * IdAlloc 在分配块头写实例 id，deallocate 时 id 不符即计入 g_mismatch。
  */
@@ -43,9 +41,9 @@ struct IdAlloc
   explicit IdAlloc(int __i) : id(__i) { }
   template <typename _U> IdAlloc(const IdAlloc<_U, POCMA>& __o) : id(__o.id) { }
 
-  // 头部不仅存 id，还负责把返回指针抬到最大对齐（原实现 +sizeof(int)=4 偏移
+  // 头部不仅存 id，还负责把返回指针抬到最大对齐（+sizeof(int)=4 偏移
   // 对 int*/pair 等 8 字节对齐类型是未对齐指针，UBSan 报 misaligned store；
-  // 这是测试分配器自身缺陷，非容器库问题）。
+  // 这是测试分配器自身约束，非容器库问题）。
   union _Header
   {
     int id;
@@ -177,7 +175,7 @@ void check_forward_list()
   EXPECT_EQ(0, g_mismatch);
 }
 
-// 有序关联容器（A-006 已修：此处仅回归）
+// 有序关联容器（回归）
 template <typename _C>
 void check_ord_container()
 {

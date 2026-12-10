@@ -1,14 +1,8 @@
-/* ===========================================================================
- * inplace_merge 双向迭代器黑盒测试（[alg.merge] 25.4.4；A 类契约：
- * 与 C++14 std::inplace_merge 语义一致）。
- *
- * 回归 BUG-ALGO-001：底层 __move_merge_backward 曾用 *(last-1) 随机访问运算，
- * 使 std::list / cxx14::list（BidirectionalIterator）调用公开 inplace_merge
- * 时模板实例化编译失败。本文件锁定：
- *   1) std::list（宿主 std 迭代器类别）基本归并、稳定性、边界；
- *   2) cxx14::list（本库双向迭代器）基本归并；
- *   3) 随机访问路径（std::vector）行为与 list 结果一致（不回归）。
- * =========================================================================== */
+/* inplace_merge 双向迭代器黑盒测试（[alg.merge] 25.4.4；A 类契约：与 C++14
+ * std::inplace_merge 语义一致）。回归：底层 __move_merge_backward 必须只依赖
+ * BidirectionalIterator（用 *(last-1) 随机访问会让 std::list/cxx14::list 调用即
+ * 编译失败）。锁定 std::list 归并/稳定性/边界、cxx14::list 基本归并、vector
+ * 随机访问路径不回归。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 

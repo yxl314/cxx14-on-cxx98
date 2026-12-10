@@ -1,15 +1,7 @@
 /* ===========================================================================
- * utility 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/utility.md §1 的 A/B 契约行变成「可编译的精确
- * 签名检查 + 真实调用」。行为正确性由 pair_test/get_test/swap/exchange/
- * index_sequence 测试与 oracle 差分保证；本文件锁定接口存在性/签名/重载/
- * 模板实例化（pair 构造族/赋值/tuple 接口/get 三形态/make_pair、swap/exchange
- * 两入口、integer_sequence 族、declval、piecewise_construct_t）。
- *
- * 门禁：tools/conformance_guard.py 强制每条 A/B 行有
- * `// CONFORMANCE-ROW: utility:<行号>` 标记且块内至少一个 CXX14_CONFORMANCE_*
- * 宏；探针文件禁止条件编译。宏全部 C++98 语法。
+ * utility 模块 · 公开接口签名级一致性探针：把 docs/test-contract/utility.md §1 的
+ * A/B 契约行变成可编译的精确签名检查 + 真实调用（行为正确性由功能测试与 oracle 差分保证）。
+ * 探针文件禁止条件编译，宏全部 C++98 语法。
  * =========================================================================== */
 
 #include <cxx14/utility/utility.hpp>
@@ -82,7 +74,6 @@ typedef cxx14::index_sequence<TL3S> IdxSeq3;
 
 } // namespace
 
-// #1 pair<T1,T2>（first_type/second_type/first/second）
 TEST(ApiConformanceUtility, PairType)
 {
   // CONFORMANCE-ROW: utility:1
@@ -96,7 +87,6 @@ TEST(ApiConformanceUtility, PairType)
   EXPECT_EQ(std::string("b"), p.second);
 }
 
-// #2 pair() 默认构造
 TEST(ApiConformanceUtility, PairDefaultCtor)
 {
   // CONFORMANCE-ROW: utility:2
@@ -106,7 +96,6 @@ TEST(ApiConformanceUtility, PairDefaultCtor)
   EXPECT_EQ(0, p.second);
 }
 
-// #3 pair(param(T1), param(T2)) 二参构造（引用元素折叠为 A&）
 TEST(ApiConformanceUtility, PairTwoArgCtor)
 {
   // CONFORMANCE-ROW: utility:3
@@ -120,7 +109,6 @@ TEST(ApiConformanceUtility, PairTwoArgCtor)
   EXPECT_EQ(7, x);
 }
 
-// #4 pair(const pair&) 拷贝构造
 TEST(ApiConformanceUtility, PairCopyCtor)
 {
   // CONFORMANCE-ROW: utility:4
@@ -131,7 +119,6 @@ TEST(ApiConformanceUtility, PairCopyCtor)
   EXPECT_EQ(std::string("a"), copied.second);
 }
 
-// #5 隐式转换构造
 TEST(ApiConformanceUtility, PairImplicitConvertCtor)
 {
   // CONFORMANCE-ROW: utility:5
@@ -141,7 +128,6 @@ TEST(ApiConformanceUtility, PairImplicitConvertCtor)
   EXPECT_EQ(2L, p.second);
 }
 
-// #6 explicit 转换构造（可构造但不可隐式转换）
 TEST(ApiConformanceUtility, PairExplicitConvertCtor)
 {
   // CONFORMANCE-ROW: utility:6
@@ -151,7 +137,6 @@ TEST(ApiConformanceUtility, PairExplicitConvertCtor)
   EXPECT_EQ(4, p.second);
 }
 
-// #7 pair& operator=(const pair&)
 TEST(ApiConformanceUtility, PairCopyAssign)
 {
   // CONFORMANCE-ROW: utility:7
@@ -169,13 +154,11 @@ TEST(ApiConformanceUtility, PairCopyAssign)
   EXPECT_EQ(2, x);
 }
 
-// #8 template pair& operator=(const pair<U1,U2>&)
 TEST(ApiConformanceUtility, PairConvertAssign)
 {
   // CONFORMANCE-ROW: utility:8
   // 旧编译器（gcc4.4/clang3.4）无法对受 enable_if 约束的成员函数模板取址；
-  // 用「显式模板实参的 operator= 调用」锁定模板存在性 + 返回类型 + 实参形态
-  // （gcc4.4/clang3.4 均支持该调用写法，实测通过）。
+  // 改用「显式模板实参的 operator= 调用」锁定模板存在性 + 返回类型 + 实参形态。
   typedef cxx14::pair<long, long> PairLL;
   CXX14_CONFORMANCE_TYPE(PairLL);
   PairLL p(0, 0);
@@ -186,7 +169,6 @@ TEST(ApiConformanceUtility, PairConvertAssign)
   EXPECT_EQ(10, p.second);
 }
 
-// #9 pair(const tag<U1>&, const tag<U2>&) tag 转发构造
 TEST(ApiConformanceUtility, PairTagTagCtor)
 {
   // CONFORMANCE-ROW: utility:9
@@ -200,7 +182,6 @@ TEST(ApiConformanceUtility, PairTagTagCtor)
   EXPECT_TRUE(b.moved_from);
 }
 
-// #10 pair(const tag<U1>&, param(T2))
 TEST(ApiConformanceUtility, PairTagValueCtor)
 {
   // CONFORMANCE-ROW: utility:10
@@ -213,7 +194,6 @@ TEST(ApiConformanceUtility, PairTagValueCtor)
   EXPECT_TRUE(a.moved_from);
 }
 
-// #11 pair(param(T1), const tag<U2>&)
 TEST(ApiConformanceUtility, PairValueTagCtor)
 {
   // CONFORMANCE-ROW: utility:11
@@ -226,7 +206,6 @@ TEST(ApiConformanceUtility, PairValueTagCtor)
   EXPECT_TRUE(b.moved_from);
 }
 
-// #12 pair(const std::pair<U1,U2>&) std::pair 互操作构造
 TEST(ApiConformanceUtility, PairStdPairInteropCtor)
 {
   // CONFORMANCE-ROW: utility:12
@@ -237,7 +216,6 @@ TEST(ApiConformanceUtility, PairStdPairInteropCtor)
   EXPECT_EQ(std::string("s"), p.second);
 }
 
-// #13 void pair::swap(pair&)
 TEST(ApiConformanceUtility, PairMemberSwap)
 {
   // CONFORMANCE-ROW: utility:13
@@ -249,7 +227,6 @@ TEST(ApiConformanceUtility, PairMemberSwap)
   EXPECT_EQ(1, b.first);
 }
 
-// #14 cxx14::swap(pair&, pair&) 非成员
 TEST(ApiConformanceUtility, PairFreeSwap)
 {
   // CONFORMANCE-ROW: utility:14
@@ -261,7 +238,6 @@ TEST(ApiConformanceUtility, PairFreeSwap)
   EXPECT_EQ(1, b.first);
 }
 
-// #15 tuple_size<pair>::value == 2
 TEST(ApiConformanceUtility, PairTupleSize)
 {
   // CONFORMANCE-ROW: utility:15
@@ -269,7 +245,6 @@ TEST(ApiConformanceUtility, PairTupleSize)
   EXPECT_EQ(2u, (unsigned)cxx14::tuple_size<PairIS>::value);
 }
 
-// #16 tuple_element<0/1, pair>::type
 TEST(ApiConformanceUtility, PairTupleElement)
 {
   // CONFORMANCE-ROW: utility:16
@@ -280,7 +255,6 @@ TEST(ApiConformanceUtility, PairTupleElement)
   EXPECT_EQ(sizeof(int), sizeof(TE0));
 }
 
-// #17 get<I>(pair&)
 TEST(ApiConformanceUtility, PairGetMutable)
 {
   // CONFORMANCE-ROW: utility:17
@@ -293,7 +267,6 @@ TEST(ApiConformanceUtility, PairGetMutable)
   EXPECT_EQ(std::string("b"), p.second);
 }
 
-// #18 get<I>(const pair&)
 TEST(ApiConformanceUtility, PairGetConst)
 {
   // CONFORMANCE-ROW: utility:18
@@ -306,7 +279,6 @@ TEST(ApiConformanceUtility, PairGetConst)
   EXPECT_EQ(std::string("c"), s);
 }
 
-// #19 get<I>(const tag<pair>&) → tag<元素>
 TEST(ApiConformanceUtility, PairGetTag)
 {
   // CONFORMANCE-ROW: utility:19
@@ -323,7 +295,6 @@ TEST(ApiConformanceUtility, PairGetTag)
   EXPECT_EQ(std::string("d"), t1.get());
 }
 
-// #20 pair 比较（==/!=/</>/<=/>=）
 TEST(ApiConformanceUtility, PairComparisons)
 {
   // CONFORMANCE-ROW: utility:20
@@ -344,7 +315,6 @@ TEST(ApiConformanceUtility, PairComparisons)
   EXPECT_TRUE(b >= a);
 }
 
-// #21 cxx14::make_pair
 TEST(ApiConformanceUtility, MakePair)
 {
   // CONFORMANCE-ROW: utility:21
@@ -361,7 +331,6 @@ TEST(ApiConformanceUtility, MakePair)
   EXPECT_EQ(3, pc.second);
 }
 
-// #22 piecewise_construct_t / piecewise_construct
 TEST(ApiConformanceUtility, PiecewiseConstructType)
 {
   // CONFORMANCE-ROW: utility:22
@@ -374,7 +343,6 @@ TEST(ApiConformanceUtility, PiecewiseConstructType)
 
 // #23 pair piecewise 构造（C 类，不提供）——负向用例固定。
 
-// #24 cxx14::exchange(T&, const T&)
 TEST(ApiConformanceUtility, ExchangeCopy)
 {
   // CONFORMANCE-ROW: utility:24
@@ -387,7 +355,6 @@ TEST(ApiConformanceUtility, ExchangeCopy)
   EXPECT_EQ(2, obj.first);
 }
 
-// #25 cxx14::exchange(T&, const tag<T>&)（含 pair 支持）
 TEST(ApiConformanceUtility, ExchangeTag)
 {
   // CONFORMANCE-ROW: utility:25
@@ -402,7 +369,6 @@ TEST(ApiConformanceUtility, ExchangeTag)
   EXPECT_EQ(3, obj.first.value);
 }
 
-// #26 cxx14::move(T&) 族
 TEST(ApiConformanceUtility, MoveFamilyReachable)
 {
   // CONFORMANCE-ROW: utility:26
@@ -415,7 +381,6 @@ TEST(ApiConformanceUtility, MoveFamilyReachable)
   EXPECT_EQ(&p, &t.get());
 }
 
-// #27 cxx14::move_if_noexcept(T&)
 TEST(ApiConformanceUtility, MoveIfNoexceptReachable)
 {
   // CONFORMANCE-ROW: utility:27
@@ -426,7 +391,6 @@ TEST(ApiConformanceUtility, MoveIfNoexceptReachable)
   EXPECT_EQ(&p, &r);
 }
 
-// #28 cxx14::forward<T>(...)
 TEST(ApiConformanceUtility, ForwardReachable)
 {
   // CONFORMANCE-ROW: utility:28
@@ -437,7 +401,6 @@ TEST(ApiConformanceUtility, ForwardReachable)
   EXPECT_EQ(&p, &r);
 }
 
-// #29 cxx14::declval<T>()
 TEST(ApiConformanceUtility, Declval)
 {
   // CONFORMANCE-ROW: utility:29
@@ -449,7 +412,6 @@ TEST(ApiConformanceUtility, Declval)
   EXPECT_EQ(sizeof(int), sizeof(cxx14::declval<int&>())); // 引用类型剥引用再加 &
 }
 
-// #30 cxx14::swap(T&,T&)（类/联合）
 TEST(ApiConformanceUtility, SwapClassReachable)
 {
   // CONFORMANCE-ROW: utility:30
@@ -460,7 +422,6 @@ TEST(ApiConformanceUtility, SwapClassReachable)
   EXPECT_EQ(2, a.first);
 }
 
-// #31 cxx14::swap(T(&)[N], T(&)[N])
 TEST(ApiConformanceUtility, SwapArrayReachable)
 {
   // CONFORMANCE-ROW: utility:31
@@ -476,7 +437,6 @@ TEST(ApiConformanceUtility, SwapArrayReachable)
   EXPECT_EQ(1, b[0]);
 }
 
-// #32 integer_sequence<T, TL>
 TEST(ApiConformanceUtility, IntegerSequence)
 {
   // CONFORMANCE-ROW: utility:32
@@ -485,7 +445,6 @@ TEST(ApiConformanceUtility, IntegerSequence)
   EXPECT_EQ(3u, (unsigned)IntSeq3::size);
 }
 
-// #33 make_integer_sequence<T, N>
 TEST(ApiConformanceUtility, MakeIntegerSequence)
 {
   // CONFORMANCE-ROW: utility:33
@@ -497,7 +456,6 @@ TEST(ApiConformanceUtility, MakeIntegerSequence)
   EXPECT_EQ(std::size_t(3), (std::size_t)cxx14::tuple_size<SeqT>::value);
 }
 
-// #34 index_sequence<TL>
 TEST(ApiConformanceUtility, IndexSequence)
 {
   // CONFORMANCE-ROW: utility:34
@@ -506,7 +464,6 @@ TEST(ApiConformanceUtility, IndexSequence)
   EXPECT_EQ(std::size_t(3), (std::size_t)IdxSeq3::size);
 }
 
-// #35 make_index_sequence<N>
 TEST(ApiConformanceUtility, MakeIndexSequence)
 {
   // CONFORMANCE-ROW: utility:35
@@ -519,7 +476,6 @@ TEST(ApiConformanceUtility, MakeIndexSequence)
   EXPECT_EQ(std::size_t(2), ((std::size_t)cxx14::seq_at<SeqT, 2>::value));
 }
 
-// #36 index_sequence_for<TL>
 TEST(ApiConformanceUtility, IndexSequenceFor)
 {
   // CONFORMANCE-ROW: utility:36
@@ -530,7 +486,6 @@ TEST(ApiConformanceUtility, IndexSequenceFor)
   EXPECT_EQ(std::size_t(3), (std::size_t)cxx14::tuple_size<SeqT>::value);
 }
 
-// #37 seq_at<TL, I>::value
 TEST(ApiConformanceUtility, SeqAt)
 {
   // CONFORMANCE-ROW: utility:37
@@ -541,7 +496,6 @@ TEST(ApiConformanceUtility, SeqAt)
   EXPECT_EQ(9, ((int)cxx14::seq_at<TL3I, 2>::value));
 }
 
-// #38 tuple_size/tuple_element for 序列编码
 TEST(ApiConformanceUtility, SequenceTupleInterface)
 {
   // CONFORMANCE-ROW: utility:38
@@ -551,7 +505,6 @@ TEST(ApiConformanceUtility, SequenceTupleInterface)
   EXPECT_EQ(std::size_t(1), (std::size_t)E1::value);
 }
 
-// #39 make_index_sequence<N> 大 N 可编译性
 TEST(ApiConformanceUtility, LargeIndexSequence)
 {
   // CONFORMANCE-ROW: utility:39

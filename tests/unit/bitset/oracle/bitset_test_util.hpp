@@ -1,16 +1,14 @@
-// ===========================================================================
 // tests/unit/bitset/oracle/bitset_test_util.hpp
 //
 // bitset 契约测试共享辅助（纯 C++98；由各 *_test.cpp 在 include 公开头
 // <cxx14/bitset/bitset.hpp> 之后 include）。
 //
-// 宽度纪律（BUG-BITSET-001 / R12 教训）：64 位值一律用
+// 宽度纪律：64 位值一律用
 // cxx14::detail::uint64_t 载体 + "高低 32 位两半拼接"构造，绝不写
 // `0x...UL` 大范围字面量（会被宿主截成 unsigned long 宽度，在 LLP64/ILP32
 // 上把 64 位构造测试退化成假通过）；形参/成员也统一用 detail::uint64_t。
 // 该载体是公开头 bitset 构造函数的参数类型（非 detail include），
 // 黑盒规则只禁止 include detail/**，不禁止使用公开签名暴露的载体类型。
-// ===========================================================================
 #ifndef CXX14_TESTS_BITSET_TEST_UTIL_HPP
 #define CXX14_TESTS_BITSET_TEST_UTIL_HPP 1
 

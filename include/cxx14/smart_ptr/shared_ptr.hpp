@@ -1,20 +1,14 @@
 // 改造自 GCC 6.4 libstdc++ bits/shared_ptr.h —— 纯 C++98 移植版。
 // 逐行保留 GCC 原文，只替换 C++98 缺失的语法/设施；C++98 等价物见
-// <cxx14/detail/platform/support/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp（保持 GCC 三文件结构）。
+// <cxx14/detail/platform/support/ext_shim.hpp>，内部实现见 shared_ptr_base.hpp。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_SHARED）。
 //
-// ---------------------------------------------------------------------------
-// B 类边界（docs/cxx14模拟-03-智能指针.md §2；判定：自研实现 + 有边界）
-//   * make_shared / allocate_shared：变参上限 **0~8**（0~4 元逐字保留，
-//     5~8 元宏生成；9 元及以上不能编译）。移动一律 `cxx14::tag<T>` 载体，
-//     调用点写 cxx14::move(x)；引用计数走编译器原子内建/平台锁。细则见
-//     shared_ptr_base.hpp 头注释。
-//   * 转换（static/dynamic/const_pointer_cast）与 get_deleter 为 A 类，
-//     语义与 GCC 6.4 C++14 一致；dynamic_pointer_cast 依赖 RTTI，
-//     -fno-rtti 时 get_deleter 返回 0（文档化边界）。
-//   * D 类不提供（docs/cxx14差分-03 §4）：shared_ptr::unique()、
-//     原子自由函数的 `volatile` 重载。本头不导出这些接口。
-// ---------------------------------------------------------------------------
+// B 类边界：make_shared / allocate_shared 变参上限 **0~8**（0~4 元逐字保留，
+// 5~8 元宏生成；9 元及以上不能编译）；移动一律 `cxx14::tag<T>` 载体，调用点写
+// cxx14::move(x)；引用计数走编译器原子内建/平台锁。转换（static/dynamic/
+// const_pointer_cast）与 get_deleter 为 A 类，语义与 GCC 6.4 C++14 一致；
+// dynamic_pointer_cast 依赖 RTTI，-fno-rtti 时 get_deleter 返回 0。
+// D 类不提供：shared_ptr::unique()、原子自由函数的 `volatile` 重载（不导出）。
 
 // shared_ptr and weak_ptr implementation -*- C++ -*-
 
@@ -75,17 +69,14 @@
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
 
 /* ===========================================================================
-   5~8 元新增档的生成宏（P1 受限版）。
+   5~8 元新增档的生成宏。
 
-   背景与约束同 shared_ptr_base.hpp 同名块：GCC 6.4 原文的 make_shared /
-   allocate_shared 是变参模板，C++98 展开为 0~8 元固定重载；0~4 元逐字保留
-   在正文里不动，5~8 元用下面的宏按元数表生成。
-
-   硬约束：宏体内字面写出 make_shared / allocate_shared / shared_ptr 等
-   符号名（port_audit.py 的结构覆盖按单文件字符串包含判定，不能用
-   make_##name 拼接）；元数表来自 <cxx14/detail/platform/support/variadic_pp.hpp>；宏用后 #undef。
+   GCC 6.4 原文的 make_shared / allocate_shared 是变参模板，C++98 展开为 0~8 元
+   固定重载；0~4 元逐字保留在正文里不动，5~8 元用下面的宏按元数表生成。
+   硬约束：宏体内字面写出 make_shared / allocate_shared / shared_ptr 等符号名
+   （结构审计按单文件字面 token 判定，不能用 make_##name 拼接）；
+   元数表来自 <cxx14/detail/platform/support/variadic_pp.hpp>；宏用后 #undef。
    =========================================================================== */
-
 /* allocate_shared 5~8 元的实参解包（reference_wrapper -> 工厂侧承载格值）。
    机制与边界见 <cxx14/detail/smart_ptr/unwrap_ref.hpp>；非 wrapper 实参经
    _Unwrap_ref<A>::apply 原样按 const& 返回，模板推导类型不变。 */
@@ -151,9 +142,9 @@ namespace cxx14
 {
 CXX14_BEGIN_NAMESPACE_VERSION
 
-  // HUNT-MEMORY-REF-001（task-33）：make_shared/allocate_shared 的 1 元裸非 const
-  // 左值引用转发用 trait。reference_wrapper<T> 左值仍走既有 _Unwrap_ref 解包
-  // 路径（下方重载用 enable_if 排除），避免把 wrapper 当普通左值二次承载。
+  // make_shared/allocate_shared 的 1 元裸非 const 左值引用转发用 trait。
+  // reference_wrapper<T> 左值仍走既有 _Unwrap_ref 解包路径（下方重载用
+  // enable_if 排除），避免把 wrapper 当普通左值二次承载。
   namespace detail { namespace smart_ptr {
   template<typename _A> struct _Hunt_is_ref_wrapper : cxx14::false_type { };
   template<typename _Tp>
@@ -476,7 +467,6 @@ CXX14_BEGIN_NAMESPACE_VERSION
 
 
       // This constructor is non-standard, it is used by weak_ptr::lock().
-      // This constructor is non-standard, it is used by weak_ptr::lock().
       shared_ptr(const weak_ptr<_Tp>& __r, std::nothrow_t)
       : __shared_ptr<_Tp>(__r, std::nothrow) { }
 
@@ -523,9 +513,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
     {
       // 注意：不能用 cxx14::std 的 C++98 shim（common_type）——它对任意异型
       // 指针退化为 const void*，丢失派生→基地址调整，使同一对象在
-      // shared_ptr<D> / shared_ptr<B2> 下既能 == 又 <（破坏严格弱序，
-      // BUG-SMARTPTR-002）。cxx14::common_type 用条件表达式语义，得到标准
-      // 的复合指针类型（GCC 6.4 原文的 std::common_type 行为）。
+      // shared_ptr<D> / shared_ptr<B2> 下既能 == 又 <（破坏严格弱序）。
+      // cxx14::common_type 用条件表达式语义，得到标准的复合指针类型。
       typedef typename cxx14::common_type<_Tp1*, _Tp2*>::type _CT;
       return std::less<_CT>()(__a.get(), __b.get());
     }
@@ -793,19 +782,17 @@ CXX14_BEGIN_NAMESPACE_VERSION
 			     cxx14::detail::smart_ptr::_Unwrap_ref<_A1>::apply(__a1));
     }
 
-  // HUNT-MEMORY-REF-001（task-33）：1 元裸非 const 左值实参的引用转发。
-  // C++14 工厂按完美转发可把 `x`（int&）交给 `T(int&)` 构造函数；C++98 固定
-  // `const _A1&` 会剥引用。这里经既有 _Ref_arg 承载格值（与 ref/cref 同一
-  // 解包机制）把左值引用透传到最终构造点，不改 5 层 inplace 控制块链路。
-  // 2~8 元不做（C++98 载体边界，见 docs/test-contract/memory.md #21）。
+  // 1 元裸非 const 左值实参的引用转发：C++14 工厂按完美转发可把 `x`（int&）
+  // 交给 `T(int&)` 构造函数；C++98 固定 `const _A1&` 会剥引用。这里经既有
+  // _Ref_arg 承载格值（与 ref/cref 同一解包机制）把左值引用透传到最终构造点，
+  // 不改 5 层 inplace 控制块链路。2~8 元不做（C++98 载体边界）。
   template<typename _Tp, typename _Alloc, typename _A1>
     inline typename cxx14::enable_if<
 	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
 	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value
 	/* 只有"必须非 const 左值引用"的目标构造函数才走 _Ref_arg 承载：
-	 * 若目标同时可由 const _A1& 构造（如 packaged_task 的 template ctor 会把
-	 * _Ref_arg 当 functor 存下并调用 → hard error，taskforge 示例即此路径），
-	 * 保持原有 const& 语义。 */
+	 * 若目标同时可由 const _A1& 构造（会把 _Ref_arg 当 functor 存下并调用 →
+	 * hard error），保持原有 const& 语义。 */
 	&& !cxx14::is_constructible<_Tp, const _A1&>::value,
 	shared_ptr<_Tp> >::type
     allocate_shared(const _Alloc& __a, _A1& __a1)
@@ -869,16 +856,14 @@ CXX14_BEGIN_NAMESPACE_VERSION
 				       __a1);
     }
 
-  // HUNT-MEMORY-REF-001（task-33）：1 元裸非 const 左值实参的引用转发
-  // （机制与 allocate_shared 同名重载一致；`make_shared<T>(x)` 支持 `T(int&)`）。
+  // 1 元裸非 const 左值实参的引用转发（机制同 allocate_shared 同名重载；
+  // `make_shared<T>(x)` 支持 `T(int&)`）。
   template<typename _Tp, typename _A1>
     inline typename cxx14::enable_if<
 	cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false
 	&& !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value
-	/* 只有"必须非 const 左值引用"的目标构造函数才走 _Ref_arg 承载：
-	 * 若目标同时可由 const _A1& 构造（如 packaged_task 的 template ctor 会把
-	 * _Ref_arg 当 functor 存下并调用 → hard error，taskforge 示例即此路径），
-	 * 保持原有 const& 语义。 */
+	/* 只有"必须非 const 左值引用"的目标构造函数才走 _Ref_arg 承载；否则
+	 * 目标可能把 _Ref_arg 当 functor 存下并在调用时 hard error，保持 const& 语义。 */
 	&& !cxx14::is_constructible<_Tp, const _A1&>::value,
 	shared_ptr<_Tp> >::type
     make_shared(_A1& __a1)
@@ -938,23 +923,8 @@ CXX14_BEGIN_NAMESPACE_VERSION
 CXX14_END_NAMESPACE_VERSION
 } // namespace
 
-// ---------------------------------------------------------------------------
-// C++98 无法原样编译的 GCC 原文行（逐字归档，不参与编译）：
-// 模板实参表末尾的相邻 `>>` 在 C++98 必须写成 `> >`（C++11 才允许 `>>`）；
-// 其中个别续行还属于函数模板默认模板实参（C++98 不支持）。正文用 `> >`
-// 与等价 typedef 改写；以下保留原文供审计/溯源对照。
-// ---------------------------------------------------------------------------
-#if 0
-: public _Sp_owner_less<shared_ptr<_Tp>, weak_ptr<_Tp>>
-: public _Sp_owner_less<weak_ptr<_Tp>, shared_ptr<_Tp>>
-: public __hash_base<size_t, shared_ptr<_Tp>>
-= _Convertible<typename unique_ptr<_Tp1, _Del>::pointer>>
-struct hash<shared_ptr<_Tp>>
-struct less<shared_ptr<_Tp>> : public _Sp_less<shared_ptr<_Tp>>
-struct owner_less<shared_ptr<_Tp>>
-struct owner_less<weak_ptr<_Tp>>
-template<typename _Tp1, typename = _Convertible<_Tp1*>>
-#endif
+// C++98 无法原样编译的 GCC 原文（相邻 `>>`、函数模板默认模板实参等）见
+// third_party/gcc-6.4/reference/bits/shared_ptr.h；正文用 `> >` 与等价 typedef 改写。
 
 #ifdef CXX14_EXT_SHIM_OWNS_SHARED
 # undef CXX14_EXT_SHIM_OWNS_SHARED
@@ -972,4 +942,3 @@ template<typename _Tp1, typename = _Convertible<_Tp1*>>
 #undef CXX14_SMART_PTR_UNWRAP_ARG_NAMES_8
 
 #endif // CXX14_SHARED_PTR_H
-

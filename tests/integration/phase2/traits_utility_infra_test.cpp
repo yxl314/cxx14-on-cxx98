@@ -1,13 +1,7 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 8：type_traits / utility / variadic 基础设施
- *
- * 真实场景：泛型工具层——enable_if 重载选择、declval 表达式探测、pair/tuple
- * 转发、typelist 编译期序列、reference_wrapper 调参。调用链跨 5 个模块：
- *   type_traits（enable_if/is_integral/is_same/remove_reference/declval） +
- *   utility（pair/make_pair/rel_ops 比较） + tuple（tuple/get/tuple_element） +
- *   variadic（typelist/push_back/index_of） + functional（reference_wrapper 传参）
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* 集成测试 · 日常调用线 8：type_traits / utility / variadic 基础设施的真实场景——
+ * enable_if 重载选择、declval 表达式探测、pair/tuple 转发、typelist 编译期序列、
+ * reference_wrapper 调参。调用链跨 type_traits/utility/tuple/variadic/functional 五模块；
+ * 黑盒：只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

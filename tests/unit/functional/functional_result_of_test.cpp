@@ -1,19 +1,7 @@
-// ===========================================================================
-// tests/unit/functional/functional_result_of_test.cpp
-//
-// 契约簇：result_of 弱结果类型（C++98 口径；B 类近似边界）
-// 标准依据：C++14 [meta.trans.other] result_of / [func.require] 的 INVOKE。
-// 本库在 C++98 无 decltype，只能对"提供 result_type 的函数对象 + 函数/成员
-// 指针类型本身"给出结果类型（TR1 口径），无 result_type 的可调用体没有
-// ::type —— docs/cxx14兼容说明 的 B 类边界，不是缺陷。
-//
-// 公开入口：functional 聚合头暴露的 owner 内部契约
-//   cxx14::functional_contract::result_of / _Weak_has
-//   （非 std 公开名，但文档化为跨模块内部契约，见 functional.hpp）。
-//
-// 用法口径：result_of<F(Args...)> 中 F 是"可调用体类型"、Args 是实参类型；
-// 对函数/成员指针这类 F，签名形式用下方 make_sig 辅助构造。
-// ===========================================================================
+// 契约簇：result_of 弱结果类型（C++98 口径；B 类近似边界）。本库无 decltype，
+// 只对提供 result_type 的函数对象 + 函数/成员指针类型给出结果类型（TR1 口径）；
+// 无 result_type 的可调用体没有 ::type —— docs 登记的 B 类边界，不是缺陷。
+// 公开入口：functional_contract::result_of / _Weak_has（文档化的内部契约）。
 
 #include <gtest/gtest.h>
 
@@ -78,9 +66,7 @@ struct with_result8
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 有 result_type 的函数对象：0~8 元签名
-// ---------------------------------------------------------------------------
 TEST(FunctionalResultOf, WeakResultTypeFromFunctor)
 {
   EXPECT_TRUE((cxx14::is_same<fc::result_of<with_result0()>::type,
@@ -104,9 +90,7 @@ TEST(FunctionalResultOf, WeakResultTypeFromFunctor)
                       bool>::value));
 }
 
-// ---------------------------------------------------------------------------
 // 函数指针 / 成员函数指针：结果类型由类型本身给出（经签名构造器表达）
-// ---------------------------------------------------------------------------
 TEST(FunctionalResultOf, FromFunctionAndMemberPointerTypes)
 {
   typedef int (*int_fn1)(int);
@@ -141,13 +125,10 @@ TEST(FunctionalResultOf, FromFunctionAndMemberPointerTypes)
       (cxx14::is_same<fc::result_of<mf_sig_v>::type, int>::value));
 
   // 注：成员数据指针没有 _Weak_result_type 特化（TR1 口径只覆盖函数/成员函数
-  // 指针），其 R& 结果类型由 mem_fn 包装后的 traits 提供（见 mem_fn 测试与
-  // BUG-FUNCTIONAL-009 回归）——文档化 B 类边界。
+  // 指针），其 R& 结果类型由 mem_fn 包装后的 traits 提供——文档化 B 类边界。
 }
 
-// ---------------------------------------------------------------------------
 // 无 result_type 的可调用体：没有 ::type（B 类边界，SFINAE 友好）
-// ---------------------------------------------------------------------------
 TEST(FunctionalResultOf, NoResultTypeMeansNoType)
 {
   typedef fc::result_of<fntest::noresult1(int)> nores1;
@@ -163,7 +144,7 @@ TEST(FunctionalResultOf, NoResultTypeMeansNoType)
   EXPECT_FALSE((fc::_Weak_has<fntest::noresult1>::value));
   EXPECT_TRUE((fc::_Weak_has<int (*)(int)>::value));
   // 成员数据指针（PMD）的弱结果类型：C++14 [func.require] INVOKE 语义为 _Res&
-  // （A-009/A-010 修复；std::result_of<PMD(Obj*)> 同为 int&）。
+  // （std::result_of<PMD(Obj*)> 同为 int&）。
   EXPECT_TRUE((fc::_Weak_has<int fntest::widget::*>::value));
   // 注：结果类型是引用 int&，has_type 探针（`typename U::type *`）对引用类型
   // 天然不可用，故直接断言类型恒等。
@@ -171,9 +152,7 @@ TEST(FunctionalResultOf, NoResultTypeMeansNoType)
   EXPECT_TRUE((cxx14::is_same<pmd_result::type, int &>::value));
 }
 
-// ---------------------------------------------------------------------------
 // result_of 与 bind/mem_fn 的组合（bind 结果类型是弱结果类型）
-// ---------------------------------------------------------------------------
 TEST(FunctionalResultOf, BoundAndMemFnResultTypes)
 {
   namespace ph = cxx14::placeholders;

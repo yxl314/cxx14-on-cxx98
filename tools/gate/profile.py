@@ -30,8 +30,9 @@ _DEFAULTS = {
     "modules": [],
     "umbrella": "",
     "top_allowed_files": [],
+    "version_header": "version.hpp",
     "detail_dir": "detail",
-    "consumer_dirs": ["tests", "src", "example"],
+    "consumer_dirs": ["tests", "src"],
     "contract_dir": "docs/test-contract",
     "version_macro_prefix": "",
     "test": {},
@@ -75,6 +76,10 @@ class Profile(object):
     @property
     def contract_dir(self):
         return self._d["contract_dir"]
+
+    def contract(self, *parts):
+        """拼接仓库相对路径 <repo>/<contract_dir>/<parts>。"""
+        return os.path.join(self._d["contract_dir"], *parts)
 
     @property
     def consumer_dirs(self):

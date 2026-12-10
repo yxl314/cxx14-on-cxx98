@@ -1,16 +1,12 @@
 /* ===========================================================================
- * 已知结果类型设施「去 result_type 依赖」契约（v8.1 P1，未来改进清单 #1）
+ * 已知结果类型设施「去 result_type 依赖」契约（B 边界见
+ * docs/test-contract/concurrency.md #18/#19）。
  *
- * 背景：CXX14 参考项目吸收评估 + 未来改进清单 v8.1 P1。C++14 已移除
- * 「类函数对象必须提供 result_type」的要求，本库对**已知签名**的设施不得再
- * 依赖弱结果类型：
- *   * function<R(Args...)>：handler 直接调用可调用体（历史实现已不要求
- *     result_type，本测试把它固化为契约）；
- *   * packaged_task<R(Args...)>：v8.1 修复 —— 旧实现经 _Bind_simple 的
- *     _Bound_result 推导 result_type；本轮改用 _Task_functor 按签名 R 直接
- *     调用，无 result_type 的类函数对象可用；
- *   * async：返回类型在 C++98 无 decltype 时必须由弱结果类型推导（B 边界，
- *     文档见 docs/test-contract/concurrency.md #18/#19），本测试不涉及。
+ * C++14 已移除「类函数对象必须提供 result_type」的要求，本库对**已知签名**的
+ * 设施不得再依赖弱结果类型：function<R(Args...)> 的 handler 直接调用可调用体；
+ * packaged_task<R(Args...)> 用 _Task_functor 按签名 R 直接调用，无 result_type
+ * 的类函数对象可用；async 返回类型在 C++98 无 decltype 时仍由弱结果类型推导
+ * （本测试不涉及）。
  * =========================================================================== */
 
 #include <cxx14/cxx14.hpp>

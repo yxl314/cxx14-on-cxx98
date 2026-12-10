@@ -1,8 +1,6 @@
-/* ===========================================================================
- * smart_ptr 模块 · 公开接口签名级一致性探针（v8.3 / task-67）
+/* smart_ptr 模块 · 公开接口签名级一致性探针。
  * 契约：docs/test-contract/smart_ptr.md §1 的 47 条 A/B 行。
- * 标记：// CONFORMANCE-ROW: smart_ptr:<行号>；每块至少一个 CXX14_CONFORMANCE_*。
- * =========================================================================== */
+ * 标记：// CONFORMANCE-ROW: smart_ptr:<行号>；每块至少一个 CXX14_CONFORMANCE_*。 */
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
@@ -104,9 +102,7 @@ struct CountingAlloc
 
 } // namespace
 
-// ===========================================================================
 // U 组：unique_ptr / default_delete / make_unique
-// ===========================================================================
 
 TEST(ApiConformanceSmartPtr, U1_DefaultConstruct)
 {
@@ -337,9 +333,7 @@ TEST(ApiConformanceSmartPtr, U18_MemberGetDeleterOnly)
   (void)d;
 }
 
-// ===========================================================================
 // S 组：shared_ptr / weak_ptr / enable_shared_from_this
-// ===========================================================================
 
 TEST(ApiConformanceSmartPtr, S1_DefaultConstruct)
 {
@@ -669,9 +663,7 @@ TEST(ApiConformanceSmartPtr, S21_HashAndLess)
   CXX14_CONFORMANCE_TYPE(cxx14::hash<SPInt>);
 }
 
-// ===========================================================================
 // A 组：shared_ptr 原子自由函数
-// ===========================================================================
 
 TEST(ApiConformanceSmartPtr, A1_AtomicIsLockFree)
 {
@@ -746,9 +738,7 @@ TEST(ApiConformanceSmartPtr, A5_AtomicCompareExchange)
   EXPECT_FALSE(ok2);
 }
 
-// ===========================================================================
 // B 组：控制块辅助 / 库内公开入口
-// ===========================================================================
 
 TEST(ApiConformanceSmartPtr, B1_InternalSharedAndWeakPtr)
 {

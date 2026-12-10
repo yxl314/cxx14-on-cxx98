@@ -1,27 +1,17 @@
 #ifndef CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP
 #define CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP 1
 
-// ===========================================================================
 // cxx14/detail/memory/pointer_traits.hpp —— pointer_traits（公共 <memory> 面）
 //
-// 来源：GCC 6.4 libstdc++ `bits/ptr_traits.h`（154 行，C++14 分支）。
-// 保留 GCC 的 `__get_first_arg` / `__replace_first_arg` / `__make_not_void` /
-// `pointer_traits` / `pointer_traits<T*>` 结构与命名；C++98 无法使用
-// 变参模板与别名模板，改用「首参探测 + rebind 结构」等价实现：
+// 来源：GCC 6.4 libstdc++ `bits/ptr_traits.h`（C++14 分支），保留
+// `__get_first_arg` / `__replace_first_arg` / `__make_not_void` /
+// `pointer_traits` / `pointer_traits<T*>` 结构与命名；C++98 无法使用变参
+// 模板与别名模板，改用「首参探测 + rebind 结构」等价实现。
 //
-//   GCC (C++14)                         本库 (C++98)
-//   template<T, typename...> __get_first_arg< Template<T,...> >   -> 仅保留
-//       对「带 element_type 的指针类」的探测（容器/智能指针实际用法）；
-//   using rebind = typename ...            -> template<typename U> struct
-//                                             rebind { typedef ... other; }
-//   __detected_or_t<...>                   -> 重载探测 + 条件选择
-//   __ptr_rebind                           -> 同名结构（::type）
-//
-// 差异：C++98 不能对任意 `Template<T, Args...>` 做偏特化，故对不提供
-// element_type 且非内建指针的「类模板指针」不支持自动取 element_type；
-// 标准库/本库用到的指针（T*、智能指针）均覆盖。差异已写入
-// docs/cxx14差分-03-智能指针.md。
-// ===========================================================================
+// 差异（近似方向，会误判）：C++98 不能对任意 `Template<T, Args...>` 做偏特化，
+// 故对不提供 element_type 且非内建指针的「类模板指针」不支持自动取
+// element_type；标准库/本库用到的指针（T*、智能指针）均覆盖。
+// 详见 docs/cxx14差分-03-智能指针.md。
 
 #include <cstddef>
 
@@ -71,20 +61,14 @@ template<typename _Ptr, typename _Up, bool = true>
 struct __pointer_rebind
 { };
 
-// ---------------------------------------------------------------------------
 // pointer_traits 主模板（GCC: bits/ptr_traits.h 主模板）
-// ---------------------------------------------------------------------------
 template<typename _Ptr>
 struct pointer_traits
 {
-  /// The pointer type.
   typedef _Ptr pointer;
-  /// The type pointed to.
   typedef typename __pointer_element<_Ptr>::type element_type;
-  /// The type used to represent the difference between two pointers.
   typedef typename __pointer_difference<_Ptr>::type difference_type;
 
-  /// A pointer to a different type.
   template<typename _Up>
   struct rebind
   { typedef typename _Ptr::template rebind<_Up>::other other; };
@@ -94,9 +78,7 @@ struct pointer_traits
   { return _Ptr::pointer_to(__e); }
 };
 
-// ---------------------------------------------------------------------------
 // pointer_traits<T*> 偏特化（GCC: 内建指针）
-// ---------------------------------------------------------------------------
 template<typename _Tp>
 struct pointer_traits<_Tp*>
 {

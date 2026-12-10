@@ -1,19 +1,9 @@
 // tests/unit/container/adapter_stack_queue_test.cpp
 // cxx14/container/{stack,queue}.hpp 的 C++14 公开面自测 TU（纯 C++98）。
 //
-// 覆盖：
-//   1) 类型别名全表（stack/queue）；
-//   2) 构造：默认 / 显式底层容器 / 拷贝 / tag 移动 / tag 移动赋值；
-//   3) stack：empty/size/top（const 两套）、push（const& 与 tag）、pop、
-//      emplace 0~8、swap（成员 + 自由函数）、六个比较运算符；
-//   4) queue：front/back（const 两套）、push/pop/emplace/swap/比较；
-//   5) 自定义底层容器（仅提供适配器所需接口）；
-//   6) 仅 tag 可移动、不可拷贝元素（用 vector 作 stack 底层）；
-//   7) 异常安全（元素拷贝抛异常时容量/计数配平）与分配计数配平；
-//   8) 随机操作序列与 std::stack / std::queue 对照（可观察行为一致）。
-//
-// 构建：CMake 目标 cxx14_test_unit_container_container_stack_queue_test
-//       （C++98 + vendored GoogleTest 1.8.1；原 CXX14_CHECK 已迁移为 TEST/EXPECT_TRUE）
+// 覆盖类型别名、构造（默认 / 显式底层容器 / 拷贝 / tag 移动）、stack 与 queue
+// 的访问 / 修改 / emplace 0~8 / swap / 比较、自定义底层容器（仅适配器所需
+// 接口）、仅 tag 可移动元素、异常安全与分配计数配平、随机序列与 std:: 对照。
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -26,9 +16,7 @@
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 测试用类型
-// ---------------------------------------------------------------------------
 struct Movable
 {
   int v;
@@ -152,9 +140,7 @@ struct Throwing
 int Throwing::live = 0;
 bool Throwing::throw_now = false;
 
-// ---------------------------------------------------------------------------
 // 自定义底层容器（仅实现适配器所需接口，证明 container_type 可替换）
-// ---------------------------------------------------------------------------
 template <typename T>
 struct MyStackContainer
 {
@@ -311,9 +297,7 @@ struct MyQueueContainer
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1) 类型别名
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, type_aliases)
 {
   typedef cxx14::stack<int> S;
@@ -329,9 +313,7 @@ TEST(ContainerStackQueue, type_aliases)
   EXPECT_TRUE(!!((cxx14::is_same<Q::const_reference, const int &>::value)));
 }
 
-// ---------------------------------------------------------------------------
 // 2) stack：构造/赋值/访问/修改/比较
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, stack_basic)
 {
   cxx14::stack<int> s;
@@ -441,9 +423,7 @@ TEST(ContainerStackQueue, stack_basic)
   EXPECT_TRUE(cs3 == cs2);
 }
 
-// ---------------------------------------------------------------------------
 // 3) queue：构造/赋值/访问/修改/比较
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, queue_basic)
 {
   cxx14::queue<int> q;
@@ -544,11 +524,9 @@ TEST(ContainerStackQueue, queue_basic)
   EXPECT_TRUE(cq.front() == 9 && cq2.front() == 6);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 仅 tag 可移动、不可拷贝元素（stack + vector 底层）
 //    边界：deque 的 tag push 是拷贝语义（deque 文档写明），因此默认 deque
 //    不能承载不可拷贝元素；vector 的 tag push 才是转移。
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, move_only)
 {
   cxx14::stack<NonCopyable, cxx14::vector<NonCopyable> > s;
@@ -562,9 +540,7 @@ TEST(ContainerStackQueue, move_only)
   EXPECT_TRUE(s.size() == 2);
 }
 
-// ---------------------------------------------------------------------------
 // 5) 异常安全 + 分配计数
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, exception_and_alloc)
 {
   // stack<vector>：push 拷贝抛异常，vector 强保证，size 不变、存活计数配平
@@ -638,9 +614,7 @@ TEST(ContainerStackQueue, exception_and_alloc)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 6) 随机操作序列与 std::stack / std::queue 差分
-// ---------------------------------------------------------------------------
 TEST(ContainerStackQueue, differential)
 {
   cxx14::stack<int> a;
@@ -694,5 +668,3 @@ TEST(ContainerStackQueue, differential)
 }
 
 } // namespace
-
-

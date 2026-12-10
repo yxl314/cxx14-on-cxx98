@@ -1,20 +1,12 @@
 /* ===========================================================================
- * utility 契约测试：pair 的 tag 转发构造与 std::pair 互操作构造。
- *
- * 背景：C++14 的关联容器 emplace/insert/operator[] 在节点内就地构造
- * pair<const K,V>（[associative.reqmts]），依赖 pair 的转发构造
- * `pair(U1&&, U2&&)`。C++98 无右值引用/变参，本库用 tag<T> 载体表达同一语义：
- *   pair(const tag<U1>&, const tag<U2>&)   —— (tag,tag)
- *   pair(const tag<U1>&, param(T2))         —— (tag,value)
- *   pair(param(T1), const tag<U2>&)         —— (value,tag)
- * 另有 `pair(const std::pair<U1,U2>&)` 互操作构造：C++98 的 std::make_pair 返回
- * std::pair，而 C++14 习惯写法 `m.insert(std::make_pair(move(k), v))` 要求两个
- * pair 类型互通。
- *
- * 历史逃逸点：关联容器 map/unordered_map 的 move-only 键曾因 pair 缺这些入口而
- * 整类用法不可用（BUG-COMPOSITE-003 / fix_pair_tag）。本 TU 用“可观察的
- * move-only 元素 + map 消费方见证”把该契约钉住。
- * =========================================================================== */
+* utility 契约测试：pair 的 tag 转发构造与 std::pair 互操作构造。
+*
+* C++14 关联容器 emplace/insert/operator[] 在节点内就地构造 pair<const K,V>，
+* 依赖 pair 的转发构造；C++98 无右值引用/变参，本库用 tag<T> 载体表达
+* (tag,tag) / (tag,value) / (value,tag)，另有 pair(const std::pair<U1,U2>&)
+* 互操作构造（C++98 的 std::make_pair 返回 std::pair，两类型需互通）。
+* 用可观察的 move-only 元素 + map 消费方见证把该契约钉住。
+* =========================================================================== */
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/utility/utility.hpp>
@@ -204,11 +196,8 @@ TEST(UtilityPairTag, ElementTagAssignment)
 	EXPECT_TRUE(c.moved_from);
 }
 
-/* ------------------------------------------------------------------------- */
-/* pair 的 tag 移动构造/赋值（C++14 pair 移动构造/移动赋值的 C++98 载体）    */
-/* 狩猎 FIND-UTILITY-002 修复回归：pair 原先无 tag 构造/赋值入口，exchange  */
-/* 与 rvalue<pair> 载体链路对 move-only 元素 pair 不可用。                    */
-/* ------------------------------------------------------------------------- */
+/* pair 的 tag 移动构造/赋值（C++14 pair 移动构造/移动赋值的 C++98 载体）     */
+/* exchange 与 rvalue<pair> 载体链路对 move-only 元素 pair 依赖该入口。        */
 TEST(UtilityPairTag, TagMoveCtorAndAssign)
 {
 	/* tag 移动构造 + 逐元素 tag 赋值（move-only 元素） */
@@ -249,7 +238,7 @@ TEST(UtilityPairTag, TagMoveCtorAndAssign)
 	EXPECT_EQ(50, u);
 	EXPECT_EQ(60, v);
 
-	/* move-only 元素 pair 的 tag 移动构造（第二轮：源已是 moved-from） */
+	/* move-only 元素 pair 的 tag 移动构造（源已是 moved-from） */
 	cxx14::pair<MoveOnly, int> z(cxx14::move(q));
 	EXPECT_EQ(7, z.first.value);
 	EXPECT_TRUE(q.first.moved_from);

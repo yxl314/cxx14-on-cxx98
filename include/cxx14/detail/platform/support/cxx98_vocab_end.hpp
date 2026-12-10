@@ -1,12 +1,8 @@
-// ===========================================================================
 // cxx14/detail/platform/support/cxx98_vocab_end.hpp —— libstdc++ 词汇宏窗口头（pop）
 //
-// 与 <.../cxx98_vocab_begin.hpp> 成对使用：恢复公开模块聚合头 include 之前的
-// 宿主宏状态（未定义则恢复为未定义）。BUG-CXX14-003 修复（task-127）。
-// 平台条件与 begin 头一致（仅非 libstdc++ 宿主启用窗口）。
-//
-// 故意**没有 include guard**：每个窗口都要执行一次配对 pop。
-// ===========================================================================
+// 与 cxx98_vocab_begin.hpp 成对使用：恢复公开模块聚合头 include 之前的宿主宏
+// 状态（未定义则恢复为未定义）；平台条件与 begin 头一致（仅非 libstdc++ 宿主
+// 启用窗口）。故意**没有 include guard**：每个窗口都要执行一次配对 pop。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 CXX14_SYSTEM_HEADER

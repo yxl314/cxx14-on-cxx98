@@ -2,11 +2,8 @@
  * chrono 契约测试：common_type 特化（[time.duration] 20.11.4.3 / [meta.trans.other]）。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 覆盖契约（docs/test-contract/chrono.md §1.5 #42~#44）：
- *   - 2 元 duration/time_point 公共类型（period = gcd/lcm，rep = 公共 rep）；
- *   - 3~8 元 duration/time_point 公共类型（[meta.trans.other]/3 的递归定义）；
- *   - 历史 BUG-CHRONO-001（窄 rep：同 rep 不提升）与
- *     BUG-CHRONO-004（3+ 元绕过特化导致 rep/period 选错、计数截断）回归面。
+ * 契约（docs/test-contract/chrono.md §1.5 #42~#44）：2 元与 3~8 元 duration/time_point 的
+ * period = gcd/lcm、rep = 公共 rep；3+ 元必须逐级命中 2 元特化（不截断计数、不选错 period）。
  * =========================================================================== */
 
 #include <cxx14/chrono/chrono.hpp>
@@ -34,9 +31,7 @@ typedef cxx14::chrono::duration<cxx14::intmax_t, cxx14::ratio<1, 3000> > three_t
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. 1 元形态 = decay<T>（[meta.trans.other]）                              */
-/* ------------------------------------------------------------------------- */
+/* 1 元形态 = decay<T>（[meta.trans.other]） */
 TEST(ChronoCommonType, Unary)
 {
 	EXPECT_TRUE(!!(cxx14::is_same<cxx14::common_type<seconds>::type,
@@ -47,9 +42,7 @@ TEST(ChronoCommonType, Unary)
 			      seconds>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 2 元 duration 公共类型（契约 #42）                                      */
-/* ------------------------------------------------------------------------- */
+/* 2 元 duration 公共类型（契约 #42） */
 TEST(ChronoCommonType, DurationBinary)
 {
 	/* 同 rep、不同 period：period = gcd/lcm，取更细单位 */
@@ -90,7 +83,7 @@ TEST(ChronoCommonType, DurationBinary)
 			      cxx14::common_type<milli_double, centi_int>::type,
 			      milli_double>::value));
 	}
-	/* 窄 rep：同 rep 不提升（BUG-CHRONO-001 回归面） */
+	/* 窄 rep：同 rep 不提升 */
 	{
 		typedef cxx14::chrono::duration<short> dshort;
 		typedef cxx14::chrono::duration<unsigned char> duc;
@@ -108,9 +101,7 @@ TEST(ChronoCommonType, DurationBinary)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. 2 元 time_point 公共类型（契约 #43）                                    */
-/* ------------------------------------------------------------------------- */
+/* 2 元 time_point 公共类型（契约 #43） */
 TEST(ChronoCommonType, TimePointBinary)
 {
 	typedef cxx14::chrono::time_point<TestClock, seconds> tps;
@@ -125,9 +116,7 @@ TEST(ChronoCommonType, TimePointBinary)
 			      tpm>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. 3~8 元 duration 公共类型（契约 #44；BUG-CHRONO-004 回归面）             */
-/* ------------------------------------------------------------------------- */
+/* 3~8 元 duration 公共类型（契约 #44） */
 TEST(ChronoCommonType, DurationTernaryToOctal)
 {
 	/* 3 元：秒/毫秒/微秒 → 微秒 */
@@ -162,7 +151,7 @@ TEST(ChronoCommonType, DurationTernaryToOctal)
 		EXPECT_TRUE((cxx14::ratio_divide<seconds::period,
 						c6::period>::den == 1));
 	}
-	/* 关键回归：3 元 1e6 秒 / 1/3000 秒 —— 3e9 计数不得截断为 32 位负数 */
+	/* 3 元 1e6 秒 / 1/3000 秒：3e9 计数不得截断为 32 位负数 */
 	{
 		typedef cxx14::common_type<seconds, three_thousandth,
 					   milliseconds>::type ct;
@@ -174,9 +163,7 @@ TEST(ChronoCommonType, DurationTernaryToOctal)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 3 元 time_point 公共类型（契约 #44）                                    */
-/* ------------------------------------------------------------------------- */
+/* 3 元 time_point 公共类型（契约 #44） */
 TEST(ChronoCommonType, TimePointTernary)
 {
 	typedef cxx14::chrono::time_point<TestClock, seconds> tps;

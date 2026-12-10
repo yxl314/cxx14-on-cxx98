@@ -1,37 +1,20 @@
 // -*- C++ -*-
-// cxx14/detail/platform/os/win32/clock.hpp —— Win32 时钟原语（P2b）
+// cxx14/detail/platform/os/win32/clock.hpp —— Win32 时钟原语。
 //
-// 平台层 P2b：Win32 OS 后端的 clock 原语。接口按 /tmp/platform-team/
-// INTERFACE.md §3 的共享约定：
-//
-//   struct clock
-//   {
+// 平台契约（与 os/posix、os/single 的 clock 同接口）：
+//   struct clock {
 //     enum { has_monotonic = 1 };
 //     static LONGLONG now_realtime_ns();  // 绝对 CLOCK_REALTIME（Unix 纪元 ns）
 //     static LONGLONG now_monotonic_ns(); // 仅 has_monotonic=1 有效（QPC）
 //     static LONGLONG now_wall_ns();      // chrono system_clock 口径
 //   };
-//
-// 实现口径：
-//   * realtime/wall：GetSystemTimeAsFileTime 给 1601-01-01 起的 100ns 计数，
-//     减去 116444736000000000（1601→1970 的 100ns 数）得到 Unix 纪元时间。
-//     与 pthread 的 CLOCK_REALTIME 同口径：系统时间被调整时读数会跳变（B 边界）。
-//   * monotonic：QueryPerformanceCounter/QueryPerformanceFrequency。QPC 自系统
-//     启动起单调递增、不受时钟调整影响；频率在系统运行期固定，故换算可靠。
-//     QPC 的绝对起点是"启动时"，跨进程不可比（只保证同一进程内单调）。
-//   * 本文件另外提供后端内部用的绝对时间换算辅助（now_100ns / deadline_100ns /
-//     remaining_ms / sleep_for_ns）：gthread 的 timed* 接口收绝对 CLOCK_REALTIME
-//     时刻而 Win32 只有相对毫秒超时，换算集中在这里，另一处（os/win32/
-//     wait_address.hpp）复用。这些不是平台契约，P5 不需要。
-//
-// 64 位整型口径：C++98 无 ISO long long 拼写。本后端不直接写 long long/ULL，
-// 统一使用 Win32 SDK 的 LONGLONG/ULONGLONG（与 long long 同 ABI 的显式平台
-// 类型），64 位字面量用可放入 32 位 UL/L 的形式或 static_cast<ULONGLONG>
-// 计算；这样既保持 Win32 接口/ABI 不变，又不触发 -pedantic 的 long-long 扩展
-// 告警（不关闭 -pedantic、不改标准）。
-//
-// 本目录是 OS 后端轴：允许原始平台宏、系统头（<windows.h> 等）与内建；
-// 业务头/select/ 不得模仿。
+// realtime/wall：GetSystemTimeAsFileTime 减 1601→1970 的 100ns 数；系统时间被调整时读数跳变（B 边界）。
+// monotonic：QPC 自系统启动起单调、频率运行期固定；绝对起点跨进程不可比（只保证同一进程内单调）。
+// 另提供后端内部绝对时间换算辅助（now_100ns/deadline_100ns/remaining_ms/sleep_for_ns），
+// 因 Win32 只有相对毫秒超时；非平台契约。
+// 64 位整型口径：不写 long long/ULL，统一用 Win32 SDK 的 LONGLONG/ULONGLONG（同 ABI 的显式平台类型），
+// 避免 -pedantic 的 long-long 扩展告警（不关告警、不改标准）。
+// 本目录是 OS 后端轴：允许原始平台宏、系统头与内建；业务头/select/ 不得模仿。
 
 #ifndef CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP
 #define CXX14_DETAIL_PLATFORM_OS_WIN32_CLOCK_HPP 1
@@ -41,8 +24,7 @@
 # error "cxx14/detail/platform/os/win32/clock.hpp: 仅适用于 Windows（Win32 API）；其它平台请走 os/posix 或 os/single 后端"
 #endif
 
-// <windows.h> 的宏卫生：默认定义 min/max 宏并包含大量无关 API。本库是头文件
-// 库，必须不把宏泄漏给消费者：只在包含期间定义 WIN32_LEAN_AND_MEAN/NOMINMAX，
+// <windows.h> 宏卫生：只在包含期间定义 WIN32_LEAN_AND_MEAN/NOMINMAX，
 // 包含后若原本没有则恢复（不覆盖用户已有定义）。与 os/win32/gthread.hpp 同法。
 #ifndef WIN32_LEAN_AND_MEAN
 # define WIN32_LEAN_AND_MEAN 1
@@ -72,16 +54,11 @@ namespace platform
 namespace win32
 {
 
-// ===========================================================================
 // 1. 平台契约：clock（INTERFACE.md §3）
-// ===========================================================================
 
-/// QPC 频率的安全上界（Hz）：now_monotonic_ns() 的余数换算为
-/// `(__rem * 1000000000) / __freq`，需要 `__rem * 1e9` 落在 int64 内；由于
-/// `0 <= __rem < __freq`，即要求 `__freq - 1 <= INT64_MAX / 1e9` → 9223372036。
-/// 现实 QPC 频率为 10MHz（QueryPerformanceFrequency 经典值）或 TSC ≈2~4GHz
-/// （win11 实测 100ns 粒度），远低于上界；该常量仅用于防御「未来/虚拟化异常
-/// 频率」，正常路径永不触发（见 F-3，契约 docs/test-contract/chrono.md #36）。
+/// QPC 频率安全上界（Hz）：余数换算 `(__rem * 1e9) / __freq` 要不溢出 int64，
+/// 需 `__freq - 1 <= INT64_MAX / 1e9` → 9223372036。现实频率 10MHz~4GHz 远低于上界，
+/// 该常量仅防「未来/虚拟化异常频率」，正常路径永不触发（契约 docs/test-contract/chrono.md #36）。
 static const LONGLONG qpc_max_safe_frequency_hz
   = static_cast<LONGLONG>(9223) * 1000000L + 372036L;
 
@@ -104,16 +81,12 @@ struct clock
   now_wall_ns ();
 };
 
-// ===========================================================================
 // 2. 后端内部辅助：绝对时间换算（gthread / wait_address 共用）
 //
-// pthread 的 timed* 接口收「绝对 CLOCK_REALTIME 时刻」（秒+纳秒）；Win32 只有
-// 相对毫秒超时，故统一换算为「距离 deadline 的剩余毫秒」（向上取整、至少
-// 1ms——Win32 超时 0 表示立即返回，不能用来"等到 deadline"）。语义
-// 「不早于 deadline 放弃、可能晚于 deadline 返回」：Sleep/条件变量粒度 ~1ms，
-// 系统负载高时更晚。系统时间被调整时等待长度会偏离请求值（B 边界，与直接用
-// CLOCK_REALTIME 的 pthread 实现同口径）。
-// ===========================================================================
+// pthread timed* 收「绝对 CLOCK_REALTIME 时刻」，Win32 只有相对毫秒超时，故统一换算为
+// 「距 deadline 的剩余毫秒」（向上取整、至少 1ms；Win32 超时 0 表示立即返回）。
+// 语义「不早于 deadline 放弃、可能晚于 deadline 返回」；系统时间调整时等待长度会偏离
+// 请求值（B 边界，与直接使用 CLOCK_REALTIME 的 pthread 实现同口径）。
 
 /// Unix 纪元（1970-01-01）起的 100ns 计数。
 static inline ULONGLONG
@@ -171,9 +144,7 @@ sleep_for_ns (LONGLONG __nanoseconds)
   Sleep (static_cast<DWORD> (__ms));
 }
 
-// ===========================================================================
 // 3. clock 成员实现
-// ===========================================================================
 inline LONGLONG
 clock::now_realtime_ns ()
 {

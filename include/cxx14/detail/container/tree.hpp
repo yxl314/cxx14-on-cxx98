@@ -27,37 +27,19 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/tree.hpp —— 红黑树底层（关联容器前置）
 //
-// 来源：GCC 6.4 libstdc++ bits/stl_tree.h（third_party 只读参考）。
-// **口径：按 C++14 语义落地参考实现选中的实现**（C++11 主分支 / C++14 子分支
-// 的公开面保留，C++98-only 回退与 C++17+ 跳过），再用本库 cxx14 设施落地为纯 C++98：
-//   - namespace std → cxx14::detail::container；保留 _Rb_tree/_Rb_tree_node/
-//     _Rb_tree_node_base/_Rb_tree_impl/_Rb_tree_iterator 等类名、成员名、
-//     注释与算法（insert_and_rebalance / rebalance_for_erase 原文照搬）。
-//   - C++11 分支的 variadic `_M_construct_node/_M_create_node` → 0~8 元定长
-//     重载：节点内就地构造 value_type（emplace 不再构造临时对象再拷贝）。
-//   - C++11 分支的右值引用/完美转发/移动语义 → cxx14::tag<T> 载体：
-//       * `_Rb_tree(_Rb_tree&&)` 等 → `_Rb_tree(const cxx14::tag<_Rb_tree>&)`
-//         （O(1) 接管节点，源树置空；分配器扩展移动构造按分配器相等性分派）；
-//       * `_Arg&&` 插入入口 → `const value_type&` 入口（等价：本库公共容器层
-//         的 tag 元素插入落地为拷贝，见 map/set 头说明）。
-//   - C++11 分支 erase(iterator)/erase(range) 返回 iterator（DR 130）；
-//   - C++11 分支的 allocator 传播（std::__alloc_on_copy/move、propagate_on_
-//     container_*）在本库 allocator_traits 的 C++98 简化契约（固定不传播）
-//     下是死代码，按等价省略；
-//   - constexpr/noexcept/using 别名/=delete/nullptr → C++98 化（throw()；
-//     =delete → private 声明不定义；nullptr → 0）；
-//   - C++14 子分支的透明查找（_M_find_tr/_M_lower_bound_tr/_M_upper_bound_tr/
-//     _M_equal_range_tr/_M_count_tr + __assoc_has_is_transparent）已按 GCC 6.4
-//     C++14 分支移植：C++98 用 sizeof 探针替代 __void_t；公共 map/set 的
-//     透明重载用 __assoc_is_transparent + enable_if 收窄（B 类边界）；
-//   - C++17 node handle/take/merge 与 C++20 接口不实现。
-//
-// 逐条分支矩阵（33 处标准版本条件的处置/落地行号）：
-//   docs/cxx14差分-02-STL.md
-// ===========================================================================
+// 来源：GCC 6.4 libstdc++ bits/stl_tree.h（third_party 只读参考）。口径：按
+// C++14 语义落地参考实现选中的实现（C++11 主分支 / C++14 子分支的公开面），
+// 再用 cxx14 设施落地为纯 C++98：namespace std → cxx14::detail::container，
+// 保留 _Rb_tree/_Rb_tree_node/_Rb_tree_iterator 等类名、成员名与算法原文。
+// C++98 化：variadic 构造 → 0~8 元定长重载（节点就地构造）；右值引用/完美
+// 转发/移动语义 → cxx14::tag<T> 载体（O(1) 接管，分配器扩展移动按相等性分派）；
+// constexpr/noexcept/using/=delete/nullptr → throw()/私有声明/0；allocator 传播
+// 固定不传播（死代码，等价省略）。
+// C++14 子分支的透明查找已移植（C++98 用 sizeof 探针替代 __void_t；公共
+// map/set 的透明重载用 __assoc_is_transparent + enable_if 收窄，B 类边界）。
+// C++17 node handle/take/merge 与 C++20 接口不实现。
 
 #include <cstddef>
 #include <new>
@@ -74,12 +56,10 @@
 
 #include <cxx14/move/move.hpp>
 
-// ---------------------------------------------------------------------------
 // C++98 定长变参模拟（GCC 6.4 原文 variadic 模板/_Args&&... 的落地）
 //   CXX14_TREE_NODE_CTOR_n : _M_construct_node/_M_create_node 的 n 元重载
 //   CXX14_TREE_EMPLACE_n   : _M_emplace_{unique,equal,hint_unique,hint_equal}
 // 仅本头使用，文件末尾 #undef；不跨头，不污染下游 TU。
-// ---------------------------------------------------------------------------
 #define CXX14_TREE_NODE_CTOR_0()                                               \
 	void                                                                          \
 	_M_construct_node(_Link_type __node)                                          \
@@ -442,7 +422,6 @@
 	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); }
 
-
 namespace cxx14
 {
 namespace detail
@@ -538,16 +517,11 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
    const _Rb_tree_node_base*
   _Rb_tree_decrement(const _Rb_tree_node_base* __x) throw ();
 
-
-
-
-// ---------------------------------------------------------------------------
 // 节点遍历 / 旋转 / 插入再平衡 / 删除再平衡 / black_count
 //
 // GCC 6.4 把这些定义放在 src/c++98/tree.cc（编译进 libstdc++）；本库不提供
 // 库外 .cc，故在头内实现；算法与 GCC 6.4 tree.cc 原文一致（含 header 节点
 // 的 root/leftmost/rightmost 维护）。
-// ---------------------------------------------------------------------------
   static inline _Rb_tree_node_base*
   local_Rb_tree_increment(_Rb_tree_node_base* __x) throw ()
   {
@@ -1125,8 +1099,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
   _Rb_tree_rebalance_for_erase(_Rb_tree_node_base* const __z,
 			       _Rb_tree_node_base& __header) throw ();
 
-
-  // ---------------------------------------------------------------------------
   // C++14 透明查找（is_transparent）探测（GCC 6.4 bits/stl_tree.h L344-357 改造）
   //
   // GCC 用 `__void_t<typename _Cmp::is_transparent>` 做 SFINAE；C++98 没有
@@ -1137,7 +1109,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
   // operator() 能同时接受 key_type 与查找实参类型；本库只在编译期做
   // 「是否有 is_transparent」的 SFINAE 收窄，operator() 的转换能力由
   // 比较器自身决定（与 C++14 标准一致）。不满足时该重载从候选集移除。
-  // ---------------------------------------------------------------------------
   template<typename _Cmp>
     struct __assoc_has_is_transparent
     {
@@ -1204,7 +1175,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	  else
 	    _M_nodes = 0;
 	}
-
 
 	~_Reuse_or_alloc_node()
 	{ _M_t._M_erase(static_cast<_Link_type>(_M_root)); }
@@ -1386,7 +1356,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	  : _Node_allocator(__a.get()), _M_key_compare(__comp), _M_header(),
 	    _M_node_count(0)
 	  { _M_initialize(); }
-
 
 	  void
 	  _M_reset()
@@ -1704,7 +1673,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	    _M_impl._M_node_count = __x._M_impl._M_node_count;
 	  }
       }
-
 
       // ===== C++11 主分支（源 L840-870）：分配器扩展构造与 tag 移动构造 =====
       // C++14 参考实现提供下列 C++11 新增构造；C++98 落地：
@@ -2058,7 +2026,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	  return pair<const_iterator, const_iterator>(__low, __high);
 	}
 
-
       // ===== C++11 主分支（源 L1244-1276）：移动赋值与元素级重建助手 =====
       /// C++14 `operator=(_Rb_tree&&)` 的 C++98 载体形态（定义见类外）。
       _Rb_tree&
@@ -2154,7 +2121,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	 _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>& __y)
     { __x.swap(__y); }
 
-
   template<typename _Key, typename _Val, typename _KeyOfValue,
            typename _Compare, typename _Alloc>
     _Rb_tree<_Key, _Val, _KeyOfValue, _Compare, _Alloc>&
@@ -2184,12 +2150,10 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       return *this;
     }
 
-  // ===========================================================================
   // C++11 主分支（源 L1334-1472）：移动构造 / 移动赋值实现。
   // C++98 落地：lambda → _Alloc_node/_Reuse_or_alloc_node；std::move_if_noexcept
   // → 复制；std::true_type/false_type → cxx14::true_type/false_type；
   // std::__alloc_on_move → 本库分配器不传播，省略（等价死代码）。
-  // ===========================================================================
   template<typename _Key, typename _Val, typename _KeyOfValue,
            typename _Compare, typename _Alloc>
     void
@@ -2833,7 +2797,6 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
 	return _M_insert_equal_lower(__v);
       }
-
 
   template<typename _Key, typename _Val, typename _KoV,
            typename _Cmp, typename _Alloc>

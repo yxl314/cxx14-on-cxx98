@@ -1,25 +1,16 @@
-// ===========================================================================
 // tests/unit/smart_ptr/unique_ptr_bug_gcc_adapted_test.cpp
 //
-// 把 GCC 6.4 原生测试集中因“测试源码用 C++11 语法/设施”被运行器跳过的
-// 但语义本身在 C++98 可表达的 unique_ptr 用例，改写成纯 C++98 回归测试
+// GCC 6.4 原生测试集中因“测试源码用 C++11 语法/设施”被跳过、但语义本身在
+// C++98 可表达的 unique_ptr 用例，改写为纯 C++98 回归测试
 // （对应 third_party/gcc-6.4/testsuite/20_util/unique_ptr/）：
-//
-//   1) comparison/dr1401.cc     —— 与 nullptr 的六个比较运算符（单对象/数组）
-//   2) hash/1.cc                —— cxx14::hash<unique_ptr> 与 hash<pointer>
-//   一致 3) assign/48635.cc          ——
-//   引用形删除器移动赋值走“拷贝赋值”而非移动赋值 4)
-//   requirements/pointer_type.cc / pointer_type_array.cc
-//                               —— pointer 成员类型（含 D::pointer）静态检查
-//                                  （类花式指针的可用性另见
-//                                    unique_ptr_bug_fancy_pointer_test.cpp）
+//   comparison/dr1401.cc：与 nullptr 的六个比较运算符（单对象/数组）；
+//   hash/1.cc：cxx14::hash<unique_ptr> 与 hash<pointer> 一致；
+//   assign/48635.cc：引用形删除器移动赋值走“拷贝赋值”而非移动赋值；
+//   requirements/pointer_type[_array].cc：pointer 成员类型（含 D::pointer）静态检查
+//   （类花式指针的可用性另见 unique_ptr_bug_fancy_pointer_test.cpp）。
 //
 // 这些用例只有 std::/C++11 语法差异（std::nullptr_t、std::move、std::hash、
-// = default、静态断言形式），不含 C++11 语义本身，故可在 cxx14 上等价表达。
-//
-// 编译（C++98，三端 0 警告）：
-//   g++ -std=c++98 -Wall -Wextra -pedantic -Werror -I include <本文件>
-// ===========================================================================
+// = default、静态断言形式），不含 C++11 语义本身。
 
 #include <gtest/gtest.h>
 #include <cstddef>

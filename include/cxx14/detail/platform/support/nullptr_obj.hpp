@@ -1,7 +1,6 @@
 #ifndef CXX14_DETAIL_NULLPTR_OBJ_HPP
 #define CXX14_DETAIL_NULLPTR_OBJ_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/support/nullptr_obj.hpp —— C++98 nullptr 替身对象（内部实现头）
 //
 // 背景：GCC 原文（unique_ptr / shared_ptr）大量使用 C++11 关键字 nullptr。
@@ -19,8 +18,7 @@
 //   标识符 nullptr 的 C++11 兼容告警不会出现；该 pragma 保留用于屏蔽
 //   老工具链对内部实现头的其它诊断。
 //
-// 注意：本头由库内部头包含，消费者不要直接包含（布局守卫 L5）。
-// ===========================================================================
+// 注意：本头由库内部头包含，消费者不要直接包含。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 CXX14_SYSTEM_HEADER

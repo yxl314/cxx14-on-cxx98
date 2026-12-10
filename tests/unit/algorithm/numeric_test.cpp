@@ -1,12 +1,6 @@
-/* ===========================================================================
- * algorithm 数值算法黑盒测试（[numeric.ops] 26.7 / <numeric>）。
- *
- * 覆盖：accumulate（2 形态）/ inner_product（2 形态）/ partial_sum（2 形态）/
- *       adjacent_difference（2 形态）/ iota。
- * 边界：空区间、单元素、自定义初值类型（long/double 提升）、自定义二元运算、
- *       返回值（输出迭代器终点）；C++17 的 gcd/lcm/reduce 等显式不提供
- *       由负向测试覆盖（tests/negative/algorithm/）。
- * =========================================================================== */
+/* algorithm 数值算法黑盒测试（[numeric.ops] / <numeric>）。
+ * 边界：空区间、单元素、自定义初值类型（long 提升）、自定义二元运算、
+ * 返回输出迭代器终点；C++17 的 gcd/lcm/reduce 等显式不提供（见负向测试）。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 
@@ -45,7 +39,6 @@ struct Add
 	int operator()(int __x, int __prev) const { return __x + __prev; }
 };
 
-/* iota 的自增类型 */
 struct Counter
 {
 	int n;
@@ -58,9 +51,6 @@ struct Counter
 	operator int() const { return n; }
 };
 
-/* ------------------------------------------------------------------------- */
-/* accumulate                                                                */
-/* ------------------------------------------------------------------------- */
 TEST(AlgorithmNumeric, Accumulate)
 {
 	const int a[5] = {1, 2, 3, 4, 5};
@@ -74,9 +64,6 @@ TEST(AlgorithmNumeric, Accumulate)
 	EXPECT_EQ(cxx14::accumulate(a, a, 7, Mul()), 7);
 }
 
-/* ------------------------------------------------------------------------- */
-/* inner_product                                                             */
-/* ------------------------------------------------------------------------- */
 TEST(AlgorithmNumeric, InnerProduct)
 {
 	const int a[4] = {1, 2, 3, 4};
@@ -92,9 +79,6 @@ TEST(AlgorithmNumeric, InnerProduct)
 	EXPECT_EQ(cxx14::inner_product(a, a + 4, b, 100, SubMul(), Mul2()), 30);
 }
 
-/* ------------------------------------------------------------------------- */
-/* partial_sum                                                               */
-/* ------------------------------------------------------------------------- */
 TEST(AlgorithmNumeric, PartialSum)
 {
 	const int a[5] = {1, 2, 3, 4, 5};
@@ -116,9 +100,6 @@ TEST(AlgorithmNumeric, PartialSum)
 	EXPECT_EQ(cxx14::partial_sum(a, a, out, Mul()), out);
 }
 
-/* ------------------------------------------------------------------------- */
-/* adjacent_difference                                                       */
-/* ------------------------------------------------------------------------- */
 TEST(AlgorithmNumeric, AdjacentDifference)
 {
 	const int a[5] = {2, 5, 9, 14, 20};
@@ -140,9 +121,6 @@ TEST(AlgorithmNumeric, AdjacentDifference)
 	EXPECT_EQ(cxx14::adjacent_difference(a, a, out, Add()), out);
 }
 
-/* ------------------------------------------------------------------------- */
-/* iota                                                                      */
-/* ------------------------------------------------------------------------- */
 TEST(AlgorithmNumeric, Iota)
 {
 	int a[5] = {0, 0, 0, 0, 0};

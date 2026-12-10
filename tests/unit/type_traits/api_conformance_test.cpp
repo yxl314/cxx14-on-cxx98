@@ -1,25 +1,6 @@
-/* ===========================================================================
- * type_traits 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸，task-66）
- *
- * 目的：把 docs/test-contract/type_traits.md §1 的每一条 A/B 契约行（共 89 行）
- * 变成「可编译的实例化检查 + 真实触发」：
- *   - 变换 trait：用 CXX14_CONFORMANCE_SAME 精确锁定 ::type（别名/模板不存在
- *     → 编译失败，这是我们要的 bug 信号）；
- *   - 判定/关系 trait：锁定 ::type 为 integral_constant<bool, value> 的
- *     真/假类型（C++98 无 static_assert，用 static_require 载体在编译期断言）；
- *   - 类/函数/成员/别名存在性：CXX14_CONFORMANCE_TYPE / _FUNC / _MEMBER。
- *
- * 边界覆盖：void / const / volatile / 引用 / 数组（含未知界）/ 函数 /
- * 成员指针 / 空类 / 不完整类型 / 枚举 / 整型长宽（64 位载体用
- * cxx14::detail::uint64_t，不使用 long long 词法）。B 类契约行的近似档位
- * 决定的取值（例如无内建老编译器的保守假阴性）不在此断言——那些由
- * tests/unit/type_traits/construct_test.cpp 按能力宏分档覆盖；本文件只断言
- * 「所有受支持编译器档位取值一致」的形态，保证 gcc4.4/clang3.4/MSVC2015 可编。
- *
- * 门禁：tools/conformance_guard.py（每个 A/B 行一个 CONFORMANCE-ROW 标记，
- * 标记块内必须有 CXX14_CONFORMANCE_* 宏；探针文件禁止条件编译）。
- * 行为正确性由既有 5 个 gtest TU + oracle 差分 + 43 负向用例保证。
- * =========================================================================== */
+/* type_traits 公开接口签名级一致性探针：把 docs/test-contract/type_traits.md
+ * §1 的每条 A/B 契约行变成可编译的实例化检查（::type / 值 / 存在性），
+ * 只断言所有受支持编译器档位取值一致的形态；64 位载体用 uint64_t。 */
 
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>

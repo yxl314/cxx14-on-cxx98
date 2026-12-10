@@ -1,18 +1,12 @@
 /* ===========================================================================
- * iterator 实例化矩阵（v8.3.1）：类型类别 × 迭代器类别 × 代理引用（真实项目
- * 移植 findings.md B2/B3/B8 的最小复现面在测试侧的固化）。
+ * iterator 实例化矩阵：类型类别 × 迭代器类别 × 代理引用 × 适配器的组合实例化
+ * （类型：整型/枚举/指针/const/用户类/函数指针；迭代器：输入~随机访问，自研 +
+ * 裸指针 + 宿主 std + 本库容器；代理：vector<bool> / ProxyIterator；适配器：
+ * reverse_iterator / move_iterator / 插入迭代器 / 流迭代器）。
  *
- * 矩阵维度：
- *   类型：整型 / 枚举 / 指针 / const / 用户类 / 函数指针
- *   迭代器类别：输入 / 前向 / 双向 / 随机访问（自研最小迭代器 + 裸指针 +
- *               宿主 std 容器迭代器 + 本库容器迭代器）
- *   代理：vector<bool> 代理引用、自研 ProxyIterator（返回非引用代理）
- *   适配器：reverse_iterator / move_iterator / 插入迭代器 / 流迭代器
- *
- * 编译期断言用「数组尺寸 typedef」（C++98 无 static_assert），运行期每个实例化
- * 至少真实调用一次（避免只声明不实例化的死代码）。成员-only range 是 C++98
- * 语言边界（泛型 begin/end 的返回类型是嵌套 iterator typedef），本文件只锁
- * C++98 可用面并在依赖处注明。
+ * 编译期断言用「数组尺寸 typedef」（C++98 无 static_assert），运行期每个实例化至少真实
+ * 调用一次。成员-only range 是 C++98 语言边界（泛型 begin/end 返回嵌套 iterator typedef），
+ * 本文件只锁 C++98 可用面并在依赖处注明。
  * =========================================================================== */
 
 #include <cxx14/container/container.hpp>
@@ -207,8 +201,8 @@ CXX14_MATRIX_SAME(TraitsBoolProxy::value_type, bool);
 CXX14_MATRIX_CHECK((!cxx14::is_same<TraitsBoolProxy::reference, bool&>::value));
 CXX14_MATRIX_CHECK((!cxx14::is_same<TraitsBoolProxy::reference, bool>::value));
 
-// 类别关系：派生 tag 的"是输入迭代器"语义（宿主 std 与本库两套 tag 的边界，
-// B3：两套类型 is_same 全 false，只能经值语义互操作，不能按 std 类型分派）。
+// 类别关系：派生 tag 的"是输入迭代器"语义（宿主 std 与本库两套 tag 的边界：
+// 两套类型 is_same 全 false，只能经值语义互操作，不能按 std 类型分派）。
 CXX14_MATRIX_CHECK((cxx14::is_convertible<cxx14::forward_iterator_tag*,
                                             cxx14::input_iterator_tag*>::value));
 CXX14_MATRIX_CHECK((cxx14::is_convertible<cxx14::bidirectional_iterator_tag*,
@@ -218,7 +212,6 @@ CXX14_MATRIX_CHECK((cxx14::is_convertible<cxx14::random_access_iterator_tag*,
 CXX14_MATRIX_CHECK((!cxx14::is_same<cxx14::random_access_iterator_tag,
                                     ::std::random_access_iterator_tag>::value));
 
-// 适配器/函数返回值签名矩阵。
 typedef cxx14::reverse_iterator<RandomIt<Widget> > RevRandomWidget;
 typedef cxx14::move_iterator<RandomIt<Widget> > MoveRandomWidget;
 CXX14_MATRIX_SAME(RevRandomWidget::iterator_type, RandomIt<Widget>);

@@ -1,14 +1,10 @@
-// ===========================================================================
-// atomic_types_test.cpp —— atomic 模块类型面契约（[atomics.types.generic]）
-//
+// atomic 模块类型面契约（[atomics.types.generic]）。
 // 覆盖：36 个 atomic_* 类型别名指向正确特化；value_type/difference_type；
 //       10 个 ATOMIC_*_LOCK_FREE 宏存在且取值合法；is_lock_free() 与宏的
-//       "宏=2 ⇒ true / 宏=0 ⇒ false" 一致性（BUG-atomic-002 回归），含
-//       -m32 下 atomic<long long> 场景（该 TU 在 -m32 构建即验证）；
-//       atomic<T>/atomic_flag 的默认构造零初始化（本库文档化差异 B 类）；
-//       operator= / 转换运算符返回值语义；sizeof 基本布局。
+//       "宏=2 ⇒ true / 宏=0 ⇒ false" 一致性，含 -m32 下 atomic<long long> 场景
+//       （该 TU 在 -m32 构建即验证）；atomic<T>/atomic_flag 的默认构造零初始化
+//       （本库文档化差异 B 类）；operator= / 转换运算符返回值语义；sizeof 基本布局。
 // 黑盒：只 include <cxx14/atomic/atomic.hpp>。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -17,18 +13,16 @@
 #include <climits>
 #include <cstddef>
 
-/* P2-2（task-17 修复回归）：C++14 [atomics.types.generic] 要求
- * `atomic<T>`（含 atomic_flag）是 trivially destructible。实现已删除全部
- * 用户定义空析构（改隐式析构）→ 本 TU 以编译器内建做编译期断言：
+/* C++14 [atomics.types.generic] 要求 `atomic<T>`（含 atomic_flag）是 trivially
+ * destructible；实现删除全部用户定义空析构（改隐式析构）→ 本 TU 以编译器内建
+ * 做编译期断言：
  *   * 断言失败 = 头文件里重新引入了用户定义析构（数组负长度编译错误）；
  *   * GCC 与 Clang>=4 的 C++98 模式均支持对应内建（MSVC 走 _Interlocked* 后端，
- *     由 win11 矩阵的 std::is_trivially_destructible 用例覆盖）。
- *
- * centos6 矩阵（task-49/56/57）：clang 3.4.2 **没有** `__is_trivially_destructible`
- * 内建（实测 `clang++ -std=c++98` 报 "expected '(' for function-style cast or
- * type construction"），该编译器下**明确 SKIP 本编译期断言**（不是放行语义：
- * 原子实现本身仍由 gcc4.4.7/clang>=4/MSVC 矩阵的同一断言语义锁定）；
- * 仅在 clang<4 无该内建时跳过，其余编译器保持断言。 */
+ *     由 std::is_trivially_destructible 用例覆盖）。
+ *   * clang 3.4.2 没有 `__is_trivially_destructible` 内建（`clang++ -std=c++98`
+ *     报 "expected '(' for function-style cast or type construction"），该编译器
+ *     下明确 SKIP 本编译期断言（不是放行语义：原子实现本身仍由
+ *     gcc4.4.7/clang>=4/MSVC 的同一断言语义锁定）；其余编译器保持断言。 */
 #if defined(__clang__) && __clang_major__ >= 4
 typedef char atomic_require_trivially_destructible
     [__is_trivially_destructible(cxx14::atomic_int)
@@ -97,10 +91,10 @@ void want_uintmax(cxx14::atomic<cxx14::atomic_uintmax_t::value_type> *) {}
 void want_int_type(int) {}
 void want_ptrdiff_type(::std::ptrdiff_t) {}
 
-/* is_lock_free 与 ATOMIC_*_LOCK_FREE 的一致性（[atomics.lockfree] P1/P2）：
+/* is_lock_free 与 ATOMIC_*_LOCK_FREE 的一致性（[atomics.lockfree]）：
  * 宏 = 2（恒无锁）⇒ is_lock_free() 必须 true；宏 = 0（恒有锁）⇒ 必须 false；
  * 宏 = 1（运行时决定）→ 不做方向断言，但仍与 atomic_is_lock_free() 一致。
- * 该断言在 -m32 下对 atomic<long long>（历史 BUG-atomic-002）是本回归点。 */
+ * 该断言在 -m32 下对 atomic<long long> 是本回归点。 */
 #define ATOMIC_EXPECT_LOCK_FREE(ATOMIC_TYPE, LF_MACRO)                       \
 	do                                                                     \
 	{                                                                      \

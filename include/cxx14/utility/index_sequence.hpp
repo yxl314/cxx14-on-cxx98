@@ -28,43 +28,23 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/utility/index_sequence.hpp —— integer_sequence / index_sequence
 //
-// 来源（third_party/gcc-6.4/include/c++/6/utility，按 C++14 语义落地）：
-// 保留 GCC 的公开面
-//   integer_sequence / _Make_integer_sequence / make_integer_sequence /
-//   index_sequence / make_index_sequence / index_sequence_for
-// 的结构与命名。
-//
+// 来源：GCC 6.4 libstdc++ <utility> 的 C++14 分支（third_party 只读参考），
+// 保留 integer_sequence / make_integer_sequence / index_sequence 等公开面结构。
 // 与 GCC 原实现的差异（C++98 语言限制 ⇒ 编码替换，语义等价）：
-//   - GCC `_Index_tuple<size_t... _Idx>` 用参数包，`_Itup_cat` 用包展开
-//     `_Index_tuple<_Ind1..., (_Ind2 + sizeof...(_Ind1))...>` 拼接，实例化
-//     深度 O(log N)。C++98 没有参数包/包展开；**任何“物化”的 typelist 编码**
-//     （cons 表）其 tuple_size/tuple_element/concat 的递归深度都是 O(N)，
-//     逐元素递归的 _Seq_add/_Seq_cast 同样无济于事 —— 旧实现即因此在大 N
-//     撞默认模板深度（GCC N≥897、Clang N≥1022 硬错，clang-18 N=1024 ICE）。
-//   - 因此 make_integer_sequence / make_index_sequence 改产**惰性区间编码**
-//     `detail::_Index_range<_Tp, _Offset, _Num>`：只记（起值, 长度），第 I 个
-//     元素由 tuple_element<_I, ...> 用算术 O(1) 得到，实例化深度 O(1)。
-//     make_index_sequence<16384> 在默认 -ftemplate-depth（GCC 900 /
-//     Clang 1024）下即可编译，与 std C++14 同规模可用。
-//   - 序列的读取接口不变：tuple_size / tuple_element / seq_at / cv 转发对
-//     惰性区间与显式 typelist 编码（旧调用点仍可写
-//     `integer_sequence<int, typelist<integral_constant<int,0>, ...> >`）都可用。
-//     `integer_sequence<_Tp, _TL>` 的第二形参因此由“类型表”放宽为“序列编码”。
-//   - 非类型形参类型保留 GCC 的 `_Tp _Num`（旧实现误改成 size_t，会接受 std
-//     拒绝的越界 N，如 make_integer_sequence<char, 200> 生成截断值）；负长度用
-//     _Seq_check 的未定义特化等价于 GCC 的 static_assert(_Num >= 0)。
-//   - `static constexpr size_t size()` -> `static const std::size_t size`；
-//   - index_sequence_for 的变参类型包 -> 单类型表形参（C++98 无变参模板）。
-// 修复（git 历史归档（utility.md））：
-//   - BUG-UTILITY-005：make_integer_sequence/make_index_sequence 大 N 模板深度
-//     硬错（clang-18 N=1024 ICE）—— 改惰性区间编码，N=16384 默认深度可用。
-//   - BUG-UTILITY-008：_Num 形参类型从 size_t 恢复为 _Tp，拒绝 std 拒绝的
-//     越界 N（如 make_integer_sequence<char, 200>），并保留负长度拒绝语义。
+//   - C++98 无参数包/包展开，任何“物化”typelist 编码的递归深度都是 O(N)；
+//     故 make_integer_sequence / make_index_sequence 改产**惰性区间编码**
+//     detail::_Index_range<_Tp, _Offset, _Num>（只记起值/长度，第 I 个元素由
+//     tuple_element 用算术 O(1) 得到，实例化深度 O(1)，N=16384 默认深度可用）。
+//   - 序列读取接口不变：tuple_size/tuple_element/seq_at/cv 转发对惰性区间与
+//     显式 typelist 编码都可用（integer_sequence 第二形参放宽为序列编码）。
+//   - 非类型形参保留 GCC 的 `_Tp _Num`（拒绝越界 N，如
+//     make_integer_sequence<char, 200>）；负长度用 _Seq_check 未定义特化等价于
+//     static_assert(_Num >= 0)；`static constexpr size_t size()` →
+//     `static const std::size_t size`；index_sequence_for 的变参类型包 →
+//     单类型表形参。
 // 边界见 docs/cxx14差分-02-STL.md。
-// ===========================================================================
 
 #include <cstddef>
 

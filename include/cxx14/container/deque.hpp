@@ -1,7 +1,6 @@
 // Deque implementation -*- C++ -*-
 
 // Copyright (C) 2001-2016 Free Software Foundation, Inc.
-//
 // This file is part of the GNU ISO C++ Library.  This library is free
 // software; you can redistribute it and/or modify it under the
 // terms of the GNU General Public License as published by the
@@ -53,56 +52,27 @@
  *  Do not attempt to use it directly. @headername{deque}
  */
 
-// ===========================================================================
 // cxx14/container/deque.hpp —— std::deque 的 C++98 改造版（GCC 6.4 源码拷贝改造）
-//
-// 来源：GCC 6.4 libstdc++ `bits/stl_deque.h`（2283 行）与 `bits/deque.tcc`
-//       （1096 行）。保留 `_Deque_base` / `_Deque_iterator` / `_Deque_impl` /
-//       `_S_buffer_size` / `_M_*` 等类名、成员名、注释与控制流，逐段移植。
-//
-// C++11/14/17 设施处理（与全库其它容器任务一致）：
-//   - 右值引用（deque&&、value_type&&）→ cxx14::tag<T> 载体 + cxx14::move；
-//     容器 tag 移动构造/赋值 O(1) 接管 map，源容器变为空；
-//   - 变参模板 emplace/emplace_back/emplace_front → 0~8 元定长重载，
-//     快路径用 allocator_traits::construct 就地构造；节点边界/中间位置的慢
-//     路径也把实参原样转发到目标节点就地构造（XM-2/BUG-COMPOSITE-001 修复：
-//     emplace 不再“先构造临时对象再拷贝插入”，元素自身拷贝 0 次，与 std 一致）；
-//   - emplace 中 std::forward 按 C++98 语义退化为 const 引用转发；
-//   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写或去掉；
-//   - initializer_list 构造/赋值/插入不实现（C++98 无法模拟）；
-//   - C++17 废弃接口（如旧式 allocator 成员）不实现；
-//   - C++14 口径（GCC 6.4 参考实现的 C++14 语义）按
-//     docs/cxx14差分-02-STL.md 逐条核对并落地：deque(n)/deque(n,alloc)
-//     拆成「默认初始化」与「n 份拷贝」两个构造（_M_default_initialize）、
-//     resize(n) → _M_default_append、shrink_to_fit() → _M_shrink_to_fit、
-//     insert* 返回 iterator 且位置类型为 const_iterator、copy+allocator 构造。
-//
-// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
-//   - 移动构造/移动赋值在 C++98 下不标注 noexcept；
-//   - 元素搬移按 move_if_noexcept 分派：有 tag 移动入口的元素真正搬移（实现
-//     GCC 的 _GLIBCXX_MOVE/MOVE3/MOVE_BACKWARD3），无 tag 移动入口的元素退化
-//     为拷贝（对应 C++14 中无移动构造时移动退化为拷贝）；__uninitialized_*
-//     等未初始化区间构造仍为拷贝语义；
-//   - tag 载体插入（push_front/push_back/insert(tag)）命中移动语义（源被搬
-//     空，move-only 元素可用）；push/pop 等未标 tag 的入口仍按 const T& 拷贝；
-//   - swap/tag 移动假设两个 deque 的分配器相等（C++98 标准同样要求）；
-//   - 迭代器/引用失效语义与 GCC 6.4 完全一致（map 重分配使全部失效，
-//     首尾插入只使迭代器失效、引用保持有效等）。
-//
-//
-// B 类边界（C++98 载体，必须按此使用才可移植）：
-//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个
-//      实参必须编译失败（负向用例固化）；超出请显式构造 value_type 再插入；
-//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x)
-//      才会命中移动/载体重载，否则按 const T& 拷贝（无隐式右值推导）；注意
-//      C++14 里 `push_back(T(1))` 这类“临时对象实参”会命中 T&& 移动重载，
-//      C++98 没有右值引用无法区分，只能绑定 const T& 拷贝 —— move-only 元素
-//      必须写成 `push_back(cxx14::move(named_lvalue))`；
-//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）；
-//      透明比较器查找需比较器自带 `is_transparent`（SFINAE，见有序关联容器）。
-// 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
-// 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
-// ===========================================================================
+
+// 来源：GCC 6.4 libstdc++ `bits/stl_deque.h` 与 `bits/deque.tcc`。保留
+// `_Deque_base` / `_Deque_iterator` / `_Deque_impl` / `_S_buffer_size` 等类名、
+// 成员名与控制流，逐段移植。
+
+// C++98 载体（B 类边界，必须按此使用才可移植）：
+//   1) emplace 族变参上限 0~8 元（variadic::construct 定长展开），第 9 个实参
+//      必须编译失败；超出请显式构造 value_type 再插入；
+//   2) C++11 右值重载一律改为 cxx14::tag<T> 载体：调用点写 cxx14::move(x) 才会
+//      命中移动重载，否则按 const T& 拷贝（C++14 的 `push_back(T(1))` 会命中
+//      T&&，C++98 无法区分；move-only 元素必须写 cxx14::move(named_lvalue)）；
+//   3) 不提供 initializer_list 构造/插入、容器级 constexpr 求值（C 类）。
+
+// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：移动构造/赋值不标注
+// noexcept；元素搬移按 move_if_noexcept 分派（有 tag 移动入口才真正搬移，否则
+// 拷贝；__uninitialized_* 区间构造仍为拷贝语义）；swap/tag 移动假设分配器相等；
+// 迭代器/引用失效语义与 GCC 6.4 完全一致（map 重分配使全部失效，首尾插入只使
+// 迭代器失效、引用保持有效）。
+// 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp> 或伞头
+// <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
 #ifndef CXX14_CONTAINER_DEQUE_HPP
 #define CXX14_CONTAINER_DEQUE_HPP 1
 
@@ -137,14 +107,11 @@ namespace cxx14
 using ::std::size_t;
 using ::std::ptrdiff_t;
 
-// ===========================================================================
 // deque 内部辅助设施（本头私有命名空间，避免与其它容器任务生成的重名符号
 // 在 container/container.hpp 聚合时冲突）。
-//
 // GCC 6.4 的这些设施在 bits/stl_uninitialized.h 的 std 命名空间里；容器源码
 // 用 std::__uninitialized_* 调用。C++98 版只需拷贝语义（没有移动构造），
 // 这里按 GCC 语义实现所需子集，异常时销毁已构造区间并重新抛出。
-// ===========================================================================
 namespace __deque_detail
 {
 
@@ -168,16 +135,13 @@ _Destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc& __alloc)
     _Traits::destroy(__alloc, cxx14::addressof(*__first));
 }
 
-// ---------------------------------------------------------------------------
 // tag 载体的构造/赋值分派（BUG-COMPOSITE-001 / XM-2 适配）。
-//
 // C++14 中 `push_back(std::move(x))` 对“有移动构造”的元素走移动构造，对
 // “无移动构造但可拷贝”的类型 T&& 绑定拷贝构造（可观察行为是拷贝）。本库用
 // tag<T> 载体表达右值，这里按同一规则分派（与 vector 的适配层 5b 同构）：
 //   - T 有 tag 移动构造 -> 真正转移；
 //   - T 无 tag 移动构造 -> 退化为拷贝；
 //   - 赋值优先用 tag 移动赋值，其次经 tag 临时对象 + 普通赋值，最后拷贝。
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 struct __has_tag_assign
 {
@@ -323,14 +287,11 @@ __move_backward_a(_BidirectionalIterator __first,
     }
 }
 
-// ---------------------------------------------------------------------------
 // emplace 慢路径的“就地构造器”（0~8 元定长，XM-2 / BUG-COMPOSITE-001 适配）。
-//
 // GCC 6.4 的变参 emplace_back/emplace_front/emplace 慢路径把 std::forward 后
 // 的实参直接交给 _M_push_back_aux/_M_push_front_aux/_M_insert_aux 在目标节点
 // 就地构造；C++98 没有变参模板，这里用一组构造器对象携带定长实参，慢路径
 // helper 在新节点上调用它，等价于 allocator_traits::construct(实参...)。
-// ---------------------------------------------------------------------------
 template <typename _Alloc, typename _Tp>
 struct __emplace_ctor0
 {
@@ -739,39 +700,19 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
 } // namespace __deque_detail
 
-
-
-  /**
-   *  @brief This function controls the size of memory nodes.
-   *  @param  __size  The size of an element.
-   *  @return   The number (not byte size) of elements per node.
-   *
-   *  This function started off as a compiler kludge from SGI, but
-   *  seems to be a useful wrapper around a repeated constant
-   *  expression.  The @b 512 is tunable (and no other code needs to
-   *  change), but no investigation has been done since inheriting the
-   *  SGI code.  Touch 512 only if you know what
-   *  you are doing, however: changing it breaks the binary
-   *  compatibility!!
-  */
-
+  // 每节点元素个数 = 512 / sizeof(_Tp)（SGI 遗留的编译期折衷）。
+  // 512 可调且其它代码无需改动，但改变它会破坏二进制兼容——不要动。
 
    inline size_t
   __deque_buf_size(size_t __size)
   { return (__size < 512
 	    ? size_t(512 / __size) : size_t(1)); }
 
-
   /**
    *  @brief A deque::iterator.
    *
-   *  Quite a bit of intelligence here.  Much of the functionality of
-   *  deque is actually passed off to this class.  A deque holds two
-   *  of these internally, marking its valid range.  Access to
-   *  elements is done as offsets of either of those two, relying on
-   *  operator overloading in this class.
-   *
-   *  All the functions are op overloads except for _M_set_node.
+   *  deque 的大部分功能转交给本类：deque 内部持有两个迭代器标记有效区间，
+   *  元素访问按其中一个的偏移完成；除 _M_set_node 外都是运算符重载。
   */
   template<typename _Tp, typename _Ref, typename _Ptr>
     struct _Deque_iterator
@@ -1080,16 +1021,9 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 				const _Tp&, const _Tp*>(__last),
 				__result); }
 
-
   /**
-   *  Deque base class.  This class provides the unified face for %deque's
-   *  allocation.  This class's constructor and destructor allocate and
-   *  deallocate (but do not initialize) storage.  This makes %exception
-   *  safety easier.
-   *
-   *  Nothing in this class ever constructs or destroys an actual Tp element.
-   *  (Deque handles that itself.)  Only/All memory management is performed
-   *  here.
+   *  Deque base class：统一 deque 的分配面。构造/析构只分配/释放（不初始化）
+   *  存储，便于异常安全；本类从不构造/销毁 Tp 元素（deque 自己处理）。
   */
   template<typename _Tp, typename _Alloc>
     class _Deque_base
@@ -1132,15 +1066,11 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       : _M_impl(__a)
       { /* Caller must initialize map. */ }
 
-
       ~_Deque_base() ;
 
     protected:
       typedef typename iterator::_Map_pointer _Map_pointer;
 
-      //This struct encapsulates the implementation of the std::deque
-      //standard container and at the same time makes use of the EBO
-      //for empty allocators.
       struct _Deque_impl
       : public _Tp_alloc_type
       {
@@ -1158,7 +1088,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	: _Tp_alloc_type(__a), _M_map(), _M_map_size(0),
 	  _M_start(), _M_finish()
 	{ }
-
 
 		void _M_swap_data(_Deque_impl& __x)
 	{
@@ -1232,14 +1161,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
     }
 
-  /**
-   *  @brief Layout storage.
-   *  @param  __num_elements  The count of T's for which to allocate space
-   *                          at first.
-   *  @return   Nothing.
-   *
-   *  The initial underlying memory layout is a bit complicated...
-  */
+  // Layout storage：为初始 __num_elements 个元素分配 map 与节点（不构造元素）。
   template<typename _Tp, typename _Alloc>
     void
     _Deque_base<_Tp, _Alloc>::
@@ -1311,90 +1233,23 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
    *  @brief  A standard container using fixed-size memory allocation and
    *  constant-time manipulation of elements at either end.
    *
-   *  @ingroup sequences
+   *  deque 的内存模型：成员 _M_map（Tp**）、_M_map_size、迭代器 _M_start/_M_finish；
+   *  map 是长度 >= 8 的指针数组，指向定长节点（每节点 512/sizeof(Tp) 个元素，
+   *  小 map 从中间向两端生长，两端指针可能未使用；新节点创建时只搬移 map 外侧
+   *  子集）。不要求各节点连续，迭代器负责跨节点跳转，deque 本身只通过
+   *  _M_start/_M_finish 操作，因此可复用标准算法。
    *
-   *  @tparam _Tp  Type of element.
-   *  @tparam _Alloc  Allocator type, defaults to allocator<_Tp>.
-   *
-   *  Meets the requirements of a <a href="tables.html#65">container</a>, a
-   *  <a href="tables.html#66">reversible container</a>, and a
-   *  <a href="tables.html#67">sequence</a>, including the
-   *  <a href="tables.html#68">optional sequence requirements</a>.
-   *
-   *  In previous HP/SGI versions of deque, there was an extra template
-   *  parameter so users could control the node size.  This extension turned
-   *  out to violate the C++ standard (it can be detected using template
-   *  template parameters), and it was removed.
-   *
-   *  Here's how a deque<Tp> manages memory.  Each deque has 4 members:
-   *
-   *  - Tp**        _M_map
-   *  - size_t      _M_map_size
-   *  - iterator    _M_start, _M_finish
-   *
-   *  map_size is at least 8.  %map is an array of map_size
-   *  pointers-to-@a nodes.  (The name %map has nothing to do with the
-   *  std::map class, and @b nodes should not be confused with
-   *  std::list's usage of @a node.)
-   *
-   *  A @a node has no specific type name as such, but it is referred
-   *  to as @a node in this file.  It is a simple array-of-Tp.  If Tp
-   *  is very large, there will be one Tp element per node (i.e., an
-   *  @a array of one).  For non-huge Tp's, node size is inversely
-   *  related to Tp size: the larger the Tp, the fewer Tp's will fit
-   *  in a node.  The goal here is to keep the total size of a node
-   *  relatively small and constant over different Tp's, to improve
-   *  allocator efficiency.
-   *
-   *  Not every pointer in the %map array will point to a node.  If
-   *  the initial number of elements in the deque is small, the
-   *  /middle/ %map pointers will be valid, and the ones at the edges
-   *  will be unused.  This same situation will arise as the %map
-   *  grows: available %map pointers, if any, will be on the ends.  As
-   *  new nodes are created, only a subset of the %map's pointers need
-   *  to be copied @a outward.
-   *
-   *  Class invariants:
-   * - For any nonsingular iterator i:
-   *    - i.node points to a member of the %map array.  (Yes, you read that
-   *      correctly:  i.node does not actually point to a node.)  The member of
-   *      the %map array is what actually points to the node.
-   *    - i.first == *(i.node)    (This points to the node (first Tp element).)
-   *    - i.last  == i.first + node_size
-   *    - i.cur is a pointer in the range [i.first, i.last).  NOTE:
-   *      the implication of this is that i.cur is always a dereferenceable
-   *      pointer, even if i is a past-the-end iterator.
-   * - Start and Finish are always nonsingular iterators.  NOTE: this
-   * means that an empty deque must have one node, a deque with <N
-   * elements (where N is the node buffer size) must have one node, a
-   * deque with N through (2N-1) elements must have two nodes, etc.
-   * - For every node other than start.node and finish.node, every
-   * element in the node is an initialized object.  If start.node ==
-   * finish.node, then [start.cur, finish.cur) are initialized
-   * objects, and the elements outside that range are uninitialized
-   * storage.  Otherwise, [start.cur, start.last) and [finish.first,
-   * finish.cur) are initialized objects, and [start.first, start.cur)
-   * and [finish.cur, finish.last) are uninitialized storage.
-   * - [%map, %map + map_size) is a valid, non-empty range.
-   * - [start.node, finish.node] is a valid range contained within
-   *   [%map, %map + map_size).
-   * - A pointer in the range [%map, %map + map_size) points to an allocated
-   *   node if and only if the pointer is in the range
-   *   [start.node, finish.node].
-   *
-   *  Here's the magic:  nothing in deque is @b aware of the discontiguous
-   *  storage!
-   *
-   *  The memory setup and layout occurs in the parent, _Base, and the iterator
-   *  class is entirely responsible for @a leaping from one node to the next.
-   *  All the implementation routines for deque itself work only through the
-   *  start and finish iterators.  This keeps the routines simple and sane,
-   *  and we can use other standard algorithms as well.
+   *  Class invariants（非奇异迭代器 i）：
+   *  - i.node 指向 map 数组元素（它才指向节点），i.first == *(i.node)，
+   *    i.last == i.first + node_size，i.cur ∈ [i.first, i.last)（即使 i 是
+   *    past-the-end，i.cur 仍可解引用）；
+   *  - start/finish 恒非奇异（空 deque 也有一个节点）；除 start.node/finish.node
+   *    外每节点元素均已构造；[map, map+map_size) 非空，[start.node, finish.node]
+   *    含于其中，且 map 中指针指向已分配节点当且仅当它在该范围内。
   */
   template<typename _Tp, typename _Alloc = cxx14::detail::container::allocator<_Tp> >
     class deque : protected _Deque_base<_Tp, _Alloc>
     {
-      // concept requirements
       typedef typename _Alloc::value_type        _Alloc_value_type;
 
       typedef _Deque_base<_Tp, _Alloc>			_Base;
@@ -1420,7 +1275,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       static size_t _S_buffer_size() 
       { return __deque_buf_size(sizeof(_Tp)); }
 
-      // Functions controlling memory layout, and nothing else.
       using _Base::_M_initialize_map;
       using _Base::_M_create_nodes;
       using _Base::_M_destroy_nodes;
@@ -1437,55 +1291,22 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       using _Base::_M_impl;
 
     public:
-      // [23.2.1.1] construct/copy/destroy
-      // (assign() and get_allocator() are also listed in this section)
-
-      /**
-       *  @brief  Creates a %deque with no elements.
-       */
       deque() : _Base() { }
 
-      /**
-       *  @brief  Creates a %deque with no elements.
-       *  @param  __a  An allocator object.
-       */
       explicit
       deque(const allocator_type& __a)
       : _Base(__a, 0) { }
 
-      /**
-       *  @brief  Creates a %deque with default constructed elements.
-       *  @param  __n  The number of elements to initially create.
-       *  @param  __a  An allocator.
-       *
-       *  This constructor fills the %deque with @a n default
-       *  constructed elements.
-       */
       explicit
       deque(size_type __n, const allocator_type& __a = allocator_type())
       : _Base(__a, __n)
       { _M_default_initialize(); }
 
-      /**
-       *  @brief  Creates a %deque with copies of an exemplar element.
-       *  @param  __n  The number of elements to initially create.
-       *  @param  __value  An element to copy.
-       *  @param  __a  An allocator.
-       *
-       *  This constructor fills the %deque with @a __n copies of @a __value.
-       */
       deque(size_type __n, const value_type& __value,
 	    const allocator_type& __a = allocator_type())
       : _Base(__a, __n)
       { _M_fill_initialize(__value); }
 
-      /**
-       *  @brief  %Deque copy constructor.
-       *  @param  __x  A %deque of identical element and allocator types.
-       *
-       *  The newly-created %deque uses a copy of the allocation object used
-       *  by @a __x.
-       */
       deque(const deque& __x)
       : _Base(_Alloc_traits::select_on_container_copy_construction(__x._M_get_Tp_allocator()),
 	      __x.size())
@@ -1493,84 +1314,31 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 				    this->_M_impl._M_start,
 				    _M_get_Tp_allocator()); }
 
-      /// Copy constructor with alternative allocator
       deque(const deque& __x, const allocator_type& __a)
       : _Base(__a, __x.size())
       { cxx14::detail::container::__uninitialized_copy_a(__x.begin(), __x.end(),
 				    this->_M_impl._M_start,
 				    _M_get_Tp_allocator()); }
 
-
-      /**
-       *  @brief  Builds a %deque from a range.
-       *  @param  __first  An input iterator.
-       *  @param  __last  An input iterator.
-       *  @param  __a  An allocator object.
-       *
-       *  Create a %deque consisting of copies of the elements from [__first,
-       *  __last).
-       *
-       *  If the iterators are forward, bidirectional, or random-access, then
-       *  this will call the elements' copy constructor N times (where N is
-       *  distance(__first,__last)) and do no memory reallocation.  But if only
-       *  input iterators are used, then this will do at most 2N calls to the
-       *  copy constructor, and logN memory reallocations.
-       */
       template<typename _InputIterator>
         deque(_InputIterator __first, _InputIterator __last,
 	      const allocator_type& __a = allocator_type())
 	: _Base(__a)
         {
-	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename cxx14::is_integral<_InputIterator> _Integral;
 	  _M_initialize_dispatch(__first, __last, _Integral());
 	}
 
-      /**
-       *  The dtor only erases the elements, and note that if the elements
-       *  themselves are pointers, the pointed-to memory is not touched in any
-       *  way.  Managing the pointer is the user's responsibility.
-       */
       ~deque()
       { _M_destroy_data(begin(), end(), _M_get_Tp_allocator()); }
 
-      /**
-       *  @brief  %Deque assignment operator.
-       *  @param  __x  A %deque of identical element and allocator types.
-       *
-       *  All the elements of @a x are copied, but unlike the copy constructor,
-       *  the allocator object is not copied.
-       */
       deque&
       operator=(const deque& __x);
 
-
-      /**
-       *  @brief  Assigns a given value to a %deque.
-       *  @param  __n  Number of elements to be assigned.
-       *  @param  __val  Value to be assigned.
-       *
-       *  This function fills a %deque with @a n copies of the given
-       *  value.  Note that the assignment completely changes the
-       *  %deque and that the resulting %deque's size is the same as
-       *  the number of elements assigned.  Old data may be lost.
-       */
       void
       assign(size_type __n, const value_type& __val)
       { _M_fill_assign(__n, __val); }
 
-      /**
-       *  @brief  Assigns a range to a %deque.
-       *  @param  __first  An input iterator.
-       *  @param  __last   An input iterator.
-       *
-       *  This function fills a %deque with copies of the elements in the
-       *  range [__first,__last).
-       *
-       *  Note that the assignment completely changes the %deque and that the
-       *  resulting %deque's size is the same as the number of elements
-       *  assigned.  Old data may be lost.
-       */
       template<typename _InputIterator>
         void
         assign(_InputIterator __first, _InputIterator __last)
@@ -1579,106 +1347,50 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_assign_dispatch(__first, __last, _Integral());
 	}
 
-
-      /// Get a copy of the memory allocation object.
       allocator_type
       get_allocator() const 
       { return _Base::get_allocator(); }
 
-      // iterators
-      /**
-       *  Returns a read/write iterator that points to the first element in the
-       *  %deque.  Iteration is done in ordinary element order.
-       */
       iterator
       begin() 
       { return this->_M_impl._M_start; }
 
-      /**
-       *  Returns a read-only (constant) iterator that points to the first
-       *  element in the %deque.  Iteration is done in ordinary element order.
-       */
       const_iterator
       begin() const 
       { return this->_M_impl._M_start; }
 
-      /**
-       *  Returns a read/write iterator that points one past the last
-       *  element in the %deque.  Iteration is done in ordinary
-       *  element order.
-       */
       iterator
       end() 
       { return this->_M_impl._M_finish; }
 
-      /**
-       *  Returns a read-only (constant) iterator that points one past
-       *  the last element in the %deque.  Iteration is done in
-       *  ordinary element order.
-       */
       const_iterator
       end() const 
       { return this->_M_impl._M_finish; }
 
-      /**
-       *  Returns a read/write reverse iterator that points to the
-       *  last element in the %deque.  Iteration is done in reverse
-       *  element order.
-       */
       reverse_iterator
       rbegin() 
       { return reverse_iterator(this->_M_impl._M_finish); }
 
-      /**
-       *  Returns a read-only (constant) reverse iterator that points
-       *  to the last element in the %deque.  Iteration is done in
-       *  reverse element order.
-       */
       const_reverse_iterator
       rbegin() const 
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
-      /**
-       *  Returns a read/write reverse iterator that points to one
-       *  before the first element in the %deque.  Iteration is done
-       *  in reverse element order.
-       */
       reverse_iterator
       rend() 
       { return reverse_iterator(this->_M_impl._M_start); }
 
-      /**
-       *  Returns a read-only (constant) reverse iterator that points
-       *  to one before the first element in the %deque.  Iteration is
-       *  done in reverse element order.
-       */
       const_reverse_iterator
       rend() const 
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
-
-      // [23.2.1.2] capacity
-      /**  Returns the number of elements in the %deque.  */
       size_type
       size() const 
       { return this->_M_impl._M_finish - this->_M_impl._M_start; }
 
-      /**  Returns the size() of the largest possible %deque.  */
       size_type
       max_size() const 
       { return _Alloc_traits::max_size(_M_get_Tp_allocator()); }
 
-      /**
-       *  @brief  Resizes the %deque to the specified number of elements.
-       *  @param  __new_size  Number of elements the %deque should contain.
-       *  @param  __x  Data with which new elements should be populated.
-       *
-       *  This function will %resize the %deque to the specified
-       *  number of elements.  If the number is smaller than the
-       *  %deque's current size the %deque is truncated, otherwise the
-       *  %deque is extended and new elements are populated with given
-       *  data.
-       */
       void
       resize(size_type __new_size)
       {
@@ -1701,48 +1413,19 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 			  + difference_type(__new_size));
       }
 
-
-      /**
-       *  Returns true if the %deque is empty.  (Thus begin() would
-       *  equal end().)
-       */
       bool
       empty() const 
       { return this->_M_impl._M_finish == this->_M_impl._M_start; }
 
-      // element access
-      /**
-       *  @brief Subscript access to the data contained in the %deque.
-       *  @param __n The index of the element for which data should be
-       *  accessed.
-       *  @return  Read/write reference to data.
-       *
-       *  This operator allows for easy, array-style, data access.
-       *  Note that data access with this operator is unchecked and
-       *  out_of_range lookups are not defined. (For checked lookups
-       *  see at().)
-       */
       reference
       operator[](size_type __n) 
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
-      /**
-       *  @brief Subscript access to the data contained in the %deque.
-       *  @param __n The index of the element for which data should be
-       *  accessed.
-       *  @return  Read-only (constant) reference to data.
-       *
-       *  This operator allows for easy, array-style, data access.
-       *  Note that data access with this operator is unchecked and
-       *  out_of_range lookups are not defined. (For checked lookups
-       *  see at().)
-       */
       const_reference
       operator[](size_type __n) const 
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
     protected:
-      /// Safety check used only from at().
       void
       _M_range_check(size_type __n) const
       {
@@ -1754,17 +1437,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
     public:
-      /**
-       *  @brief  Provides access to the data contained in the %deque.
-       *  @param __n The index of the element for which data should be
-       *  accessed.
-       *  @return  Read/write reference to data.
-       *  @throw  std::out_of_range  If @a __n is an invalid index.
-       *
-       *  This function provides for safer data access.  The parameter
-       *  is first checked that it is in the range of the deque.  The
-       *  function throws out_of_range if the check fails.
-       */
       reference
       at(size_type __n)
       {
@@ -1772,17 +1444,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return (*this)[__n];
       }
 
-      /**
-       *  @brief  Provides access to the data contained in the %deque.
-       *  @param __n The index of the element for which data should be
-       *  accessed.
-       *  @return  Read-only (constant) reference to data.
-       *  @throw  std::out_of_range  If @a __n is an invalid index.
-       *
-       *  This function provides for safer data access.  The parameter is first
-       *  checked that it is in the range of the deque.  The function throws
-       *  out_of_range if the check fails.
-       */
       const_reference
       at(size_type __n) const
       {
@@ -1790,26 +1451,14 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return (*this)[__n];
       }
 
-      /**
-       *  Returns a read/write reference to the data at the first
-       *  element of the %deque.
-       */
       reference
       front() 
       { return *begin(); }
 
-      /**
-       *  Returns a read-only (constant) reference to the data at the first
-       *  element of the %deque.
-       */
       const_reference
       front() const 
       { return *begin(); }
 
-      /**
-       *  Returns a read/write reference to the data at the last element of the
-       *  %deque.
-       */
       reference
       back() 
       {
@@ -1818,10 +1467,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return *__tmp;
       }
 
-      /**
-       *  Returns a read-only (constant) reference to the data at the last
-       *  element of the %deque.
-       */
       const_reference
       back() const 
       {
@@ -1830,13 +1475,10 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return *__tmp;
       }
 
-
-      // =====================================================================
       // C++98 适配：tag 移动语义 / C++14 定长 emplace / C++14 纯增接口
       // （GCC 6.4 源里这些成员属 C++11 新增接口，C++98 无法
       //  直接编译；按本库 move 模块约定改为 tag<T>/rvalue<T> 载体，emplace
       //  用 0~8 元定长重载 + allocator_traits::construct 就地构造。）
-      // =====================================================================
 
       /** C++14 deque(deque&&) 的 C++98 载体形态：O(1) 接管源 map，源变为空。 */
       deque(const cxx14::tag<deque>& __x)
@@ -1916,22 +1558,18 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return *this;
       }
 
-      /** C++14 cbegin()。 */
       const_iterator
       cbegin() const
       { return this->_M_impl._M_start; }
 
-      /** C++14 cend()。 */
       const_iterator
       cend() const
       { return this->_M_impl._M_finish; }
 
-      /** C++14 crbegin()。 */
       const_reverse_iterator
       crbegin() const
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
-      /** C++14 crend()。 */
       const_reverse_iterator
       crend() const
       { return const_reverse_iterator(this->_M_impl._M_start); }
@@ -1981,19 +1619,16 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	       _InputIterator __last)
         {
 	  difference_type __offset = __position - cbegin();
-	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename cxx14::is_integral<_InputIterator> _Integral;
 	  _M_insert_dispatch(__position._M_const_cast(), __first, __last,
 			     _Integral());
 	  return begin() + __offset;
 	}
 
-      /** C++14 erase(const_iterator)。 */
       iterator
       erase(const_iterator __position)
       { return _M_erase(__position._M_const_cast()); }
 
-      /** C++14 erase(const_iterator, const_iterator)。 */
       iterator
       erase(const_iterator __first, const_iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
@@ -2455,16 +2090,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
         return _M_insert_aux_value(__p, __x);
       }
 
-      // [23.2.1.2] modifiers
-      /**
-       *  @brief  Add data to the front of the %deque.
-       *  @param  __x  Data to be added.
-       *
-       *  This is a typical stack operation.  The function creates an
-       *  element at the front of the %deque and assigns the given
-       *  data to it.  Due to the nature of a %deque this operation
-       *  can be done in constant time.
-       */
       void
       push_front(const value_type& __x)
       {
@@ -2479,16 +2104,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_push_front_aux(__x);
       }
 
-
-      /**
-       *  @brief  Add data to the end of the %deque.
-       *  @param  __x  Data to be added.
-       *
-       *  This is a typical stack operation.  The function creates an
-       *  element at the end of the %deque and assigns the given data
-       *  to it.  Due to the nature of a %deque this operation can be
-       *  done in constant time.
-       */
       void
       push_back(const value_type& __x)
       {
@@ -2503,15 +2118,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_push_back_aux(__x);
       }
 
-
-      /**
-       *  @brief  Removes first element.
-       *
-       *  This is a typical stack operation.  It shrinks the %deque by one.
-       *
-       *  Note that no data is returned, and if the first element's data is
-       *  needed, it should be retrieved before pop_front() is called.
-       */
       void
       pop_front() 
       {
@@ -2526,14 +2132,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_pop_front_aux();
       }
 
-      /**
-       *  @brief  Removes last element.
-       *
-       *  This is a typical stack operation.  It shrinks the %deque by one.
-       *
-       *  Note that no data is returned, and if the last element's data is
-       *  needed, it should be retrieved before pop_back() is called.
-       */
       void
       pop_back() 
       {
@@ -2548,28 +2146,9 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_pop_back_aux();
       }
 
-      /**
-       *  @brief  Inserts given value into %deque before specified iterator.
-       *  @param  __position  An iterator into the %deque.
-       *  @param  __x  Data to be inserted.
-       *  @return  An iterator that points to the inserted data.
-       *
-       *  This function will insert a copy of the given value before the
-       *  specified location.
-       */
       iterator
       insert(iterator __position, const value_type& __x);
 
-
-      /**
-       *  @brief  Inserts a number of copies of given data into the %deque.
-       *  @param  __position  An iterator into the %deque.
-       *  @param  __n  Number of elements to be inserted.
-       *  @param  __x  Data to be inserted.
-       *
-       *  This function will insert a specified number of copies of the given
-       *  data before the location specified by @a __position.
-       */
       iterator
       insert(iterator __position, size_type __n, const value_type& __x)
       {
@@ -2578,74 +2157,25 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	return begin() + __offset;
       }
 
-      /**
-       *  @brief  Inserts a range into the %deque.
-       *  @param  __position  An iterator into the %deque.
-       *  @param  __first  An input iterator.
-       *  @param  __last   An input iterator.
-       *
-       *  This function will insert copies of the data in the range
-       *  [__first,__last) into the %deque before the location specified
-       *  by @a __position.  This is known as <em>range insert</em>.
-       */
       template<typename _InputIterator>
         iterator
         insert(iterator __position, _InputIterator __first,
 	       _InputIterator __last)
         {
 	  difference_type __offset = __position - begin();
-	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename cxx14::is_integral<_InputIterator> _Integral;
 	  _M_insert_dispatch(__position, __first, __last, _Integral());
 	  return begin() + __offset;
 	}
 
-      /**
-       *  @brief  Remove element at given position.
-       *  @param  __position  Iterator pointing to element to be erased.
-       *  @return  An iterator pointing to the next element (or end()).
-       *
-       *  This function will erase the element at the given position and thus
-       *  shorten the %deque by one.
-       *
-       *  The user is cautioned that
-       *  this function only erases the element, and that if the element is
-       *  itself a pointer, the pointed-to memory is not touched in any way.
-       *  Managing the pointer is the user's responsibility.
-       */
       iterator
       erase(iterator __position)
       { return _M_erase(__position._M_const_cast()); }
 
-      /**
-       *  @brief  Remove a range of elements.
-       *  @param  __first  Iterator pointing to the first element to be erased.
-       *  @param  __last  Iterator pointing to one past the last element to be
-       *                erased.
-       *  @return  An iterator pointing to the element pointed to by @a last
-       *           prior to erasing (or end()).
-       *
-       *  This function will erase the elements in the range
-       *  [__first,__last) and shorten the %deque accordingly.
-       *
-       *  The user is cautioned that
-       *  this function only erases the elements, and that if the elements
-       *  themselves are pointers, the pointed-to memory is not touched in any
-       *  way.  Managing the pointer is the user's responsibility.
-       */
       iterator
       erase(iterator __first, iterator __last)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
-      /**
-       *  @brief  Swaps data with another %deque.
-       *  @param  __x  A %deque of the same element and allocator types.
-       *
-       *  This exchanges the elements between two deques in constant time.
-       *  (Four pointers, so it should be quite fast.)
-       *  Note that the global ::std::swap() function is specialized such that
-       *  ::std::swap(d1,d2) will feed to this function.
-       */
       void
       swap(deque& __x) 
       {
@@ -2654,23 +2184,13 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 				  __x._M_get_Tp_allocator());
       }
 
-      /**
-       *  Erases all the elements.  Note that this function only erases the
-       *  elements, and that if the elements themselves are pointers, the
-       *  pointed-to memory is not touched in any way.  Managing the pointer is
-       *  the user's responsibility.
-       */
       void
       clear() 
       { _M_erase_at_end(begin()); }
 
     protected:
-      // Internal constructor functions follow.
-
-      // called by the range constructor to implement [23.1.1]/9
-
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
-      // 438. Ambiguity in the "do the right thing" clause
+      // Internal constructor functions follow（[23.1.1]/9 dispatch 的辅助）。
+      // _GLIBCXX_RESOLVE_LIB_DEFECTS 438：整数实参与迭代器实参的歧义澄清。
       template<typename _Integer>
         void
         _M_initialize_dispatch(_Integer __n, _Integer __x, true_type)
@@ -2679,7 +2199,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_fill_initialize(__x);
 	}
 
-      // called by the range constructor to implement [23.1.1]/9
       template<typename _InputIterator>
         void
         _M_initialize_dispatch(_InputIterator __first, _InputIterator __last,
@@ -2690,40 +2209,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_range_initialize(__first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 
-      // called by the second initialize_dispatch above
-      //@{
-      /**
-       *  @brief Fills the deque with whatever is in [first,last).
-       *  @param  __first  An input iterator.
-       *  @param  __last  An input iterator.
-       *  @return   Nothing.
-       *
-       *  If the iterators are actually forward iterators (or better), then the
-       *  memory layout can be done all at once.  Else we move forward using
-       *  push_back on each value from the iterator.
-       */
       template<typename _InputIterator>
         void
         _M_range_initialize(_InputIterator __first, _InputIterator __last,
 			    cxx14::input_iterator_tag);
 
-      // called by the second initialize_dispatch above
       template<typename _ForwardIterator>
         void
         _M_range_initialize(_ForwardIterator __first, _ForwardIterator __last,
 			    cxx14::forward_iterator_tag);
-      //@}
-
-      /**
-       *  @brief Fills the %deque with copies of value.
-       *  @param  __value  Initial value.
-       *  @return   Nothing.
-       *  @pre _M_start and _M_finish have already been initialized,
-       *  but none of the %deque's elements have yet been constructed.
-       *
-       *  This function is called only when the user provides an explicit size
-       *  (with or without an explicit exemplar value).
-       */
       void
       _M_fill_initialize(const value_type& __value);
 
@@ -2731,20 +2225,11 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void
       _M_default_initialize();
 
-
-      // Internal assign functions follow.  The *_aux functions do the actual
-      // assignment work for the range versions.
-
-      // called by the range assign to implement [23.1.1]/9
-
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
-      // 438. Ambiguity in the "do the right thing" clause
       template<typename _Integer>
         void
         _M_assign_dispatch(_Integer __n, _Integer __val, true_type)
         { _M_fill_assign(__n, __val); }
 
-      // called by the range assign to implement [23.1.1]/9
       template<typename _InputIterator>
         void
         _M_assign_dispatch(_InputIterator __first, _InputIterator __last,
@@ -2755,13 +2240,11 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_assign_aux(__first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 
-      // called by the second assign_dispatch above
       template<typename _InputIterator>
         void
         _M_assign_aux(_InputIterator __first, _InputIterator __last,
 		      cxx14::input_iterator_tag);
 
-      // called by the second assign_dispatch above
       template<typename _ForwardIterator>
         void
         _M_assign_aux(_ForwardIterator __first, _ForwardIterator __last,
@@ -2779,8 +2262,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	    _M_erase_at_end(cxx14::copy(__first, __last, begin()));
 	}
 
-      // Called by assign(n,t), and the range assign when it turns out
-      // to be the same thing.
       void
       _M_fill_assign(size_type __n, const value_type& __val)
       {
@@ -2796,8 +2277,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  }
       }
 
-      //@{
-      /// Helper functions for push_* and pop_*.
       void _M_push_back_aux(const value_type&);
 
       void _M_push_front_aux(const value_type&);
@@ -2814,22 +2293,12 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       void _M_pop_back_aux();
 
       void _M_pop_front_aux();
-      //@}
-
-      // Internal insert functions follow.  The *_aux functions do the actual
-      // insertion work when all shortcuts fail.
-
-      // called by the range insert to implement [23.1.1]/9
-
-      // _GLIBCXX_RESOLVE_LIB_DEFECTS
-      // 438. Ambiguity in the "do the right thing" clause
       template<typename _Integer>
         void
         _M_insert_dispatch(iterator __pos,
 			   _Integer __n, _Integer __x, true_type)
         { _M_fill_insert(__pos, __n, __x); }
 
-      // called by the range insert to implement [23.1.1]/9
       template<typename _InputIterator>
         void
         _M_insert_dispatch(iterator __pos,
@@ -2841,25 +2310,19 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           _M_range_insert_aux(__pos, __first, __last, __deque_detail::__to_tag(_IterCategory()));
 	}
 
-      // called by the second insert_dispatch above
       template<typename _InputIterator>
         void
         _M_range_insert_aux(iterator __pos, _InputIterator __first,
 			    _InputIterator __last, cxx14::input_iterator_tag);
 
-      // called by the second insert_dispatch above
       template<typename _ForwardIterator>
         void
         _M_range_insert_aux(iterator __pos, _ForwardIterator __first,
 			    _ForwardIterator __last, cxx14::forward_iterator_tag);
 
-      // Called by insert(p,n,x), and the range insert when it turns out to be
-      // the same thing.  Can use fill functions in optimal situations,
-      // otherwise passes off to insert_aux(p,n,x).
       void
       _M_fill_insert(iterator __pos, size_type __n, const value_type& __x);
 
-      // called by insert(p,x)
       iterator
       _M_insert_aux(iterator __pos, const value_type& __x);
 
@@ -2881,19 +2344,14 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       _M_insert_tag_impl(iterator __pos, const cxx14::tag<value_type>& __x,
 			 cxx14::false_type);
 
-      // called by insert(p,n,x) via fill_insert
       void
       _M_insert_aux(iterator __pos, size_type __n, const value_type& __x);
 
-      // called by range_insert_aux for forward iterators
       template<typename _ForwardIterator>
         void
         _M_insert_aux(iterator __pos,
 		      _ForwardIterator __first, _ForwardIterator __last,
 		      size_type __n);
-
-
-      // Internal erase functions follow.
 
       void
       _M_destroy_data_aux(iterator __first, iterator __last);
@@ -2913,7 +2371,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	  _M_destroy_data_aux(__first, __last);
       }
 
-      // Called by erase(q1, q2).
       void
       _M_erase_at_begin(iterator __pos)
       {
@@ -2922,8 +2379,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	this->_M_impl._M_start = __pos;
       }
 
-      // Called by erase(q1, q2), resize(), clear(), _M_assign_aux,
-      // _M_fill_assign, operator=.
       void
       _M_erase_at_end(iterator __pos)
       {
@@ -2939,9 +2394,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       iterator
       _M_erase(iterator __first, iterator __last);
 
-
-      //@{
-      /// Memory-handling helpers for the previous internal insert functions.
       iterator
       _M_reserve_elements_at_front(size_type __n)
       {
@@ -2967,17 +2419,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
       void
       _M_new_elements_at_back(size_type __new_elements);
-      //@}
-
-
-      //@{
-      /**
-       *  @brief Memory-handling helpers for the major %map.
-       *
-       *  Makes sure the _M_map has space for new nodes.  Does not
-       *  actually add the nodes.  Can invalidate _M_map pointers.
-       *  (And consequently, %deque iterators.)
-       */
       void
       _M_reserve_map_at_back(size_type __nodes_to_add = 1)
       {
@@ -2996,9 +2437,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
       void
       _M_reallocate_map(size_type __nodes_to_add, bool __add_at_front);
-      //@}
-
-      // Called by resize(sz).
       void
       _M_default_append(size_type __n);
 
@@ -3009,17 +2447,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 
 #undef CXX14_DEQUE_HAS_TRIVIAL_DESTRUCTOR
 
-
-  /**
-   *  @brief  Deque equality comparison.
-   *  @param  __x  A %deque.
-   *  @param  __y  A %deque of the same type as @a __x.
-   *  @return  True iff the size and elements of the deques are equal.
-   *
-   *  This is an equivalence relation.  It is linear in the size of the
-   *  deques.  Deques are considered equivalent if their sizes are equal,
-   *  and if corresponding elements compare equal.
-  */
   template<typename _Tp, typename _Alloc>
     inline bool
     operator==(const deque<_Tp, _Alloc>& __x,
@@ -3027,17 +2454,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     { return __x.size() == __y.size()
              && cxx14::equal(__x.begin(), __x.end(), __y.begin()); }
 
-  /**
-   *  @brief  Deque ordering relation.
-   *  @param  __x  A %deque.
-   *  @param  __y  A %deque of the same type as @a __x.
-   *  @return  True iff @a x is lexicographically less than @a __y.
-   *
-   *  This is a total ordering relation.  It is linear in the size of the
-   *  deques.  The elements must be comparable with @c <.
-   *
-   *  See cxx14::lexicographical_compare() for how the determination is made.
-  */
   template<typename _Tp, typename _Alloc>
     inline bool
     operator<(const deque<_Tp, _Alloc>& __x,
@@ -3045,45 +2461,35 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
     { return cxx14::lexicographical_compare(__x.begin(), __x.end(),
 					  __y.begin(), __y.end()); }
 
-  /// Based on operator==
   template<typename _Tp, typename _Alloc>
     inline bool
     operator!=(const deque<_Tp, _Alloc>& __x,
 	       const deque<_Tp, _Alloc>& __y)
     { return !(__x == __y); }
 
-  /// Based on operator<
   template<typename _Tp, typename _Alloc>
     inline bool
     operator>(const deque<_Tp, _Alloc>& __x,
 	      const deque<_Tp, _Alloc>& __y)
     { return __y < __x; }
 
-  /// Based on operator<
   template<typename _Tp, typename _Alloc>
     inline bool
     operator<=(const deque<_Tp, _Alloc>& __x,
 	       const deque<_Tp, _Alloc>& __y)
     { return !(__y < __x); }
 
-  /// Based on operator<
   template<typename _Tp, typename _Alloc>
     inline bool
     operator>=(const deque<_Tp, _Alloc>& __x,
 	       const deque<_Tp, _Alloc>& __y)
     { return !(__x < __y); }
 
-  /// See std::deque::swap().
   template<typename _Tp, typename _Alloc>
     inline void
     swap(deque<_Tp,_Alloc>& __x, deque<_Tp,_Alloc>& __y)
     
     { __x.swap(__y); }
-
-
-
-
-
 
   template <typename _Tp, typename _Alloc>
     deque<_Tp, _Alloc>&
@@ -3105,8 +2511,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
       return *this;
     }
-
-
 
   template <typename _Tp, typename _Alloc>
     typename deque<_Tp, _Alloc>::iterator
@@ -3246,7 +2650,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       else
         _M_insert_aux(__pos, __n, __x);
     }
-
 
   // Called by deque(n)（GCC deque.tcc 里属 C++11 新增接口）：
   // 逐节点默认构造元素；异常时销毁已构造区间并重抛（GCC 的 __uninitialized_
@@ -4039,9 +3442,6 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
       return __result;
     }
-
-
-
 
 } // namespace cxx14
 

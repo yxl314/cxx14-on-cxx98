@@ -27,25 +27,21 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/memory.hpp —— 容器支撑层：原始内存与未初始化存储
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：
-//   - bits/stl_construct.h       （_Construct / _Destroy / addressof）
-//   - bits/stl_uninitialized.h   （uninitialized_copy/copy_n/fill/fill_n 及
-//                                 __uninitialized_*_a 分配器版本、异常安全）
-//   - bits/allocated_ptr.h       （__allocated_ptr 异常安全分配守卫）
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_construct.h
+// （_Construct / _Destroy / addressof）、bits/stl_uninitialized.h
+// （uninitialized_copy/copy_n/fill/fill_n、__uninitialized_*_a 分配器版本、
+// 异常安全）、bits/allocated_ptr.h（__allocated_ptr 异常安全分配守卫）。
 //
 // C++98 改造约定：
 //   - namespace std → cxx14（公共构造/销毁设施在顶层；内部 helper 放
 //     cxx14::detail::container，避免与 smart_ptr 兼容层重名）。
 //   - C++11 的完美转发 `_Args&&...` → 0~8 元固定重载；转发走
 //     cxx14::variadic::construct（引用实参由 construct_param 折叠）。
-//   - GCC 的平凡类型快速路径（__is_trivial/__is_trivially_constructible 等）
-//     需要内建 trait，按本库纪律不使用内建 trait → **统一走逐元素循环**
-//     （语义等价，少量性能差异，文档写明）。
+//   - 不使用 GCC 的平凡类型快速路径（__is_trivial 等需要内建 trait）→
+//     **统一走逐元素循环**（语义等价，少量性能差异，文档写明）。
 //   - C++17 废弃的 get_temporary_buffer / raw_storage_iterator 不实现。
-// ===========================================================================
 
 #include <cstddef>
 #include <new>
@@ -60,15 +56,11 @@
 namespace cxx14
 {
 
-// ---------------------------------------------------------------------------
 // 1. addressof（GCC: bits/stl_construct.h 用 std::__addressof 的等价物）
-//    P22（D3）：唯一实现已移至 <detail/container/addressof.hpp>，本头 include
-//    后即公开 cxx14::addressof（同一个实体，签名/语义不变）。
-// ---------------------------------------------------------------------------
+//    唯一实现在 <detail/container/addressof.hpp>，本头 include 后即公开
+//    cxx14::addressof（同一个实体，签名/语义不变）。
 
-// ---------------------------------------------------------------------------
 // 2. 构造/销毁（GCC: bits/stl_construct.h 的 _Construct/_Destroy）
-// ---------------------------------------------------------------------------
 namespace detail
 {
 namespace container
@@ -106,7 +98,7 @@ _Destroy(_Tp *__pointer)
 } // namespace detail
 
 // 公共销毁设施（GCC 6.4 只有内部 _Destroy；C++17 的 std::destroy 这里提前
-// 提供等价物，容器任务可直接用）。
+// 提供等价物，容器实现可直接用）。
 template <typename _ForwardIterator>
 inline void
 destroy(_ForwardIterator __first, _ForwardIterator __last)
@@ -124,10 +116,8 @@ destroy_n(_ForwardIterator __first, _Size __n)
 	return __first;
 }
 
-// ---------------------------------------------------------------------------
 // 3. 未初始化拷贝/填充（GCC: bits/stl_uninitialized.h）
 //    异常安全：构造到第 K 个元素抛异常时，销毁已构造的 [result, cur)。
-// ---------------------------------------------------------------------------
 template <typename _InputIterator, typename _ForwardIterator>
 _ForwardIterator
 uninitialized_copy(_InputIterator __first, _InputIterator __last,
@@ -231,11 +221,9 @@ uninitialized_default_n(_ForwardIterator __first, _Size __n)
 	}
 }
 
-// ---------------------------------------------------------------------------
 // 4. 分配器版本（GCC: stl_uninitialized.h 的 __uninitialized_*_a）
 //    简化契约：构造统一走 allocator_traits::construct；destroy 统一走
 //    allocator_traits::destroy（容器传入的分配器不参与钩子探测）。
-// ---------------------------------------------------------------------------
 namespace detail
 {
 namespace container
@@ -310,11 +298,9 @@ __uninitialized_fill_n_a(_ForwardIterator __first, _Size __n, const _Tp &__x,
 	}
 }
 
-// ---------------------------------------------------------------------------
 // 5. __allocated_ptr / __allocate_guarded
-//    P18 起归属唯一实体 <detail/container/allocated_ptr.hpp>（容器与
-//    smart_ptr 兼容层都只 using 它，不再各自定义）。
-// ---------------------------------------------------------------------------
+//    唯一实体在 <detail/container/allocated_ptr.hpp>（容器与 smart_ptr 兼容层
+//    都只 using 它）。
 
 } // namespace container
 } // namespace detail

@@ -1,21 +1,17 @@
-/* ===========================================================================
- * 智能指针工厂 reference_wrapper 解包契约（v8.1 P0）
+/* 智能指针工厂 reference_wrapper 解包契约。
  *
- * 背景：CXX14 参考项目吸收评估 §3 P0 + 未来改进清单 #4。C++98 移植版工厂
- * （make_shared / allocate_shared / make_unique）按 `const A&` 转发实参，
- * 构造函数要求非 const 左值引用（`S(int&)`）时无法经工厂构造。本轮采纳
- * std 惯用法：`cxx14::ref(x)` / `cxx14::cref(x)` 在工厂入口解包为真正的
- * 左值引用（不引入 mut_ref 一类新载体）。
- *
- * 契约（docs/test-contract/smart_ptr.md S14/U16 新增边界与用法）：
+ * 背景：C++98 移植版工厂（make_shared / allocate_shared / make_unique）按
+ * `const A&` 转发实参，构造函数要求非 const 左值引用（`S(int&)`）时无法经工厂
+ * 构造；按 std 惯用法用 `cxx14::ref(x)` / `cxx14::cref(x)` 在工厂入口解包为
+ * 真正的左值引用（不引入 mut_ref 一类新载体）。
+ * 契约（docs/test-contract/smart_ptr.md S14/U16）：
  *   * make_shared / allocate_shared / make_unique 接受 cxx14::ref/cref(y)：
  *     ref 解包到 `T&`（可绑定 `ctor(T&)`），cref 解包到 `const T&`；
  *   * 0~8 元路径均生效（含 5~8 元宏生成档）；
  *   * 非 wrapper 实参口径不变（仍按 const& 转发）；tag<T> 移动载体原样透传，
  *     tag 构造协议不变；
- *   * 构造抛异常时分配回滚（不泄漏）——由既有的 inplace 控制块保证，本测试
- *     用抛异常的构造函数复核解包路径未破坏该保证。
- * =========================================================================== */
+ *   * 构造抛异常时分配回滚（不泄漏）——由既有 inplace 控制块保证，本测试用
+ *     抛异常的构造函数复核解包路径未破坏该保证。 */
 
 #include <cxx14/cxx14.hpp>
 

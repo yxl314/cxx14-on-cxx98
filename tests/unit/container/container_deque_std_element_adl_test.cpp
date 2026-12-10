@@ -1,23 +1,17 @@
-// ===========================================================================
 // tests/unit/container/container_deque_std_element_adl_test.cpp
 //
-// 【缺陷回归】R2-CONTAINER-SEQ-001：`deque` 的元素类型关联 `namespace std`
-// 时（如 std::string / std::pair / std::vector），填充/赋值/插入路径编译失败。
+// 契约回归：`deque` 的元素类型关联 `namespace std` 时（如 std::string /
+// std::pair / std::vector），填充/赋值/插入路径必须可编译。
 //
 // 根因：deque.hpp 的 __deque_detail 辅助函数内部对 `_Destroy(...)` 与
-// `__uninitialized_*(...)` 的调用是**非限定**的；实参为 std 类型时 ADL 会
-// 把 `std::_Destroy` / `std::__uninitialized_*`（libstdc++ 内部设施）加入
-// 候选集 → 重载歧义（GCC 15 / clang 22 报 ambiguous；老编译器部分隐藏）。
-// 修复：这些内部调用全部限定为 `__deque_detail::`，关闭 ADL。
+// `__uninitialized_*(...)` 的调用若为非限定，实参为 std 类型时 ADL 会把
+// std::_Destroy / std::__uninitialized_*（libstdc++ 内部设施）加入候选集 →
+// 重载歧义（GCC 15 / clang 22 报 ambiguous；老编译器部分隐藏）。
 //
-// 本用例锁定 8 个曾失败的常用操作（编译通过 + 运行结果正确）：
+// 本用例锁定 8 个常用操作（编译通过 + 运行结果正确）：
 //   deque(n,v) / 拷贝构造 / 拷贝赋值 / resize / assign(n,v) / assign(range)
 //   / insert(pos,n,v) / insert(pos,range)
 // 元素类型覆盖 std::string、std::pair<int,int>、std::vector<int>。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror
-//           -I include tests/unit/container/container_deque_std_element_adl_test.cpp -o /tmp/t
-// ===========================================================================
 
 #include <gtest/gtest.h>
 

@@ -1,14 +1,11 @@
-/* ===========================================================================
- * error 模块契约测试：nested_exception / throw_with_nested / rethrow_if_nested
- * （[except.nested] C++14 18.8.6）+ 历史逃逸点回归（BUG-ERROR-003/004/005）。
- *
- * 黑盒：只 include <cxx14/error/error.hpp>。
- * =========================================================================== */
+/* error 模块契约测试：nested_exception / throw_with_nested / rethrow_if_nested
+ * （[except.nested] C++14 18.8.6）。黑盒：只 include <cxx14/error/error.hpp>。 */
 #include <cxx14/error/error.hpp>
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 该用例刻意触发 -Wself-assign-overloaded（语义不变）；仅 clang>=13 有此诊断，
+ * 旧 clang 写 pragma 会触发 -Wunknown-pragmas → 按 __has_warning 门控定点抑制。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"
@@ -20,7 +17,7 @@
 namespace
 {
 
-/* 用户声明析构（无异常规范）的异常类型：BUG-ERROR-003 回归类型。 */
+/* 用户声明析构（无异常规范）的异常类型。 */
 struct UserDtorError
 {
 	int v;
@@ -28,7 +25,7 @@ struct UserDtorError
 	~UserDtorError() { }              /* 显式析构、无 throw() —— C++98 常见写法 */
 };
 
-/* 非多态类（BUG-ERROR-005 回归类型）。 */
+/* 非多态类。 */
 struct Plain
 {
 	int v;
@@ -60,8 +57,7 @@ bool try_rethrow_if_nested_flag_set(const cxx14::exception_ptr &p)
 /* nested_exception 默认构造在 catch 外：nested_ptr 为空。 */
 TEST(ErrorNested, DefaultNestedPtrNullOutsideCatch)
 {
-	/* 嵌套重抛辅助函数在 DefaultNestedPtrNullOutsideCatch 顶部显式使用，
-	   保证「catch 外无嵌套」路径的判定函数被覆盖（避免 unused 告警）。 */
+	/* 该判定函数在此显式使用：覆盖「catch 外无嵌套」路径并避免 unused 告警。 */
 	EXPECT_FALSE(try_rethrow_if_nested_flag_set(cxx14::exception_ptr()));
 	cxx14::nested_exception ne;
 	EXPECT_FALSE(ne.nested_ptr());
@@ -124,7 +120,7 @@ TEST(ErrorNested, RethrowNestedWithoutNestedTerminates)
 	::std::set_terminate(0);
 }
 
-/* BUG-ERROR-004：throw_with_nested(非类类型) 必须原样抛出。 */
+/* throw_with_nested(非类类型) 必须原样抛出。 */
 TEST(ErrorNested, ThrowWithNestedNonClassThrowsValue)
 {
 	int caught = 0;
@@ -164,7 +160,7 @@ TEST(ErrorNested, ThrowWithNestedWrapsClassType)
 	EXPECT_EQ(41, nested_value);
 }
 
-/* BUG-ERROR-003：用户声明析构（无 throw() 规范）的普通异常类型可被 throw_with_nested。 */
+/* 用户声明析构（无 throw() 规范）的普通异常类型可被 throw_with_nested。 */
 TEST(ErrorNested, ThrowWithNestedUserDeclaredDestructor)
 {
 	bool got_nested = false;
@@ -198,7 +194,7 @@ TEST(ErrorNested, ThrowWithNestedDerivedThrowsAsIs)
 	EXPECT_TRUE(caught);
 }
 
-/* BUG-ERROR-005：rethrow_if_nested(非多态类) 编译且无效果。 */
+/* rethrow_if_nested(非多态类) 编译且无效果。 */
 TEST(ErrorNested, RethrowIfNestedNonPolymorphicHasNoEffect)
 {
 	Plain plain(5);
@@ -208,7 +204,7 @@ TEST(ErrorNested, RethrowIfNestedNonPolymorphicHasNoEffect)
 	EXPECT_FALSE(caught);
 }
 
-/* BUG-ERROR-005：rethrow_if_nested(非类类型) 编译且无效果。 */
+/* rethrow_if_nested(非类类型) 编译且无效果。 */
 TEST(ErrorNested, RethrowIfNestedNonClassHasNoEffect)
 {
 	bool caught = false;

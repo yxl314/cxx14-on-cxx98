@@ -1,12 +1,7 @@
 /* ===========================================================================
  * algorithm 排序族 / 堆族 / 二分查找黑盒测试（[alg.sorting] 25.4）。
- *
- * 覆盖：sort / stable_sort / partial_sort / partial_sort_copy / nth_element /
- *       is_sorted / is_sorted_until / lower_bound / upper_bound / equal_range /
- *       binary_search / make_heap / push_heap / pop_heap / sort_heap /
- *       is_heap / is_heap_until。
  * 边界：空/单元素/已排序/逆序/全相同/含重复键；带谓词；稳定性（stable_sort）；
- *       nth_element 划分不变量；堆序列操作；二分查找重复元素区间。
+ *   nth_element 划分不变量；堆序列操作；二分查找重复元素区间。
  * 复杂度契约见 complexity_test.cpp（与 std 计次对比，同阶断言）。
  * =========================================================================== */
 

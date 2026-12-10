@@ -1,10 +1,6 @@
-/* ===========================================================================
- * 伞头聚合导出契约（cxx14 伞头模块 task-63）
- *
- * 契约（README「公开面契约」）：<cxx14/cxx14.hpp> 必须一次性导出 17 个公开模块
- * 的代表性公开名字，使「只 include 伞头」的用户可直接使用全部模块。本 TU 只
- * include 伞头，逐模块验证聚合导出。
- * =========================================================================== */
+/* 伞头聚合导出契约：<cxx14/cxx14.hpp> 必须一次性导出 17 个公开模块的代表性
+ * 公开名字，使「只 include 伞头」的用户可直接使用全部模块；本 TU 只 include
+ * 伞头，逐模块验证聚合导出。 */
 
 #include <cxx14/cxx14.hpp>
 
@@ -185,7 +181,7 @@ TEST(UmbrellaExport, VersionTuReferenced)
 	             v);
 }
 
-/* ---- 第三轮 Wave-3 回收：cxx14-r004 锁池 key 值域契约 ----
+/* ---- 锁池 key 值域契约 ----
  * 经伞头可达的实现符号（不 include detail，保持黑盒 include 纪律）：
  * _Sp_impl::_Sp_lock_pool_t::_S_key(p) 必须落在 [0, _S_count)，否则
  * atomic shared_ptr 的 _Sp_locker 会越界访问 _S_locks[]。 */
@@ -209,10 +205,9 @@ TEST(UmbrellaExport, LockPoolKeyWithinPoolBounds)
 	          static_cast<unsigned>(pool_type::_S_count));
 }
 
-/* ---- 第三轮 Wave-3 回收：cxx14-r025 C++98 nullptr 替身对象转换契约 ----
+/* ---- C++98 nullptr 替身对象转换契约 ----
  * 纯 C++98 交付：宿主语言标准固定 C++98，nullptr 关键字不可用，始终走
- * cxx14::null_ptr 替身（可隐式转换到任意指针类型，转换结果必为空）。
- * 注入 return 0→1 变异时本用例编译失败。 */
+ * cxx14::null_ptr 替身（可隐式转换到任意指针类型，转换结果必为空）。 */
 TEST(UmbrellaExport, NullptrShimConvertsToPointerTypes)
 {
 	int *p = cxx14::null_ptr;

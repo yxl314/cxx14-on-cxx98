@@ -1,24 +1,14 @@
-// ===========================================================================
 // tests/unit/atomic/atomic_raw_sync_fallback_test.cpp
 //
-// 契约簇：无 __atomic_* 能力时的**原始 __sync_* 回退路径**（平台后端分支）。
-// 补强 hunt2 变异真空洞：atomic sync 后端锁 `TEST_AND_SET(...) == 0`、
-// `#else` 锁无锁判据等平台分支在默认构建（有 __atomic_*）下不参与编译，
-// 以「构建方显式覆盖能力宏」的标准方式强制编译并验证（后端头注释：
-// CXX14_HAS_* 允许构建方覆盖）。
+// 契约簇：无 __atomic_* 能力时的原始 __sync_* 回退路径（平台后端分支）。
+// 默认构建（有 __atomic_*）下该分支不参与编译，测试以「构建方显式覆盖能力宏」
+// 的标准方式强制编译并验证。
 //
 // 编译配置：CXX14_HAS_ATOMIC_BUILTINS=0 / CXX14_HAS_SYNC_BUILTINS=1 /
 // CXX14_FORCE_SYNC_BACKEND=1 ⇒ spinlock::lock/try_lock、atomic_flag 的
 // __sync_* 分支、lock_free_check 的 #else 分支全部参与编译。
-// ===========================================================================
-/* task-143（六机验收 win11 阻塞）：本 TU 是 POSIX/__sync_* 专属的后端一致性用例。
- * MSVC（cl.exe）没有 __sync_* 内建，atomic_backend.hpp 在 CXX14_FORCE_SYNC_BACKEND
- * 下是文档化的 #error（“目标编译器没有 __sync_* 内建”）——因此该 TU 必须平台门控：
- *   * GCC/Clang：照常编译并真实执行（强制 sync 后端回归）；
- *   * MSVC：整个 TU 编译为空（CMake 侧同时不注册该测试，见 cxx14_add_gtest_test
- *     的 POSIX 专属门控）；MSVC 的 _Interlocked* 后端等价覆盖见
- *     atomic_backend_default_test.cpp 的 MsvcInterlockedBackendContract。
- * 这样 tools/msvc/run_one.bat 单 TU 编译也不再被 #error 打断。 */
+// 平台门控：MSVC 无 __sync_* 内建，该 TU 在 MSVC 上编译为空（CMake 侧不注册），
+// 其 _Interlocked* 后端由 atomic_backend_default_test.cpp 覆盖。
 #if (defined(__GNUC__) || defined(__clang__)) \
     && defined(__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4) \
     && !defined(CXX14_FORCE_LOCK_BACKEND) \
@@ -77,13 +67,12 @@ TEST(AtomicRawSyncFallback, AtomicFlagSyncBranch)
 
 TEST(AtomicRawSyncFallback, BackendIsSyncAndConsistent)
 {
-  // FORCE_SYNC + 无 __atomic_*：不宽于指针的整型恒无锁；宏值按能力宏分档（A 类测试假设，
-  // 非库缺陷）：
-  //   * 编译器提供 __GCC_ATOMIC_*_LOCK_FREE（GCC >= 4.7 / Clang）→ 平台头照抄权威值，
-  //     本机 x86-64 为 2（恒无锁），保持强断言；
-  //   * 老 GCC（4.4/4.6）无这组宏 → atomic_backend.hpp 按 __sync_* 可用性给保守值
-  //     CXX14_ATOMIC_FALLBACK_LOCK_FREE（本 TU 强制 CXX14_HAS_SYNC_BUILTINS=1 ⇒ 1），
-  //     设计上"运行期以 is_lock_free() 为准"，不得硬断言 2。
+// FORCE_SYNC + 无 __atomic_*：不宽于指针的整型恒无锁；宏值按能力宏分档：
+//   * 编译器提供 __GCC_ATOMIC_*_LOCK_FREE（GCC >= 4.7 / Clang）→ 平台头照抄
+//     权威值，保持强断言；
+//   * 老 GCC（4.4/4.6）无这组宏 → atomic_backend.hpp 按 __sync_* 可用性给保守值
+//     CXX14_ATOMIC_FALLBACK_LOCK_FREE（本 TU 强制 CXX14_HAS_SYNC_BUILTINS=1 ⇒ 1），
+//     设计上"运行期以 is_lock_free() 为准"，不得硬断言 2。
   cxx14::atomic<int> __i(0);
   EXPECT_TRUE(__i.is_lock_free());
   EXPECT_TRUE(cxx14::atomic_is_lock_free(&__i));

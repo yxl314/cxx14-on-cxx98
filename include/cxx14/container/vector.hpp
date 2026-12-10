@@ -36,55 +36,41 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/container/vector.hpp —— vector + vector<bool>（GCC 6.4 源码改造）
 //
 // 来源（third_party 只读参考，GPLv3 + GCC Runtime Library Exception）：
 //   - bits/stl_vector.h     （_Vector_base / vector<_Tp,_Alloc> / 比较运算）
 //   - bits/vector.tcc       （vector 的类外成员定义）
 //   - bits/stl_bvector.h    （_Bit_reference / _Bit_iterator / vector<bool>）
-//   - multiprecision？无；array 在 array.hpp
+// （array 见 array.hpp）
 //
-// C++98 改造约定（与全库一致）：
-//   - namespace std -> cxx14；类名/成员名/控制流/注释尽量原样保留
-//     （便于与 GCC 源逐行对照；见 docs/cxx14差分-02-STL.md 的
-//     “GCC 源 -> 保留/改写/跳过”清单）。
-//   - 支撑层复用 cxx14::detail::container::{allocator,allocator_traits,
-//     __alloc_rebind,__allocated_ptr,uninitialized_*}；迭代器/算法/函数对象
-//     复用 cxx14::{iterator_traits,reverse_iterator,distance,copy,fill,...}。
-//   - 右值引用重载 -> cxx14::tag<T> 重载 + cxx14::move/move_if_noexcept；
-//     emplace/emplace_back 的变参模板 -> 0~8 元定长重载（构造用
-//     variadic::construct 的 allocator_traits::construct 分派；上限见文档）。
-//   - constexpr/noexcept/=delete/using 别名/auto/decltype/range-for 全部改写；
-//     initializer_list 构造/assign/insert 不实现（C++98 无该类型）；
-//     C++17 起废弃接口不实现。
-//   - C++14 口径（GCC 6.4 参考实现的 C++11 新增接口）逐条落地：
-//     const_iterator 形参的 insert/erase/emplace、resize(n)、shrink_to_fit、
-//     cbegin/cend/crbegin/crend、分配器扩展 tag 移动构造、hash<vector<bool>>
-//     （DR 1182，见文件尾）；分支矩阵见
-//     docs/cxx14差分-02-STL.md。
-//   - C++98 无变参模板：emplace/emplace_back 的 0~8 元定长重载把实参直接
-//     转发给 allocator_traits::construct 在目标位置就地构造（快路径与扩容
-//     路径均无临时对象，元素自身拷贝 0 次，与 C++14 std 一致）；中间位置按
-//     GCC 6.4 变参 _M_insert_aux 的语义先构造定长实参临时对象再按
-//     move_if_noexcept 搬移/赋值（有 tag 移动入口走移动，否则拷贝）。
-//   - C++11 的移动语义入口（右值重载/内部搬移）用 tag<T> 载体：
-//     push_back/insert/erase/中间 insert 的搬移按 move_if_noexcept 分派，
-//     move-only 元素（MoveInsertable/MoveAssignable）因此可用。
+// C++98 改造约定（与全库一致）：namespace std -> cxx14，类名/成员名/控制流/注释尽量
+// 原样保留（便于与 GCC 源逐行对照；见 docs/cxx14差分-02-STL.md 的“GCC 源 -> 保留/
+// 改写/跳过”清单）；支撑层复用 cxx14::detail::container::{allocator,
+// allocator_traits,__alloc_rebind,__allocated_ptr,uninitialized_*}，迭代器/算法/
+// 函数对象复用 cxx14::{iterator_traits,reverse_iterator,distance,copy,fill,...}；
+// 右值引用重载 -> cxx14::tag<T> 重载 + cxx14::move/move_if_noexcept；constexpr/
+// noexcept/=delete/using 别名/auto/decltype/range-for 全部改写，initializer_list
+// 构造/assign/insert 与 C++17 起废弃接口不实现。
 //
-// 已知边界（详见 docs）：
-//   - emplace/emplace_back 元数上限 8；vector<bool>::emplace(_back) 仅支持
-//     0/1 元（GCC 原文 `bool(__args...)` 实际也只对 0/1 元成形）。
-//   - _RequireInputIter 的 SFINAE 形参约束不实现（C++98 无函数模板默认实参），
-//     改取 GCC #else 分支的 __is_integer 整型分派；对合法实参行为等价，
-//     非法实参由“无候选”变为硬错误。
-//   - 分配器契约（复用支撑层）：POC-MA 恒 false（移动赋值按运行期 allocator
-//     相等性分派，见 tag 移动构造/赋值）；POC-CA/POC-SW 按分配器嵌套类型探测
-//     （未声明回退 false）；is_always_equal 用 is_empty 近似。C++14 语义下
-//     swap 在 POC-SW=true 时交换分配器实例（std::vector::swap 的
-//     _Alloc_traits::_S_on_swap 钩子，A-R5-ALLOC-002）。
-//   - vector<bool> 的 data() 按 GCC 6.4 原文返回 void（C++17 起该重载删除）。
-// ===========================================================================
+// C++14 口径（GCC 6.4 参考实现的 C++11 新增接口）逐条落地：const_iterator 形参的
+// insert/erase/emplace、resize(n)、shrink_to_fit、cbegin/cend/crbegin/crend、分配器
+// 扩展 tag 移动构造、hash<vector<bool>>（DR 1182，见文件尾，分支矩阵见
+// docs/cxx14差分-02-STL.md）；emplace/emplace_back 的 0~8 元定长重载把实参直接转发给
+// allocator_traits::construct 在目标位置就地构造（快路径与扩容路径均无临时对象，元素
+// 自身拷贝 0 次）；中间位置按 GCC 6.4 变参 _M_insert_aux 的语义先构造定长实参临时对象
+// 再 move_if_noexcept 搬移/赋值（有 tag 移动入口走移动，否则拷贝），move-only 元素
+// （MoveInsertable/MoveAssignable）因此可用。
+//
+// 已知边界（详见 docs）：emplace/emplace_back 元数上限 8；vector<bool>::emplace(_back)
+// 仅支持 0/1 元（GCC 原文 `bool(__args...)` 实际也只对 0/1 元成形）；_RequireInputIter
+// 的 SFINAE 形参约束不实现（C++98 无函数模板默认实参），改取 GCC #else 分支的
+// __is_integer 整型分派（合法实参行为等价，非法实参由“无候选”变为硬错误）；分配器
+// 契约（复用支撑层）：POC-MA 恒 false（移动赋值按运行期 allocator 相等性分派，见
+// tag 移动构造/赋值），POC-CA/POC-SW 按分配器嵌套类型探测（未声明回退 false），
+// is_always_equal 用 is_empty 近似；C++14 语义下 swap 在 POC-SW=true 时交换分配器
+// 实例（_Alloc_traits::_S_on_swap 钩子）；vector<bool> 的 data() 按 GCC 6.4 原文返回
+// void（C++17 起该重载删除）。
 
 #include <cstddef>
 #include <new>
@@ -115,17 +101,13 @@ namespace detail
 namespace container
 {
 
-// ---------------------------------------------------------------------------
 // 适配层 1：异常设施（GCC: bits/functexcept.h 的 __throw_*）
-// P22（D4）：唯一实现见 <detail/error/throw_helpers.hpp>，GCC 内部名
+// 唯一实现见 <detail/error/throw_helpers.hpp>，GCC 内部名
 // detail::container::__throw_* 由 <detail/container/throw_helpers.hpp> 统一
-// using 转发（旧 CXX14_CONTAINER_THROW_HELPERS 宏保护已删除）。
-// ---------------------------------------------------------------------------
+// using 转发。
 
-// ---------------------------------------------------------------------------
 // 适配层 2：allocator 感知的 _Destroy（GCC: bits/stl_construct.h 的
 // 3 参 _Destroy；支撑层 memory.hpp 只提供 2 参版本）
-// ---------------------------------------------------------------------------
 template <typename _ForwardIterator, typename _Alloc>
 inline void
 __vector_destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc &)
@@ -133,11 +115,9 @@ __vector_destroy(_ForwardIterator __first, _ForwardIterator __last, _Alloc &)
 	cxx14::destroy(__first, __last);
 }
 
-// ---------------------------------------------------------------------------
 // 适配层 3：移动感知的未初始化搬迁（GCC: bits/stl_uninitialized.h 的
 // __vector_uninitialized_move_a / __uninitialized_move_if_noexcept_a）。
 // C++98 用 cxx14::move_if_noexcept：有 tag 移动构造 -> tag<T>，否则 const T&。
-// ---------------------------------------------------------------------------
 template <typename _InputIterator, typename _ForwardIterator, typename _Alloc>
 _ForwardIterator
 __vector_uninitialized_move_a(_InputIterator __first, _InputIterator __last,
@@ -170,9 +150,7 @@ __uninitialized_move_if_noexcept_a(_InputIterator __first,
 													 __alloc);
 }
 
-// ---------------------------------------------------------------------------
 // 适配层 4：整数/迭代器分派（GCC: bits/cpp_type_traits.h 的 __is_integer）
-// ---------------------------------------------------------------------------
 template <typename _Tp, bool = cxx14::is_integral<_Tp>::value>
 struct __is_integer
 {
@@ -185,9 +163,7 @@ struct __is_integer<_Tp, true>
 	typedef cxx14::true_type type;
 };
 
-// ---------------------------------------------------------------------------
 // 适配层 5：逐值交换（GCC 源码里 std::swap 用在此处均为指针/迭代器）
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 inline void
 __swap_val(_Tp &__a, _Tp &__b)
@@ -197,7 +173,6 @@ __swap_val(_Tp &__a, _Tp &__b)
 	__b = __tmp;
 }
 
-// ---------------------------------------------------------------------------
 // 适配层 5b：tag 载体的构造/赋值分派（C++14 右值语义的 C++98 近似）。
 //
 // C++14 中 `push_back(std::move(x))` 对“有移动构造”的元素类型走移动构造，
@@ -211,11 +186,10 @@ __swap_val(_Tp &__a, _Tp &__b)
 //   - T 只有 tag 移动构造 -> 先用 tag 构造临时对象，再普通拷贝赋值（要求
 //     T 可拷贝赋值；C++14 的中间插入同样要求 MoveAssignable）；
 //   - T 无 tag 移动构造 -> 普通拷贝赋值（tag 载体直接解回左值）。
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 struct __vector_has_tag_assign
 {
-	// A-CONTAINER-W2-002：旧实现比较 `sizeof(test<_Tp>(0)) == sizeof(true_type)`，
+	// 注意：比较 `sizeof(test<_Tp>(0)) == sizeof(true_type)` 不可行，
 	// 而 cxx14::true_type / false_type 的 sizeof 恒为 1 → value 恒真、false 分支
 	// 成为死代码；explicit tag 构造且无 tag 赋值的类型中段 insert 因此硬失败。
 	// C++98 无 decltype：用返回类型 sizeof 区分（yes=char[2] / no=char）。
@@ -337,10 +311,8 @@ __vector_assign_arg(_Tp &__dst, const cxx14::tag<_Tp> &__src)
 			__vector_has_tag_assign<_Tp>::value != 0>());
 }
 
-// ---------------------------------------------------------------------------
 // 适配层 6：__normal_iterator（GCC: bits/stl_iterator.h 的 __gnu_cxx 版本）
 // 容器 iterator / const_iterator 的基底；保留 GCC 的随机访问语义。
-// ---------------------------------------------------------------------------
 template <typename _Iterator, typename _Container>
 class __normal_iterator
 {
@@ -563,11 +535,9 @@ class __normal_iterator<const _Tp *, _Container>
 	}
 };
 
-// ---------------------------------------------------------------------------
 // 适配层 7：shrink_to_fit 的通用实现（GCC 用 std::__shrink_to_fit_aux）
 // 思路：用移动构造接管本对象存储到临时 vector，再 swap 回来，得到
 // size()==capacity() 的紧凑存储。
-// ---------------------------------------------------------------------------
 // GCC 的 __shrink_to_fit_aux 用 __make_move_if_noexcept_iterator 区间构造
 // 临时容器再 swap；C++98 用「reserve(size) + 逐元素 move_if_noexcept 追加」
 // 复刻同一语义：临时容器容量恰为 size()，异常时原容器不受影响。
@@ -592,14 +562,11 @@ __vector_shrink_to_fit(_Vector &__v)
 	}
 }
 
-// ---------------------------------------------------------------------------
 // 适配层 8：_Bit_type / 位迭代器需要的辅助（stl_bvector.h 原文使用
 // std::iterator 基类；C++98 下改为直接给五件套）
-// ---------------------------------------------------------------------------
 
 } // namespace container
 } // namespace detail
-
 
 // ===================== GCC stl_vector.h 正文（改造）=====================
 
@@ -802,7 +769,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  空）；allocator 不等 → 用**传入的** `__a` 分配新存储并把源元素
        *  逐个 move_if_noexcept 过去，随后清空源（各自正确释放，禁止跨
        *  allocator deallocate 的 UB）。判据是运行期 allocator 相等性，
-       *  不是编译期 is_always_equal 近似。A-R4-CONTAINER-001 修复。 */
+       *  不是编译期 is_always_equal 近似。 */
       vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
       : _Base(__a)
       {
@@ -841,7 +808,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  （恒 false / is_empty），故按运行期 allocator 相等性分派：
        *  相等 → O(1) 窃取存储；不等 → 逐元素 move_if_noexcept 到**自身
        *  allocator** 的新存储并清空源（各自正确释放，避免跨 allocator
-       *  deallocate 的 UB；A-011 同族修复）。 */
+       *  deallocate 的 UB）。 */
       vector&
       operator=(const cxx14::tag<vector>& __x)
       {
@@ -873,14 +840,12 @@ __vector_shrink_to_fit(_Vector &__v)
       }
 
     protected:
-      // -------------------------------------------------------------------
-      // XM-1 适配：emplace 慢路径的“就地构造器”（0~8 元定长）。
+      // emplace 慢路径的“就地构造器”（0~8 元定长）。
       //
       // GCC 6.4 的变参 emplace_back 慢路径把 std::forward 后的实参直接交给
       // _M_emplace_back_aux/_M_insert_aux 在目标位置就地构造；C++98 没有变参
       // 模板，这里用一组“构造器”对象携带定长实参，扩容 helper 在新存储上
       // 调用它，等价于把实参原样转发给 allocator_traits::construct。
-      // -------------------------------------------------------------------
       struct _Emplace_ctor0
       {
 	vector *_M_v;
@@ -1070,7 +1035,7 @@ __vector_shrink_to_fit(_Vector &__v)
       }
 
       /** @brief emplace_back 的定长重载（0~8 元，利用 variadic::construct）。
-       *  XM-1：容量充足时在 finish 处就地构造（0 次元素自身拷贝，与 C++14
+       *  容量充足时在 finish 处就地构造（0 次元素自身拷贝，与 C++14
        *  std 一致）；容量不足时由 _M_emplace_back_aux_ctor 在新存储上就地
        *  构造新元素，也不再“先构造临时对象再 move_if_noexcept 迁入”。 */
       template <typename _A1>
@@ -1193,7 +1158,7 @@ __vector_shrink_to_fit(_Vector &__v)
       }
 
       /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。
-       *  XM-1：末尾位置复用 emplace_back 的就地构造（快路径 0 次元素拷贝，
+       *  末尾位置复用 emplace_back 的就地构造（快路径 0 次元素拷贝，
        *  扩容路径由构造器直接在新存储构造）。中间位置按 GCC 6.4 变参
        *  _M_insert_aux 的语义：先用实参构造一个临时对象，再按
        *  move_if_noexcept 分派逆序搬移 + 赋值（tag 类型走移动，无 tag 移动
@@ -1351,7 +1316,7 @@ __vector_shrink_to_fit(_Vector &__v)
       // ---- C++98 iterator 形参的 insert（GCC 原文签名）+ C++14 tag 载体 ----
 
       /** @brief C++14 insert(iterator, value_type&&) 的 C++98 载体形态。
-       *  BUG-CONTAINER-001：C++98 的 insert(iterator, const value_type&) 与
+       *  C++98 的 insert(iterator, const value_type&) 与
        *  C++14 的 insert(const_iterator, const tag<value_type>&) 对
        *  (iterator, tag<T>) 实参各胜一项 -> 二义；补一个精确实参重载。 */
       iterator
@@ -1368,13 +1333,13 @@ __vector_shrink_to_fit(_Vector &__v)
       insert(const_iterator __position, const cxx14::tag<value_type>& __x);
 
       /** C++14 insert(const_iterator, size_type, const value_type&)：
-          返回指向首个插入元素的迭代器（C++11 起语义；F-01/task-25 修复）。 */
+          返回指向首个插入元素的迭代器（C++11 起语义）。 */
       iterator
       insert(const_iterator __position, size_type __n, const value_type& __x)
       { return insert(__position._M_const_cast(), __n, __x); }
 
       /** C++14 insert(const_iterator, first, last)：返回指向首个插入元素的
-          迭代器（F-01/task-25 修复）。 */
+          迭代器。 */
       template <typename _InputIterator>
       iterator
       insert(const_iterator __position, _InputIterator __first,
@@ -1882,7 +1847,7 @@ __vector_shrink_to_fit(_Vector &__v)
       iterator
       insert(iterator __position, size_type __n, const value_type& __x)
       {
-	// C++11 起：insert(p,n,x) 返回指向首个插入元素的迭代器（F-01/task-25）。
+	// C++11 起：insert(p,n,x) 返回指向首个插入元素的迭代器。
 	size_type __offset = __position - begin();
 	_M_fill_insert(__position, __n, __x);
 	return begin() + __offset;
@@ -1907,8 +1872,7 @@ __vector_shrink_to_fit(_Vector &__v)
         insert(iterator __position, _InputIterator __first,
 	       _InputIterator __last)
         {
-	  // C++11 起：insert(p,first,last) 返回指向首个插入元素的迭代器
-	  // （F-01/task-25）。
+	  // C++11 起：insert(p,first,last) 返回指向首个插入元素的迭代器。
 	  size_type __offset = __position - begin();
 	  // Check whether it's an integral type.  If so, it's not an iterator.
 	  typedef typename detail::container::__is_integer<_InputIterator>::type _Integral;
@@ -1971,7 +1935,7 @@ __vector_shrink_to_fit(_Vector &__v)
       {
 	this->_M_impl._M_swap_data(__x._M_impl);
 	// C++14 _Alloc_traits::_S_on_swap：POC-SW=true 时交换分配器实例
-	// （A-R5-ALLOC-002；分配器交换按标准不抛，故本函数维持 throw()）。
+	// （分配器交换按标准不抛，故本函数维持 throw()）。
 	detail::container::__alloc_on_swap(this->_M_get_Tp_allocator(),
 					   __x._M_get_Tp_allocator());
       }
@@ -2170,17 +2134,16 @@ __vector_shrink_to_fit(_Vector &__v)
       template <typename _Arg>
       void _M_insert_aux_arg(iterator __position, const _Arg& __arg);
 
-      // XM-1：emplace_back 的扩容路径（_Ctor 携带定长实参，在新存储上就地
+      // emplace_back 的扩容路径（_Ctor 携带定长实参，在新存储上就地
       // 构造新元素）。
       template <typename _Ctor>
       void _M_emplace_back_aux_ctor(const _Ctor& __ctor);
-
 
       // Called by insert(p,x)
       void
       _M_insert_aux(iterator __position, const value_type& __x);
 
-      // D10 收敛：两个插入入口（_M_insert_aux / _M_insert_aux_arg）共用
+      // 两个插入入口（_M_insert_aux / _M_insert_aux_arg）共用
       // 扩容-搬移-回滚与原地腾位 helper；差异只保留“构造/赋值新元素”。
       template<typename _Arg>
       void
@@ -2289,7 +2252,6 @@ __vector_shrink_to_fit(_Vector &__v)
     swap(vector<_Tp, _Alloc>& __x, vector<_Tp, _Alloc>& __y)
 
     { __x.swap(__y); }
-
 
   typedef unsigned long _Bit_type;
   enum { _S_word_bit = int(CHAR_BIT * sizeof(_Bit_type)) };
@@ -2770,9 +2732,8 @@ template<typename _Alloc>
       //   explicit vector(size_type __n, const allocator_type& __a = allocator_type())
       //   : vector(__n, false, __a) { }
       // 即 (n) 构造是「值插入 n 个 false」，必须把整字清零；_M_initialize 本身
-      // 只分配不初始化（GCC 原文如此），此前漏掉清零 → 读到未初始化位，
-      // g++ -O2 下 container_vector_test.cpp:973 偶发 FAIL（UB）。C++98 无委托
-      // 构造，故在两处构造体内各自补 GCC 委托目标里的 fill。
+      // 只分配不初始化（GCC 原文如此），漏掉清零会读到未初始化位（UB）。
+      // C++98 无委托构造，故在两处构造体内各自补 GCC 委托目标里的 fill。
       explicit
       vector(size_type __n)
       : _Base()
@@ -2821,7 +2782,6 @@ template<typename _Alloc>
       // 的 tag 形态）。C++14 [vector.cons]：allocator 相等 → O(1) 窃取位图；
       // 不等 → 用传入的 __a 分配位图并复制位（vector<bool> 无元素级 move
       // 语义），随后清空源。判据=运行期 allocator 相等性。
-      // A-R4-CONTAINER-001 修复。
       vector(const cxx14::tag<vector>& __x, const allocator_type& __a)
       : _Base(__a)
       {
@@ -2865,7 +2825,7 @@ template<typename _Alloc>
 	    else
 	      {
 		// vector<bool> 元素为 bit 代理，无 move 语义：逐元素拷贝到
-		// 自身 allocator 存储后清空源（A-011 同族修复）。
+		// 自身 allocator 存储后清空源。
 		this->assign(__x.get().begin(), __x.get().end());
 		__x.get().clear();
 	      }
@@ -2879,7 +2839,6 @@ template<typename _Alloc>
 	this->_M_initialize(__x.size());
 	cxx14::copy(__x.begin(), __x.end(), begin());
       }
-
 
     explicit
     vector(size_type __n, const bool& __value,
@@ -3093,7 +3052,7 @@ template<typename _Alloc>
       detail::container::__swap_val(this->_M_impl._M_finish, __x._M_impl._M_finish);
       detail::container::__swap_val(this->_M_impl._M_end_of_storage,
 		__x._M_impl._M_end_of_storage);
-      // C++14 _Bit_alloc_traits::_S_on_swap（A-R5-ALLOC-002）。
+      // C++14 _Bit_alloc_traits::_S_on_swap。
       detail::container::__alloc_on_swap(this->_M_get_Bit_allocator(),
 					 __x._M_get_Bit_allocator());
     }
@@ -3412,10 +3371,10 @@ template<typename _Alloc>
 	detail::container::__throw_length_error(("vector::reserve"));
       if (this->capacity() < __n)
 	{
-	  // A-CONTAINER-W2-001：扩容搬移必须 move-aware。旧实现用
-	  // _M_allocate_and_copy（__uninitialized_copy_a 拷贝构造），对
-	  // move-only 元素（如 unique_ptr）直接硬编译失败；C++14 标准
-	  // [vector.capacity]/reserve 要求元素按 MoveInsertable 搬移。
+	  // 扩容搬移必须 move-aware：若用 _M_allocate_and_copy
+	  // （__uninitialized_copy_a 拷贝构造），对 move-only 元素（如 unique_ptr）
+	  // 会硬编译失败；C++14 标准 [vector.capacity]/reserve 要求元素按
+	  // MoveInsertable 搬移。
 	  // 与 _M_realloc_insert 同一语义：move_if_noexcept（有 tag 移动构造
 	  // -> 真移动；否则退化为拷贝，copy-only 类型语义不变）。
 	  pointer __tmp = _M_allocate(__n);
@@ -3471,7 +3430,7 @@ template<typename _Alloc>
     {
       // GCC: _GLIBCXX_MOVE3(__position + 1, end(), __position)。C++98 适配：
       // 逐元素 move_if_noexcept 赋值（tag 移动赋值优先，否则拷贝），使
-      // move-only 元素的 erase 可用（BUG-CONTAINER-004）。
+      // move-only 元素的 erase 可用。
       for (iterator __first = __position + 1, __result = __position;
 	   __first != end(); ++__first, ++__result)
 	detail::container::__vector_assign_arg(
@@ -3612,8 +3571,7 @@ template<typename _Alloc>
 	  }
       }
 
-  // -------------------------------------------------------------------------
-  // cxx14 适配（D10 收敛）：_M_insert_aux / _M_insert_aux_arg 共用的
+  // cxx14 适配：_M_insert_aux / _M_insert_aux_arg 共用的
   // 扩容-搬移-回滚 helper。
   //
   // 两个入口的差异只有“如何构造/赋值新元素”：
@@ -3621,8 +3579,7 @@ template<typename _Alloc>
   //   _M_insert_aux_arg  构造/__assign_arg 定长实参（C++98 无变参模板的
   //                      emplace/tag 入口）
   // 其余（_M_check_len、分配、搬移前后段、catch 回滚、替换存储）逐字共用，
-  // 保持与收敛前完全相同的求值顺序与异常语义。
-  // -------------------------------------------------------------------------
+  // 保持完全相同的求值顺序与异常语义。
 
   template<typename _Tp, typename _Alloc>
     template<typename _Arg>
@@ -3700,8 +3657,8 @@ template<typename _Alloc>
   // 原地插入第二步：把 [position, finish-2] 右移到 [position+1, finish-1]。
   // GCC 原文为 _GLIBCXX_MOVE_BACKWARD3（C++11 std::move_backward）。C++98
   // 适配：逐元素 move_if_noexcept 赋值，从后往前处理保证重叠区间安全；
-  // 有 tag 移动赋值的元素真正搬移（只要求 MoveAssignable，BUG-CONTAINER-004
-  // 的 move-only 中间 insert 由此可用），无 tag 移动入口的类型退化为拷贝。
+  // 有 tag 移动赋值的元素真正搬移（只要求 MoveAssignable，move-only 中间
+  // insert 由此可用），无 tag 移动入口的类型退化为拷贝。
   template<typename _Tp, typename _Alloc>
     void
     vector<_Tp, _Alloc>::
@@ -4121,9 +4078,7 @@ template<typename _Alloc>
 	{ return false; }
     }
 
-// ---------------------------------------------------------------------------
 // cxx14 适配：GCC 变参 / 右值引用接口的定长 + tag 形态实现
-// ---------------------------------------------------------------------------
 
   template<typename _Tp, typename _Alloc>
     template<typename _Arg>
@@ -4159,7 +4114,7 @@ template<typename _Alloc>
       return iterator(this->_M_impl._M_start + __n);
     }
 
-  // XM-1：emplace_back 扩容路径（GCC vector.tcc 的 _M_emplace_back_aux 变参
+  // emplace_back 扩容路径（GCC vector.tcc 的 _M_emplace_back_aux 变参
   // 形态）。新元素由 __ctor 在新存储上就地构造（不经过临时对象），随后把旧
   // 元素 move_if_noexcept 搬入；构造新元素抛异常时回滚新块（强保证）。
   template<typename _Tp, typename _Alloc>
@@ -4205,8 +4160,6 @@ template<typename _Alloc>
 	this->_M_impl._M_end_of_storage = __new_start + __len;
       }
 
-
-  // -------------------------------------------------------------------------
   // GCC: stl_bvector.h 尾部（C++11 分支）+ vector.tcc 尾部（C++11 分支）的
   // std::hash<vector<bool>> 特化。DR 1182 起它是标准库的一部分，C++14 口径下
   // 该分支被选中，故用 cxx14 的 hash 支撑设施落地：
@@ -4214,7 +4167,6 @@ template<typename _Alloc>
   //   定义 -> 对完整 _Bit_type 字按字节哈希，尾部不完整字先屏蔽高位再哈希。
   // 数值：本库 _Hash_impl 为 FNV-1a（GCC 用 murmur2），跨实现数值不承诺一致，
   // 只要求同进程内稳定/相等内容等值（文档 §4 记录）。
-  // -------------------------------------------------------------------------
   template<typename _Alloc>
     struct hash< vector<bool, _Alloc> >
     : public detail::container::__hash_base< ::std::size_t, vector<bool, _Alloc> >

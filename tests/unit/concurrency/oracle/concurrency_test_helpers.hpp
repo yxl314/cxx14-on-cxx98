@@ -8,7 +8,6 @@
 namespace cxx14_test
 {
 
-/* 布尔门闩：wait() 阻塞到 set()；用 mutex+cv 实现，无 sleep。 */
 class Latch
 {
 public:

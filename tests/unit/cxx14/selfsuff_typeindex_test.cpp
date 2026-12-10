@@ -1,10 +1,6 @@
-/* ===========================================================================
- * 单头自足契约（cxx14 伞头模块 task-63）—— typeindex
- *
- * 黑盒：本 TU **只** include 模块聚合头 <cxx14/typeindex/typeindex.hpp>（不含伞头、
- * 不含其它模块头），证明 README「17 个模块聚合头每个单头自足、任意顺序」契约。
- * 重复 include 同一头验证 include guard；-std=c++98 编译。
- * =========================================================================== */
+/* 单头自足契约 —— typeindex：本 TU 只 include 模块聚合头 <cxx14/typeindex/typeindex.hpp>
+ *（不含伞头、不含其它模块头），证明 README「17 个模块聚合头每个单头自足、任意顺序」契约；
+ * 重复 include 同一头验证 include guard；-std=c++98 编译。 */
 
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/typeindex/typeindex.hpp>  /* 重复包含：include guard 必须安全 */

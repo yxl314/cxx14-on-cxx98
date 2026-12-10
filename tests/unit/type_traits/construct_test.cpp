@@ -1,19 +1,12 @@
 /* ===========================================================================
- * type_traits 契约测试 · 构造/赋值/析构/trivial/nothrow 属性族（B 类）
- *
- * 标准依据：C++14 [meta.unary.prop]（is_constructible/is_assignable/
- * is_destructible/is_trivial、is_trivially_ 族、is_nothrow_ 族、has_virtual_destructor。
- *
- * B 类语义边界（契约登记）：
- *   * C++98 无 deleted/表达式 SFINAE：is_copy_assignable 对含 const/引用成员的
- *     类返回 true（BUG-TT-003 已知方言差异，oracle 双向登记）；
- *   * GCC 无 __is_destructible 族内建时析构族为保守近似（非平凡公共析构类
- *     假阴性；Clang 精确）—— 按 CXX14_TT_DESTRUCTIBLE 能力分档断言；
- *   * GCC 无 __is_nothrow_destructible 时 nothrow 析构保守 false；
- *   * C++98 语言模式下隐式成员的异常规格判定与 C++14 不同（假阴性方向）。
- *
- * 黑盒：只 include 公开聚合头。
- * =========================================================================== */
+* type_traits 契约测试 · 构造/赋值/析构/trivial/nothrow 属性族（B 类）
+*
+* 标准依据：C++14 [meta.unary.prop]。
+* B 类语义边界（C++98 无 deleted/表达式 SFINAE，GCC 无对应内建时保守近似）：
+* is_copy_assignable 对含 const/引用成员的类返回 true（假阳性）；析构/nothrow
+* 族可能假阴性；C++98 语言模式下隐式成员的异常规格判定与 C++14 不同。
+* 黑盒：只 include 公开聚合头。
+* =========================================================================== */
 
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -108,7 +101,7 @@ TEST(TypeTraitsConstruct, IsConstructible)
 	EXPECT_TRUE((cxx14::is_constructible<int>::value));
 	EXPECT_TRUE((cxx14::is_constructible<int, int>::value));
 	EXPECT_FALSE((cxx14::is_constructible<int, int, int>::value));
-	/* static_cast<bool>：探针值类型为匿名 enum，旧 gtest1.8 不能隐式转换（task-161）。 */
+	/* static_cast<bool>：探针值类型为匿名 enum，旧 gtest1.8 不能隐式转换。 */
 	EXPECT_TRUE(static_cast<bool>(
 	    (cxx14::is_constructible<ct_user_ctor, int>::value)));
 	EXPECT_FALSE((cxx14::is_constructible<ct_user_ctor>::value));
@@ -133,7 +126,7 @@ TEST(TypeTraitsConstruct, IsAssignable)
 #if defined(CXX14_TT_ASSIGNABLE)
 	EXPECT_FALSE((cxx14::is_copy_assignable<ct_noncopy>::value));
 #endif
-	/* B 类已知方言差异（BUG-TT-003，契约 §2.1 #2/#3）：C++14 隐式赋值 deleted
+	/* B 类已知方言差异（契约 §2.1 #2/#3）：C++14 隐式赋值 deleted
 	 * → std false；GCC/Clang 的 C++98 语言模式合法 → cxx14 近似 true。
 	 * MSVC 编译器始终启用 C++11 语义（CXX14_COMPILER_MSVC），可精确判定
 	 * deleted → 与 std 同值 false。两种结果都是登记在案的合法方言差异，
@@ -163,7 +156,7 @@ TEST(TypeTraitsConstruct, IsAssignable)
 
 /* ---------------------------------------------------------------------------
  * is_destructible（B：GCC 无 __is_destructible 时保守近似；数组按元素递归）
- * BUG-TT-004 回归：数组的元素析构语义。
+ * 数组的元素析构语义。
  * ------------------------------------------------------------------------- */
 TEST(TypeTraitsConstruct, IsDestructible)
 {

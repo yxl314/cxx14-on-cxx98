@@ -2,13 +2,9 @@
 // （[allocator.requirements] 17.6.3.5、[default.allocator] 20.6.9、
 //   GCC 6.4 ext/new_allocator.h / bits/allocator.h 的 C++14 公开面）。
 //
-// 覆盖的历史缺陷回归：
-//   * BUG-MEMORY-001（P0）：over-aligned 类型 allocate(max_size()) 的 size_t
-//     回绕 → 必须抛 bad_alloc，max_size() 必须扣减对齐头部；对齐 > 基础对齐
-//     的分配地址必须满足类型对齐。
-//   * BUG-MEMORY-005：allocator/new_allocator 提供 LWG2103 pocma 与
-//     is_always_equal（C++14 公开面语义）。
-//   * BUG-MEMORY-007：断言必须能被 mutation 杀死（不做恒真断言/短路恒真式）。
+// 边界：over-aligned 类型 allocate(max_size()) 的 size_t 回绕必须抛 bad_alloc，
+// max_size() 必须扣减对齐头部且分配地址满足类型对齐；allocator/new_allocator
+// 提供 LWG2103 pocma 与 is_always_equal；断言必须能被变异杀死。
 #include <cxx14/memory/memory.hpp>
 
 #include <gtest/gtest.h>
@@ -36,9 +32,7 @@ namespace
 typedef cxx14::allocator<int>  IntAlloc;
 typedef cxx14::new_allocator<int> IntNewAlloc;
 
-// ---------------------------------------------------------------------------
 // 1. 成员类型与 rebind（[allocator.requirements] 表 28）
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocator, MemberTypesAndRebind)
 {
   EXPECT_TRUE((cxx14::is_same<IntAlloc::value_type, int>::value));
@@ -72,9 +66,7 @@ TEST(MemoryAllocator, VoidAllocatorTypes)
                               cxx14::allocator<int> >::value));
 }
 
-// ---------------------------------------------------------------------------
 // 2. 跨类型构造与相等比较（[allocator.requirements] 表 28）
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocator, CrossTypeConstructionAndEquality)
 {
   IntAlloc ai;
@@ -93,9 +85,7 @@ TEST(MemoryAllocator, CrossTypeConstructionAndEquality)
   EXPECT_FALSE(na != IntNewAlloc());
 }
 
-// ---------------------------------------------------------------------------
 // 3. address / construct / destroy（GCC C++98 分支保留的 C++11 成员）
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocator, AddressConstructDestroy)
 {
   IntAlloc a;
@@ -125,9 +115,7 @@ TEST(MemoryAllocator, AddressConstructDestroy)
   na.deallocate(q, 1);
 }
 
-// ---------------------------------------------------------------------------
 // 4. allocate/deallocate 基本语义与 0 元素
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocator, AllocateDeallocateRoundTrip)
 {
   IntAlloc a;
@@ -144,9 +132,7 @@ TEST(MemoryAllocator, AllocateDeallocateRoundTrip)
   EXPECT_NO_THROW(a.deallocate(z, 0));
 }
 
-// ---------------------------------------------------------------------------
 // 5. max_size 与 bad_alloc 路径
-// ---------------------------------------------------------------------------
 TEST(MemoryAllocator, MaxSizeValue)
 {
   IntAlloc a;
@@ -172,9 +158,7 @@ TEST(MemoryAllocator, BadAllocPath)
   a.deallocate(p, 1);
 }
 
-// ---------------------------------------------------------------------------
-// 6. over-aligned 类型（BUG-MEMORY-001 P0 回归）
-// ---------------------------------------------------------------------------
+// 6. over-aligned 类型
 struct MEM_TEST_ALIGNAS(32) Aligned32 { char c[32]; };
 struct MEM_TEST_ALIGNAS(64) Aligned64 { char c[64]; };
 struct MEM_TEST_ALIGNAS(256) Aligned256 { char c[256]; };
@@ -231,7 +215,7 @@ TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)
   EXPECT_TRUE(A().max_size() * sizeof(Aligned64) + align + sizeof(void *)
               <= static_cast<std::size_t>(-1));
 
-  // BUG-MEMORY-001 回归：n == max_size() 是合法入参，必须抛 bad_alloc
+  // n == max_size() 是合法入参，必须抛 bad_alloc
   // （修前回绕成小缓冲区并堆越界写），绝不能返回非空指针。
   A a;
   EXPECT_THROW(a.allocate(a.max_size()), std::bad_alloc);
@@ -243,9 +227,7 @@ TEST(MemoryAllocator, OverAlignedMaxSizeDeductsHeader)
   a.deallocate(p, 1);
 }
 
-// ---------------------------------------------------------------------------
-// 7. LWG2103 / is_always_equal（BUG-MEMORY-005）
-// ---------------------------------------------------------------------------
+// 7. LWG2103 / is_always_equal
 TEST(MemoryAllocator, PropagateAndAlwaysEqualMembers)
 {
   EXPECT_TRUE(IntAlloc::propagate_on_container_move_assignment::value);

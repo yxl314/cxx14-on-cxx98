@@ -1,4 +1,3 @@
-// ===========================================================================
 // neg_unique_ptr_known_bound_array.cpp —— make_unique<T[N]>（已知长度数组）必须
 // 被编译期拒绝
 //
@@ -7,7 +6,6 @@
 //       typename _MakeUniq<_Tp>::__invalid_type
 //       make_unique(_Args&&...) = delete;
 // C++98 写成 C 省略号重载 + 依赖型静态断言（有明确错误名便于定位）。
-// ===========================================================================
 // NEG-EXPECT: static_assertion<false>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

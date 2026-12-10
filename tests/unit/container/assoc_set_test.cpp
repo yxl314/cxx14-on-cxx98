@@ -1,11 +1,6 @@
-// cxx14::set 自测（GCC 6.4 stl_set.h 的 C++98 改造版）。
-//
-// 覆盖：公开类型别名、构造族（默认/比较器/分配器/范围/拷贝/tag 移动/
-// 分配器扩展）、赋值、观察器、迭代器（含 reverse/cbegin 族）、容量、
-// 插入（value/hint/range/tag）、emplace 0~8 元、emplace_hint 0~8 元、
-// erase（pos/range/key）、swap、查找（count/find/lower/upper/equal_range）、
-// 比较运算符、异常安全（分配失败/元素拷贝抛出）、分配计数配平、
-// 有状态/不可默认构造比较器、键不可拷贝时的 tag 移动、随机操作序列对照模型。
+// cxx14::set 自测（GCC 6.4 stl_set.h 的 C++98 改造版）。覆盖构造族/赋值/
+// 观察器/迭代器/插入/emplace 0~8/erase/swap/查找/比较运算符/异常安全/
+// 分配配平/有状态比较器/不可拷贝键 tag 移动/随机模型对照。
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -30,9 +25,7 @@ next_rand()
   return (g_rand >> 16) & 0x7FFFFFFFUL;
 }
 
-// ---------------------------------------------------------------------------
 // 分配计数分配器（C++98 五件套 + 静态计数 + 可注入失败）
-// ---------------------------------------------------------------------------
 int g_alloc_count = 0;
 int g_dealloc_count = 0;
 int g_live_blocks = 0;
@@ -106,9 +99,7 @@ operator!=(const CountAlloc<T> &, const CountAlloc<U> &)
   return false;
 }
 
-// ---------------------------------------------------------------------------
 // 有状态比较器 / 不可默认构造比较器
-// ---------------------------------------------------------------------------
 struct StatefulComp
 {
   int id;
@@ -198,9 +189,7 @@ struct PairKey
   }
 };
 
-// ---------------------------------------------------------------------------
 // 与模型（有序 vector）对照
-// ---------------------------------------------------------------------------
 bool
 model_has(const std::vector<int> &m, int v)
 {
@@ -251,7 +240,7 @@ TEST(ContainerSet, main_cases)
     (void)p10;
     (void)p11;
     // reference/const_reference 是 value_type&/const value_type&（类型层面
-    // 校验）。绑到真实对象上——原先用 *reinterpret_cast<int*>(0) 造“空引用”
+    // 校验）。绑到真实对象上——用 *reinterpret_cast<int*>(0) 造“空引用”
     // 是 UB，clang -Wnull-dereference 会直接告警；这里不改变校验意图。
     // NOLINTNEXTLINE(misc-const-correctness)：S::reference 可能是非 const
     // 引用别名，dummy 必须可写，const 化会无法绑定。
@@ -689,4 +678,3 @@ TEST(ContainerSet, main_cases)
 
 
 }
-

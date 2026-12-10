@@ -4,8 +4,7 @@
  * 契约：
  *   - C++14 make_pair 按值形参 → 数组/函数/顶层 cv 自动 decay；
  *   - 返回 pair<decay_and_strip<T1>, decay_and_strip<T2>>，reference_wrapper<T>
- *     解包为 T&（C++14 语义，修正 GCC 6.4 C++98 分支不剥的偏离，
- *     BUG-UTILITY-006 回归）。
+ *     解包为 T&（C++14 语义；GCC 6.4 的 C++98 分支不剥，本库按 C++14 补正）。
  * 类型契约用“模板实参推导探测函数”验证（C++98 无 decltype）：把结果传给
  * `template<class T1,class T2> int f(cxx14::pair<T1,T2>)`，从实参**精确**推导
  * 元素类型，再断言 T1/T2 是否为期望类型（不经隐式转换）。
@@ -159,7 +158,7 @@ TEST(UtilityMakePair, DecayArrayFunctionConst)
 }
 
 /* ------------------------------------------------------------------------- */
-/* 3. reference_wrapper 解包成 T&（BUG-UTILITY-006 回归）                    */
+/* 3. reference_wrapper 解包成 T&（回归）                                    */
 /* ------------------------------------------------------------------------- */
 TEST(UtilityMakePair, ReferenceWrapperStrip)
 {

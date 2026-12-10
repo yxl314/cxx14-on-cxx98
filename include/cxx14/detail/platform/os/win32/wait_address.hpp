@@ -1,26 +1,16 @@
 // -*- C++ -*-
-// cxx14/detail/platform/os/win32/wait_address.hpp —— Win32 等地址原语（P2b）
+// cxx14/detail/platform/os/win32/wait_address.hpp —— Win32 等地址原语
 //
-// 平台层 P2b：Win32 OS 后端的 wait_address 原语。接口按 /tmp/platform-team/
-// INTERFACE.md §2 的共享约定（与 os/posix/wait_address.hpp 同名同形）：
-//
-//   struct wait_address
-//   {
-//     // expected = 完整 32 位字（含 waiter bit）；返回 false 当且仅当超时。
-//     // 其它情况（值已变 / EAGAIN / EINTR / 伪唤醒）返回 true。
-//     static bool wait(const unsigned* addr, unsigned expected,
-//                      bool has_timeout, long abs_sec, long abs_nsec);
-//     static void notify_one(const unsigned* addr);
-//     static void notify_all(const unsigned* addr);
-//   };
+// 接口按 INTERFACE.md §2 的共享约定（与 os/posix/wait_address.hpp 同名同形）：
+// wait(addr, expected, has_timeout, abs_sec, abs_nsec) / notify_one / notify_all。
+// expected 为完整 32 位字（含 waiter bit）；返回 false 当且仅当超时，其它情况
+// （值已变 / EAGAIN / EINTR / 伪唤醒）返回 true。
 //
 // 实现口径：
-//   * 主路径：WaitOnAddress / WakeByAddressSingle / WakeByAddressAll
-//     （Windows 8+）。为满足方案 §验收「平台接口为 inline，不引入额外链接
-//     依赖」，**不经 #pragma comment 链接 Synchronization.lib**，而是用
-//     GetProcAddress 运行期解析这三个 API（实测由 KernelBase.dll 导出、
-//     kernel32 不转发，故先查 KernelBase 再兜底 kernel32）。解析失败（老系统）
-//     时自动落到回退路径。
+//   * 主路径：WaitOnAddress / WakeByAddressSingle / WakeByAddressAll（Windows 8+）。
+//     为不引入额外链接依赖，**不经 #pragma comment 链接 Synchronization.lib**，
+//     而是用 GetProcAddress 运行期解析（由 KernelBase.dll 导出、kernel32 不转发，
+//     故先查 KernelBase 再兜底 kernel32）；解析失败（老系统）时自动落到回退路径。
 //     WaitOnAddress 原子地「比较 4 字节并进入等待」，天然无丢失唤醒；唤醒后
 //     可能值未变（虚假唤醒），返回 true 由调用方重读判定。
 //   * 超时：接口收**绝对 CLOCK_REALTIME 秒+纳秒**（与 pthread_cond_timedwait
@@ -59,9 +49,7 @@ namespace win32
 namespace detail_wait_address
 {
 
-// ---------------------------------------------------------------------------
 // WaitOnAddress 运行期解析（避免额外链接依赖；Windows 8+ 才导出）
-// ---------------------------------------------------------------------------
 typedef BOOL (WINAPI *wait_on_address_fn) (volatile void *, void *, SIZE_T,
 					   DWORD);
 typedef void (WINAPI *wake_by_address_fn) (void *);
@@ -93,10 +81,9 @@ wait_on_address_api_state (void)
   static bool __resolved = false;
   if (!__resolved)
     {
-      // 实测（Windows 11 + SDK 10.0.26100）：WaitOnAddress/WakeByAddress* 由
-      // KernelBase.dll 导出，kernel32.dll **不转发**（GetProcAddress(kernel32)
-      // 返回 0/ERROR_PROC_NOT_FOUND）。故先解析 KernelBase，再兜底 kernel32
-      // （老系统/其它实现上可能由 kernel32 转发）。
+      // WaitOnAddress/WakeByAddress* 由 KernelBase.dll 导出、kernel32.dll
+      // **不转发**（GetProcAddress(kernel32) 返回 0/ERROR_PROC_NOT_FOUND）。
+      // 故先解析 KernelBase，再兜底 kernel32（老系统/其它实现上可能转发）。
       const wchar_t *__mods[2] = { L"KernelBase.dll", L"kernel32.dll" };
       for (int __i = 0; __i < 2 && !__api._M_wait; ++__i)
 	{
@@ -118,9 +105,7 @@ wait_on_address_api_state (void)
   return __api;
 }
 
-// ---------------------------------------------------------------------------
 // 回退实现：单把 SRWLOCK + CONDITION_VARIABLE + 地址等待链表
-// ---------------------------------------------------------------------------
 struct entry
 {
   const unsigned *_M_addr;
@@ -229,9 +214,7 @@ fallback_notify_all (void)
 
 } // namespace detail_wait_address
 
-// ===========================================================================
-// wait_address：平台契约实现（INTERFACE.md §2）
-// ===========================================================================
+// wait_address：平台契约实现
 struct wait_address
 {
   static bool

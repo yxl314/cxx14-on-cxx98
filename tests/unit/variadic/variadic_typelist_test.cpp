@@ -1,17 +1,6 @@
-// ===========================================================================
-// tests/unit/variadic/variadic_typelist_test.cpp
-//
-// 契约簇：类型表（typelist）查询与变换 —— [meta] 20.15 的 C++98 编码 +
-// 本库 scoped 承诺（typelist.hpp 头注释）：
-//   * null_type / typelist<H, T=null_type> 基础结构（head/tail）；
-//   * tuple_size：空表 0、N 元、cv 限定表转发；
-//   * tuple_element：0..7、深表、cv 限定表（元素加同顶层 cv）；
-//   * contains：头/中/尾命中、未命中、cv 表转发、重复类型取"包含"语义；
-//   * index_of：命中取首个下标、未命中 = 表长、npos == 表长（哨兵非 -1）、
-//     cv 表转发、命中即止（深表首元命中可编译）；
-//   * push_front / push_back / concat：空表/非空表、N 元、深表；
-//   * 类型表无元数上限（64/96 元查询可编译；construct 才有 0~8 上限）。
-// ===========================================================================
+// 类型表（typelist）查询与变换契约：[meta] 20.15 的 C++98 编码；
+// null_type/typelist 结构、tuple_size/tuple_element（cv 转发）、contains、
+// index_of（未命中 = 表长）、push_front/push_back/concat；类型表无元数上限。
 
 #include <cxx14/variadic/variadic.hpp>
 
@@ -51,9 +40,7 @@ struct deep_list_impl
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 基础结构
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, BasicStructure)
 {
   // null_type 只是终结符；typelist<H,T> 暴露 head/tail 结构
@@ -70,9 +57,7 @@ TEST(VariadicTypelist, BasicStructure)
                ::cxx14::typelist<char> >::value));
 }
 
-// ---------------------------------------------------------------------------
 // tuple_size
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, TupleSize)
 {
   EXPECT_TRUE((::cxx14::tuple_size<null_type>::value == 0u));
@@ -88,9 +73,7 @@ TEST(VariadicTypelist, TupleSize)
   EXPECT_TRUE((::cxx14::tuple_size<const volatile list2>::value == 2u));
 }
 
-// ---------------------------------------------------------------------------
 // tuple_element
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, TupleElement)
 {
   EXPECT_TRUE((vtest::same< ::cxx14::tuple_element<0, list3>::type,
@@ -129,9 +112,7 @@ TEST(VariadicTypelist, TupleElement)
                            volatile char>::value));
 }
 
-// ---------------------------------------------------------------------------
 // contains
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, Contains)
 {
   typedef ::cxx14::typelist<int,
@@ -162,9 +143,7 @@ TEST(VariadicTypelist, Contains)
   EXPECT_FALSE((::cxx14::contains<const tl, long>::value == true));
 }
 
-// ---------------------------------------------------------------------------
 // index_of（未命中哨兵 = 表长，不是 -1）
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, IndexOf)
 {
   typedef ::cxx14::typelist<int,
@@ -199,9 +178,7 @@ TEST(VariadicTypelist, IndexOf)
   EXPECT_TRUE((::cxx14::index_of<dup3, int>::value == 0u));
 }
 
-// ---------------------------------------------------------------------------
 // push_front / push_back / concat
-// ---------------------------------------------------------------------------
 TEST(VariadicTypelist, Transforms)
 {
   // push_front：空表/非空表/结果结构

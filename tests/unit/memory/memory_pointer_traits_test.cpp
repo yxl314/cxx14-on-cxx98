@@ -1,9 +1,6 @@
 // memory 模块：pointer_traits（[pointer.traits] 20.6.3，GCC 6.4 bits/ptr_traits.h
-// C++14 分支）与公开便利别名 __ptr_rebind。
-//
-// 覆盖的历史缺陷回归：BUG-MEMORY-002 的指针侧（回退类型必须经
-// pointer_traits 派生：const_pointer/void_pointer/difference_type 等由
-// allocator_traits 使用，见 memory_allocator_traits_test.cpp）。
+// C++14 分支）与公开便利别名 __ptr_rebind。指针侧回退类型由 pointer_traits
+// 派生（const_pointer/void_pointer/difference_type 等供 allocator_traits 使用）。
 #include <cxx14/memory/memory.hpp>
 
 #include <gtest/gtest.h>

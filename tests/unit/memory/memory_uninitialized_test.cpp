@@ -2,9 +2,8 @@
 // （[uninitialized.copy] 20.6.12、[uninitialized.fill] 20.6.13；
 //   destroy/destroy_n 为 C++17 std::destroy 的等价物，本库提前提供，见契约 B 类）。
 //
-// 关键契约：构造过程中抛异常时，必须销毁已构造的元素（[uninitialized.copy]/3
-// 与 /5 的 “destroying the objects that were constructed”）；本文件用计数类型
-// 逐条锁定该异常保证（历史逃逸点：memory.md 要求测 uninitialized_* 异常安全）。
+// 关键契约：构造过程中抛异常时必须销毁已构造的元素（[uninitialized.copy]/3
+// 与 /5）；本文件用计数类型逐条锁定该异常保证。
 #include <cxx14/memory/memory.hpp>
 
 #include <gtest/gtest.h>
@@ -138,9 +137,7 @@ TEST(MemoryUninitialized, EmptyRangesReturnResult)
   EXPECT_TRUE(cxx14::uninitialized_fill_n(out, 0, 1) == out);
 }
 
-// ---------------------------------------------------------------------------
 // 异常安全：已构造元素必须被销毁（[uninitialized.copy]/3、/5）
-// ---------------------------------------------------------------------------
 TEST(MemoryUninitialized, CopyExceptionSafetyDestroysConstructed)
 {
   TrackState::reset(0);
@@ -261,9 +258,6 @@ TEST(MemoryUninitialized, DefaultNBasicAndExceptionSafety)
   TrackState::reset(0);
 }
 
-// ---------------------------------------------------------------------------
-// destroy / destroy_n
-// ---------------------------------------------------------------------------
 TEST(MemoryUninitialized, DestroyRangeAndDestroyN)
 {
   TrackState::reset(0);

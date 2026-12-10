@@ -10,7 +10,7 @@
 #ifndef CXX14_TESTS_SMART_PTR_UNIQUE_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_UNIQUE_PTR_ORACLE_CASES_HPP 1
 
-/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+/* ODR 卫生：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
  * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
  * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
  * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），

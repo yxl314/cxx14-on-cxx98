@@ -1,5 +1,4 @@
 // cxx14::smart_ptr 冒烟测试：纯 C++98，覆盖三大指针 + 基础模块。
-// 布局：tests/integration/composite/；GoogleTest 1.8.1（C++98）。
 // 编译通过即证明伞头/核心模块可用，运行期逐项 EXPECT_TRUE 断言。
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>

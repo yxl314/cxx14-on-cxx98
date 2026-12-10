@@ -1,22 +1,9 @@
-// ===========================================================================
-// tests/unit/functional/functional_coverage_instantiations_test.cpp
-//
-// 覆盖率实例化矩阵（不是行为契约，而是让 public 头文件的模板路径在 C++98
-// 构建里**全部被实例化并被真实执行**）：
-//   * function<R(A...)> 0~8 元：构造/空调用抛异常/拷贝/移动/赋值/swap/
-//     target_type/target<T>，覆盖 9 档类模板的每个成员；
-//   * handler 家族 × 9 档：函数对象、函数指针（含空指针拒绝分支）、
-//     reference_wrapper、void 结果丢弃；
-//   * 成员函数指针 handler：签名 R(C&, A...) 的 1~8 元档；
-//   * 成员数据指针 handler；
-//   * bind/_Bind_result 的 0~8 元绑定实参档位与 const operator()；
-//   * reference_wrapper::operator() 0~8 元。
-// 这些断言同时是行为契约：矩阵内每档都校验调用结果与空状态。
-// ===========================================================================
+// functional_coverage_instantiations_test.cpp —— 实例化矩阵：public 头的模板路径在 C++98 构建里
+// 全部实例化并真实执行；各档断言同时是行为契约（校验调用结果与空状态）。
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 用例刻意触发 -Wself-assign-overloaded（语义不变）；旧 clang 无此诊断，直接写 pragma 会触发 -Wunknown-pragmas → 按 __has_warning 门控。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"
@@ -34,9 +21,7 @@ namespace ph = cxx14::placeholders;
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 按签名形状提供"调用一次"的驱动（实参固定用 int 左值）
-// ---------------------------------------------------------------------------
 template <typename _Sig>
 struct arity_driver;
 
@@ -129,9 +114,7 @@ struct arity_driver<_R(int, int, int, int, int, int, int, int)>
   }
 };
 
-// ---------------------------------------------------------------------------
 // 通用 9 档 exercise：函数对象 / refwrap 目标
-// ---------------------------------------------------------------------------
 template <typename _Sig, typename _Functor>
 void exercise_sig(const _Functor &__fun)
 {
@@ -212,9 +195,7 @@ void exercise_sig(const _Functor &__fun)
   // 析构路径（含 clone 出来的对象）
 }
 
-// ---------------------------------------------------------------------------
 // 函数指针 handler 9 档（含空指针构造 = _M_not_empty_function 假分支）
-// ---------------------------------------------------------------------------
 template <typename _Sig, typename _Fp>
 void exercise_fp(_Fp __fp, _Fp __nullfp)
 {
@@ -244,9 +225,7 @@ void exercise_fp(_Fp __fp, _Fp __nullfp)
   EXPECT_FALSE(!!__empty);
 }
 
-// ---------------------------------------------------------------------------
 // 成员函数指针 handler：签名 R(C&, A...)，1~8 元档
-// ---------------------------------------------------------------------------
 template <typename _Sig>
 struct member_driver;
 
@@ -354,12 +333,9 @@ struct member_driver<_R(fntest::arity_holder &, int, int, int, int, int, int, in
 
 } // namespace
 
-// ===========================================================================
 // 9 档：R(int...) 与 void(int...) 三族（函数对象 / 函数指针 / refwrap）
-// ===========================================================================
 TEST(FunctionalCoverageInstantiations, FunctionArities)
 {
-  // ---- 函数对象目标（int 结果）----
   exercise_sig<int()>(fntest::fun0());
   exercise_sig<int(int)>(fntest::fun1());
   exercise_sig<int(int, int)>(fntest::fun2());
@@ -370,7 +346,6 @@ TEST(FunctionalCoverageInstantiations, FunctionArities)
   exercise_sig<int(int, int, int, int, int, int, int)>(fntest::fun7());
   exercise_sig<int(int, int, int, int, int, int, int, int)>(fntest::fun8());
 
-  // ---- void 结果目标（返回值丢弃）----
   exercise_sig<void()>(fntest::fun0());
   exercise_sig<void(int)>(fntest::fun1());
   exercise_sig<void(int, int)>(fntest::fun2());
@@ -381,7 +356,6 @@ TEST(FunctionalCoverageInstantiations, FunctionArities)
   exercise_sig<void(int, int, int, int, int, int, int)>(fntest::fun7());
   exercise_sig<void(int, int, int, int, int, int, int, int)>(fntest::fun8());
 
-  // ---- 函数指针目标（int 结果）----
   exercise_fp<int()>((int (*)())&fntest::free0, (int (*)())0);
   exercise_fp<int(int)>((int (*)(int))&fntest::free1, (int (*)(int))0);
   exercise_fp<int(int, int)>((int (*)(int, int))&fntest::free2,
@@ -404,7 +378,6 @@ TEST(FunctionalCoverageInstantiations, FunctionArities)
       (int (*)(int, int, int, int, int, int, int, int))&fntest::free8,
       (int (*)(int, int, int, int, int, int, int, int))0);
 
-  // ---- 函数指针目标（void 结果）----
   exercise_fp<void()>((void (*)())&fntest::vfree0, (void (*)())0);
   exercise_fp<void(int)>((void (*)(int))&fntest::vfree1, (void (*)(int))0);
   exercise_fp<void(int, int)>((void (*)(int, int))&fntest::vfree2,
@@ -428,9 +401,7 @@ TEST(FunctionalCoverageInstantiations, FunctionArities)
       (void (*)(int, int, int, int, int, int, int, int))0);
 }
 
-// ===========================================================================
 // reference_wrapper 目标 × 9 档（_Ref_handler 家族）
-// ===========================================================================
 TEST(FunctionalCoverageInstantiations, RefWrapArities)
 {
   fntest::fun0 __f0;
@@ -454,9 +425,7 @@ TEST(FunctionalCoverageInstantiations, RefWrapArities)
   exercise_sig<int(int, int, int, int, int, int, int, int)>(cxx14::ref(__f8));
 }
 
-// ===========================================================================
 // 成员函数指针 handler：R(C&, A...) 各档
-// ===========================================================================
 TEST(FunctionalCoverageInstantiations, MemberFunctionHandlers)
 {
   // 0 元成员函数 -> 1 元签名
@@ -568,9 +537,6 @@ TEST(FunctionalCoverageInstantiations, MemberFunctionHandlers)
   }
 }
 
-// ===========================================================================
-// 成员数据指针 handler
-// ===========================================================================
 TEST(FunctionalCoverageInstantiations, MemberDataHandler)
 {
   typedef int fntest::widget::*md_type;
@@ -602,9 +568,7 @@ TEST(FunctionalCoverageInstantiations, MemberDataHandler)
   EXPECT_EQ(9, __w.m);
 }
 
-// ===========================================================================
 // bind / _Bind_result：0~8 个绑定实参与 const operator()
-// ===========================================================================
 namespace
 {
 
@@ -682,7 +646,6 @@ TEST(FunctionalCoverageInstantiations, BindArities)
   EXPECT_EQ(2, call_const1(cxx14::bind((fntest::fun1()), ph::_1), __a1));
   {
     cxx14::bind((fntest::fun1()), ph::_1);
-    // copy binder then call (拷贝构造路径)
     cxx14::bind((fntest::fun1()), ph::_1);
   }
 
@@ -772,11 +735,8 @@ TEST(FunctionalCoverageInstantiations, RefWrapCallOperatorArities)
                                   __a8));
 }
 
-// ===========================================================================
-// 异常路径（EH 分支）覆盖：被调成员函数/可调用体抛异常时，invoke/mem_fn/
-// function 的异常清理分支才会被记账。这是行为契约的一部分：异常必须原样
-// 穿透这些适配器（而不是吞掉/terminate）。
-// ===========================================================================
+// 异常路径：被调成员函数/可调用体抛异常时，invoke/mem_fn/function 的异常清理分支才被记账；
+// 契约：异常必须原样穿透这些适配器（不吞掉、不 terminate）。
 namespace
 {
 
@@ -899,9 +859,7 @@ TEST(FunctionalCoverageInstantiations, ExceptionPropagationPaths)
   (void)__pct;
 }
 
-// ===========================================================================
 // function 堆存储 manager 的异常清理分支（拷贝抛异常）
-// ===========================================================================
 TEST(FunctionalCoverageInstantiations, FunctionHeapStorageExceptionPaths)
 {
   // 构造时第 1 次拷贝成功；随后拷贝 function 触发 clone 的拷贝抛异常。

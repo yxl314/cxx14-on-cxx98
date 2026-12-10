@@ -18,9 +18,7 @@
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 计数比较器
-// ---------------------------------------------------------------------------
 struct cmp_count
 {
   static long calls;
@@ -32,9 +30,7 @@ struct cmp_count
 };
 long cmp_count::calls = 0;
 
-// ---------------------------------------------------------------------------
 // 计数哈希 / 相等
-// ---------------------------------------------------------------------------
 struct hash_count
 {
   static long calls;
@@ -57,9 +53,7 @@ struct eq_count
 };
 long eq_count::calls = 0;
 
-// ---------------------------------------------------------------------------
 // 抛异常的拷贝类型（用于 insert 强保证）
-// ---------------------------------------------------------------------------
 struct throw_copy
 {
   static bool armed;
@@ -80,9 +74,7 @@ struct throw_copy
 };
 bool throw_copy::armed = false;
 
-// ---------------------------------------------------------------------------
 // 分配失败分配器（用于 insert 失败不改变容器 + 配平）
-// ---------------------------------------------------------------------------
 struct fail_alloc_state
 {
   static bool armed;
@@ -148,9 +140,6 @@ int ilog2_ceil(int n)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 有序容器：查找/插入/删除 O(log n)，hint 插入摊还 O(1)
-// ---------------------------------------------------------------------------
 TEST(AssocComplexity, OrderedLogarithmic)
 {
   typedef cxx14::map<int, int, cmp_count> M;
@@ -161,7 +150,7 @@ TEST(AssocComplexity, OrderedLogarithmic)
 
   const int lg = ilog2_ceil(N); // 10
 
-  // find 命中 / 未命中：比较次数 ≤ 2*log2(n)+2（GCC 6.4 红黑树实现口径）
+  // find 命中 / 未命中：比较次数 ≤ 2*log2(n)+2（红黑树实现口径）
   cmp_count::calls = 0;
   EXPECT_TRUE(m.find(512) != m.end());
   EXPECT_TRUE(cmp_count::calls <= 2 * lg + 2);
@@ -227,9 +216,6 @@ TEST(AssocComplexity, OrderedLogarithmic)
   EXPECT_TRUE(cmp_count::calls <= 4 * ilog2_ceil(256) + 8);
 }
 
-// ---------------------------------------------------------------------------
-// 无序容器：插入/查找均摊 O(1)，rehash 摊还 O(n)
-// ---------------------------------------------------------------------------
 TEST(AssocComplexity, UnorderedAmortizedConstant)
 {
   typedef cxx14::unordered_map<int, int, hash_count, eq_count> M;
@@ -285,9 +271,6 @@ TEST(AssocComplexity, UnorderedAmortizedConstant)
   EXPECT_TRUE(hash_count::calls <= 40); // 均摊 O(1) 桶定位 + 等键组扫描
 }
 
-// ---------------------------------------------------------------------------
-// 异常保证：元素拷贝抛出时单元素 insert 不改变容器（强保证）
-// ---------------------------------------------------------------------------
 TEST(AssocComplexity, InsertExceptionStrongGuarantee)
 {
   typedef cxx14::map<int, throw_copy> M;
@@ -341,9 +324,6 @@ TEST(AssocComplexity, InsertExceptionStrongGuarantee)
   EXPECT_EQ(um.size(), 1u);
 }
 
-// ---------------------------------------------------------------------------
-// 异常保证：分配失败时 insert 不改变容器且无泄漏
-// ---------------------------------------------------------------------------
 TEST(AssocComplexity, InsertAllocFailureGuarantee)
 {
   typedef cxx14::map<int, int, std::less<int>, fail_alloc<int> > M;
@@ -375,9 +355,6 @@ TEST(AssocComplexity, InsertAllocFailureGuarantee)
   EXPECT_EQ(fail_alloc_state::allocs, fail_alloc_state::deallocs);
 }
 
-// ---------------------------------------------------------------------------
-// erase 不抛（元素析构不抛时）；空容器 erase 范围也不抛
-// ---------------------------------------------------------------------------
 TEST(AssocComplexity, EraseNoThrow)
 {
   cxx14::map<int, int> m;

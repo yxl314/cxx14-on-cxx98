@@ -1,9 +1,6 @@
-/* 负向用例：type_index 不提供 before() 成员（C/D 类：before 属 type_info 且
- * C++11 起弃用、C++20 移除；std::type_index 从未提供 before）
- *
- * 契约：正确写法是 `a < b`（type_index 的 operator< 已委托 type_info::before）。
- * 判据：本 TU 必须编译失败，且 error 诊断命中 NEG-EXPECT（措辞无关正则）。
- */
+/* 负向用例：type_index 不提供 before() 成员（C/D 类：before 属 type_info，
+* C++11 起弃用、C++20 移除；std::type_index 从未提供）。
+* 契约：正确写法是 `a < b`（operator< 已委托 type_info::before）。 */
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

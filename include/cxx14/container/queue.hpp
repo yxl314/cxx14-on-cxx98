@@ -36,27 +36,19 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/container/queue.hpp —— queue（FIFO 适配器）
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_queue.h（632 行，
-// queue 段；priority_queue 段在 priority_queue.hpp）
-// 保留类名/成员/接口顺序；namespace std → cxx14。
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_queue.h 的 queue 段
+// （priority_queue 段在 priority_queue.hpp）；保留类名/成员/接口顺序；
+// namespace std → cxx14。
 //
 // C++98 改造约定：同 stack.hpp（tag/rvalue、0~8 元 emplace、比较运算改用
 // equal/lexicographical_compare、swap 走 ADL）。queue 的 pop 调容器
 // pop_front，默认容器 cxx14::deque；用 vector 等无 pop_front 的容器会编译
 // 失败（负向用例固化）。
-//
-// C++14 口径复核（task-5，2026-11-27）：对照 GCC 6.4 bits/stl_queue.h 的
-// queue 段逐 #if 求值，确认本头即 C++14 语义的
-// C++98 落地（映射逐条见 docs/cxx14差分-02-STL.md）：
-//   - C++14 分支默认构造由 `explicit queue(_Sequence&& = _Sequence())` 提供，
-//     本头拆为 `queue()` + `explicit queue(const _Sequence&)`（拷贝降级），并
-//     另给 tag 载体承接整体移动；allocator 扩展构造/uses_allocator 跳过；
-//   - 移动构造载体、0~8 元 emplace、成员/非成员 swap、六个比较运算符均与
-//     C++14 选中分支一致。
-// ===========================================================================
+// 默认构造拆为 queue() + explicit queue(const _Sequence&)（拷贝降级），整体
+// 移动另给 tag 载体承接；allocator 扩展构造/uses_allocator 跳过（C 类）。
+// 逐 #if 映射见 docs/cxx14差分-02-STL.md。
 
 #include <algorithm>	// C++98 标准头：std::swap
 
@@ -112,12 +104,10 @@ class queue
 	_Sequence c;
 
   public:
-	/** @brief 默认构造（不实例化底层容器拷贝）。 */
 	queue() : c()
 	{
 	}
 
-	/** @brief 由底层容器显式构造（C++14 queue(const Container&)）。 */
 	explicit
 	queue(const _Sequence &__c)
 		: c(__c)

@@ -1,15 +1,5 @@
 /* ===========================================================================
- * algorithm 分支补齐测试（覆盖率补强 round 2）。
- *
- * 针对 coverage_report 未覆盖清单逐条构造输入：
- *   - __find_if 随机访问展开循环的 switch 后缀 true 分支（any_of/none_of）；
- *   - search 的单元素 needle 快速路径 / 多元素 needle 匹配延续 / 谓词版；
- *   - search_n 的 find 续跳 / 队尾失败 / 谓词版三条分支；
- *   - mismatch / equal 四迭代器与谓词版的全等、首差异、长度不等组合；
- *   - unique 谓词版空区间；min/max_element 谓词版空区间；
- *   - merge_backward 的左区间先耗尽分支（inplace_merge 左大右小）；
- *   - next_permutation 长后缀扫描分支；
- *   - nth_element 谓词版空区间 / nth==last 提前返回。
+ * algorithm 分支补齐测试：针对覆盖率未覆盖清单逐条构造输入（分支/边界补强）。
  * =========================================================================== */
 
 #include <cxx14/algorithm/algorithm.hpp>
@@ -49,9 +39,7 @@ struct SameAbsPred
 	bool operator()(int __a, int __b) const { return SameAbs()(__a, __b); }
 };
 
-/* ------------------------------------------------------------------------- */
-/* __find_if 展开循环：trip_count 4 元组 + switch 后缀 3/2/1/default 真分支   */
-/* ------------------------------------------------------------------------- */
+/* __find_if 展开循环：trip_count 4 元组 + switch 后缀 3/2/1/default 真分支 */
 TEST(AlgorithmBranch, FindIfUnrolledSwitchTruePaths)
 {
   /* always() 为二分上界探针保留；显式取地址避免 unused 告警。 */
@@ -79,9 +67,7 @@ TEST(AlgorithmBranch, FindIfUnrolledSwitchTruePaths)
 	}
 }
 
-/* ------------------------------------------------------------------------- */
-/* search：单元素 needle 快速路径 / 匹配延续 / 谓词版 / 无匹配               */
-/* ------------------------------------------------------------------------- */
+/* search：单元素 needle 快速路径 / 匹配延续 / 谓词版 / 无匹配 */
 TEST(AlgorithmBranch, SearchSingleAndMultiNeedle)
 {
 	/* 单元素 needle（forward 路径 return find(...)） */
@@ -121,9 +107,7 @@ TEST(AlgorithmBranch, SearchSingleAndMultiNeedle)
 	          0);
 }
 
-/* ------------------------------------------------------------------------- */
-/* search_n：命中 / 队尾截断 / 失败后续跳 / 谓词版三分支                   */
-/* ------------------------------------------------------------------------- */
+/* search_n：命中 / 队尾截断 / 失败后续跳 / 谓词版三分支 */
 TEST(AlgorithmBranch, SearchNEdgePaths)
 {
 	int a[6] = {1, 1, 2, 1, 1, 1};
@@ -145,9 +129,7 @@ TEST(AlgorithmBranch, SearchNEdgePaths)
 	EXPECT_EQ(cxx14::search_n(a, a + 6, 0, 1, SameAbsPred()), a);
 }
 
-/* ------------------------------------------------------------------------- */
-/* mismatch / equal 四迭代器组合矩阵                                         */
-/* ------------------------------------------------------------------------- */
+/* mismatch / equal 四迭代器组合矩阵 */
 TEST(AlgorithmBranch, MismatchEqualMatrix)
 {
 	for (int n = 0; n <= 4; ++n)
@@ -188,9 +170,7 @@ TEST(AlgorithmBranch, MismatchEqualMatrix)
 	EXPECT_TRUE(cxx14::equal(a, a + 3, b, abs_always));
 }
 
-/* ------------------------------------------------------------------------- */
-/* unique 谓词版空区间 / min/max_element 谓词版空区间 / 长后缀排列           */
-/* ------------------------------------------------------------------------- */
+/* unique 谓词版空区间 / min/max_element 谓词版空区间 / 长后缀排列 */
 TEST(AlgorithmBranch, EmptyAndLongSuffixPaths)
 {
 	/* unique 谓词版空区间与单元素 */
@@ -226,9 +206,7 @@ TEST(AlgorithmBranch, EmptyAndLongSuffixPaths)
 	EXPECT_EQ(t[0], 3);
 }
 
-/* ------------------------------------------------------------------------- */
-/* merge_backward 左区间先耗尽（inplace_merge 左大右小）                    */
-/* ------------------------------------------------------------------------- */
+/* merge_backward 左区间先耗尽（inplace_merge 左大右小） */
 TEST(AlgorithmBranch, MergeBackwardLeftExhaust)
 {
 	int a[8] = {500, 510, 520, 530, 532, 540, 550, 560};

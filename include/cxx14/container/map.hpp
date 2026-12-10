@@ -27,29 +27,23 @@
  *  Do not attempt to use it directly. @headername{map}
  */
 
-// ===========================================================================
 // cxx14/container/map.hpp —— std::map 的 C++98 改造版（GCC 6.4 源码拷贝改造）
 //
-// 来源：GCC 6.4 libstdc++ `bits/stl_map.h`（1371 行）；底层复用 task-23 的
+// 来源：GCC 6.4 libstdc++ `bits/stl_map.h`（1371 行）；底层复用
 // `detail/container/tree.hpp`（`_Rb_tree` / `_Select1st`），支撑层复用
-// task-22 的 detail/container/*。保留 GCC 的类名、成员名 `_M_t`、公开接口
-// 顺序与文档注释结构。
+// detail/container/*。保留 GCC 的类名、成员名 `_M_t`、公开接口顺序与文档注释结构。
 //
-// C++11/14/17 设施处理（与 deque 等容器任务一致）：
-//   - 右值引用（map&&、value_type&&）→ cxx14::tag<T> 载体 + cxx14::move；
-//     tag 移动构造/赋值 O(1) 接管树，源容器变为空（比较器/分配器状态随树
-//     swap 一起转移）；
-//   - 变参模板 emplace/emplace_hint → 0~8 元定长重载，转发给 `_Rb_tree` 的
-//     `_M_emplace_unique` / `_M_emplace_hint_unique`（tree 内部先构造
-//     `pair<const Key,T>` 再插入）；
-//   - constexpr/noexcept/=delete/using 别名/auto/decltype → 按 C++98 改写；
-//   - initializer_list 构造/赋值/插入不实现；
-//   - C++17 insert_or_assign/try_emplace/take/merge/node handle、C++20
-//     contains/erase_if 不实现（见 docs/cxx14差分-02-STL.md）；
-//   - C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent`
-//     typedef 时，find/count/lower_bound/upper_bound/equal_range 的成员模板
-//     经 SFINAE 启用（C++98 用 sizeof 探针 + enable_if 等价实现），底层走
-//     detail/container/tree.hpp 的 _M_*_tr 助手（B 类边界，见下）。
+// C++11/14/17 设施处理：右值引用（map&&、value_type&&）→ cxx14::tag<T> 载体 +
+// cxx14::move（tag 移动构造/赋值 O(1) 接管树，源容器变为空；比较器/分配器状态随树
+// swap 一起转移）；变参模板 emplace/emplace_hint → 0~8 元定长重载，转发给 `_Rb_tree`
+// 的 `_M_emplace_unique` / `_M_emplace_hint_unique`（tree 内部先构造
+// `pair<const Key,T>` 再插入）；constexpr/noexcept/=delete/using 别名/auto/decltype →
+// 按 C++98 改写；initializer_list、C++17 insert_or_assign/try_emplace/take/merge/
+// node handle、C++20 contains/erase_if 不实现（见 docs/cxx14差分-02-STL.md）；
+// C++14 透明查找（is_transparent）已实现：比较器带嵌套 `is_transparent` typedef 时，
+// find/count/lower_bound/upper_bound/equal_range 的成员模板经 SFINAE 启用（C++98 用
+// sizeof 探针 + enable_if 等价实现），底层走 detail/container/tree.hpp 的 _M_*_tr
+// 助手。
 //
 // 公开接口保持 C++14 map 面：构造族、赋值、get_allocator、at/operator[]、
 // begin..crend、empty/size/max_size、clear/insert/emplace/emplace_hint/erase/
@@ -57,8 +51,7 @@
 // 六个比较运算符（非成员）。
 //
 // 本文件属于容器模块内部细头：只允许通过 <cxx14/container/container.hpp>
-// 或伞头 <cxx14/cxx14.hpp> 使用（布局守卫 L4/L5）。
-// ===========================================================================
+// 或伞头 <cxx14/cxx14.hpp> 使用。
 #ifndef CXX14_CONTAINER_MAP_HPP
 #define CXX14_CONTAINER_MAP_HPP 1
 
@@ -198,7 +191,7 @@ template<typename _Key, typename _Tp,
      *  @brief C++14 map(map&&) 的 C++98 载体形态。
      *
      *  O(1) 接管源树；allocator 按 C++14 [container.requirements] 由源
-     *  **移动构造**（有状态分配器必须传播，A-CONTAINER-W2-004）。
+     *  **移动构造**（有状态分配器必须传播）。
      *  实现委托 _Rb_tree 的 tag 移动构造（移动 key_comp + Node_allocator）。
      */
     map(const cxx14::tag<map>& __x)
@@ -209,7 +202,7 @@ template<typename _Key, typename _Tp,
      *  `map(const map&, const Allocator&)`）。
      *
      *  用传入的 `__a` 逐元素复制到新节点（O(n)），比较器从源复制；
-     *  `get_allocator() == __a`。C++14 [map.cons] 要求；A-R4-CONTAINER-004。
+     *  `get_allocator() == __a`。C++14 [map.cons] 要求。
      */
     map(const map& __x, const allocator_type& __a)
     : _M_t(__x.key_comp(), _Pair_alloc_type(__a))
@@ -221,7 +214,7 @@ template<typename _Key, typename _Tp,
      *  allocator 相等 → O(1) 接管源红黑树（源变空）；不等 → 用传入的
      *  `__a` 逐元素复制重建节点后清空源——源节点由源 allocator 释放，
      *  禁止跨 allocator deallocate 的 UB。判据=运行期 allocator 相等性
-     *  （非 is_always_equal 近似）。A-R4-CONTAINER-004 修复。
+     *  （非 is_always_equal 近似）。
      */
     map(const cxx14::tag<map>& __x, const allocator_type& __a)
     : _M_t(__x.get().key_comp(), _Pair_alloc_type(__a))
@@ -281,7 +274,7 @@ template<typename _Key, typename _Tp,
     /**
      *  @brief C++14 operator=(map&&) 的 C++98 载体形态。
      *
-     *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派（A-CONTAINER-W2-004）：
+     *  委托 _Rb_tree::operator=(tag) 的 POCMA 分派：
      *  - propagate_on_container_move_assignment=true 或 allocator 相等 → O(1) 接管；
      *  - false 且不相等 → 用**目标 allocator** 重建节点后释放源节点
      *    （源节点由源 allocator 释放，有状态分配器不串用）。
@@ -480,15 +473,14 @@ template<typename _Key, typename _Tp,
 
   public:
     /** C++14 operator[](key_type&&) 的 C++98 载体形态。
-        BUG-COMPOSITE-003 收尾：旧实现 `return (*this)[__k.get()]` 会**拷贝
-        key**（move-only 键不可用）；改为先查重、未命中再按 tag 就地构造插入
-        （不拷贝 key，语义与 std 的 try_emplace 一致：键已存在时不消耗实参）。
+        先查重、未命中再按 tag 就地构造插入（不拷贝 key，语义与 std 的
+        try_emplace 一致：键已存在时不消耗实参）。
         key_type 无 tag 移动入口（如 int 等平凡类型）时退回拷贝形态：此时
         “移动”本就是拷贝，tag 载体只是显式左值化。 */
     mapped_type&
     operator[](const cxx14::tag<key_type>& __k)
     {
-      // 用 pair 层的 tag 构造判定（task-124）：无 __is_constructible 内建的
+      // 用 pair 层的 tag 构造判定：无 __is_constructible 内建的
       // 老编译器（GCC 4.4–5.4 / 老 Clang）上 is_constructible 的跨类型源
       // 近似会把 explicit tag 构造判假 → 这里会退回“拷贝 key”形态，
       // move-only 键硬错。pair::detail::__pair_tag_constructible 按直接
@@ -546,7 +538,7 @@ template<typename _Key, typename _Tp,
     insert(const cxx14::tag<value_type>& __x)
     { return _M_t._M_insert_unique(__x.get()); }
 
-    /** C++98 互操作构造入口（BUG-COMPOSITE-003 收尾）：C++98 的 std::make_pair
+    /** C++98 互操作构造入口：C++98 的 std::make_pair
         返回 std::pair（与 cxx14::pair 是不同类型），`m.insert(std::make_pair(
         cxx14::move(k), v))` 是 C++14 惯用法；两元素转发到 emplace 节点内就地
         构造，move-only 键经 tag 载体（std::pair<tag<K>, V>）可用。
@@ -789,8 +781,8 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __position)
     {
-      // BUG-CONTAINER-003：直接委托 _Rb_tree::erase(const_iterator)
-      // （GCC 6.4 stl_map.h 原文），返回被删元素后继的 iterator。
+      // 直接委托 _Rb_tree::erase(const_iterator)（GCC 6.4 stl_map.h 原文），
+      // 返回被删元素后继的 iterator。
       return _M_t.erase(__position);
     }
 
@@ -826,8 +818,8 @@ template<typename _Key, typename _Tp,
     iterator
     erase(const_iterator __first, const_iterator __last)
     {
-      // BUG-CONTAINER-003：直接委托 _Rb_tree::erase(const_iterator,
-      // const_iterator)（GCC 6.4 stl_map.h 原文）。
+      // 直接委托 _Rb_tree::erase(const_iterator, const_iterator)
+      // （GCC 6.4 stl_map.h 原文）。
       return _M_t.erase(__first, __last);
     }
 

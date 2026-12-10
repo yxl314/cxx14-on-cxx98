@@ -33,50 +33,19 @@ CXX14_SYSTEM_HEADER
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/chrono/chrono.hpp —— 时间库（GCC 6.4 C++14 源码改造，C++98 实现）
 //
-// 依据：docs/cxx14差分-05-时间.md（差分清单）、docs/cxx14模拟-05-时间.md
-// （A/B/C/D 判定）、docs/cxx14兼容说明.md §10（平台层约束）。本文件按 GCC 6.4
-// libstdc++ `<chrono>`（890 行）的 C++14 分支逐段改造，只做 C++98 词汇替换：
-//
-//   GCC 6.4 原文（C++14）                       本文件（C++98）
-//   ---------------------------------------     ---------------------------------
-//   constexpr（函数/构造/成员）               -> 去掉（C++98 无）
-//   noexcept                                  -> throw()
-//   static_assert(C, "msg")                   -> typedef typename __chrono_assert_*
-//                                                 <C>::type（false 特化未定义 →
-//                                                 "invalid use of incomplete type"）
-//   common_type<duration...> / <rep...>       -> 内部运算用 __duration_common_type /
-//                                                 __rep_common_type（按标准定义用条件
-//                                                 表达式 + decay 推导，同类型不提升）；
-//                                                 公开 cxx14::common_type 特化在本头
-//                                                 末尾（20.11.4.3 的 1~8 元，逐项等价）
-//   inline namespace _V2                      -> 去掉（C++98 无 inline namespace；
-//                                                 system_clock/steady_clock 直接定义）
-//   duration() = default / ~duration() = default
-//                                             -> 默认构造/析构保持隐式语义（默认构造
-//                                                 对 rep 做零初始化，见"已知边界"）
-//   template<..., typename = enable_if<...>>   -> 追加一个带默认实参的
-//                                                 enable_if<...>::type* 形参
-//   template<typename _Rep2 = rep>            -> 普通成员（约束移到文档；对浮点 rep
-//                                                 调用 %= 的拒绝从"无此重载"变为
-//                                                 函数体实例化错误）
-//   chrono_literals（operator""ns 等）        -> 跳过（C 类：C++98 无用户定义
-//                                                 字面量语法，见"已知边界"）
-//   __duration_cast_impl 四路分派/ratio 运算  -> 逐字保留
-//
-// 平台层三分支：POSIX / Windows / 其它。时钟后端、steady_clock 的提供前提
-// （无单调时钟平台的 C 类诚实降级）以及表示/溢出行为见本头"时钟后端"与文件
-// 末尾"已知边界"两节。
-//
-// 移动语义/可变参数：GCC 6.4 `<chrono>` 的 duration/time_point 只声明拷贝构造与
-// 算术，无 T&& 重载、无变参模板，故本文件无 cxx14::tag/rvalue 载体需求，也不引入
-// 任何 C++11 标准设施（<chrono>/<ratio> 正是本模块要实现的对象）。
-//
-// "GCC 源 → 保留/改写/跳过"逐项状态见 docs/cxx14模拟-05-时间.md 的 A/B/C/D 判定；
-// 与 C++14 标准库的差异边界集中在文件末尾"已知边界"。
-// ===========================================================================
+// 来源：GCC 6.4 libstdc++ `<chrono>`（C++14 分支）逐段改造，只做 C++98 词汇替换：
+//   constexpr -> 去掉；noexcept -> throw()；static_assert -> 未定义 type 的断言模板
+//   （错误文本 "invalid use of incomplete type"）；common_type -> 内部
+//   __duration_common_type / __rep_common_type（条件表达式 + decay，同类型不提升），
+//   公开 cxx14::common_type 特化在本头末尾（20.11.4.3 的 1~8 元）；
+//   inline namespace _V2 / chrono_literals 跳过；__duration_cast_impl 四路分派逐字保留。
+// 平台层三分支（POSIX / Windows / 其它）经 backend_clock 的纳秒接口消费；时钟后端、
+// steady_clock 提供前提（无单调时钟平台的 C 类诚实降级）与表示/溢出行为见下文
+// “时钟后端”与本头末尾“已知边界”；A/B/C/D 逐项判定见 docs/cxx14模拟-05-时间.md。
+// 移动语义/可变参数：GCC 6.4 `<chrono>` 的 duration/time_point 无 T&& 重载、无变参
+// 模板，故本文件无 cxx14::tag/rvalue 载体需求，也不引入任何 C++11 标准设施。
 
 #include <cxx14/chrono/ratio.hpp>
 #include <cxx14/detail/platform/platform.hpp>
@@ -86,24 +55,19 @@ CXX14_SYSTEM_HEADER
 #include <ctime>
 #include <limits>
 
-/* 平台层 P6b：时钟原语的三平台分支（<windows.h>/<sys/time.h>/syscall）已收进
- * detail/platform/os/{win32,posix,single}/clock.hpp；本头只消费 backend_clock
- * 的纳秒接口（now_wall_ns / now_monotonic_ns），不再直接包含平台系统头。 */
+/* 平台层：时钟原语的三平台分支已收进 detail/platform/os/{win32,posix,single}/
+ * clock.hpp；本头只消费 backend_clock 的纳秒接口（now_wall_ns / now_monotonic_ns）。 */
 #include <cxx14/detail/platform/platform.hpp>
 
 /* steady_clock 可用性：POSIX 的「文档化钩子强制退化」归一化已在
  * detail/platform/os/backend.hpp 完成（platform_guard R5：业务头不得出现
  * CXX14_PLATFORM_* 能力分支）。本头只消费 CXX14_CHRONO_HAS_MONOTONIC_CLOCK。 */
 
-/* steady_clock 可用性（特性宏；C 类诚实降级的判定入口）：
- *   * Windows：QueryPerformanceCounter 提供单调计数 → 提供；
- *   * POSIX：需要 clock_gettime(CLOCK_MONOTONIC)（经 Linux syscall(SYS_*) 或
- *     libc 包装，探测宏见 detail/platform/detect.hpp）→ 有则提供；
- *   * 其它平台（非 POSIX/非 Windows，或 POSIX 但既无 syscall 又无
- *     clock_gettime）：没有已知的单调时钟源 → **不提供 steady_clock**。
- * 允许 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 强制关闭（测试/裁剪；在单调时钟平台上
- * 也可用源码内 #define 复现"无单调时钟平台"的降级路径）。强行定义成 1 而平台
- * 无单调时钟源时本头会以 #error 明确拒绝（不做假实现）。 */
+/* steady_clock 可用性（特性宏；C 类诚实降级的判定入口）：Windows 用
+ * QueryPerformanceCounter；POSIX 需要 clock_gettime(CLOCK_MONOTONIC)（syscall 或
+ * libc 包装，探测宏见 detail/platform/detect.hpp）；其它平台无已知单调时钟源 →
+ * **不提供 steady_clock**。允许 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 强制关闭（测试/
+ * 裁剪）；强行定义成 1 而无单调时钟源时本头以 #error 明确拒绝（不做假实现）。 */
 #if !defined(CXX14_CHRONO_HAS_STEADY_CLOCK)
 # define CXX14_CHRONO_HAS_STEADY_CLOCK CXX14_CHRONO_HAS_MONOTONIC_CLOCK
 #endif
@@ -114,15 +78,10 @@ CXX14_SYSTEM_HEADER
 # error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
-/* GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；与 detail/ext_shim.hpp 的
- * nullptr→0 / final→空 同一手法，用空宏 / throw() 逐字保留原文关键字。
- *
- * 用户 TU 可能自带同名兼容宏（C++98 兼容层的常见手法，例如用户自己的
- * #define noexcept throw()）；本头**恒临时覆盖**这两个名字（本库纯 C++98
- * 单一标准，即便 C++14 编译器也按 C++98 语义），并用 push_macro/pop_macro
- * 成对保存/恢复（与 ext_shim.hpp 同一既有手法），保证 #include 本头前后
- * 用户宏状态不变——修复"公共头/伞头无条件 #undef 用户宏"
- * （BUG-CXX14-002 的 chrono 部分）。 */
+/* GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；用空宏 / throw() 逐字保留
+ * 原文关键字。用户 TU 可能自带同名兼容宏，本头**恒临时覆盖**这两个名字（本库纯
+ * C++98 单一标准），并用 push_macro/pop_macro 成对保存/恢复（与 ext_shim.hpp 同一
+ * 手法），保证 #include 本头前后用户宏状态不变——不能无条件 #undef 用户宏。 */
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
@@ -160,9 +119,9 @@ namespace chrono
     struct __chrono_assert_period_is_ratio<true>
     { typedef int type; };
 
-  // 转换构造约束的真值组合。GCC 原文直接写在 enable_if 实参里；GCC 4.4 对
-  // 函数模板默认实参中的 `A && (B || C)` / `A || (B && C)` 会误报
-  // -Wparentheses 于实例化点，这里把组合下沉到类模板（语义不变，零告警）。
+  // 转换构造约束的真值组合。GCC 原文直接写在 enable_if 实参里；GCC 4.4 会对
+  // `A && (B || C)` / `A || (B && C)` 误报 -Wparentheses 于实例化点，这里下沉到
+  // 类模板（语义不变，零告警）。
   template<bool _B1, bool _B2, bool _B3>
     struct __duration_convert_ok
     { static const bool value = _B1 && (_B2 || _B3); };
@@ -184,20 +143,11 @@ namespace chrono
     { typedef int type; };
 
   // C++98 没有 decltype/common_type；用 __typeof__ 在未求值表达式上推导 C++14
-  // common_type<Rep1, Rep2> 的等价结果。GCC 原文的 common_type 还承担 SFINAE
-  // 包装，本库对 duration 自己的运算已用 __duration_common_type 直接给出。
-  //
-  // [meta.trans.other] 的 common_type 定义是
-  //   decay<decltype(false ? declval<T>() : declval<U>())>
-  // ——**同类型时不做整型提升**（common_type<short, short> 是 short，
-  // common_type<bool, bool> 是 bool），异类型时才是条件表达式/通常算术转换的
-  // 结果（int + double → double、int + unsigned → unsigned）。
-  // 早期实现写成 __typeof__(a + b)，那会触发**整型提升**（short + short → int），
-  // 使 duration<short>/<signed char>/<unsigned char>/<bool> 的算术结果类型、
-  // 20.11.4.3 的 common_type 特化、time_point 算术全部得到 duration<int>，
-  // 与 C++14 标准（及 libstdc++/libc++/MSVC STL）不一致，且值也会变
-  // （unsigned char(200) + unsigned char(100)：标准结果 44，提升成全 int 后 300）。
-  // 这里按标准用「条件表达式 + decay」实现（BUG-CHRONO-001 修复）。
+  // common_type<Rep1, Rep2> 的等价结果（[meta.trans.other]：
+  // decay<decltype(false ? declval<T>() : declval<U>())>——**同类型时不做整型提升**
+  // （common_type<short, short> 是 short），异类型时才是条件表达式的结果）。
+  // 不能用 __typeof__(a + b)：整型提升会让 short/char/bool 的 duration 算术、
+  // common_type 特化、time_point 算术全部得到 duration<int> 且值改变。
   template<typename _Tp>
     _Tp& __declval_rep();
 
@@ -245,9 +195,8 @@ namespace chrono
 	typename __duration_common_type<_Dur1, _Dur2>::type> type;
     };
 
-  // 3~8 元 duration 公共类型（BUG-CHRONO-004 修复）：
-  // C++11 [meta.trans.other] 把多实参 common_type 定义为递归
-  //   common_type<T1,T2,T3,...> == common_type<common_type<T1,T2>::type,T3,...>
+  // 3~8 元 duration 公共类型：C++11 [meta.trans.other] 把多实参 common_type
+  // 定义为递归 common_type<T1,T2,T3,...> == common_type<common_type<T1,T2>::type,T3,...>；
   // C++98 没有变参模板，这里按元数逐级展开（每一级都重新命中上面的 2 元
   // duration 特化，语义与标准递归逐项等价）。
   template<typename _D1, typename _D2, typename _D3>
@@ -443,10 +392,8 @@ namespace chrono
 	// C++98 取确定初始化的等价做法（rep 零初始化），差异见文档"近似"。
 	duration() : __r() { }
 
-	// NB: Make constexpr implicit. This cannot be explicitly
-	// constexpr, as any UDT that is not a literal type with a
-	// constexpr copy constructor will be ill-formed.
-	// C++98：拷贝构造/拷贝赋值/析构保持隐式。
+	// NB: 原文 constexpr 不能显式写（非字面类型/无 constexpr 拷贝构造的 UDT
+	// 会 ill-formed）；C++98 拷贝构造/拷贝赋值/析构保持隐式。
 
 	template<typename _Rep2>
 	  explicit duration(const _Rep2& __rep,
@@ -717,25 +664,18 @@ namespace chrono
 		 const duration<_Rep2, _Period2>& __rhs)
       { return !(__lhs < __rhs); }
 
-    /// nanoseconds
     typedef duration<int64_t, nano> 	    nanoseconds;
 
-    /// microseconds
     typedef duration<int64_t, micro> 	    microseconds;
 
-    /// milliseconds
     typedef duration<int64_t, milli> 	    milliseconds;
 
-    /// seconds
     typedef duration<int64_t> 		    seconds;
 
-    /// minutes
     typedef duration<int64_t, ratio< 60> >   minutes;
 
-    /// hours
     typedef duration<int64_t, ratio<3600> >  hours;
 
-    /// time_point
     template<typename _Clock, typename _Dur>
       struct time_point
       {
@@ -791,7 +731,6 @@ namespace chrono
 	duration __d;
       };
 
-    /// time_point_cast
     template<typename _ToDur, typename _Clock, typename _Dur>
       constexpr typename enable_if<__is_duration<_ToDur>::value,
 			 time_point<_Clock, _ToDur> >::type
@@ -886,37 +825,16 @@ namespace chrono
       { return !(__lhs < __rhs); }
 
 
-    // Clocks. 
+    // Clocks. 原文用 inline namespace 版本化时钟类型（_V2）；C++98 没有 inline
+    // namespace，两个 clock 直接定义在 cxx14::chrono（差异见文档矩阵）。
 
-    // Why nanosecond resolution as the default?  
-    // Why have std::system_clock always count in the higest
-    // resolution (ie nanoseconds), even if on some OSes the low 3
-    // or 9 decimal digits will be always zero? This allows later
-    // implementations to change the system_clock::now()
-    // implementation any time to provide better resolution without
-    // changing function signature or units.
-
-    // To support the (forward) evolution of the library's defined
-    // clocks, wrap inside inline namespace so that the current
-    // defintions of system_clock, steady_clock, and
-    // high_resolution_clock types are uniquely mangled. This way, new
-    // code can use the latests clocks, while the library can contain
-    // compatibility definitions for previous versions.  At some
-    // point, when these clocks settle down, the inlined namespaces
-    // can be removed.  XXX GLIBCXX_ABI Deprecated
-    // C++98 没有 inline namespace：命名空间版本化标注（_V2）跳过，两个 clock
-    // 直接定义在 cxx14::chrono（差异见文档矩阵）。
-
-    /* C++98 头文件库的 static 数据成员定义策略（BUG-CHRONO-002 修复）：
-     * clock 的 is_steady 是**非模板** static 数据成员，被 ODR 使用（取地址/绑定
-     * 引用，如 &system_clock::is_steady）时需要类外定义，否则 -O0 链接失败
-     * （-O1+ 的常量折叠只是掩盖）。普通定义放在头里会多 TU 重复定义；
-     * __attribute__((weak)) 在 PE/COFF（MinGW）上对数据不可靠（实测取址读到
-     * 未初始化值）。这里把 is_steady 放进一个**类模板**基类：类模板的 static
-     * 数据成员是 vague linkage（ELF weak / PE COMDAT），由链接器合并，全平台
-     * 多 TU 安全；system_clock/steady_clock 继承后 `system_clock::is_steady`
-     * 仍是可按值使用的常量表达式（名字查找照常，取址类型仍是 const bool*，
-     * 空基类不改变 sizeof/is_empty）。 */
+    /* C++98 头文件库的 static 数据成员定义策略：clock 的 is_steady 是**非模板**
+     * static 数据成员，被 ODR 使用（取地址/绑定引用）时需要类外定义，否则 -O0
+     * 链接失败（-O1+ 的常量折叠只是掩盖）。普通定义放在头里会多 TU 重复定义；
+     * __attribute__((weak)) 在 PE/COFF（MinGW）上对数据不可靠。这里把 is_steady
+     * 放进**类模板**基类：类模板的 static 数据成员是 vague linkage（ELF weak /
+     * PE COMDAT），由链接器合并；继承后 `system_clock::is_steady` 仍是可按值使用
+     * 的常量表达式（取址类型仍是 const bool*，空基类不改变 sizeof/is_empty）。 */
     template<bool _IsSteady>
       struct __clock_steady_flag
       {
@@ -974,11 +892,9 @@ namespace chrono
      *
      *  Time returned has the property of only increasing at a uniform rate.
      *
-     *  C++98 移植的平台前提（B 类边界，见"已知边界"）：只在能提供单调时钟源
-     *  的平台定义——POSIX 的 CLOCK_MONOTONIC 或 Windows 的
-     *  QueryPerformanceCounter；无单调时钟平台**不提供**（C 类诚实降级，
-     *  不拿 system_clock 墙钟冒充 is_steady==true）。可用
-     *  CXX14_CHRONO_HAS_STEADY_CLOCK 判断本头是否提供了它。
+     *  C++98 平台前提（B 类边界）：只在能提供单调时钟源（POSIX CLOCK_MONOTONIC /
+     *  Windows QueryPerformanceCounter）的平台定义；无单调时钟平台**不提供**
+     *  （C 类诚实降级）。用 CXX14_CHRONO_HAS_STEADY_CLOCK 判断是否提供。
     */
     struct steady_clock : __clock_steady_flag<true>
     {
@@ -1004,34 +920,21 @@ namespace chrono
     */
     typedef system_clock high_resolution_clock;
 
-  // ---------------------------------------------------------------------------
   // 时钟后端（GCC 原文 now() 定义在 src/c++11/chrono.cc；本库为纯头文件实现，
   // 定义放在本头末尾，仍保持"类内声明 + 类外定义"的原文结构）。
-  //
-  // 平台时钟来源（B 类边界；探测宏见 detail/platform/detect.hpp，P6b 起实际经 os/backend.hpp 的 backend_clock）：
-  //   Windows（CXX14_PLATFORM_WINDOWS）：
-  //     system_clock  = GetSystemTimeAsFileTime（墙钟，1601 纪元减 Unix 纪元偏移）；
-  //     steady_clock  = QueryPerformanceCounter（单调，QPC 频率换算成 ns）。
-  //   POSIX（CXX14_PLATFORM_POSIX）：
-  //     system_clock  = gettimeofday（墙钟，微秒级；不做单调保证——NTP/管理员
-  //                     调时会让它跳变，这正是 system_clock 与 steady_clock 的
-  //                     标准语义差别）；
-  //     steady_clock  = clock_gettime(CLOCK_MONOTONIC)：有 syscall() 时走
-  //                     syscall(SYS_clock_gettime)（el6 的 clock_gettime 在 librt，
-  //                     直接调用需 -lrt；走 libc 的 syscall() 可免链接依赖），
-  //                     否则调用 libc 包装。
-  //   其他（非 POSIX/非 Windows）：
-  //     system_clock  = time()（秒级墙钟，文档化近似）；
-  //     没有单调时钟源 → steady_clock 不定义（CXX14_CHRONO_HAS_STEADY_CLOCK==0）。
-  //
-  // 定义既保证"不倒退"，也保证 is_steady 的语义诚实：只有真正单调的后端才会
-  // 存在 steady_clock 类型；不存在时使用 CXX14_CHRONO_HAS_STEADY_CLOCK 分支。
-  // ---------------------------------------------------------------------------
+  // 平台时钟来源（B 类边界）：
+  //   Windows（CXX14_PLATFORM_WINDOWS）：system_clock = GetSystemTimeAsFileTime
+  //     （1601 纪元减 Unix 偏移），steady_clock = QueryPerformanceCounter（QPC
+  //     频率换算成 ns）；
+  //   POSIX（CXX14_PLATFORM_POSIX）：system_clock = gettimeofday（微秒级墙钟，
+  //     NTP/改时会跳变），steady_clock = clock_gettime(CLOCK_MONOTONIC)（有
+  //     syscall 时走 syscall(SYS_clock_gettime)，el6 上可免 -lrt 链接依赖）；
+  //   其他平台：system_clock = time()（秒级），无单调时钟源 → steady_clock 不定义。
+  // 只有真正单调的后端才存在 steady_clock 类型：is_steady 语义诚实。
 
-/* 平台差异收口（P6b）：OS 时钟原语全部经
- * detail/platform/os/backend.hpp 的 backend_clock（Win32 FILETIME/QPC、
- * POSIX gettimeofday/clock_gettime、SINGLE time()）；本头只做纳秒 → duration
- * 换算，不再出现平台分支/系统头。 */
+/* 平台差异收口：OS 时钟原语全部经 detail/platform/os/backend.hpp 的
+ * backend_clock（Win32 FILETIME/QPC、POSIX gettimeofday/clock_gettime、SINGLE
+ * time()）；本头只做纳秒 → duration 换算，不再出现平台分支/系统头。 */
   inline system_clock::time_point
   system_clock::now() noexcept
   {
@@ -1050,57 +953,30 @@ namespace chrono
   }
 #endif
 
-  // C++14 chrono_literals（operator""ns 等）依赖用户定义字面量（C++11 语法）
-  // 与 <bits/parse_numbers.h> → **不提供**（C 类：C++98 语法层无法表达
-  // 2s/500ms 这样的字面量，任何"近似"都只能是宏或非字面量的假接口，因此不做）。
-  // 等价写法：chrono::seconds(3)、chrono::milliseconds(500)。
+  // C++14 chrono_literals（operator""ns 等）依赖用户定义字面量（C++11 语法）→
+  // **不提供**（C 类）；等价写法：chrono::seconds(3)、chrono::milliseconds(500)。
 
-  // ---------------------------------------------------------------------------
   // 已知边界（B 类：平台前提 / 表示与溢出 / 文档化近似）
-  // ---------------------------------------------------------------------------
-  // 1) 时钟来源与单调性前提
-  //    * system_clock 是墙钟：POSIX 用 gettimeofday、Windows 用
-  //      GetSystemTimeAsFileTime、其他平台用 time()（秒级）。会随系统调时
-  //      （NTP/管理员）跳变，**不保证**单调；is_steady == false。
-  //    * steady_clock 只在有单调时钟源的平台提供（CXX14_CHRONO_HAS_STEADY_CLOCK
-  //      == 1）：POSIX 用 CLOCK_MONOTONIC（syscall(SYS_clock_gettime) 或 libc
-  //      clock_gettime），Windows 用 QueryPerformanceCounter。两者都是"不倒退"
-  //      的单调计数；不保证跨 suspend/休眠、重启后的连续性（重启后归零是正常
-  //      语义：steady_clock 的 epoch 未指定）。
-  //    * steady_clock 的单调性只在**同一进程、同一平台后端**下成立；虚拟化/容器
-  //      环境若宿主不提供 CLOCK_MONOTONIC 语义（极少见）由平台方负责。
-  //    * 无单调时钟源平台（非 POSIX/非 Windows，或 POSIX 但既无 syscall 又无
-  //      clock_gettime）：steady_clock 类型**不存在**（C 类不提供），不做"退化为
-  //      墙钟 + is_steady=true"的假实现。用 #if CXX14_CHRONO_HAS_STEADY_CLOCK
-  //      分支；也可显式 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 关闭（测试用）。
-  // 2) 表示与溢出（duration/time_point 与 C++14 相同：无运行时检查）
-  //    * system_clock/steady_clock 的 duration 都是 duration<int64_t, nano>，
-  //      rep = int64_t（long long）；ns 计数在 int64_t 下约可表示 ±292 年。
-  //    * system_clock 的 epoch 是 Unix 纪元（1970-01-01T00:00:00Z）；
-  //      steady_clock 的 epoch 未指定（Linux 上为开机以来，Windows 上为 QPC 计数
-  //      基准换算值），只能用于同一时钟内的差值/比较。
-  //    * duration/time_point 的算术（+ - * / %、duration_cast、time_point_cast）
-  //      不做溢出检测，与 C++14 标准一致（标准未规定溢出行为，溢出属未定义/
-  //      实现定义）；需要检测请由使用者自行前提约束。
-  //    * duration_cast 的精度截断方向与 C++14 一致：整数除法向零取整
-  //      （例：-1500ms → -1s）。
-  // 3) 文档化近似（与 C++14 的差异）
-  //    * duration 默认构造：C++14 为 `= default`（rep 不初始化，值不确定）；
-  //      本实现在 rep 上做零初始化（值确定），属"更确定的近似"，不影响合法程序。
-  //    * duration::operator%=(rep/duration) 的 enable_if 约束：C++14 对浮点 rep
-  //      是"无此重载"（SFINAE 软失败），本实现是普通成员（调用时函数体实例化
-  //      错误，硬错误）；合法程序行为一致。
-  //    * common_type<duration...>/<time_point...>：提供 20.11.4.3 的特化，且
-  //      按 [meta.trans.other] 的递归定义同时提供 1~8 元形态（2 元 + 本头末尾
-  //      的 3~8 元；全 duration / 全 time_point），语义与 C++14 一致；但当两个
-  //      rep 没有公共类型时，本库的 common_type 主体是硬错误而非"无 type 成员"
-  //      （type_traits 文档化边界），依赖 SFINAE 的代码不适用。
-  //    * （BUG-CHRONO-001/004 修复说明）常见的窄整型 rep（short/char/bool）
-  //      与 3 元以上 common_type 已按标准修正；早期版本分别因整型提升与
-  //      3~8 元形态绕过特化而偏离，见 git 历史归档（fix_chrono.md）。
-  // 4) C 类不提供：chrono_literals（operator""ns 等）——C++98 无 UDL 语法。
-  // 5) D 类（废弃/移除）：时间库为 C++11 全新引入，C++14 无废弃项；C++17 及以后
-  //    的 floor/ceil/round、calendar、tzdb 等**不实现**（不在本库口径内）。
+  // 1) 时钟来源与单调性：system_clock 是墙钟（POSIX gettimeofday、Windows
+  //    GetSystemTimeAsFileTime、其他平台 time() 秒级），会随系统调时跳变，
+  //    **不保证**单调，is_steady == false；steady_clock 只在有单调时钟源的平台
+  //    提供（POSIX CLOCK_MONOTONIC / Windows QPC），不保证跨 suspend/重启连续
+  //    （epoch 未指定），单调性只在**同一进程、同一平台后端**下成立；无单调时钟
+  //    源平台 steady_clock 类型**不存在**（C 类，不做"退化为墙钟 + is_steady=true"
+  //    的假实现），可用 -DCXX14_CHRONO_HAS_STEADY_CLOCK=0 关闭。
+  // 2) 表示与溢出（与 C++14 相同：无运行时检查）：两个 clock 的 duration 都是
+  //    duration<int64_t, nano>，ns 计数约表示 ±292 年；system_clock epoch 是 Unix
+  //    纪元，steady_clock epoch 未指定（只能同一时钟内差值/比较）；算术与 cast
+  //    不做溢出检测（标准未规定，属未定义/实现定义）；duration_cast 整数除法向零
+  //    取整（-1500ms → -1s），与 C++14 一致。
+  // 3) 文档化近似：duration 默认构造在 rep 上做零初始化（C++14 为 `= default`
+  //    值不确定）；duration::operator%=(rep/duration) 的 enable_if 约束在 C++14
+  //    是 SFINAE 软失败，本实现为普通成员（浮点 rep 调用时函数体硬错误），合法程序
+  //    行为一致；common_type 提供 20.11.4.3 的 1~8 元特化，但 rep 无公共类型时是
+  //    硬错误而非"无 type 成员"（依赖 SFINAE 的代码不适用）。
+  // 4) C 类不提供：chrono_literals（C++98 无 UDL 语法）。
+  // 5) D 类：时间库 C++14 无废弃项；C++17 及以后的 floor/ceil/round、calendar、
+  //    tzdb 等**不实现**（不在本库口径内）。
 
   } // namespace chrono
 
@@ -1128,7 +1004,7 @@ namespace chrono
 	_Clock, _Dur1, _Dur2>::type type;
     };
 
-  /* 3~8 元形态（BUG-CHRONO-004 修复）：[meta.trans.other] 规定
+  /* 3~8 元形态：[meta.trans.other] 规定
      common_type<T1,T2,T3,...> == common_type<common_type<T1,T2>::type,T3,...>，
      即“先 2 元、再逐元套特化”。type_traits 的通用 3~8 元特化走条件表达式
      语义（detail::common_type2），对 duration/time_point 会**绕过**上面的 2 元
@@ -1363,7 +1239,7 @@ namespace chrono
 } // namespace cxx14
 
 /* 恢复用户宏（与上方的 push_macro 成对；用户原本未定义则恢复为未定义）。
- * 不能无条件 #undef——那正是 BUG-CXX14-002 里"把用户宏永久删掉"的缺陷。 */
+ * 不能无条件 #undef——那会把用户宏永久删掉。 */
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma pop_macro("noexcept")
 #  pragma pop_macro("constexpr")

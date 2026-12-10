@@ -1,21 +1,14 @@
 /* ===========================================================================
- * type_traits 契约测试 · 类型变换（C++14 [meta.trans.*]）
- *
- * 覆盖：remove_const/volatile/cv、add_const/volatile/cv、remove_reference、
- *       add_lvalue_reference、add_rvalue_reference（B：C++98 无右值引用）、
- *       remove_pointer、add_pointer、make_signed/make_unsigned（含 char、
- *       16/32 位 wchar_t、枚举等边界）、remove_extent/remove_all_extents、
- *       decay、conditional、enable_if、common_type（B：1~8 元）、
- *       underlying_type（B：依赖 __underlying_type）。
- *
- * 黑盒：只 include 公开聚合头。
+ * type_traits 契约测试 · 类型变换（C++14 [meta.trans.*]）。
+ * 黑盒：只 include 公开聚合头；B 类边界：C++98 无右值引用、common_type 定长
+ * 1~8 元、underlying_type 依赖 __underlying_type。
  * =========================================================================== */
 
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <gtest/gtest.h>
 
-/* task-132：编译期契约断言矩阵（变异杀伤率修复；黑盒，只依赖公开头）。 */
+/* 编译期契约断言矩阵（黑盒，只依赖公开头）。 */
 #include "static_contract_matrix.hpp"
 
 namespace
@@ -103,8 +96,7 @@ TEST(TypeTraitsTransform, References)
 		void>::value));
 	/* 函数类型是可引用类型：add_lvalue_reference<fn> = fn&。
 	 * 9 元函数（>8 元的可拼写形态）用于锁定「签名匹配不只做到 8 元」的回归
-	 * （历史逃逸点：>8 元可变参函数的 abom 返回；C++98 无法拼写 abom 形态，
-	 * 见契约 §8 #3，此处以 9 元普通函数覆盖可拼写部分）。 */
+	 * （C++98 无法拼写 abom 变参形态，见契约 §8 #3，以 9 元普通函数覆盖可拼写部分）。 */
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_lvalue_reference<tf_fn0>::type,
 		tf_fn0 &>::value));
 	EXPECT_TRUE((cxx14::is_same<cxx14::add_lvalue_reference<tf_fn9>::type,
@@ -338,7 +330,7 @@ TEST(TypeTraitsTransform, UnderlyingType)
 	/* 底层类型宽度不得小于枚举值所需（负枚举 -> 有符号；大值 -> 至少 int 宽）。 */
 	EXPECT_TRUE((int)sizeof(under_neg) >= (int)sizeof(int));
 	EXPECT_TRUE((int)sizeof(under_big) >= (int)sizeof(int));
-	/* 非 int 底层边界：tf_big_enum 的底层可以是 unsigned int（GCC/Clang 实测）
+	/* 非 int 底层边界：tf_big_enum 的底层可以是 unsigned int（GCC/Clang）
 	 * 或 int（其它 ABI），但不得是更窄的 short/char 或浮点/指针。 */
 	EXPECT_TRUE((cxx14::is_same<under_big, int>::value)
 		|| (cxx14::is_same<under_big, unsigned int>::value)

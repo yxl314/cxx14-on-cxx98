@@ -1,5 +1,5 @@
 /* ===========================================================================
- * move 模块契约测试：exchange 两入口 + fwd/forward 单跳保类别转发（task-56）
+ * move 模块契约测试：exchange 两入口 + fwd/forward 单跳保类别转发。
  *
  * 契约来源：<cxx14/move/move.hpp> 构件 6)/7)（公开文档）：
  *   exchange(T&, const T&)：旧值以移动（nothrow_move 为假时拷贝）取出返回，
@@ -243,13 +243,11 @@ TEST(MoveForward, TemporaryCarrierConsumedInSameExpression)
 	EXPECT_EQ(-1, x2.v);
 }
 
-// ===========================================================================
-// FIND-MOVE-002 回归：exchange tag 入口的新值赋值分派
+// exchange tag 入口的新值赋值分派：
 //   (a) 有 tag 赋值（move-only）→ `obj = move(new_value)`，源 moved-from；
 //   (b) 无 tag 赋值、可拷贝赋值 → 拷贝赋值回退（目标值语义一致；B 边界：
 //       源保持原值而非 moved-from）；
 //   (c) 自交换（new_value 即 obj）→ 只搬旧值、不做自赋值。
-// ===========================================================================
 namespace
 {
 

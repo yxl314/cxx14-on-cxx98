@@ -1,18 +1,11 @@
-// ===========================================================================
 // sequence_list_sort_exception_test.cpp —— list::sort 异常注入回归
 //
-// 缺陷 A-R5-EXC-001（Round-5，P2）：list::sort(comp) 在比较器抛异常时，已
-// splice 到内部 __carry/__tmp 临时表、尚未合并回 *this 的既有元素会随临时表
-// 析构被销毁 —— 元素丢失，基本异常保证被破坏（std::list C++14 同场景不丢）。
-// 本测试用「第 N 次比较抛异常」的比较器 + 静态存活计数器的元素类型，对
-// N = 1..kArms 全扫描，断言：
-//   * 异常真实传播（确实覆盖异常路径）；
-//   * 抛异常后 size 不变（== 原始 n），全局存活实例数 == 链表元素数（不丢、不泄漏）；
-//   * 链表内容是原多重集的排列（每个值恰出现一次）；
-//   * 之后 clear() 存活计数归零；链表仍可继续正常使用（再排序得到升序）。
-// 同一实现套路的无比较器 sort()（元素 operator< 抛异常）单列一条用例固化，
-// 与上游 libstdc++（GCC 15）把 sort()/sort(comp) 一并修复的口径一致。
-// ===========================================================================
+// 比较器在 sort(comp) 中途抛异常时，已 splice 到内部 __carry/__tmp 临时表、
+// 尚未合并回 *this 的既有元素不能被临时表析构销毁（基本异常保证）。
+// 用「第 N 次比较抛异常」的比较器 + 静态存活计数器的元素类型对 N = 1..kArms
+// 全扫描，断言：异常真实传播；抛异常后 size 不变、全局存活实例数 == 链表元素数；
+// 链表内容是原多重集的排列；之后 clear() 存活计数归零、链表仍可继续正常使用。
+// 同一实现套路的无比较器 sort()（元素 operator< 抛异常）单列一条用例固化。
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -143,9 +136,7 @@ bool is_sorted_non_decreasing(const ProbeList& __l)
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 主线：比较器抛异常 —— 任意异常点都不许丢元素、不许泄漏。
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, ComparatorThrowKeepsAllElementsNoLeak)
 {
   long __caught_count = 0;
@@ -185,9 +176,7 @@ TEST(ListSortExceptionTest, ComparatorThrowKeepsAllElementsNoLeak)
   EXPECT_EQ(0L, Probe::live);
 }
 
-// ---------------------------------------------------------------------------
 // 异常传播 + 异常后链表仍可用（回接后是合法链表，可继续排序/插入/清空）。
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, ComparatorThrowPropagatesAndListReusable)
 {
   ThrowingCmp::arm(20);
@@ -212,10 +201,7 @@ TEST(ListSortExceptionTest, ComparatorThrowPropagatesAndListReusable)
   EXPECT_EQ(0L, Probe::live);
 }
 
-// ---------------------------------------------------------------------------
 // 同实现套路的无比较器 sort()：元素 operator< 抛异常同样不许丢元素。
-// （GCC 15 libstdc++ 的 sort()/sort(comp) 由同一修复一并覆盖。）
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, LessThrowKeepsAllElementsNoLeak)
 {
   long __caught_count = 0;
@@ -253,9 +239,7 @@ TEST(ListSortExceptionTest, LessThrowKeepsAllElementsNoLeak)
   EXPECT_EQ(0L, Probe::live);
 }
 
-// ---------------------------------------------------------------------------
 // 边界：0/1 元素时 sort 不做任何比较（抛异常的比较器也不该被调用）。
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, EmptyAndSingleElementNeverCompare)
 {
   ExplodingCmp::calls = 0;
@@ -295,9 +279,7 @@ TEST(ListSortExceptionTest, EmptyAndSingleElementNeverCompare)
   EXPECT_EQ(0L, Probe::live);
 }
 
-// ---------------------------------------------------------------------------
 // 含重复值：回接必须保持完整多重集（不丢不重），不能只在无重复输入上成立。
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, ComparatorThrowPreservesDuplicates)
 {
   for (long __arm = 1; __arm <= 120; ++__arm)
@@ -340,9 +322,7 @@ TEST(ListSortExceptionTest, ComparatorThrowPreservesDuplicates)
   EXPECT_EQ(0L, Probe::live);
 }
 
-// ---------------------------------------------------------------------------
 // 正常路径不回归：comparator / operator< / 空表 均按 C++14 语义升序。
-// ---------------------------------------------------------------------------
 TEST(ListSortExceptionTest, NormalPathSortsAscending)
 {
   ThrowingCmp::reset();

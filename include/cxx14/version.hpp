@@ -3,32 +3,17 @@
 
 // cxx14 版本标识。
 //
-// 库本体是 header-only；版本串的实现放在 src/libs.cpp（唯一 TU），
-// 让下游可以用 cxx14::smart_ptr_module_version() 确认链接到的实现版本。
-//
-// 编译期版本宏（v8.1 吸收项：参考项目 CXX14 的「编译期版本宏」）
-// ---------------------------------------------------------------
-// 运行时函数只能给已链接的程序用；下游需要 `#if` 条件编译时必须有宏。
-// 本头是伞头第一个 include，因此包含 <cxx14/cxx14.hpp> 即可在预处理阶段
-// 按版本分支：
-//
-//   #if CXX14_VERSION_ATLEAST(8, 3, 0)
-//   ...
-//   #endif
-//
-// 口径：
-//   * CXX14_VERSION_MAJOR / MINOR / PATCH —— 三元组，与发布版本号一致；
-//   * CXX14_VERSION —— 编码整数（major*10000 + minor*100 + patch），
+// 库本体 header-only；运行时版本串实现在 src/libs.cpp（唯一 TU），下游可用
+// cxx14::smart_ptr_module_version() 确认链接到的实现版本。
+// 编译期版本宏（本头是伞头第一个 include，包含 <cxx14/cxx14.hpp> 即可在预处理
+// 阶段按版本分支）：
+//   CXX14_VERSION_MAJOR / MINOR / PATCH —— 与发布版本号一致的三元组；
+//   CXX14_VERSION —— 编码整数（major*10000 + minor*100 + patch），
 //     可用于 `#if CXX14_VERSION >= 80100`（单调可比）；
-//   * CXX14_VERSION_STRING —— 版本串字面量 "8.3.1"；
-//   * CXX14_VERSION_ATLEAST(major, minor, patch) —— 版本 >= 指定三元组。
-//
-// 一致性由 tests/unit/cxx14/version_macros_test.cpp 的编译期合同测试
-// 锁定（三元组 == 字符串展开 == 编码展开），CMake/install 侧从本头抽取
-// 三元组生成包版本（单一事实源，避免版本漂移）。
-//
-// 注：CXX14_VERSION_* 是编译期宏（预处理期可用，不依赖链接）；
-//     smart_ptr_module_version() 是运行时函数（模块实现串，历史口径保留）。
+//   CXX14_VERSION_STRING —— 版本串字面量 "8.3.1"；
+//   CXX14_VERSION_ATLEAST(major, minor, patch) —— 版本 >= 指定三元组。
+// 一致性由 version_macros_test.cpp 锁定（三元组 == 字符串展开 == 编码展开）；
+// CMake/install 侧从本头抽取三元组生成包版本（单一事实源，避免版本漂移）。
 
 #define CXX14_VERSION_MAJOR 8
 #define CXX14_VERSION_MINOR 3

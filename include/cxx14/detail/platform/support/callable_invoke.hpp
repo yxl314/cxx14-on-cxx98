@@ -1,38 +1,18 @@
 // -*- C++ -*-
-// cxx14/detail/platform/support/callable_invoke.hpp —— 统一 0~8 元 callable 存储/调用框架（D1）
+// cxx14/detail/platform/support/callable_invoke.hpp —— 统一 0~8 元 callable
+// 存储/调用框架：把 future::_Bind_simple、thread::_State_impl、functional::bind
+// 各自展开的「存储 + 构造 + 调用」收敛成一份。
 //
-// 背景（《底层穿透与重复造轮子分析》D1）：future::_Bind_simple、thread::_
-// State_impl、functional::bind 的 _Bind 都各自展开 0~8 元 callable 存储 +
-// 实参解包 + 调用。本头把 **存储 + 构造 + 调用** 这一最小框架收敛成一份：
-//
-//   callable::_Bound_call<_Fn, _TL>
-//       _TL 是「实参类型表」（typelist<_A0, typelist<_A1, ...> >，0~8 元）；
-//       成员按 _Bind_store<_A_i> 规则存储 callable 与实参，构造后提供：
-//         void _M_invoke()                 丢弃结果的 INVOKE 调用（thread 复用，
-//                                          普通可调用体直接调用、成员指针走
-//                                          _Invoke_discard→cxx14::invoke；异常不捕获）
-//         template<_Result> _Result _M_invoke_result()
-//                                          cxx14::invoke 分派并按 _Result 返回
-//                                          （future 复用；_Result = void 时自然
-//                                          丢弃，与 callable 返回值匹配）
-//   callable::_Bound_result<_Fn, _TL>
-//       同一 _TL 上的结果类型（result_of<decay<_Fn>(__decay_arg<A>...)>）；
-//       future::_Bind_simple 继承它得到 result_type（旧代码逐字同公式）。
-//   callable::_Make_bound(f, a0...a7)
-//       thread 构造入口：decay 全部实参后构造 _Bound_call；reference_wrapper
-//       原样存储，由 _Unwrap_arg 在调用时还原引用。
-//
-// 明确不合并：functional::bind 的 _Bind/_Bind_result 公开 API、占位符
-// (_Placeholder)、子表达式 (is_bind_expression)、_bind_mu 分派属于 bind 语义，
-// 继续留在 functional/bind.hpp（D1 建议原文：“不强行合并完整的 public bind API”）；
-// bind 仅复用本头的 _Bind_store/_Unwrap_arg 底层原语。
-//
-// 异常安全：
-//   * 构造：按成员声明顺序逐成员拷贝（callable 先于实参）；任一拷贝抛出时，
-//     已构造成员按 RAII 逆序析构，无泄漏、无半初始化对象逃逸（标准成员构造语义）。
-//   * 调用：本框架不捕获异�常——future 由 _Task_setter 捕获并写入共享状态，
-//     thread 由线程例程捕获后 terminate（GCC 同语义），即“调用方决定异常策略”。
-//
+//   callable::_Bound_call<_Fn, _TL>：_TL 为实参类型表（0~8 元）；成员按
+//     _Bind_store<_A_i> 存储 callable 与实参；_M_invoke() 丢弃结果的 INVOKE
+//     调用，_M_invoke_result<_Result>() 按 _Result 返回。
+//   callable::_Bound_result<_Fn, _TL>：同 _TL 上的 result_of 结果类型。
+//   callable::_Make_bound(f, a0...a7)：thread 构造入口，decay 实参后构造；
+//     reference_wrapper 原样存储，调用时由 _Unwrap_arg 还原引用。
+// 明确不合并：functional::bind 的 _Bind/_Bind_result 公开 API、占位符、子表达
+// 式、_bind_mu 分派留在 functional/bind.hpp，bind 仅复用本头的底层原语。
+// 异常安全：构造按成员声明顺序逐成员拷贝（RAII，无泄漏）；调用不捕获异常，
+// future/thread 各自决定异常策略。
 // 归属：detail/ 内部实现，只允许库头包含（check_layout L5）。
 
 #ifndef CXX14_DETAIL_CALLABLE_INVOKE_HPP
@@ -55,17 +35,14 @@ struct _Bound_call;
 template <typename _Fn, typename _TL>
 struct _Bound_result;
 
-// ---------------------------------------------------------------------------
 // _Bound_type：0~8 元 _Bound_call 类型计算（**唯一拼写**）
 //
 // thread 的 tag 构造（就地移动 move-only 可调用体）需要 _Bound_call<_Fn,
 // typelist<decay<const _Ax &>::type ...> > 这个类型，_Make_bound 工厂也需要
-// 同一类型。此前两处各自手写嵌套 typelist，cpd_guard 判为跨文件 actionable
-// 克隆（thread.hpp <-> support/callable_invoke.hpp，109/110 tokens）。这里把
-// 拼写收口成唯一实现：thread 侧只写 `_Bound_typeN<...>::type`，_Make_bound
+// 同一类型。此前两处各自手写嵌套 typelist 属重复实现，这里把拼写收口成唯一
+// 实现：thread 侧只写 `_Bound_typeN<...>::type`，_Make_bound
 // 侧复用同一元函数；类型/decay 语义逐字不变（_Fn 不 decay：tag 路径沿用调用
 // 点已 decay 的可调用体类型）。
-// ---------------------------------------------------------------------------
 
 template <typename _Fn>
 struct _Bound_type0
@@ -120,7 +97,6 @@ struct _Bound_type8
 {
   typedef _Bound_call<_Fn, typelist<typename decay<const _A0 &>::type, typelist<typename decay<const _A1 &>::type, typelist<typename decay<const _A2 &>::type, typelist<typename decay<const _A3 &>::type, typelist<typename decay<const _A4 &>::type, typelist<typename decay<const _A5 &>::type, typelist<typename decay<const _A6 &>::type, typelist<typename decay<const _A7 &>::type, null_type > > > > > > > > > type;
 };
-// ---------------------------------------------------------------------------
 // _Invoke_discard：thread 路径的“调用并丢弃结果”原语（A-R4-CONCURRENCY-001）
 //
 // cxx14::invoke 的返回类型由 _Weak_result_type_or_void 决定：没有 result_type
@@ -133,7 +109,6 @@ struct _Bound_type8
 //     cxx14::invoke 的 INVOKE 分派（其结果在语句上下文中同样被丢弃）。
 // 分派只按 is_member_pointer 的偏特化完成（无表达式 SFINAE，老平台可编译）。
 // 0~8 元与 _Bound_call 的调用元数一一对应。
-// ---------------------------------------------------------------------------
 template <typename _Fn, bool = is_member_pointer<_Fn>::value>
 struct _Invoke_discard
 {
@@ -539,14 +514,12 @@ struct _Bound_call<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, 
   { return cxx14::invoke (_M_fn, _Unwrap_arg<typename _Bind_store<_A0>::type>::_M_get (_M_a0), _Unwrap_arg<typename _Bind_store<_A1>::type>::_M_get (_M_a1), _Unwrap_arg<typename _Bind_store<_A2>::type>::_M_get (_M_a2), _Unwrap_arg<typename _Bind_store<_A3>::type>::_M_get (_M_a3), _Unwrap_arg<typename _Bind_store<_A4>::type>::_M_get (_M_a4), _Unwrap_arg<typename _Bind_store<_A5>::type>::_M_get (_M_a5), _Unwrap_arg<typename _Bind_store<_A6>::type>::_M_get (_M_a6), _Unwrap_arg<typename _Bind_store<_A7>::type>::_M_get (_M_a7)); }
 };
 
-// ---------------------------------------------------------------------------
 // _Bound_result：0~8 元结果类型（result_of<decay<Fn>(decay<A>...)>）
 //
 // D1 前 future::_Bind_simple 每个元数各写一份同一公式；现集中在 _Bound_result，
 // future::_Bind_simple 继承后得到 result_type（公式/边界与旧实现逐字相同：
 // 非弱结果类型（无 result_type 的函数对象）仍然没有 type，async 的
 // __async_result_of 门禁维持一致行为）。
-// ---------------------------------------------------------------------------
 // 调用元数 = 0
 template <typename _Fn>
 struct _Bound_result<_Fn, null_type>
@@ -602,13 +575,11 @@ struct _Bound_result<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3
   typedef typename ::cxx14::detail::functional::result_of<typename decay<_Fn>::type(typename __decay_arg<_A0>::type, typename __decay_arg<_A1>::type, typename __decay_arg<_A2>::type, typename __decay_arg<_A3>::type, typename __decay_arg<_A4>::type, typename __decay_arg<_A5>::type, typename __decay_arg<_A6>::type, typename __decay_arg<_A7>::type)>::type result_type;
 };
 
-// ---------------------------------------------------------------------------
 // _Make_bound：thread 构造入口（0~8 元）
 //
 // 与 std::thread / GCC _S_make_state 同口径：callable 与实参全部 decay 拷贝，
 // reference_wrapper 保留并在调用时由 _Unwrap_arg 还原引用。返回 _Bound_call，
 // 由 thread 的通用 _State_impl 持有。
-// ---------------------------------------------------------------------------
 // 调用元数 = 0
 template <typename _Fn>
 typename _Bound_type0<typename decay<_Fn>::type>::type

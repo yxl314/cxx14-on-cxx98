@@ -1,27 +1,6 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_test.cpp
-//
-// cxx14::shared_ptr / weak_ptr（纯 C++98 改造版）自测 TU。
-//
-// 覆盖：
-//   * 默认构造 / 裸指针构造 / 删除器构造 / 分配器构造；
-//   * 拷贝构造、拷贝赋值、tag 移动构造、tag 移动赋值、reset、swap；
-//   * use_count / unique；
-//   * weak_ptr 的 lock / expired / use_count / 从 weak 构造 shared 抛
-//   bad_weak_ptr；
-//   * 循环引用（用 weak 打断）、enable_shared_from_this、aliasing 构造；
-//   * static/dynamic/const_pointer_cast、get_deleter；
-//   * make_shared（0~8 元参数）、allocate_shared（0~8 元 + 自定义 C++98
-//   分配器）；
-//   * owner_before / owner_less；
-//   * shared_ptr_atomic 的原子自由函数；
-//   * unique_ptr 的 4 处互操作模板（用主分支真实的 unique_ptr.hpp 验证）；
-//   * 4 线程并发拷贝/析构，计数不漂移、析构恰好一次。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_test.cpp -o /tmp/spt &&
-//           /tmp/spt
-// ===========================================================================
+// cxx14::shared_ptr / weak_ptr（纯 C++98 改造版）自测 TU。覆盖构造/赋值/reset/swap、
+// use_count、weak_ptr 的 lock/expired/bad_weak_ptr、循环引用、aliasing、cast、
+// get_deleter、make_shared/allocate_shared（0~8 元）、owner_before、原子函数与并发析构。
 
 #include <gtest/gtest.h>
 #include <cstdio>
@@ -37,9 +16,6 @@
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/move/move.hpp>
 
-// ---------------------------------------------------------------------------
-// 测试用类型
-// ---------------------------------------------------------------------------
 struct Counted
 {
   static int constructed;
@@ -78,7 +54,6 @@ struct Del
   }
 };
 
-// make_shared 多参数用。
 struct Three
 {
   int a;
@@ -133,14 +108,12 @@ struct Derived : Base
   Derived() : d(0) {}
 };
 
-// enable_shared_from_this。
 struct Self : cxx14::enable_shared_from_this<Self>
 {
   int v;
   Self() : v(0) {}
 };
 
-// aliasing 构造用。
 struct PairLike
 {
   int first;
@@ -148,7 +121,6 @@ struct PairLike
   PairLike() : first(0), second(0) {}
 };
 
-// 循环引用用。
 struct Node
 {
   cxx14::shared_ptr<Node> next;
@@ -157,10 +129,8 @@ struct Node
   explicit Node(int __i) : id(__i) {}
 };
 
-// ---------------------------------------------------------------------------
 // 自定义 C++98 分配器（验证 allocate_shared 的 rebind/allocate/deallocate
 // 路径）
-// ---------------------------------------------------------------------------
 // 注意：shared_ptr 会把分配器 rebind 成“控制块类型”，不同 rebind 实例是不同
 // 类型，故计数放在非模板的全局变量里，才能跨 rebind 统计。
 static int g_alloc_count = 0;
@@ -199,16 +169,14 @@ struct CountingAlloc
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1. 构造 / 引用计数 / 拷贝 / 移动 / reset / swap
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, basic)
 {
   cxx14::shared_ptr<int> empty;
   EXPECT_TRUE(empty.get() == 0);
   EXPECT_TRUE(empty.use_count() == 0);
   EXPECT_TRUE(!empty);
-  EXPECT_TRUE(empty.use_count() != 1); // 原 EXPECT_TRUE(empty.unique() == false) 的等价改写
+  EXPECT_TRUE(empty.use_count() != 1);
 
   cxx14::shared_ptr<int> p(new int(42));
   EXPECT_TRUE(p.get() != 0);
@@ -278,9 +246,7 @@ TEST(SharedPtr, basic)
   EXPECT_TRUE(pv.use_count() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // 2. weak_ptr：lock / expired / use_count / bad_weak_ptr
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, weak)
 {
   cxx14::weak_ptr<int> we;
@@ -346,9 +312,7 @@ TEST(SharedPtr, weak)
   EXPECT_TRUE(w5.lock().get() == p.get());
 }
 
-// ---------------------------------------------------------------------------
 // 3. 循环引用 / enable_shared_from_this / aliasing
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, cycle_and_esft)
 {
   // 用 weak 打断循环：销毁后节点析构。
@@ -397,9 +361,7 @@ TEST(SharedPtr, cycle_and_esft)
   EXPECT_TRUE(pp.use_count() == 1);
 }
 
-// ---------------------------------------------------------------------------
 // 4. 转型 / get_deleter / 删除器
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, casts_and_deleters)
 {
   cxx14::shared_ptr<Derived> pd(new Derived);
@@ -506,9 +468,7 @@ TEST(SharedPtr, casts_and_deleters)
   EXPECT_TRUE(g_dealloc_count == deallocs_before_del + 2);
 }
 
-// ---------------------------------------------------------------------------
 // 5. make_shared / allocate_shared
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, make_shared)
 {
   cxx14::shared_ptr<int> p0 = cxx14::make_shared<int>();
@@ -526,7 +486,7 @@ TEST(SharedPtr, make_shared)
   EXPECT_TRUE(p3->a == 4 && p3->b == 5 && p3->c == 6);
   EXPECT_TRUE(p3.use_count() == 1);
 
-  // 5~8 元（本库新增档）：make_shared 与 GCC 6.4 变参版同形，逐档验证。
+  // 5~8 元：make_shared 与 GCC 6.4 变参版同形，逐档验证。
   {
     cxx14::shared_ptr<Multi> m5 = cxx14::make_shared<Multi>(1, 2, 3, 4, 5);
     EXPECT_TRUE(m5->sum == 15);
@@ -580,9 +540,7 @@ TEST(SharedPtr, make_shared)
   EXPECT_TRUE(g_dealloc_count == deallocs_before + 1);
 }
 
-// ---------------------------------------------------------------------------
 // 6. owner_before / owner_less / 比较
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, owner)
 {
   cxx14::shared_ptr<int> a(new int(1));
@@ -611,9 +569,7 @@ TEST(SharedPtr, owner)
   EXPECT_TRUE(a != c);
 }
 
-// ---------------------------------------------------------------------------
 // 7. shared_ptr_atomic 自由函数
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, atomic)
 {
   cxx14::shared_ptr<int> p(new int(51));
@@ -659,9 +615,7 @@ TEST(SharedPtr, atomic)
   EXPECT_TRUE(*p == 54);
 }
 
-// ---------------------------------------------------------------------------
 // 8. unique_ptr 互操作（4 处模板实例化）
-// ---------------------------------------------------------------------------
 TEST(SharedPtr, unique_interop)
 {
   int del_count = 0;
@@ -697,9 +651,7 @@ TEST(SharedPtr, unique_interop)
   EXPECT_TRUE(del_count == 3);
 }
 
-// ---------------------------------------------------------------------------
 // 9. 4 线程并发拷贝 / weak lock / 析构
-// ---------------------------------------------------------------------------
 struct ThreadArg
 {
   cxx14::shared_ptr<Counted> *p;
@@ -768,8 +720,7 @@ TEST(SharedPtr, threads)
 }
 
 /* shared_ptr I/O（[util.smartptr.shared.io]）：operator<< 输出存储指针，
- * 与直接流输出 get() 的宿主格式一致。覆盖变异 smart_ptr-019（实现体内
- * 误改成 <<=，一旦实例化即编译失败 → 变异变为无效）。 */
+ * 与直接流输出 get() 的宿主格式一致（误改成 <<= 会立即编译失败）。 */
 TEST(SharedPtr, OstreamPrintsStoredPointer)
 {
 	int *__raw = new int(7);

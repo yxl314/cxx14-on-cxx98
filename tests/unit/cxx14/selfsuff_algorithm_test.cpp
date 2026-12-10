@@ -1,5 +1,5 @@
 /* ===========================================================================
- * 单头自足契约（cxx14 伞头模块 task-63）—— algorithm
+ * 单头自足契约（cxx14 伞头模块）—— algorithm
  *
  * 黑盒：本 TU **只** include 模块聚合头 <cxx14/algorithm/algorithm.hpp>（不含伞头、
  * 不含其它模块头），证明 README「17 个模块聚合头每个单头自足、任意顺序」契约。
@@ -24,5 +24,3 @@ TEST(UmbrellaSelfSuffAlgorithm, StandaloneHeaderUsable)
 	EXPECT_TRUE(cxx14::equal(a, a + 2, a));
 	EXPECT_TRUE(cxx14::binary_search(a, a + 5, 4));
 }
-
-/* 反向证据：单头 TU 只依赖该模块公开面；未 include 伞头也能完整使用本模块。 */

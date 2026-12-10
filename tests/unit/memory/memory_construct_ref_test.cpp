@@ -1,18 +1,13 @@
-// memory 模块：allocator_traits::construct 的引用保真回归（HUNT-MEMORY-REF-001）
-// 以及 make_shared / allocate_shared 的 1 元非 const 左值引用转发。
+// memory 模块：allocator_traits::construct 的引用保真，以及 make_shared /
+// allocate_shared 的 1 元非 const 左值引用转发。
 //
-// 背景（task-32 狩猎 P2，task-33 修复）：
-//   C++14 [allocator.traits.members]/5 的 construct 按完美转发把实参交给目标
-//   构造函数；C++98 载体若统一用 `const _A1&` 形参，非 const 左值引用会被剥掉，
-//   目标构造函数形参为 `T(int&)` / `T(volatile int&)` 时编译失败（std::
-//   allocator_traits 正常）。同根因使 make_shared<T>(x) / allocate_shared<T>(a,x)
-//   对这类 T 编译失败。
-//
-// 修复口径：
-//   * allocator_traits::construct 1~8 元：增加 `_A1&...` 保引用重载（A 类真修）；
-//   * make_shared / allocate_shared 的 **1 元**裸非 const 左值：经 _Ref_arg
-//     解包机制转发（与 ref/cref 同一机制）；2~8 元为 C++98 载体边界（B 类，
-//     见 docs/test-contract/memory.md #21 与 smart_ptr 契约）。
+// 契约：C++14 [allocator.traits.members]/5 的 construct 按完美转发把实参交给目标
+// 构造函数；C++98 载体若统一用 `const _A1&` 形参，非 const 左值引用会被剥掉，
+// 目标构造函数形参为 `T(int&)` / `T(volatile int&)` 时编译失败。故
+// allocator_traits::construct 的 1~8 元保留 `_A1&...` 保引用重载（A 类真修）；
+// make_shared / allocate_shared 的 1 元裸非 const 左值经 _Ref_arg 解包转发
+// （与 ref/cref 同一机制），2~8 元为 C++98 载体边界（B 类，见
+// docs/test-contract/memory.md #21 与 smart_ptr 契约）。
 #include <cxx14/memory/memory.hpp>
 
 #include <cxx14/functional/functional.hpp>
@@ -61,9 +56,7 @@ struct TakesConstRef
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // allocator_traits::construct 保引用（1/2 元、volatile、混合 const）
-// ---------------------------------------------------------------------------
 TEST(MemoryConstructRef, TraitsPreservesNonConstLvalueRef)
 {
   int x = 7;
@@ -127,9 +120,7 @@ TEST(MemoryConstructRef, TraitsConstRefStillBindsConstRefCtor)
   a.deallocate(p, 1);
 }
 
-// ---------------------------------------------------------------------------
 // make_shared / allocate_shared 1 元非 const 左值引用转发
-// ---------------------------------------------------------------------------
 TEST(MemoryConstructRef, MakeSharedForwardsNonConstLvalueRef)
 {
   int x = 7;
@@ -165,7 +156,7 @@ TEST(MemoryConstructRef, AllocateSharedForwardsVolatileLvalueRef)
   EXPECT_TRUE(&vx == &sp->r);
 }
 
-// ref()/cref() 既有解包路径回归（修复不得破坏 wrapper 左值/右值入口）
+// ref()/cref() 既有解包路径回归（wrapper 左值/右值入口不得被破坏）
 TEST(MemoryConstructRef, FactoryReferenceWrapperPathStillWorks)
 {
   int x = 21;

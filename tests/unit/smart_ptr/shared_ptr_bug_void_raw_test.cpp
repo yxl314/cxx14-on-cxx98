@@ -1,20 +1,8 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_void_raw_test.cpp
-//
-// 【缺陷回归 / 正向守卫】上一条负向用例 neg_shared_ptr_void_from_raw.cpp
-// 要求「裸 void* 构造 shared_ptr<void>」必须编译失败；本文件守住反方向：
-// 所有**合法**的 shared_ptr<void> 用法不能被新增的编译期约束误伤。
-//
-// 规格：GCC 6.4 bits/shared_ptr_base.h:884-886 的静态断言只约束「裸指针参数
-// _Tp1 不是 void / 不是不完整类型」，不约束元素类型 _Tp 为 void：
-//   * shared_ptr<void> 元素类型（_Tp=void）本身合法；
-//   * 从 int*（非 void 源指针）构造 shared_ptr<void> 合法；
-//   * 从 shared_ptr<int>/shared_ptr<A> 转换、别名构造、weak_ptr<void> 均合法；
-//   * 空 shared_ptr<void>、reset、swap 合法。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_bug_void_raw_test.cpp -o /tmp/t
-// ===========================================================================
+// 正向守卫：所有合法的 shared_ptr<void> 用法不能被编译期约束误伤。
+// 规格：GCC 6.4 bits/shared_ptr_base.h 的静态断言只约束裸指针参数 _Tp1 不是 void /
+// 不是不完整类型，不约束元素类型 _Tp 为 void——元素类型 void 本身、从 int* 构造、
+// 从 shared_ptr<int>/shared_ptr<A> 转换、别名构造、weak_ptr<void>、空 shared_ptr<void>、
+// reset、swap 均合法。
 
 #include <gtest/gtest.h>
 #include <cstdio>

@@ -3,8 +3,8 @@
  *   - begin/end/cbegin/cend/rbegin/rend/crbegin/crend 对容器、宿主 std 容器、
  *     C 数组（含 const/多维）、std::valarray；
  *   - 返回类型/const 语义、写穿透、空容器/空 valarray 边界；
- *   - BUG-ITERATOR-005 回归：std::valarray 的 begin/end/cbegin/cend 互操作；
- *   - BUG-ITERATOR-002 同源：元素重载 operator& 时必须取真实地址（addressof）。
+ *   - std::valarray 的 begin/end/cbegin/cend 互操作；
+ *   - 元素重载 operator& 时必须取真实地址（addressof，DR 2188 同源）。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>

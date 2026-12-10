@@ -1,17 +1,8 @@
-// 复杂使用场景验证：多态菱形继承 + 复杂资源持有（GCC 4.4.7 / 纯 C++98）。
-// 布局：tests/integration/composite/；GoogleTest 1.8.1（C++98），
-// 原 main 的 A~I 场景各拆为一个 TEST，断言统一走 EXPECT_TRUE。
-//
-// 覆盖：
-//   1. 菱形继承（虚继承）下 unique_ptr/shared_ptr 的指针调整与所有权；
-//   2. 向上转型、dynamic/static/const pointer_cast、别名构造；
-//   3. enable_shared_from_this + 菱形；
-//   4. weak_ptr 观察/升级/过期，父子环用 weak_ptr 打断；
-//   5. 复杂资源：FILE*、socketpair（Windows 下为匿名管道等价覆盖）、堆数组、
-//      池化缓冲区，自定义删除器与 "资源恰好释放一次" 的强校验；
-//   6. 资源嵌在菱形对象内部，经虚基类指针销毁时释放次数；
-//   7. 多线程并发拷贝/转型/释放的引用计数压力测试；
-//   8. shared_ptr 原子自由函数（atomic_load/store/exchange/compare_exchange）。
+// 复杂使用场景验证：多态菱形继承 + 复杂资源持有（GCC 4.4.7 / 纯 C++98），
+// 每个 A~I 场景一个 TEST，断言统一走 EXPECT_TRUE。覆盖：菱形虚继承下
+// unique_ptr/shared_ptr 的指针调整与所有权、各指针 cast/别名构造、
+// enable_shared_from_this、weak_ptr 断环、FILE*/socketpair/池化资源恰好释放一次、
+// 多线程并发拷贝/转型/释放、shared_ptr 原子自由函数。
 
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
@@ -23,14 +14,10 @@
 #include <pthread.h>
 
 // ── 平台适配：POSIX fd 资源 ────────────────────────────────────────────────
-// POSIX（Linux/CentOS 6）：unix socketpair + read/write/close，测试 F 段用
-//   <sys/socket.h> 造一对可双向读写的 fd。
-// Windows（MSYS2 UCRT64 / MinGW-w64）：有 winpthreads 的
-// <pthread.h>，但**没有**
-//   POSIX <sys/socket.h>/socketpair。用 CRT 匿名管道 _pipe 造一对 fd，覆盖完全
-//   相同的“OS 句柄资源由自定义删除器各自恰好释放一次 + 数据可穿过句柄”语义；
-//   差别仅是管道单向（读端/写端分离），F 段按平台调整读端/写端即可。
-//   这样 Windows 上不丢失该资源覆盖，POSIX 端 socketpair 覆盖保持不变。
+// POSIX（Linux）：unix socketpair + read/write/close。Windows（MSYS2/MinGW）没有
+// <sys/socket.h>/socketpair，改用 CRT 匿名管道 _pipe 造一对 fd：资源由自定义
+// 删除器各自恰好释放一次、数据可穿过句柄的语义相同，差别仅是管道单向（F 段按
+// 平台调整读/写端）。
 #if defined(_WIN32)
 #include <io.h>
 #include <fcntl.h>
@@ -45,11 +32,9 @@ namespace
 {
 
 // ── 临时文件路径（跨平台）────────────────────────────────────────────────
-// POSIX 直接用 /tmp；**原生 Windows 程序不认 MSYS2 的 /tmp 虚拟路径**（会被
-// 解析成 "<当前盘>:\tmp"，通常不存在），故 Windows 取 %TEMP%/%TMP%。
-// 该函数把结果写入进程级静态缓冲，返回的指针在本测试生命周期内有效。
-// 文件名带进程号：验收/并行场景下多进程同时跑本测试时不会互相覆盖临时文件
-// （task-142 审计：固定文件名在并发实例下是额外的假红来源）。
+// POSIX 用 /tmp；原生 Windows 不认 MSYS2 的 /tmp 虚拟路径（会解析成 "<当前盘>:\tmp"），
+// 故 Windows 取 %TEMP%/%TMP%。结果写入进程级静态缓冲，指针在本测试生命周期内
+// 有效；文件名带进程号，避免并行多进程互相覆盖临时文件。
 char g_tmp_path_buf[2][512];
 
 int
@@ -104,9 +89,7 @@ int g_array_deleted = 0;
 int g_pool_freed = 0;
 int g_throws_dtor = 0;
 
-// ---------------------------------------------------------------------------
 // 自定义删除器（C++98 不允许局部类作模板实参，统一放命名空间作用域）
-// ---------------------------------------------------------------------------
 struct FileCloser
 {
   void
@@ -175,9 +158,7 @@ struct PoolCloser
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1. 多态菱形继承：Base <- Left/Right(虚继承) <- Bottom
-// ---------------------------------------------------------------------------
 struct Base
 {
   Base() : base_value(7) { ++g_base_ctor; }
@@ -227,9 +208,7 @@ struct Bottom : Left, Right
   int bottom_value;
 };
 
-// ---------------------------------------------------------------------------
 // 2. 带复杂资源的菱形对象：资源随对象析构释放，经虚基类指针销毁也应恰好一次
-// ---------------------------------------------------------------------------
 struct ResourceBottom : Left, Right
 {
   explicit ResourceBottom(const char *path)
@@ -249,9 +228,7 @@ struct ResourceBottom : Left, Right
   cxx14::unique_ptr<int[]> array;
 };
 
-// ---------------------------------------------------------------------------
 // 3. enable_shared_from_this + 菱形
-// ---------------------------------------------------------------------------
 struct EsftBase
 {
   virtual ~EsftBase() {}
@@ -278,9 +255,7 @@ struct EsftBottom : EsftLeft,
   int v;
 };
 
-// ---------------------------------------------------------------------------
 // 4. 父子环：parent 用 shared_ptr，child 回边用 weak_ptr
-// ---------------------------------------------------------------------------
 struct TreeNode
 {
   explicit TreeNode(int d) : depth(d) {}
@@ -300,9 +275,7 @@ struct Throwing
   ~Throwing() { ++g_throws_dtor; }
 };
 
-// ---------------------------------------------------------------------------
 // 6. 多线程压力：多个线程对同一个菱形对象做共享/转型/释放
-// ---------------------------------------------------------------------------
 struct ThreadArg
 {
   cxx14::shared_ptr<Bottom> shared;
@@ -349,9 +322,7 @@ thread_body(void *p)
 
 TEST(DiamondResource, unique_ptr_diamond)
 {
-  // =====================================================================
   // A. 菱形继承下的 unique_ptr：指针调整 + 虚析构
-  // =====================================================================
   {
     Bottom *raw = new Bottom();
     cxx14::unique_ptr<Bottom> up(raw);
@@ -372,9 +343,7 @@ TEST(DiamondResource, unique_ptr_diamond)
 
 TEST(DiamondResource, shared_ptr_diamond)
 {
-  // =====================================================================
   // B. 菱形继承下的 shared_ptr：转换、转型、别名构造
-  // =====================================================================
   {
     cxx14::shared_ptr<Bottom> sb(new Bottom());
     check(sb.use_count() == 1, "shared_ptr<Bottom> use_count==1");
@@ -427,9 +396,7 @@ TEST(DiamondResource, shared_ptr_diamond)
 
 TEST(DiamondResource, enable_shared_from_this_diamond)
 {
-  // =====================================================================
   // C. enable_shared_from_this + 菱形
-  // =====================================================================
   {
     cxx14::shared_ptr<EsftBottom> p(new EsftBottom());
     cxx14::shared_ptr<EsftBottom> q(p->shared_from_this());
@@ -442,9 +409,7 @@ TEST(DiamondResource, enable_shared_from_this_diamond)
 
 TEST(DiamondResource, weak_parent_child)
 {
-  // =====================================================================
   // D. 父子环：weak_ptr 打断，无泄漏
-  // =====================================================================
   {
     cxx14::shared_ptr<TreeNode> root(new TreeNode(0));
     cxx14::shared_ptr<TreeNode> child(new TreeNode(1));
@@ -462,19 +427,16 @@ TEST(DiamondResource, weak_parent_child)
 
 TEST(DiamondResource, file_resource)
 {
-  // =====================================================================
   // E. 复杂资源 1：FILE* 自定义删除器 + 别名构造，恰好释放一次
-  // =====================================================================
   {
     int closed_before = g_file_closed;
     {
       std::FILE *fp = std::fopen(tmp_path(0, "cxx14_diamond_test.txt"), "w+");
       if (fp == 0)
         {
-          // task-142/156（A 类测试缺陷）：TMPDIR 指向不存在/不可写目录时 fopen 失败，
-          // 旧代码只 check（EXPECT 非致命）就继续 std::fputs(NULL)/fflush(NULL) → SIGSEGV。
-          // 这里按环境 SKIP 处理：不碰 NULL FILE*，进程正常退出（正式验收由
-          // probe/acceptance/run_machine.sh 的 TMPDIR 预检兜底并报 FAIL）。
+          // TMPDIR 指向不存在/不可写目录时 fopen 失败：按环境 SKIP 处理，不碰
+          // NULL FILE*（继续 fputs/fflush 会 SIGSEGV），进程正常退出；正式验收由
+          // probe/acceptance/run_machine.sh 的 TMPDIR 预检兜底。
           std::fprintf(stderr,
                        "[  SKIP  ] DiamondResource.file_resource: fopen 失败（TMPDIR 无效/不可写？），"
                        "不执行文件资源断言\n");
@@ -512,10 +474,8 @@ TEST(DiamondResource, file_resource)
 
 TEST(DiamondResource, fd_resource)
 {
-  // =====================================================================
   // F. 复杂资源 2：一对 fd（POSIX socketpair / Windows 匿名管道）+ 读写 +
   //    各自释放
-  // =====================================================================
   {
     int fds[2];
 #if defined(_WIN32)
@@ -555,9 +515,7 @@ TEST(DiamondResource, fd_resource)
 
 TEST(DiamondResource, pool_buffer_custom_deleter)
 {
-  // =====================================================================
   // G. 复杂资源 3：池化缓冲区、unique_ptr 自定义删除器、构造抛异常
-  // =====================================================================
   {
     int freed_before = g_pool_freed;
     {
@@ -603,9 +561,7 @@ TEST(DiamondResource, pool_buffer_custom_deleter)
 
 TEST(DiamondResource, atomic_free_functions)
 {
-  // =====================================================================
   // H. shared_ptr 原子自由函数（单线程语义）
-  // =====================================================================
   {
     cxx14::shared_ptr<Bottom> a(new Bottom());
     cxx14::shared_ptr<Bottom> b;
@@ -630,9 +586,7 @@ TEST(DiamondResource, atomic_free_functions)
 
 TEST(DiamondResource, multithread_stress)
 {
-  // =====================================================================
   // I. 多线程并发拷贝/转型/释放
-  // =====================================================================
   {
     const int kThreads = 4;
     const int kIters = 20000;
@@ -654,8 +608,8 @@ TEST(DiamondResource, multithread_stress)
           ++created_count;
         check(rc == 0, "pthread_create 成功");
       }
-    // task-142/156（A 类测试缺陷）：只 join 创建成功的线程。旧代码无条件 join，
-    // pthread_create 失败（资源耗尽）时会对未初始化 pthread_t 调 join → SIGSEGV/abort。
+    // 只 join 创建成功的线程：pthread_create 失败（资源耗尽）时对未初始化
+    // pthread_t 调 join 会 SIGSEGV/abort。
     for (int i = 0; i < kThreads; ++i)
       if (created[i])
         pthread_join(tids[i], 0);

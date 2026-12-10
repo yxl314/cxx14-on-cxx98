@@ -1,12 +1,6 @@
-// ===========================================================================
-// tests/unit/functional/oracle/functional_test_util.hpp
-//
-// functional 模块契约测试的共享辅助类型（纯 C++98；由各 *_test.cpp 在 include
-// 公开聚合头之后 include）。放在 oracle/ 目录是因为 test_scope_matrix 只允许
-// 模块目录顶层放 *_test.cpp，辅助资产统一进 oracle/ 路径白名单。
-//
+// tests/unit/functional/oracle/functional_test_util.hpp —— functional 模块契约测试的共享
+// 辅助类型（纯 C++98；由各 *_test.cpp 在 include 公开聚合头之后 include）。
 // 只定义"被测行为需要的输入对象"，不包含任何 cxx14:: 实现细节依赖。
-// ===========================================================================
 #ifndef CXX14_TESTS_FUNCTIONAL_TEST_UTIL_HPP
 #define CXX14_TESTS_FUNCTIONAL_TEST_UTIL_HPP 1
 
@@ -17,11 +11,8 @@
 namespace fntest
 {
 
-// ---------------------------------------------------------------------------
-// 计数设施：function 拷贝/析构平衡、拷贝计数断言
-// ---------------------------------------------------------------------------
-// 计数设施：C++98 头文件里不能放需要定义的静态成员（多 TU 会重复定义），
-// 用函数内静态变量承载。
+// 计数设施：function 拷贝/析构平衡与拷贝计数断言。C++98 头文件里不能放需要定义的
+// 静态成员（多 TU 会重复定义），用函数内静态变量承载。
 inline int &count_ctor() { static int __v = 0; return __v; }
 inline int &count_dtor() { static int __v = 0; return __v; }
 inline int &count_copy() { static int __v = 0; return __v; }
@@ -82,9 +73,7 @@ private:
   move_only_functor &operator=(const move_only_functor &);
 };
 
-// ---------------------------------------------------------------------------
 // 0~8 元普通可调用体（带 result_type；sum 值 = 各实参加权和，便于校验实参顺序）
-// ---------------------------------------------------------------------------
 struct fun0
 {
   typedef int result_type;
@@ -179,9 +168,7 @@ struct noresult2
   int operator()(int __x, int __y) const { return __x * __y; }
 };
 
-// ---------------------------------------------------------------------------
 // 自由函数
-// ---------------------------------------------------------------------------
 inline int add2(int __a, int __b) { return __a + __b; }
 inline int sub2(int __a, int __b) { return __a - __b; }
 inline int twice(int __x) { return 2 * __x; }
@@ -240,9 +227,7 @@ inline void vfree6(int, int, int, int, int, int) {}
 inline void vfree7(int, int, int, int, int, int, int) {}
 inline void vfree8(int, int, int, int, int, int, int, int) {}
 
-// ---------------------------------------------------------------------------
 // 成员函数 / 成员数据对象
-// ---------------------------------------------------------------------------
 struct widget
 {
   int m;

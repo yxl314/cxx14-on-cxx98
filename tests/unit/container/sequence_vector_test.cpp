@@ -1,11 +1,8 @@
-// ===========================================================================
-// sequence_vector_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1，task-93 序列容器半区）
+// sequence_vector_test.cpp —— cxx14 序列容器契约测试
 //
-// 黑盒契约：只 include 容器模块聚合头 <cxx14/container/container.hpp>，
-// 期望值来自 C++14 标准条款 [container.requirements] / 各容器条款与
-// cppreference C++14 页面，不读实现细节。
+// 黑盒契约：只 include 聚合头 <cxx14/container/container.hpp>，期望值来自 C++14
+// [container.requirements] / 各容器条款，不读实现细节。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -50,9 +47,7 @@ struct same_type<T, T>
   };
 };
 
-// ---------------------------------------------------------------------------
 // 计数分配器（有状态：id 区分实例；全局计数器验证分配-释放配平）
-// ---------------------------------------------------------------------------
 struct alloc_stats
 {
   static long allocs;
@@ -136,17 +131,11 @@ operator!=(const counting_allocator<T> &__a, const counting_allocator<U> &__b)
   return __a.id != __b.id;
 }
 
-// ---------------------------------------------------------------------------
 // 脏内存分配器：allocate 返回前把整块内存填成 0xFF。
 //
 // 用于确定性钉住「vector<bool>(size_type) / (size_type, allocator) 必须值插入
-// n 个 false（位清零）」：GCC 6.4 的 C++11 构造
-//   explicit vector(size_type, const allocator_type& = allocator_type())
-//   : vector(__n, false, __a) { }
-// 通过委托到 (n, false, a) 完成清零；C++98 无委托构造，若只 _M_initialize
-// 不清零，则读到未初始化位（g++ -O2 下 container_vector_test:973 偶发 FAIL 的
-// 根因）。脏分配器让该缺陷 100% 复现，而不是靠 malloc 复用的偶然性。
-// ---------------------------------------------------------------------------
+// n 个 false（位清零）」：C++98 无委托构造，若只分配不清零就会读到未初始化位；
+// 脏分配器让该缺陷 100% 复现，而不靠 malloc 复用的偶然性。
 template <typename T>
 class dirty_allocator
 {
@@ -208,9 +197,7 @@ operator!=(const dirty_allocator<T> &, const dirty_allocator<U> &)
   return false;
 }
 
-// ---------------------------------------------------------------------------
 // 生命周期计数器（构造/析构/拷贝次数）
-// ---------------------------------------------------------------------------
 struct life_stats
 {
   static long alive;
@@ -263,9 +250,7 @@ struct tracked
   }
 };
 
-// ---------------------------------------------------------------------------
 // 抛异常类型（第 throw_at 次构造/拷贝时抛）
-// ---------------------------------------------------------------------------
 struct boom
 {
 };
@@ -325,9 +310,7 @@ struct throwing
 long throwing::alive = 0;
 long throwing::countdown = 0;
 
-// ---------------------------------------------------------------------------
 // 仅 tag 可移动的元素（拷贝构造/赋值私有）
-// ---------------------------------------------------------------------------
 struct move_only
 {
   int v;
@@ -340,9 +323,7 @@ private:
   move_only &operator=(const move_only &);
 };
 
-// ---------------------------------------------------------------------------
 // 8 元构造类型（验证 emplace 定长上限）
-// ---------------------------------------------------------------------------
 struct many_args
 {
   int a1, a2, a3, a4, a5, a6, a7, a8;
@@ -361,9 +342,7 @@ struct many_args
   }
 };
 
-// ---------------------------------------------------------------------------
 // 1) 类型别名 + 迭代器类别
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, type_aliases)
 {
   typedef cxx14::vector<int> V;
@@ -419,9 +398,7 @@ struct int_input_it
   }
 };
 
-// ---------------------------------------------------------------------------
 // 2) 构造
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, constructors)
 {
   // 默认 / 分配器
@@ -484,9 +461,7 @@ TEST(SequenceVector, constructors)
   delete heap_v9;
 }
 
-// ---------------------------------------------------------------------------
 // 3) 赋值
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, assignment)
 {
   cxx14::vector<int> src;
@@ -532,9 +507,7 @@ TEST(SequenceVector, assignment)
   EXPECT_TRUE(d.size() == 6 && d[5] == 5);
 }
 
-// ---------------------------------------------------------------------------
 // 4) 迭代器
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, iterators)
 {
   cxx14::vector<int> v;
@@ -581,9 +554,7 @@ TEST(SequenceVector, iterators)
   EXPECT_TRUE(e.rbegin() == e.rend());
 }
 
-// ---------------------------------------------------------------------------
 // 5) 容量
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, capacity)
 {
   cxx14::vector<int> v;
@@ -619,9 +590,7 @@ TEST(SequenceVector, capacity)
   EXPECT_TRUE(v.empty() && v.size() == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 6) 元素访问
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, element_access)
 {
   cxx14::vector<int> v;
@@ -660,9 +629,7 @@ TEST(SequenceVector, element_access)
   EXPECT_TRUE(threw);
 }
 
-// ---------------------------------------------------------------------------
 // 7) 修改器
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, modifiers)
 {
   cxx14::vector<int> v;
@@ -758,9 +725,7 @@ TEST(SequenceVector, modifiers)
   EXPECT_TRUE(ei.size() == 6 && ei[2] == 21);
 }
 
-// ---------------------------------------------------------------------------
 // 8) 比较运算
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, comparisons)
 {
   cxx14::vector<int> a, b;
@@ -781,9 +746,7 @@ TEST(SequenceVector, comparisons)
   EXPECT_TRUE(!(e1 < e2));
 }
 
-// ---------------------------------------------------------------------------
 // 9) 计数分配器
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, allocator_aware)
 {
   typedef cxx14::vector<int, counting_allocator<int> > V;
@@ -825,9 +788,7 @@ TEST(SequenceVector, allocator_aware)
   EXPECT_TRUE(alloc_stats::allocs == 0 && alloc_stats::deallocs == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 10) 生命周期计数
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, lifecycle)
 {
   life_stats::reset();
@@ -854,9 +815,7 @@ TEST(SequenceVector, lifecycle)
   EXPECT_TRUE(life_stats::ctor > 0);
 }
 
-// ---------------------------------------------------------------------------
 // 11) 异常安全
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, exception_safety)
 {
   // 情形 A：扩容搬迁已有元素时抛异常 -> 原容器不变
@@ -912,9 +871,7 @@ TEST(SequenceVector, exception_safety)
   EXPECT_TRUE(throwing::alive == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 12) 仅 tag 可移动元素
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, move_only)
 {
   cxx14::vector<move_only> v;
@@ -937,14 +894,12 @@ TEST(SequenceVector, move_only)
   EXPECT_TRUE(moved.size() == 22 && moved[0].v == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 13) 基础对齐（C++14 operator new 的保证）
 //
 // C++14 的 operator new 只保证基础对齐（max_align_t）；把 alignas(16/32)
 // 这类过对齐元素放进 vector，属于 C++17 aligned new 的语义，GCC 6.4 的
 // vector 不承诺，本移植也不模拟。这里只验证 C++14 口径：元素地址与
 // data() 满足元素自身的自然对齐，不对过对齐动态存储做未定义行为假设。
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, alignment)
 {
   cxx14::vector<double> vd;
@@ -966,9 +921,7 @@ TEST(SequenceVector, alignment)
   EXPECT_TRUE(reinterpret_cast<std::size_t>(vl.data()) % __al == 0);
 }
 
-// ---------------------------------------------------------------------------
 // 14) vector<bool>
-// ---------------------------------------------------------------------------
 TEST(SequenceVector, vector_bool)
 {
   typedef cxx14::vector<bool> BV;
@@ -1082,10 +1035,9 @@ TEST(SequenceVector, vector_bool)
   EXPECT_TRUE(h3 == c);
   EXPECT_TRUE(h3.get_allocator() == c.get_allocator());
 
-  // 回归（UB，g++ -O2 偶发 FAIL 的根因）：(n) 与 (n, alloc) 构造语义是
-  // 「值插入 n 个 false」（GCC C++11 委托到 (n, false, a)），必须把整字清零。
-  // 这里用「脏分配器」（allocate 后填 0xFF）确定性复现：只分配不清零的实现
-  // 会读到全 1 位。覆盖 0 / 非整字 / 整字 / 跨字边界。
+  // (n) 与 (n, alloc) 构造语义是「值插入 n 个 false」，必须把整字清零；
+  // 用「脏分配器」（allocate 后填 0xFF）确定性复现只分配不清零的实现。
+  // 覆盖 0 / 非整字 / 整字 / 跨字边界。
   {
     const std::size_t sizes[]
       = { 0, 1, 7, 8, 31, 63, 64, 65, 127, 128, 129, 1000 };
@@ -1195,5 +1147,3 @@ TEST(SequenceVector, vector_bool)
 }
 
 } // namespace
-
-

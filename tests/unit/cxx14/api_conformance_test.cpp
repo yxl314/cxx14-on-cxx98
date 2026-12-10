@@ -1,16 +1,8 @@
-/* ===========================================================================
- * cxx14 伞头模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
- *
- * 目的：把 docs/test-contract/cxx14.md §1 的 A/B 契约行变成「可编译的精确
- * 检查 + 真实调用」。伞头没有自有运行时语义（唯一函数在 src/libs.cpp），
- * 本文件锁定：聚合导出/单头自足/包含顺序与重复包含/宏纪律面/版本接口/
- * 公开面纯净（不依赖 detail、不越界聚合、不导出 GCC 容器内部名）。
- * 行为面由 umbrella_*_test.cpp / selfsuff_*_test.cpp / order 矩阵探针承担。
- *
- * 门禁：tools/conformance_guard.py 强制每条 A/B 行有
- * `// CONFORMANCE-ROW: cxx14:<行号>` 标记且块内至少一个 CXX14_CONFORMANCE_*
- * 宏；探针文件禁止条件编译。宏全部 C++98 语法。
- * =========================================================================== */
+/* cxx14 伞头模块 · 公开接口签名级一致性探针
+*
+* 锁定 docs/test-contract/cxx14.md §1 的 A/B 契约行：聚合导出 / 单头自足 /
+* 包含顺序与重复包含 / 宏纪律面 / 版本接口 / 公开面纯净（不依赖 detail、
+* 不越界聚合、不导出 GCC 容器内部名）；行为面由 umbrella_*、selfsuff_* 承担。 */
 
 #include <cxx14/cxx14.hpp>
 
@@ -165,7 +157,7 @@ TEST(ApiConformanceCxx14, ExtShimMacroRestore)
   EXPECT_EQ(1, (int)cxx14_probe_version_patch);
 }
 
-// #6 宿主宏环境不改变（BUG-CXX14-001 回归）
+// #6 宿主宏环境不改变
 TEST(ApiConformanceCxx14, HostMacroEnvironmentUntouched)
 {
   // CONFORMANCE-ROW: cxx14:6
@@ -188,7 +180,7 @@ TEST(ApiConformanceCxx14, MacroResidualSurface)
     cxx14_probe_version_encoded = CXX14_VERSION,
     cxx14_probe_version_atleast = CXX14_VERSION_ATLEAST(8, 0, 0)
   };
-  EXPECT_EQ(80301, (int)cxx14_probe_version_encoded);  // v8.3.1 轮次版本
+  EXPECT_EQ(80301, (int)cxx14_probe_version_encoded);
   EXPECT_EQ(1, (int)cxx14_probe_version_atleast);
 }
 

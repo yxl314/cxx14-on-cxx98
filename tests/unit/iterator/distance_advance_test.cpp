@@ -3,7 +3,7 @@
  *   - 4 类迭代器类别各自的最优路径（random O(1) 一次 -/+=，input 线性 ++）；
  *   - distance 符号性/正负、advance 负向（bidi/random）；
  *   - next/prev 默认参数与显式参数；
- *   - 宿主 std 迭代器互操作（BUG-ITERATOR-001 回归：std::istream_iterator /
+ *   - 宿主 std 迭代器互操作（回归：std::istream_iterator /
  *     std::istreambuf_iterator / std::vector / std::list 经 cxx14::advance/
  *     distance/next/prev 可用）；
  *   - 反向互操作：std::distance/std::advance 作用于 cxx14 迭代器。
@@ -109,7 +109,7 @@ TEST(IteratorOps, NextPrevDefaultsAndExpressions)
 }
 
 /* ------------------------------------------------------------------------- */
-/* 宿主 std 迭代器互操作（BUG-ITERATOR-001 回归，P1）                        */
+/* 宿主 std 迭代器互操作（回归）                                        */
 /* ------------------------------------------------------------------------- */
 TEST(IteratorOps, HostStdInputIteratorInterop)
 {

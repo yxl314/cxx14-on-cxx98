@@ -1,11 +1,10 @@
-// ===========================================================================
-// sequence_deque_extra_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1）
+// cxx14 序列容器 deque 契约测试（黑盒）。
 //
-// 补齐 deque 的**分块边界 / emplace 定长重载 / 插入分派 / 异常 / 复杂度**边界：
+// 补齐分块边界 / emplace 定长重载 / 插入分派 / 异常 / 复杂度边界：
 //   * emplace_front / emplace_back / emplace 的 0~8 元重载（节点边界快慢路径）；
 //   * push_front/push_back 在首/尾块边界、map 增长（分块边界扩容）；
-//   * insert(pos, n, val) / insert(pos, first, last) / insert(pos, tag) 的
-//     首部、尾部、中间与跨块路径；
+//   * insert(pos, n, val) / insert(pos, first, last) / insert(pos, tag) 的首部、
+//     尾部、中间与跨块路径；
 //   * resize / assign / reserve 相关 length_error；
 //   * 异常保证：元素构造/拷贝抛出时 deque 保持原状、无节点泄漏；
 //   * 复杂度：push_back / push_front 均摊 O(1)（固定块大小，不随 size 搬移）；
@@ -13,7 +12,6 @@
 //
 // 标准依据：C++14 [deque] 23.3.3 / [container.requirements] 23.2；
 // cppreference C++14 deque 页面。契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -23,11 +21,10 @@
 namespace
 {
 
-/* 注入式 allocator（P1-C）：当请求元素数超过阈值时抛 std::bad_alloc。
+/* 注入式 allocator：当请求元素数超过阈值时抛 std::bad_alloc。
    用途：在 sanitizer（ASan/TSan）下也能真实覆盖「超 max_size 由 allocator
    先失败抛 bad_alloc」的契约路径，而不必发起不可实现的真实巨分配（ASan 会在
-   C++ 抛异常前 abort）。彻底移除原实现的 `#if defined(__SANITIZE_ADDRESS__)`
-   整段跳过——不得 skip。 */
+   C++ 抛异常前 abort）。不得按 __SANITIZE_ADDRESS__ 跳过该路径。 */
 template <typename T>
 struct HugeThrowAlloc
 {
@@ -134,9 +131,7 @@ struct IntInputIt
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // 1. emplace 定长重载（节点边界快/慢路径）
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, emplace_arity_matrix)
 {
   // 空 deque：emplace_back / emplace_front 都走「分配新节点」的辅助路径
@@ -202,9 +197,7 @@ TEST(SequenceDequeExtra, emplace_arity_matrix)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 2. push_front / push_back 的块边界与 tag 移动
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, push_at_block_boundaries)
 {
   // 首块边界：push_front 直到新开块；pop_front 回退
@@ -232,9 +225,7 @@ TEST(SequenceDequeExtra, push_at_block_boundaries)
   EXPECT_EQ(202u, assigned.size());
 }
 
-// ---------------------------------------------------------------------------
 // 3. insert 的三种形态（fill / range / tag）与块边界
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, insert_variants)
 {
   // insert(pos, n, val)：首部、尾部、中间、n==0
@@ -289,9 +280,7 @@ TEST(SequenceDequeExtra, insert_variants)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
 // 4. resize / assign / length_error
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, resize_assign_errors)
 {
   cxx14::deque<int> d;
@@ -326,10 +315,8 @@ TEST(SequenceDequeExtra, resize_assign_errors)
   // 超过 max_size：C++14 标准文字要求 length_error，但 libstdc++（参考实现）
   // 由 allocator 先失败抛 bad_alloc；本库与参考实现一致（oracle 差分核对），
   // 契约文件登记该"标准文字 vs 参考实现"差异。
-  /* 超 max_size：实现与 libstdc++ 一致由 allocator 先失败抛 bad_alloc
-     （契约 #66）。改用「超阈值即抛 bad_alloc」的注入式 allocator（P1-C）后，
-     ASan/TSan/64 位/32 位走同一条真实代码路径，不再按 __SANITIZE_ADDRESS__
-     或 __SIZEOF_SIZE_T__ 跳过；容器状态断言不变。 */
+  /* 超 max_size：实现与 libstdc++ 一致由 allocator 先失败抛 bad_alloc。
+     注入式分配器使 sanitizer/32/64 位走同一条真实代码路径；容器状态断言不变。 */
   typedef cxx14::deque<int, HugeThrowAlloc<int> > huge_deque;
   huge_deque e;
   const std::size_t maxn = e.max_size();
@@ -339,9 +326,7 @@ TEST(SequenceDequeExtra, resize_assign_errors)
   EXPECT_EQ(1u, e.size());
 }
 
-// ---------------------------------------------------------------------------
 // 5. 异常保证：元素拷贝抛出时容器保持、无泄漏
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, exception_guarantees)
 {
   // 中部 insert 扩容/搬移时抛出：基本保证（size 不变、无泄漏）
@@ -396,9 +381,7 @@ TEST(SequenceDequeExtra, exception_guarantees)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 6. 复杂度/不变量：push_back 均摊 O(1)（每块固定大小，扩容不整体搬移）
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, complexity_invariants)
 {
   // push_back 不搬移既有元素：已存在元素的地址在 1000 次 push_back 前后不变。
@@ -438,9 +421,7 @@ TEST(SequenceDequeExtra, complexity_invariants)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
 // 7. shrink_to_fit / swap / 比较运算 / 迭代器类别
-// ---------------------------------------------------------------------------
 TEST(SequenceDequeExtra, misc_standard_surface)
 {
   cxx14::deque<int> a(100, 1);
@@ -467,8 +448,8 @@ TEST(SequenceDequeExtra, misc_standard_surface)
                              cxx14::random_access_iterator_tag>::value));
 }
 
-/* -O0 覆盖率重基线（task-139）暴露：__deque_detail::copy_backward 的
- * `!__llen` / `!__rlen` 块边界回卷分支（deque.hpp:3920/3925）。
+/* 块边界回卷分支：__deque_detail::copy_backward 的 `!__llen` / `!__rlen`
+ * （deque.hpp:3920/3925）。
  * int 的节点缓冲 = 512 / sizeof(int) = 128 个元素；范围插入走“后对齐”路径时
  *   __finish_n = _M_finish - n、__old_finish = _M_finish，
  * 只要 old_size 与 n 都是 128 的倍数，两个差值都落在节点缓冲首元素上，

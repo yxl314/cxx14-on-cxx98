@@ -1,8 +1,4 @@
-// ===========================================================================
-// shared_ptr_allocator_construct_destroy_test.cpp —— allocate_shared 的
-// 分配器 construct/destroy 分派回归测试（LWG2070）
-//
-// 覆盖：
+// allocate_shared 的分配器 construct/destroy 分派契约（LWG2070）：
 //   * 分配器提供成员 construct/destroy、且是私有构造/析构类型的 friend 时，
 //     allocate_shared 必须走分配器成员（计数断言 = 1/1），否则该 TU 在
 //     全局 placement new / 直接析构路径上无法编译；
@@ -11,7 +7,6 @@
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
 //           -I include tests/unit/smart_ptr/shared_ptr_allocator_construct_destroy_test.cpp
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -33,7 +28,7 @@ template <typename _Tp>
 struct HookAlloc;
 
 // 私有构造/析构：只有 HookAlloc 能访问。若 allocate_shared 未走分配器成员
-// 钩子，此处会在编译期直接暴露（这正是 P39 发现的缺陷形态）。
+// 钩子，此处会在编译期直接暴露。
 class Hidden
 {
   Hidden() : _M_value(42) {}

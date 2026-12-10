@@ -11,7 +11,7 @@
 namespace
 {
 
-/* task-154：C++ 标准未规定 future_errc/future_status/launch/cv_status 的
+/* C++ 标准未规定 future_errc/future_status/launch/cv_status 的
  * 枚举值（实现定义）。cxx14 采用 libstdc++ 的取值；只有「标准库实现与
  * cxx14 同值」的宿主（libstdc++/libc++）才比对原始数值，其它实现
  * （MSVC STL 等）只比对名字 + 语义。按标准库实现特征宏门控，不硬编码

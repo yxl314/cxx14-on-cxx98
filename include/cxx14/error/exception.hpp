@@ -7,31 +7,21 @@
 //   third_party/gcc-6.4/include/c++/6/bits/exception_ptr.h
 //   third_party/gcc-6.4/include/c++/6/bits/nested_exception.h
 //
-// 改造口径（task-38 §0）：
-//   * 保留 exception_ptr / nested_exception 的类名、成员名、函数名、注释与
-//     控制流；C++11 设施 C++98 化：
-//       - `noexcept`→`throw()`；`[[noreturn]]`→`CXX14_NORETURN`；
-//       - `explicit operator bool`→安全 bool 惯用法（`__safe_bool` 成员指针）；
-//       - 移动构造/赋值→`cxx14::tag<exception_ptr>` 载体；
-//       - `std::forward/_Tp&&`→按值/`const&` 拷贝语义（异常对象本身可拷贝）；
-//       - `decay`/`is_base_of`/`is_polymorphic` 等→cxx14 type_traits；
-//       - `initializer_list`/C++17 接口不实现。
-//   * **异常传播 ABI**：本头不再直接接触 __cxa_* / __host_* / ABI 布局；所有
-//     操作经平台层 exception_ptr_ops<platform_id> 分发（P17 收敛）。
+// 改造口径：保留 exception_ptr / nested_exception 的类名、成员名、函数名、注释与
+// 控制流；C++11 设施 C++98 化——`noexcept`→`throw()`、`[[noreturn]]`→
+// CXX14_NORETURN、`explicit operator bool`→安全 bool 惯用法（`__safe_bool`
+// 成员指针）、移动构造/赋值→`cxx14::tag<exception_ptr>` 载体、`std::forward/_Tp&&`
+// →按值/`const&` 拷贝语义（异常对象本身可拷贝）、traits 走 cxx14 type_traits、
+// `initializer_list`/C++17 接口不实现。
 //
-// P17 起的「唯一公开壳」纪律（见 /tmp/honor-docs/底层穿透与重复造轮子分析.md
-// 2.2 P1）：
-//   * 本文件定义**唯一**的 cxx14::exception_ptr / nested_exception 公共壳；
-//   * 壳内所有操作（create/copy/assign/move/destroy/swap/equal/to_bool/
-//     current/rethrow/type）一律走 <cxx14/detail/platform/select/
-//     exception_ops.hpp> 的 exception_ptr_ops<CXX14_PLATFORM_ID>；
-//   * detail/platform/abi/itanium.hpp 与 detail/platform/abi/msvc.hpp 只保留
-//     ABI 布局/符号/exception_ptr_abi_* 原语与 exception_ptr_abi_storage
-//     存储适配类型，**不再定义公开类**（MSVC 的重复公开类已删除）；
-//   * 公开布局/ABI 保持不变：Itanium = 单 void* 存储；MSVC = 宿主
-//     std::exception_ptr 存储（x64 16B/x86 8B）。存储适配由 ABI 后端提供，
-//     公开壳只把存储地址透传给原语。
+// 异常传播 ABI：本头不直接接触 __cxa_* / __host_* / ABI 布局；所有操作经平台层
+// exception_ptr_ops<platform_id> 分发。本文件定义**唯一**的 cxx14::exception_ptr /
+// nested_exception 公共壳；detail/platform/abi/itanium.hpp 与 abi/msvc.hpp 只保留
+// ABI 布局/符号/exception_ptr_abi_* 原语与 exception_ptr_abi_storage 存储适配类型，
+// 不定义公开类。
 //
+// 公开布局/ABI 保持不变：Itanium = 单 void* 存储；MSVC = 宿主 std::exception_ptr
+// 存储（x64 16B/x86 8B）。存储适配由 ABI 后端提供，公开壳只把存储地址透传给原语。
 // 该头是模块聚合头的一部分；消费者包含 <cxx14/error/error.hpp> 或伞头。
 
 #ifndef CXX14_ERROR_EXCEPTION_HPP
@@ -60,15 +50,13 @@ namespace cxx14
 // 让 `cxx14::exception` 可直接用作 C++98 标准异常基类（对齐 GCC 的
 // std::exception 公开面；不重复定义）。
 //
-// D 类（不提供，P6 红线）：`uncaught_exception()`（C++17 废弃/C++20 移除）、
+// D 类（不提供）：`uncaught_exception()`（C++17 废弃/C++20 移除）、
 // `unexpected` / `unexpected_handler` / `set_unexpected`（C++11 废弃/C++17
 // 移除）一律不实现、不转发、不 using —— 负向测试
 // neg_exception_uncaught_exception.cpp / neg_exception_unexpected.cpp 覆盖。
 // 库内部（如 concurrency/condition_variable.hpp 的 GCC 原文）需要判断栈展开时
-// 直接调用宿主标准库入口、不经由 cxx14 公共面；且按语言版本选择：
-// 纯 C++98 单标准政策：库内固定使用 C++98 宿主入口（`std::uncaught_exception()`），
-// 不存在按语言版本切换的分支；C++11+ 消费方言分支已删除，C++14 编译器只按
-// C++98 语义编译本库（platform_guard R6 禁止语言标准版本分支）。
+// 直接调用宿主标准库入口、不经由 cxx14 公共面；纯 C++98 单标准政策：库内固定
+// 使用 C++98 宿主入口（`std::uncaught_exception()`），不存在按语言版本切换的分支。
 using ::std::exception;
 using ::std::bad_exception;
 using ::std::terminate;
@@ -77,14 +65,12 @@ using ::std::set_terminate;
 
 #if CXX14_ABI_ITANIUM_EH_AVAILABLE || CXX14_ABI_MSVC_EH_AVAILABLE
 
-// ---------------------------------------------------------------------------
 // exception_ptr（GCC: bits/exception_ptr.h 的 C++14 分支；唯一公开壳）
 //
 // 内部只有一块由 ABI 后端提供的 `exception_ptr_abi_storage` 存储；生命周期 /
 // 引用计数 / 捕获 / 重抛 / 类型查询全部经 exception_ptr_ops 分发到当前 ABI
 // 后端的 exception_ptr_abi_* 原语（Itanium: 单 void*；MSVC: 宿主
 // std::exception_ptr）。本文件不出现 __cxa_*/__host_*/ABI 布局。
-// ---------------------------------------------------------------------------
 namespace __exception_ptr
 {
 class exception_ptr;
@@ -174,13 +160,11 @@ swap(exception_ptr &__lhs, exception_ptr &__rhs)
 
 } // namespace __exception_ptr
 
-// ---------------------------------------------------------------------------
 // 定义（GCC: libsupc++/eh_ptr.cc 的 C++14 语义；全部 inline 保持 header-only）
 //
 // 每个成员/自由函数只做两件事：把「公开壳的存储地址」交给
 // exception_ptr_ops，再按 ABI 无关的 C++98 公开面返回。具体 ABI 语义
 // （引用计数、宿主委托、SEH 解码）全部在 detail/platform/abi/ 后端。
-// ---------------------------------------------------------------------------
 inline
 __exception_ptr::exception_ptr::exception_ptr() throw()
 {
@@ -318,12 +302,10 @@ make_exception_ptr(_Ex __ex) throw()
     }
 }
 
-// ---------------------------------------------------------------------------
 // nested_exception（GCC: bits/nested_exception.h 的 C++14 分支）
 //
 // ABI 无关：只依赖上面的公共 exception_ptr，因此 Itanium/MSVC 两个 ABI 共用
-// 本处的唯一一份定义（P17 前 MSVC 后端还复制过一份，已删除）。
-// ---------------------------------------------------------------------------
+// 本处的唯一一份定义。
 /// Exception class with exception_ptr data member.
 class nested_exception
 {
@@ -360,7 +342,7 @@ struct _Nested_exception : public _Except, public nested_exception
     : _Except(__ex)
   { }
 
-  // cxx14 适配（BUG-ERROR-003）：GCC 6.4 原文在 C++11 下由隐式析构承担
+  // cxx14 适配：GCC 6.4 原文在 C++11 下由隐式析构承担
   // 重写 nested_exception 的 virtual 析构；C++98 里"用户声明但未写异常规范"
   // 的析构被视为可抛（may-throw），隐式 ~_Nested_exception() 的异常规范成为
   // 各基类析构的并集（更松），重写基类 `virtual ~nested_exception() throw()`
@@ -394,7 +376,7 @@ template <typename _Tp>
 CXX14_NORETURN inline void
 throw_with_nested(const _Tp &__t)
 {
-  // cxx14 适配（BUG-ERROR-004）：与 GCC 6.4 原文 bits/nested_exception.h 的
+  // cxx14 适配：与 GCC 6.4 原文 bits/nested_exception.h 的
   //   __nest = is_class<_Up> && !is_final<_Up> && !is_base_of<nested_exception,_Up>
   // 等价（C++98 无 final 语法，final 类不可派生）。非类类型直接 throw __t
   // （std 语义），不得实例化 _Nested_exception<T>（否则 `public int` 硬错误）。
@@ -406,7 +388,7 @@ throw_with_nested(const _Tp &__t)
 }
 
 // Determine if dynamic_cast<const nested_exception&> would be well-formed.
-// cxx14 适配（BUG-ERROR-005）：恢复 GCC 6.4 原文的 SFINAE 守卫
+// cxx14 适配：GCC 6.4 原文的 SFINAE 守卫
 //   enable_if<is_polymorphic<_Tp>
 //             && (!is_base_of<nested_exception,_Tp>
 //                 || is_convertible<_Tp*, nested_exception*>)>
@@ -447,14 +429,13 @@ template <typename _Ex>
 inline void
 rethrow_if_nested(const _Ex &__ex)
 {
-  // P22（D3）：addressof 唯一实现（绕过重载 operator&；GCC 原文此处用
+  // addressof 唯一实现（绕过重载 operator&；GCC 原文此处用
   // std::__addressof）。
   __rethrow_if_nested_impl(::cxx14::addressof(__ex));
 }
 
 #else // 无可用异常 ABI 后端
 
-// ---------------------------------------------------------------------------
 // 无可用异常 ABI（CXX14_ABI_ITANIUM_EH_AVAILABLE == 0 且
 // CXX14_ABI_MSVC_EH_AVAILABLE == 0）
 //
@@ -465,11 +446,10 @@ rethrow_if_nested(const _Ex &__ex)
 //
 // 本平台上的 <cxx14/error/error.hpp> 仍可用（system_error/error_code 等不依赖
 // 异常传播 ABI）；<cxx14/concurrency/future.hpp> 会以 #error 明确拒绝。
-// cxx14 适配（BUG-ERROR-007）：Itanium 族 -fno-exceptions 时 error 模块的
+// cxx14 适配：Itanium 族 -fno-exceptions 时 error 模块的
 // __throw_* 助手（detail/error/throw_helpers.hpp、__throw_system_error）按
 // CXX14_COMPILER_HAS_EXCEPTIONS 退化为 abort()，故本降级下 error.hpp 的
 // 非抛路径完全可用（见 docs/cxx14兼容说明.md 的编译器开关边界）。
-// ---------------------------------------------------------------------------
 
 #endif // CXX14_ABI_ITANIUM_EH_AVAILABLE || CXX14_ABI_MSVC_EH_AVAILABLE
 

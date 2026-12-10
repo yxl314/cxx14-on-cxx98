@@ -1,15 +1,12 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_DIAGNOSTICS_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/compiler/diagnostics.hpp —— 诊断 pragma 封装（P6b 新增）
+// cxx14/detail/platform/compiler/diagnostics.hpp —— 诊断 pragma 封装
 //
-// 平台层差异优化方案 P6b：把「#pragma GCC diagnostic / clang diagnostic 的
-// 版本差异」收进 compiler 轴（原分散在 detail/pre47_compat.hpp 与
-// detail/ext_shim_end.hpp）。GCC 4.4 没有 diagnostic push/pop，宏退化为空操作。
+// 把「#pragma GCC diagnostic / clang diagnostic 的版本差异」收进 compiler 轴。
+// GCC 4.4 没有 diagnostic push/pop，宏退化为空操作。
 //
 // 本目录是 compiler 轴后端：允许读编译器原始宏/写 pragma；业务头不得模仿。
-// ===========================================================================
 
 #include <cxx14/detail/platform/compiler/version.hpp>
 

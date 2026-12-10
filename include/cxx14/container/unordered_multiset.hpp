@@ -27,63 +27,26 @@
  *  Do not attempt to use it directly. @headername{unordered_multiset}
  */
 
-// ===========================================================================
 // cxx14/container/unordered_multiset.hpp —— std::unordered_multiset 的 C++98 改造版
 //
-// 来源：GCC 6.4 libstdc++ `bits/unordered_set.h`（1436 行；该头在 1040 行起定义
-// unordered_multiset，本文件只实现其中的 multiset 部分）。底层直接复用
-// `detail/container/hashtable.hpp` 的 `_Hashtable`（只读，不修改）。
-// 保留类名 `unordered_multiset`、全部公开类型别名/成员名/重载形状/文档注释与
-// 声明顺序。
+// 来源：GCC 6.4 libstdc++ `bits/unordered_set.h`（C++14 分支；本文件只实现其中的
+// multiset 部分）；底层复用 detail/container/hashtable.hpp 的 `_Hashtable`（只读）。
+// 保留类名、全部公开类型别名/成员名/重载形状/声明顺序。
 //
-// 与 unordered_set 的唯一区别（标准规定）：
-//   - 哈希表 traits 的 unique_keys 置 false（`_Hashtable_traits<true,true,false>`），
-//     insert/emplace 走 `_Hashtable::insert_equal`（等价键可重复，插入必成功）；
-//   - insert/emplace/emplace_hint 返回 iterator（没有 pair<iterator,bool>）；
-//   - count/equal_range 可能返回多个等价元素；erase(key) 删除全部等价元素。
+// 与 unordered_set 的唯一区别：traits 的 unique_keys 置 false
+// （`_Hashtable_traits<true,true,false>`），insert/emplace 走 `insert_equal`
+// （等价键可重复、插入必成功）并返回 iterator；count/equal_range 可返回多个
+// 等价元素；erase(key) 删除全部等价元素。
 //
-// C++98 适配要点：
-//   - GCC 的 `__umset_hashtable` 模板别名（C++11 using）→ 本文件直接写出
-//     `_Hashtable` 的 8 参数实例化（本库 hashtable 已把 GCC 的
-//     `_H1/_H2/_Hash` 三件套简化为单 `_Hash`，见 hashtable.hpp 头注释）；
-//     GCC 的 `__cache_default<_Value,_Hash>` 在 C++98 无对应 trait，固定取
-//     “缓存 hash code”（_Hashtable_traits<true,true,false>）——语义不变，只是
-//     节点多存一份 hash code，文档化差异；
-//   - 右值引用（unordered_multiset&&、value_type&&）→ cxx14::tag<T> 载体 +
-//     cxx14::move：容器 tag 移动 O(1) 交换 `_M_h`；元素 tag 插入为拷贝载体
-//     （C++98 节点构造需要 const value_type&）；
-//   - 变参 emplace/emplace_hint → 0~8 元定长重载：emplace 转发 `_M_h.emplace`；
-//     emplace_hint 先构造 value_type 再走 `_M_h.insert_equal(hint, v)`（本库
-//     hashtable 的 emplace_hint 在 multi traits 下即 insert_equal，hint 只作提示）；
-//   - constexpr/noexcept/= default/using 别名/auto/decltype/range-for → 改写或
-//     去掉；initializer_list 构造/赋值/插入不实现；
-//   - C++17 node handle/merge/extract/insert_return_type、C++20 contains 不实现。
+// B 类边界（必须按此使用）：emplace 族最多 8 个实参（第 9 个必须编译失败）；
+// 右值重载必须经 cxx14::tag 载体（调用点写 cxx14::move(x)，否则按拷贝处理）；
+// 哈希器/相等谓词状态在 swap/移动后随容器转移；等价键在迭代序列中相邻。
 //
-// B 类边界（必须按此使用，否则不可移植）：
-//   1) emplace 族最多 8 个实参（0~8），第 9 个实参必须编译失败（负向用例固化）；
-//   2) 右值重载必须经 cxx14::tag 载体：调用点写 cxx14::move(x)，否则按拷贝处理；
-//   3) 哈希器/相等谓词状态在 swap/移动后随容器转移；等价键在迭代序列中相邻。
-//
-// 分配器/哈希器/判等器的 C++98 适配：
-//   - `std::allocator<_Value>` → `detail::container::allocator<_Value>`；
-//   - `hash<_Value>` 用顶层 `cxx14::hash`（functional_hash.hpp，容器聚合头在
-//     本文件之前包含）；`std::equal_to<_Value>` → detail::container::equal_to；
-//   - `allocator-extended` 构造：默认构造/范围构造/拷贝构造按“指定分配器逐元素
-//     复制”实现（hashtable 无该形参的拷贝构造，语义等价、复杂度 O(n)）；tag
-//     移动+分配器在分配器相等时 O(1) 接管，否则逐元素复制；
-//   - `max_size()`：hashtable 未暴露节点分配器的 max_size，按
-//     `get_allocator().max_size()` 近似（值类型计数的上界；GCC 用节点分配器，
-//     数值可能更大，文档化差异）。
-//
-// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：
-//   - 无 noexcept/constexpr；无 initializer_list 形制；
-//   - tag 元素插入是拷贝语义；容器 tag 移动不拷贝元素；
-//   - cache-hash 固定开启（节点多存 hash code）；
-//   - max_size 为值类型分配器上界近似；
-//   - operator== 按等价键分组比较，最坏 O(n^2)（GCC 有哈希优化，结果一致）；
-//   - 迭代器/引用稳定性与 GCC 6.4 一致（rehash 使迭代器失效、引用保持；
-//     插入可能触发 rehash）。
-// ===========================================================================
+// 与 GCC 源的可观察差异（详见 docs/cxx14差分-02-STL.md）：tag 元素插入是拷贝
+// 语义、容器 tag 移动 O(1) 交换 `_M_h` 不拷贝元素；cache-hash 固定开启（节点多存
+// hash code）；max_size 用 `get_allocator().max_size()` 上界近似；operator== 按
+// 等价键分组比较（最坏 O(n^2)）；迭代器/引用稳定性与 GCC 6.4 一致（rehash 使
+// 迭代器失效，插入可能触发 rehash）。
 #ifndef CXX14_CONTAINER_UNORDERED_MULTISET_HPP
 #define CXX14_CONTAINER_UNORDERED_MULTISET_HPP 1
 
@@ -137,9 +100,6 @@ namespace cxx14
 	_Pred, _Hash,
 	detail::container::_Prime_rehash_policy,
 	detail::container::_Hashtable_traits<true, true, false> > _Hashtable;
-      // task-30 重做后的 _Hashtable 已按 GCC 6.4 C++14 语义修复 const
-      // find/equal_range、bucket 头维护、load_factor 不变量与 swap 状态，
-      // 原先为旧重写版加的 mutable/兜底 rehash/erase 后重建等绕开已移除。
       _Hashtable _M_h;
 
     public:
@@ -319,8 +279,8 @@ namespace cxx14
 	      }
 	    else
 	      {
-	        // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的
-	        // 节点后清空源（A-011 同族修复：避免跨 allocator 释放）。
+	        // 分配器不等：逐元素 move_if_noexcept 到自身 allocator 的节点后
+	        // 清空源（避免跨 allocator 释放）。
 	        clear();
 	        for (iterator __i = __x.get().begin();
 	             __i != __x.get().end(); ++__i)
@@ -929,18 +889,16 @@ namespace cxx14
    *  @param  __y  An %unordered_multiset of the same type as @a __x.
    *  @return  True iff the size and elements of the sets are equal.
    *
-   *  C++98 适配：GCC 用 hashtable 内部的 `_M_equal` 做整体比较；本库
-   *  hashtable 未暴露该接口，这里按公开语义实现：
-   *  大小相等且 x 的每个元素都能在 y 中找到（unordered_multiset 键唯一）。
+   *  C++98 适配：GCC 用 hashtable 内部的 `_M_equal` 做整体比较；本库 hashtable
+   *  未暴露该接口，这里按公开语义实现：大小相等且 x 的每个元素都能在 y 中找到。
    */
   template<class _Value, class _Hash, class _Pred, class _Alloc>
     inline bool
     operator==(const unordered_multiset<_Value, _Hash, _Pred, _Alloc>& __x,
 	       const unordered_multiset<_Value, _Hash, _Pred, _Alloc>& __y)
     {
-      // multi 容器的相等语义 = 按等价键分组比较（GCC 6.4 的实现同名，语义
-      // 一致）；本移植用 equal_range 分组 + 组大小比较实现，最坏 O(n^2)
-      // （GCC 用排序/哈希优化，本库不追求常数优化）。
+      // multi 容器的相等语义 = 按等价键分组比较（GCC 6.4 同名实现语义一致）；
+      // 本移植用 equal_range 分组 + 组大小比较实现，最坏 O(n^2)。
       if (__x.size() != __y.size())
 	return false;
       typedef unordered_multiset<_Value, _Hash, _Pred, _Alloc> _M;

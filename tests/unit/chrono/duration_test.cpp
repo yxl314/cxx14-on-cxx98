@@ -2,9 +2,9 @@
  * chrono 契约测试：duration（[time.duration] 20.11.5）。
  *
  * 黑盒：只 include 模块聚合头 <cxx14/chrono/chrono.hpp>。
- * 覆盖契约（docs/test-contract/chrono.md §1.2 #10~#18、#20~#25）：
- *   rep/period 类型、构造/转换约束、count、算术与复合赋值、窄 rep 公共类型
- *   （BUG-CHRONO-001 回归面）、duration_values、特殊值、标准单位别名、比较。
+ * 覆盖契约（docs/test-contract/chrono.md §1.2）：rep/period 类型、构造/转换
+ *   约束、count、算术与复合赋值、窄 rep 公共类型、duration_values、特殊值、
+ *   标准单位别名、比较。
  * 类型契约说明：C++98 无 decltype，用「common_type 类型断言 + sizeof 结果 +
  * 可观察值（unsigned char 回绕 44）」三件套锁定算术结果类型按标准推导。
  * =========================================================================== */
@@ -41,9 +41,6 @@ struct bool_constant_like<true>
 
 } // namespace
 
-/* ------------------------------------------------------------------------- */
-/* 1. rep/period 类型面（契约 #10）                                           */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, RepPeriodTypes)
 {
 	EXPECT_TRUE((sizeof(seconds::rep) == 8));
@@ -67,9 +64,6 @@ TEST(ChronoDuration, RepPeriodTypes)
 	EXPECT_TRUE((centiseconds(37).count() == 37));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 2. 构造与观察（契约 #11~#14）：默认构造/rep/转换/count                     */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, ConstructAndObserve)
 {
 	/* 默认构造：本库零初始化（文档化近似 B 类，见契约 #11） */
@@ -103,9 +97,6 @@ TEST(ChronoDuration, ConstructAndObserve)
 	EXPECT_TRUE((sizeof(a.count()) == sizeof(seconds::rep)));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 3. 一元/二元算术、复合赋值、自增自减、取模（契约 #15）                     */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, Arithmetic)
 {
 	seconds s(3);
@@ -149,15 +140,11 @@ TEST(ChronoDuration, Arithmetic)
 	EXPECT_TRUE((inc.count() == 1));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 4. 窄整型 rep 类型契约（BUG-CHRONO-001 回归面，契约 #15）                  */
-/*                                                                           */
-/* 标准 [meta.trans.other]：common_type<T,T> = decay<T>（同类型不整型提升）。 */
-/* 因此 duration<short>+duration<short> 的结果类型是 duration<short>；         */
-/* duration<unsigned char>+… 是 duration<unsigned char>（值 mod 256 → 44）；  */
-/* duration<bool>+… 是 duration<bool>（值 1）。                               */
-/* 三条同时锁定：common_type 类型身份 + sizeof(运算结果) + 可观察值。         */
-/* ------------------------------------------------------------------------- */
+/* 标准 [meta.trans.other]：common_type<T,T> = decay<T>（同类型不整型提升）。
+ * 因此 duration<short>+duration<short> 的结果类型是 duration<short>；
+ * duration<unsigned char>+… 是 duration<unsigned char>（值 mod 256 → 44）；
+ * duration<bool>+… 是 duration<bool>（值 1）。
+ * 三条同时锁定：common_type 类型身份 + sizeof(运算结果) + 可观察值。 */
 TEST(ChronoDuration, NarrowRepTypeContract)
 {
 	typedef cxx14::chrono::duration<short> dshort;
@@ -209,9 +196,6 @@ TEST(ChronoDuration, NarrowRepTypeContract)
 		       cxx14::chrono::duration<int> >::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 5. 特殊值 / duration_values / treat_as_floating_point（契约 #16~#18）      */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, SpecialValuesAndTraits)
 {
 	EXPECT_TRUE((seconds::zero().count() == 0));
@@ -235,9 +219,6 @@ TEST(ChronoDuration, SpecialValuesAndTraits)
 	EXPECT_TRUE(!!(!cxx14::chrono::treat_as_floating_point<int>::value));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 6. 标准单位别名（契约 #20）                                                */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, StandardAliases)
 {
 	EXPECT_TRUE((sizeof(nanoseconds::rep) == 8));
@@ -255,9 +236,6 @@ TEST(ChronoDuration, StandardAliases)
 	EXPECT_TRUE((microseconds(1) == nanoseconds(1000)));
 }
 
-/* ------------------------------------------------------------------------- */
-/* 7. 混合单位公共类型与比较（契约 #21、#25）                                 */
-/* ------------------------------------------------------------------------- */
 TEST(ChronoDuration, MixedArithmeticAndComparisons)
 {
 	/* 公共类型取更细的单位：秒+毫秒 → 毫秒 */
@@ -284,11 +262,9 @@ TEST(ChronoDuration, MixedArithmeticAndComparisons)
 		     > milliseconds(1400)));
 }
 
-// ---------------------------------------------------------------------------
-// 补强 hunt2 变异真空洞：duration 混合 rep 的 common_type 必须走**条件表达式**
-// 推导（chrono.hpp:209 的 false ? rep1 : rep2）：int 与 double 混合算术的
-// 结果 rep 必须是 double，值不得截断。
-// ---------------------------------------------------------------------------
+// duration 混合 rep 的 common_type 必须走**条件表达式**推导
+// （chrono.hpp:209 的 false ? rep1 : rep2）：int 与 double 混合算术的结果 rep
+// 必须是 double，值不得截断。
 TEST(Duration, MutationGapMixedRepCommonType)
 {
   cxx14::chrono::duration<int> __i(1);
@@ -299,7 +275,7 @@ TEST(Duration, MutationGapMixedRepCommonType)
   cxx14::chrono::duration<double> __diff = __i - __d;
   EXPECT_DOUBLE_EQ(0.5, __diff.count());
 
-  // unsigned char/char 的混合：条件表达式不做整型提升（BUG-CHRONO-001 回归）
+  // unsigned char/char 的混合：条件表达式不做整型提升
   cxx14::chrono::duration<unsigned char> __uc(
       static_cast<unsigned char>(200));
   cxx14::chrono::duration<unsigned char> __uc2(

@@ -1,4 +1,4 @@
-/* 覆盖率决策点收口 TU（task-71）：concurrency 决策点分支臂 + future_category
+/* 覆盖率决策点收口 TU：concurrency 决策点分支臂 + future_category
  * 消息 switch 臂。只补可测试的真实语义路径；平台/EH 专属条目由 lead 分类登记。
  * 标准依据：docs/test-contract/concurrency.md 各契约行（[futures]/[thread]/[thread.mutex]）。 */
 #include <cxx14/concurrency/concurrency.hpp>

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """layer_guard.py —— include 层叠方向守卫（零白名单，违规硬失败）。
 
-规则（tools/layer_rules.json）：
+规则（tools/config/layer_rules.json）：
     L8 公共模块头不得 include 具体平台后端/ABI/select 实现；
     L9 平台 facade/select 不得反包含具体后端实现；但 owner 路径规则下，
        facade 位于目标后端的 owner_root 内时（如 platform/os/ 内部 facade
@@ -37,7 +37,7 @@ from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
 from gate.source import strip_code              # noqa: E402
 
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^">]+)[">]', re.M)
-DEFAULT_RULES = "tools/layer_rules.json"
+DEFAULT_RULES = "tools/config/layer_rules.json"
 PROF = profile.load()
 
 
@@ -358,7 +358,7 @@ def main():
     ap.add_argument("--repo", default=None,
                     help="仓库根或 src/ 目录（默认本工具的上一级仓库的 src/）")
     ap.add_argument("--rules", default=None,
-                    help="规则 JSON（默认 <repo>/tools/layer_rules.json）")
+                    help="规则 JSON（默认 <repo>/tools/config/layer_rules.json）")
     ap.add_argument("--profile", default=None,
                     help="项目档案名或 JSON 路径（默认 gate/profiles/cxx14.json）")
     ap.add_argument("--gate", action="store_true",

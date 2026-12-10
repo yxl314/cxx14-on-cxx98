@@ -1,10 +1,6 @@
 /* ===========================================================================
- * 流迭代器（[stream.iterators] 24.5.3）契约：
- *   - istream_iterator：读入/EOF/相等语义/++/自增与解引用（DR 2188 回归）；
- *   - ostream_iterator：写出/分隔符/不推进语义；
- *   - istreambuf_iterator / ostreambuf_iterator：原始字符读写（含空白）；
- *   - 宽字符实例化（CharT=wchar_t）；
- *   - 失败位/空流边界。
+ * 流迭代器（[stream.iterators] 24.5.3）契约：istream/ostream/istreambuf/
+ * ostreambuf_iterator 的读入、写出、失败位/空流边界，含 wchar_t 实例化。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>
@@ -159,9 +155,7 @@ TEST(IteratorStream, FailBitBoundary)
 	EXPECT_EQ(*host, 9);
 }
 
-/* ------------------------------------------------------------------------- */
-/* 流迭代器边界/失败路径（覆盖率补强）                                       */
-/* ------------------------------------------------------------------------- */
+/* 流迭代器边界/失败路径 */
 /* 写出失败的自定义 streambuf：overflow 返回 eof → sputc 返回 eof */
 struct FailingBuf : std::streambuf
 {

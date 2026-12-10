@@ -1,15 +1,7 @@
-/* ===========================================================================
- * 宿主 min/max 宏安全（Windows <windows.h> 默认定义的 min/max 宏）
- *
- * 契约：**先定义 min/max 宏、再包含伞头**，库头必须仍然编译通过且功能正确。
- * std 的标准库头对此是宏安全的（对 min/max 调用采用 `(min)` / `(max)` 括号化
- * 写法，绕开函数式宏展开）；本库此前在 cxx14/chrono 的
- * `numeric_limits<_Rep>::min()`、`duration::min()` 等处未括号化，导致
- * `#include <windows.h>` 之后包含伞头会 C2059（MSVC 实测，见 MATRIX-WIN11 报告）。
- *
- * 本 TU 在 Linux/Windows 上都可编译：宏定义放最前，包含伞头后立刻 #undef，
- * 再包含 gtest（避免污染 gtest）。
- * =========================================================================== */
+/* 宿主 min/max 宏安全（Windows <windows.h> 默认定义的 min/max 宏）契约：
+ * 先定义 min/max 宏、再包含伞头，库头必须仍然编译通过且功能正确（对调用采用
+ * (min)/(max) 括号化写法绕开函数式宏展开）。本 TU 在 Linux/Windows 都可编译：
+ * 宏定义放最前，包含伞头后立刻 #undef，再包含 gtest（避免污染 gtest）。 */
 
 #define min(a, b) (((a) < (b)) ? (a) : (b))
 #define max(a, b) (((a) > (b)) ? (a) : (b))

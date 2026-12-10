@@ -1,13 +1,11 @@
 #ifndef CXX14_DETAIL_TRAITS_MINIMAL_HPP
 #define CXX14_DETAIL_TRAITS_MINIMAL_HPP 1
 
-// ===========================================================================
 // cxx14/detail/platform/support/traits_minimal.hpp —— 低层模块共用的最小 type traits
 //
-// P21（分析 D7）：move / atomic / msvc_atomic 原先各自重造 bool_constant /
-// true_type / false_type / is_same / remove_cv / enable_if / conditional 等
-// 最小元编程设施；本文件提供唯一最小集，低层模块只 include 本头（不拉完整
-// type_traits），避免多份实现漂移。
+// 低层模块（move / atomic / msvc_atomic）共用的最小元编程设施：bool_constant /
+// true_type / false_type / is_same / remove_cv / enable_if / conditional；
+// 本文件是唯一最小集，只 include 本头、不拉完整 type_traits，避免多份实现漂移。
 //
 // 为什么放在 detail::minimal 而不是公开 cxx14::：
 //   * 公开 type_traits 的 `bool_constant` 按 C++17 口径**有意不提供**（见
@@ -17,7 +15,6 @@
 //     这里的同名设施只服务 detail 低层模块，互不构成公开面重复。
 //
 // 本头零依赖：不 include 任何库头/系统头（保持 move 等模块的低编译开销）。
-// ===========================================================================
 
 namespace cxx14
 {
@@ -47,7 +44,7 @@ struct bool_constant
 	}
 };
 
-/* 类外定义（BUG-TT-014）：`bool_constant<V>::value` 被 odr-use 时（绑定
+/* 类外定义：`bool_constant<V>::value` 被 odr-use 时（绑定
    `const bool&` 形参、取地址等）需要符号；C++98 的 static const 整型成员
    类内初始化不隐含定义，-O0 / ASan 构建下缺失会链接失败。注意本类型与
    公开 cxx14::integral_constant 是不同模板，各需一份定义、不会重复。 */
@@ -82,7 +79,6 @@ struct conditional<false, _T, _F>
 	typedef _F type;
 };
 
-/* 类型相同判定。 */
 template<typename _T, typename _U>
 struct is_same : false_type
 {

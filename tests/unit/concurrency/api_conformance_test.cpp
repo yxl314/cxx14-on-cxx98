@@ -1,16 +1,8 @@
 /* ===========================================================================
- * concurrency 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸，task-69）
- *
- * 目的：把 docs/test-contract/concurrency.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」，抓行为测试与覆盖率都抓不到的缺陷：
- * 接口不存在 / 重载缺失 / 模板不可实例化 / 返回类型不符。
- *
- * 门禁：tools/conformance_guard.py 要求每个 A/B 行有
- * `// CONFORMANCE-ROW: concurrency:<行号>` 标记且块内含 CXX14_CONFORMANCE_* 宏；
- * 探针文件禁止条件编译。
- *
- * C++98 约束：无 auto/decltype/static_assert/long long/变参模板；含逗号类型先 typedef。
- * 线程/超时用例取最小等待量（≤50ms），避免拖慢测试。
+ * concurrency 模块 · 公开接口签名级一致性探针：把 docs/test-contract/concurrency.md
+ * §1 的 A/B 契约行变成可编译的精确签名检查 + 真实调用（接口不存在 / 重载缺失 /
+ * 模板不可实例化 / 返回类型不符）；C++98 无 auto/decltype/变参模板，含逗号类型先
+ * typedef；线程/超时用例取最小等待量（≤50ms）。
  * =========================================================================== */
 
 #include <cxx14/concurrency/concurrency.hpp>
@@ -384,7 +376,7 @@ TEST(ApiConformanceConcurrency, R6_LockGuard)
   m.lock();
   {
     // adopt_lock：guard 接管已在外部锁定的 mutex，析构时解锁；
-    // 不能再手工 m.unlock()（否则对未持有锁 unlock 是 UB，TSan 实测报错）。
+    // 不能再手工 m.unlock()（否则对未持有锁 unlock 是 UB）。
     cxx14::lock_guard<cxx14::mutex> g(m, cxx14::adopt_lock);
   }
   SUCCEED();
@@ -637,7 +629,7 @@ TEST(ApiConformanceConcurrency, R14_NotifyAllAtThreadExit)
   notify.m = &m;
   cxx14::thread t(notify);
   t.join();
-  /* 无等待者时通知无副作用；真实调用覆盖 notify_all_at_thread_exit 入口 */
+  /* 无等待者时通知无副作用 */
   cxx14::unique_lock<cxx14::mutex> lk(m);
   lk.unlock();
   SUCCEED();
@@ -1015,7 +1007,6 @@ TEST(ApiConformanceConcurrency, R22_Launch)
                 static_cast<int>(cxx14::launch::deferred));
 }
 
-
 /* ===========================================================================
  * 5. 共享互斥量 / 共享锁 / 自由 swap（契约 #24 ~ #26）
  * =========================================================================== */
@@ -1147,7 +1138,6 @@ TEST(ApiConformanceConcurrency, R26_FreeSwap)
 
 /* ===========================================================================
  * 6. 补充可达面：tag 可调用体 async 0~7 元 + 赋值/swap/broken_promise 形态
- *    （覆盖率收口：契约行 #19/#15/#16/#17 的可达未覆盖行，无新契约面）
  * =========================================================================== */
 
 TEST(ApiConformanceConcurrency, FillAsyncTagCallable)

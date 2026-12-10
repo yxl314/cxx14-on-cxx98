@@ -1,41 +1,24 @@
 #ifndef CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP
 #define CXX14_DETAIL_MEMORY_ALLOCATOR_TRAITS_HPP 1
 
-// ===========================================================================
 // cxx14/detail/memory/allocator_traits.hpp —— allocator_traits 完整版
 //
-// 来源：GCC 6.4 libstdc++ `bits/alloc_traits.h`（605 行，C++14 分支）。
-// 保留 GCC 的公开成员与语义：
-//   allocator_type / value_type / pointer / const_pointer / void_pointer /
-//   const_void_pointer / difference_type / size_type /
-//   propagate_on_container_copy_assignment / ..._move_assignment / ..._swap /
-//   is_always_equal / allocate(2 参、3 参 hint) / deallocate / max_size /
-//   select_on_container_copy_construction / construct 0~8 / destroy /
-//   rebind_traits。
+// 来源：GCC 6.4 libstdc++ bits/alloc_traits.h（C++14 分支）；保留其公开成员与
+// 语义（allocator_type / value_type / pointer 族 / difference_type / size_type /
+// propagate_on_container_* / is_always_equal / allocate(2 参、3 参 hint) /
+// deallocate / max_size / select_on_container_copy_construction / construct 0~8 /
+// destroy / rebind_traits）。
 //
-// C++98 词汇替换（与 GCC C++14 的 __void_t/__detected_or 分派对照）：
-//   - GCC 用表达式 SFINAE（__void_t / __detected_or_t）探测 allocator 的可选
-//     成员；C++98 用 sizeof 重载探测 + bool 特化选择（_S_test 返回 char / char[2]）。
-//   - 回退类型按 GCC 6.4 的推导链派生：const/void 指针经
-//     pointer_traits<pointer>::rebind<T>、difference_type 经
-//     pointer_traits<pointer>::difference_type、size_type 经
-//     make_unsigned<difference_type>（C++98 形态见下方各选择器）。
-//   - allocate(a, n, hint)：GCC 用 decltype 探测 a.allocate(n, hint)，良构则
-//     转发 hint；C++98 用 sizeof 重载探测 + true_type/false_type 分派（BUG-MEMORY-003）。
-//   - max_size(a)：GCC 用 decltype 探测 a.max_size()，缺失时回退
-//     numeric_limits<size_type>::max() / sizeof(value_type)（LWG2466）；
-//     C++98 同样按 sizeof 重载探测 + 双分支分派（BUG-MEMORY-004）。
-//   - GCC allocator_traits::construct 会探测 allocator 的 construct 钩子；
-//     本库沿用 C++98 容器契约（task-22 文档固化）：统一 placement new /
-//     p->~T()，不探测旧式钩子（-- 与 detail::container::allocator_traits 一致）。
-//   - propagate_on_container_* / is_always_equal / select_on_container_copy_
-//     construction 按 GCC 的「有则用、无则默认」语义探测。
-//   - 变参 construct → 0~8 元固定重载（variadic::construct 就地构造）。
+// C++98 词汇替换：GCC 用表达式 SFINAE（__void_t/__detected_or）探测可选成员，
+// 这里用 sizeof 重载探测 + bool 特化选择；回退类型按 GCC 6.4 推导链派生
+// （const/void 指针经 pointer_traits<pointer>::rebind、difference_type 经
+// pointer_traits、size_type 经 make_unsigned）。allocate hint 与 max_size 的
+// 探测分派、propagate_* 的「有则用、无则默认」语义同 GCC；construct 统一
+// placement new / p->~T()（不探测旧式钩子，与 detail::container::allocator_traits
+// 一致）；变参 construct -> 0~8 元固定重载。
 //
-// 注：本头只定义公开的 `cxx14::allocator_traits`；容器继续使用
-// `cxx14::detail::container::allocator_traits`（task-22 子集），两者互不替换，
-// 避免改变已验收容器的行为。
-// ===========================================================================
+// 注：本头只定义公开的 cxx14::allocator_traits；容器继续用
+// detail::container::allocator_traits 子集，两者互不替换。
 
 #include <cstddef>
 #include <limits>
@@ -54,21 +37,11 @@ namespace detail
 namespace memory
 {
 
-// ---------------------------------------------------------------------------
-// C++98 重载探测工具（GCC: __void_t / __detected_or_t 的等价物）
-// ---------------------------------------------------------------------------
-// 条件选择（避免实例化缺失成员）。回退规则按 GCC 6.4 bits/alloc_traits.h 的
-// C++14 分派（C++98 用结构 + 偏特化等价实现）：
-//   pointer          : Alloc::pointer，缺省 value_type*；
-//   const_pointer    : Alloc::const_pointer，缺省
-//                      pointer_traits<pointer>::rebind<const value_type>；
-//   void_pointer     : Alloc::void_pointer，缺省
-//                      pointer_traits<pointer>::rebind<void>；
-//   const_void_pointer: Alloc::const_void_pointer，缺省
-//                      pointer_traits<pointer>::rebind<const void>；
-//   difference_type  : Alloc::difference_type，缺省
-//                      pointer_traits<pointer>::difference_type；
-//   size_type        : Alloc::size_type，缺省 make_unsigned<difference_type>。
+// C++98 重载探测工具（__void_t / __detected_or 的等价物）：条件选择，避免实例化
+// 缺失成员。回退类型按 GCC 6.4 推导链：pointer -> value_type*；
+// const_pointer / void_pointer / const_void_pointer -> pointer_traits::rebind；
+// difference_type -> pointer_traits::difference_type；size_type ->
+// make_unsigned<difference_type>。
 template<typename _Alloc, bool = __has_pointer<_Alloc>::value>
 struct __pointer_select
 { typedef typename _Alloc::value_type* type; };
@@ -177,9 +150,9 @@ struct __select_select<_Alloc, true>
   { return __a.select_on_container_copy_construction(); }
 };
 
-// GCC: _S_allocate 的表达式 SFINAE 探测（a.allocate(n, hint) 是否良构）。
-// C++98 用 sizeof + 重载兜底；_Size/_Hint 传 traits 的 size_type/
-// const_void_pointer（避免在探测里重复推导）。
+// GCC: _S_allocate 的表达式 SFINAE 探测（a.allocate(n, hint) 是否良构）；
+// C++98 用 sizeof 重载兜底，_Size/_Hint 传 traits 的 size_type 与
+// const_void_pointer（避免重复推导）。
 template<typename _Alloc, typename _Size, typename _Hint>
 struct __alloc_has_allocate_hint
 {
@@ -226,9 +199,7 @@ struct __alloc_has_max_size
 template<typename _Alloc>
 struct allocator_traits;
 
-// ---------------------------------------------------------------------------
 // allocator_traits（GCC: bits/alloc_traits.h C++14 主模板）
-// ---------------------------------------------------------------------------
 template<typename _Alloc>
 struct allocator_traits
 : public cxx14::detail::container::__alloc_construct_ops<_Alloc>
@@ -262,7 +233,7 @@ struct allocator_traits
 
   // GCC: allocate(__a, n, hint) 在 a.allocate(n, hint) 良构时转发 hint，
   // 否则退回 allocate(__a, n)（[allocator.traits.members]/2）；C++98 用
-  // sizeof 重载探测 + true_type/false_type 分派（BUG-MEMORY-003）。
+  // sizeof 重载探测 + true_type/false_type 分派。
   static pointer
   allocate(_Alloc& __a, size_type __n, const_void_pointer __hint)
   {
@@ -277,8 +248,8 @@ struct allocator_traits
   { __a.deallocate(__p, __n); }
 
   // GCC: max_size 在 a.max_size() 良构时用它，否则回退
-  // numeric_limits<size_type>::max() / sizeof(value_type)（LWG2466 / GCC 6.4）；
-  // C++98 用 sizeof 重载探测 + 双分支分派（BUG-MEMORY-004）。
+  // numeric_limits<size_type>::max() / sizeof(value_type)（LWG2466）；C++98 用
+  // sizeof 重载探测 + 双分支分派。
   static size_type
   max_size(const _Alloc& __a)
   {
@@ -335,10 +306,10 @@ struct allocator_traits<_Alloc>::rebind_traits
 } // namespace memory
 } // namespace detail
 
-// 公开面：cxx14::allocator_traits（完整版；P18 起这是唯一实体）。
-// 容器继续用 detail::container::allocator_traits 子集（内部实现，互不影响）；
-// smart_ptr 兼容层 detail/ext_shim.hpp 也 using 本实体，故这里**无条件**
-// 暴露顶层名字（重复 using 同一实体合法，含序无关）。
+// 公开面：cxx14::allocator_traits（完整版，唯一实体）。容器继续用
+// detail::container::allocator_traits 子集（内部实现，互不影响）；smart_ptr 兼容层
+// detail/ext_shim.hpp 也 using 本实体，故这里**无条件**暴露顶层名字（重复 using
+// 同一实体合法，含序无关）。
 using detail::memory::allocator_traits;
 
 } // namespace cxx14

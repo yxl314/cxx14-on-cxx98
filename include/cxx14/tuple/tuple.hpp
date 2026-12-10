@@ -27,35 +27,28 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/tuple/tuple.hpp —— tuple（GCC 6.4 <tuple> C++14 参考实现改造）
 //
-// 来源（third_party/gcc-6.4/include/c++/6/tuple，只读参考；按 C++14 语义
-// 落地为 C++98）。保留 GCC 的类/成员/函数命名与结构：
-//   _Head_base / _Tuple_impl（递归继承 + EBO）/ tuple / tuple<> 特化 /
-//   tuple<_T1,_T2> 偏特化 / tuple_element / tuple_size / __get_helper /
-//   __tuple_compare / __make_tuple_impl 概念 / tuple_cat / tie /
-//   forward_as_tuple / _Swallow_assign(ignore) / piecewise_construct。
+// 来源（third_party/gcc-6.4/include/c++/6/tuple，只读参考；按 C++14 语义落地为
+// C++98）。保留 GCC 的类/成员/函数命名与结构：_Head_base / _Tuple_impl（递归继承 +
+// EBO）/ tuple / tuple<> 特化 / tuple<_T1,_T2> 偏特化 / tuple_element / tuple_size /
+// __get_helper / __tuple_compare / __make_tuple_impl 概念 / tuple_cat / tie /
+// forward_as_tuple / _Swallow_assign(ignore) / piecewise_construct。
 //
-// C++98 词汇替换（其余逐段保留）：
-//   - namespace std -> cxx14；
-//   - `template<typename... _Elements> class tuple` -> 8 个默认模板形参
-//     `tuple<T0 = null_type, ..., T7 = null_type>`；尾部 null_type 剥离后
-//     得到 GCC `_Elements...` 的类型表，再落到递归 `_Tuple_impl<0, 类型表>`。
-//   - `_Tuple_impl<_Idx, _Head, _Tail...>` -> `_Tuple_impl<_Idx, typelist<...> >`
-//     （头 + 递归尾，继承结构与 EBO 不变），0~8 元定长特化。
-//   - 变参 ctor/赋值/make_tuple/tie/forward_as_tuple/tuple_cat -> 0~8 元定长
-//     重载；>8 元为文档化边界。
-//   - `T&&`/`std::move`/`std::forward`/`std::move_if_noexcept` ->
-//     cxx14::tag<T> / rvalue<T> / move / fwd / move_if_noexcept；
-//   - constexpr/noexcept/=default/=delete/using 别名/auto/decltype/变参展开
-//     按 C++98 改写；allocator-extended 构造（uses_allocator）为 C++11 设施，
-//     本轮跳过并在 docs/cxx14差分-02-STL.md 矩阵记录；
-//   - initializer_list / C++17 以下新增接口不实现（矩阵记录）。
+// C++98 词汇替换（其余逐段保留）：namespace std -> cxx14；`template<typename...
+// _Elements> class tuple` -> 8 个默认模板形参 `tuple<T0 = null_type, ..., T7 =
+// null_type>`（尾部 null_type 剥离后得到 GCC `_Elements...` 类型表，再落到递归
+// `_Tuple_impl<0, 类型表>`）；`_Tuple_impl<_Idx, _Head, _Tail...>` ->
+// `_Tuple_impl<_Idx, typelist<...> >`（头 + 递归尾，继承结构与 EBO 不变），0~8 元
+// 定长特化；变参 ctor/赋值/make_tuple/tie/forward_as_tuple/tuple_cat -> 0~8 元定长
+// 重载（>8 元为文档化边界）；`T&&`/`std::move`/`std::forward`/`std::move_if_noexcept`
+// -> cxx14::tag<T> / rvalue<T> / move / fwd / move_if_noexcept；constexpr/noexcept/
+// =default/=delete/using 别名/auto/decltype/变参展开按 C++98 改写；allocator-extended
+// 构造（uses_allocator）跳过并在 docs/cxx14差分-02-STL.md 矩阵记录；
+// initializer_list / C++17 以下新增接口不实现（矩阵记录）。
 //
 // 边界：tuple 元数 0~8；get 的右值形态用 `tag<tuple<...> >` 载体表达（见 get
 // 重载注释）；relationship 见文档。
-// ===========================================================================
 
 #include <cstddef>
 #include <algorithm>	// C++98 标准头：std::swap（tuple 元素交换的 ADL 兜底）
@@ -81,9 +74,9 @@ inline void adl_swap(_Tp &__a, _Tp &__b)
     swap(__a, __b);
 }
 
-/* 元素交换兜底策略：供 move_detail::element_swap_dispatch 调用（v8.1 / T5
-   去重）。apply 的 unqualified swap 查找环境仍在本命名空间内，ADL 定制 swap
-   与宿主 std::swap 的语义与原 adl_swap 完全一致。 */
+/* 元素交换兜底策略：供 move_detail::element_swap_dispatch 调用。apply 的
+   unqualified swap 查找环境仍在本命名空间内，ADL 定制 swap 与宿主 std::swap 的
+   语义与原 adl_swap 完全一致。 */
 struct tuple_swap_fallback
 {
     template <typename _Tp>
@@ -107,9 +100,7 @@ struct piecewise_construct_t
 static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
 #endif
 
-// ===========================================================================
 // GCC tuple 前置声明（GCC 6.4 <tuple>: _Head_base / _Tuple_impl / tuple）
-// ===========================================================================
 template < ::std::size_t _Idx, typename _Head, bool _IsEmptyNotFinal>
 struct _Head_base;
 
@@ -122,7 +113,7 @@ template <typename _T0 = null_type, typename _T1 = null_type,
           typename _T6 = null_type, typename _T7 = null_type>
 class tuple;
 
-/* T-03（task-39）：make_tuple 需按 C++14 [tuple.creation]/1 解包
+/* make_tuple 需按 C++14 [tuple.creation]/1 解包
    reference_wrapper（__decay_and_strip 特化）；该类型由 functional 模块定义，
    本头只做前向声明（与 tag 同一手法，不引入模块依赖）。 */
 template <typename _Tp>
@@ -240,13 +231,13 @@ struct tuple_arity
 {
 };
 
-/* TB-TUPLE-01（[tuple.elem] 20.4.2.6/4）：get<T>(tuple) 要求 T 在元素类型表
+/* [tuple.elem] 20.4.2.6/4：get<T>(tuple) 要求 T 在元素类型表
    中**恰好出现一次**。GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 在
    返回类型推导阶段硬错；C++98 没有 static_assert，这里用 SFINAE 在 get 的
    **返回类型**上落地（与 std 同为编译期可见错误，不是函数体里的延迟断言）：
      * T 出现 ≥2 次（歧义）或 0 次（找不到）→ __tuple_get_enable 无 type，
        该重载从重载集移除，调用点报「no matching function」；
-     * 恰好 1 次 → type = tuple_ref/tuple_cref<T>::type，行为与修复前一致。
+     * 恰好 1 次 → type = tuple_ref/tuple_cref<T>::type，行为与 std 一致。
    计数必须数全（不能像 index_of 那样命中即止）。 */
 template <typename _TL, typename _Tp>
 struct __tuple_occurrences;
@@ -380,7 +371,7 @@ struct tuple_forward<tag<_X> >
      决定 tag 移动/拷贝回退（与 cxx14::move 的移动入口语义一致）；
    - 引用元素 _Head = T&：转发 tag<T>（tag::get 直接返回 referent 左值），
      引用成员按引用原样绑定，不搬对象（C++98 无引用折叠）。
-   修复前 tag 移动构造直接 cxx14::move(_M_head(...))：对引用元素会得到对象
+   tag 移动构造直接 cxx14::move(_M_head(...)) 是错的：对引用元素会得到对象
    副本（平凡类型入口①）或 tag<T>，均无法初始化 T& 成员 -> 移动构造硬错误。 */
 template <typename _Head>
 struct tuple_move_marker
@@ -398,12 +389,9 @@ struct tuple_move_marker
        （tag 移动三交换 + 自交换保护）；不可拷贝元素也可 swap；
      * 其余（平凡/内建/仅拷贝类型）-> ADL + std::swap，保留用户或宿主库对
        元素类型的定制 swap（与 GCC/std::tuple 一致）。
-   修复前是硬编码拷贝三交换：既丢 ADL 定制 swap，也让 move-only 元素无法 swap。
-   R2-TUPLE-001：tag 三交换优先时，嵌套 tuple<int&> 的 tag 赋值写穿引用 →
-   swap 后两个 referent 都变成同一值（丢值），改为"有成员 swap 优先"。
-   v8.1（T5 门禁收口）：检测器与 3 个偏特化分派已收口到 move 模块的
-   move_detail::element_swap_dispatch（唯一实现，见 move/move.hpp）；本处只
-   提供 tuple 专属兜底策略（ADL swap）并保持 tuple_swap_one 入口/语义不变。 */
+   检测器与 3 个偏特化分派在 move 模块的 move_detail::element_swap_dispatch
+   （唯一实现，见 move/move.hpp）；本处只提供 tuple 专属兜底策略（ADL swap），
+   tuple_swap_one 入口/语义不变。 */
 template <typename _Tp>
 inline void tuple_swap_one(_Tp &__a, _Tp &__b)
 {
@@ -413,11 +401,9 @@ inline void tuple_swap_one(_Tp &__a, _Tp &__b)
 
 } // namespace detail
 
-// ===========================================================================
 // GCC 6.4 <tuple> L45-150：_Head_base（true=空基类优化继承 _Head；false=成员）
 // 逐段保留；allocator-extended 构造（allocator_arg_t/__uses_alloc*）属 C++11
-// uses_allocator 设施，本轮跳过（矩阵记录）；`= default` 拷贝构造保留隐式声明。
-// ===========================================================================
+// uses_allocator 设施，跳过（矩阵记录）；`= default` 拷贝构造保留隐式声明。
 template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head, true> : public _Head
 {
@@ -462,9 +448,8 @@ struct _Head_base<_Idx, _Head, false>
 /* 引用元素的存储特化：C++98 无引用折叠，成员直接是引用本身（与 GCC
    _Head_base 的 false 分支同形）。引用元素不能被“移动/拷贝成对象”，
    tag 构造必须把 tag 里的 referent 按引用原样绑定；不能走
-   move_if_noexcept（那会得到 const T& 或 tag<T>，绑不上 T& 成员）。
-   修复前 _Head_base<_Idx, T&, false> 走通用分支：tuple<T&> 的移动构造
-   编译失败（BUG-TUPLE-004）。 */
+   move_if_noexcept（那会得到 const T& 或 tag<T>，绑不上 T& 成员）；
+   走通用分支会让 tuple<T&> 的移动构造编译失败。 */
 template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head &, false>
 {
@@ -553,7 +538,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, null_type > > > &__other)
     {
@@ -650,7 +635,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > > &__other)
     {
@@ -749,7 +734,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > > &__other)
     {
@@ -848,7 +833,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > > &__other)
     {
@@ -947,7 +932,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > > &__other)
     {
@@ -1046,7 +1031,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > > &__other)
     {
@@ -1145,7 +1130,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > > &__other)
     {
@@ -1244,7 +1229,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     /* GCC: _Tuple_impl& operator=(_Tuple_impl<_Idx, _UElements...>&&)
-       （C++98 用 tag 载体表达；跨元素类型移动赋值，BUG-TUPLE-006）。 */
+       （C++98 用 tag 载体表达；跨元素类型移动赋值）。 */
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     _Tuple_impl &operator=(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > > &__other)
     {
@@ -1259,10 +1244,8 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
         _Inherited::_M_swap(_M_tail(__other));
     }
 };
-// ===========================================================================
 // GCC 6.4 <tuple> L1220-1245：tuple_element / tuple_size
 // 变参递归在本库为“8 形参 -> 尾部 null_type 裁剪 -> typelist 递归”，语义一致。
-// ===========================================================================
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
@@ -1328,11 +1311,9 @@ inline typename detail::__tuple_get_enable<
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
 
-// ===========================================================================
 // GCC 6.4 <tuple> L552-860：tuple 主模板（逐段保留；C++11 变参 -> 8 形参）
 // C++14 的 SFINAE 约束（_TC/_TC2/__and_/is_constructible）在 C++98 只能部分
 // 表达：本类用“定长模板形参 + enable_if 元数约束”近似，行为边界见文档。
-// ===========================================================================
 template <typename _T0, typename _T1, typename _T2, typename _T3,
           typename _T4, typename _T5, typename _T6, typename _T7>
 class tuple
@@ -1627,7 +1608,7 @@ public:
     }
 
     // GCC tuple<_T1, _T2> 偏特化的 pair 接口并入主模板（用“元数==2”约束）：
-    // pair 两元素构造 / pair 右值（tag 载体）构造（BUG-TUPLE-008）。
+    // pair 两元素构造 / pair 右值（tag 载体）构造。
     template <typename _U1, typename _U2>
     tuple(const pair<_U1, _U2> &__pair_in,
                    typename cxx14::enable_if<
@@ -1858,7 +1839,7 @@ namespace detail
 /* GCC6.4 的 `__is_empty_non_tuple` 排除特化是变参形式 `tuple<_El0, _El...>`，
    只命中“至少 1 个元素”的 tuple；空 tuple 仍是空类、照吃 EBO。C++98 的 8 形参
    表示会让 tuple<>（= tuple<null_type...>）也命中排除偏特化，这里补空 tuple
-   的例外，使 `sizeof(tuple<tuple<>, int>)` 与 GCC6.4/std 一致（BUG-TUPLE-009）。 */
+   的例外，使 `sizeof(tuple<tuple<>, int>)` 与 GCC6.4/std 一致。 */
 template <>
 struct __is_empty_non_tuple<tuple<> > : is_empty<tuple<> >
 {
@@ -1919,10 +1900,10 @@ struct __decay_and_strip<const tag<_Tp> >
     typedef _Tp __type;
 };
 
-/* T-03（task-39）：C++14 [tuple.creation]/1 规定 make_tuple 的结果元素类型为
-   __decay_and_strip<Ti>，其中 reference_wrapper<X> 解包为 X&（GCC 6.4
-   __strip_reference_wrapper 同款）。此前缺失该特化 → make_tuple(ref(x)) 的
-   结果类型是 tuple<reference_wrapper<X>> 而非 tuple<X&>（狩猎报告 T-03）。 */
+/* C++14 [tuple.creation]/1 规定 make_tuple 的结果元素类型为 __decay_and_strip<Ti>，
+   其中 reference_wrapper<X> 解包为 X&（GCC 6.4 __strip_reference_wrapper 同款）；
+   缺失该特化会让 make_tuple(ref(x)) 的结果类型是 tuple<reference_wrapper<X>> 而非
+   tuple<X&>。 */
 template <typename _Tp>
 struct __decay_and_strip<reference_wrapper<_Tp> >
 {
@@ -2351,13 +2332,11 @@ operator>=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
     return !__tuple_compare<_Tp, _Up, 0, detail::tuple_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7>::value>::__less(__x, __y);
 }
 
-// ===========================================================================
 // GCC 6.4 <tuple> L1410-1540：tuple_cat（变参 -> 0~8 元定长重载）
 // GCC 用 __make_tuple_impl/__tuple_cat_result/__do_make_tuple 展开；C++98 无法
 // 展开参数包，这里按“源元数 a + b <= 8”枚举重载；每个重载用元数 enable_if
 // 约束（与 GCC __tuple_cat_result 的 sizeof... 检查等价），避免 8 形参下
 // 尾部 null_type 造成的错误匹配。
-// ===========================================================================
 inline tuple<> tuple_cat() { return tuple<>(); }
 
 template <typename _A0>
@@ -2800,12 +2779,10 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0> tuple_cat(const tuple<_A0, 
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0), cxx14::get<0>(__t1));
 }
 
-// ===========================================================================
-// GCC 6.4 tuple_cat 的空 tuple 源（BUG-TUPLE-007 修复）
-// 定长枚举时漏了“单源 0 元 / 两源中第二源为空”的 10 个组合（空 tuple 是合法
+// GCC 6.4 tuple_cat 的空 tuple 源
+// 定长枚举必须覆盖“单源 0 元 / 两源中第二源为空”的 10 个组合（空 tuple 是合法
 // 的 0 和，文档契约“1~2 个源、总和≤8”包含它们）。结果元素类型仍取源 tuple 的
 // 元素类型（与 GCC __tuple_element_t 一致，不 decay）。
-// ===========================================================================
 inline tuple<> tuple_cat(const tuple<> &__t0)
 {
     (void)__t0;

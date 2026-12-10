@@ -1,12 +1,8 @@
-// tuple 构造族 + 嵌套类型（C++98 黑盒；标准 [tuple] 20.4 / [tuple.tuple] 20.4.2）。
+// tuple 构造族 + 嵌套类型（C++98 黑盒；[tuple] 20.4 / [tuple.tuple] 20.4.2）。
 //
-// 覆盖契约：
-//   * 0~8 元默认构造/逐元素构造（explicit）/拷贝构造/拷贝赋值；
-//   * 转换拷贝构造/转换拷贝赋值（同元数、元素可转换，1~8 元）；
-//   * tag 移动构造/移动赋值 + 转换移动构造/转换移动赋值（BUG-TUPLE-004/005/006）；
-//   * 引用元素 tuple<T&>、const 元素 tuple<const T>、空元素 tuple<>；
-//   * tuple<T1,T2> 的 pair 互操作构造/赋值（BUG-TUPLE-008，pair 右值用 tag 载体）；
-//   * 元素构造抛出时已构造元素的析构（基础异常保证）。
+// 覆盖：0~8 元默认/逐元素/拷贝/转换构造与赋值、tag 移动构造/赋值及转换形态、
+// 引用/const/空元素、tuple<T1,T2> 的 pair 互操作（pair 右值用 tag 载体）、
+// 元素构造抛出时已构造元素的析构（基础异常保证）。
 #include <cxx14/tuple/tuple.hpp>
 
 #include <gtest/gtest.h>
@@ -212,7 +208,7 @@ TEST(TupleConstruct, TagMoveConstructors)
   cxx14::tuple<int, int, int, int, int, int, int, int> i8m(cxx14::move(i8));
   EXPECT_EQ(8, cxx14::get<7>(i8m));
 
-  // 引用元素移动构造：必须绑定原 referent（BUG-TUPLE-004）
+  // 引用元素移动构造：必须绑定原 referent
   int x = 1, y = 2;
   cxx14::tuple<int &> r(x);
   cxx14::tuple<int &> rm(cxx14::move(r));
@@ -228,7 +224,7 @@ TEST(TupleConstruct, TagMoveConstructors)
 
 TEST(TupleConstruct, ConvertingMoveConstructors)
 {
-  // 2~8 元转换移动构造（BUG-TUPLE-005：7 处 _M_tail 取错类）
+  // 2~8 元转换移动构造
   cxx14::tuple<int, int> a2(1, 2);
   cxx14::tuple<long, long> b2(cxx14::move(a2));
   EXPECT_EQ(1L, cxx14::get<0>(b2));
@@ -281,7 +277,7 @@ TEST(TupleConstruct, MoveAssignments)
   EXPECT_EQ(5, cxx14::get<0>(b).value);
   EXPECT_EQ(-1, cxx14::get<0>(a).value);
 
-  // 转换移动赋值（BUG-TUPLE-006）
+  // 转换移动赋值
   cxx14::tuple<int, double> c(1, 2.5);
   cxx14::tuple<long, double> d(0, 0.0);
   d = cxx14::move(c);
@@ -330,7 +326,7 @@ TEST(TupleConstruct, ReferenceConstAndEmptyElements)
   cxx14::get<0>(trc) = 5;
   EXPECT_EQ(5, x);
 
-  // 空元素 + EBO 尺寸（BUG-TUPLE-009）
+  // 空元素 + EBO 尺寸
   EXPECT_EQ(sizeof(int), sizeof(cxx14::tuple<cxx14::tuple<>, int>));
   EXPECT_EQ(static_cast<std::size_t>(1), sizeof(cxx14::tuple<cxx14::tuple<> >));
   cxx14::tuple<cxx14::tuple<>, int> eb(cxx14::tuple<>(), 3);
@@ -343,7 +339,7 @@ TEST(TupleConstruct, ReferenceConstAndEmptyElements)
 
 TEST(TupleConstruct, PairInterop)
 {
-  // pair -> tuple 构造（BUG-TUPLE-008）
+  // pair -> tuple 构造
   cxx14::pair<int, double> p(1, 2.5);
   cxx14::tuple<int, double> a(p);
   EXPECT_EQ(1, cxx14::get<0>(a));
@@ -442,11 +438,6 @@ TEST(TupleConstruct, MoveOnlyElements)
   EXPECT_EQ(11, cxx14::get<0>(c).value);
 }
 
-// ---------------------------------------------------------------------------
-// 补强 hunt2 变异真空洞：tuple traits 特化（tuple.hpp:321/342）、
-// 2~5 元拷贝赋值链（tuple.hpp:736/835/934/1033）、get<T> 类型选择正例
-// （tuple.hpp:274）。
-// ---------------------------------------------------------------------------
 namespace
 {
 
@@ -490,14 +481,12 @@ TEST(TupleConstruct, MutationGapTraitsStaticAssertions)
 
 TEST(TupleConstruct, MutationGapCopyAssignmentArities)
 {
-  // 2 元：全部元素被赋值
   cxx14::tuple<int, int> __a2(1, 2);
   cxx14::tuple<int, int> __b2(3, 4);
   __a2 = __b2;
   EXPECT_EQ(3, cxx14::get<0>(__a2));
   EXPECT_EQ(4, cxx14::get<1>(__a2));
 
-  // 3 元
   cxx14::tuple<int, int, int> __a3(1, 2, 3);
   cxx14::tuple<int, int, int> __b3(4, 5, 6);
   __a3 = __b3;
@@ -505,7 +494,6 @@ TEST(TupleConstruct, MutationGapCopyAssignmentArities)
   EXPECT_EQ(5, cxx14::get<1>(__a3));
   EXPECT_EQ(6, cxx14::get<2>(__a3));
 
-  // 4 元
   cxx14::tuple<int, int, int, int> __a4(1, 2, 3, 4);
   cxx14::tuple<int, int, int, int> __b4(5, 6, 7, 8);
   __a4 = __b4;
@@ -514,7 +502,6 @@ TEST(TupleConstruct, MutationGapCopyAssignmentArities)
   EXPECT_EQ(7, cxx14::get<2>(__a4));
   EXPECT_EQ(8, cxx14::get<3>(__a4));
 
-  // 5 元
   cxx14::tuple<int, int, int, int, int> __a5(1, 2, 3, 4, 5);
   cxx14::tuple<int, int, int, int, int> __b5(6, 7, 8, 9, 10);
   __a5 = __b5;

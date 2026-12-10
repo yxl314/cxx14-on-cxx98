@@ -27,9 +27,7 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/functional.hpp —— 容器支撑层：函数对象
-//
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_function.h
 //
 // C++98 改造约定：
@@ -42,7 +40,6 @@
 //     bind1st/bind2nd/binder1st/binder2nd、not1/not2、pointer_to_unary_function/
 //     pointer_to_binary_function/ptr_fun、mem_fun*/mem_fun_ref* 等。
 //     函数对象自带 result_type/argument_type 等 typedef（C++14 公开面）。
-// ===========================================================================
 
 namespace cxx14
 {
@@ -51,9 +48,7 @@ namespace detail
 namespace container
 {
 
-// ---------------------------------------------------------------------------
 // 算术运算
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 struct plus
 {
@@ -137,9 +132,7 @@ struct negate
 	}
 };
 
-// ---------------------------------------------------------------------------
 // 比较运算（less 放 detail：顶层被 smart_ptr 兼容层占用，见文件头）
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 struct less
 {
@@ -154,8 +147,9 @@ struct less
 	}
 };
 
-// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater<>` 合法；
-// 空实参由 function_objects.hpp 的 greater<void> 特化提供透明语义。
+// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater<>` 等合法；
+// 空实参由 function_objects.hpp 的 <T>void 特化提供透明语义（equal_to/not_equal_to/
+// greater_equal/less_equal 同此）。
 template <typename _Tp = void>
 struct greater
 {
@@ -170,8 +164,6 @@ struct greater
 	}
 };
 
-// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::equal_to<>` 合法；
-// 空实参由 function_objects.hpp 的 equal_to<void> 特化提供透明语义。
 template <typename _Tp = void>
 struct equal_to
 {
@@ -186,8 +178,6 @@ struct equal_to
 	}
 };
 
-// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::not_equal_to<>` 合法；
-// 空实参由 function_objects.hpp 的 not_equal_to<void> 特化提供透明语义。
 template <typename _Tp = void>
 struct not_equal_to
 {
@@ -202,8 +192,6 @@ struct not_equal_to
 	}
 };
 
-// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater_equal<>` 合法；
-// 空实参由 function_objects.hpp 的 greater_equal<void> 特化提供透明语义。
 template <typename _Tp = void>
 struct greater_equal
 {
@@ -218,8 +206,6 @@ struct greater_equal
 	}
 };
 
-// C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::less_equal<>` 合法；
-// 空实参由 function_objects.hpp 的 less_equal<void> 特化提供透明语义。
 template <typename _Tp = void>
 struct less_equal
 {
@@ -234,9 +220,7 @@ struct less_equal
 	}
 };
 
-// ---------------------------------------------------------------------------
 // 逻辑运算 / 位运算
-// ---------------------------------------------------------------------------
 template <typename _Tp>
 struct logical_and
 {
@@ -337,9 +321,7 @@ struct identity
 } // namespace container
 } // namespace detail
 
-// ---------------------------------------------------------------------------
 // 顶层引入（`less` 除外：顶层 cxx14::less 由 smart_ptr 兼容层提供）
-// ---------------------------------------------------------------------------
 using detail::container::bit_and;
 using detail::container::bit_or;
 using detail::container::bit_xor;

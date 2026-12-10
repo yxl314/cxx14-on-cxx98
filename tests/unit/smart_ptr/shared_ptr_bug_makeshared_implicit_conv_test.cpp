@@ -1,32 +1,8 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_makeshared_implicit_conv_test.cpp
-//
-// 【缺陷回归】make_shared<T>(x)（x 可隐式转换为 T）曾走
-// "先物化临时 T 再拷贝构造" 的路径，而 std::make_shared 是严格就地构造
-// （0 次拷贝）。
-//
-// 根因（R2-SP-001，2026-12-07 Round-2 狩猎实证）：
-//   detail/container/allocator.hpp 的 GCC 6.4 C++98 分支只提供
-//   `construct(pointer, const _Tp&)`；allocator_traits 的 1 元钩子探测因此
-//   判 true，_Sp_counted_ptr_inplace 走 `a.construct(p, arg)`。当 arg 类型
-//   不是 T（例如 int）时，形参绑定先经 int→T 生成栈上临时对象，再把临时
-//   拷贝进控制块；临时对象随即析构。
-//   * 对持有裸资源且隐式浅拷贝的类型：临时析构释放资源 → 控制块内副本
-//     悬空 → heap-use-after-free / double-free（ASan 可检出）；
-//   * 对拷贝构造抛异常的类型：std 成功，本库抛异常（运行结果不同）。
-//
-// 修复：allocator 增加 1 元模板 construct（就地构造，C++14 std::allocator
-// 语义）；2 元及以上走 variadic::construct 就地路径，不受影响。
-//
-// 本用例锁定（不依赖 sanitizer，普通构建可判定）：
-//   1) 隐式转换实参路径 copy 次数 = 0；
-//   2) 拷贝构造会抛异常的类型，make_shared 不抛；
-//   3) 传 T / const T& 时仍是 1 次拷贝（与 std 一致）；
-//   4) 2 元就地构造 0 次拷贝。
-//
-// 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
-//           -I include tests/unit/smart_ptr/shared_ptr_bug_makeshared_implicit_conv_test.cpp -o /tmp/t
-// ===========================================================================
+// make_shared<T>(x)（x 可隐式转换为 T）必须严格就地构造（0 次拷贝，与 std 一致）；
+// allocator 1 元 construct 钩子走就地路径，不得先物化临时 T 再拷贝——对持有裸资源的
+// 类型，临时析构会释放资源致控制块内副本悬空（heap-use-after-free）。
+// 锁定：隐式转换路径 copy==0；拷贝构造抛异常的类型不抛；传 T/const T& 仍 1 次拷贝；
+// 2 元实参走 variadic::construct 就地路径（0 次拷贝）。
 
 #include <gtest/gtest.h>
 

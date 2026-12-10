@@ -1,4 +1,4 @@
-// tuple 模块 oracle 组 2（交换/移动/异常安全/ADL/tuple_cat 矩阵）—— 被测侧（C++98 / cxx14）。
+// tuple 模块 oracle：交换/移动/异常安全/ADL/tuple_cat 矩阵的被测侧（C++98 / cxx14）。
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp>
 

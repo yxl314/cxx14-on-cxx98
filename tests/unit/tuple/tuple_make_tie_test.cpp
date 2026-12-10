@@ -1,12 +1,11 @@
-// make_tuple / tie / ignore / forward_as_tuple / piecewise_construct（C++98 黑盒；
-// [tuple.creation] 20.4.2.4、[tuple.helper]）。
+// make_tuple / tie / ignore / forward_as_tuple / piecewise_construct 黑盒测试
+// （[tuple.creation] 20.4.2.4、[tuple.helper]）。
 //
-// 覆盖契约：
-//   * make_tuple 0~8 元：decay 语义（引用/数组/字符串字面量/const）、tag 移动载体；
-//   * tie 0~8 元：tuple<T&...> 绑定 + 赋值（含 ignore 占位、跨值类型转换赋值）；
-//   * forward_as_tuple 0~8 元：C++98 载体 tuple<T&...>，get 返回引用；
-//   * piecewise_construct_t / piecewise_construct 可见（pair piecewise 构造属
-//     utility 模块边界，本轮不实现——矩阵记录）。
+// 契约：make_tuple 0~8 元 decay 语义（引用/数组/字符串字面量/const、tag 移动载体）；
+// tie 0~8 元 tuple<T&...> 绑定 + 赋值（ignore 占位、跨值类型转换）；
+// forward_as_tuple 载体 tuple<T&...>，get 返回引用；
+// piecewise_construct_t / piecewise_construct 可见（pair piecewise 构造属 utility
+// 模块边界，不实现）。
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/utility/utility.hpp>
 
@@ -34,7 +33,6 @@ inline int ref_decay_kind(const cxx14::tuple<int> &) { return 1; }
 
 TEST(TupleMakeTie, MakeTupleArities)
 {
-  // 0~8 元
   cxx14::tuple<> t0 = cxx14::make_tuple();
   EXPECT_TRUE((cxx14::tuple_size<cxx14::tuple<> >::value == 0));
   (void)t0;
@@ -77,7 +75,7 @@ TEST(TupleMakeTie, MakeTupleArities)
 
 TEST(TupleMakeTie, MakeTupleDecayArraysAndLiterals)
 {
-  // BUG-TUPLE-002：字符串字面量必须可编译且元素类型 const char*
+  // 字符串字面量必须可编译且元素类型 const char*
   cxx14::tuple<const char *, int> t = cxx14::make_tuple("abc", 3);
   EXPECT_EQ(3, cxx14::get<1>(t));
   EXPECT_EQ('a', cxx14::get<0>(t)[0]);
@@ -117,7 +115,6 @@ TEST(TupleMakeTie, TagMoveCarrier)
 
 TEST(TupleMakeTie, TieAritiesAndAssignment)
 {
-  // 0 元
   cxx14::tie();
 
   // 1~8 元绑定 + 写穿
@@ -162,7 +159,6 @@ TEST(TupleMakeTie, TieAritiesAndAssignment)
 
 TEST(TupleMakeTie, ForwardAsTuple)
 {
-  // 0 元
   cxx14::forward_as_tuple();
 
   // 1~8 元：C++98 载体 tuple<T&...>，get 返回引用

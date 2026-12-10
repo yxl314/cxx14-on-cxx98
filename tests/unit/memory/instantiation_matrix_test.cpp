@@ -1,12 +1,9 @@
 /* ===========================================================================
- * memory 实例化矩阵（v8.3.1）。
- *
- * 矩阵维度：
- *   类型：整型 / 枚举 / 指针 / 用户类 / void 特化（allocator<void>）
- *   分配器：cxx14::allocator / 最小分配器 / 有状态分配器
- *   设施：allocator_traits 五件套 + pointer_traits + addressof（用户重载 &
- *        与否）+ uninitialized_copy/copy_n/fill/fill_n + destroy/destroy_n
- *   异常路径：拷贝构造/默认构造中途抛异常时，已构造对象必须被销毁（无泄漏）
+ * memory 实例化矩阵：类型（整型/枚举/指针/用户类/allocator<void>）× 分配器
+ * （cxx14::allocator / 最小分配器 / 有状态分配器）× 设施（allocator_traits 五件套 +
+ * pointer_traits + addressof（用户重载 & 与否）+ uninitialized_copy/copy_n/fill/fill_n +
+ * destroy/destroy_n）。
+ * 异常路径：拷贝/默认构造中途抛异常时，已构造对象必须被销毁（无泄漏）。
  * =========================================================================== */
 
 #include <cxx14/memory/memory.hpp>

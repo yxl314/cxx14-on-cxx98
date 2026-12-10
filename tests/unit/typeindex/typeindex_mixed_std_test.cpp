@@ -1,12 +1,7 @@
-/* ===========================================================================
- * typeindex 模块 · **混合标准链接回归**（task-43 / BUG-TYPEINDEX-002）
- *
- * 主 TU 以 C++98 编译，第二 TU（typeindex_mixed_std_std_tu.cpp）以 C++14
- * 编译后链接进同一测试可执行：同一外部链接类型、同一 cxx14::type_index
- * inline 实现（name() FNV-1a）必须在两个标准下得到相同 hash/相等/序/name，
- * 且容器键跨 TU 可查找——这正是 TYPEINDEX-002（两套 inline 定义 → 两套
- * hash）的回归面；旧"黑盒无法构造混合标准 TU"口径由本用例打破。
- * =========================================================================== */
+/* typeindex 混合标准链接回归：主 TU 以 C++98 编译，第二 TU（typeindex_mixed_std_std_tu.cpp）
+ * 以 C++14 编译后链接进同一可执行——同一外部链接类型、同一 cxx14::type_index inline 实现
+ *（name() FNV-1a）必须在两个标准下得到相同 hash/相等/序/name，且容器键跨 TU 可查找
+ *（两套 inline 定义 → 两套 hash 的回归面）。 */
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/container/container.hpp>
 

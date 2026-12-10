@@ -1,58 +1,19 @@
 // -*- C++ -*-
 // cxx14/concurrency/condition_variable.hpp —— <condition_variable> 的 C++98 改造版
+// （GCC 6.4 <condition_variable> + bits/std_mutex.h 的 gthread 用法移植）。
 //
-// 源：GCC 6.4 libstdc++ `condition_variable`（313 行，C++14 分支逐段拷贝）+
-//     `bits/std_mutex.h`（`__mutex_base`/`mutex`/`unique_lock` 的 gthread 用法；
-//     由 <cxx14/concurrency/mutex.hpp> 提供，本头不重复定义）。
-//
-// 覆盖（按 GCC 源 C++14 分支）：
-//   - enum class cv_status { no_timeout, timeout }（C++98：struct + 未命名 enum
-//     模拟 scoped 拼写 `cv_status::timeout`，见下方注释）；
-//   - condition_variable：notify_one/notify_all/wait(unique_lock<mutex>&)/
-//     wait(lock,pred)/wait_until(4 形态，含 DR887 任意时钟同步)/wait_for(2 形态)/
-//     native_handle；_M_cond 为 __gthread_cond_t，控制流对照 GCC 的
-//     __gthread_cond_wait/__gthread_cond_timedwait；
-//   - condition_variable_any：shared_ptr<mutex> 辅助锁 + `_Unlock<_Lock>` RAII
-//     （按 GCC 源 `__condvar_any` 的 scoped-unlock 结构，见 _Unlock 注释）；
-//   - notify_all_at_thread_exit(condition_variable&, unique_lock<mutex>) 与
-//     __at_thread_exit_elt（GCC 的线程退出挂接点；C++98 用 pthread key 析构器
-//     等价实现，见实现段注释与文档）。
-//
-// C++98 词汇替换（口径同 docs/cxx14差分-02-STL.md §0）
-//   - namespace std → cxx14；noexcept/constexpr 去除；`= delete` → 私有声明；
-//   - 超时用本库 cxx14::chrono（system_clock/steady_clock/duration_cast/
-//     time_point_cast），不 include C++11 <chrono>；
-//   - 锁用本库 cxx14::mutex/unique_lock/lock_guard；不 include C++11 <mutex>；
-//   - 共享状态用本库 cxx14::shared_ptr/make_shared；
-//   - `auto`/`decltype`（DR887 时钟同步与 __wait_until_impl 的中间变量）→ 显式类型；
-//   - `std::move(__p)`（谓词转发）→ 按值拷贝（C++98 无右值引用，谓词按值语义不变）；
-//   - `__try/__catch(__cxxabiv1::__forced_unwind&)/__throw_exception_again`（
-//     condition_variable_any::_Unlock 的强制展开保护）→ C++98 try/catch(...)
-//     保护；强制展开异常类型是 ABI 内部设施，C++98 不区分，见文档；
-//   - GCC 的 condition_variable 成员函数定义在 src/c++11/condition_variable.cc
-//     （参考树未提供 .cc）；本头按 GCC 6.4 同版本实现逐段补 inline 定义（控制流
-//     对照 gthr 的 __gthread_cond_*，文档标注“取自 out-of-line 实现”）。
-//
-// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层：条件变量原语经 detail/concurrency/gthread.hpp；平台差异
-//     （cond init/destroy、timedwait、at-exit 能力）收进
-//     detail/concurrency/concurrency_backend.hpp（P3 胶水）。本头不包含系统头、
-//     不写平台能力 #if。
-//   * 时钟前提（P1 收口）：
-//     * wait_for：相对超时按 **steady 语义**计算（单调时钟 now()+相对量；无单调
-//       时钟后端诚实降级 system_clock，与 thread.hpp sleep_for 同一口径）；
-//     * wait_until：按**传入 Clock**计算，不再把其它时钟的 time_since_epoch 直接
-//       当 CLOCK_REALTIME（删除旧的 DR887 手工同步）；
-//     * 本头只构造/传入 chrono::time_point；时间点→后端绝对时间的换算统一在
-//       concurrency_backend.hpp 的唯一入口 to_backend_abs_ns()，公开层不再出现
-//       纳秒/绝对时间。B 边界：后端 cond_timedwait 按 CLOCK_REALTIME 绝对时刻
-//       判定，等待期间系统时间被调整会影响实际等待长度（与 pthread 同口径）。
-//   * SINGLE 降级口径（P3 起）：timed wait 常驻提供；没有其它线程能 notify →
-//     忙等到绝对截止时间后按 timeout 返回（语义诚实，不伪造立即返回）。
-//   * notify_all_at_thread_exit：POSIX/Win32 用线程专有数据析构器实现**真实**的
-//     "线程退出时通知"（B 类，非立即通知）；SINGLE 无"线程退出"概念，退化为
-//     立即解锁并通知（按胶水的能力常量二选一，无 #if）。
-// ===========================================================================
+// 覆盖：enum class cv_status（C++98 用 struct + 未命名 enum 模拟 scoped 拼写）；
+//   condition_variable（notify_*/wait(lock)/wait(lock,pred)/wait_until 4 形态/wait_for 2 形态/
+//   native_handle）；condition_variable_any（shared_ptr<mutex> + _Unlock RAII）；
+//   notify_all_at_thread_exit（C++98 用 pthread key 析构器实现）。
+// C++98 词汇替换：namespace std→cxx14；noexcept/constexpr 去除；`= delete`→私有声明；
+//   超时用本库 cxx14::chrono、锁用 cxx14::mutex/unique_lock、共享状态用 cxx14::shared_ptr；
+//   GCC 在 src/c++11/condition_variable.cc 的 out-of-line 定义按同版本逐段补 inline。
+// B 边界：条件变量原语与平台差异经 detail/concurrency 后端收口，本头不写平台 #if；
+//   wait_for 用 steady 语义（无单调时钟后端诚实降级 system_clock），wait_until 按传入 Clock 计算；
+//   后端 cond_timedwait 按 CLOCK_REALTIME 绝对时刻判定，系统时间调整会影响实际等待长度；
+//   SINGLE 无 notify 者 → 忙等到截止时间后按 timeout 返回；notify_all_at_thread_exit 在 SINGLE
+//   退化为立即解锁并通知（POSIX/Win32 为真实线程退出时通知）。
 #ifndef CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
 #define CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
 
@@ -60,8 +21,7 @@
 #include <ctime>
 #include <exception>
 
-/* P3：平台差异收敛到 detail/concurrency/concurrency_backend.hpp（原生类型 +
- * 差异操作 + 能力常量）；本头不再包含系统头、不再写平台能力分支。 */
+/* 平台差异收敛到 detail/concurrency/concurrency_backend.hpp；本头不含系统头、不写平台能力分支。 */
 #include <cxx14/concurrency/detail/native_ops_include.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/error/error.hpp>
@@ -74,11 +34,6 @@
 
 // 本头使用 mutex/unique_lock（同模块细头）；显式包含以保持单头自足。
 #include <cxx14/concurrency/mutex.hpp>
-
-// L4 两级公开面纪律：模块内细头只能由同模块聚合头包含，故这里不 include
-// <cxx14/concurrency/mutex.hpp>（同模块细头）。本头假定消费者经模块聚合头
-// <cxx14/concurrency/concurrency.hpp> 包含（聚合头先引 mutex.hpp 再引本头），
-// 与 <cxx14/concurrency/mutex.hpp> 提供 mutex/unique_lock/lock_guard 的类型。
 
 namespace cxx14
 {
@@ -101,14 +56,6 @@ struct cv_status
   _enum _M_e;
 };
 
-// GCC gthr 只在 bits/gthr-posix.h 提供 CXX14_GTHREAD_COND_INIT 宏，没有
-// CXX14_GTHREAD_COND_INIT_FUNCTION；C++98 又不能在类内用非静态成员初始化器
-// `_M_cond = CXX14_GTHREAD_COND_INIT`（C++11 语法）。这里提供一对等价助手：
-//   * pthread 后端：pthread_cond_init/pthread_cond_destroy（与 gthr-posix 的
-//     __gthread_cond_* 同一 POSIX 实现；GCC 在 CXX14_GTHREAD_COND_INIT 平台同样
-//     直接使用静态初始化的 cond，语义等价）；
-//   * 单线程后端：__gthread_cond_t 为 int，无需初始化/销毁（退化语义）。
-// 这是 T1 gthread 未提供 cond init 函数导致的跨任务 seam，文档记录。
 /* P3：cond 的初始化/销毁差异（POSIX pthread_cond_init/destroy、Win32 无状态、
  * SINGLE 无操作）已由 detail::concurrency::native_backend 统一兑现
  * （三套 OS 后端的 gthread 层都提供 __gthread_cond_init_function/destroy）。 */
@@ -126,7 +73,6 @@ __cond_destroy(detail::concurrency::native_cond_t *__cond)
 
 } // namespace __cv_detail
 
-
 /**
  * @defgroup condition_variables Condition Variables
  * @ingroup concurrency
@@ -135,10 +81,8 @@ __cond_destroy(detail::concurrency::native_cond_t *__cond)
  * @{
  */
 
-/// cv_status
 typedef __cv_detail::cv_status cv_status;
 
-/// condition_variable
 class condition_variable
 {
   // P1：wait_for 的相对超时基准——优先单调时钟（steady 语义）；无单调时钟后端
@@ -158,7 +102,6 @@ public:
   condition_variable() throw();
   ~condition_variable() throw();
 
-
   void
   notify_one() throw();
 
@@ -176,10 +119,8 @@ public:
 	wait(__lock);
     }
 
-  // 带超时的 wait 族（常驻提供）：POSIX/Win32 调后端 cond_timedwait；
-  // SINGLE 单线程无 notify 者 → 忙等到截止时间后按超时返回（语义诚实）。
-  // P1：wait_until 按传入 Clock 计算；本头只传 chrono::time_point，绝对时间换算
-  // 在胶水（to_backend_abs_ns）完成。
+  // 带超时的 wait 族常驻提供：POSIX/Win32 调后端 cond_timedwait；SINGLE 忙等到截止时间后按超时返回。
+  // wait_until 按传入 Clock 计算；绝对时间换算在胶水（to_backend_abs_ns）完成。
   template<typename _Clock, typename _Duration>
     cv_status
     wait_until(unique_lock<mutex>& __lock,
@@ -234,20 +175,16 @@ private:
 	detail::concurrency::native_backend::cond_timedwait_until(
 	    &_M_cond, __lock.mutex()->native_handle(), __atime);
 
-      /* 后端确认超时 → 必须报 timeout。旧实现丢弃该返回值、仅用事后时钟比较，
-       * 在 Win32 的毫秒取整/时钟粒度下会把"真超时"误判成 no_timeout
-       * （五机矩阵 msvc64-O3 实测）。时钟比较保留为边界兜底（例如被唤醒时
-       * 恰好已过截止点）。 */
+      /* 后端确认超时 → 必须报 timeout（仅用事后时钟比较会在 Win32 毫秒取整下把
+       * 真超时误判成 no_timeout）；时钟比较保留为边界兜底。 */
       if (__timed_out || !(_Clock::now() < __atime))
 	return cv_status::timeout;
       return cv_status::no_timeout;
     }
 };
 
-// ---------------------------------------------------------------------------
 // condition_variable 成员定义（GCC: src/c++11/condition_variable.cc；参考树
 // 未收录 .cc，按 GCC 6.4 同版本实现逐段补 inline 定义）
-// ---------------------------------------------------------------------------
 inline
 condition_variable::condition_variable() throw()
 {
@@ -287,20 +224,10 @@ condition_variable::wait(unique_lock<mutex>& __lock) throw()
     __throw_system_error(__e);
 }
 
-// ---------------------------------------------------------------------------
-// notify_all_at_thread_exit（GCC: condition_variable 声明 + thread 支持里的
-// __at_thread_exit_elt 链）
-//
-// GCC C++14 的挂接依赖 <thread> 的线程代理（__thread_proxy）在退出时遍历
-// __at_thread_exit_elt 链；本任务时 W2 的 thread 模块尚在开发，故用 pthread
-// key 析构器（POSIX 线程退出处理器）等价实现，不依赖 thread 模块：
-//   * 每线程一条 __at_thread_exit_elt 链（TLS，仅本线程访问，无需加锁）；
-//   * key 析构器在线程退出时按链序回调：先 unlock 传入的 unique_lock，再
-//     notify_all（GCC 语义：通知发生在线程退出阶段；文档标注顺序与 ABI
-//     强制展开差异）。
-// 单线程后端（CXX14_GTHREAD_SINGLE）没有“线程退出”概念，退化为立即通知。
-// 主线程进程退出的 key 析构行为依赖 libc（POSIX 仅规定非主线程退出），文档化。
-// ---------------------------------------------------------------------------
+// notify_all_at_thread_exit（GCC: condition_variable + thread 的 __at_thread_exit_elt 链）：
+// 用 pthread key 析构器等价实现（不依赖 thread 模块）：每线程一条链（TLS，无需加锁）；
+// 线程退出时按链序回调，先 unlock 传入的 unique_lock 再 notify_all。
+// SINGLE 无"线程退出"概念 → 退化为立即通知；主线程进程退出的析构行为依赖 libc。
 struct __at_thread_exit_elt
 {
   __at_thread_exit_elt* _M_next;
@@ -393,17 +320,14 @@ __cv_at_exit_push(__cv_at_exit_arg* __a)
 void
 notify_all_at_thread_exit(condition_variable&, unique_lock<mutex>);
 
-// C++98 词汇替换：C++14 调用点写 notify_all_at_thread_exit(cv, std::move(lk))；
-// 本库 move 载体是 tag<unique_lock>，而 g++ 4.4 在“按值传参的拷贝初始化”里
-// 不会选 unique_lock(const tag&) 转换构造（直接初始化才会），故额外提供 tag
-// 重载作为调用点形态（by-value 形态保留以对照 GCC 源签名）。
+// 额外提供 tag 重载：本库 move 载体是 tag<unique_lock>，g++ 4.4 在按值传参的
+// 拷贝初始化里不会选 unique_lock(const tag&) 转换构造（直接初始化才会）。
 void
 notify_all_at_thread_exit(condition_variable&,
 			  const cxx14::tag<unique_lock<mutex> >&);
 
 // @} group condition_variables
 
-/// condition_variable_any
 // Like above, but mutex is not required to have try_lock.
 class condition_variable_any
 {
@@ -425,18 +349,9 @@ class condition_variable_any
 
       ~_Unlock()
       {
-	// GCC: __try/__catch(__cxxabiv1::__forced_unwind&)/__throw_exception_again
-	// 与 __catch(...)；C++98 没有可移植的“强制展开”异常类型（ABI 内部），
-	// 故按「是否正在展开」区分：
-	//   * 正在展开（uncaught_exception 为真）→ catch(...) 吞掉 lock() 失败，
-	//     避免析构期 terminate（对应 GCC 的 __catch(...) 分支）；
-	//   * 正常返回路径 → 不吞：lock() 失败向外传播（标准 [thread.condition.
-	//     condvarany] 要求传播，GCC 实现为统一 catch 吞掉，属文档化 B 差异）。
-	//
-	// 纯 C++98 口径：固定使用 GCC 6.4 原文入口 std::uncaught_exception()。
-	// 本库只支持 C++98 单一标准；不提供 C++17 的 std::uncaught_exceptions()
-	// 分支（消费者若用 C++17+ 且 -Werror=deprecated-declarations，需在消费侧
-	// 自行处理该标准库弃用告警，属文档化 B 差异）。
+	// C++98 无 ABI 的“强制展开”异常类型，按是否正在展开区分：展开中 catch(...) 吞掉
+	// lock() 失败避免 terminate；正常路径不吞、向外传播（标准要求；GCC 统一吞掉为 B 差异）。
+	// 固定用 std::uncaught_exception()（C++17 弃用，消费者需自行处理告警）。
 	if (::std::uncaught_exception())
 	  {
 	    try
@@ -457,7 +372,6 @@ class condition_variable_any
 public:
   condition_variable_any() : _M_mutex(make_shared<mutex>()) { }
   ~condition_variable_any() { }
-
 
   void
   notify_one() throw()
@@ -543,9 +457,7 @@ private:
 
 // @} group condition_variables
 
-// ---------------------------------------------------------------------------
 // notify_all_at_thread_exit 定义（C++98 等价实现，见上方挂接注释）
-// ---------------------------------------------------------------------------
 inline void
 notify_all_at_thread_exit(condition_variable& __cond, unique_lock<mutex> __lk)
 {

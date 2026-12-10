@@ -1,17 +1,17 @@
 #ifndef CXX14_CONCURRENCY_THREAD_HPP
 #define CXX14_CONCURRENCY_THREAD_HPP 1
 
-// FIX-L6（task-163）：平台层宏必须在 system_header 判定前就位。
-// 本头可能作为**首个 include** 被单头自足编译；若 CXX14_COMPILER_* 尚未由
-// detail/platform/compiler/compiler.hpp 定义，下面的 system_header 判定不
-// 生效，clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro
-// （-Werror 下 FAIL）。词汇兼容宏头无 include guard、只做 #ifndef 补齐，
-// 提前包含不改变既有包含集合与语义（layer_guard 无影响）。
+// 平台层宏必须在 system_header 判定前就位。本头可能作为**首个
+// include** 被单头自足编译；若 CXX14_COMPILER_* 尚未由
+// detail/platform/compiler/compiler.hpp 定义，下面的 system_header 判定不生效，
+// clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro（-Werror 下
+// FAIL）。词汇兼容宏头无 include guard、只做 #ifndef 补齐，提前包含不改变
+// 既有包含集合与语义（layer_guard 无影响）。
 #include <cxx14/concurrency/detail/cxx98_vocab_include.hpp>
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
-/* P3：编译器族判断走 detect.hpp 的归一化宏（业务头不再出现原始编译器宏）。 */
+/* 编译器族判断走 detect.hpp 的归一化宏（业务头不出现原始编译器宏）。 */
 #if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 # pragma GCC system_header
 #endif
@@ -42,69 +42,43 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/concurrency/thread.hpp —— thread / thread::id / this_thread
 // （GCC 6.4 C++14 源码改造，纯 C++98 实现）
 //
-// 本文件按 docs/cxx14差分-02-STL.md §0 的硬性口径，**逐段拷贝** GCC 6.4
-// libstdc++ `<thread>`（360 行）的 C++14 分支，只做 C++98 词汇替换：
-//
-//   GCC 6.4 原文（C++14）                       本文件（C++98）
-//   ---------------------------------------     ---------------------------------
-//   noexcept                                 ->  throw()（noexcept 宏，源码逐字保留）
-//   thread(thread&&) / std::move             ->  thread(const cxx14::tag<thread>&)
-//   template<typename _Callable, typename... _Args>
-//     thread(_Callable&&, _Args&&...)         ->  thread(const _Callable&,
-//                                                   const _A1& ... _A7&) 定长重载
-//   std::__bind_simple(f, args...)            ->  detail/callable_invoke.hpp 的
-//                                                  callable::_Make_bound + _Bound_call
-//                                                  （D1 统一框架；_State_impl 只做适配）
-//   unique_ptr<_State>                        ->  _State*（所有权手工转移给线程例程）
-//   std::forward<_Tp>/_Tp&&/decay             ->  const _Tp& + cxx14::decay 拷贝语义
-//   std::terminate/std::swap/std::size_t      ->  ::std:: 全局限定（兼容 ext_shim 的
-//                                                  cxx14::std 兼容层；token 相同）
-//   __gthread_*（全局）                       ->  cxx14::detail::concurrency::__gthread_*
-//                                                  （T1 垫片，函数名/参数名逐字保留）
-//   chrono::seconds/nanoseconds               ->  cxx14::chrono（T2 模块）
-//   std::system_error / __throw_system_error  ->  cxx14::system_error / __throw_system_error
-//   _GLIBCXX_USE_NANOSLEEP / SCHED_YIELD      ->  平台探测宏（POSIX 恒有 nanosleep）
-//   thread_local / std::hash<thread::id>      ->  C++98 无 thread_local，不提供；
-//                                                  hash 特化基于 ::cxx14::container::_Hash_impl
-//
-// 保留：`thread`/`id`/`this_thread` 的类名、成员名（`_M_id`、`_State`、
-// `_State_impl`、`_M_start_thread`、`_M_run`、`_S_make_state_from`、`_M_thread`）、
-// 注释、函数签名形状与判断逻辑；`detail::concurrency::native_create/join/detach/self/equal/
-// active_p/yield` 经 T1 垫片逐字调用。
+// 按 docs/cxx14差分-02-STL.md §0 的口径**逐段拷贝** GCC 6.4 libstdc++ `<thread>`
+// 的 C++14 分支，只做 C++98 词汇替换：noexcept→throw() 宏（源码逐字保留）、
+// 移动构造→cxx14::tag<thread> 载体、变参→定长重载（callable + 最多 7 实参）、
+// unique_ptr<_State>→所有权手工转移的 _State*、std::forward/decay→const _Tp& +
+// cxx14::decay 拷贝语义、std::*→::std:: 全局限定（兼容 ext_shim）、__gthread_*→
+// detail::concurrency:: 垫片、chrono/system_error→对应 cxx14 模块。
+// 保留类名、成员名（_M_id/_State/_State_impl/_M_start_thread/_M_run/
+// _S_make_state_from/_M_thread）、注释、签名形状与判断逻辑。
 //
 // 已知边界（详见 docs/cxx14差分-04-并发套件.md）：
-//   * 变参上限与原实现一致：callable + 最多 7 个实参（thread 构造重载集），
-//     调用框架本身支持到 8 个实参（async 路径）；
 //   * 实参存储/解包/调用原语与 async/packaged_task 共用 detail/callable_*.hpp；
-//   * 线程实参按 `cxx14::decay` 拷贝进线程状态（C++11 的右值移动实参不模拟；
-//     thread 对象自身上/下移仍用 `cxx14::tag<thread>` 载体）；
-//   * 线程函数抛出的未捕获异常 → `std::terminate`（与 GCC 一致；不重抛
+//   * 线程实参按 `cxx14::decay` 拷贝进线程状态（不模拟 C++11 右值移动实参；
+//     thread 对象自身的上/下移用 `cxx14::tag<thread>` 载体）；
+//   * 线程函数未捕获异常 → `std::terminate`（与 GCC 一致；不重抛
 //     `__forced_unwind`，pthread_cancel 场景差异见文档）；
 //   * thread 丢弃可调用体返回值，因此**不要求**类函数对象提供 `result_type`
-//     （A-R4-CONCURRENCY-001：非 void 返回的普通函数对象 0~7 元直接调用并丢弃
-//     结果；PMF/PMD 仍走 INVOKE 分派）；
-//   * `operator<<(basic_ostream&, thread::id)` 不提供（需 <ostream>；文档记录）；
+//     （非 void 返回的普通函数对象 0~7 元直接调用并丢弃结果；PMF/PMD 走 INVOKE）；
+//   * `operator<<(basic_ostream&, thread::id)` 不提供（需 <ostream>）；
 //   * `thread_local`/C++17 接口不做。
 //
-// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10、模拟-04 §2）：
-//   * 平台层（P3 起）：线程原语经 detail/concurrency/gthread.hpp；无法用通用
-//     原语表达的平台操作（hardware_concurrency / sleep / id 哈希 / this_thread
-//     id / 线程启动代理）收进 detail/platform/os/thread_ops.hpp（os 后端轴），
-//     本头不包含系统头、不写平台宏/能力 #if。真实线程后端：pthread（POSIX /
-//     MinGW winpthreads）、Win32（MSVC）、单线程退化（SINGLE）。
+// B 边界（平台层与时钟前提，docs/cxx14兼容说明.md §10）：
+//   * 线程原语经 detail/concurrency/gthread.hpp；无法用通用原语表达的平台操作
+//     （hardware_concurrency / sleep / id 哈希 / this_thread id / 线程启动代理）
+//     收进 detail/platform/os/thread_ops.hpp，本头不包含系统头、不写平台宏/能力
+//     #if。真实线程后端：pthread（POSIX/MinGW winpthreads）、Win32（MSVC）、
+//     单线程退化（SINGLE）。
 //   * 单线程退化后端必须可编译：thread 构造调用 __gthread_create（桩返回 -1）
 //     → 抛 system_error（不伪造"假线程"）；join/detach 对无效 id 抛/EINVAL；
-//     this_thread::sleep_for/until 用让出时间片忙等近似（无其它线程可调度）。
+//     sleep_for/until 用让出时间片忙等近似。
 //   * 时钟前提：sleep_for/sleep_until 依赖 cxx14::chrono；POSIX/Win32 用真实
-//     睡眠原语（nanosleep/Sleep）；SINGLE 用让出时间片忙等（有单调时钟用
-//     steady_clock，无则 system_clock 墙钟；系统时间调整会偏离请求长度，B 边界）。
+//     睡眠原语（nanosleep/Sleep）；SINGLE 忙等（有单调时钟用 steady_clock，无则
+//     system_clock 墙钟；系统时间调整会偏离请求长度，B 边界）。
 //   * hardware_concurrency：POSIX sysconf(_SC_NPROCESSORS_ONLN)；Win32
 //     GetSystemInfo；SINGLE 返回 0（标准允许，不猜测）。
-// ===========================================================================
 
 #include <algorithm>
 #include <cerrno>
@@ -128,11 +102,10 @@
 // nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
 // （本库纯 C++98 单一标准，恒覆盖 noexcept；无语言模式分支）。
 //
-// BUG-CXX14-002 修复：用户可能已自带 `#define noexcept`（C++98 复用 C++11
-// 源码的常见手法）。旧实现直接覆盖 + 文件末 #undef 会永久删除用户宏；现用
-// #pragma push_macro/pop_macro 配对恢复。仅 GNU/Clang 有该 pragma；平台判定
-// 走 CXX14_COMPILER_* 归一化宏（platform_guard R1）。本库纯 C++98 单一标准，
-// 恒覆盖 noexcept（C++14 编译器下也按 C++98 语义）。
+// 用户可能已自带 `#define noexcept`（C++98 复用 C++11 源码的常见手法）。直接
+// 覆盖 + 文件末 #undef 会永久删除用户宏；故用 #pragma push_macro/pop_macro 配对
+// 恢复。仅 GNU/Clang 有该 pragma；平台判定走 CXX14_COMPILER_* 归一化宏。本库
+// 纯 C++98 单一标准，恒覆盖 noexcept（C++14 编译器下也按 C++98 语义）。
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG
 #  pragma push_macro("noexcept")
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
@@ -144,14 +117,13 @@
 namespace cxx14
 {
 
-// T1 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
-// bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用
-// using 声明把同一族名字带进 cxx14，逐行对照时拼写一致。
-// 注意：ext_shim.hpp 在 cxx14 作用域另有一个 detail::concurrency::native_active_p 兼容声明
-// （原子模块自旋锁用），若整族 using 会把两者变成重载集而出歧义，故
-// CXX14_PLATFORM_THREAD_ACTIVE_P 单独用全限定名调用，其余类型/函数名逐个 using。
-// 深度扫描 T3：__gthread_t 也必须 using——单线程后端下它是 int，若落到全局
-// libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
+// 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
+// bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用 using
+// 声明把同一族名字带进 cxx14，拼写一致。注意：ext_shim.hpp 在 cxx14 作用域另有
+// detail::concurrency::native_active_p 兼容声明（原子模块自旋锁用），若整族
+// using 会变成重载集而出歧义，故 CXX14_PLATFORM_THREAD_ACTIVE_P 单独用全限定名
+// 调用，其余类型/函数名逐个 using。__gthread_t 也必须 using——单线程后端下它是
+// int，若落到全局 libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
 using detail::concurrency::native_t;
 using detail::concurrency::native_create;
 using detail::concurrency::native_join;
@@ -168,7 +140,6 @@ using detail::concurrency::native_time_t;
    * @{
    */
 
-  /// thread
   class thread
   {
   public:
@@ -182,7 +153,6 @@ using detail::concurrency::native_time_t;
 
     typedef detail::concurrency::native_t			native_handle_type;
 
-    /// thread::id
     class id
     {
       native_handle_type	_M_thread;
@@ -220,7 +190,6 @@ using detail::concurrency::native_time_t;
     id				_M_id;
 
     // _GLIBCXX_RESOLVE_LIB_DEFECTS
-    // 2097.  packaged_task constructors should be constrained
     // C++14: thread(thread&) = delete; thread(const thread&) = delete;
     // C++98: 私有未定义声明 —— 拷贝构造/拷贝赋值在编译期被拒绝。
     thread(thread&);
@@ -230,7 +199,7 @@ using detail::concurrency::native_time_t;
   public:
     thread() noexcept : _M_id() { }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）0 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）0 元
     template<typename _Callable>
       explicit
       thread(const cxx14::tag<_Callable>& __t)
@@ -239,7 +208,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）1 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）1 元
     template<typename _Callable, typename _A0>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0)
@@ -248,7 +217,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）2 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）2 元
     template<typename _Callable, typename _A0, typename _A1>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1)
@@ -257,7 +226,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）3 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）3 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2)
@@ -266,7 +235,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）4 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）4 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3)
@@ -275,7 +244,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）5 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）5 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
@@ -284,7 +253,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）6 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）6 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
@@ -293,7 +262,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）7 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）7 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
@@ -302,7 +271,7 @@ using detail::concurrency::native_time_t;
 	_M_start_thread(new _State_impl<_Bound>(__t, __a0, __a1, __a2, __a3, __a4, __a5, __a6));
       }
 
-    // A-012（task-227）：move-only 可调用体（cxx14::move 的 tag 载体）8 元
+    // move-only 可调用体（cxx14::move 的 tag 载体）8 元
     template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
       explicit
       thread(const cxx14::tag<_Callable>& __t, const _A0& __a0, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
@@ -416,8 +385,8 @@ using detail::concurrency::native_time_t;
   private:
     // GCC: template<typename _Callable> struct _State_impl : public _State
     // C++98：callable + 实参的存储、reference_wrapper 解包、0~8 元调用展开都复用
-    // detail/callable_invoke.hpp 的 _Bound_call（D1 统一框架）；本类只做 _State
-    // 适配（线程例程的入口），不再按元数复制 8 份存储/调用代码。
+    // detail/callable_invoke.hpp 的 _Bound_call；本类只做 _State 适配（线程例程的
+    // 入口），不按元数复制 8 份存储/调用代码。
     template<typename _Bound>
       struct _State_impl : public _State
       {
@@ -425,7 +394,7 @@ using detail::concurrency::native_time_t;
 
 	explicit _State_impl(const _Bound& __bound_obj) : _M_bound(__bound_obj)
 	{ }
-	// A-012：move-only 可调用体的 tag 载体——就地移动构造 _M_bound，
+	// move-only 可调用体的 tag 载体——就地移动构造 _M_bound，
 	// 不经过 _Bound 的拷贝构造（MoveOnly 私有拷贝）。
 	template<typename _Callable>
 	explicit _State_impl(const cxx14::tag<_Callable>& __t) : _M_bound(__t)
@@ -442,9 +411,9 @@ using detail::concurrency::native_time_t;
 	    : _M_bound(__t, __a0, __a1)
 	{ }
 
-	// A-012 残缺陷（A-013）：3..8 元 tag 构造此前只声明了 thread 侧重载，
-	// _State_impl 缺对应构造 → 带 3..8 个实参的 move-only 调用体实例化期硬错。
-	// 补齐 3..8 元 tag 构造（与 0..2 元同口径：就地移动进 _M_bound）。
+	// 3..8 元 tag 构造必须与 thread 侧重载配齐：_State_impl 缺对应构造会让带
+	// 3..8 个实参的 move-only 调用体在实例化期硬错（与 0..2 元同口径：就地移动
+	// 进 _M_bound）。
 	template<typename _Callable, typename _A0, typename _A1, typename _A2>
 	explicit _State_impl(const cxx14::tag<_Callable>& __t, const _A0& __a0,
 			     const _A1& __a1, const _A2& __a2)
@@ -537,12 +506,10 @@ using detail::concurrency::native_time_t;
       ::std::size_t
       operator()(const thread::id& __id) const noexcept
       {
-	// pthread 后端 __gthread_t 是 pthread_t（标量），直接按值哈希；
-	// Win32 后端 __gthread_t 是 { 句柄, 线程 id } 值类型（见
-	// win32_thread.hpp），按值哈希会掺入结构体 padding（复制后可能不定），
-	// 而 id 的相等语义只由线程 id 决定 —— 故哈希稳定的 _M_id 字段。
-	// P3：Win32 的 __gthread_t 是含 padding 的值类型（只哈希稳定字段），
-	// POSIX/SINGLE 哈希值本身——差异在 os/thread_ops.hpp 按后端收口。
+	// pthread 后端 __gthread_t 是 pthread_t（标量），直接按值哈希；Win32 后端是
+	// { 句柄, 线程 id } 值类型（见 win32_thread.hpp），按值哈希会掺入结构体
+	// padding（复制后可能不定），而 id 的相等语义只由线程 id 决定 —— 故哈希稳定
+	// 的 _M_id 字段。差异在 os/thread_ops.hpp 按后端收口。
 	return detail::concurrency::thread_ops::hash_id(__id._M_thread);
       }
     };
@@ -550,16 +517,14 @@ using detail::concurrency::native_time_t;
   namespace this_thread
   {
 
-    /// get_id
     inline thread::id
     get_id() noexcept
     {
-      // P3：glibc 的 inactive 哨兵（pthread_self() 返回 0 的兼容处理）与 SINGLE
+      // glibc 的 inactive 哨兵（pthread_self() 返回 0 的兼容处理）与 SINGLE
       // 的 id(1) 已收进 os/thread_ops.hpp 的 this_id()。
       return thread::id(detail::concurrency::thread_ops::this_id());
     }
 
-    /// yield
     inline void
     yield() noexcept
     {
@@ -570,7 +535,6 @@ using detail::concurrency::native_time_t;
     void
     __sleep_for(chrono::seconds, chrono::nanoseconds);
 
-    /// sleep_for
     template<typename _Rep, typename _Period>
       inline void
       sleep_for(const chrono::duration<_Rep, _Period>& __rtime)
@@ -580,12 +544,11 @@ using detail::concurrency::native_time_t;
 	chrono::seconds __s = chrono::duration_cast<chrono::seconds>(__rtime);
 	chrono::nanoseconds __ns
 	  = chrono::duration_cast<chrono::nanoseconds>(__rtime - __s);
-	// P3：真实睡眠（POSIX nanosleep / Win32 Sleep）与 SINGLE 的忙等降级统一在
+	// 真实睡眠（POSIX nanosleep / Win32 Sleep）与 SINGLE 的忙等降级统一在
 	// this_thread::__sleep_for 内按 os/thread_ops.hpp 的后端能力选择。
 	__sleep_for(__s, __ns);
       }
 
-    /// sleep_until
     template<typename _Clock, typename _Duration>
       inline void
       sleep_until(const chrono::time_point<_Clock, _Duration>& __atime)
@@ -608,10 +571,8 @@ using detail::concurrency::native_time_t;
 
   // @} group threads
 
-// ---------------------------------------------------------------------------
 // 类外定义（GCC 6.4 在 src/c++11/thread.cc 中；C++98 库为 header-only，
 // 一律 inline，语义逐行对照）
-// ---------------------------------------------------------------------------
 
   inline
   thread::_State::~_State() { }
@@ -639,7 +600,7 @@ using detail::concurrency::native_time_t;
   thread::_M_start_thread(_State* __state)
   {
     // Create a reference to pthread_create, not just the gthr weak symbol
-    // (GTHR_ACTIVE_PROXY 场景；其它后端返回 0)。P3：收进 os/thread_ops.hpp。
+    // (GTHR_ACTIVE_PROXY 场景；其它后端返回 0)。收进 os/thread_ops.hpp。
     void (*__depend)() = detail::concurrency::thread_ops::start_thread_proxy();
     (void) __depend;
     const int __err = detail::concurrency::native_create(&_M_id._M_thread,
@@ -676,7 +637,7 @@ using detail::concurrency::native_time_t;
   inline unsigned int
   thread::hardware_concurrency() noexcept
   {
-    // P3：POSIX sysconf / Win32 GetSystemInfo / SINGLE 返回 0 的差异在
+    // POSIX sysconf / Win32 GetSystemInfo / SINGLE 返回 0 的差异在
     // os/thread_ops.hpp。
     return detail::concurrency::thread_ops::hardware_concurrency();
   }
@@ -685,7 +646,7 @@ using detail::concurrency::native_time_t;
   this_thread::__sleep_for(chrono::seconds __sec, chrono::nanoseconds __nsec)
   {
     // GCC 6.4 thread.cc: 无 nanosleep 平台用“让出时间片忙等”近似 sleep。
-    // P3：真实睡眠原语由 os/thread_ops.hpp 按 OS 后端提供（POSIX/MinGW nanosleep、
+    // 真实睡眠原语由 os/thread_ops.hpp 按 OS 后端提供（POSIX/MinGW nanosleep、
     // Win32 Sleep）；SINGLE 后端 has_native_sleep==0 → 保持 GCC “让出时间片忙等”
     // 近似（编译期常量分支，优化后无运行期开销；不伪造阻塞）。
     if (detail::concurrency::thread_ops::has_native_sleep)
@@ -714,8 +675,8 @@ using detail::concurrency::native_time_t;
 } // namespace cxx14
 
 # undef noexcept
-/* BUG-CXX14-002 修复：恢复包含本头之前的用户 noexcept 宏定义（见文件上方
- * push_macro）；未定义则保持未定义。 */
+/* 恢复包含本头之前的用户 noexcept 宏定义（见文件上方 push_macro）；
+ * 未定义则保持未定义。 */
 # ifdef CXX14_THREAD_NOEXCEPT_MACRO_PUSHED
 #  pragma pop_macro("noexcept")
 #  undef CXX14_THREAD_NOEXCEPT_MACRO_PUSHED

@@ -1,9 +1,5 @@
-// cxx14::multiset 自测（GCC 6.4 stl_multiset.h 的 C++98 改造版）。
-//
-// 覆盖：完整公开面 + 重复键语义（insert 返回 iterator、count/equal_range/
-// erase(key) 计数）、构造族/赋值/迭代器/reverse/容量/swap/比较运算符、
-// emplace 0~8 元、异常安全、分配计数配平、有状态比较器、tag 移动、
-// 键不可拷贝时容器 tag 移动、随机操作序列对照有序 vector 模型（含重复）。
+// cxx14::multiset 黑盒契约测试（GCC 6.4 stl_multiset.h 的 C++98 改造版）：完整公开面 +
+// 重复键语义（insert 返回 iterator、count/equal_range/erase(key) 计数）、异常安全、分配计数。
 
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
@@ -207,11 +203,9 @@ model_erase(std::vector<int> &m, int v)
 }
 } // namespace
 
-
 TEST(ContainerMultiset, main_cases)
 {
 
-  // ------------- 类型别名 -------------
   {
     typedef cxx14::multiset<int, std::less<int> > M;
     M::key_type *k = 0;
@@ -233,7 +227,6 @@ TEST(ContainerMultiset, main_cases)
     (void)ci;
   }
 
-  // ------------- 构造族 -------------
   {
     cxx14::multiset<int, std::less<int> > a;
     EXPECT_TRUE(a.empty());
@@ -271,7 +264,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(j.size() == 6);
   }
 
-  // ------------- 赋值 / 观察器 -------------
   {
     cxx14::multiset<int, std::less<int> > a;
     for (int i = 0; i < 5; ++i)
@@ -288,7 +280,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE((c.get_allocator() == cxx14::multiset<int, std::less<int> >::allocator_type()));
   }
 
-  // ------------- 迭代器（含重复键顺序） -------------
   {
     cxx14::multiset<int, std::less<int> > m;
     int vals[7] = { 4, 2, 4, 1, 3, 4, 2 };
@@ -322,7 +313,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(*nx == 2);
   }
 
-  // ------------- 插入：value/hint/range/tag，返回 iterator -------------
   {
     cxx14::multiset<int, std::less<int> > m;
     cxx14::multiset<int, std::less<int> >::iterator i1 = m.insert(5);
@@ -352,7 +342,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(*eh == 55);
   }
 
-  // ------------- erase(string key 返回计数) / range / clear / swap ----------
   {
     cxx14::multiset<int, std::less<int> > m;
     for (int i = 0; i < 3; ++i)
@@ -382,7 +371,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(*x.begin() == 1 && *y.begin() == 2);
   }
 
-  // ------------- 比较运算符 -------------
   {
     cxx14::multiset<int, std::less<int> > a;
     cxx14::multiset<int, std::less<int> > b;
@@ -395,7 +383,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(a != b && a < b && b > a);
   }
 
-  // ------------- 分配计数 -------------
   {
     typedef cxx14::
       multiset<int, std::less<int>, CountAlloc<int> >
@@ -423,7 +410,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
-  // ------------- 异常安全：分配失败 -------------
   {
     typedef cxx14::
       multiset<int, std::less<int>, CountAlloc<int> >
@@ -455,7 +441,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(g_alloc_count == g_dealloc_count);
   }
 
-  // ------------- 异常安全：元素拷贝抛出 -------------
   {
     cxx14::multiset<ThrowingVal, std::less<ThrowingVal> >
       m;
@@ -486,7 +471,6 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(g_thrower_live == 0);
   }
 
-  // ------------- 有状态/不可默认构造比较器 -------------
   {
     cxx14::multiset<int, StatefulComp> m(StatefulComp(9));
     m.insert(1);
@@ -501,14 +485,12 @@ TEST(ContainerMultiset, main_cases)
     EXPECT_TRUE(nd2.key_comp().id == 4);
   }
 
-  // ------------- 键不可拷贝：容器 tag 移动 -------------
   {
     cxx14::multiset<NoCopyKey, NoCopyKeyLess> a;
     cxx14::multiset<NoCopyKey, NoCopyKeyLess> b(cxx14::move(a));
     EXPECT_TRUE(b.empty());
   }
 
-  // ------------- 随机操作序列对照模型（含重复键） -------------
   {
     cxx14::multiset<int, std::less<int> > m;
     std::vector<int> model;
@@ -591,6 +573,4 @@ TEST(ContainerMultiset, main_cases)
       }
   }
 
-
 }
-

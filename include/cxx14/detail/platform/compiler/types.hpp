@@ -1,43 +1,30 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_TYPES_HPP 1
 
-// ===========================================================================
-// cxx14/detail/platform/compiler/types.hpp —— C++98 扩展类型设施（P6b 新增）
+// cxx14/detail/platform/compiler/types.hpp —— C++98 扩展类型设施。
 //
-// 平台层差异优化方案 P6b：把「long long / 定宽整型等编译器扩展类型的方言」
-// 收进 compiler 轴。业务头不再按 __GNUC__/__clang__ 自行分档，只消费本头给
-// 出的归一化设施。
-//
+// 把「long long / 定宽整型等编译器扩展类型的方言」收进 compiler 轴；业务头不再按
+// __GNUC__/__clang__ 自行分档，只消费这里给出的归一化设施：
 //   CXX14_LONG_LONG_DIAG_PUSH/POP  long long 的 -pedantic 告警抑制作用域
-//                                  （GCC>=4.6 / Clang 有 diagnostic push；
-//                                    GCC4.4 只有 __extension__，宏退化为空）
+//                                  （GCC>=4.6 / Clang 有 diagnostic push；GCC4.4 退化为空）
 //   CXX14_DETAIL_LONG_LONG_PUSH/POP  历史兼容名（= 上两者，type_traits 使用）
-//   cxx14::detail::platform::compiler::long_long / unsigned_long_long
-//                                  带 __extension__ 抑制的 64 位有/无符号整型
-//                                  （各后端按需 typedef 引用；P22/D5 收敛点）
-//
-// 本目录是 compiler 轴后端：允许读编译器原始宏/扩展拼写；业务头与 select/
-// 不得模仿（P6a platform_guard 约束）。
-// ===========================================================================
+//   compiler::long_long / unsigned_long_long  带 __extension__ 抑制的 64 位有/无符号整型
+// 本目录是 compiler 轴后端：允许读编译器原始宏/扩展拼写；业务头与 select/ 不得模仿。
 
 #include <cxx14/detail/platform/compiler/version.hpp>
 
-/* BUG-TT-011a 回退档：GCC 4.4/4.5 不支持 #pragma GCC diagnostic 的
- * push/ignored "-Wlong-long"（实测 GCC 4.4.7：诊断名未知、告警照旧），
- * 但支持文件内**直接写**的 #pragma GCC system_header（_Pragma 形式在 4.4.7
- * 不生效，见 BUG-TT-011 根因）。该档只把本头当系统头；GCC 4.6+ 走下面的
- * 精确 push/ignored/pop 区段。 */
+/* BUG-TT-011a 回退档：GCC 4.4/4.5 不支持 #pragma GCC diagnostic 的 push/ignored
+ * "-Wlong-long"（实测 4.4.7：诊断名未知、告警照旧），但支持文件内直接写的
+ * #pragma GCC system_header。该档只把本头当系统头；GCC 4.6+ 走下面的精确区段。 */
 #if CXX14_COMPILER_GNU && CXX14_COMPILER_VERSION < 4006
 # pragma GCC system_header
 #endif
 
-/* long long 族的 -pedantic 告警抑制：与编译器/版本相关（三端 + honor 主机
- * GCC 13.3 实测）：
+/* long long 族的 -pedantic 告警抑制与编译器/版本相关：
  *   - GCC 4.4.7：__extension__ 可抑制，但不支持 diagnostic push/pop；
- *   - GCC 13.3：__extension__ **不**抑制，必须 diagnostic ignored "-Wlong-long"；
+ *   - GCC 13.3：__extension__ 不抑制，必须 diagnostic ignored "-Wlong-long"；
  *   - Clang 22：告警名是 -Wc++11-long-long，需要 clang 专属 pragma。
- * 统一用「guarded pragma + __extension__」：GCC4.4 只靠 __extension__，
- * GCC4.6+/Clang 用 push/ignored/pop 把告警限定在 long long 表区段内。 */
+ * 统一用「guarded pragma + __extension__」，把告警限定在 long long 表区段内。 */
 #if CXX14_COMPILER_CLANG
 # define CXX14_LONG_LONG_DIAG_PUSH                                            \
 	_Pragma("clang diagnostic push")                                          \

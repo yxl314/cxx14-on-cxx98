@@ -1,20 +1,7 @@
-/* ===========================================================================
- * function 构造模板 Lvalue-Callable 约束：未绑定对象的成员函数指针（PMF）
- * 回归（A-FUNCTIONAL-W2-001 修复）
- *
- * 缺陷：`is_constructible<function<int()>, int (C::*)()>` 误报 true（std C++14
- * 为 false）；实际构造在 mem_fn/invoke 深处硬错，而不是在约束层干净拒绝。
- * 根因：旧探针用 `mem_fn(declval<_U&>())(args...)` 作未求值上下文判断，但
- * _Mem_fn::operator() 在 C++98 下无 SFINAE 约束 → 对任意 PMF 恒良构。
- * 修复：探针改为真实 INVOKE 形态 `invoke(成员指针, 形参类型...)` + 对象类别门控。
- *
- * 黑盒：只 include 伞头 <cxx14/cxx14.hpp>。
- *
- * 编译器门控（task-214）：MSVC 与真老 GCC（<5，如 4.4.7）无法可靠地对“成员指针
- * 未求值调用表达式”做 SFINAE，function.hpp 回退 v6 等价保守探针（is_constructible
- * 为宽松近似，B 类编译期边界）。此时严格拒绝矩阵在本 TU 中不做断言（只验证
- * 可编译 + 正确侧/既有行为），现代编译器（GCC>=5 / clang）走精确探针做全部断言。
- * =========================================================================== */
+/* function 构造的 Lvalue-Callable 约束：未绑定对象的成员函数指针（PMF）应为 false
+ * （B 类编译期边界）。MSVC 与 GCC<5（如 4.4.7）无法可靠地对“成员指针未求值调用
+ * 表达式”做 SFINAE，function.hpp 回退保守探针（is_constructible 宽松近似），
+ * 此时严格拒绝矩阵不做断言，只验证可编译与正确侧行为。 */
 
 #include <cxx14/cxx14.hpp>
 
@@ -49,8 +36,7 @@ struct NotCallable
 
 } // namespace
 
-/* 未绑定对象的 PMF：两种容器形态都必须 false（修复前误报 true）。
- * 老编译器（MSVC / GCC<5）为 v6 等价宽松近似，此处不做断言。 */
+/* 未绑定对象的 PMF：两种容器形态都必须 false；老编译器保守近似，此处不做断言。 */
 #if !CXX14_FUNCTIONAL_LVALUE_PROBE_CONSERVATIVE
 TEST(FunctionPmfSfinae, UnboundPmfRejected)
 {
@@ -95,7 +81,7 @@ TEST(FunctionPmfSfinae, BoundPmfAccepted)
 										int C::*>::value)));
 }
 
-/* 非对象类别（int）→ false（修复前 pmd 形态会在返回类型里硬错）。 */
+/* 非对象类别（int）→ false。 */
 TEST(FunctionPmfSfinae, NonObjectCategoryRejected)
 {
 	EXPECT_FALSE(static_cast<bool>(
@@ -153,18 +139,6 @@ TEST(FunctionPmfSfinae, BoundPmfRuntime)
 	const C &cc = c;
 	EXPECT_EQ(2, cf(cc));
 }
-
-/* ---------------------------------------------------------------------------
- * A-FUNCTIONAL-W2-002 残缺陷回归（functional-hunter 独立复核的 4 类误报）
- *
- * 根因：旧探针取 `cxx14::invoke(PMF, 形参...)`，但 invoke 的 C++98 通用成员
- * 函数指针前转重载对**任意实参个数**均声明良构，且对象门控 remove_cv 丢 cv、
- * 参数类型未校验 → 4 类残例仍误报 true 且实际构造在库内深处硬错。
- * 修复：form 1/3 的 n 元探针改为**直接成员访问调用表达式**
- *   PMF: (对象表达式 .* declval<PMF&>())(declval<其余形参>()...)
- *   PMD: (对象表达式 .* declval<PMD&>())
- * 对象 cv、成员指针 cv 与实参可转换性全部由表达式本身判定。
- * ------------------------------------------------------------------------- */
 
 namespace
 {

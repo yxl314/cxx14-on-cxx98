@@ -1,15 +1,8 @@
-/* ===========================================================================
- * 编译期版本宏契约（v8.1 吸收项：参考项目 CXX14 的「编译期版本宏」）
- *
- * 契约（include/cxx14/version.hpp + docs/test-contract/cxx14.md）：
- *   * 伞头 <cxx14/cxx14.hpp> 包含 version.hpp，因此包含伞头即可在 #if 中
- *     使用 CXX14_VERSION_MAJOR / MINOR / PATCH / CXX14_VERSION /
- *     CXX14_VERSION_STRING / CXX14_VERSION_ATLEAST；
- *   * 三元组、编码整数、版本串三者一致（编码 == major*10000+minor*100+patch，
- *     版本串 == "major.minor.patch"）；
- *   * CXX14_VERSION_ATLEAST 为真/假两向可判定，编码在段边界单调；
- *   * 运行时函数 smart_ptr_module_version() 仍是独立口径（模块实现串）。
- * =========================================================================== */
+/* 编译期版本宏契约（include/cxx14/version.hpp + docs/test-contract/cxx14.md）：
+ * 伞头包含 version.hpp，故 #if 中可用 CXX14_VERSION_MAJOR/MINOR/PATCH、
+ * CXX14_VERSION、CXX14_VERSION_STRING、CXX14_VERSION_ATLEAST；三元组、编码整数、
+ * 版本串三者一致（编码 == major*10000+minor*100+patch），ATLEAST 两向可判定且
+ * 编码在段边界单调；运行时函数 smart_ptr_module_version() 保持独立口径。 */
 
 #include <cxx14/cxx14.hpp>
 
@@ -18,9 +11,7 @@
 #include <sstream>
 #include <string>
 
-// ---------------------------------------------------------------------------
 // 编译期合同（不依赖运行期断言；任一条不成立则本 TU 编译失败）。
-// ---------------------------------------------------------------------------
 namespace
 {
 

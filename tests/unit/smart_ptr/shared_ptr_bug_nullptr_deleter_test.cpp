@@ -1,27 +1,14 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_nullptr_deleter_test.cpp
+// 回归面：shared_ptr<X>(nullptr_t, Deleter) 与 (nullptr_t, Deleter, Alloc)
+// 必须可构造（该接受却拒绝）。
 //
-// 【缺陷回归 BUG-SMARTPTR-003】shared_ptr<X>(nullptr_t, Deleter) 与
-// (nullptr_t, Deleter, Alloc) 编译期硬错误（该接受却拒绝）。
-//
-// 复现（修复前）：
-//   cxx14::shared_ptr<X> p(0, Del(&c));                     // 2 参
-//   cxx14::shared_ptr<X> q(0, Del(&c), cxx14::allocator<X>()); // 3 参
-//   → no match for call to '(Del) (cxx14::_Sp_nullptr_t*&)'
-//     （shared_ptr_base.hpp:1009 / :632）；
-//   探针对照：probe/smart_ptr/p03_nullptr_deleter0.cpp、
-//             probe/smart_ptr/x82_nullptr_deleter3.cpp、
-//             probe/smart_ptr/fix_003_sp_nullptr_deleter.cpp
-//
-// 根因：cxx14 的 nullptr_t 是 _Sp_nullptr_t*（不是 std::nullptr_t），把 __p
-// 直接交给控制块时 _Ptr 被推导为 _Sp_nullptr_t*，删除器按错误指针类型实例化。
-// 修复：两个 nullptr_t + Deleter 构造函数改以 static_cast<element_type*>(0)
-// 建控制块，可观察语义与 std 一致（get()==0、use_count()==1、析构调用
-// d(element_type*(0))）。
+// 契约：cxx14 的 nullptr_t 是 _Sp_nullptr_t*（不是 std::nullptr_t），把 __p
+// 直接交给控制块时 _Ptr 会被推导为 _Sp_nullptr_t*，删除器按错误指针类型实例化；
+// 两个 nullptr_t + Deleter 构造函数必须改以 static_cast<element_type*>(0)
+// 建控制块，可观察语义与 std 一致（get()==0、use_count()==1、
+// 析构调用 d(element_type*(0))）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
 //           -I include tests/unit/smart_ptr/shared_ptr_bug_nullptr_deleter_test.cpp
-// ===========================================================================
 
 #include <gtest/gtest.h>
 

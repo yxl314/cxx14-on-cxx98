@@ -212,8 +212,7 @@ TEST(MemoryAllocTraitsOracle, KnownDiffTemplatePointerElementType)
                std::ptrdiff_t>::value));
 }
 
-/* 已知差异 K2：over-aligned max_size 扣减（BUG-MEMORY-001 修复口径，
- * cxx14 扩展；std C++14 无扣减）。 */
+/* 已知差异 K2：over-aligned max_size 扣减（cxx14 扩展；std C++14 无扣减）。 */
 TEST(MemoryAllocTraitsOracle, KnownDiffOverAlignedMaxSize)
 {
   const std::size_t align = MEM_ORACLE_LOCAL_ALIGNOF(MemAligned64);

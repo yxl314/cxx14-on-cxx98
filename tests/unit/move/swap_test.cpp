@@ -1,15 +1,7 @@
-/* ===========================================================================
- * move 模块契约测试：swap 移动感知交换（task-56）
- *
- * 契约来源：<cxx14/move/move.hpp> 构件 7) 与“已知局限”（公开文档）：
- *   - 类/联合类型：有 tag 移动入口 -> 三次 tag 移动（无拷贝、无额外分配）；
- *     否则 -> 三次拷贝交换；两者都没有 -> 实例化处编译失败（负向锁定）；
- *   - 泛型重载只对类/联合类型启用（标量/指针请用 std::swap，避免二义）；
- *   - 数组重载逐层递归到最内层元素（多维数组）；const/volatile 元素数组不参与；
- *   - 自交换保护：swap_one 用 cxx14::addressof 比较（绕过用户重载 operator&），
- *     同一对象不交换、不做自移动；
- *   - union 是 class type（BUG-MOVE-002 回归：union 必须可 swap）。
- * =========================================================================== */
+/* move 模块 swap 契约：类/联合类型有 tag 移动入口 → 三次 tag 移动；否则三次
+ * 拷贝交换；泛型重载只对类/联合类型启用（标量/指针用 std::swap，避免二义）；
+ * 数组重载逐层递归到最内层元素，const/volatile 元素数组不参与；自交换用
+ * cxx14::addressof 判等（绕过用户重载 operator&），同一对象不交换、不自移动。 */
 
 #include <cxx14/move/move.hpp>
 
@@ -151,8 +143,7 @@ TEST(MoveSwap, SelfSwapIsNoOp)
 
 TEST(MoveSwap, UnionCanBeSwapped)
 {
-	/* BUG-MOVE-002 回归：union 属于 class type，std::swap 可用；
-	   cxx14::swap 不得因 __is_class(union) 判定漏掉。 */
+	/* union 属于 class type，std::swap 可用；cxx14::swap 不得因 __is_class(union) 判定漏掉。 */
 	UnionValue a;
 	UnionValue b;
 	a.i = 1;
@@ -239,8 +230,7 @@ TEST(MoveSwap, SelfArraySwapIsNoOp)
 
 TEST(MoveSwap, AddressOfBypassKeepsSelfSwapGuardCorrect)
 {
-	/* BUG-MOVE-001 回归：operator& 恒返回 0 的两个不同对象不得被误判为自交换
-	   （修复前 swap 静默不交换）。 */
+	/* operator& 恒返回 0 的两个不同对象不得被误判为自交换（否则 swap 静默不交换）。 */
 	EvilAddrNullCopy a(31);
 	EvilAddrNullCopy b(32);
 	cxx14::swap(a, b);
@@ -253,14 +243,12 @@ TEST(MoveSwap, AddressOfBypassKeepsSelfSwapGuardCorrect)
 	EXPECT_EQ(32, a.v);
 }
 
-// ===========================================================================
-// FIND-MOVE-001 回归：swap 三档分派
+// 回归：swap 三档分派
 //   (a) explicit tag 移动构造 + 仅拷贝赋值（无 tag 赋值）→ 混合路径
 //       `T tmp(move(a)); a = b; b = T(move(tmp));`（std::swap 对等价真实
-//       移动构造类型可用；旧实现直接 `a = move(b)` 无匹配硬错）；
+//       移动构造类型可用；直接 `a = move(b)` 无匹配硬错）；
 //   (b) tag 构造 + tag 赋值（move-only）→ 三次 tag 移动；
 //   (c) 数组元素递归到 (a)/(b)。
-// ===========================================================================
 namespace
 {
 
@@ -335,5 +323,3 @@ TEST(MoveSwap, ArrayOfTagCtorCopyAssignSwaps)
 	EXPECT_EQ(1, b[0].v);
 	EXPECT_EQ(2, b[1].v);
 }
-
-

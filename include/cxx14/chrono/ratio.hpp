@@ -34,50 +34,35 @@ CXX14_SYSTEM_HEADER
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/chrono/ratio.hpp —— 编译期有理数（GCC 6.4 C++14 源码改造）
 //
-// 依据 docs/cxx14差分-05-时间.md（差分清单）、docs/cxx14模拟-05-时间.md
-// （A/B/C/D 判定：ratio 全套为 A 类，要求语义一致）。本文件**逐段拷贝** GCC 6.4
-// libstdc++ `<ratio>`（538 行）的 C++14 分支，只做 C++98 词汇替换：
+// 依据 docs/cxx14差分-05-时间.md（A/B/C/D 判定：ratio 全套为 A 类，语义一致）。
+// 本文件逐段拷贝 GCC 6.4 libstdc++ `<ratio>`（538 行）的 C++14 分支，只做 C++98
+// 词汇替换：
+//   static_assert(C, "msg")        -> typedef typename __ratio_assert_*<C>::type
+//                                     （false 特化未定义，报 "invalid use of
+//                                     incomplete type"）
+//   static constexpr T v = expr;   -> static const T v = expr;
+//   using ratio_multiply = ...;    -> struct ratio_multiply : __ratio_multiply { }
+//                                     （C++98 无 alias template，::type/::num/::den
+//                                     语义保持）
+//   __builtin_clzll(__d)           -> __clz<__d>::value：编译期二分递归模板
+//                                     （C++98 整型常量表达式不接受函数调用）
+//   __big_div_impl / __big_div     -> 逐字保留（仅前导零数来源替换）：大整数
+//                                     加/减/约分与溢出检测与 GCC 6.4 原文一致
 //
-//   GCC 6.4 原文（C++14）                     本文件（C++98）
-//   --------------------------------------     -----------------------------------
-//   static_assert(C, "msg")                 -> typedef typename __ratio_assert_*
-//                                              <C>::type（false 特化未定义，报
-//                                              "invalid use of incomplete type"）
-//   static constexpr T v = expr;            -> static const T v = expr;
-//   using ratio_multiply = typename ...;    -> struct ratio_multiply : __ratio_multiply
-//                                              <...> { };（C++98 无 alias template，
-//                                              ::type/::num/::den 语义保持）
-//   __builtin_clzll(__d)（__big_div 的前导零数）
-//                                            -> __clz<__d>::value：编译期二分递归
-//                                              模板（C++98 整型常量表达式不接受
-//                                              函数调用；递归按 uintmax_t 位宽逐
-//                                              半收窄，GCC 4.4/9/15 实测与内建
-//                                              结果一致）
-//   __big_div_impl / __big_div               -> 逐字保留（仅前导零数来源替换）：
-//                                              ratio_add 的大整数加/减/约分与溢出
-//                                              检测与 GCC 6.4 原文一致
-//
-// 保留：全部类名/成员名/参数名/注释/语句顺序、__static_* 元编程、__safe_multiply、
-// 大整数比较 __big_less/__big_add/__big_sub/__big_mul（ratio_less 精确比较继续用
-// 它们）、__ratio_multiply/__ratio_divide/__ratio_add/__ratio_subtract 的分派结构、
-// 全部 SI 前缀别名。
-//
-// "GCC 源 → 保留/改写/跳过"逐项状态见 docs/cxx14模拟-05-时间.md；与 C++14
-// 标准库的差异边界集中在文件末尾"已知边界"。
-// ===========================================================================
+// 保留全部类名/成员名/语句顺序、__static_* 元编程、__safe_multiply、大整数比较
+// （ratio_less 精确比较用它们）、各 ratio_* 分派结构与全部 SI 前缀别名。与 C++14
+// 标准库的差异边界见文件末尾"已知边界"。
 
 #include <cstddef>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
-// intmax_t/uintmax_t/int64_t/uint64_t：C++98 没有 <cstdint>，由本模块提供
-// （std 对应类型；64 位有符号/无符号）。P22（D5）：定义统一取自
-// platform/compiler/stdint.hpp（唯一 64 位定宽别名源，含 C99 回退与
-// -pedantic 诊断处理），本头只做公开面 using 转发。
+// intmax_t/uintmax_t/int64_t/uint64_t：C++98 没有 <cstdint>，定义统一取自
+// platform/compiler/stdint.hpp（唯一 64 位定宽别名源，含 C99 回退与 -pedantic
+// 诊断处理），本头只做公开面 using 转发。
 namespace cxx14
 {
 
@@ -90,11 +75,10 @@ using detail::uint64_t;
 /* GCC 6.4 原文的 constexpr 在 C++98 不存在；与 detail/ext_shim.hpp 的
  * nullptr→0 / final→空 同一手法，用 `const` 宏逐字保留原文行。
  *
- * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头
- * 恒临时覆盖（本库纯 C++98 单一标准，即便 C++14 编译器也按 C++98 语义），
- * 并用 push_macro/pop_macro 成对保存/恢复（同 ext_shim.hpp 既有手法），
- * 保证 #include 前后用户宏状态不变——修复"公共头无条件 #undef 用户宏"
- * （BUG-CXX14-002 的 chrono 部分）。 */
+ * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头恒临时
+ * 覆盖（纯 C++98 单一标准，即便 C++14 编译器也按 C++98 语义），并用
+ * push_macro/pop_macro 成对保存/恢复（同 ext_shim.hpp 手法），保证 #include
+ * 前后用户宏状态不变。 */
 # if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 #  pragma push_macro("constexpr")
 # endif
@@ -210,8 +194,6 @@ struct __ratio_assert_in_range<true>
 
   // C++98 的 static const 数据成员被 ODR 使用（取地址）时同样需要类外定义；
   // 类模板成员的类外定义是 vague linkage（多 TU 安全），见下方 ratio::num 的说明。
-  // 注意 value 在类内是 `static const`（不是 constexpr），故类外定义用 const
-  // （本库纯 C++98 单一标准：`constexpr` 宏恒展开为 `const`，不存在语言模式分支）。
   template<intmax_t _Pn, intmax_t _Qn>
     const intmax_t __safe_multiply<_Pn, _Qn>::value;
 
@@ -268,10 +250,9 @@ struct __ratio_assert_in_range<true>
     };
 
   // GCC 原文 __big_div_impl / __big_div 用 __builtin_clzll(__d) 求前导零数；
-  // C++98 的整型常量表达式不接受函数调用（GCC 4.4/GCC 9 实测硬错误），这里用
-  // 二分递归模板在编译期算出同一值：位宽由 sizeof(uintmax_t)*8 给出，每次把
-  // 当前宽度砍半，若该数落在高半区则右移到低半区继续，否则累计一半的零位数。
-  // 结果与 __builtin_clzll 在同一 uintmax_t 位宽下逐位一致（三编译器实测）。
+  // C++98 的整型常量表达式不接受函数调用，这里用二分递归模板在编译期算出同一值：
+  // 位宽由 sizeof(uintmax_t)*8 给出，每次把当前宽度砍半，若该数落在高半区则右移
+  // 到低半区继续，否则累计一半的零位数；结果与 __builtin_clzll 逐位一致。
   template<uintmax_t _N, int _Width,
 	   bool _High = (_N >= (uintmax_t(1) << (_Width / 2)))>
     struct __clz_step;
@@ -358,9 +339,6 @@ struct __ratio_assert_in_range<true>
     private:
       typedef typename __ratio_assert_internal<(__d != 0)>::type
 	__d_nonzero_check;
-      // GCC 原文在此另有 static_assert(sizeof(uintmax_t)
-      // == sizeof(unsigned long long), ...)，用以说明 __builtin_clzll 的类型
-      // 前提；本实现改用模板 __clz，该前提不再需要。
       static const int __shift = __clz<__d>::value;
       static constexpr int __coshift_ = sizeof(uintmax_t) * 8 - __shift;
       static constexpr int __coshift = (__shift != 0) ? __coshift_ : 0;
@@ -427,15 +405,11 @@ struct __ratio_assert_in_range<true>
       typedef ratio<num, den> type;
     };
 
-  /* C++98 ODR 定义（BUG-CHRONO-002 修复）：static 数据成员被 ODR 使用
-   * （取地址 / 绑定引用，如 &ratio<1, 2>::num）时必须有类外定义，否则 -O0
-   * 链接失败（-O1+ 的常量折叠只是掩盖）。GCC 6.4 原文同样提供
-   * `constexpr intmax_t ratio<_Num, _Den>::num;`（见
-   * third_party/gcc-6.4/include/c++/6/ratio 的类外定义）；本库纯 C++98 单一
-   * 标准，本头的 `constexpr` 宏恒展开为 `const`，故类外定义恒为 const 定义
-   * （C++14 编译器下也按同一 C++98 语义，不存在语言模式分支）。
-   * 类模板成员的类外定义是 vague linkage（COMDAT/weak），放在头文件里多 TU
-   * 安全；非模板的 clock::is_steady 不能这样做，见 chrono.hpp 的
+  /* C++98 ODR 定义：static 数据成员被 ODR 使用（取地址 / 绑定引用，如
+   * &ratio<1, 2>::num）时必须有类外定义，否则 -O0 链接失败（-O1+ 的常量折叠只是
+   * 掩盖）。GCC 6.4 原文同样有类外定义；本库 `constexpr` 宏恒展开为 `const`，故
+   * 类外定义恒为 const 定义。类模板成员的类外定义是 vague linkage（COMDAT/weak），
+   * 放在头文件里多 TU 安全；非模板的 clock::is_steady 不能这样做，见 chrono.hpp 的
    * __clock_steady_flag 模板基类方案。 */
   template<intmax_t _Num, intmax_t _Den>
     constexpr intmax_t ratio<_Num, _Den>::num;
@@ -495,7 +469,7 @@ struct __ratio_assert_in_range<true>
   template<typename _R1, typename _R2>
     constexpr intmax_t __ratio_divide<_R1, _R2>::den;
 
-  /// ratio_divide（C++98 无 alias template，用同构类模板模拟）
+  /// ratio_divide
   template<typename _R1, typename _R2>
     struct ratio_divide
     : __ratio_divide<_R1, _R2>
@@ -666,7 +640,7 @@ struct __ratio_assert_in_range<true>
   template<typename _R1, typename _R2>
     constexpr intmax_t __ratio_add<_R1, _R2>::den;
 
-  /// ratio_add（C++98 无 alias template，用同构类模板模拟）
+  /// ratio_add
   template<typename _R1, typename _R2>
     struct ratio_add
     : __ratio_add<_R1, _R2>
@@ -689,7 +663,7 @@ struct __ratio_assert_in_range<true>
   template<typename _R1, typename _R2>
     constexpr intmax_t __ratio_subtract<_R1, _R2>::den;
 
-  /// ratio_subtract（C++98 无 alias template，用同构类模板模拟）
+  /// ratio_subtract
   template<typename _R1, typename _R2>
     struct ratio_subtract
     : __ratio_subtract<_R1, _R2>
@@ -715,33 +689,25 @@ struct __ratio_assert_in_range<true>
   typedef ratio<         1000000000000000, 1> peta;
   typedef ratio<      1000000000000000000, 1> exa;
 
-  // ---------------------------------------------------------------------------
   // 已知边界（B 类：编译期行为前提）
-  // ---------------------------------------------------------------------------
   // * 编译期溢出检测（与 GCC 6.4 原文一致，属"合法实例集合"的一部分）：
-  //     - ratio<Num, Den>：Den == 0、|Num|/|Den| 超出 intmax_t 范围 → 编译错误；
-  //     - ratio_multiply/ratio_divide：约分后中间乘积超出 intmax_t 会触发
-  //       "overflow in multiplication"/"division by 0" 断言（结果必然不可表示）；
-  //     - ratio_add/ratio_subtract：分子/分母用 __big_mul/__big_add/__big_sub/
-  //       __big_div 以任意精度计算，**只在最终结果** num/den 超出 intmax_t 时
-  //       报 "overflow in addition"——中间量超宽但最终可表示的实例必须被接受
+  //     ratio<Num, Den>：Den == 0、|Num|/|Den| 超出 intmax_t 范围 → 编译错误；
+  //     ratio_multiply/ratio_divide：约分后中间乘积超出 intmax_t → 断言；
+  //     ratio_add/ratio_subtract：分子/分母用 __big_mul/__big_add/__big_sub/
+  //       __big_div 任意精度计算，**只在最终结果** num/den 超出 intmax_t 时报
+  //       "overflow in addition"——中间量超宽但最终可表示的实例必须被接受
   //       （例：ratio_add<ratio<max,1>, ratio<-max,2>> == ratio<max,2>）。
-  //       这保证 ratio_add/subtract 的接受集合与 C++14 标准库一致。
-  // * __big_div 的前导零数：GCC 原文用 __builtin_clzll 函数调用，C++98 整型
-  //   常量表达式不接受函数调用（GCC 4.4/9 实测硬错误）；本文件用编译期二分
-  //   递归模板 __clz（位宽按 sizeof(uintmax_t)*8 逐半收窄）给出同一值，
-  //   GCC 4.4/9/15 与内建结果逐值实测一致。
-  // * 中间量精度：__big_mul/__big_add/__big_sub 以 (hi, lo) 对表示 2*sizeof
-  //   位无符号整数，足以覆盖 intmax_t 域内所有 ratio 运算的中间量；超出该
-  //   表示范围本身意味着最终结果不可表示（由上面的最终结果检查兜住）。
-  // * ratio_less 系列用 __big_mul 精确比较（不经过 intmax_t 中间溢出），
-  //   正负号分派与 GCC 原文一致；比较结果与 C++14 标准库一致。
-  // * 取反路径（ratio<-_R2::num, _R2::den> 等）与 GCC 6.4 原文逐字相同：
-  //   num 为 INTMAX_MIN 的极端 ratio 在常量表达式内取反同样是硬错误（标准库
-  //   同款行为，非本库引入的差异）。
-  // * C++17 及以后（ratio 无新增模板，chrono 的 floor/ceil/round/calendar/
-  //   tzdb）一律不实现——本库固定 C++14 API 语义 / C++98 语言实现，不随
-  //   宿主语言标准切换。
+  // * __big_div 的前导零数：C++98 整型常量表达式不接受 __builtin_clzll 函数调用，
+  //   用编译期二分递归模板 __clz 给出同一值。
+  // * 中间量精度：__big_mul/__big_add/__big_sub 以 (hi, lo) 对表示 2*sizeof 位无
+  //   符号整数，足以覆盖 intmax_t 域内所有 ratio 运算的中间量；超出该表示范围本身
+  //   意味着最终结果不可表示（由最终结果检查兜住）。
+  // * ratio_less 系列用 __big_mul 精确比较（不经过 intmax_t 中间溢出），正负号分派
+  //   与 GCC 原文一致。
+  // * 取反路径与 GCC 6.4 原文逐字相同：num 为 INTMAX_MIN 的极端 ratio 在常量表达式
+  //   内取反同样是硬错误（标准库同款行为）。
+  // * C++17 及以后（ratio 无新增模板，chrono 的 floor/ceil/round/calendar/tzdb）
+  //   一律不实现——本库固定 C++14 API 语义 / C++98 语言实现。
 
   // @} group ratio
 

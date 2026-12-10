@@ -1,17 +1,8 @@
-// ===========================================================================
-// atomic_arithmetic_test.cpp —— 整型原子算术契约（BUG-atomic-001 回归核心）
-//
-// [atomics.types.operations]/[atomics.types.generic]：整型特化的 fetch_*、
-// operator++/--（前后缀）、复合赋值 += -= &= |= ^=。标准要求：
-//   * ++/--/+=/-= **使用返回值时**也必须按二补回绕，不得产生有符号溢出 UB
-//     （历史 BUG-atomic-001：`fetch_add(...) + 1` / 锁后端 `old + value`）；
-//   * fetch_* 返回旧值；++a/--a/+= 等返回新值；a++ 等返回旧值；
-//   * 有符号整型到达 INT_MAX/INT_MIN、LONG_MAX/MIN、LLONG_MAX/MIN 均回绕；
-//     无符号整型自然回绕。
-// 本 TU 在 UBSan 构建（-fsanitize=undefined -fno-sanitize-recover=all）下
-// 作为 6 格回绕证据（三后端 × a++/++a）之一；三后端 TU 由 backend 矩阵覆盖。
+// 整型原子算术契约（[atomics.types.operations]/[atomics.types.generic]）：
+// fetch_*、operator++/--（前后缀）、复合赋值 += -= &= |= ^=。++/--/+=/-=
+// 使用返回值时也必须按二补回绕、不得有符号溢出 UB；fetch_* 返回旧值，
+// ++a/--a/+= 返回新值，a++ 返回旧值；有符号整型到达类型极值均回绕。
 // 黑盒：只 include <cxx14/atomic/atomic.hpp>。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 
@@ -39,7 +30,7 @@ ll_type ll_min()
 
 TEST(AtomicArithmetic, IntPrefixAndPostfixWrapWithoutUb)
 {
-	/* 有符号回绕：返回值必须保留（历史 UB 只在"使用返回值"路径触发）。 */
+	/* 有符号回绕：返回值必须保留（UB 只在"使用返回值"路径触发）。 */
 	cxx14::atomic<int> a(INT_MAX);
 	const int r1 = ++a; /* INT_MAX + 1 */
 	EXPECT_EQ(INT_MIN, r1);

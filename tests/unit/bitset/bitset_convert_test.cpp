@@ -1,4 +1,3 @@
-// ===========================================================================
 // tests/unit/bitset/bitset_convert_test.cpp
 //
 // 契约簇：bitset 数值/字符串转换（[bitset.members] / [template.bitset]）
@@ -6,7 +5,6 @@
 //   unsigned long 宽度变化，用条件编译验证 LP64 与 ILP32/LLP64 两侧）；
 //   to_string 全重载族（默认/自定义 0/1 字符/charT/char_traits/allocator）；
 //   N=0 边界。
-// ===========================================================================
 
 #include <cxx14/bitset/bitset.hpp>
 
@@ -19,9 +17,7 @@
 
 #include "bitset_test_util.hpp"
 
-// ---------------------------------------------------------------------------
 // to_ulong：可表示区间与溢出
-// ---------------------------------------------------------------------------
 TEST(BitsetConvert, ToULong)
 {
   // 小值往返
@@ -66,15 +62,13 @@ TEST(BitsetConvert, ToULong)
   EXPECT_EQ(0UL, ::cxx14::bitset<100>().to_ulong());
 }
 
-// ---------------------------------------------------------------------------
 // to_ullong：64 位可表示区间与溢出
-// ---------------------------------------------------------------------------
 TEST(BitsetConvert, ToULLong)
 {
   // 低 32 位
   EXPECT_EQ(bstest::u64_t(0xDEADBEEFUL),
             ::cxx14::bitset<32>(bstest::u64_t(0xDEADBEEFUL)).to_ullong());
-  // 高 32 位（BUG-BITSET-001 相关：32 位平台上 to_ullong 也要正确合成）
+  // 高 32 位（32 位平台上 to_ullong 也要正确合成）
   EXPECT_EQ(bstest::mk64(0x12345678UL, 0x9ABCDEF0UL),
             ::cxx14::bitset<64>(bstest::mk64(0x12345678UL, 0x9ABCDEF0UL))
                 .to_ullong());
@@ -103,9 +97,7 @@ TEST(BitsetConvert, ToULLong)
             __low.to_ullong());
 }
 
-// ---------------------------------------------------------------------------
 // to_string 重载族
-// ---------------------------------------------------------------------------
 TEST(BitsetConvert, ToString)
 {
   ::cxx14::bitset<8> __b(bstest::u64_t(0x5A));

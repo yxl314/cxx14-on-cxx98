@@ -1,7 +1,5 @@
-// ===========================================================================
 // oracle/variadic_oracle_targets.hpp —— oracle 与单测共享的目标类型
 // （纯 C++98 语法、不引用 cxx14 命名空间，故 C++14 参考侧也可原样 include）。
-// ===========================================================================
 #ifndef CXX14_TESTS_VARIADIC_ORACLE_TARGETS_HPP
 #define CXX14_TESTS_VARIADIC_ORACLE_TARGETS_HPP 1
 
@@ -263,9 +261,9 @@ struct throwing_ctor
   }
 };
 
-// in_place 对齐存储（V-02 修复）：union 对齐必须 >= alignof(T)。
+// in_place 对齐存储：union 对齐必须 >= alignof(T)。
 // C++98 无 alignas/dependent alignof 属性，用成员类型覆盖常见对齐档：
-// long double 在 x86-64 上 alignof=16（修复前最大成员 double=8 → 对
+// long double 在 x86-64 上 alignof=16（最大成员若只有 double=8 → 对
 // long double 做 placement new 未对齐 UB）；16 以上超对齐类型属 C++17
 // 前环境边界（与库本体 aligned_storage 桶说明同口径）。
 template <typename T>

@@ -1,4 +1,4 @@
-/* B 类边界（文档存疑 6 的负向锁定）：纯拷贝类型不能用 exchange 的 tag 入口
+/* B 类边界：纯拷贝类型不能用 exchange 的 tag 入口
  * （`exchange(a, cxx14::move(b))`）—— 该入口要求 T 有 tag 移动赋值；纯拷贝
  * 类型请用 `exchange(a, b)` 拷贝入口。 */
 #include <cxx14/move/move.hpp>

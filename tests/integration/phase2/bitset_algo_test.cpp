@@ -1,14 +1,7 @@
-/* ===========================================================================
- * Phase 2 集成测试 · 日常调用线 10：bitset + 算法
- *
- * 真实场景：位图处理管道——埃拉托斯特尼筛法、位集合交并差、位计数与
- * 字符串化，再经算法对从位集还原的整数序列做排序/查找/统计。调用链跨
- * 5 个模块：
- *   bitset（bitset/set/reset/flip/test/count/all/any/none/to_string/运算符） +
- *   algorithm（sort/find/count_if/all_of/any_of/none_of/set_intersection） +
- *   container（vector） + functional（谓词/组合函子） + iterator（迭代器/距离）
- * 黑盒：只 include 伞头。
- * =========================================================================== */
+/* 集成测试 · 日常调用线 10：bitset + 算法。真实场景：位图处理管道——
+ * 埃拉托斯特尼筛法、位集合交并差、位计数与字符串化，再经算法对从位集还原的
+ * 整数序列做排序/查找/统计。调用链跨 bitset/algorithm/container/functional/
+ * iterator 5 个模块；黑盒：只 include 伞头。 */
 
 #include <cxx14/cxx14.hpp>
 

@@ -1,66 +1,26 @@
-// ===========================================================================
 // cxx14/smart_ptr/unique_ptr.hpp
 //
-// 改造自 GCC 6.4 libstdc++ 的 bits/unique_ptr.h（原始 C++14 源码 805 行，
-// 仓库内参考副本：third_party/gcc-6.4/reference/bits/unique_ptr.h）。
+// 改造自 GCC 6.4 libstdc++ bits/unique_ptr.h：能逐字保留的 GCC 行一律保留（含英文
+// Doxygen 注释、成员 typedef、构造函数初始化列表、cxx14::tuple 存储与 get 访问器、
+// 内联函数体、六个比较运算符）；只替换 C++98 语言层缺失的设施。
 //
-// 【改造方式】直接以 GCC 原始文件为底稿逐行动刀：能逐字保留的 GCC 行一律
-// 保留（含英文 Doxygen 注释、成员 typedef、构造函数初始化列表、
-// cxx14::tuple 存储与 cxx14::get 访问器、内联函数体、六个比较运算符等）；
-// 只有 C++98 语言层缺失的设施才替换。
+// C++11 -> C++98 替换点（除此之外均为 GCC 原文）：move/forward → cxx14::move（tag）；
+// unique_ptr&& → const cxx14::tag<...>&；decltype/__and_/__or_ → 定元数选型；
+// constexpr/noexcept/= default → 去掉/写 {}/私有未定义声明；explicit operator bool →
+// 安全布尔惯用法；static_assert → 文件私有宏 CXX14_UNIQUE_PTR_STATIC_ASSERT（消息
+// 字符串保留 GCC 原文，文件末 #undef）；nullptr → 空指针常量 0 + _Sp_nullptr_t*
+// 类型替身；make_unique 变参 → 0~8 元固定重载 + variadic::construct。
 //
-// 【C++11 -> C++98 替换点（除此之外均为 GCC 原文）】
-//   std::move / std::forward          -> cxx14::move（tag 标记）
-//   unique_ptr&& / _Ep&& 形参          -> const cxx14::tag<...>&
-//   decltype(__test<_Del>(0))         -> unique_ptr_detail::_PointerOf 选型
-//   __and_ / __or_ / __not_           -> unique_ptr_detail 定元数等价物
-//   enable_if / is_* / remove_*       -> <cxx14/type_traits/type_traits.hpp>
-//   函数模板默认模板实参（C++11）     -> 类模板默认实参承载 SFINAE
-//   std::tuple / std::get / std::add_lvalue_reference / std::hash
-//                                     -> cxx14:: 同名最小实现
-//                                        （**不向 std 注入任何名字**）
-//   std::common_type                  -> 类型萃取模块的公共
-//                                        cxx14::common_type（不再私有替身）
-//   constexpr / noexcept / = default  -> 去掉 / 写 {}（=delete 写私有未定义声明）
-//   explicit operator bool            -> 安全布尔惯用法（成员指针）
-//   static_assert(cond, "msg")        -> 文件私有宏 CXX14_UNIQUE_PTR_STATIC_ASSERT
-//                                        （不定义 static_assert 宏；消息字符串作为
-//                                         宏实参保留 GCC 原文，文件末 #undef）
-//   nullptr / nullptr_t               -> 空指针常量 0 / _Sp_nullptr_t* 类型替身（无宏）
-//   __glibcxx_assert / CXX14_DEBUG_PEDASSERT -> 沿用 libstdc++ 的定义
-//   make_unique 变参模板              -> 0~8 元固定重载 + variadic::construct
-//   引用形删除器 unique_ptr<T, D&>    -> _Ref_tuple 存储 + add_lvalue_reference /
-//                                        _Const_deleter_ref / _Deleter_arg 展开
-//                                        （C++11 引用折叠的 C++98 等价物）
+// B 类边界（docs/cxx14模拟-03-智能指针.md §2）：B1) make_unique 变参元数上限 8（9 元
+// 及以上无重载，由负向用例固化）；B2) 移动语义一律用 cxx14::tag<T> 载体，调用点写
+// cxx14::move(x)，不伪造 T&&；B3) 独占所有权不依赖引用计数，不涉及原子。D 类不提供：
+// auto_ptr 不在本库任何头中定义（::std::auto_ptr 亦不转发）。
 //
-// 【B 类边界（docs/cxx14模拟-03-智能指针.md §2 判定；改动前必读）】
-//   B1) make_unique 变参元数上限 = 8：C++14 的变参模板在 C++98 展开为
-//       0~8 元固定重载（单对象形态）+ 无界数组形态；9 元及以上没有重载，
-//       由负向用例 tests/negative/neg_make_unique_nine_args.cpp 固化。
-//       超出时显式 `new T(...)` + unique_ptr 构造。
-//   B2) 移动语义一律用 cxx14::tag<T> 载体：移动构造/移动赋值/转换移动的
-//       形参是 `const cxx14::tag<...>&`，调用点写 cxx14::move(x)；
-//       C++14 的 T&& 不伪造（见 docs/cxx14兼容说明.md §4）。
-//   B3) 独占所有权不依赖引用计数（与 shared_ptr 不同），故本头不涉及原子。
-//   D 类不提供（docs/cxx14差分-03 §4）：auto_ptr 不在本库任何头中定义
-//   （C++98 的 ::std::auto_ptr 亦不转发）。
-//
-// 【已知降级 / 限制（C++98 语言限制所致）】
-//   1) 不可拷贝（GCC 的 = delete 改为私有未定义声明），故不能按值返回；
-//      make_unique 返回 cxx14::rvalue<unique_ptr<...> > 载体，调用点用
-//      unique_ptr<X> p(make_unique<X>(...)) 或 p = make_unique<X>(...)。
-//   2) 删除器在移动构造/赋值中按拷贝处理（C++98 无删除器移动语义）。
-//   3) 安全布尔允许 bool b = u;（GCC 的 explicit operator bool 不允许），
-//      但禁止隐式转成算术类型；if / ! / && / || 用法不变。
-//   4) C++98 无 nullptr 关键字：库内对应位置使用空指针常量 0，外部等价写法可
-//      用 cxx14::null_ptr 替身对象（可转任意指针）；nullptr_t 取
-//      _Sp_nullptr_t*（专用标记类型）。u == 0 / u != 0 / u = 0 可用；
-//      代价是 u = 任意 T* 也能编译（GCC 会拒绝），属文档化差异。
-//   5) 数组形态的模板裸指针构造额外接受整型空指针常量（0/NULL）：C++98 无法
-//      从类型上区分字面量 0 与其他整数，故 int/long 实参都按空指针处理
-//      （GCC 测试集 unique_ptr/cons/ptr_deleter 的要求）。
-//   6) 本头为纯 C++98 单一口径：C++14 编译器可编译（语义仍 C++98），
-//      nullptr 关键字会隐式转换成 _Sp_nullptr_t* 空指针，不改变接口类型。
+// 已知降级：不可拷贝（= delete → 私有未定义声明），make_unique 返回
+// cxx14::rvalue<unique_ptr<...> > 载体；删除器在移动构造/赋值中按拷贝处理；安全布尔
+// 允许 bool b = u;（禁止隐式转算术类型）；C++98 无 nullptr 关键字（库内用 0 /
+// cxx14::null_ptr，代价是 u = 任意 T* 也能编译，GCC 会拒绝）；数组形态的裸指针构造
+// 额外接受整型空指针常量 0/NULL（GCC 测试集要求）。
 //
 // 原始版权与许可声明（GCC 原文，逐字保留）：
 // unique_ptr implementation -*- C++ -*-
@@ -95,20 +55,17 @@
 #ifndef CXX14_UNIQUE_PTR_H
 #define CXX14_UNIQUE_PTR_H 1
 
-// F8 防护：detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。
-// 若用户直接把 ext_shim.hpp 当独立头包含，shim 宏窗口不会恢复，
-// 后续公开头可能以「expected unqualified-id」等难懂错误失败；这里给出明确诊断。
+// detail/ext_shim.hpp 必须与 detail/ext_shim_end.hpp 成对使用。若用户直接把
+// ext_shim.hpp 当独立头包含，shim 宏窗口不会恢复，后续公开头可能以「expected
+// unqualified-id」等难懂错误失败；这里给出明确诊断。
 #if defined(CXX14_EXT_SHIM_ACTIVE)
 # error "cxx14: 检测到 <cxx14/detail/platform/support/ext_shim.hpp> 未与 <cxx14/detail/platform/support/ext_shim_end.hpp> 成对使用；请只包含公开头或伞头 <cxx14/cxx14.hpp>（detail/ 为内部实现，不承诺兼容）。"
 #endif
 
 #include <cstddef>
-// cxx14::hash 唯一实体（主模板 + 全部特化，含 hash<_Tp*> 指针偏特化）：
-// 见 BUG-CXX14-003 修复——旧实现在本头自带最小替身，导致只包含
-// functional/container 等单模块聚合头时 hash<T*> 不可用。
-// v8.1（T5 门禁收口）：跨模块依赖经本模块私有顶层 detail adapter 引入
-// （detail/smart_ptr/hash_include.hpp），公共头不再直接 include 容器模块
-// detail（module_guard cross_module_detail）；adapter 自足、可单头编译。
+// cxx14::hash 唯一实体（主模板 + 全部特化，含 hash<_Tp*> 指针偏特化）经本模块私有
+// 顶层 detail adapter（detail/smart_ptr/hash_include.hpp）引入：公共头不直接 include
+// 容器模块 detail，adapter 自足、可单头编译。
 #include <cxx14/detail/smart_ptr/hash_include.hpp>
 #include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
@@ -119,9 +76,9 @@
 
 #include <cxx14/smart_ptr/detail/nullptr_obj_include.hpp>
 
-// CXX14_DEBUG_PEDASSERT：唯一实现见 <cxx14/detail/platform/support/debug_pedassert.hpp>（P22/D12；
-// 本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，故直接 include 该宏头，
-// 不再自带第二份 fallback 文本）。
+// CXX14_DEBUG_PEDASSERT：唯一实现见 <cxx14/detail/platform/support/debug_pedassert.hpp>
+// （本文件在 smart_ptr 聚合头里先于 ext_shim.hpp 被解析，故直接 include 该宏头，不自带
+// 第二份 fallback 文本）。
 #include <cxx14/smart_ptr/detail/debug_pedassert_include.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/smart_ptr/detail/default_delete.hpp>  // default_delete 唯一实现源
@@ -132,26 +89,17 @@
 // GCC 词汇兼容宏（__try/__glibcxx_* 等；宿主非 libstdc++ 时自备）
 #include <cxx14/smart_ptr/detail/cxx98_vocab_include.hpp>
 
-// ---------------------------------------------------------------------------
 // C++98 兼容层
 //
-// 原则：不向 std 注入任何名字、不定义 nullptr/static_assert 之类的宏。
-// GCC 原文用到的 C++11 名字分两类处理：
-//   1) cxx14 自己的最小实现：tuple / get / add_lvalue_reference；
-//      common_type 由类型萃取模块统一提供；hash 的唯一实体在容器支撑层
-//      <cxx14/detail/container/functional_hash.hpp>（含 hash<_Tp*>）。
-//      GCC 原文对应行的前缀改为 cxx14::，其余字符不变。
-//   2) nullptr / nullptr_t：纯 C++98 口径下的类型/对象替身，不用宏：
-//        - nullptr_t：_Sp_nullptr_t*（与 detail/ext_shim.hpp 同型，便于两个头
-//                     任意顺序共存）；C++14 编译时 nullptr 关键字会隐式转换
-//                     成该类型的空指针，不改变类型身份。
-//        - 库内 GCC 原文的 nullptr token 已改写为空指针常量 0；需要“空指针
-//          对象”写法时用 cxx14::null_ptr（_Nullptr_obj，定义在
-//          detail/nullptr_obj.hpp，可隐式转换到任意指针类型）。
-//      unique_ptr(nullptr_t) 即 unique_ptr(空指针常量) 的 C++98 形态；
-//      主模板不提供该构造函数（否则 unique_ptr<Base>(new Derived) 在空指针与
-//      Base* 间二义），数组形态保留（其裸指针构造是模板，不受影响）。
-// ---------------------------------------------------------------------------
+// 原则：不向 std 注入任何名字、不定义 nullptr/static_assert 之类的宏。GCC 原文用到的
+// C++11 名字分两类：1) cxx14 自己的最小实现（tuple/get/add_lvalue_reference，
+// common_type 由类型萃取模块统一提供，hash 唯一实体在
+// detail/container/functional_hash.hpp），GCC 原文对应行的前缀改为 cxx14::；
+// 2) nullptr/nullptr_t：nullptr_t 取 _Sp_nullptr_t*（与 ext_shim.hpp 同型，便于任意
+// 顺序共存；C++14 下 nullptr 关键字隐式转换不改变类型身份），原文 nullptr token 改写为
+// 空指针常量 0，需要“空指针对象”写法时用 cxx14::null_ptr（定义在
+// detail/nullptr_obj.hpp）。unique_ptr(nullptr_t) 即 unique_ptr(空指针常量)；主模板不
+// 提供该构造（否则与 Base* 间二义），数组形态保留。
 namespace cxx14
 {
   // 与 ext_shim.hpp 保持**完全相同**的类型别名：允许 unique_ptr.hpp 与
@@ -168,16 +116,9 @@ namespace cxx14
 
 namespace cxx14
 {
-  // std::common_type：GCC 的 operator< 用它求两个 pointer 的公共类型。
-  // 这里**不再自带最小替身**：公共 cxx14::common_type 由类型萃取模块
-  // <cxx14/type_traits/type_traits.hpp> 统一提供（对齐 C++14 <type_traits>，
-  // 2 元语义 = 条件表达式退化；本文件由 smart_ptr 聚合头在 type_traits 之后
-  // 包含，见 smart_ptr.hpp）。这样全库只有一个 common_type 定义。
-
-  // std::hash：不需要本头再给最小替身。cxx14::hash 的唯一实体（主模板 +
-  // 全部特化，含 hash<_Tp*> 指针偏特化）在容器支撑层
-  // <cxx14/detail/container/functional_hash.hpp>（BUG-CXX14-003）；
-  // hash<unique_ptr<...>> 显式特化在本模块私有 detail
+  // std::common_type：GCC 的 operator< 用它求两个 pointer 的公共类型；公共
+  // cxx14::common_type 由类型萃取模块统一提供（全库只有一个定义）。
+  // std::hash<unique_ptr<...>> 显式特化在本模块私有 detail
   // <cxx14/detail/smart_ptr/hash_include.hpp>（本头顶部 include）。
 } // namespace cxx14
 
@@ -371,11 +312,11 @@ using std::size_t;
 
   namespace unique_ptr_detail
   {
-  // D11 收敛：主模板/数组特化共用的存储操作 helper。
+  // 主模板/数组特化共用的存储操作 helper。
   //
-  // 只对 __tuple_type（pointer + deleter）做读写，本身不含任何数据成员，
-  // 两个特化的 _M_t 成员类型/顺序/大小均不变（布局、sizeof、对齐与收敛前
-  // 逐字一致）；成员函数体收敛为对 helper 的一次调用。
+  // 只对 __tuple_type（pointer + deleter）做读写，本身不含任何数据成员，两个特化的
+  // _M_t 成员类型/顺序/大小均不变（布局、sizeof、对齐不变）；成员函数体收敛为对
+  // helper 的一次调用。
   template<typename _Pointer, typename _Dp>
     struct _Unique_ptr_ops
     {
@@ -495,7 +436,7 @@ using std::size_t;
 
       typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
-      // D11 收敛：主/数组特化共用的存储操作 helper（无数据成员）。
+      // 主/数组特化共用的存储操作 helper（无数据成员）。
       typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
     public:
@@ -753,7 +694,7 @@ using std::size_t;
 
       typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
-      // D11 收敛：主/数组特化共用的存储操作 helper（无数据成员）。
+      // 主/数组特化共用的存储操作 helper（无数据成员）。
       typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
       template<typename _Up>
@@ -1159,8 +1100,8 @@ using std::size_t;
     { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), null_ptr); }
 
   /// std::hash specialization for unique_ptr.
-  // v8.1（T5 门禁收口）：特化留在本头（公共头自足，S11 单头编译通过）；
-  // 其依赖的 cxx14::hash 主模板经本模块私有顶层 detail adapter 引入。
+  // 特化留在本头（公共头自足，单头编译通过）；其依赖的 cxx14::hash 主模板经本模块
+  // 私有顶层 detail adapter 引入。
   template<typename _Tp, typename _Dp>
     struct hash<unique_ptr<_Tp, _Dp> >
       // 注：GCC 原版本行在此处继承 __hash_base<size_t, unique_ptr<...>>；

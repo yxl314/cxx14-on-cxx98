@@ -1,14 +1,8 @@
-// ===========================================================================
-// tests/integration/composite/cross/odr_exception_ptr_main.cpp
-//
-// exception_ptr「唯一公开类型 / 跨 TU ODR」探针 main：
-//   * 链接 odr_exception_ptr_tu1.cpp + odr_exception_ptr_tu2.cpp（两 TU 的
-//     公开头 include 顺序不同），任一 ODR 违规（两份类定义/布局不一致/内联
-//     函数不合并）都会在链接或下列断言中暴露；
-//   * 断言 exception_ptr 在 TU 间自由传递/拷贝/重抛，类型查询一致；
-//   * 断言同一 inline 函数内 static 局部变量全程序共享（ODR 单一定义证据）。
-// 退出码 0 且输出 "odr_exception_ptr: ok" 表示通过。
-// ===========================================================================
+// odr_exception_ptr_main.cpp —— exception_ptr「唯一公开类型 / 跨 TU ODR」探针 main：
+// 链接 odr_exception_ptr_tu1.cpp + odr_exception_ptr_tu2.cpp（两 TU 的公开头 include 顺序
+// 不同），任一 ODR 违规（两份类定义/布局不一致/内联函数不合并）都会在链接或断言中暴露；
+// 断言 exception_ptr 在 TU 间传递/拷贝/重抛与类型查询一致、同一 inline 函数内 static 局部
+// 变量全程序共享。退出码 0 且输出 "odr_exception_ptr: ok" 表示通过。
 #include <cxx14/cxx14.hpp>
 #include <cxx14/error/error.hpp>
 

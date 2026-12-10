@@ -1,23 +1,12 @@
 /* ===========================================================================
- * algorithm 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸）
+ * algorithm 模块 · 公开接口签名级一致性探针
  *
- * 目的：把 docs/test-contract/algorithm.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」。覆盖行为测试抓不到的一类缺陷：
- *   - 接口不存在 / 重载缺失            → 编译失败（正是要的 bug 信号）
- *   - 返回类型不符（如承诺 iterator 却返回 void）
- *   - 参数类型 / 引用性 / 常量性不符
- *   - 模板算法在特定迭代器类别下不可实例化（历史 BUG-ALGO-001：
- *     inplace_merge 双向迭代器形态编译失败）
- *   - C++14 新增重载缺失（mismatch/equal 四迭代器形态、pred 版等）
- *
- * 门禁：tools/conformance_guard.py 强制每个 A/B 契约行有
- * `// CONFORMANCE-ROW: algorithm:<行号>` 标记，且标记块内必须有
- * CXX14_CONFORMANCE_* 宏；探针文件禁止条件编译。
- *
- * 签名来源：docs/test-contract/algorithm.md §1 契约表（标准 [algorithms] /
- * [numeric.ops] 签名），不照抄 include/cxx14/algorithm/ 实现；两者不一致即
- * 缺陷（先红后绿，见 docs/test-contract/algorithm.md §5 与
- * （已归档））。
+ * 把 docs/test-contract/algorithm.md §1 的 A/B 契约行变成「可编译的精确签名检查
+ * + 真实调用」，覆盖行为测试抓不到的接口缺失/返回类型不符/特定迭代器类别不可
+ * 实例化/C++14 新增重载缺失。签名以契约表（标准 [algorithms]/[numeric.ops]）为准，
+ * 不照抄 include/cxx14/algorithm/ 实现；两者不一致即缺陷。
+ * 每个 A/B 契约行由 `// CONFORMANCE-ROW: algorithm:<行号>` 标记 + 块内
+ * CXX14_CONFORMANCE_* 宏承载（探针文件禁止条件编译）。
  * =========================================================================== */
 
 #include <cxx14/cxx14.hpp>
@@ -33,10 +22,8 @@
 namespace
 {
 
-// ---------------------------------------------------------------------------
 // 契约边界：按迭代器类别逐一实例化。ProbeIt 是可写最小迭代器，category 由
 // 第二模板参数锁定；随机访问算法另用 int* / std::vector 迭代器做真实调用。
-// ---------------------------------------------------------------------------
 template <class _Tp, class _Cat>
 class ProbeIt
 {
@@ -101,7 +88,6 @@ struct Engine
 
 } // namespace
 
-// 契约 algorithm.md §1 行 1：AllOf
 TEST(ApiConformanceAlgorithm, Row001_AllOf)
 {
   // CONFORMANCE-ROW: algorithm:1
@@ -112,7 +98,6 @@ TEST(ApiConformanceAlgorithm, Row001_AllOf)
   EXPECT_TRUE(cxx14::all_of(f, l, is_even));
 }
 
-// 契约 algorithm.md §1 行 2：AnyOf
 TEST(ApiConformanceAlgorithm, Row002_AnyOf)
 {
   // CONFORMANCE-ROW: algorithm:2
@@ -123,7 +108,6 @@ TEST(ApiConformanceAlgorithm, Row002_AnyOf)
   EXPECT_TRUE(cxx14::any_of(f, l, is_even));
 }
 
-// 契约 algorithm.md §1 行 3：NoneOf
 TEST(ApiConformanceAlgorithm, Row003_NoneOf)
 {
   // CONFORMANCE-ROW: algorithm:3
@@ -134,7 +118,6 @@ TEST(ApiConformanceAlgorithm, Row003_NoneOf)
   EXPECT_TRUE(cxx14::none_of(f, l, is_even));
 }
 
-// 契约 algorithm.md §1 行 4：ForEach
 TEST(ApiConformanceAlgorithm, Row004_ForEach)
 {
   // CONFORMANCE-ROW: algorithm:4
@@ -144,7 +127,6 @@ TEST(ApiConformanceAlgorithm, Row004_ForEach)
   EXPECT_TRUE(cxx14::for_each(f, l, is_even) == is_even);
 }
 
-// 契约 algorithm.md §1 行 5：Find
 TEST(ApiConformanceAlgorithm, Row005_Find)
 {
   // CONFORMANCE-ROW: algorithm:5
@@ -155,7 +137,6 @@ TEST(ApiConformanceAlgorithm, Row005_Find)
   EXPECT_EQ(2, *cxx14::find(f, l, 2));
 }
 
-// 契约 algorithm.md §1 行 6：FindIf
 TEST(ApiConformanceAlgorithm, Row006_FindIf)
 {
   // CONFORMANCE-ROW: algorithm:6
@@ -165,7 +146,6 @@ TEST(ApiConformanceAlgorithm, Row006_FindIf)
   EXPECT_EQ(2, *cxx14::find_if(f, l, is_even));
 }
 
-// 契约 algorithm.md §1 行 7：FindIfNot
 TEST(ApiConformanceAlgorithm, Row007_FindIfNot)
 {
   // CONFORMANCE-ROW: algorithm:7
@@ -175,7 +155,6 @@ TEST(ApiConformanceAlgorithm, Row007_FindIfNot)
   EXPECT_EQ(3, *cxx14::find_if_not(f, l, is_even));
 }
 
-// 契约 algorithm.md §1 行 8：FindEnd
 TEST(ApiConformanceAlgorithm, Row008_FindEnd)
 {
   // CONFORMANCE-ROW: algorithm:8
@@ -187,7 +166,6 @@ TEST(ApiConformanceAlgorithm, Row008_FindEnd)
   EXPECT_EQ(FwdIt(a + 2), cxx14::find_end(f, l, pf, pl));
 }
 
-// 契约 algorithm.md §1 行 9：FindFirstOf
 TEST(ApiConformanceAlgorithm, Row009_FindFirstOf)
 {
   // CONFORMANCE-ROW: algorithm:9
@@ -200,7 +178,6 @@ TEST(ApiConformanceAlgorithm, Row009_FindFirstOf)
   EXPECT_EQ(InIt(a + 1), cxx14::find_first_of(f, l, pf, pl));
 }
 
-// 契约 algorithm.md §1 行 10：AdjacentFind
 TEST(ApiConformanceAlgorithm, Row010_AdjacentFind)
 {
   // CONFORMANCE-ROW: algorithm:10
@@ -211,7 +188,6 @@ TEST(ApiConformanceAlgorithm, Row010_AdjacentFind)
   EXPECT_EQ(FwdIt(a + 1), cxx14::adjacent_find(f, l));
 }
 
-// 契约 algorithm.md §1 行 11：Count
 TEST(ApiConformanceAlgorithm, Row011_Count)
 {
   // CONFORMANCE-ROW: algorithm:11
@@ -220,7 +196,6 @@ TEST(ApiConformanceAlgorithm, Row011_Count)
   EXPECT_EQ(3, cxx14::count(InIt(a), InIt(a + 4), 1));
 }
 
-// 契约 algorithm.md §1 行 12：CountIf
 TEST(ApiConformanceAlgorithm, Row012_CountIf)
 {
   // CONFORMANCE-ROW: algorithm:12
@@ -229,7 +204,6 @@ TEST(ApiConformanceAlgorithm, Row012_CountIf)
   EXPECT_EQ(2, cxx14::count_if(InIt(a), InIt(a + 4), is_even));
 }
 
-// 契约 algorithm.md §1 行 13：Mismatch3
 TEST(ApiConformanceAlgorithm, Row013_Mismatch3)
 {
   // CONFORMANCE-ROW: algorithm:13
@@ -242,7 +216,6 @@ TEST(ApiConformanceAlgorithm, Row013_Mismatch3)
   EXPECT_EQ(InIt(a + 1), cxx14::mismatch(f1, l1, f2).first);
 }
 
-// 契约 algorithm.md §1 行 14：Mismatch4
 TEST(ApiConformanceAlgorithm, Row014_Mismatch4)
 {
   // CONFORMANCE-ROW: algorithm:14
@@ -255,7 +228,6 @@ TEST(ApiConformanceAlgorithm, Row014_Mismatch4)
   EXPECT_EQ(l1, cxx14::mismatch(f1, l1, f2, l2).first);
 }
 
-// 契约 algorithm.md §1 行 15：Equal3
 TEST(ApiConformanceAlgorithm, Row015_Equal3)
 {
   // CONFORMANCE-ROW: algorithm:15
@@ -267,7 +239,6 @@ TEST(ApiConformanceAlgorithm, Row015_Equal3)
   EXPECT_TRUE(cxx14::equal(f1, l1, f2));
 }
 
-// 契约 algorithm.md §1 行 16：Equal4
 TEST(ApiConformanceAlgorithm, Row016_Equal4)
 {
   // CONFORMANCE-ROW: algorithm:16
@@ -280,7 +251,6 @@ TEST(ApiConformanceAlgorithm, Row016_Equal4)
   EXPECT_TRUE(cxx14::equal(f1, l1, f2, l2, same_int));
 }
 
-// 契约 algorithm.md §1 行 17：IsPermutation3
 TEST(ApiConformanceAlgorithm, Row017_IsPermutation3)
 {
   // CONFORMANCE-ROW: algorithm:17
@@ -292,7 +262,6 @@ TEST(ApiConformanceAlgorithm, Row017_IsPermutation3)
   EXPECT_TRUE(cxx14::is_permutation(f1, l1, f2));
 }
 
-// 契约 algorithm.md §1 行 18：IsPermutation4
 TEST(ApiConformanceAlgorithm, Row018_IsPermutation4)
 {
   // CONFORMANCE-ROW: algorithm:18
@@ -304,7 +273,6 @@ TEST(ApiConformanceAlgorithm, Row018_IsPermutation4)
   EXPECT_TRUE(cxx14::is_permutation(f1, l1, f2, l2));
 }
 
-// 契约 algorithm.md §1 行 19：Search
 TEST(ApiConformanceAlgorithm, Row019_Search)
 {
   // CONFORMANCE-ROW: algorithm:19
@@ -316,7 +284,6 @@ TEST(ApiConformanceAlgorithm, Row019_Search)
   EXPECT_EQ(FwdIt(a + 1), cxx14::search(f, l, pf, pl));
 }
 
-// 契约 algorithm.md §1 行 20：SearchN
 TEST(ApiConformanceAlgorithm, Row020_SearchN)
 {
   // CONFORMANCE-ROW: algorithm:20
@@ -327,7 +294,6 @@ TEST(ApiConformanceAlgorithm, Row020_SearchN)
   EXPECT_EQ(FwdIt(a + 1), cxx14::search_n(f, l, 2, 2));
 }
 
-// 契约 algorithm.md §1 行 21：Copy
 TEST(ApiConformanceAlgorithm, Row021_Copy)
 {
   // CONFORMANCE-ROW: algorithm:21
@@ -340,7 +306,6 @@ TEST(ApiConformanceAlgorithm, Row021_Copy)
   EXPECT_EQ(out + 4, cxx14::copy(InIt(a), InIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 22：CopyBackward
 TEST(ApiConformanceAlgorithm, Row022_CopyBackward)
 {
   // CONFORMANCE-ROW: algorithm:22
@@ -354,7 +319,6 @@ TEST(ApiConformanceAlgorithm, Row022_CopyBackward)
   EXPECT_EQ(0, out[0]);
 }
 
-// 契约 algorithm.md §1 行 23：CopyIf
 TEST(ApiConformanceAlgorithm, Row023_CopyIf)
 {
   // CONFORMANCE-ROW: algorithm:23
@@ -367,7 +331,6 @@ TEST(ApiConformanceAlgorithm, Row023_CopyIf)
   EXPECT_EQ(out + 3, cxx14::copy_if(InIt(a), InIt(a + 4), out, is_pos));
 }
 
-// 契约 algorithm.md §1 行 24：CopyN
 TEST(ApiConformanceAlgorithm, Row024_CopyN)
 {
   // CONFORMANCE-ROW: algorithm:24
@@ -380,7 +343,6 @@ TEST(ApiConformanceAlgorithm, Row024_CopyN)
   EXPECT_EQ(out + 3, cxx14::copy_n(InIt(a), 3, out));
 }
 
-// 契约 algorithm.md §1 行 25：Move
 TEST(ApiConformanceAlgorithm, Row025_Move)
 {
   // CONFORMANCE-ROW: algorithm:25
@@ -393,7 +355,6 @@ TEST(ApiConformanceAlgorithm, Row025_Move)
   EXPECT_EQ(out + 4, cxx14::move(InIt(a), InIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 26：MoveBackward
 TEST(ApiConformanceAlgorithm, Row026_MoveBackward)
 {
   // CONFORMANCE-ROW: algorithm:26
@@ -407,7 +368,6 @@ TEST(ApiConformanceAlgorithm, Row026_MoveBackward)
   EXPECT_EQ(0, out[0]);
 }
 
-// 契约 algorithm.md §1 行 27：SwapRanges
 TEST(ApiConformanceAlgorithm, Row027_SwapRanges)
 {
   // CONFORMANCE-ROW: algorithm:27
@@ -421,7 +381,6 @@ TEST(ApiConformanceAlgorithm, Row027_SwapRanges)
   EXPECT_EQ(FwdIt(c + 4), cxx14::swap_ranges(FwdIt(a), FwdIt(a + 4), FwdIt(c)));
 }
 
-// 契约 algorithm.md §1 行 28：TransformUnary
 TEST(ApiConformanceAlgorithm, Row028_TransformUnary)
 {
   // CONFORMANCE-ROW: algorithm:28
@@ -434,7 +393,6 @@ TEST(ApiConformanceAlgorithm, Row028_TransformUnary)
   EXPECT_EQ(out + 4, cxx14::transform(InIt(a), InIt(a + 4), out, inc_int));
 }
 
-// 契约 algorithm.md §1 行 29：TransformBinary
 TEST(ApiConformanceAlgorithm, Row029_TransformBinary)
 {
   // CONFORMANCE-ROW: algorithm:29
@@ -447,7 +405,6 @@ TEST(ApiConformanceAlgorithm, Row029_TransformBinary)
   EXPECT_EQ(out + 4, cxx14::transform(InIt(a), InIt(a + 4), InIt(b), out, add_int));
 }
 
-// 契约 algorithm.md §1 行 30：Fill
 TEST(ApiConformanceAlgorithm, Row030_Fill)
 {
   // CONFORMANCE-ROW: algorithm:30
@@ -461,7 +418,6 @@ TEST(ApiConformanceAlgorithm, Row030_Fill)
   EXPECT_EQ(7, a[3]);
 }
 
-// 契约 algorithm.md §1 行 31：FillN
 TEST(ApiConformanceAlgorithm, Row031_FillN)
 {
   // CONFORMANCE-ROW: algorithm:31
@@ -475,7 +431,6 @@ TEST(ApiConformanceAlgorithm, Row031_FillN)
   EXPECT_EQ(out + 3, cxx14::fill_n(out, 3, 5));
 }
 
-// 契约 algorithm.md §1 行 32：Generate
 TEST(ApiConformanceAlgorithm, Row032_Generate)
 {
   // CONFORMANCE-ROW: algorithm:32
@@ -489,7 +444,6 @@ TEST(ApiConformanceAlgorithm, Row032_Generate)
   EXPECT_TRUE(a[0] > 0);
 }
 
-// 契约 algorithm.md §1 行 33：GenerateN
 TEST(ApiConformanceAlgorithm, Row033_GenerateN)
 {
   // CONFORMANCE-ROW: algorithm:33
@@ -503,7 +457,6 @@ TEST(ApiConformanceAlgorithm, Row033_GenerateN)
   EXPECT_EQ(out + 3, cxx14::generate_n(out, 3, gen_next));
 }
 
-// 契约 algorithm.md §1 行 34：Remove
 TEST(ApiConformanceAlgorithm, Row034_Remove)
 {
   // CONFORMANCE-ROW: algorithm:34
@@ -516,7 +469,6 @@ TEST(ApiConformanceAlgorithm, Row034_Remove)
   EXPECT_EQ(FwdIt(a + 3), cxx14::remove(FwdIt(a), FwdIt(a + 4), 0));
 }
 
-// 契约 algorithm.md §1 行 35：RemoveIf
 TEST(ApiConformanceAlgorithm, Row035_RemoveIf)
 {
   // CONFORMANCE-ROW: algorithm:35
@@ -529,7 +481,6 @@ TEST(ApiConformanceAlgorithm, Row035_RemoveIf)
   EXPECT_EQ(FwdIt(a + 1), cxx14::remove_if(FwdIt(a), FwdIt(a + 4), is_pos));
 }
 
-// 契约 algorithm.md §1 行 36：RemoveCopy
 TEST(ApiConformanceAlgorithm, Row036_RemoveCopy)
 {
   // CONFORMANCE-ROW: algorithm:36
@@ -542,7 +493,6 @@ TEST(ApiConformanceAlgorithm, Row036_RemoveCopy)
   EXPECT_EQ(out + 3, cxx14::remove_copy(InIt(a), InIt(a + 4), out, 0));
 }
 
-// 契约 algorithm.md §1 行 37：RemoveCopyIf
 TEST(ApiConformanceAlgorithm, Row037_RemoveCopyIf)
 {
   // CONFORMANCE-ROW: algorithm:37
@@ -555,7 +505,6 @@ TEST(ApiConformanceAlgorithm, Row037_RemoveCopyIf)
   EXPECT_EQ(out + 1, cxx14::remove_copy_if(InIt(a), InIt(a + 4), out, is_pos));
 }
 
-// 契约 algorithm.md §1 行 38：Replace
 TEST(ApiConformanceAlgorithm, Row038_Replace)
 {
   // CONFORMANCE-ROW: algorithm:38
@@ -569,7 +518,6 @@ TEST(ApiConformanceAlgorithm, Row038_Replace)
   EXPECT_EQ(9, a[0]);
 }
 
-// 契约 algorithm.md §1 行 39：ReplaceIf
 TEST(ApiConformanceAlgorithm, Row039_ReplaceIf)
 {
   // CONFORMANCE-ROW: algorithm:39
@@ -583,7 +531,6 @@ TEST(ApiConformanceAlgorithm, Row039_ReplaceIf)
   EXPECT_EQ(9, a[3]);
 }
 
-// 契约 algorithm.md §1 行 40：ReplaceCopy
 TEST(ApiConformanceAlgorithm, Row040_ReplaceCopy)
 {
   // CONFORMANCE-ROW: algorithm:40
@@ -596,7 +543,6 @@ TEST(ApiConformanceAlgorithm, Row040_ReplaceCopy)
   EXPECT_EQ(out + 4, cxx14::replace_copy(InIt(a), InIt(a + 4), out, 0, 9));
 }
 
-// 契约 algorithm.md §1 行 41：ReplaceCopyIf
 TEST(ApiConformanceAlgorithm, Row041_ReplaceCopyIf)
 {
   // CONFORMANCE-ROW: algorithm:41
@@ -609,7 +555,6 @@ TEST(ApiConformanceAlgorithm, Row041_ReplaceCopyIf)
   EXPECT_EQ(out + 4, cxx14::replace_copy_if(InIt(a), InIt(a + 4), out, is_pos, 9));
 }
 
-// 契约 algorithm.md §1 行 42：Reverse
 TEST(ApiConformanceAlgorithm, Row042_Reverse)
 {
   // CONFORMANCE-ROW: algorithm:42
@@ -623,7 +568,6 @@ TEST(ApiConformanceAlgorithm, Row042_Reverse)
   EXPECT_EQ(6, a[0]);
 }
 
-// 契约 algorithm.md §1 行 43：ReverseCopy
 TEST(ApiConformanceAlgorithm, Row043_ReverseCopy)
 {
   // CONFORMANCE-ROW: algorithm:43
@@ -636,7 +580,6 @@ TEST(ApiConformanceAlgorithm, Row043_ReverseCopy)
   EXPECT_EQ(out + 4, cxx14::reverse_copy(BidiIt(a), BidiIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 44：Rotate
 TEST(ApiConformanceAlgorithm, Row044_Rotate)
 {
   // CONFORMANCE-ROW: algorithm:44
@@ -649,7 +592,6 @@ TEST(ApiConformanceAlgorithm, Row044_Rotate)
   EXPECT_EQ(FwdIt(a + 3), cxx14::rotate(FwdIt(a), FwdIt(a + 1), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 45：RotateCopy
 TEST(ApiConformanceAlgorithm, Row045_RotateCopy)
 {
   // CONFORMANCE-ROW: algorithm:45
@@ -662,7 +604,6 @@ TEST(ApiConformanceAlgorithm, Row045_RotateCopy)
   EXPECT_EQ(out + 4, cxx14::rotate_copy(FwdIt(a), FwdIt(a + 1), FwdIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 46：Shuffle
 TEST(ApiConformanceAlgorithm, Row046_Shuffle)
 {
   // CONFORMANCE-ROW: algorithm:46
@@ -678,7 +619,6 @@ TEST(ApiConformanceAlgorithm, Row046_Shuffle)
   EXPECT_EQ(4, (int)(l - f));
 }
 
-// 契约 algorithm.md §1 行 48：Unique
 TEST(ApiConformanceAlgorithm, Row048_Unique)
 {
   // CONFORMANCE-ROW: algorithm:48
@@ -690,7 +630,6 @@ TEST(ApiConformanceAlgorithm, Row048_Unique)
   EXPECT_EQ(FwdIt(a + 4), cxx14::unique(FwdIt(a), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 49：UniqueCopy
 TEST(ApiConformanceAlgorithm, Row049_UniqueCopy)
 {
   // CONFORMANCE-ROW: algorithm:49
@@ -701,7 +640,6 @@ TEST(ApiConformanceAlgorithm, Row049_UniqueCopy)
   EXPECT_EQ(out + 4, cxx14::unique_copy(InIt(a), InIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 50：Partition
 TEST(ApiConformanceAlgorithm, Row050_Partition)
 {
   // CONFORMANCE-ROW: algorithm:50
@@ -712,7 +650,6 @@ TEST(ApiConformanceAlgorithm, Row050_Partition)
   EXPECT_TRUE(cxx14::partition(FwdIt(a), FwdIt(a + 4), is_pos) != FwdIt());
 }
 
-// 契约 algorithm.md §1 行 51：StablePartition
 TEST(ApiConformanceAlgorithm, Row051_StablePartition)
 {
   // CONFORMANCE-ROW: algorithm:51
@@ -723,7 +660,6 @@ TEST(ApiConformanceAlgorithm, Row051_StablePartition)
   EXPECT_TRUE(cxx14::stable_partition(FwdIt(a), FwdIt(a + 4), is_pos) != FwdIt());
 }
 
-// 契约 algorithm.md §1 行 52：PartitionCopy
 TEST(ApiConformanceAlgorithm, Row052_PartitionCopy)
 {
   // CONFORMANCE-ROW: algorithm:52
@@ -737,7 +673,6 @@ TEST(ApiConformanceAlgorithm, Row052_PartitionCopy)
   EXPECT_EQ(t + 3, r.first);
 }
 
-// 契约 algorithm.md §1 行 53：IsPartitioned
 TEST(ApiConformanceAlgorithm, Row053_IsPartitioned)
 {
   // CONFORMANCE-ROW: algorithm:53
@@ -748,7 +683,6 @@ TEST(ApiConformanceAlgorithm, Row053_IsPartitioned)
   EXPECT_FALSE(cxx14::is_partitioned(FwdIt(a), FwdIt(a + 4), is_pos));
 }
 
-// 契约 algorithm.md §1 行 54：PartitionPoint
 TEST(ApiConformanceAlgorithm, Row054_PartitionPoint)
 {
   // CONFORMANCE-ROW: algorithm:54
@@ -759,7 +693,6 @@ TEST(ApiConformanceAlgorithm, Row054_PartitionPoint)
   EXPECT_EQ(FwdIt(a + 4), cxx14::partition_point(FwdIt(a), FwdIt(a + 4), is_even));
 }
 
-// 契约 algorithm.md §1 行 55：Sort
 TEST(ApiConformanceAlgorithm, Row055_Sort)
 {
   // CONFORMANCE-ROW: algorithm:55
@@ -775,7 +708,6 @@ TEST(ApiConformanceAlgorithm, Row055_Sort)
   EXPECT_EQ(1, vec[0]);
 }
 
-// 契约 algorithm.md §1 行 56：StableSort
 TEST(ApiConformanceAlgorithm, Row056_StableSort)
 {
   // CONFORMANCE-ROW: algorithm:56
@@ -790,7 +722,6 @@ TEST(ApiConformanceAlgorithm, Row056_StableSort)
   EXPECT_EQ(1, vec[0]);
 }
 
-// 契约 algorithm.md §1 行 57：PartialSort
 TEST(ApiConformanceAlgorithm, Row057_PartialSort)
 {
   // CONFORMANCE-ROW: algorithm:57
@@ -805,7 +736,6 @@ TEST(ApiConformanceAlgorithm, Row057_PartialSort)
   EXPECT_EQ(1, vec[0]);
 }
 
-// 契约 algorithm.md §1 行 58：PartialSortCopy
 TEST(ApiConformanceAlgorithm, Row058_PartialSortCopy)
 {
   // CONFORMANCE-ROW: algorithm:58
@@ -818,7 +748,6 @@ TEST(ApiConformanceAlgorithm, Row058_PartialSortCopy)
   EXPECT_EQ(vec + 2, cxx14::partial_sort_copy(InIt(a), InIt(a + 4), vec, vec + 2));
 }
 
-// 契约 algorithm.md §1 行 59：NthElement
 TEST(ApiConformanceAlgorithm, Row059_NthElement)
 {
   // CONFORMANCE-ROW: algorithm:59
@@ -833,7 +762,6 @@ TEST(ApiConformanceAlgorithm, Row059_NthElement)
   EXPECT_EQ(2, vec[1]);
 }
 
-// 契约 algorithm.md §1 行 60：IsSorted
 TEST(ApiConformanceAlgorithm, Row060_IsSorted)
 {
   // CONFORMANCE-ROW: algorithm:60
@@ -845,7 +773,6 @@ TEST(ApiConformanceAlgorithm, Row060_IsSorted)
   EXPECT_TRUE(cxx14::is_sorted(FwdIt(a), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 61：IsSortedUntil
 TEST(ApiConformanceAlgorithm, Row061_IsSortedUntil)
 {
   // CONFORMANCE-ROW: algorithm:61
@@ -857,7 +784,6 @@ TEST(ApiConformanceAlgorithm, Row061_IsSortedUntil)
   EXPECT_EQ(FwdIt(a + 4), cxx14::is_sorted_until(FwdIt(a), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 62：LowerBound
 TEST(ApiConformanceAlgorithm, Row062_LowerBound)
 {
   // CONFORMANCE-ROW: algorithm:62
@@ -869,7 +795,6 @@ TEST(ApiConformanceAlgorithm, Row062_LowerBound)
   EXPECT_EQ(FwdIt(a + 1), cxx14::lower_bound(FwdIt(a), FwdIt(a + 4), 2));
 }
 
-// 契约 algorithm.md §1 行 63：UpperBound
 TEST(ApiConformanceAlgorithm, Row063_UpperBound)
 {
   // CONFORMANCE-ROW: algorithm:63
@@ -881,7 +806,6 @@ TEST(ApiConformanceAlgorithm, Row063_UpperBound)
   EXPECT_EQ(FwdIt(a + 2), cxx14::upper_bound(FwdIt(a), FwdIt(a + 4), 2));
 }
 
-// 契约 algorithm.md §1 行 64：EqualRange
 TEST(ApiConformanceAlgorithm, Row064_EqualRange)
 {
   // CONFORMANCE-ROW: algorithm:64
@@ -894,7 +818,6 @@ TEST(ApiConformanceAlgorithm, Row064_EqualRange)
   EXPECT_EQ(FwdIt(a + 1), cxx14::equal_range(FwdIt(a), FwdIt(a + 4), 2).first);
 }
 
-// 契约 algorithm.md §1 行 65：BinarySearch
 TEST(ApiConformanceAlgorithm, Row065_BinarySearch)
 {
   // CONFORMANCE-ROW: algorithm:65
@@ -906,7 +829,6 @@ TEST(ApiConformanceAlgorithm, Row065_BinarySearch)
   EXPECT_TRUE(cxx14::binary_search(FwdIt(a), FwdIt(a + 4), 2));
 }
 
-// 契约 algorithm.md §1 行 66：Merge
 TEST(ApiConformanceAlgorithm, Row066_Merge)
 {
   // CONFORMANCE-ROW: algorithm:66
@@ -919,7 +841,6 @@ TEST(ApiConformanceAlgorithm, Row066_Merge)
   EXPECT_TRUE(cxx14::merge(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2), out, less_int) != out);
 }
 
-// 契约 algorithm.md §1 行 67：InplaceMerge
 TEST(ApiConformanceAlgorithm, Row067_InplaceMerge)
 {
   // CONFORMANCE-ROW: algorithm:67
@@ -933,7 +854,6 @@ TEST(ApiConformanceAlgorithm, Row067_InplaceMerge)
   EXPECT_EQ(1, L.front());
 }
 
-// 契约 algorithm.md §1 行 68：SetUnion
 TEST(ApiConformanceAlgorithm, Row068_SetUnion)
 {
   // CONFORMANCE-ROW: algorithm:68
@@ -945,7 +865,6 @@ TEST(ApiConformanceAlgorithm, Row068_SetUnion)
   EXPECT_TRUE(cxx14::set_union(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2), out) != out);
 }
 
-// 契约 algorithm.md §1 行 69：SetIntersection
 TEST(ApiConformanceAlgorithm, Row069_SetIntersection)
 {
   // CONFORMANCE-ROW: algorithm:69
@@ -957,7 +876,6 @@ TEST(ApiConformanceAlgorithm, Row069_SetIntersection)
   EXPECT_TRUE(cxx14::set_intersection(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2), out) >= out);
 }
 
-// 契约 algorithm.md §1 行 70：SetDifference
 TEST(ApiConformanceAlgorithm, Row070_SetDifference)
 {
   // CONFORMANCE-ROW: algorithm:70
@@ -969,7 +887,6 @@ TEST(ApiConformanceAlgorithm, Row070_SetDifference)
   EXPECT_TRUE(cxx14::set_difference(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2), out) >= out);
 }
 
-// 契约 algorithm.md §1 行 71：SetSymmetricDifference
 TEST(ApiConformanceAlgorithm, Row071_SetSymmetricDifference)
 {
   // CONFORMANCE-ROW: algorithm:71
@@ -981,7 +898,6 @@ TEST(ApiConformanceAlgorithm, Row071_SetSymmetricDifference)
   EXPECT_TRUE(cxx14::set_symmetric_difference(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2), out) >= out);
 }
 
-// 契约 algorithm.md §1 行 72：Includes
 TEST(ApiConformanceAlgorithm, Row072_Includes)
 {
   // CONFORMANCE-ROW: algorithm:72
@@ -994,7 +910,6 @@ TEST(ApiConformanceAlgorithm, Row072_Includes)
   EXPECT_FALSE(cxx14::includes(InIt(a), InIt(a + 4), InIt(c), InIt(c + 2)));
 }
 
-// 契约 algorithm.md §1 行 73：MakeHeap
 TEST(ApiConformanceAlgorithm, Row073_MakeHeap)
 {
   // CONFORMANCE-ROW: algorithm:73
@@ -1009,7 +924,6 @@ TEST(ApiConformanceAlgorithm, Row073_MakeHeap)
   EXPECT_TRUE(cxx14::is_heap(RandIt(vec), RandIt(vec + 4)));
 }
 
-// 契约 algorithm.md §1 行 74：PushHeap
 TEST(ApiConformanceAlgorithm, Row074_PushHeap)
 {
   // CONFORMANCE-ROW: algorithm:74
@@ -1024,7 +938,6 @@ TEST(ApiConformanceAlgorithm, Row074_PushHeap)
   EXPECT_EQ(9, a[0]);
 }
 
-// 契约 algorithm.md §1 行 75：PopHeap
 TEST(ApiConformanceAlgorithm, Row075_PopHeap)
 {
   // CONFORMANCE-ROW: algorithm:75
@@ -1038,7 +951,6 @@ TEST(ApiConformanceAlgorithm, Row075_PopHeap)
   EXPECT_TRUE(cxx14::is_heap(RandIt(a), RandIt(a + 3)));
 }
 
-// 契约 algorithm.md §1 行 76：SortHeap
 TEST(ApiConformanceAlgorithm, Row076_SortHeap)
 {
   // CONFORMANCE-ROW: algorithm:76
@@ -1052,7 +964,6 @@ TEST(ApiConformanceAlgorithm, Row076_SortHeap)
   EXPECT_TRUE(cxx14::is_sorted(RandIt(a), RandIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 77：IsHeap
 TEST(ApiConformanceAlgorithm, Row077_IsHeap)
 {
   // CONFORMANCE-ROW: algorithm:77
@@ -1065,7 +976,6 @@ TEST(ApiConformanceAlgorithm, Row077_IsHeap)
   EXPECT_TRUE(cxx14::is_heap(RandIt(a), RandIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 78：IsHeapUntil
 TEST(ApiConformanceAlgorithm, Row078_IsHeapUntil)
 {
   // CONFORMANCE-ROW: algorithm:78
@@ -1078,7 +988,6 @@ TEST(ApiConformanceAlgorithm, Row078_IsHeapUntil)
   EXPECT_EQ(RandIt(a + 4), cxx14::is_heap_until(RandIt(a), RandIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 79：Min
 TEST(ApiConformanceAlgorithm, Row079_Min)
 {
   // CONFORMANCE-ROW: algorithm:79
@@ -1088,7 +997,6 @@ TEST(ApiConformanceAlgorithm, Row079_Min)
   EXPECT_EQ(2, cxx14::min(x, y));
 }
 
-// 契约 algorithm.md §1 行 80：Max
 TEST(ApiConformanceAlgorithm, Row080_Max)
 {
   // CONFORMANCE-ROW: algorithm:80
@@ -1098,7 +1006,6 @@ TEST(ApiConformanceAlgorithm, Row080_Max)
   EXPECT_EQ(5, cxx14::max(x, y));
 }
 
-// 契约 algorithm.md §1 行 81：MinElement
 TEST(ApiConformanceAlgorithm, Row081_MinElement)
 {
   // CONFORMANCE-ROW: algorithm:81
@@ -1110,7 +1017,6 @@ TEST(ApiConformanceAlgorithm, Row081_MinElement)
   EXPECT_EQ(FwdIt(a), cxx14::min_element(FwdIt(a), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 82：MaxElement
 TEST(ApiConformanceAlgorithm, Row082_MaxElement)
 {
   // CONFORMANCE-ROW: algorithm:82
@@ -1122,7 +1028,6 @@ TEST(ApiConformanceAlgorithm, Row082_MaxElement)
   EXPECT_EQ(FwdIt(a + 3), cxx14::max_element(FwdIt(a), FwdIt(a + 4)));
 }
 
-// 契约 algorithm.md §1 行 83：MinmaxElement
 TEST(ApiConformanceAlgorithm, Row083_MinmaxElement)
 {
   // CONFORMANCE-ROW: algorithm:83
@@ -1135,7 +1040,6 @@ TEST(ApiConformanceAlgorithm, Row083_MinmaxElement)
   EXPECT_EQ(FwdIt(a), cxx14::minmax_element(FwdIt(a), FwdIt(a + 4)).first);
 }
 
-// 契约 algorithm.md §1 行 84：Minmax
 TEST(ApiConformanceAlgorithm, Row084_Minmax)
 {
   // CONFORMANCE-ROW: algorithm:84
@@ -1146,7 +1050,6 @@ TEST(ApiConformanceAlgorithm, Row084_Minmax)
   EXPECT_EQ(2, cxx14::minmax(x, y).first);
 }
 
-// 契约 algorithm.md §1 行 85：LexCompare
 TEST(ApiConformanceAlgorithm, Row085_LexCompare)
 {
   // CONFORMANCE-ROW: algorithm:85
@@ -1160,7 +1063,6 @@ TEST(ApiConformanceAlgorithm, Row085_LexCompare)
   EXPECT_FALSE(cxx14::lexicographical_compare(InIt(a), InIt(a + 4), InIt(c), InIt(c + 4), less_int));
 }
 
-// 契约 algorithm.md §1 行 86：NextPermutation
 TEST(ApiConformanceAlgorithm, Row086_NextPermutation)
 {
   // CONFORMANCE-ROW: algorithm:86
@@ -1170,7 +1072,6 @@ TEST(ApiConformanceAlgorithm, Row086_NextPermutation)
   EXPECT_TRUE(cxx14::next_permutation(BidiIt(a), BidiIt(a + 3)));
 }
 
-// 契约 algorithm.md §1 行 87：PrevPermutation
 TEST(ApiConformanceAlgorithm, Row087_PrevPermutation)
 {
   // CONFORMANCE-ROW: algorithm:87
@@ -1180,7 +1081,6 @@ TEST(ApiConformanceAlgorithm, Row087_PrevPermutation)
   EXPECT_TRUE(cxx14::prev_permutation(BidiIt(a), BidiIt(a + 3)));
 }
 
-// 契约 algorithm.md §1 行 88：Accumulate
 TEST(ApiConformanceAlgorithm, Row088_Accumulate)
 {
   // CONFORMANCE-ROW: algorithm:88
@@ -1192,7 +1092,6 @@ TEST(ApiConformanceAlgorithm, Row088_Accumulate)
   EXPECT_EQ(12, cxx14::accumulate(InIt(a), InIt(a + 4), 0));
 }
 
-// 契约 algorithm.md §1 行 89：InnerProduct
 TEST(ApiConformanceAlgorithm, Row089_InnerProduct)
 {
   // CONFORMANCE-ROW: algorithm:89
@@ -1205,7 +1104,6 @@ TEST(ApiConformanceAlgorithm, Row089_InnerProduct)
   EXPECT_TRUE(cxx14::inner_product(InIt(a), InIt(a + 4), InIt(b), 0) >= 0);
 }
 
-// 契约 algorithm.md §1 行 90：PartialSum
 TEST(ApiConformanceAlgorithm, Row090_PartialSum)
 {
   // CONFORMANCE-ROW: algorithm:90
@@ -1216,7 +1114,6 @@ TEST(ApiConformanceAlgorithm, Row090_PartialSum)
   EXPECT_EQ(out + 4, cxx14::partial_sum(InIt(a), InIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 91：AdjacentDifference
 TEST(ApiConformanceAlgorithm, Row091_AdjacentDifference)
 {
   // CONFORMANCE-ROW: algorithm:91
@@ -1227,7 +1124,6 @@ TEST(ApiConformanceAlgorithm, Row091_AdjacentDifference)
   EXPECT_EQ(out + 4, cxx14::adjacent_difference(InIt(a), InIt(a + 4), out));
 }
 
-// 契约 algorithm.md §1 行 92：Iota
 TEST(ApiConformanceAlgorithm, Row092_Iota)
 {
   // CONFORMANCE-ROW: algorithm:92
@@ -1239,7 +1135,6 @@ TEST(ApiConformanceAlgorithm, Row092_Iota)
   EXPECT_EQ(5, out[0]);
 }
 
-// 契约 algorithm.md §1 行 101：IterSwapSwap
 TEST(ApiConformanceAlgorithm, Row101_IterSwapSwap)
 {
   // CONFORMANCE-ROW: algorithm:101
@@ -1255,7 +1150,6 @@ TEST(ApiConformanceAlgorithm, Row101_IterSwapSwap)
   EXPECT_EQ(2, w1.v);
 }
 
-// 契约 algorithm.md §1 行 102：RandomAccessSortConstraint
 TEST(ApiConformanceAlgorithm, Row102_RandomAccessSortConstraint)
 {
   // CONFORMANCE-ROW: algorithm:102

@@ -1,34 +1,13 @@
-/* ===========================================================================
- * algorithm move-only 元素矩阵：stable_sort / inplace_merge / remove /
- * remove_if / unique / stable_partition（R4 A-R4-ALGO-001/002/003 回归）。
- *
- * 元素类型与 probe/round4/traits_algo_iter/mo/mo.hpp 同构造：
- *   - 拷贝构造/拷贝赋值私有且不定义（不可拷贝）；
- *   - 仅 tag<MoveOnly> 移动构造/移动赋值（真搬移、源对象置 -1）。
- * C++14 [alg.sorting]（stable_sort 只要求 MoveConstructible + MoveAssignable）
- * 与 [alg.modifying.operations]（remove/remove_if/unique/stable_partition 的
- * 搬移语义）都允许 move-only 元素，本 TU 验证 cxx14 移植版同样成立。
- *
- * 覆盖矩阵：
- *   stable_sort      : 2 元素最小丢元素用例、小/中规模、已排序、逆序、
- *                      含重复、降序比较器；
- *   inplace_merge    : 1+1 / 2+2 最小丢元素用例、含重复、较大双半区；
- *   remove/remove_if : 全删、无删、中间/尾部删、重复值；
- *   unique           : 空/单元素、全不重复（原实现自移动风险）、前导重复组、
- *                      多组重复、谓词版；
- *   stable_partition : 混合奇偶、全 true、全 false、单元素、含重复；
- *   另附 copy-only 类型非 move 路径的行为对照（保持既有语义）。
- *
- * 判定口径：只比较“存活前缀”的值序列与算法返回迭代器；moved-from 的尾部
- * 元素状态属“未指定”，不参与比较（与 C++14 标准一致）。
- * =========================================================================== */
+/* algorithm move-only 元素矩阵：stable_sort / inplace_merge / remove /
+ * remove_if / unique / stable_partition 都只要求 MoveConstructible +
+ * MoveAssignable；判定只比较存活前缀，moved-from 尾部状态按标准不参与比较。 */
 
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/move/move.hpp>
 
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
+/* 该用例刻意触发 -Wbind-to-temporary-copy 形态（语义不变），仅 clang 对该诊断告警 → 文件内定点抑制。 */
 #if defined(__clang__)
 # pragma clang diagnostic ignored "-Wbind-to-temporary-copy"
 #endif
@@ -168,7 +147,7 @@ void reference_stable_sort_desc(int *__v, int __n)
 /* ------------------------------------------------------------------------- */
 /* stable_sort                                                               */
 /* ------------------------------------------------------------------------- */
-TEST(AlgorithmMoveOnly, StableSortMinimalTwo) // A-R4-ALGO-001 最小复现
+TEST(AlgorithmMoveOnly, StableSortMinimalTwo) // 最小复现
 {
 	{
 		MoveOnly a[2];
@@ -254,7 +233,7 @@ TEST(AlgorithmMoveOnly, StableSortWithCompare)
 
 TEST(AlgorithmMoveOnly, StableSortCopyOnlyUnchanged)
 {
-	/* 拷贝-only 类型走拷贝回退分支，语义与旧实现一致 */
+	/* 拷贝-only 类型走拷贝回退分支，语义不变 */
 	const int in[6] = {4, 2, 6, 2, 4, 0};
 	int exp[6];
 	CopyOnly a[6];
@@ -270,7 +249,7 @@ TEST(AlgorithmMoveOnly, StableSortCopyOnlyUnchanged)
 /* ------------------------------------------------------------------------- */
 /* inplace_merge                                                             */
 /* ------------------------------------------------------------------------- */
-TEST(AlgorithmMoveOnly, InplaceMergeMinimalFour) // A-R4-ALGO-002 最小复现
+TEST(AlgorithmMoveOnly, InplaceMergeMinimalFour) // 最小复现
 {
 	MoveOnly b[4];
 	const int in[4] = {1, 2, 3, 4};
@@ -391,7 +370,7 @@ TEST(AlgorithmMoveOnly, RemoveIfTail)
 /* ------------------------------------------------------------------------- */
 /* unique                                                                    */
 /* ------------------------------------------------------------------------- */
-TEST(AlgorithmMoveOnly, UniqueAllDistinct) // 旧实现此处对 move-only 自移动搬空
+TEST(AlgorithmMoveOnly, UniqueAllDistinct) // 全不重复时不得对 move-only 自移动搬空
 {
 	const int in[6] = {1, 2, 3, 4, 5, 6};
 	MoveOnly a[6];

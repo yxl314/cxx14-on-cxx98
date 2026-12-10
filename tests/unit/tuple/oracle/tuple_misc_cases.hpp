@@ -1,13 +1,13 @@
 #ifndef CXX14_TESTS_TUPLE_MISC_CASES_HPP
 #define CXX14_TESTS_TUPLE_MISC_CASES_HPP 1
 
-/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
+/* ODR 卫生：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
  * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
  * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
  * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
  * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
 
-/* 语言侧判定（task-154）：不用 `__cplusplus` —— MSVC 在 `/std:c++14` 下仍为
+/* 语言侧判定：不用 `__cplusplus` —— MSVC 在 `/std:c++14` 下仍为
  * 199711L（除非 /Zc:__cplusplus），会让参考侧走 C++98 分支并引用 cxx14::tag。
  * 由参考侧 TU 定义 TUPLE_MISC_ORACLE_USE_STD 标识 C++14 侧。 */
 #if defined(TUPLE_MISC_ORACLE_USE_STD)

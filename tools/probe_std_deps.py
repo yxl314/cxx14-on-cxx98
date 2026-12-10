@@ -43,9 +43,22 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+from gate import profile                                    # noqa: E402
+from gate.layout import resolve_repo                        # noqa: E402
+from gate.proc import run as _run                           # noqa: E402
+from gate.results import CLASS_LABEL                        # noqa: E402
+from gate.results import Results as Result                  # noqa: E402
+from gate.source import (COMMENT_RE, INCLUDE_ANY_RE, STRING_RE,  # noqa: E402
+                         iter_files, read_text, rel_posix,
+                         strip_code)
+
+PROF = profile.load()
 
 # ---------------------------------------------------------------------------
 # 允许的头文件集合
@@ -102,14 +115,14 @@ WINDOWS_OS_HEADERS = (
 # mingw-w64 与 Linux 上的 clang-cl 都**无法**编译它（mingw 的 <intrin.h> 缺
 # `_InterlockedExchange8`；Linux clang-cl 缺 MSVC 标准库头）。因此真实验证只有两条：
 #   1) 本机可用的 MSVC 编译器（Windows 原生 cl.exe / clang-cl，或 CXX14_MSVC_CXX 指定）；
-#   2) tools/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
+#   2) tools/config/msvc_header_evidence.json 记录的**原生 MSVC 编译证据**（逐头 sha256 绑定）：
 #      头内容一变证据即失效（FAIL[C] 要求重新录制），不允许用旧证据掩盖新问题。
 WINDOWS_MSVC_HEADERS = (
     "cxx14/detail/platform/compiler/msvc_atomic.hpp",
 )
 WINDOWS_HEADERS = WINDOWS_OS_HEADERS + WINDOWS_MSVC_HEADERS
-# 原生 MSVC 证据文件（与本脚本同目录：tools/msvc_header_evidence.json）
-MSVC_EVIDENCE_NAME = "msvc_header_evidence.json"
+# 原生 MSVC 证据文件（相对本脚本目录：tools/config/msvc_header_evidence.json）
+MSVC_EVIDENCE_NAME = os.path.join("config", "msvc_header_evidence.json")
 # S3 owner 路径：平台层（detail/platform/**）拥有编译器/OS/宿主词汇兼容宏
 # （compat 别名、C++11 词汇桥、标准 ATOMIC_*_LOCK_FREE/Windows 宏卫生等），
 # 这些非 CXX14_ 宏按 owner 归属判 B（不是 per-file 白名单）。
@@ -159,11 +172,10 @@ COMPILER_MACRO = re.compile(
     r"__LP64__|__x86_64__|__i386__|__aarch64__|__EXCEPTIONS|__GXX_ABI_VERSION|"
     r"__INT[0-9]+_TYPE__|__UINT[0-9]+_TYPE__|__INTPTR_TYPE__|__UINTPTR_TYPE__")
 
-INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)
+INCLUDE_RE = INCLUDE_ANY_RE
 DEFINE_RE = re.compile(
     r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)(.*)$', re.M)
-COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
-STRING_RE = re.compile(r'"(\\.|[^"\\])*"')
+# COMMENT_RE / STRING_RE / strip_code：统一取自 gate.source（单一实现口径）。
 DIRECTIVE_RE = re.compile(
     r'^[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*)$', re.M)
 
@@ -235,56 +247,7 @@ LINK_STDIMPL_RE = re.compile(r"^_ZSt|^_ZNSt|^_ZNKSt|^_ZTVNSt")
 #       明细保留在报告中；默认**登记为 C 类、不计入门禁 FAIL**（task-141：
 #       centos6 等无交叉工具链的机器不应因纯环境缺证据挡住验收）；
 #       带 --strict-c 时恢复旧行为（C 也计 FAIL，用于有完整交叉环境的机器）。
-CLASS_LABEL = {"A": "[A]", "B": "[B]", "C": "[C]"}
-
-
-class Result(object):
-    def __init__(self):
-        self.rows = []
-
-    def add(self, item, detail, ok, hint="", klass=None):
-        self.rows.append({"item": item, "detail": detail, "ok": bool(ok),
-                          "hint": hint, "klass": klass})
-        tag = CLASS_LABEL.get(klass, "")
-        print("%-52s %s%s%s" % (item[:52], "PASS" if ok else "FAIL", tag,
-                                "" if ok else "  <- " + hint))
-        return ok
-
-    def ok(self):
-        return all(r["ok"] for r in self.rows)
-
-    def summary(self, strict_c=False):
-        bad = [r for r in self.rows if not r["ok"]]
-        a = [r for r in bad if r.get("klass") == "A"]
-        c = [r for r in bad if r.get("klass") == "C"]
-        b = [r for r in self.rows if r.get("klass") == "B" and r["ok"]]
-        # C 类 = 纯环境缺证据（交叉工具链/平台证据不可得）：默认登记、不计 FAIL；
-        # --strict-c 时恢复为门禁失败（有完整交叉环境的机器用）。
-        hard = [r for r in bad if r.get("klass") != "C"]
-        if strict_c:
-            hard = bad
-        print("\n小结：%d 项，FAIL %d 项"
-              "（A 真实违规 %d 项、C 客观未验证 %d 项%s、B 已按 owner 规则收口 %d 项）"
-              % (len(self.rows), len(hard), len(a), len(c),
-                 "" if not strict_c else "，--strict-c 计 FAIL", len(b)))
-        print("  C 类处置：%s" % (
-            "计 FAIL（--strict-c）" if strict_c else "已登记明细、默认不计 FAIL"))
-        if a:
-            print("  A 类真实违规清单：")
-            for r in a:
-                print("    - %s：%s" % (r["item"], r["hint"]))
-        if c:
-            print("  C 类客观未验证（%s）：" % (
-                "计 FAIL" if strict_c else "登记，不计 FAIL"))
-            for r in c:
-                print("    - %s：%s" % (r["item"], r["detail"]))
-        return 0 if not hard else 1
-
-
-def strip_code(text):
-    t = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    t = STRING_RE.sub('""', t)
-    return t
+# CLASS_LABEL 与 Result（逐项 PASS/FAIL + 分类小结）统一取自 gate.results。
 
 
 def classify_header(rel, name):
@@ -321,17 +284,13 @@ def scan(repo_root, results):
         results.add("S1 头文件扫描", "目录不存在: %s" % inc_root, False)
         return
     base = os.path.dirname(inc_root)  # .../include
-    headers = []
-    for dp, _dn, fns in os.walk(inc_root):
-        for fn in sorted(fns):
-            if fn.endswith(".hpp"):
-                headers.append(os.path.join(dp, fn))
+    # 一次读取全部头文件（rel/原文），供 S1/S2/S3/GNU 风格多轮复用。
+    units = [(rel_posix(p, base), read_text(p))
+             for p in iter_files(inc_root, (".hpp",))]
     bad_inc, bad_tok, bad_mac, platform_files = [], [], [], set()
     platform_mac, restored_mac, guarded_mac = [], [], []
     c99_hits, compile_files, registered_inc = [], [], []
-    for p in headers:
-        rel = os.path.relpath(p, base).replace(os.sep, "/")
-        raw = open(p, encoding="utf-8", errors="replace").read()
+    for rel, raw in units:
         code = strip_code(raw)
         # S1 include 分类
         for quote, name in INCLUDE_RE.findall(raw):
@@ -385,7 +344,7 @@ def scan(repo_root, results):
         if builtins or abi:
             compile_files.append((rel, builtins, abi))
 
-    s1_detail = "%d 个头文件；违规 %d 处" % (len(headers), len(bad_inc))
+    s1_detail = "%d 个头文件；违规 %d 处" % (len(units), len(bad_inc))
     if registered_inc:
         s1_detail += ("；B 类登记（MSVC 专属 C++11 标准头，仅限登记对）%d 处：%s"
                       % (len(registered_inc),
@@ -411,9 +370,7 @@ def scan(repo_root, results):
     # 零容忍：GNU 风格设施只允许存在于隔离层 owner（ext_shim.hpp）；模块头里
     # 的每一条命中都是真实违规（A），输出精确 file:line/token 清单交 owner。
     gn, gn_owner = [], []
-    for p in headers:
-        rel = os.path.relpath(p, base).replace(os.sep, "/")
-        raw = open(p, encoding="utf-8", errors="replace").read()
+    for rel, raw in units:
         code = strip_code(raw)
         for m in GNU_STYLE_RE.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
@@ -443,7 +400,7 @@ def scan(repo_root, results):
     top = sorted(compile_files, key=lambda x: -(x[1] + x[2]))[:5]
     print("\n[统计] 内建/ABI 运行时使用 Top5：" +
           "；".join("%s(builtin=%d,abi=%d)" % t for t in top))
-    return headers
+    return [rel for rel, _raw in units]
 
 
 def find_cxx(arg_cxx):
@@ -457,13 +414,23 @@ def find_cxx(arg_cxx):
 
 
 def run(cmd, cwd=None):
-    try:
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, cwd=cwd)
-        out, _ = p.communicate()
-        return p.returncode, out.decode("utf-8", "replace")
-    except OSError as e:
-        return 127, str(e)
+    return _run(cmd, timeout=600, cwd=cwd)
+
+
+STRICT_FLAGS = ["-std=c++98", "-Wall", "-Wextra", "-pedantic",
+                "-fsyntax-only"]
+
+
+def compile_tu(cxx, inc, body, tmpdir, name, extra=None):
+    """把 body 写成 ``tmpdir/name`` 并按统一 C++98 严告警旗标 -fsyntax-only
+    编译；返回 (rc, 告警行列表, 全部输出)。S8/S9/S11/S11b 共用同一旗标口径。"""
+    tu = os.path.join(tmpdir, name)
+    with open(tu, "w", encoding="utf-8") as fp:
+        fp.write(body)
+    cmd = [cxx] + STRICT_FLAGS + ["-I", inc] + list(extra or []) + [tu]
+    rc, out = run(cmd)
+    warns = [l for l in out.splitlines() if "warning:" in l]
+    return rc, warns, out
 
 
 def link_check(repo_root, cxx, results, tmpdir):
@@ -568,12 +535,7 @@ def degraded_compile_checks(repo_root, cxx, results, tmpdir):
     ]
     for label, body, extra in cases:
         name = "degraded_" + re.sub(r"\W+", "_", label)[:40] + ".cpp"
-        tu = os.path.join(tmpdir, name)
-        open(tu, "w").write(body)
-        cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
-               "-fsyntax-only", "-I", inc] + extra + [tu]
-        rc, out = run(cmd)
-        warns = [l for l in out.splitlines() if "warning:" in l]
+        rc, warns, out = compile_tu(cxx, inc, body, tmpdir, name, extra)
         results.add(label, "rc=%d warn=%d" % (rc, len(warns)),
                     rc == 0 and not warns,
                     (warns[:2] or out.splitlines()[:2]) and "；".join(
@@ -602,19 +564,15 @@ def single_order_check(repo_root, cxx, results, tmpdir):
         return
 
     # ---- 1) 静态扫描 ----
-    all_headers = []
-    for dp, _dn, fns in os.walk(inc_root):
-        for fn in sorted(fns):
-            if fn.endswith(".hpp"):
-                all_headers.append(os.path.join(dp, fn))
     static_bad = []
     # 这些名字/接口在全部公开头里都不应出现（注释先剔除）
     banned_pat = re.compile(
         r"\bmemory_order[A-Za-z_]*\b|\batomic_[a-z_]+_explicit\b|"
         r"\batomic_thread_fence\b|\batomic_signal_fence\b")
+    all_headers = iter_files(inc_root, (".hpp",))
     for p in all_headers:
-        rel = os.path.relpath(p, inc).replace(os.sep, "/")
-        code = strip_code(open(p, encoding="utf-8", errors="replace").read())
+        rel = rel_posix(p, inc)
+        code = strip_code(read_text(p))
         for m in banned_pat.finditer(code):
             line = code.count("\n", 0, m.start()) + 1
             static_bad.append("%s:%d %s" % (rel, line, m.group(0)))
@@ -720,23 +678,16 @@ def header_selfcontained_check(repo_root, cxx, results, tmpdir):
     """
     inc_root = os.path.join(repo_root, "include", "cxx14")
     base = os.path.dirname(inc_root)
-    headers = []
-    for dp, _dn, fns in os.walk(inc_root):
-        for fn in sorted(fns):
-            if fn.endswith(".hpp"):
-                headers.append(os.path.relpath(os.path.join(dp, fn), base)
-                               .replace(os.sep, "/"))
-    tu = os.path.join(tmpdir, "header_selfcontained.cpp")
+    headers = [rel_posix(p, base) for p in iter_files(inc_root, (".hpp",))]
     bad = []
     unverified = []
     for rel in sorted(headers):
         if rel in WINDOWS_HEADERS:
             continue  # 由 S11b 的 mingw-w64 交叉编译给真实结果
-        open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
-        rc, out = run([cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
-                       "-fsyntax-only", "-I", os.path.join(repo_root, "include"),
-                       tu])
-        warns = [l for l in out.splitlines() if "warning:" in l]
+        rc, warns, out = compile_tu(
+            cxx, os.path.join(repo_root, "include"),
+            "#include <%s>\nint main() { return 0; }\n" % rel,
+            tmpdir, "header_selfcontained.cpp")
         if rc != 0 or warns:
             errs = [l for l in out.splitlines() if "error:" in l][:1]
             text = "%s(rc=%d,w=%d)%s" % (rel, rc, len(warns),
@@ -803,12 +754,9 @@ def _windows_cross_check(repo_root, results, tmpdir):
     inc = os.path.join(repo_root, "include")
     rows = []
     for rel in WINDOWS_OS_HEADERS:
-        tu = os.path.join(tmpdir, "win_cross.cpp")
-        open(tu, "w").write("#include <%s>\nint main() { return 0; }\n" % rel)
-        cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",
-               "-fsyntax-only", "-I", inc] + extra + [tu]
-        rc, out = run(cmd)
-        warns = [l for l in out.splitlines() if "warning:" in l]
+        rc, warns, out = compile_tu(
+            cxx, inc, "#include <%s>\nint main() { return 0; }\n" % rel,
+            tmpdir, "win_cross.cpp", extra)
         guard = (rc != 0 and not warns and "error: #error" in out)
         if rc == 0 and not warns:
             state = "PASS"
@@ -1214,7 +1162,7 @@ def main():
                     help="合成树自检：违规必须 FAIL、无放行名单")
     ap.add_argument("--record-msvc-evidence", action="store_true",
                     help="在装有 MSVC 的机器上录制 Windows MSVC 专属头的原生编译证据"
-                         "（写出 tools/msvc_header_evidence.json，逐头 sha256 绑定）")
+                         "（写出 tools/config/msvc_header_evidence.json，逐头 sha256 绑定）")
     args = ap.parse_args()
 
     if args.selftest:
@@ -1223,14 +1171,9 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     repo = args.repo or os.path.join(here, "..")
     repo = os.path.abspath(repo)
-    # 源码根（含 include/cxx14 的目录）：新布局 --repo 仓库根（include/ 在根下）；
-    # 旧布局 --repo .（include/ 在 src 下）；也接受旧的 --repo 仓库根写法。
-    if os.path.isdir(os.path.join(repo, "include", "cxx14")):
-        scan_root = repo
-    elif os.path.isdir(os.path.join(repo, "src", "include", "cxx14")):
-        scan_root = os.path.join(repo, "src")
-    else:
-        scan_root = repo
+    # 源码根定位（新布局 include/<pkg> / 旧布局 src/include/<pkg>）统一由
+    # gate.layout 提供；定位失败即报错退出，不再静默回退。
+    scan_root = resolve_repo(repo, PROF.package, tool="probe_std_deps").src
     if args.record_msvc_evidence:
         return record_msvc_evidence(scan_root)
     print("== probe_std_deps：%s" % scan_root)

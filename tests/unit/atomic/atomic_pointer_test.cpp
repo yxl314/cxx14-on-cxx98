@@ -1,13 +1,11 @@
-// ===========================================================================
-// atomic_pointer_test.cpp —— 指针原子算术契约（[atomics.types.generic] 指针特化）
+// 指针原子算术契约（[atomics.types.generic] 指针特化）。
 //
 // atomic<T*>：load/store/exchange/CAS 之外，fetch_add/fetch_sub 以**元素**为
 // 单位（内部乘 sizeof(T)）；++/--（前后缀）、+=/-= 返回新/旧指针；difference_type
-// = ptrdiff_t；value_type = T*。历史 BUG-atomic-005：FORCE_LOCK/FORCE_SYNC 下
-// 指针原子必须也走选中后端（本 TU 只测默认后端语义；三后端一致性在
-// atomic_backend_*.cpp 中各自锁定同一组期望值）。
+// = ptrdiff_t；value_type = T*。FORCE_LOCK/FORCE_SYNC 下指针原子也必须走选中
+// 后端（本 TU 只测默认后端语义；三后端一致性在 atomic_backend_*.cpp 中各自锁定
+// 同一组期望值）。
 // 黑盒：只 include <cxx14/atomic/atomic.hpp>。
-// ===========================================================================
 
 #include <gtest/gtest.h>
 

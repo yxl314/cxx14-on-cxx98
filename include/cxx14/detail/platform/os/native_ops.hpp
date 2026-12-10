@@ -1,13 +1,11 @@
 #ifndef CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP
 #define CXX14_DETAIL_CONCURRENCY_NATIVE_OPS_HPP 1
 
-// ===========================================================================
-// cxx14/detail/concurrency/native_ops.hpp —— concurrency 模块原生操作私有收口
+// cxx14/detail/platform/os/native_ops.hpp —— concurrency 模块原生操作私有收口
 //
-// first batch raw 穿透收口（V-RAW-002..005）：公开 concurrency 头只保留标准语义；
-// __gthread_* 原生类型/函数与 current_concurrency_backend 直呼在本模块私有
-// detail 内统一包装成 native_* 入口。owner = concurrency 模块。
-// ===========================================================================
+// 公开 concurrency 头只保留标准语义；__gthread_* 原生类型/函数与
+// current_concurrency_backend 直呼在本模块私有 detail 内统一包装成 native_*
+// 入口。owner = concurrency 模块。
 
 #include <cxx14/detail/concurrency/gthread.hpp>
 #include <cxx14/detail/platform/os/concurrency_backend.hpp>

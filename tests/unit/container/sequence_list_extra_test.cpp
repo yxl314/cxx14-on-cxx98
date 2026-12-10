@@ -1,7 +1,5 @@
-// ===========================================================================
-// sequence_list_extra_test.cpp —— cxx14 序列容器契约测试（测试重写 Phase 1）
-//
-// 补齐 list 的**移动赋值分派 / 区间插入分派 / resize 异常 / remove 自引用**边界：
+// cxx14 序列容器契约测试：list 的**移动赋值分派 / 区间插入分派 / resize 异常 /
+// remove 自引用**边界。
 //   * operator=(tag) 的 _M_move_assign 分派：propagate/always_equal 为 true 的
 //     O(1) 节点窃取路径，以及 false 且分配器不等的逐元素移动路径；
 //   * insert(pos, 0, value) 返回 pos；insert(pos, input_first, input_last)；
@@ -11,8 +9,7 @@
 //   * emplace 0~8 元、splice 三种形态在异常/边界下的行为。
 //
 // 标准依据：C++14 [list] 23.3.5 / [container.requirements] 23.2；
-// cppreference C++14 list 页面。契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
+// 契约文件：docs/test-contract/container-sequences.md
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -127,9 +124,6 @@ struct IntInputIt
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. operator=(tag)：O(1) 节点窃取 vs 分配器不等时逐元素移动
-// ---------------------------------------------------------------------------
 TEST(SequenceListExtra, move_assign_dispatch)
 {
   // 默认分配器（always_equal）-> true_type：清空后 O(1) 窃取节点
@@ -177,9 +171,6 @@ TEST(SequenceListExtra, move_assign_dispatch)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 2. insert / assign 分派边界
-// ---------------------------------------------------------------------------
 TEST(SequenceListExtra, insert_assign_dispatch)
 {
   cxx14::list<int> l;
@@ -224,9 +215,6 @@ TEST(SequenceListExtra, insert_assign_dispatch)
   EXPECT_EQ(22, *(++l.begin()));
 }
 
-// ---------------------------------------------------------------------------
-// 3. resize(n) 增长的异常回滚（_M_default_append catch 路径）
-// ---------------------------------------------------------------------------
 TEST(SequenceListExtra, resize_exception_rollback)
 {
   ThrowDefault::reset();
@@ -245,9 +233,6 @@ TEST(SequenceListExtra, resize_exception_rollback)
   EXPECT_EQ(0, ThrowDefault::live);
 }
 
-// ---------------------------------------------------------------------------
-// 4. remove / remove_if 自引用（实参为链表自身元素）路径
-// ---------------------------------------------------------------------------
 TEST(SequenceListExtra, remove_self_reference)
 {
   int a[4] = {1, 2, 3, 2};
@@ -270,9 +255,6 @@ TEST(SequenceListExtra, remove_self_reference)
   EXPECT_EQ(3, m.back());
 }
 
-// ---------------------------------------------------------------------------
-// 5. splice 三种形态（含自身/边界）与 emplace 0~8 元
-// ---------------------------------------------------------------------------
 TEST(SequenceListExtra, splice_and_emplace)
 {
   // splice(pos, other)：跨容器整表拼接 + other 变空

@@ -1,25 +1,11 @@
-// ===========================================================================
-// unordered_allocator_copy_assign_test.cpp —— A-R5-ALLOC-001
-// unordered_map / unordered_multimap / unordered_set / unordered_multiset
-// 拷贝赋值在有状态不等分配器下不得跨 allocator 释放
-//
-// 缺陷（v8.0.0）：`_Hashtable::operator=` 无条件 copy-and-swap —— 副本用
-// __ht 的分配器实例分配，swap 只换存储不换分配器实例，临时对象析构时用
-// __ht 的实例释放本对象旧存储（跨 allocator deallocate，UB）。
-//
-// 修复后（std C++14 语义）：
-//   * POC-CA=false：目标分配器保持不变、源分配器不受影响，双方元素完整；
-//   * POC-CA=true ：目标分配器被复制赋值为源分配器实例（id 变为 1）；
-//   * 无论哪种判据，析构阶段 badMM==0（存储只由分配它的实例释放）。
-//
-// 探针分配器在分配块头写实例 id；deallocate 时 id 不符计入 g_mismatch
-// （跨 allocator deallocate 的检测）。
-//
+// unordered_allocator_copy_assign_test.cpp —— 有状态不等分配器下的拷贝赋值：
+// POC-CA=false 时目标分配器保持不变、源不受影响；POC-CA=true 时目标分配器被复制赋值为
+// 源实例。两种判据下都不跨 allocator 释放（探针分配器在块头写实例 id，deallocate 不符即记 g_mismatch）。
 // 黑盒：只 include <cxx14/container/container.hpp>，不触 detail/。
-// ===========================================================================
 #include <gtest/gtest.h>
 
-/* v8.1 warning 矩阵：该用例刻意触发 -Wself-assign-overloaded 形态（语义不变），仅 clang≥13 对该诊断告警（旧 clang 无此诊断，写 pragma 会触发 -Wunknown-pragmas）→ 按 __has_warning 门控定点抑制。 */
+/* 该用例刻意触发 -Wself-assign-overloaded（语义不变）；仅 clang>=13 有此诊断，
+ * 旧 clang 写 pragma 会触发 -Wunknown-pragmas → 按 __has_warning 门控定点抑制。 */
 #if defined(__clang__)
 # if __has_warning("-Wself-assign-overloaded")
 #  pragma clang diagnostic ignored "-Wself-assign-overloaded"

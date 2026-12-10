@@ -4,159 +4,26 @@
 // ===========================================================================
 // cxx14/move/move.hpp —— 纯 C++98 的“移动语义”三件套（tag / rvalue / move）
 //
-// 背景
-//   本仓库的基线是从 GCC 6.4 libstdc++ 搬来的智能指针实现，按 C++14 编写。
-//   要把它们改成纯 C++98，最大的障碍之一是“移动语义”：C++98 没有右值引用，
-//   也就没有 T(T&&) / T& operator=(T&&) / std::move / std::forward。
+// C++98 没有右值引用，也没有 T(T&&) / std::move / std::forward；本头用“显式标记 +
+// 持有式载体 + 调用点糖”复刻 C++14 的移动调用点形状，使 GCC 源码可以逐行改造：
+//   T y(std::move(x));  -> T y(cxx14::move(x));
+//   T(T&& __x)          -> T(const cxx14::tag<T>& __x)
+//   T& operator=(T&&)   -> T& operator=(const cxx14::tag<T>&)
+// 构件：tag<T>（调用点标记，单指针、开销≈0，get() 返回可写 T&）；rvalue<T>（持有式
+// 载体，T 就地对齐存储在内部、构造即窃取，工厂返回值形态，单次消费）；move_traits<T>
+// /move_traits_base<T>（公开定制点：steal_from/destroy/move_to_heap/nothrow_move）；
+// move/move_if_noexcept/fwd/swap/exchange。
 //
-//   本头用“显式标记 + 持有式载体 + 调用点糖”复刻 C++14 的移动调用点形状，
-//   使 GCC 源码可以逐行改造：
+// 使用契约：tag 只在一条完整表达式内借用（跨语句用 rvalue<T> 存包装）；移动后源对象
+// 「有效但内容未指定」；自定义类型需实现 tag 移动构造/赋值或特化 move_traits<T>；
+// C++98 的 copy-init `T d = f()` 仍不可用（用 T d(f()) 或先存载体）。
 //
-//     C++14 源码                       改造后的 C++98 源码
-//     -----------------------------     ------------------------------------
-//     T y(std::move(x));           ->   T y(cxx14::move(x));
-//     T(T&& __x)                   ->   T(const cxx14::tag<T>& __x)
-//     T& operator=(T&&)            ->   T& operator=(const cxx14::tag<T>&)
-//     f(std::move(__x)) 转调       ->   f(cxx14::move(__x))    // tag 幂等
-//     return std::move(__x);       ->   return cxx14::move(__x);
-//
-// 构件
-//   1) tag<T>    调用点标记，不拥有对象；只有一个指针，开销 ≈ 0。
-//                - explicit tag(T&)：只能由 move() 显式产生；
-//                - T& get() const：即使 const tag<T>&，get() 仍返回可写 T&
-//                  （被标记的对象必须允许被搬空）；
-//                - 取地址一律经 cxx14::addressof：用户类型合法重载一元
-//                  operator&（COM/CComPtr 风格）时仍指向真实对象，显式 move、
-//                  swap/exchange 自交换保护、vector 扩容与 move_iterator 内部
-//                  构造 tag 的路径都不受影响（BUG-MOVE-001/COMPOSITE-004）；
-//                - T 允许为引用类型（utility 层 pair<T&,U> 的 tag 版 get 会产出
-//                  tag<T&>）：载体把 T 归一化为被引用类型存储，get() 返回该引用；
-//                  rvalue<T&> 仍不提供（持有式载体要求对象类型）。
-//   2) rvalue<T> 持有式载体（工厂返回值形态），派生自 tag<T>：
-//                **T 就地对齐存储在载体内部**（move_detail::aligned_buffer），
-//                载体自身不再额外 new 一个堆对象 —— 这是与早期实现最重要的
-//                区别（零额外堆分配）。
-//                - explicit rvalue(T*)：接管堆对象（窃取内容后释放堆壳）；
-//                - explicit rvalue(T&)：**构造即窃取**（T 有 tag 移动构造就用
-//                  移动，否则退化为拷贝），源对象进入“有效但内容未指定”状态；
-//                - rvalue(const tag<T>&)：非 explicit，从 tag 窃取，使
-//                  `rvalue<T> d = cxx14::move(x);` 这种“存包装”copy-init 合法；
-//                - rvalue(const rvalue&)：复制即转移（源载体被搬空）；
-//                - T* release()：把内容搬回堆并交出所有权（调用方 delete）；
-//                  空载体（已转移/已 release/由空指针构造）返回 0；
-//                - 未被消费时析构回收存储里的对象；
-//                - 空指针构造：rvalue<T>(0) 得到空载体（工厂可用它表示“没有
-//                  对象”），消费端必须先 empty() 检查；
-//                - 单次消费契约：载体被 T(const tag<T>&) 借用消费后，载体仍
-//                  持有被搬空的 moved-from 空壳（empty() 仍为 false，直到转移/
-//                  release/析构）；不要对空载体取 get() 或再次消费；
-//                - 异常安全：steal 抛异常时先回收 T* 形参交进来的堆壳再重抛；
-//                  destroy 违约抛异常时 ~rvalue 吞下（C++98 15.5.1）且载体先
-//                  置空（绝不二次 destroy）；release 在该情况下回收搬回堆的
-//                  副本后重抛，不泄漏。
-//   3) move_traits<T>  公开定制点：steal_from / destroy / move_to_heap /
-//                nothrow_move。默认协议实现见 move_traits_base<T>（move_traits
-//                默认派生自它）；默认 nothrow_move 按“T 是否有 tag 移动构造”
-//                自动判定（见 5)）。没有 tag 移动构造又不可拷贝的类型，特化
-//                move_traits<T> 即可接入自定义转移协议（同参考项目 libs 的做法）。
-//   3b) move_traits_base<T> 默认转移协议 + 默认 nothrow_move 申报位；特化
-//                move_traits 时若只想覆盖某一项（典型：把可能抛的移动降级为
-//                拷贝回退），派生本模板即可，不必重复实现三个转移操作。
-//   4) move(x)   调用点语法糖（对齐 C++14 std::move 的合法实参形状）：
-//                - move(T&)      非平凡资源左值 -> tag<T>；
-//                - move(T&)      平凡类型（非类/联合、非数组、非函数：算术、
-//                  指针、枚举、成员指针、long long 等扩展算术）-> T 副本
-//                  （move 即拷贝，源不变）；
-//                - move(tag<T>)  -> tag<T>（幂等）；
-//                - move(rvalue<T>) -> tag<T>（转基类标记，转移推迟到消费）；
-//                - move(T(&)[N]) 数组 -> 原样返回数组引用（no-op，含四 cv 形态）；
-//                - move(const T&) -> const T&（const 左值降级：C++14 std::move 对
-//                  const 实参给出 const T&&，本库给 const T&；消费端走拷贝，
-//                  move-only 类型在消费端自然报错）；
-//                - move(volatile T&) -> volatile T&（交付 volatile 引用 no-op，
-//                  无法被正常消费——与 C++14 返回 volatile T&& 的失败面一致）；
-//                - move(函数左值) -> 函数引用（no-op：函数没有可搬走的状态；
-//                  也避免 tag<Fn> 构造在函数实参上二义）。
-//                - 裸临时量/字面量仍不能作 move 实参（C++98 的 T& 绑不上右值，
-//                  见“已知局限”）。
-//   5) move_if_noexcept(T&)   C++14 std::move_if_noexcept 的近似：按公开定制点
-//                move_traits<T>::nothrow_move 选择 tag<T>（移动分支）或
-//                const T&（拷贝回退分支），规则与边界见同节注释。
-//   6) fwd / forward          受限“保类别转发”（单跳工厂转发；不能完美转发）。
-//   7) swap / exchange        move 感知 swap（类类型 + 数组）与 exchange 两入口。
-//   declval 不在此头重复实现：它由 type_traits 模块提供（<cxx14/type_traits/
-//   type_traits.hpp> 或伞头 <cxx14/cxx14.hpp> 可见）。
-//
-// 必须遵守的使用契约
-//   * 载体与 tag 都要注意生命周期：tag 只是“一条完整表达式内”的借用凭证；
-//     需要跨语句保存用 rvalue<T>（存包装）或 T 本身。
-//   * 移动后源对象“有效但内容未指定”：写移动构造/赋值的人必须把源资源置空。
-//   * 移动语义不是语言自动提供的：被移动类型需实现
-//         T(const cxx14::tag<T>&);  T& operator=(const cxx14::tag<T>&);
-//     或特化 cxx14::move_traits<T>。
-//   * C++98 的 copy-init `T d = f()`（f 返回载体）仍不可用：它要求 T 的拷贝
-//     构造可访问（C++98 8.5/14，即便拷贝被省略）。请用直接初始化
-//         T d(f());
-//     或先存包装再消费
-//         rvalue<T> w = f();  T d(w);
-//     （参考项目 libs 的《移动语义》文档对这几种形态有同样的结论。）
-//
-// B 类边界（对齐 docs/cxx14兼容说明.md §4 / docs/cxx14模拟-02-STL.md §4；
-// B = 部分可模拟，以下边界必须显式保留、不得假装与 C++14 等价）
-//   1) 移动必须显式：tag<T> 的构造是 explicit，只能由 cxx14::move(x)（或载体
-//      / 手写 tag 直接初始化）产生。普通左值不会隐式变成 tag，因此不会“顺手”
-//      触发移动；显式拷贝一个 tag<T> 只复制这条借用凭证，不移动被标记对象。
-//   2) 不伪造 T&&：没有右值引用、引用折叠与完美转发；fwd/forward 只做单跳
-//      “保类别转发”，泛型转发按 const T& 拷贝（兼容说明 §4.7）。
-//   3) std 边界：tag<T> 不会触发 std 类型的移动入口（C++98 std 没有 tag 重载，
-//      本库无法注入）。把 cxx14::move(x) 传给 std::vector::push_back 一类
-//      “const T&”入口时：
-//        - T 可拷贝且实现了 tag 移动构造：先经 T(const tag<T>&) 构造出临时
-//          对象（源对象被搬空），再由 std 把临时对象拷进容器 —— 比 C++14 的
-//          移动多一次拷贝，源对象状态与 C++14 相同（被搬空）；
-//        - T 不可拷贝：std 容器要求拷贝，直接编译失败。
-//      结论：跨 std 边界只能拷贝，不要依赖 tag 获得 std 容器的移动优化。
-//   4) 退化（消费端）：const 左值经 move() 降级为 const T&（拷贝，源不变）；
-//      纯拷贝类型（无 tag 移动构造）没有消费 tag 的入口，`T d(move(x))` 会
-//      编译失败而不会静默拷贝 —— 这类类型请直接传左值（兼容说明 §4.5 的
-//      “退化为拷贝”在 C++98 由调用点选择拷贝入口兑现，不是 move() 自动降级）。
-//   5) noexcept / constexpr 拼写不模拟；move_if_noexcept 以公开定制点
-//      move_traits<T>::nothrow_move 近似“不抛”判定（兼容说明 §4.6，规则见
-//      本头 move_if_noexcept 一节）；C++14 的自动 noexcept 推导不可表达。
-//   6) 载体形态：兼容说明 §4.2 的 rvalue<T> 示意代码是“拷贝持有”的简化形态；
-//      本实现（承接参考项目 libs）是“就地存储 + 构造即窃取 + 未消费析构回收”
-//      的持有式载体，get() 返回 T&，且不要求 T 可拷贝。两者的语义目标（工厂
-//      安全返回、单次消费）一致；对外行为以本文件“构件”一节 2) 的说明为准。
-//
-// 已知局限
-//   * 没有引用折叠、没有完美转发：fwd/forward 只做“单跳保类别转发”，不能转发到
-//     任意函数，也无法保持实参的 cv/引用组合（见同节注释与能力对齐文档）。
-//   * 裸临时量/字面量不能作为 move 实参（T& 无法绑定右值）；需要搬临时对象时
-//     用工厂载体 rvalue<T>，或直接构造。const/volatile 左值可以 move，但结果是
-//     const/volatile 引用，消费端仍需拷贝路径（move-only 类型因此消费失败）。
-//   * noexcept/constexpr 拼写不模拟（C++98 语法）；move_if_noexcept 以公开定制点
-//     move_traits<T>::nothrow_move 近似“noexcept 可移动”（默认值按“存在 tag 移动
-//     入口”自动判定，显式特化可覆盖，规则见该节注释）。
-//   * 派生类移动构造不能直接用 `base(cxx14::move(o))`（o 是 tag<Derived>，
-//     tag 不做 Derived -> Base 跨类型转换）：按基类子对象重新打标，写成
-//         base(cxx14::move(static_cast<base&>(o.get())))
-//     （兼容说明 §4.3 约定 4 的 `base(cxx14::tag<base>(o))` 形态在本库不成立）。
-//   * swap 的泛型重载只覆盖类类型（标量/指针请用 std::swap：智能指针内部有
-//     `using std::swap; swap(指针, 指针)` 调用点，泛型重载若覆盖指针会与
-//     std::swap 二义）。数组 swap 逐层递归到最内层元素（支持多维数组）；
-//     const/volatile 对象与 const 元素数组不参与重载（编译期“无匹配”拒绝）。
-//   * exchange(T&, const T&) 与 exchange(T&, const tag<T>&) 都有自交换保护：
-//     旧值取出后不再对同一对象做自赋值；源对象按“已搬空”语义保留。
-//   * 载体就地存储 P21 起统一复用 <detail/aligned_buffer.hpp>（底层规范
-//     cxx14::aligned_storage，支持 1/2/4/8/16/32/64/128/256 对齐桶，含
-//     over-aligned）；超出桶范围/非法对齐在实例化期由 aligned_storage 主模板
-//     编译期拒绝，不会静默把对象放在错位地址上。经 compiler.hpp 探测对齐
-//     设施：GNU/Clang（__alignof__/__attribute__）与 MSVC（__alignof/
-//     __declspec）都走精确对齐。
-//   * 不把 tag<T> 隐式转换回 T&（会造成拷贝/移动重载二义性），保持显式。
-//   * 本头自带最小元编程设施（detail/traits_minimal.hpp，不拉完整
-//     type_traits 公开面）；对齐存储复用规范 aligned_storage。
-// ===========================================================================
+// B 类边界（docs/cxx14兼容说明.md §4 / docs/cxx14模拟-02-STL.md §4）：移动必须显式
+// （tag 构造 explicit，普通左值不会隐式移动）；不伪造 T&&、无引用折叠与完美转发
+// （fwd/forward 只做单跳保类别转发）；跨 std 边界只能拷贝；const/volatile 左值降级为
+// 引用（不窃取）；noexcept/constexpr 不模拟，move_if_noexcept 用公开定制点近似。
+// 已知局限：裸临时量/字面量不能作 move 实参；派生类移动构造需对基类子对象重新打标；
+// swap 泛型重载只覆盖类类型（标量/指针用 std::swap）。
 
 #include <cstddef>
 #include <new>
@@ -169,13 +36,10 @@
 /* 取真实地址（绕过用户重载的一元 operator&）：tag 必须缓存被标记对象的真实
    地址。用户类型合法重载 operator&（COM/CComPtr 风格代理/句柄）时，裸 &v 会
    取到代理对象地址甚至空指针，导致显式 move、swap/exchange 自交换保护、以及
-   vector 扩容 / move_iterator 内部构造 tag 的路径搬错对象或空指针崩溃
-   （BUG-MOVE-001 / COMPOSITE-004）。复用库内唯一实现 cxx14::addressof
-   （P22/D3 收口，零依赖叶子头，避免重复实现漂移）。
-   v8.1（T5 门禁收口）：唯一实现已迁到共享 support 层
-   <cxx14/detail/platform/support/addressof.hpp>（owner = platform，多模块
-   共享，不属于 iterator 单模块）；本模块只经私有 detail 适配头引入，避免
-   公共头跨模块 include detail（module_guard cross_module_detail）。 */
+   vector 扩容 / move_iterator 内部构造 tag 的路径搬错对象或空指针崩溃。
+   复用库内唯一实现 cxx14::addressof（零依赖叶子头，位于共享 support 层
+   <cxx14/detail/platform/support/addressof.hpp>，本模块只经私有 detail 适配头
+   引入，避免公共头跨模块 include detail）。 */
 #include <cxx14/move/detail/addressof_include.hpp>
 
 namespace cxx14
@@ -186,8 +50,8 @@ template<typename T> class tag;
 template<typename T> class rvalue;
 template<typename T> struct move_traits;
 
-// 本模块私有的最小元编程设施：P21 起统一来自 detail/traits_minimal.hpp
-// （不再复制 true_type / enable_if / remove_cv 等实现；见分析 D7）。
+// 本模块私有的最小元编程设施：来自 detail/traits_minimal.hpp（不复制
+// true_type / enable_if / remove_cv 等实现）。
 namespace move_detail
 {
 
@@ -248,14 +112,12 @@ struct is_function
 # pragma warning(pop)
 #endif
 
-// 平凡移动判据（参考《移动语义》S13 白名单的保守子集，改为“补集”写法）：
+// 平凡移动判据（保守子集，改为“补集”写法）：
 //   * 平凡 = 非类/联合、非数组、非函数 —— 即算术类型、指针、枚举、成员指针、
 //     以及编译器扩展算术（long long 等）都按“move 即拷贝”处理，与 C++14
 //     std::move 对它们的可观察行为一致；
 //   * 类/联合一律**不判平凡** —— 宁可走 tag 路径（不窃取），也不会把“平凡可
 //     拷贝但声明了窃取协议”的类型误判成平凡，避免源状态相反与双删风险。
-// （历史 bug：早期用“算术 + 指针”白名单，漏了枚举与成员指针，move(enum) /
-//  move(member ptr) 返回的 tag 无法被消费；本轮改为补集判据一并修复。）
 template<typename T>
 struct is_trivial_for_move
 {
@@ -275,7 +137,7 @@ public:
 template<typename T>
 struct is_tag_form : is_tag_impl<typename remove_cv<T>::type> { };
 
-// 载体值类型归一（BUG-MOVE-005 交叉线索）：C++98 没有引用折叠，若 tag 的模板
+// 载体值类型归一：C++98 没有引用折叠，若 tag 的模板
 // 实参 T 是引用类型（utility 层 pair<T&, U> 的 tag 版 get 的返回类型就是
 // tag<T&>），直接写 T& / T* 会形成“引用的引用 / 指向引用的指针”硬错误。
 // 本 trait 先把 T 归一化为被引用类型，再给出统一的引用形态，使
@@ -296,32 +158,28 @@ struct tag_value<T&>
 
 // ---------------------------------------------------------------------------
 // 对齐存储（对齐就地持有 T，替代“载体里放 T* 指向堆对象”）
-// ---------------------------------------------------------------------------
-// P21（分析 D8）：唯一实现见 <detail/aligned_buffer.hpp>（底层复用规范
-// cxx14::aligned_storage，1/2/4/8/16/32/64/128/256 对齐桶 + over-aligned）。
-// 这里保留 move_detail::aligned_buffer 名字的薄转发；载体 rvalue<T> 的
-// 大小/对齐与旧实现逐字节一致（max(sizeof(T), alignof(T))），公开布局不变。
-// 旧实现只到 128 对齐、且自带 move_align* 桶；P21 起随 aligned_storage
-// 支持到 256，超出桶范围仍在实例化期编译失败（不会静默错位）。
+// 唯一实现见 <detail/aligned_buffer.hpp>（底层复用规范 cxx14::aligned_storage，
+// 1/2/4/8/16/32/64/128/256 对齐桶 + over-aligned）。这里保留
+// move_detail::aligned_buffer 名字的薄转发；载体 rvalue<T> 的大小/对齐为
+// max(sizeof(T), alignof(T))，公开布局不变；超出桶范围仍在实例化期编译失败
+// （不会静默错位）。
 using ::cxx14::detail::aligned_buffer;
 
 // ---------------------------------------------------------------------------
 // “T 是否能由 tag<T> 直接初始化”检测（即 T 是否实现了 tag 移动构造）。
 //
 // 判定分两档（实现选择宏见平台层 type_traits_probe.hpp）：
-//   1) 有 __is_constructible 内建（CXX14_TT_CONSTRUCTIBLE）时用它：探测形态
-//      取库契约要求的 T(const tag<T>&)，与 steal_dispatch 实际调用同形。
-//      内建的访问检查按语言规则完成 —— 私有/受保护 tag 构造判 0，**不产生
-//      硬错误**；这是 clang 专有缺陷（A-R5-MOVE-001）的修复点：表达式探针把
-//      “访问检查”放在 SFINAE 直接上下文之外，clang 严格按标准报硬错误，
-//      使“私有 tag 构造 + 公有拷贝构造”的本可拷贝类型整段编不过（g++ 只是
-//      把同一次访问错误折叠成替换失败，才碰巧通过）。
+//   1) 有 __is_constructible 内建（CXX14_TT_CONSTRUCTIBLE）时用它：探测形态取库
+//      契约要求的 T(const tag<T>&)，与 steal_dispatch 实际调用同形。内建的访问检查
+//      按语言规则完成 —— 私有/受保护 tag 构造判 0，**不产生硬错误**（表达式探针把
+//      访问检查放在 SFINAE 直接上下文之外时，clang 会按标准报硬错误，使“私有 tag
+//      构造 + 公有拷贝构造”的可拷贝类型整段编不过；g++ 会把访问错误折叠成替换失败
+//      才碰巧通过）。
 //   2) 无内建的老编译器（GCC 4.4–9 等）：保留表达式探针 —— 把
-//      `sizeof(T(*(tag<T>*)0))` 放进函数形参类型做直接初始化表达式 SFINAE，
-//      无效时落到省略号重载。这些 GCC 实测把访问错误折叠为替换失败，与旧
-//      行为一致（clang 3.x 若无该内建，探针仍有硬错误风险，属 B 类边界）。
-//   注意：档 1 对“引用类型 T 的 tag<T&> 探针假阳性”这类旧探针副产物给出的是
-//   语义准确的 0；has_tag_ctor 是模块私有 detail，公开面用的是 move_traits。
+//      `sizeof(T(*(tag<T>*)0))` 放进函数形参类型做直接初始化表达式 SFINAE，无效时
+//      落到省略号重载。这些 GCC 把访问错误折叠为替换失败（clang 3.x 若无该内建，
+//      探针仍有硬错误风险，属 B 类边界）。
+//   注意：档 1 对“引用类型 T 的 tag<T&> 探针假阳性”这类旧探针副产物给出语义准确的 0。
 // ---------------------------------------------------------------------------
 template<typename T>
 struct has_tag_ctor
@@ -329,12 +187,11 @@ struct has_tag_ctor
 #if defined(CXX14_TT_CONSTRUCTIBLE)
 	enum { value = __is_constructible(T, const tag<T>&) ? 1 : 0 };
 #elif CXX14_COMPILER_MSVC
-	/* MSVC 无 CXX14_TT_CONSTRUCTIBLE 的退化分支（实测 19.x 恒有内建，本分支
-	   仅作能力缺失兜底）。MSVC 19.51 的 SFINAE 在**形参类型**里对依赖类型
-	   构造表达式做 sizeof 探测会误判为不可构造（同表达式放进 decltype/尾置
-	   返回类型则正确；GCC/Clang 两种写法等价）。MSVC 侧改用 trailing return
-	   type + decltype，语义相同：表达式合法 -> 匹配 int 重载返回 yes_type；
-	   不合法 -> 替换失败落省略号。 */
+	/* MSVC 无 CXX14_TT_CONSTRUCTIBLE 的退化分支（仅作能力缺失兜底）。MSVC 的
+	   SFINAE 在**形参类型**里对依赖类型构造表达式做 sizeof 探测会误判为不可构造
+	   （同表达式放进 decltype/尾置返回类型则正确；GCC/Clang 两种写法等价）。MSVC
+	   侧改用 trailing return type + decltype，语义相同：表达式合法 -> 匹配 int
+	   重载返回 yes_type；不合法 -> 替换失败落省略号。 */
 	template<typename U>
 	static auto test(int) -> decltype(U(*(tag<U>*)0), yes_type());
 
@@ -354,12 +211,11 @@ struct has_tag_ctor
 };
 
 // “T 是否能由 const tag<T>& 赋值”（即 T 是否实现了 tag 移动赋值）。
-// FIND-MOVE-001/002 修复：swap/exchange 的三交换/新值赋值需要 tag 赋值入口；
-// 只探测 tag 构造会把「explicit tag 构造 + 仅拷贝赋值」的合法类型误送入
-// tag 三交换，导致 `a = cxx14::move(b)` 无匹配硬错（std::swap 对等价类型
-// 可用）。有 __is_assignable 内建时用内建（访问检查按语言规则完成，私有
-// 拷贝赋值不产生硬错误）；老编译器（GCC 4.4–9）保留表达式探针（这些 GCC
-// 实测把访问错误折叠为替换失败，属 B 类边界，与 has_tag_ctor 同口径）。
+// swap/exchange 的三交换/新值赋值需要 tag 赋值入口；只探测 tag 构造会把「explicit
+// tag 构造 + 仅拷贝赋值」的合法类型误送入 tag 三交换，导致 `a = cxx14::move(b)`
+// 无匹配硬错（std::swap 对等价类型可用）。有 __is_assignable 内建时用内建（访问检查
+// 按语言规则完成，私有拷贝赋值不产生硬错误）；老编译器（GCC 4.4–9）保留表达式探针
+// （这些 GCC 把访问错误折叠为替换失败，属 B 类边界，与 has_tag_ctor 同口径）。
 template<typename T>
 struct has_tag_assign
 {
@@ -377,7 +233,7 @@ struct has_tag_assign
 };
 
 // “T 是否可拷贝赋值”（`T& = const T&`）：exchange tag 入口在无 tag 赋值时
-// 回退到拷贝赋值（FIND-MOVE-002 混合路径）。
+// 回退到拷贝赋值（混合路径）。
 template<typename T>
 struct has_copy_assign
 {
@@ -488,7 +344,7 @@ private:
 
 public:
 	// 由 move() 显式调用；explicit 保证不会有人靠隐式转换“顺手移动”。
-	// 取真实地址：裸 &v 会被用户重载的 operator& 劫持（BUG-MOVE-001），
+// 取真实地址：裸 &v 会被用户重载的 operator& 劫持，
 	// 这里统一走 cxx14::addressof。
 	explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
 
@@ -505,13 +361,11 @@ protected:
 	mutable _M_value_type* _M_ptr;
 };
 
-// P0 FIND-FUNCTIONAL-001（functional 模块狩猎缺陷，move 侧载体修复）：
-// void 惰性特化。bind() 的 tag<_Func> 重载族在显式 bind<void>(...) 时会被
-// 推导出 _Func=void，从而实例化形参类型 tag<void>；主模板会为 void 形成
-// void& 硬错误（move_detail::tag_value<void>，非立即上下文、无法在
-// functional 侧 SFINAE 淘汰）。void 没有可标记对象，本特化只提供“类型良构
-// 但不可构造”的占位：该候选在重载决议中因“无法把可调用体转成 tag<void>”
-// 被正常淘汰，而不是硬编译错误。
+// void 惰性特化。bind() 的 tag<_Func> 重载族在显式 bind<void>(...) 时会被推导出
+// _Func=void，从而实例化形参类型 tag<void>；主模板会为 void 形成 void& 硬错误
+// （move_detail::tag_value<void>，非立即上下文、无法在 functional 侧 SFINAE 淘汰）。
+// void 没有可标记对象，本特化只提供“类型良构但不可构造”的占位：该候选在重载决议中
+// 因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误。
 template<>
 class tag<void>
 {
@@ -534,7 +388,7 @@ public:
 		if (__p == 0)
 		{
 			// 空对象：允许工厂用 rvalue<T>(0) 表示“没有可交付对象”。消费端必须
-			// 先 empty() 检查（与单次消费契约一致；修复前会解引用空指针）。
+			// 先 empty() 检查（与单次消费契约一致）。
 			return;
 		}
 #if CXX14_COMPILER_HAS_EXCEPTIONS
@@ -576,10 +430,9 @@ public:
 	}
 
 	// 复制即转移：C++98 没有移动构造，载体复制 = 所有权转移，源载体被搬空。
-	// 异常安全（BUG-MOVE-003）：steal 成功后本载体已持有对象；此时源载体的
-	// destroy 若违约抛异常，异常绝不能从构造函数逸出——构造失败不会调用
-	// 本载体析构，已窃取对象会永久泄漏。_M_reset 已在内部先置空源载体，
-	// 故与 ~rvalue 同策略吞下，载体构造正常完成。
+// 异常安全：steal 成功后本载体已持有对象；此时源载体的 destroy 若违约抛异常，
+// 异常绝不能从构造函数逸出——构造失败不会调用本载体析构，已窃取对象会永久泄漏。
+// _M_reset 已在内部先置空源载体，故与 ~rvalue 同策略吞下，载体构造正常完成。
 	rvalue(const rvalue& __o) : tag<T>(0), _M_live(false)
 	{
 		if (__o._M_live)
@@ -623,8 +476,8 @@ public:
 				}
 				catch (...)
 				{
-					// 同复制构造/~rvalue 策略：源载体已置空，destroy 违约
-					// 抛异常时吞下，赋值本身已成功完成（BUG-MOVE-003 同源）。
+// 同复制构造/~rvalue 策略：源载体已置空，destroy 违约
+// 抛异常时吞下，赋值本身已成功完成。
 				}
 #endif
 			}
@@ -740,7 +593,7 @@ inline rvalue<T> make_rvalue_copy(T& v)
 // move：调用点语法糖（对齐 C++14 std::move，六入口 ①②③④⑤ + 降级入口 ⑥⑦）
 // ---------------------------------------------------------------------------
 // 入口表（①②③④⑤ 沿用参考项目 libs《移动语义》6.17 的六入口编号；
-// ⑥⑦ 是本轮为对齐 C++14 std::move 的 const/volatile 实参能力新增的降级入口）：
+// ⑥⑦ 是对齐 C++14 std::move 的 const/volatile 实参能力的降级入口）：
 //   ① 平凡类型（算术/指针）         -> T 副本（move 即拷贝，源不变）
 //   ② 非平凡资源左值                -> tag<T>
 //   ③ tag<T>                        -> tag<T>（幂等）
@@ -852,8 +705,8 @@ move(T& x)
 // ⑧ 函数左值：函数不能被“移动”，按引用原样返回（no-op）。C++14 std::move(f)
 // 返回 Fn&&，但函数没有可搬走的对象状态；本库等价地返回 Fn&，使
 // “把函数左值送进受限转发/取地址”这类写法保持可用。
-// （历史 bug：修复前 move(f) 会掉进 ② 的 tag<Fn> 分支，而 tag<Fn> 的构造同时
-//  匹配 tag(T&) 与 tag(T*)，在函数实参上二义 → 编译错误。）
+// （move(f) 若掉进 ② 的 tag<Fn> 分支，tag<Fn> 的构造同时匹配 tag(T&) 与 tag(T*)，
+//  在函数实参上二义 → 编译错误，故单列 ⑧。）
 template<typename T>
 inline typename move_detail::enable_if<
 	move_detail::is_function<T>::value, T&>::type
@@ -978,7 +831,7 @@ inline const P& forward(const P& p)
 namespace move_detail
 {
 
-// 三档分派（FIND-MOVE-001 修复）：
+// 三档分派：
 //   1) 有 tag 移动构造 + tag 移动赋值 -> 三次 tag 移动（零拷贝）；
 //   2) 只有 tag 移动构造、无 tag 赋值 -> 混合：标签构造临时量 + 拷贝赋值
 //      （`T tmp(move(a)); a = b; b = T(move(tmp));`）——覆盖「explicit tag
@@ -1027,7 +880,7 @@ struct swap_dispatch<false, _HasTagAssign>
 
 // 单个元素的 swap：自交换直接跳过（自移动保护在契约层还有一层）。
 // 地址比较必须绕过用户重载的 operator&（否则不同对象可能被误判为自交换，
-// 静默不交换；BUG-MOVE-001）。
+// 静默不交换）。
 template<typename T>
 inline void swap_one(T& a, T& b)
 {
@@ -1039,20 +892,18 @@ inline void swap_one(T& a, T& b)
 }
 
 // ---------------------------------------------------------------------------
-// 元素交换分派：pair / tuple 成员 swap 的公共唯一实现（v8.1 / T5 门禁收口）
+// 元素交换分派：pair / tuple 成员 swap 的公共唯一实现
 //
-// 复合类型（pair、tuple）的元素 swap 按元素能力分派，规则与 std 容器逐元素
-// swap 同口径：
+// 复合类型（pair、tuple）的元素 swap 按元素能力分派，规则与 std 容器逐元素 swap
+// 同口径：
 //   1) 元素有成员 swap（本库 pair/tuple 自身、unique_ptr 等）-> a.swap(b)，
 //      嵌套复合类型由此递归到最终标量；
 //   2) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换，
 //      move-only / 拷贝抛异常元素可用）；
 //   3) 其余 -> 调用方提供的兜底策略（pair 用 std::swap，tuple 用 ADL swap）。
 //
-// pair.hpp 的 __pair_has_member_swap/__pair_swap_impl 与 tuple.hpp 的
-// tuple_has_member_swap/tuple_swap_impl 原是同一 46 行分派框架的两份拷贝
-// （cpd_guard actionable 克隆 298 tokens / pair.hpp <-> tuple.hpp）。本类是
-// 唯一实现：两个模块只传各自兜底策略，分派顺序/语义逐字不变。
+// pair.hpp 与 tuple.hpp 的原实现是同一分派框架的两份拷贝；本类是唯一实现：两个模块
+// 只传各自兜底策略，分派顺序/语义逐字不变。
 // ---------------------------------------------------------------------------
 template<typename T>
 struct has_member_swap
@@ -1077,7 +928,7 @@ template<typename T, typename Fallback, bool TagAssign>
 struct element_swap_dispatch<T, Fallback, true, false, TagAssign>
 {
 	/* 有 tag 构造、无成员 swap：走 swap_dispatch 三档（tag 赋值可用时三次
-	   tag 移动；仅 tag 构造时混合路径；FIND-MOVE-001）。 */
+	   tag 移动；仅 tag 构造时混合路径）。 */
 	static void apply(T& a, T& b)
 	{
 		swap_dispatch<true, TagAssign>::apply(a, b);
@@ -1085,7 +936,7 @@ struct element_swap_dispatch<T, Fallback, true, false, TagAssign>
 };
 
 // 有成员 swap 的可移动类型（本库 pair/tuple / unique_ptr 等）：成员 swap 是
-// std 逐元素语义的等价入口，优先于 tag 三交换（R2-TUPLE-001 丢值修复）。
+// std 逐元素语义的等价入口，优先于 tag 三交换（避免丢值）。
 template<typename T, typename Fallback, bool TagAssign>
 struct element_swap_dispatch<T, Fallback, true, true, TagAssign>
 {
@@ -1099,8 +950,7 @@ struct element_swap_dispatch<T, Fallback, false, true, TagAssign>
 };
 
 // 数组元素分派：元素仍是数组时继续递归（多维数组），否则按单个元素交换。
-// C++14 std::swap 的数组重载正是逐层递归到最内层元素；修复前多维数组
-// cxx14::swap 会把“元素类型 = 数组”送进三交换，数组不能拷贝初始化 → 编译错误。
+// C++14 std::swap 的数组重载正是逐层递归到最内层元素。
 template<typename T>
 inline void swap_element(T& a, T& b)
 {
@@ -1121,7 +971,7 @@ inline void swap_element(T (&a)[N], T (&b)[N])
 // 泛型 swap：类/联合类型且非 const/volatile（C++14 std::swap 对 const 对象
 // 同样不参与重载 / 编译拒绝；这里用 enable_if 让它干净地“无匹配”）。
 // 用 is_class_or_union 而非 __is_class：union 在标准里也是 class type，
-// std::swap 对可拷贝 union 可用（BUG-MOVE-002）；同时仍排除标量/指针，
+// std::swap 对可拷贝 union 可用；同时仍排除标量/指针，
 // 避免与 std::swap 在它们的实参上二义。
 template<typename T>
 inline typename move_detail::enable_if<
@@ -1160,7 +1010,7 @@ inline T exchange(T& obj, const T& new_value)
 	T old(cxx14::move_if_noexcept(obj));
 	// 自交换保护：旧值取出后 obj 已是“有效但内容未指定”；若 new_value 就是
 	// obj 自身，不再对它做自赋值（避免对移动后对象做未定义的自拷贝）。
-	// 地址比较绕开用户重载的 operator&（BUG-MOVE-001）。
+	// 地址比较绕开用户重载的 operator&。
 	if (::cxx14::addressof(obj) != ::cxx14::addressof(new_value))
 	{
 		obj = new_value;
@@ -1173,7 +1023,7 @@ inline T exchange(T& obj, const T& new_value)
 //    obj。语义与 std::exchange 等价，旧值的交付形式改为载体（C++98 无法按值
 //    返回 move-only 类型：返回语句要求可访问拷贝构造）。
 //    自交换（new_value 即 obj 自身）时只把旧值搬进载体、不再赋值。
-// 新值赋值分派（FIND-MOVE-002 修复）：
+// 新值赋值分派：
 //   1) 有 tag 移动赋值 -> `obj = move(new_value)`（源被搬空）；
 //   2) 无 tag 赋值、可拷贝赋值 -> `obj = new_value.get()`（拷贝赋值；
 //      **B 边界**：源对象保持原值而非 moved-from，与 std::exchange 的
@@ -1217,7 +1067,7 @@ struct exchange_tag_copy_apply<false>
 };
 
 /* 无 tag 赋值时的惰性分派：仅“有 tag 移动构造”的类型允许拷贝赋值回退
-   （FIND-MOVE-002 的合法目标形态）；无 tag 构造的纯拷贝类型保持 tag 入口
+   （合法目标形态）；无 tag 构造的纯拷贝类型保持 tag 入口
    不可用（负向 neg_exchange_purecopy_tag_entry 固化），move-only 且无 tag
    赋值则与 std 要求 MoveAssignable 的失败面一致（硬错）。 */
 template<bool _HasTagCtor>

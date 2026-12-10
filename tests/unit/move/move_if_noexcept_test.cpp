@@ -1,5 +1,5 @@
 /* ===========================================================================
- * move 模块契约测试：move_if_noexcept / move_traits 定制点（task-56）
+ * move 模块契约测试：move_if_noexcept / move_traits 定制点
  *
  * 契约来源：<cxx14/move/move.hpp> 构件 3)/3b)/5)（公开文档）：
  *   - move_if_noexcept(T&)：C++14 std::move_if_noexcept 的能力近似，判据是

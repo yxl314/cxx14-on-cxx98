@@ -27,16 +27,13 @@
 // <http://www.gnu.org/licenses/>.
 //
 
-// ===========================================================================
 // cxx14/detail/container/algorithm.hpp —— 容器支撑层：算法子集 + 堆算法
 //
-// 来源（GCC 6.4 libstdc++，third_party 只读参考）：
-//   - bits/stl_algobase.h （copy/copy_backward/copy_n/fill/fill_n/equal/
-//                          lexicographical_compare/min/max/iter_swap/swap_ranges
-//                          以及 lower_bound/upper_bound/equal_range 的骨架）
-//   - bits/stl_algo.h     （binary_search；只取二分查找段）
-//   - bits/stl_heap.h     （push_heap/pop_heap/make_heap/sort_heap 及内部
-//                          __push_heap/__adjust_heap/__pop_heap/__make_heap）
+// 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_algobase.h（copy/
+// copy_backward/copy_n/fill/fill_n/equal/lexicographical_compare/min/max/
+// iter_swap/swap_ranges 及 lower_bound/upper_bound/equal_range 骨架）、
+// bits/stl_algo.h（binary_search，只取二分查找段）、bits/stl_heap.h（堆算法及
+// 内部 __push_heap/__adjust_heap/__pop_heap/__make_heap）。
 //
 // C++98 改造约定：
 //   - namespace std → cxx14（算法是容器公共词汇，放顶层；与现有模块无重名）。
@@ -45,35 +42,25 @@
 //     统一逐元素循环（语义等价，仅性能略降；文档写明）。
 //   - C++11 的 move 重载、C++17 的并行重载、initializer_list 重载跳过。
 //   - rotate/stable_sort 等未列入容器所需子集，不移植（见文档 §3 跳过清单）。
-// ===========================================================================
 
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/pair.hpp>
 #include <cxx14/detail/container/functional.hpp>
-/* 移动感知搬移原语（GCC _GLIBCXX_MOVE/_GLIBCXX_MOVE_BACKWARD 的 C++98 等价：
- * 元素有 tag 移动入口则移动，否则拷贝）→ 排序/堆算法支持 move-only 元素。 */
 #include <cxx14/move/move.hpp>
 
 namespace cxx14
 {
 
-// ---------------------------------------------------------------------------
-// 0. 默认“异构比较器”（GCC 6.4: bits/predefined_ops.h 的
-//    __gnu_cxx::__ops::__iter_less_val / __val_less_iter / __iter_less_iter）
+// 0. 默认“异构比较器”（GCC 6.4: bits/predefined_ops.h 的 __gnu_cxx::__ops）
 //
 // 标准要求二分查找/集合算法的默认比较按“两个操作数各自的类型”进行：
-//   lower_bound 默认：*it < val      （不是 value_type(*it) < value_type(val)）
-//   upper_bound 默认：val < *it
-//   merge/set_*/includes 默认：*it1 < *it2
-// 若先把两个操作数统一到同一 value_type 再比较，则
-//   - 可转换但有损时（double 区间查 int 键）结果错误；
-//   - 不可转换时（string 区间查 const char*）直接编译失败。
-// GCC 6.4 用 __gnu_cxx::__ops 的空标签仿函数实现，其内部算法按**迭代器**
-// 调用比较器；本移植的内部算法（__lower_bound/__upper_bound/__merge/__set_*/
-// __includes）按**值**调用比较器（与公开定制点一致），故这里的等价物是
-// 两参数全模板的值比较器：两操作数各自保持原类型，不做统一的 value_type
-// 转换，从而得到与 GCC 相同的异构语义。
-// ---------------------------------------------------------------------------
+//   lower_bound：*it < val（不是 value_type(*it) < value_type(val)）；
+//   upper_bound：val < *it；merge/set_*/includes：*it1 < *it2。
+// 若先把两个操作数统一到同一 value_type 再比较，则可转换但有损时（double 区间
+// 查 int 键）结果错误、不可转换时（string 区间查 const char*）直接编译失败。
+// 本移植的内部算法（__lower_bound/__upper_bound/__merge/__set_*/__includes）
+// 按**值**调用比较器（与公开定制点一致），故等价物是两参数全模板值比较器：
+// 两操作数各自保持原类型，不做统一的 value_type 转换。
 struct __less_hetero
 {
 	template<typename _Tp1, typename _Tp2>
@@ -81,28 +68,22 @@ struct __less_hetero
 	{ return __a < __b; }
 };
 
-// ---------------------------------------------------------------------------
 // 0b. 移动感知搬移原语（GCC 6.4 _GLIBCXX_MOVE / _GLIBCXX_MOVE_BACKWARD）
 //
 // C++14 的排序/堆实现用 std::move 搬移元素，只要求 MoveConstructible +
 // MoveAssignable（[alg.sorting]），因此 move-only 元素（unique_ptr 等）合法。
 // 本库的等价物是 cxx14::move_if_noexcept：元素有 tag 移动入口
 // （move_traits<T>::nothrow_move）时返回 tag<T> 真搬移，否则返回 const T&
-// 拷贝回退（纯拷贝类型行为与旧实现一致）。下面的 __move_assign/__move/
-// __move_backward/__construct_move 即这些调用点的 C++98 词汇。
+// 拷贝回退。下面的 __move_assign/__move/__move_backward/__construct_move 即
+// 这些调用点的 C++98 词汇。
 //
-// 自赋值守卫（R4 A-R4-ALGO-001/002）：归并的“尾部搬移”在结果区间与源区间
-// 重合时会出现身份搬移（__result == __first，例如 __move_merge 尾部
-// __move(first1,last1,result) 且两者逐元素对齐）。C++14 std::move 算法对
-// MoveAssignable 元素做身份搬移依赖 T 的自移动赋值不破坏自身状态；标准只
-// 要求 MoveAssignable，不保证自移动安全（本库探针类型搬空源即丢元素）。
-// GCC 6.4 的归并路径用 __move_merge_adaptive（尾部带 if (__first1 != __last1)
-// 守卫或只在缓冲区→区间方向搬移）避免了身份搬移；本移植沿用统一
-// __move_merge 结构，故在搬移原语处统一加守卫：同对象搬移为 no-op。
-// 该守卫也使 __move/__move_backward 对“完全重合区间”退化为无操作，
-// 与 make_move_iterator 下 GCC 对自移动安全类型的行为一致（对自移动不安全
-// 类型是行为修正，不是语义放宽：元素不被搬空）。
-// ---------------------------------------------------------------------------
+// 自赋值守卫：归并的“尾部搬移”在结果区间与源区间重合时会出现身份搬移
+// （__result == __first，例如 __move_merge 尾部 __move(first1,last1,result)
+// 且两者逐元素对齐）。C++14 std::move 算法对 MoveAssignable 元素做身份搬移
+// 依赖 T 的自移动赋值不破坏自身状态；标准只要求 MoveAssignable，不保证自移动
+// 安全（搬空源即丢元素）。GCC 6.4 的归并路径用 __move_merge_adaptive 避免了
+// 身份搬移；本移植沿用统一 __move_merge 结构，故在搬移原语处统一加守卫：
+// 同对象搬移为 no-op，完全重合区间退化为无操作。
 template <typename _Tp>
 inline void
 __move_assign(_Tp &__dst, _Tp &__src)
@@ -139,9 +120,7 @@ __move_backward(_BidirectionalIterator1 __first, _BidirectionalIterator1 __last,
 	return __result;
 }
 
-// ---------------------------------------------------------------------------
 // 1. iter_swap / swap_ranges（GCC: stl_algobase.h）
-// ---------------------------------------------------------------------------
 template <typename _ForwardIterator1, typename _ForwardIterator2>
 inline void
 iter_swap(_ForwardIterator1 __a, _ForwardIterator2 __b)
@@ -162,9 +141,7 @@ swap_ranges(_ForwardIterator1 __first1, _ForwardIterator1 __last1,
 	return __first2;
 }
 
-// ---------------------------------------------------------------------------
 // 2. copy / copy_n / copy_backward（GCC: stl_algobase.h）
-// ---------------------------------------------------------------------------
 template <typename _InputIterator, typename _OutputIterator>
 inline _OutputIterator
 copy(_InputIterator __first, _InputIterator __last, _OutputIterator __result)
@@ -193,9 +170,7 @@ copy_backward(_BidirectionalIterator1 __first, _BidirectionalIterator1 __last,
 	return __result;
 }
 
-// ---------------------------------------------------------------------------
 // 3. fill / fill_n（GCC: stl_algobase.h）
-// ---------------------------------------------------------------------------
 template <typename _ForwardIterator, typename _Tp>
 inline void
 fill(_ForwardIterator __first, _ForwardIterator __last, const _Tp &__value)
@@ -213,9 +188,7 @@ fill_n(_OutputIterator __first, _Size __n, const _Tp &__value)
 	return __first;
 }
 
-// ---------------------------------------------------------------------------
 // 4. equal / lexicographical_compare / max / min（GCC: stl_algobase.h）
-// ---------------------------------------------------------------------------
 template <typename _II1, typename _II2>
 inline bool
 equal(_II1 __first1, _II1 __last1, _II2 __first2)
@@ -308,9 +281,7 @@ inline const _Tp &
 	return __comp(__b, __a) ? __b : __a;
 }
 
-// ---------------------------------------------------------------------------
 // 5. find / find_if / count / count_if（GCC: stl_algo.h 的线性查找段）
-// ---------------------------------------------------------------------------
 template <typename _InputIterator, typename _Tp>
 inline _InputIterator
 find(_InputIterator __first, _InputIterator __last, const _Tp &__val)
@@ -353,10 +324,8 @@ count_if(_InputIterator __first, _InputIterator __last, _Predicate __pred)
 	return __n;
 }
 
-// ---------------------------------------------------------------------------
 // 6. 二分查找（GCC: stl_algobase.h 的 __lower_bound/__upper_bound +
 //    stl_algo.h 的 binary_search/equal_range）
-// ---------------------------------------------------------------------------
 template <typename _ForwardIterator, typename _Tp, typename _Compare>
 _ForwardIterator
 __lower_bound(_ForwardIterator __first, _ForwardIterator __last,
@@ -475,9 +444,7 @@ binary_search(_ForwardIterator __first, _ForwardIterator __last,
 	return __i != __last && !__comp(__val, *__i);
 }
 
-// ---------------------------------------------------------------------------
 // 7. 堆算法（GCC: stl_heap.h，逐行对照移植，去掉 static_assert/移动）
-// ---------------------------------------------------------------------------
 template <typename _RandomAccessIterator, typename _Distance, typename _Tp,
 		  typename _Compare>
 void

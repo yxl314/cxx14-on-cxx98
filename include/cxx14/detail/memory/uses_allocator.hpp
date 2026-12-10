@@ -1,25 +1,18 @@
 #ifndef CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP
 #define CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP 1
 
-// ===========================================================================
 // cxx14/detail/memory/uses_allocator.hpp —— uses_allocator / allocator_arg
 //
-// 来源：GCC 6.4 libstdc++ `bits/uses_allocator.h`（116 行，C++14 分支）。
-// 保留 GCC 的名字与分派结构：
-//   __erased_type / allocator_arg_t / allocator_arg / __uses_allocator_helper /
-//   uses_allocator / __uses_alloc_base / __uses_alloc0 / __uses_alloc1 /
-//   __uses_alloc2 / __uses_alloc / __uses_alloc_t / __use_alloc。
+// 来源：GCC 6.4 libstdc++ bits/uses_allocator.h（C++14 分支）；保留其名字与分派
+// 结构（__erased_type / allocator_arg_t / allocator_arg / __uses_allocator_helper /
+// uses_allocator / __uses_alloc_base/0/1/2 / __uses_alloc / __uses_alloc_t /
+// __use_alloc）。
 //
-// C++98 词汇替换：
-//   - `= default` / `constexpr` / `noexcept` 去掉；
-//   - `__void_t` 探测（表达式 SFINAE）→ sizeof 重载探测；
-//   - `is_constructible<T, allocator_arg_t, Alloc, Args...>`（C++11）→ 本库
-//     无该 trait，采用 GCC 的语义近似：uses_allocator 为 true 时默认走
-//     「allocator 作为最后一个实参」（__uses_alloc2），若类型只提供
-//     allocator_arg 前置构造则需类型自身显式支持（文档化差异）；
-//   - 变参 `_Args...` 构造分派 → 0~8 元定长 __uses_alloc 特化（variadic 模块
-//     的 typelist 不参与此处：这里只选择「构造器标记」，不真正转发实参）。
-// ===========================================================================
+// C++98 词汇替换：= default / constexpr / noexcept 去掉；__void_t 探测 -> sizeof
+// 重载探测；C++98 无 is_constructible<T, allocator_arg_t, Alloc, Args...>，采用
+// GCC 语义近似：uses_allocator 为 true 时默认走「allocator 作为最后一个实参」
+// （__uses_alloc2），只提供 allocator_arg 前置构造的类型需自身显式支持；变参
+// _Args... 分派 -> 0~8 元定长 __uses_alloc 特化（这里只选构造器标记，不转发实参）。
 
 #include <cstddef>
 
@@ -65,9 +58,7 @@ struct __uses_allocator_helper<_Tp, _Alloc, true>
   : __is_erased_or_convertible<_Alloc, typename _Tp::allocator_type>
 { };
 
-// ---------------------------------------------------------------------------
 // [allocator.tag] allocator_arg_t / allocator_arg（GCC: C++14 原文）
-// ---------------------------------------------------------------------------
 struct allocator_arg_t
 {
   explicit allocator_arg_t() { }
@@ -83,12 +74,9 @@ struct uses_allocator
   : __uses_allocator_helper<_Tp, _Alloc>
 { };
 
-// ---------------------------------------------------------------------------
-// 构造分派辅助（GCC: __uses_alloc_base/0/1/2）
-//   __uses_alloc0：不需要 allocator（用 _Sink 吸收赋值，避免未使用警告）；
-//   __uses_alloc1：allocator 作为前置实参（allocator_arg, alloc）；
-//   __uses_alloc2：allocator 作为最后实参。
-// ---------------------------------------------------------------------------
+// 构造分派辅助（GCC: __uses_alloc_base/0/1/2）：__uses_alloc0 不需要 allocator
+// （用 _Sink 吸收赋值，避免未使用警告）；__uses_alloc1 allocator 作前置实参
+// （allocator_arg, alloc）；__uses_alloc2 allocator 作最后实参。
 struct __uses_alloc_base { };
 
 struct __uses_alloc0 : __uses_alloc_base
@@ -104,8 +92,8 @@ struct __uses_alloc2 : __uses_alloc_base { const _Alloc* _M_a; };
 
 // GCC: template<bool, typename _Tp, typename _Alloc, typename... _Args>
 //        struct __uses_alloc;
-// C++98 无 is_constructible，按 GCC 语义的默认分支取 __uses_alloc2
-// （allocator 末尾）；这是本库文档化的近似（见文件头）。
+// C++98 无 is_constructible，按 GCC 语义的默认分支取 __uses_alloc2（allocator
+// 末尾）；这是本库文档化的近似。
 template<bool _Uses, typename _Tp, typename _Alloc>
 struct __uses_alloc : __uses_alloc0
 { };

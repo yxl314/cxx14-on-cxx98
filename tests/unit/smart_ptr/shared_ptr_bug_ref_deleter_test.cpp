@@ -1,21 +1,15 @@
-// ===========================================================================
-// tests/unit/smart_ptr/shared_ptr_bug_ref_deleter_test.cpp
+// 回归面：unique_ptr<Y, D&>（引用型删除器）转换成 shared_ptr 时，删除器若把
+// 指针对参数声明为非 const 左值引用（`void operator()(Y*&)`），必须可编译。
 //
-// 【缺陷回归】unique_ptr<Y, D&>（引用型删除器）转换成 shared_ptr 时，删除器
-// 若把指针对参数声明为**非 const 左值引用**（`void operator()(Y*&)`），
-// cxx14 移植版编译失败。
-//
-// 根因：GCC 6.4 用 std::reference_wrapper<D> 归一化引用型删除器，其
-// operator() 以完美转发把 shared_ptr 控制块内的指针成员（左值）传给删除器；
-// C++98 没有完美转发，移植版的 reference_wrapper::operator()(const _A&)
-// 只传 const _A&，删除器签名 `operator()(Y*&)` 无法绑定 → 编译期报错。
-// 修复：detail/ext_shim.hpp 的 reference_wrapper 增加 operator()(_A&) 重载，
+// 契约：GCC 6.4 用 std::reference_wrapper<D> 归一化引用型删除器，其 operator()
+// 把控制块内的指针成员（左值）传给删除器；C++98 无完美转发，移植版
+// reference_wrapper::operator()(const _A&) 只传 const _A&，`operator()(Y*&)`
+// 无法绑定 → 编译期报错。故 reference_wrapper 必须增加 operator()(_A&) 重载，
 // 左值实参按非 const 左值传递（右值/const 仍走 const _A& 重载）。
 //
 // 编译：g++ -std=c++98 -Wall -Wextra -pedantic -Werror -pthread
 //           -I include tests/unit/smart_ptr/shared_ptr_bug_ref_deleter_test.cpp -o
 //           /tmp/t
-// ===========================================================================
 
 #include <gtest/gtest.h>
 #include <cstdio>

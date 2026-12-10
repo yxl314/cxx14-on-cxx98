@@ -1,17 +1,6 @@
-/* ===========================================================================
- * typeindex 模块 · **跨 TU** 契约测试（task-61，-std=c++98 编译）
- *
- * 第二个 TU 是 oracle/typeindex_cross_tu_stdref.cpp（-std=c++14 标准库实现），
- * 它导出**另一个翻译单元**里同一外部链接类型的 std::type_info*、std 参考
- * 不变量与内部链接类型的 type_info。本 TU 验证：
- *   ① 外部链接类型：跨 TU 类型身份相等（type_index ==）、name 一致、序一致；
- *   ② cxx14::type_index/hash/hash_code：同类型跨 TU **同 hash**（容器键可跨
- *      TU 查找）；
- *   ③ 内部链接类型 / 函数局部类：跨 TU 身份由宿主 ABI 决定（B 类边界），
- *      cxx14 行为必须与宿主 std::type_info 的相等性完全一致（动态对拍）。
- *
- * 黑盒：只 include 模块聚合头、公开容器聚合头与 oracle 共享资产。
- * =========================================================================== */
+/* typeindex 模块 · 跨 TU 契约测试（-std=c++98）：第二个 TU（oracle/typeindex_cross_tu_stdref.cpp，
+ * -std=c++14）导出同一外部链接类型的 type_info*，验证跨 TU 身份/name/序与 hash 一致（容器键
+ * 可跨 TU）；内部链接类型/函数局部类的跨 TU 身份由宿主 ABI 决定，与 std::type_info 动态对拍。 */
 
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/container/container.hpp>
@@ -70,7 +59,7 @@ TEST(TypeIndexCrossTU, ExternalLinkageIdentityEqualToOtherTU)
 	EXPECT_TRUE(cxx14::type_index(*ti_ct_gamma_ti()) != alpha_here);
 }
 
-/* ② hash 跨 TU 一致性：同类型必须同 hash（TYPEINDEX-002 契约面）。 */
+/* ② hash 跨 TU 一致性：同类型必须同 hash。 */
 TEST(TypeIndexCrossTU, HashConsistentAcrossTUs)
 {
 	const cxx14::type_index alpha_from_other(*ti_ct_alpha_ti());

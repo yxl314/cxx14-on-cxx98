@@ -1,15 +1,10 @@
-/* ===========================================================================
- * algorithm 复杂度契约实测场景表（两侧 TU 以不同 ALG 宏 include：cxx14 / std）。
- *
+/* algorithm 复杂度契约场景表（两侧 TU 以不同 ALG 宏 include：cxx14 / std）。
  * 每个场景：构造相同输入 → tt_reset_counts() → 调 ALG:: 算法 → 记录
- *   primary（比较/谓词/二元运算次数）、aux（写入/拷贝次数）、checksum（结果摘要）。
- * 断言在 complexity_test.cpp：cxx14 与 std 的 primary/aux **同阶**
- * （常数因子 ≤ 10 + 常数松弛），checksum 在语义确定处必须逐位相同。
- *
- * 场景选择依据：历史上本模块 3 条复杂度退化缺陷都在「排序族 / 堆族 /
- * nth_element」——因此这些族的每种形态都单独计量；另覆盖查找/归并/集合/
- * 划分/复制/数值族作为「线性族」回归。
- * =========================================================================== */
+ * primary（比较/谓词/二元运算次数）、aux（写入/拷贝次数）、checksum（结果摘要）。
+ * 断言在 complexity_test.cpp：两侧 primary/aux 同阶（常数因子 ≤ 10 + 常数松弛），
+ * checksum 在语义确定处必须逐位相同。场景选择：排序族/堆族/nth_element 是
+ * 复杂度退化重灾区，每种形态单独计量；另覆盖查找/归并/集合/划分/复制/数值族
+ * 作为线性族回归。 */
 
 #define TT_COMPLEXITY_SCENARIOS(X)                                             \
 	X(sort_random, scen_sort_random, 1)                                    \
@@ -162,7 +157,7 @@ static unsigned long ttc_sorted_checksum(const Tracked *__p, int __n)
 	return tt_checksum(g_scratch, __n);
 }
 
-/* ---------------- 排序族（历史复杂度退化重灾区） ---------------- */
+/* ---------------- 排序族（复杂度退化重灾区） ---------------- */
 static void scen_sort_random(long *p, long *a, unsigned long *ck)
 {
 	tt_fill_random(g_work, TTC_N_SORT, 12345u);

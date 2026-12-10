@@ -1,5 +1,5 @@
-// Phase 2 集成测试骨架自检（task-64）：确认识别 GLOB/标签可用。
-// 真实复合调用线用例由 task-64 交付后替换/并存。
+// Phase 2 集成测试骨架自检：确认识别 GLOB/标签可用。
+// 真实复合调用线用例由本目录其它用例覆盖。
 #include <cxx14/cxx14.hpp>
 
 #include <gtest/gtest.h>

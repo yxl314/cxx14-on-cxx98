@@ -1,39 +1,27 @@
 // -*- C++ -*-
-// cxx14/detail/platform/os/thread_ops.hpp —— 线程相关平台操作收口（P3）
+// cxx14/detail/platform/os/thread_ops.hpp —— 线程相关平台操作收口
 //
-// 平台层 P3：`concurrency/thread.hpp` 里原本散落的平台分支（无法用 gthread
-// 通用原语表达的 5 类线程操作）集中到本文件，作为 **os/ 后端轴** 的实现文件
-// （允许系统头/归一化宏/编译器扩展；由 P3 独占，P2a/P2b 的 gthread/clock/
-// wait_address 文件不动）。
+// 作为 os/ 后端轴实现文件（允许系统头/归一化宏/编译器扩展；业务头不得模仿）：
+// thread.hpp 里无法用 gthread 通用原语表达的 5 类线程操作集中在此 struct：
+//   * hardware_concurrency()：POSIX sysconf(_SC_NPROCESSORS_ONLN) / Win32
+//     GetSystemInfo；SINGLE 恒 0（标准允许，不猜测）。
+//   * sleep_ns(nanoseconds)：POSIX/MinGW nanosleep（EINTR 重试）/ Win32
+//     win32::sleep_for_ns；SINGLE 无原语（has_native_sleep==0，上层按 chrono
+//     忙等降级，不伪造阻塞）。
+//   * hash_id(const __gthread_t&)：hash<thread::id> 的底层哈希。Win32 的
+//     __gthread_t 是含 padding 的值类型，只哈希线程 id（相等语义只看它）；
+//     POSIX/SINGLE 哈希标量本身。
+//   * this_id()：this_thread::get_id() 的原生句柄。glibc 未链接 libpthread 时
+//     pthread_self() 返回 0，故 inactive 时返回哨兵 1（等价 GCC 的
+//     thread::id(1)）；SINGLE 恒 1；Win32 直接 __gthread_self()。
+//   * start_thread_proxy()：thread::_M_start_thread 的 GTHR_ACTIVE_PROXY 对
+//     pthread_create 的取址代理（libstdc++ 弱符号兼容场景）；其它后端返回 0。
 //
-// 收口内容（`thread_ops` 的静态成员）：
-//   * hardware_concurrency()      POSIX sysconf(_SC_NPROCESSORS_ONLN)；
-//                                 Win32 GetSystemInfo；SINGLE 恒 0（标准允许，
-//                                 不猜测——既有 B 边界）。
-//   * sleep_ns(nanoseconds)       POSIX/MinGW nanosleep（EINTR 重试）；Win32 复用
-//                                 win32::sleep_for_ns（Sleep 毫秒向上取整）；
-//                                 SINGLE 无原语（has_native_sleep==0，上层按
-//                                 chrono 忙等降级，不伪造阻塞）。
-//   * hash_id(const __gthread_t&) hash<thread::id> 的底层哈希。Win32 的
-//                                 __gthread_t 是 { 句柄, 线程 id, 状态 } 值类型且
-//                                 含 padding，故只哈希线程 id（相等语义只看它）；
-//                                 POSIX/SINGLE 哈希值本身（标量）。
-//   * this_id()                   this_thread::get_id() 的原生句柄。glibc 上未链接
-//                                 libpthread 时 pthread_self() 返回 0，故 inactive
-//                                 时返回哨兵 1（等价 GCC 的 thread::id(1)）；
-//                                 SINGLE 恒 1；Win32 直接 __gthread_self()。
-//   * start_thread_proxy()        thread::_M_start_thread 的 GTHR_ACTIVE_PROXY
-//                                 对 pthread_create 的取址代理（libstdc++ 弱符号
-//                                 兼容场景）；其它后端返回 0。
-//
-// 实现口径：本文件是 **os 后端轴**，按归一化宏（CXX14_GTHREAD_WIN32/PTHREAD，
-// 由 detail/concurrency/gthread.hpp 薄转发层唯一选定）在同一 struct 内用 #if
-// 给出各后端实现；公开头只写 platform::thread_ops::xxx(...)，不含平台宏/系统头/
-// 能力分支。为什么不模板特化：成员函数体里的 `::sysconf`/`nanosleep` 等名字是
-// 非依赖名，C++ 两阶段查找在**定义处**就要求可见，临时特化并不延迟检查——
-// 这点与 gthread 薄转发层按宏选择 include 同一原因。
-//
-// 本目录是 OS 后端轴：允许系统头/归一化宏；业务头不得模仿。
+// 按归一化宏（CXX14_GTHREAD_WIN32/PTHREAD，由 detail/concurrency/gthread.hpp
+// 薄转发层唯一选定）在同一 struct 内用 #if 给出各后端实现；公开头只写
+// platform::thread_ops::xxx(...)，不含平台宏/系统头/能力分支。
+// 不模板特化的原因：成员函数体里的 ::sysconf/nanosleep 等是非依赖名，C++ 两阶段
+// 查找在定义处就要求可见，临时特化并不延迟检查。
 
 #ifndef CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP
 #define CXX14_DETAIL_PLATFORM_OS_THREAD_OPS_HPP 1

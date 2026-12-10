@@ -1,6 +1,5 @@
-// 负向测试（预处理固有限制，见 variadic.hpp §6 已知局限 9）：CXX14_TYPELIST
-// 的实参含裸模板逗号时计数必然错（预处理器无法区分实参分隔逗号与模板逗号），
-// 必须先用 typedef 起别名。本用例固化"裸逗号必须失败"。
+// 负向测试（预处理固有限制）：CXX14_TYPELIST 的实参含裸模板逗号时计数必然错
+// （预处理器无法区分实参分隔逗号与模板逗号），必须先用 typedef 起别名。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

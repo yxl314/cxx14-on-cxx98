@@ -1,31 +1,26 @@
 /* ===========================================================================
- * tests/unit/smart_ptr/oracle/shared_ptr_oracle_cases.hpp
- *
  * 双标准 oracle 差分（shared_ptr 组）共享用例表。
  * 两侧分别定义 `namespace ct = std;` / `namespace ct = cxx14;`，只经 `ct::`。
- * 断言对象：shared_ptr 的构造/计数/重置/make_shared/allocate_shared/数组删除/
+ * 覆盖 shared_ptr 的构造/计数/重置/make_shared/allocate_shared/数组删除/
  * 转换与比较/get_deleter/别名构造/unique_ptr 互操作（[util.smartptr.shared]）。
  * =========================================================================== */
 #ifndef CXX14_TESTS_SMART_PTR_SHARED_PTR_ORACLE_CASES_HPP
 #define CXX14_TESTS_SMART_PTR_SHARED_PTR_ORACLE_CASES_HPP 1
 
-/* task-163（ODR 卫生）：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同
- * 侧别名（cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline
- * 违反 ODR 且判定受链接顺序/内联影响（tuple_core 同模式）。**本文件内的共享
- * 计数/辅助设施保持 inline**（同名同体、函数内 static 跨 TU 共用是设计语义），
- * 不在此列；避免把「共用计数」误改成每 TU 一份。*/
+/* ODR 卫生：**用例函数**改 static inline（TU 内链接）。两侧 TU 以不同侧别名
+ * （cxx14/std、ct:: 等）实例化同一头 → 用例函数同名不同体，全局 inline 违反
+ * ODR 且判定受链接顺序/内联影响。**本文件内的共享计数/辅助设施保持 inline**
+ * （同名同体、函数内 static 跨 TU 共用是设计语义），避免把「共用计数」误改成
+ * 每 TU 一份。*/
 
 /* ---------------------------------------------------------------------------
- * 数组删除用例（array_delete）的可移植性（task-140）：
+ * 数组删除用例（array_delete）的可移植性：
  *   本用例只需 C++11 的 `shared_ptr<T>(T*, D)` 形态（deleter 里 `delete[]`），
- *   所有 C++14 参考侧实现（libstdc++ 4.4+/libc++/MSVC STL）都提供；**不再**依赖
- *   C++17 的 shared_ptr<T[]> 数组特化。
- *   历史：本表曾按宿主 `__GLIBCXX__ >= 20170101` 在头内 `#if` 增删该行——在
- *   单编译器构建里两侧一致，但 centos6 el6_ci 是混合编译器口径（被测 TU 用
- *   g++4.4 旧宿主、stdref 用现代 g++ 新宿主）→ 两个 TU 得到不同宏值、用例表
- *   长/行值分裂，oracle 比对必然 FAIL（task-140 定性为 D 类 oracle 表分裂）。
- *   修法：表行恒存在，两侧各自求值；宿主无 C++11 deleter 形态的兼容层属于
- *   契约外，不进入本表。
+ *   所有 C++14 参考侧实现（libstdc++ 4.4+/libc++/MSVC STL）都提供；**不**依赖
+ *   C++17 的 shared_ptr<T[]> 数组特化。表行恒存在、两侧各自求值；若按宿主
+ *   `__GLIBCXX__` 版本在头内 `#if` 增删该行，混合编译器口径下两侧 TU 会得到
+ *   不同宏值、用例表长/行值分裂 → oracle 比对必然 FAIL（D 类 oracle 表分裂）。
+ *   宿主无 C++11 deleter 形态的兼容层属于契约外，不进入本表。
  * --------------------------------------------------------------------------- */
 struct SP_SHARED_ORACLE_CASE
 {
@@ -107,7 +102,7 @@ struct SH_ORACLE_DERIVED : SH_ORACLE_BASE
   SH_ORACLE_DERIVED() : d(4) {}
 };
 
-/* task-184（ODR 卫生）：本头被两侧 TU include，ct 分别别名 cxx14/std。
+/* ODR 卫生：本头被两侧 TU include，ct 分别别名 cxx14/std。
  * 若 struct 同名同基类名，则两侧是"同名类型不同定义"（基类不同）→ ODR 违规
  * （-flto -Wodr 实证）。按侧改名隔离：stdref TU 定义 SH_ORACLE_USE_STD 后看到
  * *_STD，cxx14 侧看到 *_CXX14；两侧仅通过 TU 内 typedef 别名 SH_ORACLE_ESFT

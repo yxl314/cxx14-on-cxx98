@@ -1,18 +1,5 @@
-// ===========================================================================
-// sequence_internal_edges_test.cpp —— 序列容器契约边界补全（Phase 1 收尾）
-//
-// 目的：把 deque/vector 公开头里**真实可达**的分块边界/异常回滚/分派分支
-// 系统性跑满（不是凑数：每条对应标准/实现承诺的行为）：
-//   * deque：节点末尾/开头的 0~8 元 emplace（aux 构造路径）、tag 移动插入、
-//     fill/range insert 的 front/back/中间分派、map 扩容（前/后两向）、
-//     resize(n,v) 缩小、deque(n) 逐节点默认构造、shrink_to_fit 辅助、
-//     构造/插入/扩容各阶段**异常回滚**（强保证）；
-//   * vector：8 元 emplace 扩容、拷贝赋值三段、forward/input assign 分派、
-//     fill-insert 两侧与扩容回滚、push_back(tag) 扩容回滚两臂；
-//   * forward_list：erase_after 区间、resize(n,v) 缩小。
-//
+// sequence_internal_edges_test.cpp —— 序列容器分块边界、插入分派与异常回滚（强保证）的可达分支覆盖。
 // 契约文件：docs/test-contract/container-sequences.md
-// ===========================================================================
 #include <gtest/gtest.h>
 #include <cxx14/container/container.hpp>
 
@@ -22,7 +9,7 @@
 namespace
 {
 
-// 逐节点默认构造/拷贝计数类型：非平凡析构与拷贝，确保 gcov 行不被优化掉。
+// 逐节点默认构造/拷贝计数类型：非平凡析构与拷贝，避免被测分支被优化掉。
 struct Counted
 {
   static int live;
@@ -63,8 +50,7 @@ long Counted::throw_at = -1;
 // 注意：deque 的 map 分配用 rebind 后的指针分配器、节点分配用 rebind 后的
 // 节点分配器，静态成员会分属不同类型；故计数放全局变量。
 long g_alloc_throw_at = -1;
-/* P1-C：超大分配注入（>reject_above 元素即抛 bad_alloc），用于在 sanitizer 下
-   覆盖「超 max_size 由 allocator 先失败」路径，替代不可实现的真实巨分配。 */
+/* 超大分配注入：>reject_above 元素即抛 bad_alloc，覆盖「超 max_size 由 allocator 先失败」路径。 */
 bool g_alloc_reject_big = false;
 enum { g_alloc_reject_above = 1 << 16 };
 
@@ -135,7 +121,6 @@ bool operator==(const ThrowAlloc<T>&, const ThrowAlloc<T>&) { return true; }
 template <typename T>
 bool operator!=(const ThrowAlloc<T>&, const ThrowAlloc<T>&) { return false; }
 
-// forward 迭代器（cxx14 tag，元素类型可配置）
 template <typename T>
 struct FwdIt
 {
@@ -154,7 +139,6 @@ struct FwdIt
   bool operator!=(const FwdIt& __o) const { return _M_p != __o._M_p; }
 };
 
-// input 迭代器（cxx14 tag）
 template <typename T>
 struct InputIt
 {
@@ -194,9 +178,6 @@ long ThrowCtor8::throw_at = -1;
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 1. deque：节点末尾/开头的 0~8 元 emplace（aux 构造全路径）
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_emplace_boundary)
 {
   // emplace_back 的 aux 条件：finish._M_cur == finish._M_last - 1。
@@ -284,9 +265,6 @@ TEST(SequenceInternalEdges, deque_emplace_boundary)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 2. deque：tag 移动插入（__assign_arg/__assign_tag_impl）+ push_back(tag) 快路径
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_tag_paths)
 {
   {
@@ -315,9 +293,6 @@ TEST(SequenceInternalEdges, deque_tag_paths)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 3. deque：fill/range insert 的 front/back/中间分派 + 扩容
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_insert_dispatch)
 {
   // 首部 fill 插入（map 扩容 + __uninitialized_move_fill）
@@ -373,9 +348,6 @@ TEST(SequenceInternalEdges, deque_insert_dispatch)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 4. deque：resize(n,v) 缩小 / deque(n) 逐节点默认构造 / shrink_to_fit 辅助
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_resize_shrink_and_default_init)
 {
   // resize(n, val) 缩小（_M_erase_at_end 值版本）
@@ -417,9 +389,6 @@ TEST(SequenceInternalEdges, deque_resize_shrink_and_default_init)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 5. deque：map 扩容（前/后两向）+ reserve_map 长度异常
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_map_reallocation)
 {
   // 先大量 push_back 再大量 push_front：_M_reallocate_map 的 copy / copy_backward 两臂
@@ -435,9 +404,7 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
     EXPECT_EQ(0, d[5000]);
   }
   // 超出 max_size：reserve_map_at_back/front 抛 length_error（或 allocator 先
-  // 失败抛 bad_alloc）。P1-C：用「超阈值抛 bad_alloc」的注入式 allocator 覆盖
-  // 该路径；删除原 `#if !defined(__SANITIZE_ADDRESS__)` 跳过，sanitizer/64/32
-  // 位全平台同一条真实路径（不再发起不可实现真实巨分配）。
+  // 失败抛 bad_alloc）；注入式 allocator 使该路径在 sanitizer/64/32 位均可达。
   {
     typedef cxx14::deque<int, ThrowAlloc<int> > huge_deque;
     huge_deque d(2, 1);
@@ -468,9 +435,6 @@ TEST(SequenceInternalEdges, deque_map_reallocation)
   }
 }
 
-// ---------------------------------------------------------------------------
-// 6. deque：构造/插入/扩容各阶段异常回滚（强保证）
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_exception_rollbacks)
 {
   // (a) 区间构造（forward）：逐节点 copy 阶段抛异常 -> 销毁已构造 + 重抛
@@ -610,9 +574,6 @@ TEST(SequenceInternalEdges, deque_exception_rollbacks)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 7. deque：erase 边界 + at() const/非 const
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, deque_erase_and_at)
 {
   cxx14::deque<int> d(10, 1);
@@ -640,9 +601,6 @@ TEST(SequenceInternalEdges, deque_erase_and_at)
   EXPECT_TRUE(threw);
 }
 
-// ---------------------------------------------------------------------------
-// 8. vector：8 元 emplace 扩容 + 拷贝赋值三段 + forward/input assign 分派
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, vector_emplace_assign_paths)
 {
   // emplace_back(8 元) 扩容 aux 路径
@@ -715,9 +673,6 @@ TEST(SequenceInternalEdges, vector_emplace_assign_paths)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 9. vector：fill-insert 两侧 + 扩容回滚 + push_back(tag) 扩容回滚两臂
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, vector_fill_insert_and_exceptions)
 {
   // fill-insert：elems_after > n（向后搬移）与 <= n（前填充 + 搬移）
@@ -796,9 +751,6 @@ TEST(SequenceInternalEdges, vector_fill_insert_and_exceptions)
   EXPECT_EQ(0, Counted::live);
 }
 
-// ---------------------------------------------------------------------------
-// 10. forward_list：erase_after 区间 + resize(n,v) 缩小
-// ---------------------------------------------------------------------------
 TEST(SequenceInternalEdges, forward_list_remaining_paths)
 {
   int a[5] = {1, 2, 3, 4, 5};

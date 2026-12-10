@@ -1,16 +1,8 @@
-/* ===========================================================================
- * error 模块 · 公开接口签名级一致性探针（v8.3 接口级防逃逸，task-63）
- *
- * 目的：把 docs/test-contract/error.md §1 的每一条 A/B 契约行变成
- * 「可编译的精确签名检查 + 真实调用」，抓行为测试与覆盖率都抓不到的缺陷：
- * 接口不存在 / 签名不符 / 类型未实例化。
- *
- * 门禁：tools/conformance_guard.py 要求每个 A/B 行有
- * `// CONFORMANCE-ROW: error:<行号>` 标记且块内含 CXX14_CONFORMANCE_* 宏；
- * 探针文件禁止条件编译。
- *
- * C++98 约束：无 auto/decltype/static_assert/long long/变参模板；含逗号类型先 typedef。
- * =========================================================================== */
+/* error 模块 · 公开接口签名级一致性探针
+*
+* 把 docs/test-contract/error.md §1 的 A/B 契约行变成「可编译的精确签名检查 +
+* 真实调用」，抓接口不存在 / 签名不符 / 类型未实例化。
+* C++98 约束：无 auto/decltype/static_assert/long long/变参模板；含逗号类型先 typedef。 */
 
 #include <cxx14/error/error.hpp>
 

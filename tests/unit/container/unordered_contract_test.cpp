@@ -1,19 +1,6 @@
-/* ===========================================================================
- * 无序关联容器契约测试（[unord] 23.5）：
- * unordered_map / unordered_multimap / unordered_set / unordered_multiset。
- *
- * 黑盒：只 include <cxx14/container/container.hpp>。覆盖契约：
- *   - 桶接口：bucket_count / max_bucket_count / bucket_size / bucket(key)
- *   - 局部迭代器：begin(n)/end(n)/cbegin(n)/cend(n)（const/非 const）
- *   - 哈希策略：load_factor / max_load_factor / rehash / reserve 不变式
- *   - 迭代器失效边界：rehash 后**引用/指针仍有效**，元素仍可查；reserve 后
- *     未触发 rehash 时既有迭代器保持有效
- *   - 观察器：hash_function / key_eq（含带状态哈希）
- *   - 六个比较运算符（无序容器只有 == / !=；同大小不同元素、不同大小）
- *   - 多值容器等键相邻（equal_range 连续段语义）
- *   - CONTAINER-002：分配器单参构造 + get_allocator
- *   - oracle 双标准差分（同一场景表）
- * =========================================================================== */
+/* 无序关联容器契约测试（[unord] 23.5）：unordered_map/unordered_multimap/
+ * unordered_set/unordered_multiset。黑盒只 include 容器聚合头；覆盖桶接口、局部
+ * 迭代器、哈希策略、迭代器失效边界、观察器、==/!=、多值等键相邻、oracle 差分。 */
 #include <gtest/gtest.h>
 #include <cxx14/cxx14.hpp>
 
@@ -49,9 +36,6 @@ struct mod_eq
 
 } // namespace
 
-// ---------------------------------------------------------------------------
-// 桶接口：bucket_count/bucket_size/bucket(key)/max_bucket_count
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, BucketInterface)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -77,9 +61,7 @@ TEST(UnorderedContract, BucketInterface)
   }
 }
 
-// ---------------------------------------------------------------------------
 // 局部迭代器：非 const/const 各三对；每个桶遍历元素数 == bucket_size
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, LocalIterators)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -135,9 +117,6 @@ TEST(UnorderedContract, LocalIterators)
   EXPECT_EQ(total, mm.size());
 }
 
-// ---------------------------------------------------------------------------
-// 哈希策略：load_factor / max_load_factor / rehash / reserve 不变式
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, HashPolicy)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -185,9 +164,6 @@ TEST(UnorderedContract, HashPolicy)
   EXPECT_TRUE(l.load_factor() <= l.max_load_factor());
 }
 
-// ---------------------------------------------------------------------------
-// 迭代器失效边界：rehash 后引用/指针仍有效；reserve 后未 rehash 时迭代器有效
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, IteratorValidity)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -218,9 +194,6 @@ TEST(UnorderedContract, IteratorValidity)
   EXPECT_EQ(q.size(), 2u);
 }
 
-// ---------------------------------------------------------------------------
-// 观察器：hash_function / key_eq（带状态）
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, Observers)
 {
   typedef cxx14::unordered_map<int, int, state_hash, mod_eq> M;
@@ -238,9 +211,7 @@ TEST(UnorderedContract, Observers)
   EXPECT_FALSE(eq(3, 4));
 }
 
-// ---------------------------------------------------------------------------
 // 比较运算符（unordered 只有 == / !=）
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, Comparisons)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -359,9 +330,7 @@ TEST(UnorderedContract, Comparisons)
   EXPECT_TRUE(s1 == s2);
 }
 
-// ---------------------------------------------------------------------------
 // tag 载体自赋值：`m = cxx14::tag<M>(m)` 不破坏容器
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, SelfTagAssignment)
 {
   typedef cxx14::unordered_map<int, int> M;
@@ -396,9 +365,7 @@ TEST(UnorderedContract, SelfTagAssignment)
   EXPECT_EQ(ms.count(1), 2u);
 }
 
-// ---------------------------------------------------------------------------
-// type_index 键 swap ADL（历史缺陷：unordered_* 的 type_index 键 swap 解析）
-// ---------------------------------------------------------------------------
+// type_index 键 swap ADL：unordered_* 的 type_index 键 swap 解析。
 namespace
 {
 struct local_a_tag
@@ -442,9 +409,7 @@ TEST(UnorderedContract, TypeIndexKeySwapAdl)
   EXPECT_EQ(y.size(), 2u);
 }
 
-// ---------------------------------------------------------------------------
 // 多值容器：等键元素在遍历中相邻（标准要求等价键相邻）
-// ---------------------------------------------------------------------------
 TEST(UnorderedContract, MultiEqualKeyAdjacent)
 {
   typedef cxx14::unordered_multimap<int, int> MM;
@@ -467,9 +432,7 @@ TEST(UnorderedContract, MultiEqualKeyAdjacent)
   }
 }
 
-// ---------------------------------------------------------------------------
-// CONTAINER-002：分配器单参构造（unordered 四类）
-// ---------------------------------------------------------------------------
+// 分配器单参构造（unordered 四类）。
 TEST(UnorderedContract, AllocatorOnlyConstructor)
 {
   typedef cxx14::unordered_map<int, int> UM;
@@ -491,9 +454,7 @@ TEST(UnorderedContract, AllocatorOnlyConstructor)
   EXPECT_TRUE(ums.empty());
 }
 
-// ---------------------------------------------------------------------------
 // oracle 双标准差分：无序容器语义（cxx14 C++98 侧）
-// ---------------------------------------------------------------------------
 namespace
 {
 
@@ -843,11 +804,6 @@ TEST(UnorderedContract, OracleCasesMatchStd)
   }
 }
 
-// ---------------------------------------------------------------------------
-// B-CONTAINER-R3-004（Wave-3）：契约证据具体化的命名单用例。
-// 原证据列多为 `unordered_*_test` 通配符，这里补类型别名/构造族/修改器/
-// 查找/分配器配平五个可机器解析的命名单用例。
-// ---------------------------------------------------------------------------
 namespace
 {
 

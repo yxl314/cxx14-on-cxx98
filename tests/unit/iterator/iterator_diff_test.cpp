@@ -1,13 +1,10 @@
 /* ===========================================================================
  * 迭代器设施双标准差分（oracle）：cxx14（-std=c++98）vs std（-std=c++14）。
  *
- * 20 个用例覆盖 [iterator] 24 的核心可观察语义：
- *   distance/advance/next/prev（指针/std 容器/宿主输入流迭代器）、
- *   reverse_iterator（值/base/差/make_reverse_iterator）、
- *   range access（begin/end/cbegin/cend/rbegin/rend/crbegin）、
- *   插入迭代器（back/front/inserter）、
- *   流迭代器（istream/ostream/istreambuf/ostreambuf）。
- * 两侧表名/顺序/check 写死，任一侧漏项或值漂移即 FAIL。
+ * 覆盖 [iterator] 24 的核心可观察语义：distance/advance/next/prev（指针/std
+ * 容器/宿主输入流迭代器）、reverse_iterator（值/base/差/make_reverse_iterator）、
+ * range access、插入迭代器（back/front/inserter）、流迭代器（istream/ostream/
+ * istreambuf/ostreambuf）。两侧表名/顺序/check 写死，任一侧漏项或值漂移即 FAIL。
  * =========================================================================== */
 
 #include <cxx14/iterator/iterator.hpp>

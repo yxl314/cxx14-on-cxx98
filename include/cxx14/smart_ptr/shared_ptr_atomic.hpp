@@ -3,33 +3,20 @@
 // <cxx14/detail/platform/support/ext_shim.hpp>，shared_ptr 本体见 shared_ptr.hpp。
 // 宏兼容层由本头作为拥有者负责（见 CXX14_EXT_SHIM_OWNS_ATOMIC）。
 //
-// ---------------------------------------------------------------------------
-// API 契约复核（docs/cxx14差分-04-并发套件.md §1.7；T2 单序政策）
+// API 契约（docs/cxx14差分-04-并发套件.md §1.7；T2 单序政策）
 //
-//   提供（且只提供）以下非 explicit 自由函数，shared_ptr<T> 与
-//   __shared_ptr<T,Lp> 两种形态各一套：
-//     atomic_is_lock_free(const shared_ptr<T>*)
-//     atomic_load(const shared_ptr<T>*)
-//     atomic_store(shared_ptr<T>*, shared_ptr<T>)
-//     atomic_exchange(shared_ptr<T>*, shared_ptr<T>)
-//     atomic_compare_exchange_weak/strong(shared_ptr<T>*, shared_ptr<T>*, shared_ptr<T>)
+//   只提供非 explicit 自由函数 atomic_is_lock_free / atomic_load / atomic_store /
+//   atomic_exchange / atomic_compare_exchange_weak/strong，shared_ptr<T> 与
+//   __shared_ptr<T,Lp> 各一套；不提供 `*_explicit` 全家族、任何 memory_order
+//   形参/类型引用、volatile shared_ptr<T>* 重载（C/D 类，负向用例固化）。
 //
-//   不提供（C/D 类，负向用例固化）：
-//     * `*_explicit` 全家族（形参类型 memory_order 不存在）；
-//     * 任何 `memory_order` 形参 / `memory_order` 类型引用；
-//     * `volatile shared_ptr<T>*` 重载（C++20 废弃形态）。
+//   语义：单一 seq_cst——用 _Sp_locker 在对象地址上取锁池自旋锁，临界区内 swap 复制。
 //
-//   语义：单一 seq_cst——实现用 _Sp_locker 在对象地址上取锁池自旋锁
-//   （双对象按锁地址定序，避免死锁），临界区内 swap 复制。
-//
-//   atomic_is_lock_free 的口径与 GCC 一致：本实现以锁串行化、恒非 lock-free，
-//   返回值只反映 GCC `__gthread_active_p()` 的同一语义——未链接 pthread 时
-//   `THREAD_ACTIVE_P()==0` → true；一旦链接 pthread（典型程序/测试矩阵），
-//   `__gthread_active_p()` 恒真 → **恒 false**。契约 A1 的「恒 false」即指此
-//   运行形态（本机 idle/busy 实测均 false，cxx14 与 std 一致）；旧注释
-//   「无活动线程时 true」容易被误读为运行期动态判定，已按实测口径修正。
+//   atomic_is_lock_free 口径与 GCC 一致：本实现以锁串行化、恒非 lock-free，返回值
+//   只反映 GCC `__gthread_active_p()` 语义——未链接 pthread 时
+//   `THREAD_ACTIVE_P()==0` → true；链接 pthread（典型程序/测试矩阵）后
+//   `__gthread_active_p()` 恒真 → **恒 false**（契约 A1 即指此运行形态）。
 //   原子计数本身在 <cxx14/atomic/atomic.hpp> 的单一 seq_cst 后端上实现。
-// ---------------------------------------------------------------------------
 
 // shared_ptr atomic access -*- C++ -*-
 
@@ -176,10 +163,6 @@ _Sp_locker::~_Sp_locker()
    *  @brief  Atomic load for shared_ptr objects.
    *  @param  __p A non-null pointer to a shared_ptr object.
    *  @return @c *__p
-   *
-   *  C++14 原接口的显式内存序版本（`*_explicit`，形参类型 memory_order）不在
-   *  本库提供：atomic 层只保留单一 seq_cst 语义，不定义 memory_order 类型。
-   *  依据见 docs/cxx14差分-04-并发套件.md §6、docs/cxx14模拟-04-并发套件.md §3。
    */
   template<typename _Tp>
     inline shared_ptr<_Tp>
@@ -318,15 +301,8 @@ _Sp_locker::~_Sp_locker()
 CXX14_END_NAMESPACE_VERSION
 } // namespace
 
-// ---------------------------------------------------------------------------
-// C++98 无法原样编译的 GCC 原文行（逐字归档，不参与编译）：
-// 模板实参表末尾的相邻 `>>` 在 C++98 必须写成 `> >`（C++11 才允许）。
-// 正文用 `> >` 写法；以下保留原文供审计/溯源对照。
-// ---------------------------------------------------------------------------
-#if 0
-owner_less<__shared_ptr<_Tp, _Lp>> __less;
-owner_less<shared_ptr<_Tp>> __less;
-#endif
+// GCC 原文的相邻 `>>` 在 C++98 必须写成 `> >`；正文用 `> >` 与 typedef 改写
+// （原文见 third_party/gcc-6.4 参考树）。
 
 #ifdef CXX14_EXT_SHIM_OWNS_ATOMIC
 # undef CXX14_EXT_SHIM_OWNS_ATOMIC
@@ -334,4 +310,3 @@ owner_less<shared_ptr<_Tp>> __less;
 #endif
 
 #endif // CXX14_SHARED_PTR_ATOMIC_H
-

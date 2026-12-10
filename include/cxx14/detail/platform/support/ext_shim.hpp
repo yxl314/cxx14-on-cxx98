@@ -1,62 +1,29 @@
-// ===========================================================================
-// cxx14/detail/platform/support/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行「原样保留」的 C++98 兼容层
+// cxx14/detail/platform/support/ext_shim.hpp —— 让 GCC 6.4 libstdc++ 源码行
+// 「原样保留」的 C++98 兼容层
 //
-// 背景
-//   本项目的目标不是重写一套玩具智能指针，而是**直接在 GCC 6.4 源码上动刀**：
-//   能逐字保留的行尽量逐字保留，只替换 C++98 里根本不存在的东西。
-//   GCC 的 bits/shared_ptr*.h 依赖三类设施：
-//     (1) libstdc++ 内部扩展：__gnu_cxx::_Atomic_word / _Lock_policy /
-//         __atomic_add_dispatch / __exchange_and_add_dispatch / __mutex /
-//         __scoped_lock / __aligned_buffer；
-//     (2) libstdc++ 内部名字：__allocated_ptr / __allocate_guarded /
-//         __alloc_rebind / __hash_base / allocator_traits / _GLIBCXX_* 宏 /
-//         __try / __catch / __throw_exception_again / __glibcxx_assert 等；
-//         （P18 起 allocator / allocator_traits / __allocated_ptr 的唯一实体
-//         在 detail/container 与 detail/memory，本文件只做 using；见下方声明区）
-//     (3) 标准设施：std::less / std::allocator / std::swap / std::nothrow /
-//         std::type_info / std::__addressof / std::hash / std::common_type ...
+// 本项目直接在 GCC 6.4 源码上动刀，能逐字保留的行尽量逐字保留，只替换 C++98 里
+// 不存在的东西。本头集中提供 GCC bits/shared_ptr*.h 依赖的三类设施的 C++98 等价物：
+// libstdc++ 扩展（__gnu_cxx::_Atomic_word / _Lock_policy / __atomic_add_dispatch /
+// __mutex / __scoped_lock / __aligned_buffer）、libstdc++ 内部名（__allocated_ptr /
+// __alloc_rebind / __hash_base / allocator_traits / _GLIBCXX_* / __try / __catch /
+// __glibcxx_assert 等）、标准设施（std::less / allocator / swap / nothrow /
+// type_info / hash / common_type）。于是改造版头文件可以写与 GCC 原文一字不差的行，
+// 如 `__gnu_cxx::__atomic_add_dispatch(&_M_use_count, 1);`。
 //
-//   本头把 (1)(2)(3) 的 C++98 等价物集中提供出来，于是改造版头文件可以写
+// 实现：cxx14::__gnu_cxx（扩展设施）、cxx14 内嵌的子命名空间 std（GCC 原文 `std::`
+// 限定名在 namespace cxx14 内解析到 shim，真实 std 名字用 using 导入；C++98 允许）、
+// cxx14 顶层名字与宏（_GLIBCXX_*、__try/__catch、__glibcxx_assert 等的 C++98 映射）。
 //
-//        _M_add_ref_copy()
-//        { __gnu_cxx::__atomic_add_dispatch(&_M_use_count, 1); }
+// 宏作用域（重要）：本头只负责 push + 定义，由配套的 ext_shim_end.hpp 在公开头末尾
+// pop 恢复；push/pop 覆盖 GNU/Clang/MSVC（三者均支持 #pragma push_macro/pop_macro）。
+// 公开头用 CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可嵌套包含、也可
+// 单独包含；用户 TU 的宏状态保持一致。
 //
-//   这种和 GCC 原文一字不差的行，审计（tools/port_audit.py）的逐字保留率
-//   才能上去。
-//
-// 实现要点
-//   * cxx14::__gnu_cxx  : libstdc++ 扩展设施（原子计数、锁、对齐缓冲区）。
-//   * cxx14::std        : 在 cxx14 内嵌一个名为 std 的子命名空间，使 GCC 原文里
-//                         的 `std::less` / `std::common_type` / `std::hash` /
-//                         `std::type_info` 等 ... 在 namespace cxx14 内解析到本
-//                         shim；真实 std 的名字用 using 声明导入。这不是改标准库，
-//                         只是给 cxx14 一个「同名兼容层」（C++98 允许）。
-//   * cxx14 顶层名字     : __allocated_ptr / __allocate_guarded / __alloc_rebind /
-//                         allocator_traits / allocator / less / hash / __hash_base /
-//                         size_t / nullptr_t / _Atomic_word / __atomic_* 包装。
-//   * 宏                 : _GLIBCXX_*、__try/__catch、__glibcxx_assert 等映射到
-//                         C++98 写法；nullptr 关键字 token 在移植时改写为
-//                         C++98 空指针常量 0 / cxx14::null_ptr 替身。
-//
-// 宏作用域（重要）
-//   本头会把 GCC 原文依赖的宏临时定义/改写（_GLIBCXX_*、__glibcxx_assert 等）。
-//   为了不污染下游 TU，本头只负责「push + 定义」，
-//   由配套的 <cxx14/detail/platform/support/ext_shim_end.hpp> 在公开头文件末尾「pop」恢复。
-//   push/pop 覆盖 GNU/Clang/MSVC（三者均支持 #pragma push_macro/pop_macro）。
-//   纯 C++98 口径下不再把 nullptr/final 关键字映射成宏。
-//   公开头（shared_ptr_base/shared_ptr/shared_ptr_atomic）用
-//   CXX14_EXT_SHIM_OWNER_* 标记自己是否拥有 shim，因此本头可以被嵌套包含，
-//   也可被单独包含（拥有者自己恢复宏）。#include 我们的头前后，用户 TU 的
-//   宏状态保持一致。
-//
-// nullptr_t（唯一 C++98 实现）
-//   不直接用 void*（那会让 shared_ptr<T> p = (void*)ptr; 这类错误代码被当成
-//   “空指针”接受），而是用专用标记类型 _Sp_nullptr_t 的指针：
-//   只有空指针常量 0/NULL 能转换到 nullptr_t，任意对象指针都不行。
-//   C++14 编译器下仍使用该 C++98 类型（语义保持 C++98）。
+// nullptr_t：用专用标记类型 _Sp_nullptr_t 的指针（不用 void*，否则
+// shared_ptr<T> p = (void*)ptr; 这类错误代码会被当成“空指针”接受）：只有空指针常量
+// 0/NULL 能转换过去；C++14 编译器下仍使用该 C++98 类型。
 //
 // 只允许 include C++98 标准头；不依赖 libstdc++ 内部头（<bits/...>）。
-// ===========================================================================
 
 #ifndef CXX14_EXT_SHIM_BOOTSTRAP
 #define CXX14_EXT_SHIM_BOOTSTRAP 1
@@ -83,18 +50,14 @@
 #include <cxx14/detail/platform/compiler/compiler.hpp>
 #endif // CXX14_EXT_SHIM_BOOTSTRAP
 
-// ===========================================================================
 // 0. 宏 shim（每次「拥有者」包含本头时执行一次；由 ext_shim_end.hpp 恢复）
-// ===========================================================================
 
 #ifndef CXX14_EXT_SHIM_ACTIVE
 #define CXX14_EXT_SHIM_ACTIVE 1
-/* FD-CXX14-02 修复：push/pop 原先只对 GNU/Clang 生效。MSVC 19.51 支持
- * #pragma push_macro/pop_macro（真机探针验证）；window 内临时定义的 shim
- * 宏若不恢复，就会泄漏给下游 TU。这里把恢复路径扩到 MSVC。纯 C++98 口径下
- * 不再把 nullptr/final 关键字映射成宏（GCC 原文对应 token 已改写为 C++98
- * 等价物），push/pop 只覆盖 shim 自身宏。平台判定经 CXX14_COMPILER_* 归一化宏
- * （platform_guard R1）。 */
+/* push/pop 必须覆盖 MSVC（19.51 支持 #pragma push_macro/pop_macro）：window 内临时
+ * 定义的 shim 宏若不恢复，就会泄漏给下游 TU，故恢复路径覆盖 GNU/Clang/MSVC。纯
+ * C++98 口径下不再把 nullptr/final 关键字映射成宏（GCC 原文对应 token 已改写为
+ * C++98 等价物），push/pop 只覆盖 shim 自身宏。平台判定经 CXX14_COMPILER_* 归一化宏。 */
 #if CXX14_COMPILER_GNU || CXX14_COMPILER_CLANG || CXX14_COMPILER_MSVC
 # pragma push_macro("final")
 # pragma push_macro("CXX14_BEGIN_NAMESPACE_VERSION")
@@ -110,9 +73,7 @@
 # pragma push_macro("__throw_exception_again")
 # pragma push_macro("CXX14_GTHREADS")
 #endif
-// ---------------------------------------------------------------------------
 // 1. libstdc++ / GCC 宏的 C++98 等价物
-// ---------------------------------------------------------------------------
 
 #ifndef CXX14_BEGIN_NAMESPACE_VERSION
 # define CXX14_BEGIN_NAMESPACE_VERSION
@@ -139,7 +100,7 @@
 // 宿主 libstdc++ 在 C++98 模式下可能把 __glibcxx_assert 展开成带运行期检查的
 // 版本，这里强制换成空宏（libstdc++ release 构建的语义）。
 #undef CXX14_DEBUG_PEDASSERT
-// P22（D12）：唯一定义见 detail/debug_pedassert.hpp（无 include guard 的宏负载头，
+// 唯一定义见 detail/debug_pedassert.hpp（无 include guard 的宏负载头，
 // 每次 shim 窗口重新给出 release 空定义；窗口结束由 ext_shim_end 的 pop_macro 恢复）。
 #include <cxx14/detail/platform/support/debug_pedassert.hpp>
 #undef __glibcxx_assert
@@ -162,7 +123,7 @@
 # define __throw_exception_again throw
 #endif
 
-// RTTI 能力：平台层 P6b 起由 <cxx14/detail/platform/compiler/traits.hpp> 统一
+// RTTI 能力：平台层由 <cxx14/detail/platform/compiler/traits.hpp> 统一
 // 探测（CXX14_HAS_RTTI / 业务头消费名 CXX14_COMPILER_HAS_RTTI），本文件不再
 // 自行覆盖或兜底；-fno-rtti 时平台层给出 0，走无 RTTI 分支。
 
@@ -193,18 +154,16 @@
 # endif
 #endif // CXX14_EXT_SHIM_ACTIVE
 
-// ===========================================================================
 // 1. shim 正文（同一 TU 内只定义一次）
-// ===========================================================================
 #ifndef CXX14_EXT_SHIM_HPP
 #define CXX14_EXT_SHIM_HPP 1
 
 namespace cxx14
 {
 
-// P18：allocator / allocator_traits / __allocated_ptr 的唯一实体在
+// allocator / allocator_traits / __allocated_ptr 的唯一实体在
 // detail/container 与 detail/memory（容器/公开 memory 支撑层）。本文件只做
-// 顶层 using（GCC 原文内部名的薄转发），不再定义第二套；两种 include 顺序下
+// 顶层 using（GCC 原文内部名的薄转发）；两种 include 顺序下
 // cxx14::allocator / cxx14::allocator_traits 始终是同一类型。
 using detail::container::allocator;
 using detail::container::__alloc_rebind;
@@ -216,15 +175,13 @@ using detail::memory::allocator_traits;
 template<typename _Tp> struct less;
 template<typename _Tp> struct hash;
 
-// ---------------------------------------------------------------------------
 // 2. 自研基础件（供上面的 shim 使用；不暴露给智能指针源码）
-// ---------------------------------------------------------------------------
 namespace _Sp_impl
 {
 
 // 对齐缓冲区（替代 __gnu_cxx::__aligned_buffer 的存储部分）。
-// P21（分析 D8）：统一复用 <detail/aligned_buffer.hpp>（底层规范 aligned_storage
-// 的 1..256 对齐桶）；只保留 _Sp_impl 命名空间的薄封装，不再自带 marker/union。
+// 统一复用 <detail/aligned_buffer.hpp>（底层规范 aligned_storage 的 1..256 对齐桶）；
+// 只保留 _Sp_impl 命名空间的薄封装。
 // over-aligned 类型仍按 CXX14_ALIGNOF(_Tp) 精确对齐；控制块由唯一 allocator
 // 实体的扩展对齐分支分配。
 template<typename _Tp>
@@ -262,9 +219,7 @@ typedef _Sp_lock_pool<_Sp_lock_pool_tag> _Sp_lock_pool_t;
 
 } // namespace _Sp_impl
 
-// ---------------------------------------------------------------------------
 // 3. cxx14::std —— GCC 原文 `std::` 限定名的 C++98 等价物
-// ---------------------------------------------------------------------------
 // 注意：这里定义的是 cxx14 内部的子命名空间 std，而非全局 ::std。
 // GCC 原文（已整体放进 namespace cxx14）里的 `std::xxx` 会先找到它。
 namespace std
@@ -367,13 +322,11 @@ struct common_type<_Tp1*, _Tp2*>
 
 } // namespace std
 
-// ---------------------------------------------------------------------------
 // 4. cxx14::__gnu_cxx —— libstdc++ 扩展设施的 C++98 等价物
-// ---------------------------------------------------------------------------
 namespace __gnu_cxx
 {
 
-// P23（D6）：_Atomic_word 与 dispatch 的唯一实现见
+// _Atomic_word 与 dispatch 的唯一实现在
 // detail/platform/compiler/atomicity.hpp（dispatch 内部走 atomic_ops 单一后端）；
 // 这里只把 libstdc++ 兼容名 using 到 cxx14::__gnu_cxx。
 using ::cxx14::detail::platform::compiler::_Atomic_word;
@@ -433,11 +386,9 @@ public:
 
 } // namespace __gnu_cxx
 
-// ---------------------------------------------------------------------------
 // 5. cxx14 顶层的等价设施（GCC 原文里的无前缀名字）
-// ---------------------------------------------------------------------------
 
-// P23（D6）：顶层 cxx14::_Atomic_word 也是 atomicity.hpp 唯一实体的 using。
+// 顶层 cxx14::_Atomic_word 也是 atomicity.hpp 唯一实体的 using。
 using ::cxx14::detail::platform::compiler::_Atomic_word;
 
 // GCC 原文（shared_ptr_base.h）用 using 把锁策略引入 cxx14；这里集中声明一次，
@@ -491,11 +442,9 @@ struct __hash_base
   typedef _Arg    argument_type;
 };
 
-// ---------------------------------------------------------------------------
-// GCC 原文内部名适配（P18）：allocator / allocator_traits / __alloc_rebind 的
-// 唯一实体在 detail/container 与 detail/memory（上方已 using 到 cxx14 顶层）；
-// 本文件只保留控制块分配需要的 rebind 适配器（不是第二套 allocator 实体）。
-// ---------------------------------------------------------------------------
+// GCC 原文内部名适配：allocator / allocator_traits / __alloc_rebind 的唯一实体在
+// detail/container 与 detail/memory（上方已 using 到 cxx14 顶层）；本文件只保留
+// 控制块分配需要的 rebind 适配器（不是第二套 allocator 实体）。
 template<typename _Alloc, typename _Up>
 class _Sp_alloc_rebind : public __alloc_rebind<_Alloc, _Up>::type
 {
@@ -510,48 +459,25 @@ public:
 
 
 // __allocated_ptr / __allocate_guarded：见 <detail/container/allocated_ptr.hpp>
-// （上方已用 using 暴露到 cxx14 顶层；P18 起为唯一实体）。
+// （上方已用 using 暴露到 cxx14 顶层，为唯一实体）。
 
-// ---------------------------------------------------------------------------
 // 6. 编译器 __atomic_* 内建名的 C++98 等价包装
-// ---------------------------------------------------------------------------
 // GCC 6.4 源码在 _Sp_counted_base 的特化里直接写 __atomic_load_n /
-// __atomic_compare_exchange_n / __atomic_thread_fence。本移植在 cxx14 里定义
-// 同名 inline 函数，让那些行原样保留。
+// __atomic_compare_exchange_n / __atomic_thread_fence；本移植在 cxx14 里定义同名
+// inline 函数，让那些行原样保留。
 //
-// task-40 协同：有编译器 __atomic_* 内建时（GCC >= 4.7，如 g++-9）不再定义这
-// 4 个 cxx14 顶层同名函数，让 GCC 源码里的名字直接解析到内建（避免类模板体
-// 实例化时被同名模板劫持）。无内建（el6 g++ 4.4.7）时提供这 4 个包装。
+// 条件接管 token（两种场景都必须接管，否则同一 _M_use_count 字上会混用两套同步）：
+//   * 有 __atomic_* 内建时（GCC >= 4.7）默认不定义这 4 个同名函数，让 GCC 源码里的
+//     名字直接解析到内建（避免类模板体实例化时被同名模板劫持）；
+//   * !CXX14_ATOMIC_USE_BUILTINS（如 el6 g++ 4.4.7）或 forced LOCK 后端时必须提供
+//     包装：dispatch 走 atomic_ops<lock>，而 __atomic_* token 若解析到硬件内建会绕过
+//     同一把自旋锁（丢更新 → 控制块提前销毁），故整体接管、统一走
+//     atomic_ops<selected_backend>。唯一实现在 detail/platform/compiler/atomicity.hpp
+//     （内部走 atomic_ops<selected_backend<T>>），这里只把 token 名 using 到 cxx14 顶层。
 //
-// T1 单序政策（task-54）：本库已删除 `memory_order` 类型与全部 order 形参；
-// 但 **保留 `int __order` 形参并忽略**——smart_ptr 的 GCC 原文 token
-// （`__ATOMIC_ACQ_REL` 等编译器预定义常量）无需改写，保真度优先；所有原子
-// 操作语义固定 seq_cst（包装内部不再把 __order 传下去）。
-//
-// 强制 LOCK 后端（CXX14_FORCE_LOCK_BACKEND）必须同样启用这 4 个包装：
-// 此时引用计数增减经 __gnu_cxx::__atomic_add_dispatch/__exchange_and_add_dispatch
-// 走 atomic_ops<lock>（自旋锁 + 锁内普通 load/store），而 _Sp_counted_base 的
-// _M_get_use_count/_M_add_ref_lock 等行里的 __atomic_* token 若解析到**真正的
-// 硬件内建**，就绕过了自旋锁 → 同一 _M_use_count 字上两套同步交错 → 丢更新
-// → 控制块提前销毁（heap-use-after-free）。因此 LOCK 后端下整体接管这些 token，
-// 让 smart_ptr 的所有原子访问统一走 atomic_ops<selected_backend>（= 锁池）。
-// 实测：修复前 shared_atomic_stress_test FORCE_LOCK 20/20 崩，修复后四后端
-// （默认/ATOMIC/SYNC/LOCK）全部通过。
-// P23（D6）：唯一实现见 detail/platform/compiler/atomicity.hpp
-// （内部走 atomic_ops<selected_backend<T>>）；这里只把 token 名 using 到 cxx14
-// 顶层。
-//
-// 条件说明（两种场景都必须接管 token，否则同一 _M_use_count 字上会混用两套
-// 同步机制）：
-//   * FORCE_LOCK + 有内建：dispatch 走 atomic_ops<lock>，而 __atomic_* token
-//     若解析到硬件内建会绕过同一把自旋锁（丢更新 → 控制块提前销毁/段错误）；
-//     故整体接管，让 smart_ptr 的所有原子访问统一走 atomic_ops<lock>。
-//   * !CXX14_ATOMIC_USE_BUILTINS（如 el6 g++4.4.7）：atomic/atomic.hpp 只在
-//     自身解析期用宏把 token 路由到 atomic_builtin_shim（头末尾已 #undef），
-//     下游 smart_ptr 的 token 需要本处提供同名函数；atomicity.hpp 的实现直接
-//     复用 atomic_builtin_shim（同一套 atomic_ops 包装），不会形成第二套语义。
-//   * 默认（有内建、非 FORCE_LOCK）：不引入同名函数，token 直接解析到编译器
-//     内建（与既有行为一致；类模板实例化时不会被同名模板劫持）。
+// 单序政策：本库已删除 `memory_order` 类型与全部 order 形参，但**保留 `int __order`
+// 形参并忽略**——GCC 原文 token（`__ATOMIC_ACQ_REL` 等编译器预定义常量）无需改写；
+// 所有原子操作语义固定 seq_cst（包装内部不再把 __order 传下去）。
 #if !CXX14_ATOMIC_USE_BUILTINS || defined(CXX14_FORCE_LOCK_BACKEND)
 using ::cxx14::detail::platform::compiler::__atomic_thread_fence;
 using ::cxx14::detail::platform::compiler::__atomic_load_n;
@@ -561,7 +487,7 @@ using ::cxx14::detail::platform::compiler::__atomic_compare_exchange_n;
 
 // GCC: <bits/gthr.h> 的 CXX14_PLATFORM_THREAD_ACTIVE_P。本移植的原子访问用自旋锁串行化，
 // 视为“线程已启用”。
-// 兼容函数（第三轮 Wave-3 / task-185 复核更正）：本定义在 `namespace cxx14` 内，
+// 兼容函数：本定义在 `namespace cxx14` 内，
 // 与 detail/platform/os/{posix,win32,single}/gthread.hpp 的 `detail::concurrency`
 // 同名静态函数是两套符号。**本定义有调用点、不可删除**：
 // smart_ptr/shared_ptr_atomic.hpp 的 `atomic_is_lock_free`（`#ifdef CXX14_GTHREADS`
