@@ -552,6 +552,97 @@ namespace cxx14
 	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4,
 					     __a5, __a6, __a7, __a8); }
 
+      // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
+      // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
+      // 左值引用原样交给树节点就地构造（不额外拷贝）；const 左值/临时量
+      // 仍走 const& 档。
+      template<typename _A1>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1)
+	{ return _M_t._M_emplace_unique(__a1); }
+
+      template<typename _A1, typename _A2>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2)
+	{ return _M_t._M_emplace_unique(__a1, __a2); }
+
+      template<typename _A1, typename _A2, typename _A3>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3, __a4); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3, __a4, __a5); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      cxx14::pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+	{ return _M_t._M_emplace_unique(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+      template<typename _A1>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1); }
+
+      template<typename _A1, typename _A2>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2); }
+
+      template<typename _A1, typename _A2, typename _A3>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3,
+                                         _A4& __a4)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3,
+                                         _A4& __a4, _A5& __a5)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4, __a5); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3,
+                                         _A4& __a4, _A5& __a5, _A6& __a6)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4, __a5, __a6); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3,
+                                         _A4& __a4, _A5& __a5, _A6& __a6,
+                                         _A7& __a7)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator
+      emplace_hint(const_iterator __pos, _A1& __a1, _A2& __a2, _A3& __a3,
+                                         _A4& __a4, _A5& __a5, _A6& __a6,
+                                         _A7& __a7, _A8& __a8)
+	{ return _M_t._M_emplace_hint_unique(__pos, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
       /**
        *  @brief Attempts to insert an element into the %set.
        *  @param  __x  Element to be inserted.

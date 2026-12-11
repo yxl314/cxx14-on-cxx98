@@ -9,6 +9,9 @@
 // &/&& 的成员函数指针只生成无/const/volatile/const volatile 四种 cv 形态；
 // auto/decltype 返回类型 -> _Mem_fn_traits::__result_type；
 // std::__invoke -> cxx14::invoke；noexcept/constexpr 删除。
+// operator() 的实参不匹配按 SFINAE 处理（A5）：返回类型的门禁 = 对象形态 +
+// 元数 + 调用表达式探针，detection idiom（decltype(declval<Fn&>()(Args...))）
+// 与 std::mem_fn 一致判不可调用。
 #ifndef CXX14_FUNCTIONAL_MEM_FN_HPP
 #define CXX14_FUNCTIONAL_MEM_FN_HPP 1
 
@@ -422,9 +425,9 @@ struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) c
 {
 };
 
-// 临时/const 对象族（const _Obj&）只接受“类对象”（含智能指针）；指针对象与
-// reference_wrapper 对象分别由既有 `_Obj*` / `reference_wrapper<T>` 重载族处理，
-// 否则 const 引用绑定会在重载决议中抢走它们并在 _Invoke_obj_get 内硬错。
+// 临时/const 对象族（const _Obj&）只接受类对象；指针对象与 reference_wrapper
+// 对象分别由既有 `_Obj*` / `reference_wrapper<T>` 重载族处理，否则 const 引用
+// 绑定会在重载决议中抢走它们并在 _Invoke_obj_get 内硬错。
 template <typename _Tp>
 struct _Memfn_temp_obj_ok
     : public integral_constant<
@@ -433,6 +436,474 @@ struct _Memfn_temp_obj_ok
               !_Invoke_is_refwrap<typename remove_cv<_Tp>::type>::value>
 {
 };
+
+// ── A5：operator() 的 SFINAE 门禁 ─────────────────────────────────────────
+//
+// std::mem_fn 的 operator() 返回类型由 INVOKE 调用表达式推导，实参不匹配时该
+// 候选在重载决议阶段被剔除；本库 C++98 无 decltype，原 operator() 返回
+// _Traits::__result_type（与实参无关）→ 任意对象/实参组合都声明良构，
+// detection idiom（decltype(declval<Fn&>()(declval<Args>()...))）得到 false
+// positive，污染消费方的检测式重载选择（例：成员指针比较器被误判为投影器）。
+//
+// 门禁 = 对象形态（_Memfn_form_ok）+ 元数（_Memfn_arity_ok，成员函数指针
+// traits 精确给出）+ 调用表达式探针（_Memfn_gate_*）。前两项是 C++98 可判定的
+// 必要条件、全平台一致；表达式探针把 `(对象 .* 成员指针)(实参...)` 放进
+// sizeof 未求值上下文，精确判定转换/cv/引用绑定，但只在
+// CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE 档可靠（GCC>=5 / Clang；老 GCC 硬错、
+// MSVC 误判，见 detail/platform/compiler/traits.hpp）。不可用档退化为前两项
+// 必要条件的保守近似：确定不可调用的组合（元数/对象类别不匹配）被拒绝，实参
+// 类型不匹配仍放行到函数体（与 function 的 Lvalue-Callable 探针同一口径）。
+// 判定结果落进返回类型的 enable_if，失败是 SFINAE 而不是硬错误。
+
+// 带 element_type 的对象（本库智能指针）判定。
+template <typename _Tp>
+struct _Memfn_has_element_type
+{
+  template <typename _U>
+  static char _S_test(char (*)[sizeof(typename _U::element_type *)]);
+
+  template <typename _U>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_Tp>(0)) == 1;
+};
+
+// 对象类别：0=同类/派生类（直接 .*）、1=指针、2=带 element_type 的智能指针、
+// 3=reference_wrapper、-1=不能按 INVOKE 归一的对象。
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_cat
+{
+  typedef typename remove_cv<_Obj>::type _U;
+
+  static const bool _direct =
+      is_same<_U, _Class>::value || is_base_of<_Class, _U>::value;
+  static const bool _pointer = is_pointer<_U>::value;
+  static const bool _refwrap = _Invoke_is_refwrap<_U>::value;
+  static const bool _element = _Memfn_has_element_type<_U>::value;
+
+  enum
+  {
+    value = _direct ? 0 : _pointer ? 1 : _refwrap ? 3 : _element ? 2 : -1
+  };
+};
+
+// INVOKE 归一后的对象左值类型（缺失即该对象形态不可 INVOKE）。
+template <typename _Class, typename _Obj, int _Cat>
+struct _Memfn_obj_access
+{
+};
+
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_access<_Class, _Obj, 0>
+{
+  typedef _Obj type; // 直接对象：cv 原样保留
+};
+
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_access<_Class, _Obj, 1>
+{
+  typedef typename remove_pointer<typename remove_cv<_Obj>::type>::type type;
+};
+
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_access<_Class, _Obj, 2>
+{
+  typedef typename remove_cv<_Obj>::type _U;
+  typedef typename _U::element_type type;
+};
+
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_access<_Class, _Obj, 3>
+{
+  typedef typename remove_cv<_Obj>::type _U;
+  typedef typename _U::type type;
+};
+
+// const/临时对象重载族（形参 const _Obj&）的对象左值类型：只有直接对象可用。
+// 智能指针对象经 const 引用时 _Invoke_obj_get 的 deref 回退需要非 const 左值，
+// 属既有硬错边界，门禁按不可 INVOKE 处理（失败是 SFINAE）。
+template <typename _Class, typename _Obj, int _Cat>
+struct _Memfn_obj_access_const
+{
+};
+
+template <typename _Class, typename _Obj>
+struct _Memfn_obj_access_const<_Class, _Obj, 0>
+{
+  typedef const _Obj type;
+};
+
+// 对象归一的可用性：指针/智能指针/包装器最终解引用出的对象不能是 void
+// （否则 `declval<void&>` 是硬错误而不是替换失败）。
+template <int _Cat, typename _Obj>
+struct _Memfn_obj_usable
+{
+  static const bool value = true;
+};
+
+template <typename _Obj>
+struct _Memfn_obj_usable<1, _Obj>
+{
+  static const bool value = !is_void<typename remove_pointer<
+      typename remove_cv<_Obj>::type>::type>::value;
+};
+
+template <typename _Obj>
+struct _Memfn_obj_usable<2, _Obj>
+{
+  typedef typename remove_cv<_Obj>::type _U;
+  static const bool value = !is_void<typename _U::element_type>::value;
+};
+
+template <typename _Obj>
+struct _Memfn_obj_usable<3, _Obj>
+{
+  typedef typename remove_cv<_Obj>::type _U;
+  static const bool value = !is_void<typename _U::type>::value;
+};
+
+// 智能指针对象的 cv 约束：deref 回退按非 const 左值接收对象，带顶层 cv 的
+// 智能指针左值不可 INVOKE。
+template <int _Cat, typename _Obj>
+struct _Memfn_obj_cv_ok
+{
+  static const bool value = true;
+};
+
+template <typename _Obj>
+struct _Memfn_obj_cv_ok<2, _Obj>
+{
+  static const bool value =
+      !is_const<_Obj>::value && !is_volatile<_Obj>::value;
+};
+
+// 各 operator() 重载族的对象形态是否可接受：
+//   0 = _Obj&（直接对象 / 指针 / 智能指针 / reference_wrapper 左值）
+//   1 = _Obj*（指针对象）
+//   2 = reference_wrapper<_Tp>（按值）
+//   3 = const _Obj&（临时/const 对象，仅直接对象）
+template <int _Form, typename _MemFunPtr, typename _ObjT>
+struct _Memfn_form_ok
+{
+  typedef typename _Memobj_class<_MemFunPtr>::type _Class;
+  typedef _Memfn_obj_cat<_Class, _ObjT> _Cat;
+
+  static const bool value =
+      (_Form == 0 && _Cat::value >= 0 &&
+       _Memfn_obj_usable<_Cat::value, _ObjT>::value &&
+       _Memfn_obj_cv_ok<_Cat::value, _ObjT>::value) ||
+      ((_Form == 1 || _Form == 2) && _Cat::value == 0) ||
+      (_Form == 3 && _Memfn_temp_obj_ok<_ObjT>::value && _Cat::value == 0);
+};
+
+// 调用元数是否可能匹配：成员函数指针由 _Mem_fn_traits 精确给出（变参成员函数
+// 按 <= 近似，实参逐个由表达式探针校验）；成员数据指针只接受对象 1 个实参。
+template <typename _MemPtr, int _N,
+          bool = is_member_function_pointer<_MemPtr>::value>
+struct _Memfn_arity_ok
+{
+  static const bool value = (_N == 0);
+};
+
+template <typename _MemPtr, int _N>
+struct _Memfn_arity_ok<_MemPtr, _N, true>
+{
+  static const bool value =
+      _Mem_fn_traits<_MemPtr>::__vararg::value
+          ? (static_cast<int>(_Mem_fn_traits<_MemPtr>::__arity::value) <= _N)
+          : (static_cast<int>(_Mem_fn_traits<_MemPtr>::__arity::value) == _N);
+};
+
+// 对象归一类型（对象形态不可接受时无 type）。
+template <int _Form, typename _MemFunPtr, typename _ObjT,
+          bool = _Memfn_form_ok<_Form, _MemFunPtr, _ObjT>::value>
+struct _Memfn_access
+{
+};
+
+template <typename _MemFunPtr, typename _ObjT>
+struct _Memfn_access<0, _MemFunPtr, _ObjT, true>
+{
+  typedef typename _Memobj_class<_MemFunPtr>::type _Class;
+  typedef typename _Memfn_obj_access<
+      _Class, _ObjT, _Memfn_obj_cat<_Class, _ObjT>::value>::type type;
+};
+
+template <typename _MemFunPtr, typename _ObjT>
+struct _Memfn_access<1, _MemFunPtr, _ObjT, true>
+{
+  typedef _ObjT type; // 指针所指对象
+};
+
+template <typename _MemFunPtr, typename _ObjT>
+struct _Memfn_access<2, _MemFunPtr, _ObjT, true>
+{
+  typedef _ObjT type; // reference_wrapper 底层对象
+};
+
+template <typename _MemFunPtr, typename _ObjT>
+struct _Memfn_access<3, _MemFunPtr, _ObjT, true>
+{
+  typedef typename _Memobj_class<_MemFunPtr>::type _Class;
+  typedef typename _Memfn_obj_access_const<
+      _Class, _ObjT, _Memfn_obj_cat<_Class, _ObjT>::value>::type type;
+};
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+// 实参转发形态：0 = _A&（非 const 左值引用）、1 = const _A&（含右值实参）。
+template <int _ArgForm, typename _A>
+struct _Memfn_arg_ref;
+
+template <typename _A>
+struct _Memfn_arg_ref<0, _A>
+{
+  typedef _A& type;
+};
+
+template <typename _A>
+struct _Memfn_arg_ref<1, _A>
+{
+  typedef const _A& type;
+};
+
+#define CXX14_MEMFN_PROBE_ARGS_1 \
+  declval<typename _Memfn_arg_ref<_ArgForm, _A1>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_2 \
+  CXX14_MEMFN_PROBE_ARGS_1,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A2>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_3 \
+  CXX14_MEMFN_PROBE_ARGS_2,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A3>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_4 \
+  CXX14_MEMFN_PROBE_ARGS_3,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A4>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_5 \
+  CXX14_MEMFN_PROBE_ARGS_4,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A5>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_6 \
+  CXX14_MEMFN_PROBE_ARGS_5,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A6>::type>()
+#define CXX14_MEMFN_PROBE_ARGS_7 \
+  CXX14_MEMFN_PROBE_ARGS_6,     \
+      declval<typename _Memfn_arg_ref<_ArgForm, _A7>::type>()
+
+// 成员函数调用探针：`(对象 .* 成员指针)(实参...)` 良构 → true。
+#define CXX14_MEMFN_DEFINE_PROBE(n)                                           \
+  template <int _ArgForm, typename _MemFunPtr, typename _Obj,                 \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_probe_call_##n                                                \
+  {                                                                           \
+    template <typename _P>                                                    \
+    static char _S_test(char (*)[sizeof(                                      \
+        ((declval<_Obj &>() .* declval<_P &>())(                              \
+             CXX14_MEMFN_PROBE_ARGS_##n),                                     \
+         0))]);                                                               \
+                                                                              \
+    template <typename _P>                                                    \
+    static char (&_S_test(...))[2];                                           \
+                                                                              \
+    static const bool value = sizeof(_S_test<_MemFunPtr>(0)) == 1;            \
+  };
+
+CXX14_MEMFN_DEFINE_PROBE(1)
+CXX14_MEMFN_DEFINE_PROBE(2)
+CXX14_MEMFN_DEFINE_PROBE(3)
+CXX14_MEMFN_DEFINE_PROBE(4)
+CXX14_MEMFN_DEFINE_PROBE(5)
+CXX14_MEMFN_DEFINE_PROBE(6)
+CXX14_MEMFN_DEFINE_PROBE(7)
+
+#undef CXX14_MEMFN_DEFINE_PROBE
+#undef CXX14_MEMFN_PROBE_ARGS_7
+#undef CXX14_MEMFN_PROBE_ARGS_6
+#undef CXX14_MEMFN_PROBE_ARGS_5
+#undef CXX14_MEMFN_PROBE_ARGS_4
+#undef CXX14_MEMFN_PROBE_ARGS_3
+#undef CXX14_MEMFN_PROBE_ARGS_2
+#undef CXX14_MEMFN_PROBE_ARGS_1
+
+template <int _ArgForm, typename _MemFunPtr, typename _Obj>
+struct _Memfn_probe_call_0
+{
+  template <typename _P>
+  static char _S_test(
+      char (*)[sizeof(((declval<_Obj &>() .* declval<_P &>())(), 0))]);
+
+  template <typename _P>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_MemFunPtr>(0)) == 1;
+};
+
+// 成员数据指针访问探针：`对象 .* 成员指针` 良构 → true。
+template <typename _MemObjPtr, typename _Obj>
+struct _Memfn_probe_data
+{
+  template <typename _P>
+  static char _S_test(
+      char (*)[sizeof((declval<_Obj &>() .* declval<_P &>(), 0))]);
+
+  template <typename _P>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_MemObjPtr>(0)) == 1;
+};
+
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+// 门禁实现：_Gate 为假时短路（不实例化对象归一/探针）；为真时（表达式探针
+// 可用档）用探针精确判定，不可用档则 _Gate 即结论。
+template <bool _IsMemFun, int _Form, bool _Gate, typename _MemPtr,
+          typename _ObjT>
+struct _Memfn_gate_0
+{
+  static const bool value = _Gate;
+};
+
+#define CXX14_MEMFN_DEFINE_GATE(n)                                            \
+  template <int _Form, int _ArgForm, bool _Gate, typename _MemFunPtr,         \
+            typename _ObjT, CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>             \
+  struct _Memfn_gate_##n                                                      \
+  {                                                                           \
+    static const bool value = _Gate;                                          \
+  };
+
+CXX14_MEMFN_DEFINE_GATE(1)
+CXX14_MEMFN_DEFINE_GATE(2)
+CXX14_MEMFN_DEFINE_GATE(3)
+CXX14_MEMFN_DEFINE_GATE(4)
+CXX14_MEMFN_DEFINE_GATE(5)
+CXX14_MEMFN_DEFINE_GATE(6)
+CXX14_MEMFN_DEFINE_GATE(7)
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+// 表达式探针可用档：_Gate 为真时继续交给表达式探针。
+template <int _Form, typename _MemFunPtr, typename _ObjT>
+struct _Memfn_gate_0<true, _Form, true, _MemFunPtr, _ObjT>
+{
+  static const bool value =
+      _Memfn_probe_call_0<
+          0, _MemFunPtr,
+          typename _Memfn_access<_Form, _MemFunPtr, _ObjT>::type>::value;
+};
+
+template <int _Form, typename _MemObjPtr, typename _ObjT>
+struct _Memfn_gate_0<false, _Form, true, _MemObjPtr, _ObjT>
+{
+  static const bool value =
+      _Memfn_probe_data<
+          _MemObjPtr,
+          typename _Memfn_access<_Form, _MemObjPtr, _ObjT>::type>::value;
+};
+
+#define CXX14_MEMFN_GATE_IMPL(n)                                              \
+  template <int _Form, int _ArgForm, typename _MemFunPtr, typename _ObjT,     \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_gate_##n<                                                     \
+      _Form, _ArgForm, true, _MemFunPtr, _ObjT,                               \
+      CXX14_FUNCTIONAL_TYPE_PARAMS_##n>                                       \
+  {                                                                           \
+    static const bool value =                                                 \
+        _Memfn_probe_call_##n<                                                \
+            _ArgForm, _MemFunPtr,                                             \
+            typename _Memfn_access<_Form, _MemFunPtr, _ObjT>::type,           \
+            CXX14_FUNCTIONAL_TYPE_PARAMS_##n>::value;                         \
+  };
+
+CXX14_MEMFN_GATE_IMPL(1)
+CXX14_MEMFN_GATE_IMPL(2)
+CXX14_MEMFN_GATE_IMPL(3)
+CXX14_MEMFN_GATE_IMPL(4)
+CXX14_MEMFN_GATE_IMPL(5)
+CXX14_MEMFN_GATE_IMPL(6)
+CXX14_MEMFN_GATE_IMPL(7)
+
+#undef CXX14_MEMFN_GATE_IMPL
+
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+#undef CXX14_MEMFN_DEFINE_GATE
+
+// 0 元入口：成员函数 0 元调用 / 成员数据指针访问。
+template <int _Form, int _ArgForm, typename _MemPtr, typename _ObjT>
+struct _Memfn_callable_0
+    : public _Memfn_gate_0<
+          is_member_function_pointer<_MemPtr>::value, _Form,
+          _Memfn_form_ok<_Form, _MemPtr, _ObjT>::value &&
+              _Memfn_arity_ok<_MemPtr, 0>::value,
+          _MemPtr, _ObjT>
+{
+};
+
+// 1~7 元入口（对象 + N 个调用实参）。
+#define CXX14_MEMFN_DEFINE_CALLABLE(n)                                        \
+  template <int _Form, int _ArgForm, typename _MemFunPtr, typename _ObjT,     \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_callable_##n                                                  \
+      : public _Memfn_gate_##n<                                               \
+            _Form, _ArgForm,                                                  \
+            _Memfn_form_ok<_Form, _MemFunPtr, _ObjT>::value &&                \
+                _Memfn_arity_ok<_MemFunPtr, n>::value,                        \
+            _MemFunPtr, _ObjT, CXX14_FUNCTIONAL_TYPE_PARAMS_##n>              \
+  {                                                                           \
+  };
+
+CXX14_MEMFN_DEFINE_CALLABLE(1)
+CXX14_MEMFN_DEFINE_CALLABLE(2)
+CXX14_MEMFN_DEFINE_CALLABLE(3)
+CXX14_MEMFN_DEFINE_CALLABLE(4)
+CXX14_MEMFN_DEFINE_CALLABLE(5)
+CXX14_MEMFN_DEFINE_CALLABLE(6)
+CXX14_MEMFN_DEFINE_CALLABLE(7)
+
+#undef CXX14_MEMFN_DEFINE_CALLABLE
+
+// operator() 返回类型门禁：_Memfn_callable_N<对象形态, 实参形态, 成员指针,
+// 对象类型, 实参类型...>::value。
+#define CXX14_MEMFN_CALLABLE(FORM, ARG_FORM, MEMPTR, OBJ, n)                  \
+  _Memfn_callable_##n<FORM, ARG_FORM, MEMPTR, OBJ,                            \
+                      CXX14_FUNCTIONAL_TYPE_PARAMS_##n>::value
+#define CXX14_MEMFN_CALLABLE_0(FORM, ARG_FORM, MEMPTR, OBJ)                   \
+  _Memfn_callable_0<FORM, ARG_FORM, MEMPTR, OBJ>::value
+
+// 直接对象族（第一个形参即对象，无独立 _Obj 名）的返回类型门禁：对象为 _A1，
+// 调用实参为 _A2.._An。
+#define CXX14_MEMFN_DIRECT_1                                                  \
+  typename enable_if<_Memfn_callable_0<0, 0, _MemFunPtr, _A1>::value,         \
+                     typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_2                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_1<0, 0, _MemFunPtr, _A1, _A2>::value,                   \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_3                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_2<0, 0, _MemFunPtr, _A1, _A2, _A3>::value,              \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_4                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_3<0, 0, _MemFunPtr, _A1, _A2, _A3, _A4>::value,         \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_5                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_4<0, 0, _MemFunPtr, _A1, _A2, _A3, _A4, _A5>::value,    \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_6                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_5<0, 0, _MemFunPtr, _A1, _A2, _A3, _A4, _A5,            \
+                        _A6>::value,                                          \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_7                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_6<0, 0, _MemFunPtr, _A1, _A2, _A3, _A4, _A5, _A6,       \
+                        _A7>::value,                                          \
+      typename _Traits::__result_type>::type
+#define CXX14_MEMFN_DIRECT_8                                                  \
+  typename enable_if<                                                         \
+      _Memfn_callable_7<0, 0, _MemFunPtr, _A1, _A2, _A3, _A4, _A5, _A6,       \
+                        _A7, _A8>::value,                                     \
+      typename _Traits::__result_type>::type
 
 // _Mem_fn_base：成员函数指针形态。
 template <typename _MemFunPtr,
@@ -448,16 +919,10 @@ public:
 
 #define CXX14_FUNCTIONAL_MEMFN_OP(n)                                          \
   template <CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
-  typename _Traits::__result_type                                             \
+  CXX14_MEMFN_DIRECT_##n                                                      \
   operator()(CXX14_FUNCTIONAL_REF_PARAMS_##n) const                          \
   {                                                                           \
     return ::cxx14::invoke(_M_pmf, CXX14_FUNCTIONAL_ARG_NAMES_##n);           \
-  }
-
-  typename _Traits::__result_type
-  operator()() const
-  {
-    return ::cxx14::invoke(_M_pmf);
   }
 
   CXX14_FUNCTIONAL_MEMFN_OP(1)
@@ -475,14 +940,18 @@ public:
 // 提供按值形参（GCC 原文靠 _Args&& 转发统一处理）。
 #define CXX14_FUNCTIONAL_MEMFN_PTR_OP(n)                                      \
   template <typename _Obj, CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>              \
-  typename _Traits::__result_type                                             \
+  typename enable_if<                                                         \
+      CXX14_MEMFN_CALLABLE(1, 0, _MemFunPtr, _Obj, n),                        \
+      typename _Traits::__result_type>::type                                  \
   operator()(_Obj* __o, CXX14_FUNCTIONAL_REF_PARAMS_##n) const                \
   {                                                                           \
     return ::cxx14::invoke(_M_pmf, __o, CXX14_FUNCTIONAL_ARG_NAMES_##n);      \
   }
 
   template <typename _Obj>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(1, 0, _MemFunPtr, _Obj),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o) const
   {
     return ::cxx14::invoke(_M_pmf, __o);
@@ -500,10 +969,12 @@ public:
 
 // 对象为 reference_wrapper（std::ref/cref，含**临时** wrapper）时的重载：
 // C++98 无转发引用，prvalue wrapper 绑不到 _A1&，故按值单列。
-#define CXX14_FUNCTIONAL_MEMFN_REF_OP(n)                                        template <typename _Tp, CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                 typename _Traits::__result_type                                               operator()(reference_wrapper<_Tp> __o, CXX14_FUNCTIONAL_REF_PARAMS_##n)           const                                                                     {                                                                               return ::cxx14::invoke(_M_pmf, __o, CXX14_FUNCTIONAL_ARG_NAMES_##n);        }
+#define CXX14_FUNCTIONAL_MEMFN_REF_OP(n)                                        template <typename _Tp, CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                 typename enable_if<CXX14_MEMFN_CALLABLE(2, 0, _MemFunPtr, _Tp, n), typename _Traits::__result_type>::type                                               operator()(reference_wrapper<_Tp> __o, CXX14_FUNCTIONAL_REF_PARAMS_##n)           const                                                                     {                                                                               return ::cxx14::invoke(_M_pmf, __o, CXX14_FUNCTIONAL_ARG_NAMES_##n);        }
 
   template <typename _Tp>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(2, 0, _MemFunPtr, _Tp),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o) const
   {
     return ::cxx14::invoke(_M_pmf, __o);
@@ -539,268 +1010,325 @@ public:
 //     E = const/临时对象 + const 引用实参。
 
   template <typename _Obj, typename _A1>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 1),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1);
   }
 
   template <typename _Obj, typename _A1>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 1),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1);
   }
 
   template <typename _Tp, typename _A1>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 1),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1);
   }
 
   template <typename _Obj, typename _A1>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 1),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1);
   }
 
   template <typename _Obj, typename _A1>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 1),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1);
   }
 
   template <typename _Obj, typename _A1, typename _A2>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 2),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2);
   }
 
   template <typename _Obj, typename _A1, typename _A2>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 2),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2);
   }
 
   template <typename _Tp, typename _A1, typename _A2>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 2),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2);
   }
 
   template <typename _Obj, typename _A1, typename _A2>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 2),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2);
   }
 
   template <typename _Obj, typename _A1, typename _A2>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 2),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 3),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 3),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2, const _A3& __a3) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3);
   }
 
   template <typename _Tp, typename _A1, typename _A2, typename _A3>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 3),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2, const _A3& __a3) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 3),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 3),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 4),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 4),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4);
   }
 
   template <typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 4),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 4),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 4),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 5),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 5),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 5),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 5),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 5),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 6),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 6),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 6),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 6),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 6),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(0, 1, _MemFunPtr, _Obj, 7),
+      typename _Traits::__result_type>::type
   operator()(_Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
   {
     return ((_Invoke_obj_get<_Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(1, 1, _MemFunPtr, _Obj, 7),
+      typename _Traits::__result_type>::type
   operator()(_Obj* __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
   {
     return ((_Invoke_obj_get<_Obj*, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _Tp, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename _Traits::__result_type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(2, 1, _MemFunPtr, _Tp, 7),
+      typename _Traits::__result_type>::type
   operator()(reference_wrapper<_Tp> __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
   {
     return ((_Invoke_obj_get<reference_wrapper<_Tp>, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 0, _MemFunPtr, _Obj, 7),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
   template <typename _Obj, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE(3, 1, _MemFunPtr, _Obj, 7),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
-  // 族 D/E 的 1 元形态：const/临时对象、无额外实参（const 成员函数可用）
+  // 族 D/E 的对象-only 形态：const/临时对象、无调用实参（const 成员函数可用）
   template <typename _Obj>
-  typename enable_if<_Memfn_temp_obj_ok<_Obj>::value,
-                     typename _Traits::__result_type>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(3, 0, _MemFunPtr, _Obj),
+      typename _Traits::__result_type>::type
   operator()(const _Obj& __o) const
   {
     return ((_Invoke_obj_get<const _Obj, typename _Memobj_class<_MemFunPtr>::type>::__get(__o)).*_M_pmf)();
@@ -824,6 +1352,39 @@ struct _Memfn_data_temp_result<_MemObjPtr, _Obj, true>
   typedef typename _Memobj_ref_result<_MemObjPtr, const _Obj>::type type;
 };
 
+// 成员数据指针分支的返回类型：对象形态非法时无 type（SFINAE 而不是实例化
+// _Memobj_ref_result 的硬错误），合法时按 INVOKE 语义给出 R& / const R&。
+template <int _Form, typename _MemObjPtr, typename _Tp,
+          bool = _Memfn_form_ok<_Form, _MemObjPtr, _Tp>::value>
+struct _Memfn_data_result
+{
+};
+
+template <typename _MemObjPtr, typename _Tp>
+struct _Memfn_data_result<0, _MemObjPtr, _Tp, true>
+{
+  typedef typename _Memobj_ref_result<_MemObjPtr, _Tp>::type type;
+};
+
+template <typename _MemObjPtr, typename _Tp>
+struct _Memfn_data_result<1, _MemObjPtr, _Tp, true>
+{
+  typedef typename _Memobj_ref_result<_MemObjPtr, _Tp>::type type;
+};
+
+template <typename _MemObjPtr, typename _Tp>
+struct _Memfn_data_result<2, _MemObjPtr, _Tp, true>
+{
+  typedef typename _Memobj_ref_result<_MemObjPtr,
+                                      reference_wrapper<_Tp> >::type type;
+};
+
+template <typename _MemObjPtr, typename _Tp>
+struct _Memfn_data_result<3, _MemObjPtr, _Tp, true>
+{
+  typedef typename _Memfn_data_temp_result<_MemObjPtr, _Tp>::type type;
+};
+
 // 成员对象指针形态。
 // C++98 无 auto/decltype：_Memobj_ref/_Memobj_ref_result（invoke.hpp）从
 // 成员指针类型 + 对象形态（含 const / 智能指针）推导引用类型。
@@ -843,14 +1404,18 @@ public:
   explicit _Mem_fn_base(_MemObjPtr __pm) : _M_pm(__pm) { }
 
   template <typename _Tp>
-  typename _Memobj_ref_result<_MemObjPtr, _Tp>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(0, 0, _MemObjPtr, _Tp),
+      typename _Memfn_data_result<0, _MemObjPtr, _Tp>::type>::type
   operator()(_Tp& __obj) const
   {
     return ::cxx14::invoke(_M_pm, __obj);
   }
 
   template <typename _Tp>
-  typename _Memobj_ref_result<_MemObjPtr, _Tp>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(1, 0, _MemObjPtr, _Tp),
+      typename _Memfn_data_result<1, _MemObjPtr, _Tp>::type>::type
   operator()(_Tp* __obj) const
   {
     return ::cxx14::invoke(_M_pm, __obj);
@@ -858,7 +1423,9 @@ public:
 
   // 临时 reference_wrapper 对象
   template <typename _Tp>
-  typename _Memobj_ref_result<_MemObjPtr, reference_wrapper<_Tp> >::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(2, 0, _MemObjPtr, _Tp),
+      typename _Memfn_data_result<2, _MemObjPtr, _Tp>::type>::type
   operator()(reference_wrapper<_Tp> __obj) const
   {
     return ::cxx14::invoke(_M_pm, __obj);
@@ -867,7 +1434,9 @@ public:
   // 临时/const 对象（std::mem_fn(&C::m)(C()) 合法）：对象按 const 左值绑定，
   // 返回 const R&（std C++14 对右值对象为 R&&；值语义一致，引用 const 性更严格）。
   template <typename _Tp>
-  typename _Memfn_data_temp_result<_MemObjPtr, _Tp>::type
+  typename enable_if<
+      CXX14_MEMFN_CALLABLE_0(3, 0, _MemObjPtr, _Tp),
+      typename _Memfn_data_result<3, _MemObjPtr, _Tp>::type>::type
   operator()(const _Tp& __obj) const
   {
     return ::cxx14::invoke(_M_pm, __obj);
@@ -883,6 +1452,17 @@ class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
  public:
   _Mem_fn(_Res _Class::*__pm) : _Mem_fn_base<_Res _Class::*>(__pm) { }
 };
+
+#undef CXX14_MEMFN_CALLABLE_0
+#undef CXX14_MEMFN_CALLABLE
+#undef CXX14_MEMFN_DIRECT_1
+#undef CXX14_MEMFN_DIRECT_2
+#undef CXX14_MEMFN_DIRECT_3
+#undef CXX14_MEMFN_DIRECT_4
+#undef CXX14_MEMFN_DIRECT_5
+#undef CXX14_MEMFN_DIRECT_6
+#undef CXX14_MEMFN_DIRECT_7
+#undef CXX14_MEMFN_DIRECT_8
 
 } // namespace functional
 } // namespace detail

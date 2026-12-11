@@ -321,8 +321,8 @@ template <typename _Alloc, typename _Tp, typename _A1>
 struct __emplace_ctor1
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  __emplace_ctor1(_Alloc& __a, const _A1& __a1) : _M_alloc(__a), _M_a1(__a1) { }
+  _A1 _M_a1;
+  __emplace_ctor1(_Alloc& __a, _A1 __a1) : _M_alloc(__a), _M_a1(__a1) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -333,9 +333,9 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2>
 struct __emplace_ctor2
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  __emplace_ctor2(_Alloc& __a, const _A1& __a1, const _A2& __a2) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  __emplace_ctor2(_Alloc& __a, _A1 __a1, _A2 __a2) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -346,10 +346,10 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor3
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  __emplace_ctor3(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  __emplace_ctor3(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -360,11 +360,11 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor4
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  const _A4& _M_a4;
-  __emplace_ctor4(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  _A4 _M_a4;
+  __emplace_ctor4(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -375,12 +375,12 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor5
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  const _A4& _M_a4;
-  const _A5& _M_a5;
-  __emplace_ctor5(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  _A4 _M_a4;
+  _A5 _M_a5;
+  __emplace_ctor5(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -391,13 +391,13 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor6
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  const _A4& _M_a4;
-  const _A5& _M_a5;
-  const _A6& _M_a6;
-  __emplace_ctor6(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  _A4 _M_a4;
+  _A5 _M_a5;
+  _A6 _M_a6;
+  __emplace_ctor6(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -408,14 +408,14 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor7
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  const _A4& _M_a4;
-  const _A5& _M_a5;
-  const _A6& _M_a6;
-  const _A7& _M_a7;
-  __emplace_ctor7(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  _A4 _M_a4;
+  _A5 _M_a5;
+  _A6 _M_a6;
+  _A7 _M_a7;
+  __emplace_ctor7(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -426,15 +426,15 @@ template <typename _Alloc, typename _Tp, typename _A1, typename _A2, typename _A
 struct __emplace_ctor8
 {
   _Alloc& _M_alloc;
-  const _A1& _M_a1;
-  const _A2& _M_a2;
-  const _A3& _M_a3;
-  const _A4& _M_a4;
-  const _A5& _M_a5;
-  const _A6& _M_a6;
-  const _A7& _M_a7;
-  const _A8& _M_a8;
-  __emplace_ctor8(_Alloc& __a, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
+  _A1 _M_a1;
+  _A2 _M_a2;
+  _A3 _M_a3;
+  _A4 _M_a4;
+  _A5 _M_a5;
+  _A6 _M_a6;
+  _A7 _M_a7;
+  _A8 _M_a8;
+  __emplace_ctor8(_Alloc& __a, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7, _A8 __a8) : _M_alloc(__a), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4), _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
   void operator()(_Tp* __p) const
   {
     cxx14::detail::container::allocator_traits<_Alloc>::construct(
@@ -1744,7 +1744,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1>(this->_M_get_Tp_allocator(), __a1));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, const _A1&>(this->_M_get_Tp_allocator(), __a1));
           }
       }
 
@@ -1761,7 +1761,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1>(this->_M_get_Tp_allocator(), __a1));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, const _A1&>(this->_M_get_Tp_allocator(), __a1));
           }
       }
 
@@ -1791,7 +1791,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1, _A2>(this->_M_get_Tp_allocator(), __a1, __a2));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, const _A1&, const _A2&>(this->_M_get_Tp_allocator(), __a1, __a2));
           }
       }
 
@@ -1808,7 +1808,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1, _A2>(this->_M_get_Tp_allocator(), __a1, __a2));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, const _A1&, const _A2&>(this->_M_get_Tp_allocator(), __a1, __a2));
           }
       }
 
@@ -1838,7 +1838,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1, _A2, _A3>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
           }
       }
 
@@ -1855,7 +1855,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1, _A2, _A3>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
           }
       }
 
@@ -1885,7 +1885,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
           }
       }
 
@@ -1902,7 +1902,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
           }
       }
 
@@ -1932,7 +1932,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
           }
       }
 
@@ -1949,7 +1949,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
           }
       }
 
@@ -1979,7 +1979,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
           }
       }
 
@@ -1996,7 +1996,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
           }
       }
 
@@ -2026,7 +2026,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
           }
       }
 
@@ -2043,7 +2043,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
           }
       }
 
@@ -2073,7 +2073,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&, const _A8&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
           }
       }
 
@@ -2090,13 +2090,394 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
           }
         else
           {
-            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&, const _A8&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
           }
       }
 
       template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
       iterator
       emplace(const_iterator __position, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); return end() - 1; }
+        value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+
+      // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
+      // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
+      // 左值引用原样交给元素构造（快路径 / 跨节点 aux 路径都不额外拷贝）；
+      // const 左值/临时量仍走 const& 档。
+      template<typename _A1>
+      void
+      emplace_back(_A1& __a1)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1&>(this->_M_get_Tp_allocator(), __a1));
+          }
+      }
+
+      template<typename _A1, typename _A2>
+      void
+      emplace_back(_A1& __a1, _A2& __a2)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1&, _A2&>(this->_M_get_Tp_allocator(), __a1, __a2));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3, __a4);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3, __a4, __a5);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3, __a4, __a5, __a6);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      void
+      emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+      {
+        if (this->_M_impl._M_finish._M_cur
+            != this->_M_impl._M_finish._M_last - 1)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_finish._M_cur, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+            ++this->_M_impl._M_finish._M_cur;
+          }
+        else
+          {
+            _M_push_back_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+          }
+      }
+
+      template<typename _A1>
+      void
+      emplace_front(_A1& __a1)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor1<_Tp_alloc_type, value_type, _A1&>(this->_M_get_Tp_allocator(), __a1));
+          }
+      }
+
+      template<typename _A1, typename _A2>
+      void
+      emplace_front(_A1& __a1, _A2& __a2)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor2<_Tp_alloc_type, value_type, _A1&, _A2&>(this->_M_get_Tp_allocator(), __a1, __a2));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor3<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3, __a4);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor4<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3, __a4, __a5);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor5<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3, __a4, __a5, __a6);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor6<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor7<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+          }
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      void
+      emplace_front(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+      {
+        if (this->_M_impl._M_start._M_cur
+            != this->_M_impl._M_start._M_first)
+          {
+            _Alloc_traits::construct(this->_M_impl,
+                                     this->_M_impl._M_start._M_cur - 1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+            --this->_M_impl._M_start._M_cur;
+          }
+        else
+          {
+            _M_push_front_aux_ctor(__deque_detail::__emplace_ctor8<_Tp_alloc_type, value_type, _A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&>(this->_M_get_Tp_allocator(), __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+          }
+      }
+
+      template<typename _A1>
+      iterator
+      emplace(const_iterator __position, _A1& __a1)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1); return end() - 1; }
+        value_type __x(__a1);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2); return end() - 1; }
+        value_type __x(__a1, __a2);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3); return end() - 1; }
+        value_type __x(__a1, __a2, __a3);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3, __a4); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3, __a4); return end() - 1; }
+        value_type __x(__a1, __a2, __a3, __a4);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3, __a4, __a5); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3, __a4, __a5); return end() - 1; }
+        value_type __x(__a1, __a2, __a3, __a4, __a5);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3, __a4, __a5, __a6); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6); return end() - 1; }
+        value_type __x(__a1, __a2, __a3, __a4, __a5, __a6);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+        iterator __p = __position._M_const_cast();
+        if (__p == begin())
+          { emplace_front(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return begin(); }
+        if (__p == end())
+          { emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7); return end() - 1; }
+        value_type __x(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+        return _M_insert_aux_value(__p, __x);
+      }
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator
+      emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
       {
         iterator __p = __position._M_const_cast();
         if (__p == begin())

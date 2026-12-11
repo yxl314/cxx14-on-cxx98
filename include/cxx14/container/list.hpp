@@ -717,7 +717,7 @@ namespace cxx14
 
 #define CXX14_LIST_NODE_ARGS_1(_A1)                                                        \
       template <typename _A1>                                                              \
-      _Node* _M_create_node(const _A1& __a1)                                               \
+      _Node* _M_create_node(_A1& __a1)                                               \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -734,7 +734,7 @@ namespace cxx14
       }
 #define CXX14_LIST_NODE_ARGS_2(_A1, _A2)                                                   \
       template <typename _A1, typename _A2>                                                \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2)                              \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2)                              \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -751,7 +751,7 @@ namespace cxx14
       }
 #define CXX14_LIST_NODE_ARGS_3(_A1, _A2, _A3)                                              \
       template <typename _A1, typename _A2, typename _A3>                                  \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3)             \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3)             \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -768,8 +768,8 @@ namespace cxx14
       }
 #define CXX14_LIST_NODE_ARGS_4(_A1, _A2, _A3, _A4)                                         \
       template <typename _A1, typename _A2, typename _A3, typename _A4>                    \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3,             \
-			    const _A4& __a4)                                               \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3,             \
+			    _A4& __a4)                                               \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -787,8 +787,8 @@ namespace cxx14
       }
 #define CXX14_LIST_NODE_ARGS_5(_A1, _A2, _A3, _A4, _A5)                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>      \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3,             \
-			    const _A4& __a4, const _A5& __a5)                              \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3,             \
+			    _A4& __a4, _A5& __a5)                              \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -807,8 +807,8 @@ namespace cxx14
 #define CXX14_LIST_NODE_ARGS_6(_A1, _A2, _A3, _A4, _A5, _A6)                               \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6>                                                              \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3,             \
-			    const _A4& __a4, const _A5& __a5, const _A6& __a6)             \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3,             \
+			    _A4& __a4, _A5& __a5, _A6& __a6)             \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -827,9 +827,9 @@ namespace cxx14
 #define CXX14_LIST_NODE_ARGS_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)                          \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7>                                                \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3,             \
-			    const _A4& __a4, const _A5& __a5, const _A6& __a6,             \
-			    const _A7& __a7)                                               \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3,             \
+			    _A4& __a4, _A5& __a5, _A6& __a6,             \
+			    _A7& __a7)                                               \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -848,9 +848,9 @@ namespace cxx14
 #define CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)                     \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7, typename _A8>                                  \
-      _Node* _M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3,             \
-			    const _A4& __a4, const _A5& __a5, const _A6& __a6,             \
-			    const _A7& __a7, const _A8& __a8)                              \
+      _Node* _M_create_node(_A1& __a1, _A2& __a2, _A3& __a3,             \
+			    _A4& __a4, _A5& __a5, _A6& __a6,             \
+			    _A7& __a7, _A8& __a8)                              \
       {                                                                                    \
 	_Node* __p = _M_get_node();                                                  \
 	try                                                                              \
@@ -1053,9 +1053,9 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_1(_A1)                                                          \
+#define CXX14_LIST_EMPLACE_1(_CV, _A1)                                                          \
       template <typename _A1>                                                              \
-      iterator emplace(const_iterator __position, const _A1& __a1)                               \
+      iterator emplace(const_iterator __position, _CV _A1& __a1)                               \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1);                                                 \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1063,22 +1063,22 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);                                                              \
       }                                                                                    \
       template <typename _A1>                                                              \
-      void emplace_back(const _A1& __a1)                                                   \
+      void emplace_back(_CV _A1& __a1)                                                   \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1);                                                 \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
 	this->_M_inc_size(1);                                                              \
       }                                                                                    \
       template <typename _A1>                                                              \
-      void emplace_front(const _A1& __a1)                                                  \
+      void emplace_front(_CV _A1& __a1)                                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1);                                                 \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_2(_A1, _A2)                                                     \
+#define CXX14_LIST_EMPLACE_2(_CV, _A1, _A2)                                                     \
       template <typename _A1, typename _A2>                                                \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2)             \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2)             \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2);                                           \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1086,23 +1086,23 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2>                                                \
-      void emplace_back(const _A1& __a1, const _A2& __a2)                                  \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2);                                           \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
 	this->_M_inc_size(1);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2>                                                \
-      void emplace_front(const _A1& __a1, const _A2& __a2)                                 \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2)                                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2);                                           \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_3(_A1, _A2, _A3)                                                \
+#define CXX14_LIST_EMPLACE_3(_CV, _A1, _A2, _A3)                                                \
       template <typename _A1, typename _A2, typename _A3>                                  \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3)                                                    \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3)                                                    \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3);                                     \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1110,23 +1110,23 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3>                                  \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3)                 \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3);                                     \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
 	this->_M_inc_size(1);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3>                                  \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3)                \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3)                \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3);                                     \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_4(_A1, _A2, _A3, _A4)                                           \
+#define CXX14_LIST_EMPLACE_4(_CV, _A1, _A2, _A3, _A4)                                           \
       template <typename _A1, typename _A2, typename _A3, typename _A4>                    \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3, const _A4& __a4)                                  \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3, _CV _A4& __a4)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4);                               \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1134,25 +1134,25 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4>                    \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,                 \
-			const _A4& __a4)                                                   \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                 \
+			_CV _A4& __a4)                                                   \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4);                               \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
 	this->_M_inc_size(1);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4>                    \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3,                \
-			 const _A4& __a4)                                                  \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                \
+			 _CV _A4& __a4)                                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4);                               \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)                                      \
+#define CXX14_LIST_EMPLACE_5(_CV, _A1, _A2, _A3, _A4, _A5)                                      \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>      \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3, const _A4& __a4, const _A5& __a5)                 \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5);                         \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1160,27 +1160,27 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	return iterator(__p);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>      \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,                 \
-			const _A4& __a4, const _A5& __a5)                                  \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                 \
+			_CV _A4& __a4, _CV _A5& __a5)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5);                         \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
 	this->_M_inc_size(1);                                                              \
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>      \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3,                \
-			 const _A4& __a4, const _A5& __a5)                                 \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                \
+			 _CV _A4& __a4, _CV _A5& __a5)                                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5);                         \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)                                 \
+#define CXX14_LIST_EMPLACE_6(_CV, _A1, _A2, _A3, _A4, _A5, _A6)                                 \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6>                                                              \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
-		       const _A6& __a6)                                                    \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5,                 \
+		       _CV _A6& __a6)                                                    \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6);                   \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1189,8 +1189,8 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6>                                                              \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,                 \
-			const _A4& __a4, const _A5& __a5, const _A6& __a6)                 \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                 \
+			_CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6);                   \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
@@ -1198,19 +1198,19 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6>                                                              \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3,                \
-			 const _A4& __a4, const _A5& __a5, const _A6& __a6)                \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                \
+			 _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6)                \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6);                   \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)                            \
+#define CXX14_LIST_EMPLACE_7(_CV, _A1, _A2, _A3, _A4, _A5, _A6, _A7)                            \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7>                                                \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
-		       const _A6& __a6, const _A7& __a7)                                  \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5,                 \
+		       _CV _A6& __a6, _CV _A7& __a7)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7);             \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1219,9 +1219,9 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7>                                                \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,                 \
-			const _A4& __a4, const _A5& __a5, const _A6& __a6,                 \
-			const _A7& __a7)                                                   \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                 \
+			_CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6,                 \
+			_CV _A7& __a7)                                                   \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7);             \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
@@ -1229,20 +1229,20 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7>                                                \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3,                \
-			 const _A4& __a4, const _A5& __a5, const _A6& __a6,                \
-			 const _A7& __a7)                                                  \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                \
+			 _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6,                \
+			 _CV _A7& __a7)                                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7);             \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
-#define CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)                       \
+#define CXX14_LIST_EMPLACE_8(_CV, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)                       \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7, typename _A8>                                  \
-      iterator emplace(const_iterator __position, const _A1& __a1, const _A2& __a2,              \
-		       const _A3& __a3, const _A4& __a4, const _A5& __a5,                 \
-		       const _A6& __a6, const _A7& __a7, const _A8& __a8)                 \
+      iterator emplace(const_iterator __position, _CV _A1& __a1, _CV _A2& __a2,              \
+		       _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5,                 \
+		       _CV _A6& __a6, _CV _A7& __a7, _CV _A8& __a8)                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);       \
 	__p->_M_hook(__position._M_const_cast()._M_node);                                  \
@@ -1251,9 +1251,9 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7, typename _A8>                                  \
-      void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,                 \
-			const _A4& __a4, const _A5& __a5, const _A6& __a6,                 \
-			const _A7& __a7, const _A8& __a8)                                  \
+      void emplace_back(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                 \
+			_CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6,                 \
+			_CV _A7& __a7, _CV _A8& __a8)                                  \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);       \
 	__p->_M_hook(&this->_M_impl._M_node);                                              \
@@ -1261,23 +1261,33 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }                                                                                    \
       template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5,      \
 		typename _A6, typename _A7, typename _A8>                                  \
-      void emplace_front(const _A1& __a1, const _A2& __a2, const _A3& __a3,                \
-			 const _A4& __a4, const _A5& __a5, const _A6& __a6,                \
-			 const _A7& __a7, const _A8& __a8)                                 \
+      void emplace_front(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3,                \
+			 _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6,                \
+			 _CV _A7& __a7, _CV _A8& __a8)                                 \
       {                                                                                    \
 	_Node* __p = _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);       \
 	__p->_M_hook(this->_M_impl._M_node._M_next);                                       \
 	this->_M_inc_size(1);                                                              \
       }
 CXX14_LIST_EMPLACE_0()
-CXX14_LIST_EMPLACE_1(_A1)
-CXX14_LIST_EMPLACE_2(_A1, _A2)
-CXX14_LIST_EMPLACE_3(_A1, _A2, _A3)
-CXX14_LIST_EMPLACE_4(_A1, _A2, _A3, _A4)
-CXX14_LIST_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)
-CXX14_LIST_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)
-CXX14_LIST_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
-CXX14_LIST_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+CXX14_LIST_EMPLACE_1(const, _A1)
+#define CXX14_EMPLACE_NC
+CXX14_LIST_EMPLACE_1(CXX14_EMPLACE_NC, _A1)
+CXX14_LIST_EMPLACE_2(const, _A1, _A2)
+CXX14_LIST_EMPLACE_2(CXX14_EMPLACE_NC, _A1, _A2)
+CXX14_LIST_EMPLACE_3(const, _A1, _A2, _A3)
+CXX14_LIST_EMPLACE_3(CXX14_EMPLACE_NC, _A1, _A2, _A3)
+CXX14_LIST_EMPLACE_4(const, _A1, _A2, _A3, _A4)
+CXX14_LIST_EMPLACE_4(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4)
+CXX14_LIST_EMPLACE_5(const, _A1, _A2, _A3, _A4, _A5)
+CXX14_LIST_EMPLACE_5(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5)
+CXX14_LIST_EMPLACE_6(const, _A1, _A2, _A3, _A4, _A5, _A6)
+CXX14_LIST_EMPLACE_6(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6)
+CXX14_LIST_EMPLACE_7(const, _A1, _A2, _A3, _A4, _A5, _A6, _A7)
+CXX14_LIST_EMPLACE_7(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7)
+CXX14_LIST_EMPLACE_8(const, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+#undef CXX14_EMPLACE_NC
 #undef CXX14_LIST_EMPLACE_0
 #undef CXX14_LIST_EMPLACE_1
 #undef CXX14_LIST_EMPLACE_2
