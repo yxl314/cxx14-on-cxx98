@@ -3,16 +3,26 @@
 
 /**
  * @file type_traits.hpp
- * @brief 纯 C++98 类型萃取模块：判定（is_*）、变换（remove_* / add_*）、
+ * @brief 类型萃取模块：判定（is_*）、变换（remove_* / add_*）、
  *        编译期常量与静态断言。
  *
- * A 类（可模拟）：判定/变换/常量与 C++14 语义等价（无右值引用，
- *   add_rvalue_reference 与 add_lvalue_reference 同值）；数组版 swap 由 move 模块提供。
+ * 标准版本策略（用户裁决，A1/A2/A3/A4/B5）：本模块是**唯一**允许按语言标准
+ * 版本提供 C++11/14 精确语义的模块（其他模块/层面继续纯 C++98）。C++98 档保持
+ * 原纯 C++98 语义（零回归）；以 `-std=c++11/-std=c++14` 编译本头时，平台层的
+ * 标准版本分支（`CXX14_TT_CXX11`）打开「标准模式精确路径」：T&& 形态 trait、
+ * char16_t/char32_t、noexcept 析构、move 族按 T&& 语义、integral_constant
+ * constexpr 成员与 std 逐值一致。语言标准守卫
+ * 只允许出现在 type_traits 的 platform 层（唯一文件
+ * detail/platform/compiler/type_traits_language.hpp）与本头内由 CXX14_TT_*
+ * 平台宏包裹的最小区域；其它模块/层面不得出现语言标准分支。
+ *
+ * A 类（可模拟）：判定/变换/常量与 C++14 语义等价（C++98 档无右值引用，
+ *   add_rvalue_reference 与 add_lvalue_reference 同值；C++11+ 档精确 T&&）。
  * B 类（近似）：可构造/可赋值/trivial 族依赖编译器内建 `__is_*`/`__alignof__`/
  *   `__underlying_type`；无内建时降级近似，误差以假阴性为主（宁可不判定）。
  * C 类（不提供）：`_t` 别名模板、is_null_pointer、is_final、constexpr 求值语义。
  * D 类（不提供）：is_pod、is_literal_type、result_of、has_trivial_* 族。
- * 平台：统一经 <cxx14/detail/platform/compiler/compiler.hpp> 的 CXX14_ALIGNOF/
+ * 平台：统一经 <cxx14/detail/platform/platform.hpp> 的 CXX14_ALIGNOF/
  *   ALIGNAS/TYPEOF/EXTENSION 宏；MSVC 走 __alignof / __declspec / decltype。
  * 头文件自足：只依赖 <cstddef>，namespace cxx14。
  */
@@ -47,14 +57,16 @@ struct integral_constant
 	typedef T value_type;
 	typedef integral_constant<T, V> type;
 
-	operator value_type() const
+	/* B5：C++11+ 档成员函数 constexpr（Trait{}() 参与常量表达式，与 std 一致）；
+	   C++98 档 CXX14_TT_CXX11_CONSTEXPR 展开为空，声明与改造前逐字相同。 */
+	CXX14_TT_CXX11_CONSTEXPR operator value_type() const
 	{
 		return value;
 	}
 
 	/* C++14 起 integral_constant 可调用：operator() 返回 value（更高语言版本
-	   的标准提供；本库按 C++98 单一语义手工补上该重载）。 */
-	value_type operator()() const
+	   的标准提供；本库在 C++98 语义下也补上该重载，C++11+ 档 constexpr）。 */
+	CXX14_TT_CXX11_CONSTEXPR value_type operator()() const
 	{
 		return value;
 	}
@@ -650,16 +662,33 @@ struct is_same : integral_constant<bool, detail::minimal::is_same<T, U>::value>
 {
 };
 
-/* 注意：引用类型自身的顶层 const 不归 is_const（引用本身不能被 cv 限定）。 */
+/* 注意：引用类型自身的顶层 const 不归 is_const（引用本身不能被 cv 限定）。
+   CXX14_TT_BUILTIN_IS_CONST/_VOLATILE=1 的档位（platform 层逐项探测，见
+   type_traits_probe.hpp）用内建（精确，含扩展类型）；否则走 detail::minimal
+   通用模板实现（C++98 全档）。 */
+#if CXX14_TT_BUILTIN_IS_CONST
+template <typename T>
+struct is_const : integral_constant<bool, __is_const(T)>
+{
+};
+#else
 template <typename T>
 struct is_const : integral_constant<bool, detail::minimal::is_const<T>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_VOLATILE
+template <typename T>
+struct is_volatile : integral_constant<bool, __is_volatile(T)>
+{
+};
+#else
 template <typename T>
 struct is_volatile : integral_constant<bool, detail::minimal::is_volatile<T>::value>
 {
 };
+#endif
 
 /* ────────────────────────────── cv 变换 ────────────────────────────── */
 
@@ -692,6 +721,16 @@ struct remove_reference<T &>
 {
 	typedef T type;
 };
+
+/* A1（C++11+ 档）：`T&&` 形态精确匹配。C++98 档不出现该偏特化（语言里不存在
+   右值引用类型，类型空间无需覆盖）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct remove_reference<T &&>
+{
+	typedef T type;
+};
+#endif
 
 /* add_lvalue_reference：C++98 没有引用折叠，且 void 不可引用。
    引用类型原样返回（`int &` -> `int &`），void 及其 cv 形态按标准返回自身。
@@ -748,15 +787,68 @@ struct add_lvalue_reference<const volatile void>
 	typedef const volatile void type;
 };
 
-/* add_rvalue_reference（A 项，C++98 语言边界：无右值引用类型可用）
+/* add_rvalue_reference（A1：C++11+ 档 T&& 精确；C++98 档语言边界近似）
  *
- * C++11 语义为 `T&&`；C++98 类型空间不存在右值引用，本库“右值”用 move 模块
- * 的载体 cxx14::tag<T> 表达，类型层面唯一可表达的是左值引用，故与
+ * C++11+ 档按标准语义返回 `T&&`：
+ *   - 引用类型经引用折叠原样返回（`int&` -> `int&`，`int&&` -> `int&&`）；
+ *   - void 及其 cv 形态返回自身；
+ *   - cv/ref 限定函数类型（abominable function）不可引用，返回自身；
+ *   - 其余 T 返回 `T&&`（函数类型得到函数右值引用，数组类型得到数组右值引用）。
+ * 用偏特化分派避免对 void/abominable 直接拼 `T&&` 的硬错误。
+ *
+ * C++98 档：类型空间不存在右值引用，本库“右值”用 move 模块的载体
+ * cxx14::tag<T> 表达，类型层面唯一可表达的是左值引用，故与
  * add_lvalue_reference 同值（void/不可引用函数返回自身），文档化、不假装 T&&。 */
+#if CXX14_TT_CXX11
+namespace detail
+{
+template <typename T, bool = is_abominable_function<T>::value>
+struct add_rvalue_reference_impl
+{
+	typedef T &&type;
+};
+
+template <typename T>
+struct add_rvalue_reference_impl<T, true>
+{
+	typedef T type;
+};
+} // namespace detail
+
+template <typename T>
+struct add_rvalue_reference : detail::add_rvalue_reference_impl<T>
+{
+};
+
+template <>
+struct add_rvalue_reference<void>
+{
+	typedef void type;
+};
+
+template <>
+struct add_rvalue_reference<const void>
+{
+	typedef const void type;
+};
+
+template <>
+struct add_rvalue_reference<volatile void>
+{
+	typedef volatile void type;
+};
+
+template <>
+struct add_rvalue_reference<const volatile void>
+{
+	typedef const volatile void type;
+};
+#else
 template <typename T>
 struct add_rvalue_reference : add_lvalue_reference<T>
 {
 };
+#endif
 
 /* ────────────────────────────── 指针变换 ────────────────────────────── */
 
@@ -830,13 +922,31 @@ struct is_pointer_impl<T *> : true_type
 };
 } // namespace detail
 
-/* 先剥顶层 cv 再判：is_pointer<int *const> 为真（标准要求）。 */
+/* 先剥顶层 cv 再判：is_pointer<int *const> 为真（标准要求）。
+   CXX14_TT_BUILTIN_IS_POINTER=1 的档位（platform 层逐项探测到 __is_pointer）时
+   直接用内建（精确、含成员指针覆盖之外的扩展类型）；否则用模板偏特化回退。 */
+#if CXX14_TT_BUILTIN_IS_POINTER
+template <typename T>
+struct is_pointer
+	: integral_constant<bool,
+	    __is_pointer(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_pointer
 	: integral_constant<bool, detail::is_pointer_impl<typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_REFERENCE
+/* 内建直接把引用类别（含 C++11 的 T&&）判全，C++98 档值不变。 */
+template <typename T>
+struct is_reference : integral_constant<bool, __is_reference(T)>
+{
+};
+#else
 template <typename T>
 struct is_reference : false_type
 {
@@ -847,6 +957,20 @@ struct is_reference<T &> : true_type
 {
 };
 
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_reference<T &&> : true_type
+{
+};
+#endif
+#endif // CXX14_TT_BUILTIN_IS_REFERENCE
+
+#if CXX14_TT_BUILTIN_IS_ARRAY
+template <typename T>
+struct is_array : integral_constant<bool, __is_array(T)>
+{
+};
+#else
 template <typename T>
 struct is_array : false_type
 {
@@ -861,13 +985,22 @@ template <typename T, ::std::size_t N>
 struct is_array<T[N]> : true_type
 {
 };
+#endif // CXX14_TT_BUILTIN_IS_ARRAY
 
-/* is_void：剥 cv 后与 void 比较即可，不需要专门的内建。 */
+/* is_void：CXX14_TT_BUILTIN_IS_VOID（Clang）时用内建；否则剥 cv 后与 void
+   比较（C++98 类型范围内精确）。 */
+#if CXX14_TT_BUILTIN_IS_VOID
+template <typename T>
+struct is_void : integral_constant<bool, __is_void(T)>
+{
+};
+#else
 template <typename T>
 struct is_void
 	: integral_constant<bool, is_same<typename remove_cv<T>::type, void>::value>
 {
 };
+#endif
 
 /* ────────────────────── 基础类别判定 ──────────────────────
  *
@@ -956,14 +1089,42 @@ template <>
 struct is_integral_impl<platform::compiler::unsigned_long_long> : true_type
 {
 };
+
+#if CXX14_TT_CXX11
+/* A2（C++11+ 档）：char16_t / char32_t 是 C++11 整型；std::is_integral 为真。
+   只在 C++11+ 档进入类型空间（C++98 编译模式下这两个名字不可拼写，特化不
+   出现——C++98 档行为与改造前逐字相同）。make_signed/make_unsigned 的衍生
+   映射见本文件 make_* 段。 */
+template <>
+struct is_integral_impl<char16_t> : true_type
+{
+};
+
+template <>
+struct is_integral_impl<char32_t> : true_type
+{
+};
+#endif // CXX14_TT_CXX11
 } // namespace detail
 
+/* CXX14_TT_BUILTIN_IS_INTEGRAL=1 的档位时直接用内建：它按 std 语义给出
+   char16_t/char32_t 与全部整型（含实现扩展整型）的精确判定；其余编译器
+   走上面的字符表（C++98 类型空间内精确 + C++11 档补 char16_t/char32_t）。 */
+#if CXX14_TT_BUILTIN_IS_INTEGRAL
+template <typename T>
+struct is_integral
+	: integral_constant<bool,
+	    __is_integral(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_integral
 	: integral_constant<bool, 
 		  detail::is_integral_impl<typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
 namespace detail
 {
@@ -988,24 +1149,47 @@ struct is_floating_point_impl<long double> : true_type
 };
 } // namespace detail
 
+#if CXX14_TT_BUILTIN_IS_FLOATING_POINT
+template <typename T>
+struct is_floating_point
+	: integral_constant<bool,
+	    __is_floating_point(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_floating_point
 	: integral_constant<bool, 
 		  detail::is_floating_point_impl<typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_ARITHMETIC
+template <typename T>
+struct is_arithmetic : integral_constant<bool, __is_arithmetic(T)>
+{
+};
+#else
 template <typename T>
 struct is_arithmetic
 	: integral_constant<bool, is_integral<T>::value || is_floating_point<T>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_FUNDAMENTAL
+template <typename T>
+struct is_fundamental : integral_constant<bool, __is_fundamental(T)>
+{
+};
+#else
 template <typename T>
 struct is_fundamental
 	: integral_constant<bool, is_arithmetic<T>::value || is_void<T>::value>
 {
 };
+#endif
 
 /* ────────────────────── 有符号 / 无符号判定 ──────────────────────
  *
@@ -1058,6 +1242,14 @@ struct is_signed_impl<wchar_t> : integral_constant<bool, ((wchar_t)-1 < 0)>
 };
 } // namespace detail
 
+#if CXX14_TT_BUILTIN_IS_SIGNED
+/* CXX14_TT_BUILTIN_IS_SIGNED=1 的档位：内建按 std 语义（浮点也判有符号、
+   char/wchar_t 按实现符号。 */
+template <typename T>
+struct is_signed : integral_constant<bool, __is_signed(T)>
+{
+};
+#else
 template <typename T>
 struct is_signed
 	: integral_constant<bool, is_floating_point<T>::value
@@ -1065,26 +1257,75 @@ struct is_signed
 	                       typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_UNSIGNED
+template <typename T>
+struct is_unsigned : integral_constant<bool, __is_unsigned(T)>
+{
+};
+#else
+/* char16_t/char32_t 是无符号整型：is_unsigned = is_integral && !is_signed
+   已自动成立（is_signed 表不列二者）。 */
 template <typename T>
 struct is_unsigned
 	: integral_constant<bool, is_integral<T>::value && !is_signed<T>::value>
 {
 };
+#endif
 
 /* ────────────────────── 左值 / 右值引用 ──────────────────────
  *
- * C++98 只有左值引用，因此 is_rvalue_reference 恒 false——这是语言范围的
- * 等价判定（C++98 类型空间里不存在右值引用类型），文档记为“语言范围等价”。 */
+ * A1：C++11+ 档按 `T&` / `T&&` 形态精确判定（is_lvalue_reference<int&&> 为假、
+ * is_rvalue_reference<int&&> 为真）；C++98 档只有左值引用，is_rvalue_reference
+ * 恒 false——这是语言范围的等价判定（C++98 类型空间里不存在右值引用类型），
+ * 文档记为“语言范围等价”。有内建的档（CXX14_TT_BUILTIN_IS_LVALUE_REFERENCE /
+ * _RVALUE_REFERENCE=1，platform 层逐项探测）直接用内建。 */
+#if CXX14_TT_BUILTIN_IS_LVALUE_REFERENCE
+template <typename T>
+struct is_lvalue_reference
+	: integral_constant<bool, __is_lvalue_reference(T)>
+{
+};
+#elif CXX14_TT_CXX11
+template <typename T>
+struct is_lvalue_reference : false_type
+{
+};
+
+template <typename T>
+struct is_lvalue_reference<T &> : true_type
+{
+};
+#else
 template <typename T>
 struct is_lvalue_reference : is_reference<T>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_RVALUE_REFERENCE
+template <typename T>
+struct is_rvalue_reference
+	: integral_constant<bool, __is_rvalue_reference(T)>
+{
+};
+#elif CXX14_TT_CXX11
 template <typename T>
 struct is_rvalue_reference : false_type
 {
 };
+
+template <typename T>
+struct is_rvalue_reference<T &&> : true_type
+{
+};
+#else
+template <typename T>
+struct is_rvalue_reference : false_type
+{
+};
+#endif
 
 /* ────────────────────────────── 数组变换 ────────────────────────────── */
 
@@ -1228,6 +1469,14 @@ struct is_function_shape_dispatch<T, true> : true_type
 };
 } // namespace detail
 
+#if CXX14_TT_BUILTIN_IS_FUNCTION
+/* CXX14_TT_BUILTIN_IS_FUNCTION=1 的档位时精确判定（含 cv/ref 限定函数的
+   abominable 形态）；无内建时走下面的形态匹配/指针转换探针（C++98 全档）。 */
+template <typename T>
+struct is_function : integral_constant<bool, __is_function(T)>
+{
+};
+#else
 template <typename T>
 struct is_function
 	: integral_constant<bool, !is_reference<T>::value && !is_void<T>::value
@@ -1235,6 +1484,7 @@ struct is_function
 	                && detail::is_function_shape_dispatch<T>::value>
 {
 };
+#endif
 
 /* ────────────────────── 成员指针 / 对象类型 ────────────────────── */
 
@@ -1263,35 +1513,70 @@ struct is_member_function_pointer_impl<M C::*>
 };
 } // namespace detail
 
+#if CXX14_TT_BUILTIN_IS_MEMBER_POINTER
+template <typename T>
+struct is_member_pointer
+	: integral_constant<bool,
+	    __is_member_pointer(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_member_pointer
 	: integral_constant<bool, 
 		  detail::is_member_pointer_impl<typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_MEMBER_FUNCTION_POINTER
+template <typename T>
+struct is_member_function_pointer
+	: integral_constant<bool,
+	    __is_member_function_pointer(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_member_function_pointer
 	: integral_constant<bool, detail::is_member_function_pointer_impl<
 		  typename remove_cv<T>::type>::value>
 {
 };
+#endif
 
+#if CXX14_TT_BUILTIN_IS_MEMBER_OBJECT_POINTER
+template <typename T>
+struct is_member_object_pointer
+	: integral_constant<bool,
+	    __is_member_object_pointer(typename remove_cv<T>::type)>
+{
+};
+#else
 template <typename T>
 struct is_member_object_pointer
 	: integral_constant<bool, is_member_pointer<T>::value
 					&& !is_member_function_pointer<T>::value>
 {
 };
+#endif
 
 /* is_object：非函数、非引用、非 void（数组/类/联合/标量都算对象类型）。
-   C++98 没有 nullptr_t，无需特别排除。 */
+   C++98 没有 nullptr_t，无需特别排除；CXX14_TT_BUILTIN_IS_OBJECT=1 的档位
+   （platform 层逐项探测）直接用内建。 */
+#if CXX14_TT_BUILTIN_IS_OBJECT
+template <typename T>
+struct is_object : integral_constant<bool, __is_object(T)>
+{
+};
+#else
 template <typename T>
 struct is_object
 	: integral_constant<bool, !is_function<T>::value && !is_reference<T>::value
 					&& !is_void<T>::value>
 {
 };
+#endif
 
 /* ────────────────────── cv 变换（add_*）──────────────────────
  *
@@ -1433,6 +1718,24 @@ struct make_signed_impl<wchar_t>
 		type;
 };
 
+#if CXX14_TT_CXX11
+/* A2 衍生（C++11+ 档）：char16_t / char32_t 是整型，std::make_signed 按**宽度**
+   映射到同宽有符号整型（libstdc++/libc++ 实测：char16_t -> short、
+   char32_t -> int；二者本身就是无符号整型，但不重新映射到自身，标准按
+   「同宽有符号整型」给出）。C++98 档不出现这两个名字。 */
+template <>
+struct make_signed_impl<char16_t>
+{
+	typedef short type;
+};
+
+template <>
+struct make_signed_impl<char32_t>
+{
+	typedef int type;
+};
+#endif // CXX14_TT_CXX11
+
 template <typename T>
 struct make_unsigned_impl
 {
@@ -1512,6 +1815,21 @@ struct make_unsigned_impl<wchar_t>
 	typedef conditional<(sizeof(wchar_t) >= sizeof(int)), unsigned int,
 	                    unsigned short>::type type;
 };
+
+#if CXX14_TT_CXX11
+/* A2 衍生（C++11+ 档）：见 make_signed_impl<char16_t/char32_t> 的说明。 */
+template <>
+struct make_unsigned_impl<char16_t>
+{
+	typedef unsigned short type;
+};
+
+template <>
+struct make_unsigned_impl<char32_t>
+{
+	typedef unsigned int type;
+};
+#endif // CXX14_TT_CXX11
 
 /* 枚举支持（BUG-TT-006）：C++14 std 的 make_signed/make_unsigned 接受枚举，
    按底层类型映射（GCC 6.4 libstdc++：__make_signed(__underlying_type(T))）。
@@ -2324,20 +2642,36 @@ struct is_enum : detail::is_enum_impl<typename remove_cv<T>::type>
 {
 };
 
-/* is_scalar：算术、枚举、指针、成员指针（C++98 无 nullptr_t）。 */
+/* is_scalar：算术、枚举、指针、成员指针（C++98 无 nullptr_t）。
+   CXX14_TT_BUILTIN_IS_SCALAR=1 时用内建；否则按上述类别组合（C++98
+   类型空间内精确）。 */
+#if CXX14_TT_BUILTIN_IS_SCALAR
+template <typename T>
+struct is_scalar : integral_constant<bool, __is_scalar(T)>
+{
+};
+#else
 template <typename T>
 struct is_scalar
 	: integral_constant<bool, is_arithmetic<T>::value || is_enum<T>::value
 					|| is_pointer<T>::value || is_member_pointer<T>::value>
 {
 };
+#endif
 
 /* is_compound：非基本类型且非 void（::std::is_compound<void> 为假）。 */
+#if CXX14_TT_BUILTIN_IS_COMPOUND
+template <typename T>
+struct is_compound : integral_constant<bool, __is_compound(T)>
+{
+};
+#else
 template <typename T>
 struct is_compound
 	: integral_constant<bool, !is_fundamental<T>::value && !is_void<T>::value>
 {
 };
+#endif
 
 /* ────────────────────────────── is_base_of ────────────────────────────── */
 
@@ -2391,20 +2725,67 @@ struct is_base_of_impl<B, D, true>
 };
 
 /* 标准 is_base_of 忽略 cv：`is_base_of<const B, const D>` 与 <B, D> 同值。
-   先剥 cv 再进判定，否则 cv 限定会拼出非法转换函数形态。 */
+   先剥 cv 再进判定，否则 cv 限定会拼出非法转换函数形态。
+   类完整性探针：sizeof(T) 在替换期失败 → 假（不完整类/函数等）。
+   只用于 is_base_of 的内建路径——标准要求 D 完整，本库既有行为对不完整 D
+   返回假；守卫后保持该行为（__is_base_of 对不完整类型是硬错误而非 SFINAE）。 */
+template <typename T>
+struct is_complete_class_probe
+{
+	template <typename U>
+	static char test(char (*)[sizeof(U)]);
+
+	template <typename U>
+	static char (&test(...))[2];
+
+	static const bool value = (sizeof(test<T>(0)) == 1);
+};
+
+template <typename T>
+const bool is_complete_class_probe<T>::value;
+
+#if defined(CXX14_TT_CLASSIC)
+/* CXX14_TT_CLASSIC（GCC 4.4+/Clang/MSVC）档：完整类目标直接用 __is_base_of
+   内建（访问无关；私有/保护/虚基/歧义基与 std 同值）；不完整/非类目标落到
+   既有 C++98 重载消歧探针（不完整 D 返回假，保持原行为，不引入硬错误）。 */
+template <typename B, typename D,
+          bool = is_class<B>::value && is_class<D>::value
+                 && is_complete_class_probe<B>::value
+                 && is_complete_class_probe<D>::value>
+struct is_base_of_cv_dispatch : is_base_of_impl<B, D>
+{
+};
+
+template <typename B, typename D>
+struct is_base_of_cv_dispatch<B, D, true>
+	: integral_constant<bool, __is_base_of(B, D)>
+{
+};
+
+template <typename B, typename D>
+struct is_base_of_cv
+	: is_base_of_cv_dispatch<typename remove_cv<B>::type,
+	                         typename remove_cv<D>::type>
+{
+};
+#else
 template <typename B, typename D>
 struct is_base_of_cv : is_base_of_impl<typename remove_cv<B>::type,
                                        typename remove_cv<D>::type>
 {
 };
+#endif
 } // namespace detail
 
 /* is_base_of<B, D>：B 是否为 D 的基类（B == D 时为真，cv 限定忽略）。
  *
  * 访问无关：私有/保护/歧义基类以及虚基均判真（[meta.rel] 要求），不再硬错误
- * （A-R5-TT-001 修复；实现为纯 C++98 重载消歧，不用编译器内建）。
+ * （A-R5-TT-001 修复）。精度分档：
+ *   - CXX14_TT_CLASSIC 档（GCC 4.4+/Clang/MSVC）：完整类目标用 __is_base_of
+ *     内建（**精确**，与 std 同值）；
+ *   - 无内建档：纯 C++98 重载消歧探针（标准类型范围内等价）。
  *
- * 已知局限（如实登记）：
+ * 已知局限（如实登记，分档实现共同保持）：
  *   - 对不完整 D：无法完成基类关系判定，返回**假**（标准要求 D 完整，属前置
  *     条件；旧实现同样返回假，无回归）；
  *   - B == D 且两者为非类类型时按标准判假（如 is_base_of<int, int>）；
@@ -2834,11 +3215,96 @@ struct nothrow_copy_assign_impl<T, true>
 };
 #endif
 
-/* 不抛析构（近似：非类类型恒真；类类型仅平凡析构判真——GCC 无
-   __has_nothrow_destructor，非平凡但 noexcept 的析构会误判 false）。 */
+/* ── A3：析构族（可析构 / 不抛析构）精度分档 ──
+ *
+ * C++11+ 档（CXX14_TT_CXX11_EXPR_PROBE=1，GCC 标准模式）用表达式探针精确判定：
+ *   - 可析构 ⇔ `declval<T&>().~T()` 良构（类访问检查参与替换失败）；
+ *   - 不抛析构 ⇔ 该表达式良构且 `noexcept(...)` 为真。
+ * GCC 没有 __is_destructible/__is_nothrow_destructible 关键字（实测 GCC 15
+ * __has_builtin 诚实返回 0），故 GCC 的标准模式走表达式探针；Clang/MSVC 有
+ * 该内建则优先内建（不启用表达式探针）。void/函数类型判假、引用/标量判真
+ * （与外层数组递归分派一致，与 libstdc++ 同口径）。
+ *
+ * C++98 档保持改造前的近似（非类类型恒真；类类型仅平凡析构判真——非平凡但
+ * noexcept 的析构会误判 false），作为老编译器回退，文档登记 B 类边界。
+ * C++98 档不进表达式探针：C++98 没有 decltype/noexcept。 */
+#if CXX14_TT_CXX11_EXPR_PROBE
+/* 本段位于 namespace cxx14::detail 内（勿再嵌套 detail，否则内部名不可见）。
+ * 只声明不定义的 rvalue declval：仅在未求值表达式探针中使用；模板形参
+ * 引用折叠保证 `tt_declval_rvalue<T &>()` 得到 `T&`。 */
+template <typename T>
+T &&tt_declval_rvalue() noexcept;
+
+/* 表达式探针（与 libstdc++ 同口径）：
+ *   - 可析构 ⇔ `declval<T&>().~T()` 良构（类访问检查参与替换失败）；
+ *   - 不抛析构 ⇔ 该表达式良构且 `noexcept(...)` 为真。
+ * 重载返回 integral_constant，直接作为基类使用。 */
+template <typename U, typename = decltype(tt_declval_rvalue<U &>().~U())>
+true_type destructible_expr_test(int);
+
+template <typename>
+false_type destructible_expr_test(...);
+
+template <typename U, typename = decltype(tt_declval_rvalue<U &>().~U())>
+integral_constant<bool, noexcept(tt_declval_rvalue<U &>().~U())>
+nothrow_dtor_expr_test(int);
+
+template <typename>
+false_type nothrow_dtor_expr_test(...);
+
+template <typename T>
+struct destructible_expr_probe : decltype(destructible_expr_test<T>(0))
+{
+};
+
+template <typename T>
+struct nothrow_dtor_expr_probe : decltype(nothrow_dtor_expr_test<T>(0))
+{
+};
+
+/* 分派：void/函数 → 假；引用/标量 → 真；其余（类/联合）→ 表达式探针。
+   数组由 destructible_array_impl/nothrow_dtor_array_impl 在外层按元素递归。 */
+template <typename T, bool = is_void<T>::value || is_function<T>::value,
+          bool = is_reference<T>::value || is_scalar<T>::value>
+struct destructible_cxx11_safe : destructible_expr_probe<T>
+{
+};
+
+template <typename T>
+struct destructible_cxx11_safe<T, true, false> : false_type
+{
+};
+
+template <typename T>
+struct destructible_cxx11_safe<T, false, true> : true_type
+{
+};
+
+template <typename T, bool = is_void<T>::value || is_function<T>::value,
+          bool = is_reference<T>::value || is_scalar<T>::value>
+struct nothrow_dtor_cxx11_safe : nothrow_dtor_expr_probe<T>
+{
+};
+
+template <typename T>
+struct nothrow_dtor_cxx11_safe<T, true, false> : false_type
+{
+};
+
+template <typename T>
+struct nothrow_dtor_cxx11_safe<T, false, true> : true_type
+{
+};
+#endif // CXX14_TT_CXX11_EXPR_PROBE
+
 #if defined(CXX14_TT_NOTHROW_DESTRUCTIBLE)
 template <typename T>
 struct nothrow_dtor_impl_base : integral_constant<bool, __is_nothrow_destructible(T)>
+{
+};
+#elif CXX14_TT_CXX11_EXPR_PROBE
+template <typename T>
+struct nothrow_dtor_impl_base : detail::nothrow_dtor_cxx11_safe<T>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
@@ -2858,11 +3324,14 @@ struct nothrow_dtor_impl_base
 };
 #endif
 
-/* 可析构（保守近似：非类类型恒真；类类型仅平凡析构判真——protected/private
-   析构不会误判 true，但非平凡公共析构类会误判 false）。 */
 #if defined(CXX14_TT_DESTRUCTIBLE)
 template <typename T>
 struct destructible_impl_base : integral_constant<bool, __is_destructible(T)>
+{
+};
+#elif CXX14_TT_CXX11_EXPR_PROBE
+template <typename T>
+struct destructible_impl_base : detail::destructible_cxx11_safe<T>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
@@ -3689,12 +4158,25 @@ struct is_copy_constructible : detail::copy_construct_impl<T>
 {
 };
 
-/* is_move_constructible（B，**C++98 的“移动即拷贝”约定**）：C++98 没有移动
-   构造，移动操作退化为拷贝，故与 is_copy_constructible 同值（文档化差异）。 */
+/* is_move_constructible（A4）
+ *
+ * C++11+ 档按 std 定义 `is_constructible<T, T&&>`（`T&&` 走
+ * add_rvalue_reference<T>，void/函数/引用形态经返回自身/引用折叠避免硬错误；
+ * move-only 类型判真、copy-only 类型若 move 构造可用也判真）。
+ * C++98 档保持“移动即拷贝”约定：C++98 没有移动构造，移动操作退化为拷贝，
+ * 故与 is_copy_constructible 同值（文档化差异，契约 B10 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_move_constructible
+	: is_constructible<T, typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_move_constructible : is_copy_constructible<T>
 {
 };
+#endif
 
 /* is_assignable<T, U>（B）：T 为左操作数类型（std 语义，通常写引用形态）。
    有 __is_assignable 时用内建；无内建时近似为“T 是左值引用 + referent 非 const +
@@ -3715,11 +4197,24 @@ struct is_copy_assignable : detail::copy_assign_impl<T>
 {
 };
 
-/* is_move_assignable（B，移动即拷贝）：与 is_copy_assignable 同值。 */
+/* is_move_assignable（A4）
+ *
+ * C++11+ 档按 std 定义 `is_assignable<T&, T&&>`（T&/T&& 走
+ * add_lvalue_reference/add_rvalue_reference，void/函数/引用形态安全折叠）；
+ * C++98 档保持“移动即拷贝”，与 is_copy_assignable 同值（契约 B19 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_move_assignable
+	: is_assignable<typename add_lvalue_reference<T>::type,
+	                typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_move_assignable : is_copy_assignable<T>
 {
 };
+#endif
 
 /* is_destructible（B）：void/函数类型恒假，引用/标量为真；**数组按元素递归**
    （已知界数组 ⇔ 元素可析构，未知界 int[] 为假——BUG-TT-004）；类类型有内建
@@ -3800,12 +4295,22 @@ struct is_trivially_copy_constructible : detail::trivial_copy_ctor_impl<T>
 {
 };
 
-/* is_trivially_move_constructible（B，移动即拷贝）：与
-   is_trivially_copy_constructible 同值。 */
+/* is_trivially_move_constructible（A4 衍生）
+ *
+ * C++11+ 档按 std 定义 `is_trivially_constructible<T, T&&>`；C++98 档
+ * 「移动即拷贝」，与 is_trivially_copy_constructible 同值（契约 B11 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_trivially_move_constructible
+	: is_trivially_constructible<T, typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_trivially_move_constructible : is_trivially_copy_constructible<T>
 {
 };
+#endif
 
 /* is_trivially_assignable<T, U>（B）：有 __is_trivially_assignable 时精确；
    无内建时恒假（保守假阴性）。 */
@@ -3821,12 +4326,23 @@ struct is_trivially_copy_assignable : detail::trivial_copy_assign_impl<T>
 {
 };
 
-/* is_trivially_move_assignable（B，移动即拷贝）：与
-   is_trivially_copy_assignable 同值。 */
+/* is_trivially_move_assignable（A4 衍生）
+ *
+ * C++11+ 档按 std 定义 `is_trivially_assignable<T&, T&&>`；C++98 档
+ * 「移动即拷贝」，与 is_trivially_copy_assignable 同值（契约 B20 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_trivially_move_assignable
+	: is_trivially_assignable<typename add_lvalue_reference<T>::type,
+	                          typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_trivially_move_assignable : is_trivially_copy_assignable<T>
 {
 };
+#endif
 
 /* is_trivially_destructible（B）：见 trivial_dtor_impl 的近似边界。 */
 template <typename T>
@@ -3926,13 +4442,24 @@ struct is_nothrow_copy_constructible : detail::nothrow_copy_ctor_impl<T>
 {
 };
 
-/* is_nothrow_move_constructible（B）：C++98 单一语义——无移动构造，
-   「移动即拷贝」，与 is_nothrow_copy_constructible 同值（契约登记的
-   B 类近似边界；C++11 独有 T&& 精确判定不在本库语言模型内）。 */
+/* is_nothrow_move_constructible（A4）
+ *
+ * C++11+ 档按 std 定义 `is_nothrow_constructible<T, T&&>`（noexcept move
+ * 构造判真、可能抛出的 move 构造判假；move-only noexcept 类型与 std 同值）；
+ * C++98 档「移动即拷贝」，与 is_nothrow_copy_constructible 同值
+ * （契约 B12 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_nothrow_move_constructible
+	: is_nothrow_constructible<T, typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_nothrow_move_constructible : is_nothrow_copy_constructible<T>
 {
 };
+#endif
 
 /* is_nothrow_assignable<T, U>（B）：有 __is_nothrow_assignable 时精确；
    无内建时恒假（保守假阴性）。 */
@@ -3947,12 +4474,23 @@ struct is_nothrow_copy_assignable : detail::nothrow_copy_assign_impl<T>
 {
 };
 
-/* is_nothrow_move_assignable（B）：C++98 单一语义——无移动赋值，
-   「移动即拷贝」，与 is_nothrow_copy_assignable 同值（B 类近似边界）。 */
+/* is_nothrow_move_assignable（A4）
+ *
+ * C++11+ 档按 std 定义 `is_nothrow_assignable<T&, T&&>`；C++98 档
+ * 「移动即拷贝」，与 is_nothrow_copy_assignable 同值（契约 B21 边界）。 */
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_nothrow_move_assignable
+	: is_nothrow_assignable<typename add_lvalue_reference<T>::type,
+	                        typename add_rvalue_reference<T>::type>
+{
+};
+#else
 template <typename T>
 struct is_nothrow_move_assignable : is_nothrow_copy_assignable<T>
 {
 };
+#endif
 
 /* is_nothrow_destructible（B）：见 nothrow_dtor_impl 的近似边界。 */
 template <typename T>

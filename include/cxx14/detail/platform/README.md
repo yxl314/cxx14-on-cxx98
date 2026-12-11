@@ -71,7 +71,15 @@
 
 R1 不得出现原始 OS/编译器/架构/ABI 宏；R2 不得包含平台系统头；R3 不得写裸
 `__attribute__`/`__declspec`；R4 不得写内联汇编；R5 不得按语言标准版本分支
-（`__cplusplus`/`_MSVC_LANG`/`CXX14_LANG_VERSION` 全仓零容忍，纯 C++98 单标准）。
+（`__cplusplus`/`_MSVC_LANG`/`CXX14_LANG_VERSION` **默认全仓零容忍**）。
+
+**R5 政策例外（用户裁决 A1/A2/A3/A4/B5）**：type_traits 的 platform 层允许标准版本
+分支，但**精确到唯一文件** `compiler/type_traits_language.hpp`（platform_guard 的
+`tt_language` owner zone）；该文件把 `__cplusplus >= 201103L`（MSVC 用 `_MSVC_LANG`，
+其 `__cplusplus` 恒 199711L）归一化为 `CXX14_TT_CXX11` /
+`CXX14_TT_CXX11_CONSTEXPR` / `CXX14_TT_CXX11_EXPR_PROBE`。type_traits 业务头只用
+这些平台宏包裹最小区域；detect/其它后端轴/select/平台核心与其它 16 个模块仍按
+「纯 C++98、零语言标准分支」零容忍。
 
 R5+ 公共业务头（`include/cxx14/<module>/**`，非 detail）条件分支**禁止**直接使用
 编译器身份/后端选择宏：`CXX14_COMPILER_{MSVC,GNU,CLANG,OTHER,VERSION}`、

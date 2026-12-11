@@ -98,13 +98,29 @@ C++98 没有右值引用。本库用 **`tag<T>` 显式标记 + `rvalue<T>` 持�
 | 类别判定（30 名） | `std::is_same<A,B>::value`、`std::is_class<T>` … | `cxx14::` 同名 | A |
 | 变换（19 名） | `remove_const<T>::type`、`decay<T>::type`、`common_type<A,B>::type` | `cxx14::` 同名 | A |
 | 常量/辅助 | `integral_constant`、`true_type`、`declval`、`rank`、`extent`、`alignment_of`、`aligned_storage/aligned_union` | `cxx14::` 同名 | A |
-| 构造/赋值/析构族（8 名） | `std::is_constructible<T, A, B>` | 同名（0~8 元；无内建编译器保守近似，假阴性为主） | B |
-| trivial 族 / nothrow 族 | `is_trivially_copyable` / `is_nothrow_move_constructible` | 同名；内建分档；`*_move_*` 按「移动即拷贝」取对应 copy 值 | B |
+| 构造/赋值/析构族（8 名） | `std::is_constructible<T, A, B>` | 同名（0~8 元；无内建编译器保守近似，假阴性为主）；C++11/14 标准模式有内建时与 std 同值 | B |
+| trivial 族 / nothrow 族 | `is_trivially_copyable` / `is_nothrow_move_constructible` | 同名；内建分档；C++98 档 `*_move_*` 按「移动即拷贝」取对应 copy 值，C++11/14 标准模式按 `T&&` 语义精确 | B |
 | `is_base_of` / `is_convertible` / `is_empty` / `is_polymorphic` 等属性判定 | 同名 | 有内建精确；无内建保守近似（不误报 true）；`is_convertible` 的 C++98 假阳性属 B 类 | B |
 | `underlying_type` | `underlying_type<T>::type` | 同名；无 `__underlying_type` 的编译器**不提供** `type`（诚实失败） | B |
 | `_t` / `_v` 别名 | `remove_const_t` / `is_same_v` | 不提供（C++14/17） | C |
 | `is_final` / `is_null_pointer` | C++14 新增 | 不提供 | C |
 | `is_pod` / `is_literal_type` / `result_of` / `has_trivial_*` | C++11/14 废弃 | 不提供 | D |
+
+**标准版本分支（A1/A2/A3/A4/B5）**：type_traits 的 platform 层允许
+`#if __cplusplus >= 201103L`（MSVC 另用 `_MSVC_LANG`；其 `__cplusplus` 恒 199711L），
+精确到唯一文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`，
+归一化能力宏 `CXX14_TT_CXX11` / `CXX14_TT_CXX11_CONSTEXPR` / `CXX14_TT_CXX11_EXPR_PROBE`，
+其余模块/层面继续纯 C++98、零语言标准分支。两档差异：
+
+- **C++98 档**：语义与本轮改造前逐字一致（`add_rvalue_reference` 与 lvalue 同值、
+  `is_rvalue_reference` 恒 false、`*_move_*` 按「移动即拷贝」、析构族保守近似、
+  `integral_constant` 非 constexpr）——`tests/regression/type_traits/` 锁定不回归。
+- **C++11/14 标准模式**（`-std=c++11/14`；MSVC `/std:c++14`）：`T&&` 形态 trait、
+  `char16_t`/`char32_t` 整型判定、noexcept 析构、move 族 `T&&` 语义、
+  `integral_constant` constexpr 成员与 std 逐值一致；类别内建按
+  `CXX14_TT_BUILTIN_*` 逐项探测，老编译器（无对应内建）回退 C++98 模板实现。
+- **远不止 A 类单点**：`is_constructible`/`is_assignable`/`is_convertible`/trivial/
+  nothrow 族在标准模式下有内建即精确（含 `const`/引用成员类的 deleted 语义）。
 
 ### 5.3 对齐存储
 
