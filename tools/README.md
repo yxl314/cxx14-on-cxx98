@@ -25,14 +25,14 @@ tools/
 └── *.py                  各门禁入口脚本（CLI 与退出码是对 CTest 的稳定契约）
 ```
 
-## 工具一览（新测试架构：tests/unit + tests/integration + tests/regression + tests/negative）
+## 工具一览（新测试架构：tests/unit + tests/integration + tests/regression + tests/negative + tests/cxx14）
 
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
 | `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，**不判失败**；`--cpd-missing-ok` 改为退出 0，供无 `SKIP_RETURN_CODE` 的旧 CTest）；工具存在时仍严格判 FAIL | `--repo . --gate [--profile gate|report] [--cpd-missing-ok] [--selftest]` |
-| `test_purity.py` | 测试纯净度（新规范机器化）：R1 只许伞头/模块聚合头、R2 无平台/编译器/标准分支（唯一例外：`#if defined(<能力宏>) && <能力宏>` 精确形态，宏名由 profile `test.purity_capability_guards` 声明）、R3 无系统/平台头、R4 无相对/绝对 include、R5 gtest 纪律（无 main/跳过/恒真断言）、R6 非空测试、R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关、R8 不引用已删资产。扫描范围含 `tests/unit`、`tests/integration`、`tests/regression`（profile `test.regression_dir`）与 `tests/negative` | `--repo . --gate [--module m] [--selftest]` |
+| `test_purity.py` | 测试纯净度（新规范机器化）：R1 只许伞头/模块聚合头、R2 无平台/编译器/标准分支（唯一例外：`#if defined(<能力宏>) && <能力宏>` 精确形态，宏名由 profile `test.purity_capability_guards` 声明）、R3 无系统/平台头、R4 无相对/绝对 include、R5 gtest 纪律（无 main/跳过/恒真断言）、R6 非空测试、R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关、R8 不引用已删资产。扫描范围含 `tests/unit`、`tests/integration`、`tests/regression`（profile `test.regression_dir`）、`tests/cxx14`（profile `test.std14_dir`，C++14 标准模式目录，同一 R1–R8 纪律、不放宽）与 `tests/negative` | `--repo . --gate [--module m] [--selftest]` |
 | `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/unit/**`、`tests/integration/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 标记载体均 FAIL）。**刻意不扫** `tests/regression`：回归用例用 `// REGRESSION:` 标记，不参与契约行覆盖统计 | `--repo . [--module m] [--json] [--selftest]` |
-| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration|regression/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；回归目录不是对账盲区；不再做 oracle 真编译）。`--exclude <TU>` 与 `CXX14_SANITIZER_SAFE=ON` 的注册层排除同步（只排除显式登记项，不掩盖其它未登记） | `--repo . --build-dir <dir> --cxx <c++> --gate [--exclude <TU>] [--no-compile] [--selftest]` |
+| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration|regression/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；回归目录不是对账盲区；不再做 oracle 真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 不支持时源存在但未注册不算漏登记，注册了却未登记/不支持却登记均 FAIL）。`--exclude <TU>` 与 `CXX14_SANITIZER_SAFE=ON` 的注册层排除同步（只排除显式登记项，不掩盖其它未登记） | `--repo . --build-dir <dir> --cxx <c++> --gate [--exclude <TU>] [--no-compile] [--selftest]` |
 | `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫。S7（`nm -u`）区分真实宿主符号泄漏（`__gnu_cxx`/`_GLIBCXX` 专有扩展，任何平台 FAIL[A]）与 MinGW 宿主 libstdc++ 实现差异（登记 FAIL[C] 未验证、默认不计 FAIL）；`--strict-c` 恢复 C 类计 FAIL | `--repo . [--strict-c] [--selftest]` |
 | `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
@@ -59,6 +59,28 @@ CTest 侧：CMake ≥ 3.9 用 `SKIP_RETURN_CODE 77` 把退出 77 记成 `Skipped
 `tests/CMakeLists.txt` 对 `tools_audit_guard` 传 `--cpd-missing-ok` 让它
 在 CPD 工具缺失时退出 0（输出仍显式打印 SKIP 原因），避免把“工具缺失”记成
 门禁失败（矩阵 C-4/R31）。
+
+## C++14 标准模式测试（`tests/cxx14/`）的门禁事实
+
+`type_traits` 模块的**标准版本分支**（platform 层 `#if __cplusplus >= 201103L`；
+旧 MSVC 配合 `_MSVC_LANG`）只在 C++14 标准模式下编译时生效，其测试单独放在
+`tests/cxx14/`（源文件级 `-std=c++14` 覆盖全局 `-std=c++98`；旧编译器自动不注册）。
+门禁侧需要知道的项目事实全部在 `tools/gate/profiles/cxx14.json`：
+
+```json
+"test": {
+  "std14_dir": "tests/cxx14",
+  "std14_cache_option": "CXX14_STD14_TESTS_ENABLED",
+  "std14_labels": ["cxx14_public", "cxx14_std14"]
+}
+```
+
+- `std14_dir`：`test_purity.py` 纳入扫描（R1–R8 同一纪律，**不因目录放宽规则**；
+  标准档自检由 CMake 注入 `CXX14_TEST_STD_LEVEL`，测试源码不写
+  `__cplusplus`/`_MSVC_LANG` 探测宏）；`fake_green_guard.py` 纳入条件对账。
+- `std14_cache_option`：CMake 在 `tests/CMakeLists.txt` 给出的注册决策（INTERNAL
+  cache），fake_green 据此决定是否要求 `tests/cxx14/**` 的源必须一对一登记。
+- `std14_labels`：注册标签（`cxx14_public` 让覆盖率构建收进这些 TU）。
 
 ## 设计约定（新增/修改工具时遵守）
 

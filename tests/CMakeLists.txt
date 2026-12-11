@@ -1,16 +1,20 @@
-# tests/CMakeLists.txt —— 唯一测试描述文件（单元 / 集成 / 回归 / 负向 + 门禁）
+# tests/CMakeLists.txt —— 唯一测试描述文件（单元 / 集成 / 回归 / 负向 + C++14 标准模式 + 门禁）
 #
 # 目录约定（GLOB 自动注册，新增测试不需要改本文件）：
 #   tests/unit/<module>/<topic>_test.cpp   单元测试（gtest，-std=c++98）
 #   tests/integration/<topic>_test.cpp     集成测试（gtest，-std=c++98）
 #   tests/regression/<module>/hunt_r*_<bugid>_test.cpp
 #                                          回归测试（gtest，-std=c++98；防已修复缺陷回退）
+#   tests/cxx14/<module>/*_test.cpp        C++14 标准模式测试（gtest，仅 type_traits 的
+#                                          标准版本分支；源文件级 -std=c++14）
 #   tests/negative/<module>/*.cpp          「必须编译失败」负向用例（独立目录，脚本驱动）
 #
 # 测试代码纪律（机器校验 tools/test_purity.py）：
 #   * 只用公开接口（伞头/模块聚合头），禁止 detail/ 与细头；
 #   * 无平台/编译器/语言标准分支（无 #if 探测、无系统 API、无 #pragma 编译器抑制）；
 #   * 纯 C++98；gtest_main 提供入口；无运行时跳过；无恒真断言。
+#     tests/cxx14/ 是唯一例外：以 C++14 标准模式编译（源文件级 -std=c++14），
+#     但其源码仍遵守同一纪律（标准档自检由 CMake 注入宏，不写探测宏/预处理分支）。
 #   测试来源是 docs/test-contract 的 A/B 契约行，不是实现细节。
 #
 # 依赖变量（顶层 CMakeLists.txt 定义）：
@@ -69,8 +73,15 @@ endif()
 # 注册一个 gtest 测试 TU。
 #   目标名 = cxx14_test_ + <相对 tests/ 的路径，'/' -> '_'，去掉 .cpp
 #   例：unit/container/vector_test.cpp -> cxx14_test_unit_container_vector_test
+# 可选第 2 参 STD14：C++14 标准模式测试（tests/cxx14/**，仅 type_traits 的
+# 标准版本分支）——源文件级 -std=c++14 覆盖全局 -std=c++98，并注入标准档自检宏。
 # ---------------------------------------------------------------------------
 function(cxx14_add_test_exe src)
+  # 可选第 2 参：STD14 = C++14 标准模式测试
+  set(_cxx14_std14 FALSE)
+  if("${ARGN}" STREQUAL "STD14")
+    set(_cxx14_std14 TRUE)
+  endif()
   file(RELATIVE_PATH rel "${CXX14_TESTS_DIR}" "${src}")
   # CMake 2.8 的 GLOB_RECURSE 对 `unit/*/*_test.cpp` 这类两级通配返回的路径会
   # 在目录后多一个 `/`（`unit/algorithm//binary_search_test.cpp`），直接替换
@@ -101,7 +112,21 @@ function(cxx14_add_test_exe src)
   endforeach()
 
   add_executable(${target} "${src}" ${_extra})
-  cxx14_set_cxx_standard(${target} 98)
+  if(_cxx14_std14)
+    # C++14 标准模式：源文件级旗标排在全局/目标旗标之后，覆盖 -std=c++98。
+    cxx14_force_source_cxx14("${src}" ${_extra})
+    # 标准档自检宏（见 tests/cxx14/README.md）：标准版本事实源按编译器注入，
+    # GCC/Clang 取 __cplusplus；旧 MSVC 的 __cplusplus 恒 199711L，取 _MSVC_LANG。
+    if(MSVC)
+      cxx14_target_compile_options(${target}
+        "-DCXX14_TEST_STD_LEVEL=_MSVC_LANG")
+    else()
+      cxx14_target_compile_options(${target}
+        "-DCXX14_TEST_STD_LEVEL=__cplusplus")
+    endif()
+  else()
+    cxx14_set_cxx_standard(${target} 98)
+  endif()
   # MSVC /W4 /WX：C++98 动态异常规范（`operator new(...) throw(std::bad_alloc)`）
   # 在 /std:c++14 下被忽略 → C4290，/WX 升级为 C2220。该规格是 C++98 标准语义，
   # 3 个测试辅助 TU（*_test_allocation.cpp）必须保留（GCC/Clang 严格档零告警），
@@ -118,7 +143,10 @@ function(cxx14_add_test_exe src)
   set_tests_properties(${target} PROPERTIES TIMEOUT 300)
 
   # 标签分类：回归用例目录（tests/regression/<module>/）先于单元/集成判定；
-  # 回归与单元同属公开面（cxx14_public），另加 cxx14_regression 与模块标签。
+  # 回归与单元同属公开面（cxx14_public），另加 cxx14_regression 与模块标签；
+  # C++14 标准模式测试（tests/cxx14/<module>/）标签
+  # cxx14_public;cxx14_std14;cxx14_module_<module>（cxx14_public 让覆盖率构建
+  # 收进这些 TU，使 type_traits 标准版本分支的实现进入覆盖率统计）。
   string(REGEX MATCH "^regression/([^/]+)/" _regression_match "${rel}")
   if(_regression_match)
     set(_regression_module "${CMAKE_MATCH_1}")
@@ -126,12 +154,21 @@ function(cxx14_add_test_exe src)
     set(_regression_module "")
   endif()
   string(REGEX MATCH "^unit/([^/]+)/" _unit_match "${rel}")
+  string(REGEX MATCH "^cxx14/([^/]+)/" _std14_match "${rel}")
+  if(_std14_match)
+    set(_std14_module "${CMAKE_MATCH_1}")
+  else()
+    set(_std14_module "")
+  endif()
   if(_regression_match)
     cxx14_set_test_labels(${target}
       "cxx14_public;cxx14_regression;cxx14_module_${_regression_module}")
   elseif(_unit_match)
     cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${CMAKE_MATCH_1}")
     set(CXX14_UNIT_COUNT "${CXX14_UNIT_COUNT}" PARENT_SCOPE)
+  elseif(_std14_match)
+    cxx14_set_test_labels(${target}
+      "cxx14_public;cxx14_std14;cxx14_module_${_std14_module}")
   else()
     cxx14_set_test_labels(${target} "cxx14_integration")
   endif()
@@ -165,11 +202,123 @@ foreach(src ${CXX14_REGRESSION_SOURCES})
   cxx14_add_test_exe("${src}")
 endforeach()
 
+# ---------------------------------------------------------------------------
+# C++14 标准模式测试（tests/cxx14/<module>/*_test.cpp）：当前仅 type_traits。
+#
+# 为什么单独一类：库主体是纯 C++98 实现（unit/integration/regression/negative
+# 都在 C++98 单一口径验证）；type_traits 模块额外实现标准版本分支（platform 层
+# `#if __cplusplus >= 201103L`，旧 MSVC 配合 `_MSVC_LANG`），只有在 C++14 标准
+# 模式下才具备与 std 精确一致的能力，需要在 -std=c++14 下单独验证。
+#
+# 开关 CXX14_ENABLE_CXX14_TESTS（cache STRING，默认 AUTO）：
+#   AUTO = configure 时自动探测；支持 C++14 标准模式才注册；
+#   ON   = 强制注册（探测失败直接 FATAL_ERROR，不生成必红构建）；
+#   OFF  = 不注册（老编译器矩阵/模拟旧环境；构建与 ctest 保持基线数量）。
+# 不支持的旧编译器（CentOS6 g++ 4.4 / clang 3.4 等）在 AUTO 下自动不注册，
+# 默认构建与 ctest 全绿。注册结果写入内部 cache 变量 CXX14_STD14_TESTS_ENABLED，
+# 供 fake_green_guard 做条件对账（见 tests/cxx14/README.md）。
+# ---------------------------------------------------------------------------
+set(CXX14_ENABLE_CXX14_TESTS "AUTO" CACHE STRING
+    "C++14 标准模式测试（tests/cxx14/）：AUTO=自动探测；ON=强制注册；OFF=不注册")
+string(TOUPPER "${CXX14_ENABLE_CXX14_TESTS}" _cxx14_std14_mode)
+if(NOT _cxx14_std14_mode MATCHES "^(AUTO|ON|OFF)$")
+  message(FATAL_ERROR
+    "CXX14_ENABLE_CXX14_TESTS 只接受 AUTO/ON/OFF：${CXX14_ENABLE_CXX14_TESTS}")
+endif()
+
+set(CXX14_STD14_PROBE_OK FALSE)
+if(NOT _cxx14_std14_mode STREQUAL "OFF")
+  # 真编译探测（CMake 2.8.12 兼容：CheckCXXSourceCompiles 基于 try_compile）：
+  #   * GCC/Clang：-std=c++14，且要求 __cplusplus >= 201402L（g++ 4.9 的
+  #     __cplusplus 仍是 201300L，不以 C++14 标准模式论）；
+  #   * MSVC：无 -std 旗标（/std:c++14 由顶层统一给），按同一 C++14 语法探测；
+  #     旧 MSVC 的 __cplusplus 恒 199711L，不能作为标准档依据。
+  # 探测只回答能力问题：探测失败不影响构建/ctest，只决定是否注册本目录。
+  include(CheckCXXSourceCompiles)
+  set(_cxx14_std14_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+  set(_cxx14_std14_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+  if(NOT MSVC)
+    set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+  endif()
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  if(MSVC)
+    set(_cxx14_std14_probe "
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  else()
+    set(_cxx14_std14_probe "
+#if __cplusplus < 201402L
+#error \"C++14 standard mode required\"
+#endif
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  endif()
+  check_cxx_source_compiles("${_cxx14_std14_probe}"
+                            CXX14_STD14_PROBE_RESULT)
+  if(CXX14_STD14_PROBE_RESULT)
+    set(CXX14_STD14_PROBE_OK TRUE)
+  endif()
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_std14_saved_required_flags}")
+  set(CMAKE_REQUIRED_QUIET "${_cxx14_std14_saved_quiet}")
+  unset(_cxx14_std14_probe)
+endif()
+
+set(CXX14_STD14_ENABLED FALSE)
+if(_cxx14_std14_mode STREQUAL "ON")
+  if(NOT CXX14_STD14_PROBE_OK)
+    message(FATAL_ERROR
+      "CXX14_ENABLE_CXX14_TESTS=ON，但当前编译器不支持 C++14 标准模式"
+      "（-std=c++14 真编译探测失败；旧编译器请用 AUTO 或 OFF）")
+  endif()
+  set(CXX14_STD14_ENABLED TRUE)
+elseif(_cxx14_std14_mode STREQUAL "AUTO")
+  if(CXX14_STD14_PROBE_OK)
+    set(CXX14_STD14_ENABLED TRUE)
+  endif()
+endif()
+if(CXX14_STD14_ENABLED)
+  file(GLOB_RECURSE CXX14_STD14_SOURCES
+       "${CXX14_TESTS_DIR}/cxx14/*/*_test.cpp")
+  list(SORT CXX14_STD14_SOURCES)
+  foreach(src ${CXX14_STD14_SOURCES})
+    cxx14_add_test_exe("${src}" STD14)
+  endforeach()
+  list(LENGTH CXX14_STD14_SOURCES _std14_n)
+  message(STATUS
+    "cxx14 标准模式测试：注册 ${_std14_n} 个 TU（源文件级 -std=c++14；"
+    "默认构建 C++14 支持时自动启用）")
+else()
+  if(_cxx14_std14_mode STREQUAL "OFF")
+    message(STATUS "cxx14 标准模式测试：CXX14_ENABLE_CXX14_TESTS=OFF，不注册 tests/cxx14/")
+  else()
+    message(STATUS
+      "cxx14 标准模式测试：当前编译器不支持 C++14 标准模式（自动探测），"
+      "不注册 tests/cxx14/（构建与 ctest 保持基线）")
+  endif()
+  set(CXX14_STD14_SOURCES "")
+endif()
+# fake_green_guard 条件对账依据：是否注册了 tests/cxx14/（INTERNAL 不入用户 cache）。
+set(CXX14_STD14_TESTS_ENABLED ${CXX14_STD14_ENABLED} CACHE INTERNAL
+    "tests/cxx14/ 的 C++14 标准模式测试是否已注册（fake_green_guard 对账用）")
+
 list(LENGTH CXX14_UNIT_SOURCES _unit_n)
 list(LENGTH CXX14_INTEGRATION_SOURCES _integ_n)
 list(LENGTH CXX14_REGRESSION_SOURCES _regr_n)
+list(LENGTH CXX14_STD14_SOURCES _std14_n)
 message(STATUS "cxx14 tests：单元 ${_unit_n} 个 TU，集成 ${_integ_n} 个 TU，"
-               "回归 ${_regr_n} 个 TU")
+               "回归 ${_regr_n} 个 TU，C++14 标准模式 ${_std14_n} 个 TU")
 
 # ---------------------------------------------------------------------------
 # 覆盖率门禁：公开接口 line/branch 100%（例外逐条登记）

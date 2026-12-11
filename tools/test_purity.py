@@ -7,6 +7,9 @@
   * 集成：``tests/integration/<topic>_test.cpp``（gtest）；
   * 回归：``tests/regression/<module>/hunt_r*_<bugid>_test.cpp``（gtest，
     防已修复缺陷回退；与单元/集成同一 R1–R8 纪律，不是扫描盲区）；
+  * C++14 标准模式：``tests/cxx14/<module>/*_test.cpp``（gtest；type_traits 的
+    标准版本分支，源文件级 -std=c++14 编译；目录名/编译标准不同，但 R1–R8
+    同一纪律——标准档自检由 CMake 注入宏，不在测试源码里写探测宏/预处理分支）；
   * 负向：``tests/negative/**/*.cpp``（必须编译失败，独立目录）；
   * 辅助 TU：``<stem>_<xxx>.cpp``（同目录、非 ``_test.cpp``，链接进测试目标）。
 
@@ -81,6 +84,7 @@ UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 NEGATIVE_DIR = PROF.test("negative_dir", "tests/negative")
 REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
+STD14_DIR = PROF.test("std14_dir", "")
 MODULES = PROF.modules + [PKG]
 GTEST_SUFFIX = "_test.cpp"
 
@@ -200,6 +204,7 @@ class ScanResult(object):
         self.aux = []                   # 辅助 TU（非 _test.cpp）
         self.negative = []              # 负向用例
         self.regression = []            # 回归目录下的 .cpp（gtest + 辅助）
+        self.std14 = []                 # C++14 标准模式目录下的 .cpp（gtest + 辅助）
 
     def add(self, rule, rel, lineno, why):
         loc = rel if lineno is None else "%s:%d" % (rel, lineno)
@@ -317,11 +322,12 @@ def _walk_cpp(root):
 def _scope_files(root, modules, kind):
     """返回某个测试类别下待检的 .cpp 绝对路径。
 
-    kind = unit/integration/negative/regression；回归目录按模块子目录组织，
-    因此与 unit 一样支持 --module 过滤。
+    kind = unit/integration/negative/regression/std14；回归与 C++14 标准模式目录
+    按模块子目录组织，因此与 unit 一样支持 --module 过滤。
     """
     sub = {"unit": UNIT_DIR, "integration": INTEGRATION_DIR,
-           "negative": NEGATIVE_DIR, "regression": REGRESSION_DIR}[kind]
+           "negative": NEGATIVE_DIR, "regression": REGRESSION_DIR,
+           "std14": STD14_DIR}[kind]
     base = os.path.join(root, sub)
     if modules and kind != "integration":
         out = []
@@ -334,20 +340,25 @@ def _scope_files(root, modules, kind):
 def scan(root, modules=None):
     """扫描新测试架构，返回 :class:`ScanResult`。
 
-    modules 缺省 = 全量（单元 + 集成 + 回归 + 负向）；给定 --module 时只查该
-    模块的单元/回归测试与负向用例（集成测试无法按模块归属，模块模式不纳入）。
+    modules 缺省 = 全量（单元 + 集成 + 回归 + 负向 + C++14 标准模式）；给定
+    --module 时只查该模块的单元/回归/C++14 标准模式测试与负向用例（集成测试
+    无法按模块归属，模块模式不纳入）。
     """
     res = ScanResult()
     unit_files = _scope_files(root, modules, "unit")
     integ_files = [] if modules else _scope_files(root, None, "integration")
     neg_files = _scope_files(root, modules, "negative")
     regr_files = _scope_files(root, modules, "regression")
+    std14_files = _scope_files(root, modules, "std14")
     regr_set = set(regr_files)
+    std14_set = set(std14_files)
 
-    for path in unit_files + integ_files + regr_files:
+    for path in unit_files + integ_files + regr_files + std14_files:
         rel = rel_posix(path, root)
         if path in regr_set:
             res.regression.append(rel)
+        if path in std14_set:
+            res.std14.append(rel)
         raw = read_text(path)
         stripped = strip_code(raw)
         check_includes(res, rel, raw)
@@ -379,11 +390,13 @@ def report(root, res, gate_mode=True, verbose=False):
     total = res.total()
     print("== 测试纯净度门禁（新测试架构；profile=%s）" % PROF.name)
     print("   仓库根：%s" % root)
-    print("   扫描：gtest TU %d 个（%s、%s、%s）；辅助 TU %d 个；负向用例 %d 个"
-          "（%s/**/*.cpp）；合计 %d 个 .cpp（其中回归目录 %d 个）"
+    print("   扫描：gtest TU %d 个（%s、%s、%s、%s）；辅助 TU %d 个；负向用例"
+          " %d 个（%s/**/*.cpp）；合计 %d 个 .cpp（其中回归目录 %d 个、"
+          "C++14 标准模式目录 %d 个）"
           % (len(res.gtest), UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR,
-             len(res.aux), len(res.negative), NEGATIVE_DIR,
-             res.files_checked(), len(res.regression)))
+             STD14_DIR or "<未声明>", len(res.aux), len(res.negative),
+             NEGATIVE_DIR, res.files_checked(), len(res.regression),
+             len(res.std14)))
     print("   白名单：无（零 allowlist；违规只能改测试）")
     if verbose:
         print("   扫描清单：")
@@ -441,6 +454,30 @@ int main()
 }
 """
 
+
+_CLEAN_STD14_GTEST = """\
+#include <cxx14/type_traits/type_traits.hpp>
+#include <gtest/gtest.h>
+
+static_assert(CXX14_TEST_STD_LEVEL >= 201402L, "must be C++14 standard mode");
+
+TEST(TypeTraitsCxx14Purity, Clean)
+{
+    EXPECT_EQ(3, 1 + 2);
+}
+"""
+
+_BAD_STD14_PREPROC = """\
+#include <cxx14/type_traits/type_traits.hpp>
+#include <gtest/gtest.h>
+
+#if __cplusplus >= 201402L
+TEST(TypeTraitsCxx14Purity, BadBranch)
+{
+    EXPECT_EQ(3, 1 + 2);
+}
+#endif
+"""
 
 _CLEAN_CAPABILITY_GUARD = """\
 #include <cxx14/chrono/chrono.hpp>
@@ -635,6 +672,36 @@ def _build_bad_tree(root):
         write_text(os.path.join(root, rel), text)
 
 
+def _std14_scope_checks(tmp, checks):
+    """C++14 标准模式目录的扫描自证：纳入扫描、不因目录放宽 R1/R2。"""
+    clean = os.path.join(tmp, "std14_clean")
+    write_text(os.path.join(
+        clean, STD14_DIR, "type_traits/type_traits_cxx14_clean_test.cpp"),
+        _CLEAN_STD14_GTEST)
+    res = scan(clean, None)
+    checks.expect("C++14 标准模式目录纳入扫描：1 个 TU、0 违规",
+                  len(res.std14) == 1 and res.total() == 0,
+                  "std14=%s 违规 %d" % (res.std14, res.total()))
+    mod_res = scan(clean, ["type_traits"])
+    checks.expect("C++14 标准模式目录 --module 过滤生效",
+                  len(mod_res.std14) == 1 and mod_res.total() == 0,
+                  "std14=%s" % mod_res.std14)
+    bad = os.path.join(tmp, "std14_bad")
+    write_text(os.path.join(
+        bad, STD14_DIR, "type_traits/type_traits_cxx14_branch_test.cpp"),
+        _BAD_STD14_PREPROC)
+    write_text(os.path.join(
+        bad, STD14_DIR, "type_traits/detail_include_test.cpp"),
+        "#include <cxx14/type_traits/detail/impl.hpp>\n")
+    bad_res = scan(bad, None)
+    checks.expect("C++14 标准模式目录不是纯净度盲区：预处理分支/探测宏仍判 R2",
+                  any("cxx14/" in x for x in bad_res.violations["R2"]),
+                  "R2=%s" % bad_res.violations["R2"][:2])
+    checks.expect("C++14 标准模式目录仍受 R1（禁 detail/细头）约束",
+                  any("cxx14/" in x for x in bad_res.violations["R1"]),
+                  "R1=%s" % bad_res.violations["R1"][:2])
+
+
 def selftest():
     """合成树自证：每类违规都判 FAIL；干净合成树判 PASS（退出 0）。"""
     checks = SelfChecks()
@@ -667,6 +734,8 @@ def selftest():
         with contextlib.redirect_stdout(io.StringIO()):
             clean_rc = report(clean, clean_res, gate_mode=True)
         checks.expect("干净合成树 --gate 退出 0", clean_rc == 0, "rc=%d" % clean_rc)
+
+        _std14_scope_checks(tmp, checks)
 
         bad = os.path.join(tmp, "bad")
         _build_bad_tree(bad)
@@ -703,7 +772,8 @@ def selftest():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    return checks.report("干净合成树 PASS + 每类违规 FAIL + 退出码 0/1")
+    return checks.report("干净合成树 PASS + 每类违规 FAIL + 退出码 0/1；"
+                         "C++14 标准模式目录纳入扫描且规则不放宽")
 
 
 # ---------------------------------------------------------------------------
@@ -720,8 +790,8 @@ def main():
                     help="门禁模式（CTest 契约：违规退出 1；判定口径与手工相同）")
     ap.add_argument("--module", default="",
                     help="只检查某个模块（tests/unit/<模块>/、"
-                         "tests/regression/<模块>/ 与 tests/negative/<模块>/；"
-                         "集成测试不纳入模块模式）")
+                         "tests/regression/<模块>/、tests/cxx14/<模块>/ 与 "
+                         "tests/negative/<模块>/；集成测试不纳入模块模式）")
     ap.add_argument("--selftest", action="store_true",
                     help="合成树正例/反例自检（不扫描真实仓库）")
     ap.add_argument("--json", action="store_true",
@@ -760,11 +830,13 @@ def main():
                 "integration_dir": INTEGRATION_DIR,
                 "negative_dir": NEGATIVE_DIR,
                 "regression_dir": REGRESSION_DIR,
+                "std14_dir": STD14_DIR,
                 "modules": modules or list(MODULES),
                 "gtest_tus": len(res.gtest),
                 "aux_tus": len(res.aux),
                 "negative_cases": len(res.negative),
                 "regression_files": len(res.regression),
+                "std14_files": len(res.std14),
             },
             "rules": [
                 {"id": rid, "title": title,

@@ -1,8 +1,9 @@
-# tests/ —— 测试规范（单元 / 集成 / 回归 / 负向）
+# tests/ —— 测试规范（单元 / 集成 / 回归 / 负向 / C++14 标准模式）
 
 本仓库对标 C++14 `std`，跨平台、跨编译器。测试分两类（**单元测试、集成测试**），
-外加**回归测试目录**（防已修复缺陷回退）与**独立存放的负向用例目录**（不参与
-单元/集成分类）。
+外加**回归测试目录**（防已修复缺陷回退）、**独立存放的负向用例目录**（不参与
+单元/集成分类）与 **C++14 标准模式测试目录**（仅 type_traits 的标准版本分支，
+见 `tests/cxx14/README.md`）。
 
 ```text
 tests/
@@ -10,6 +11,9 @@ tests/
 ├── integration/<topic>_test.cpp      集成测试：跨模块组合行为（gtest）
 ├── regression/<module>/hunt_r*_<bugid>_test.cpp
 │                                     回归测试：已修复 bug 的防回退用例（gtest）
+├── cxx14/<module>/<module>_cxx14_<topic>_test.cpp
+│                                     C++14 标准模式测试（gtest，仅 type_traits；
+│                                     源文件级 -std=c++14，旧编译器自动不注册）
 └── negative/<module>/*.cpp           「必须编译失败」负向用例（独立目录）
 ```
 
@@ -25,7 +29,9 @@ tests/
    GCC/Clang/MSVC 上语义一致。
 4. **纯 C++98 + googletest 1.8.1**：不使用 C++11 及以后语法；测试入口由 `gtest_main`
    提供，测试文件不得自带 `main()`；禁止运行时跳过（`GTEST_SKIP`/`DISABLED_`/打印后
-   提前 `return`）。
+   提前 `return`）。**唯一例外**是 `tests/cxx14/`：以 C++14 标准模式编译（源文件级
+   `-std=c++14`），因此允许 C++11/14 语言设施；但其源码仍遵守 1–6 与 R1–R8 全部
+   纪律（标准档自检由 CMake 注入宏完成，测试源码不写探测宏/预处理分支）。
 5. **黑盒断言**：禁止恒真/恒假断言；每个用例都必须能在实现被破坏时失败。
 6. **包含路径**：禁止相对路径 include（`"../.."`）、绝对路径 include；共享测试辅助头
    放 `tests/support/`，以 `"support/xxx.hpp"` 形式包含。
@@ -73,6 +79,10 @@ C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译
 - 回归：`tests/regression/<module>/hunt_r1_<bugid>_test.cpp` → 目标
   `cxx14_test_regression_<module>_<name>`，标签
   `cxx14_public;cxx14_regression;cxx14_module_<module>`（与单元同属公开面）；
+- C++14 标准模式：`tests/cxx14/<module>/<module>_cxx14_<topic>_test.cpp` → 目标
+  `cxx14_test_cxx14_<module>_<...>`，标签
+  `cxx14_public;cxx14_std14;cxx14_module_<module>`（`cxx14_public` 让覆盖率构建
+  收进这些 TU；仅在 C++14 支持时注册，见 `tests/cxx14/README.md`）；
 - 一个文件对应一个 CTest 用例（GLOB 自动注册：新增 `*_test.cpp` 后重新 `cmake` 即可）。
 
 ## 常用命令
@@ -83,6 +93,7 @@ cmake --build build -j
 ctest --test-dir build -L cxx14_public          # 单元
 ctest --test-dir build -L cxx14_integration     # 集成
 ctest --test-dir build -L cxx14_regression      # 回归（防回退）
+ctest --test-dir build -L cxx14_std14           # C++14 标准模式（仅支持的编译器）
 ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
 python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 ```
@@ -106,8 +117,10 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
   编译器分支、无自带 main、无恒真断言、确定性）；辅助 TU `<stem>_*.cpp` 自动链入。
 - **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
   negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
-- **运行**：`ctest -L cxx14_regression`；默认构建 171 项 = 169 + 2 回归（1 infra smoke + 1 宏白名单回归），
-  infra 构建 182 项 = 180 + 2 回归。新增回归用例后数量按 +N 同步增长。
+- **运行**：`ctest -L cxx14_regression`；回归用例与单元/集成/门禁一起计数。
+  当前默认构建 **210 项** = 207（单元 156 + 集成 17 + 回归 34）+ 3 个 C++14
+  标准模式 TU（编译器支持 C++14 时；不支持则回落 207）；infra 构建
+  **221 项** = 218 + 3。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
 
 ## 契约标记与辅助 TU（新增约定）
 
@@ -120,6 +133,27 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 - **辅助 TU**：`<stem>_test.cpp` 同目录下以 `<stem>_` 开头、且不以 `_test.cpp` 结尾的
   `.cpp` 会被自动链接进该测试目标（用于跨 TU / ODR / -fno-rtti 类契约），不会单独
   注册 CTest；共享声明放同目录 `*.hpp`（以 `"unit/<module>/xxx.hpp"` 形式包含）。
+
+## C++14 标准模式测试（`tests/cxx14/`）
+
+- **用途**：本库主体是纯 C++98 实现，unit/integration/regression 都在 C++98 单一口径
+  验证；`type_traits` 模块额外实现**标准版本分支**（platform 层
+  `#if __cplusplus >= 201103L`；旧 MSVC 配合 `_MSVC_LANG`），只有在 **C++14 标准模式**
+  下才与 `std` 精确一致。`tests/cxx14/` 专门承载这类以 `-std=c++14`
+  编译、用 `static_assert` 与 `std` 对拍的测试。
+- **编译标准**：`tests/CMakeLists.txt` 在**源文件级**追加
+  `COMPILE_FLAGS "-std=c++14"`，排在全局 `-std=c++98` 之后（实测 GCC/Clang 覆盖成功），
+  严格告警旗标保持不变；MSVC 无 `-std` 旗标（顶层 `/std:c++14` 或默认 C++14 模式）。
+- **注册开关**：`CXX14_ENABLE_CXX14_TESTS`（`AUTO` 默认 / `ON` / `OFF`）。`AUTO` 用
+  `check_cxx_source_compiles` 真编译探测，不支持 C++14 标准模式的旧编译器
+  （CentOS6 g++ 4.4 / clang 3.4 等）**自动不注册**，默认构建与 ctest 保持基线全绿；
+  注册结果写入构建目录内部 cache `CXX14_STD14_TESTS_ENABLED`，供反假绿门禁做
+  **条件对账**。
+- **标签**：`cxx14_public;cxx14_std14;cxx14_module_<module>`。
+- **与其它目录的区别**：unit/integration/regression 从 C++98 语义出发；本目录只验证
+  C++14 标准模式下的标准版本分支行为，不重复 C++98 口径、不参与契约行覆盖统计。
+- 完整规范（探测矩阵、标准档自检、待补 A1–A4/B5 对拍清单）见
+  `tests/cxx14/README.md`。
 
 ## Sanitizer 构建（`CXX14_SANITIZER_SAFE`，默认 OFF）
 
@@ -134,8 +168,8 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 ```
 
 排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
-`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数由 171
-降为 168（infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数按清单
+减少 3 项（当前默认构建 210 → 207；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
 
 ## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）
