@@ -195,6 +195,18 @@ struct not_a_range
   int x;
 };
 
+// MSVC 19.5x 对「函数模板形参里的 sizeof(依赖调用表达式)」有替换限制：候选恒
+// 替换失败。标准模式（C++14）下用 `sizeof(decltype(...))` 规避；C++98 档保持
+// 原写法。能力守卫形态遵循 tests 纯净度 R2 的公开能力宏白名单（见
+// tools/gate/profiles/cxx14.json 的 purity_capability_guards）。
+#if defined(CXX14_TT_CXX11) && CXX14_TT_CXX11
+# define CXX14_TEST_RANGE_BEGIN_SIZE(T) sizeof(decltype(cxx14::begin(*(T *)0)))
+# define CXX14_TEST_RANGE_END_SIZE(T)   sizeof(decltype(cxx14::end(*(T *)0)))
+#else
+# define CXX14_TEST_RANGE_BEGIN_SIZE(T) sizeof(cxx14::begin(*(T *)0))
+# define CXX14_TEST_RANGE_END_SIZE(T)   sizeof(cxx14::end(*(T *)0))
+#endif
+
 struct probe_yes
 {
   char pad[2];
@@ -205,12 +217,12 @@ struct probe_no
 };
 
 template <typename T>
-probe_yes has_cxx14_begin(char (*)[sizeof(cxx14::begin(*(T*)0))]);
+probe_yes has_cxx14_begin(char (*)[CXX14_TEST_RANGE_BEGIN_SIZE(T)]);
 template <typename T>
 probe_no has_cxx14_begin(...);
 
 template <typename T>
-probe_yes has_cxx14_end(char (*)[sizeof(cxx14::end(*(T*)0))]);
+probe_yes has_cxx14_end(char (*)[CXX14_TEST_RANGE_END_SIZE(T)]);
 template <typename T>
 probe_no has_cxx14_end(...);
 
