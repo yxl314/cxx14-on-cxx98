@@ -762,12 +762,23 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       _Deque_iterator() 
       : _M_cur(), _M_first(), _M_last(), _M_node() { }
 
-      _Deque_iterator(const iterator& __x) 
+      // 自非 const 迭代器构造（iterator -> const_iterator；与旧
+      // `_Deque_iterator(const iterator&)` 同语义：源形态用 _P 精确限定，
+      // 不放开 const_iterator -> iterator 的反向转换）。
+      // 之所以改为成员模板：使下面可以为 _Self 显式声明非模板拷贝构造；拷贝
+      // 构造/赋值两侧都显式后，C++14 标准模式的 -Wdeprecated-copy /
+      // -Wdeprecated-copy-with-user-provided-copy 不再触发；C++98 语义不变。
+      template<typename _P>
+      _Deque_iterator(const _Deque_iterator<_Tp, _Tp&, _P>& __x) 
       : _M_cur(__x._M_cur), _M_first(__x._M_first),
         _M_last(__x._M_last), _M_node(__x._M_node) { }
 
-      // C++14 编译本头时上面的 copy ctor 会触发 -Wdeprecated-copy（隐式拷贝
-      // 赋值被弃用）；显式实现等价拷贝赋值，C++98/11/14 行为一致。
+      // 显式拷贝构造（等价逐成员拷贝；同类型拷贝优先于上面的成员模板）。
+      _Deque_iterator(const _Deque_iterator& __x) 
+      : _M_cur(__x._M_cur), _M_first(__x._M_first),
+        _M_last(__x._M_last), _M_node(__x._M_node) { }
+
+      // 显式拷贝赋值：与显式拷贝构造配对，C++98/11/14 行为一致。
       _Deque_iterator&
       operator=(const _Deque_iterator& __x)
       {
