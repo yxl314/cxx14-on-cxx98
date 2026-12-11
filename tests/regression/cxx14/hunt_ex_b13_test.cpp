@@ -16,12 +16,37 @@
 //      int_fast16/32_t 与 std 不同型）；
 //   3) MIN/MAX/常量构造宏在伞头下可用（B13-AUDIT-02：旧 glibc C++98 的
 //      __STDC_LIMIT_MACROS/__STDC_CONSTANT_MACROS 门控由 detail 头补齐；
-//      本 TU 断言 include 后两个 STDC 宏已恢复为未定义）；
+//      本 TU 断言 include 后两个 STDC 宏**恢复 include 前基线状态**——契约是
+//      「恢复用户原状态」而非「最终未定义」：libc++（macOS）的 <stdint.h> 在
+//      C++ 模式无条件把两宏定义为空宏（gtest 经 <limits>→<cstdint> 已带入），
+//      libstdc++（Linux）则不定义；基线快照对比在两种平台都等价「未被本库改写」）；
 //   4) 回退路径不泄漏内部宏（B13-AUDIT-05：CXX14_DETAIL_STDINT_EXT 已移除）。
 //
 // 纯 C++98、只用 gtest 断言、无平台/编译器/标准版本分支。
 
 #include <gtest/gtest.h>
+
+// 宏字符串化（未定义时回拼写，定义时回展开文本）。必须定义在基线快照之前。
+#define CXX14_REGRESSION_STRINGIZE_RAW(x) #x
+#define CXX14_REGRESSION_STRINGIZE(x) CXX14_REGRESSION_STRINGIZE_RAW(x)
+
+// B13-AUDIT-02 基线快照：include 本库头**之前**记录两个 STDC 门控宏的用户原始
+// 状态（跨平台差异由基线吸收，不在库端无条件 #undef）：
+//   * libc++（macOS）：<stdint.h> 在 C++ 模式无条件 `#define __STDC_LIMIT_MACROS`
+//     / `__STDC_CONSTANT_MACROS`（空宏；gtest 经 <limits>→<cstdint> 已带入）
+//     → 快照 = 空串 ""；
+//   * libstdc++（Linux）：不定义 → 快照 = 拼写本身 "__STDC_LIMIT_MACROS"。
+// include 本库头后必须回到**同一状态**（本库只在自身 include 前临时定义、之后
+// 恢复，不改写用户既有定义）。
+namespace
+{
+
+const char *const stdc_limit_macros_baseline =
+    CXX14_REGRESSION_STRINGIZE(__STDC_LIMIT_MACROS);
+const char *const stdc_constant_macros_baseline =
+    CXX14_REGRESSION_STRINGIZE(__STDC_CONSTANT_MACROS);
+
+} // namespace
 
 #include <cxx14/cxx14.hpp>
 
@@ -44,11 +69,9 @@ struct same_type<A, A>
 };
 
 // 宏是否已定义：未定义时字符串化回拼写本身。
-#define CXX14_REGRESSION_STRINGIZE_RAW(x) #x
-#define CXX14_REGRESSION_STRINGIZE(x) CXX14_REGRESSION_STRINGIZE_RAW(x)
 #define CXX14_REGRESSION_EXPECT_MACRO_DEFINED(expr) \
   EXPECT_STRNE(#expr, CXX14_REGRESSION_STRINGIZE(expr))
-// 宏未定义：字符串化仍是拼写本身（用于断言临时宏已恢复、内部宏不泄漏）。
+// 宏未定义：字符串化仍是拼写本身（用于断言内部宏不泄漏）。
 #define CXX14_REGRESSION_EXPECT_UNDEFINED(name) \
   EXPECT_STREQ(#name, CXX14_REGRESSION_STRINGIZE(name))
 
@@ -97,9 +120,13 @@ TEST(Cxx14Regression, HuntExB13MacroSourceAndTempMacroRestore)
 {
   // B13-AUDIT-02：detail 头在 include 宿主 <stdint.h> 前临时定义
   // __STDC_LIMIT_MACROS/__STDC_CONSTANT_MACROS（旧 glibc C++98 门控），
-  // include 后必须恢复为「未定义」（不把实现细节留给消费方）。
-  CXX14_REGRESSION_EXPECT_UNDEFINED(__STDC_LIMIT_MACROS);
-  CXX14_REGRESSION_EXPECT_UNDEFINED(__STDC_CONSTANT_MACROS);
+  // include 后必须**恢复 include 前基线状态**（不把实现细节留给消费方）。
+  // 跨平台语义：libstdc++ 基线=未定义（include 后仍未定义）；libc++ 基线=已定义
+  // 空宏（include 后仍为空宏）。两种平台都等价「未被本库改写」。
+  EXPECT_STREQ(stdc_limit_macros_baseline,
+               CXX14_REGRESSION_STRINGIZE(__STDC_LIMIT_MACROS));
+  EXPECT_STREQ(stdc_constant_macros_baseline,
+               CXX14_REGRESSION_STRINGIZE(__STDC_CONSTANT_MACROS));
 
   // B13-AUDIT-05：回退路径内部宏 CXX14_DETAIL_STDINT_EXT 已移除，不得残留。
   CXX14_REGRESSION_EXPECT_UNDEFINED(CXX14_DETAIL_STDINT_EXT);

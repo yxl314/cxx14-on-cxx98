@@ -31,8 +31,10 @@
 // __STDC_LIMIT_MACROS / __STDC_CONSTANT_MACROS 之后；若宿主头先包含 <stdint.h>
 // 而这两个宏未定义，随后本库头因 include guard 无法再暴露宏。测试侧前置定义与
 // 库 fallback 同源（不影响 #4/#6 的用户/宿主宏快照语义，也不改变 #7 断言强度）。
-#define __STDC_LIMIT_MACROS 1
-#define __STDC_CONSTANT_MACROS 1
+/* 空宏（非 1）：与 libc++（macOS）<stdint.h> 的无条件空宏定义逐字符相同 →
+ * 相同重定义无告警；旧 glibc 只看 defined 与否，空宏同样放行 55 宏。 */
+#define __STDC_LIMIT_MACROS
+#define __STDC_CONSTANT_MACROS
 
 #include <climits>
 #include <cstdlib>

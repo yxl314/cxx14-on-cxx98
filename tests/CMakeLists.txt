@@ -142,6 +142,19 @@ function(cxx14_add_test_exe src)
   if(MSVC)
     cxx14_target_compile_options(${target} /wd4290)
   endif()
+  # Clang（含 win11 `--target=x86_64-w64-windows-gnu` 的 LLP64 目标）：
+  # C99 定宽 64 位宏（SIZE_MAX / UINTPTR_MAX / INTPTR_* / PTRDIFF_* 等）在
+  # C++98 严格档下必然展开出 `long long` 记号（LLP64 上 int64_t/uintptr_t/
+  # size_t 就是 long long），clang 以 -Wc++11-long-long 报「C++11 扩展」，
+  # -Werror 升级为错误；Linux LP64 / macOS（arm64、LP64）上是 long，故仅
+  # LLP64 触发。这里只对「刻意验证 C99 64 位宏值/类型语义」的 cxx14 测试
+  # 目标定点关闭该告警（测试目标级、窄范围；与 MSVC /wd4290 同级的编译器
+  # 配置层 B 类先例），不引入库代码平台分支，也不放宽其它告警
+  # （记录见 tests/README.md「LLP64 严格档的测试侧边界」）。
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND
+     rel MATCHES "^(unit/cxx14/cstdint|unit/cxx14/umbrella_export|regression/cxx14/hunt_ex_b13)")
+    cxx14_target_compile_options(${target} -Wno-c++11-long-long)
+  endif()
   # 测试共享辅助头（tests/support/**）以 "support/xxx.hpp" 形式包含
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)

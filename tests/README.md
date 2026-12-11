@@ -199,3 +199,30 @@ C++ 异常规范”），`/WX` 升级为 **C2220** 导致构建失败。
 MSVC 下给测试目标追加 `/wd4290`；测试源码保持单一口径，不加 `#if`/`#pragma`
 平台分支（见上方硬约束 3）。其余告警在 MSVC `/W4 /WX` 下仍按错误处理，GCC/Clang
 严格档旗标不因此变化；`/wd4290` 不改变任何测试语义（该规格在 MSVC 上本就被忽略）。
+
+## Clang `-Wc++11-long-long` 严格档的测试侧边界（LLP64，编译器配置层例外）
+
+`cstdint` 公开面的测试（`unit/cxx14/cstdint_test.cpp` +
+`cstdint_test_host_first.cpp`/`cstdint_test_lib_first.cpp` 辅助 TU、
+`unit/cxx14/umbrella_export_test.cpp` 的 MIN/MAX 段、
+`regression/cxx14/hunt_ex_b13_test.cpp`）**必须直接展开 C99 定宽 64 位宏**来
+验证宏值/类型语义（`UINTPTR_MAX`/`INTPTR_MIN/MAX`/`SIZE_MAX`/
+`PTRDIFF_MIN/MAX`/`INT64_MAX`/`UINT64_MAX`/`INTMAX_MAX`/`UINTMAX_MAX` 等）。
+
+在 **LLP64** 目标（win11 `x86_64-w64-windows-gnu`：`long` 32 位、`long long`
+64 位，`int64_t`/`uintptr_t`/`size_t`/`ptrdiff_t` 都是 `long long`）上，这些
+宏展开必然带 `LL`/`ULL` 记号；clang 在 `-std=c++98 -pedantic-errors -Werror`
+严格档下报 **`-Wc++11-long-long`**（“'long long' is a C++11 extension”）并
+升级为错误。Linux LP64 / macOS（arm64、LP64）上同宏是 `L`/`UL`，故不触发。
+
+这是测试侧 C99 64 位宏在 C++98 严格档下的**固有语言扩展**（库实现本身不含
+`long long` 拼写、0 告警），不是测试缺陷。处理方式**只改编译器配置层**：
+`tests/CMakeLists.txt` 的 `cxx14_add_test_exe()` 中，当
+`CMAKE_CXX_COMPILER_ID MATCHES "Clang"` 且 `rel` 属于上述「刻意验证 C99 64 位
+宏」的 cxx14 测试目标时，给该**测试目标**追加 `-Wno-c++11-long-long`（与 MSVC
+`/wd4290` 同级的窄范围先例）；测试源码保持单一口径、不加 `#if`/`#pragma`
+平台分支，库代码不引入平台分支，其余告警不受影响。
+
+> 注意：GCC 的同一告警名是 `-Wlong-long`（GCC + mingw 交叉编译才会遇到；
+> 当前五机矩阵无 GCC-mingw 机，若未来加入需在**同一处分**按编译器族扩展）。
+
