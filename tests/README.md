@@ -118,9 +118,9 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 - **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
   negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
 - **运行**：`ctest -L cxx14_regression`；回归用例与单元/集成/门禁一起计数。
-  当前默认构建 **210 项** = 207（单元 156 + 集成 17 + 回归 34）+ 3 个 C++14
-  标准模式 TU（编译器支持 C++14 时；不支持则回落 207）；infra 构建
-  **221 项** = 218 + 3。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
+  当前默认构建 **224 项** = 216（单元 160 + 集成 17 + 回归 39）+ 8 个 C++14
+  标准模式 TU（编译器支持 C++14 时；不支持则回落 216）；infra 构建
+  **235 项** = 227 + 8。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
 
 ## 契约标记与辅助 TU（新增约定）
 
@@ -140,7 +140,9 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
   验证；`type_traits` 模块额外实现**标准版本分支**（platform 层
   `#if __cplusplus >= 201103L`；旧 MSVC 配合 `_MSVC_LANG`），只有在 **C++14 标准模式**
   下才与 `std` 精确一致。`tests/cxx14/` 专门承载这类以 `-std=c++14`
-  编译、用 `static_assert` 与 `std` 对拍的测试。
+  编译、用 `static_assert` 与 `std` 对拍的测试；当前覆盖 A1（右值引用形态）、
+  A2（char16_t/char32_t）、A3（析构族）、A4（move 族）、B5（integral_constant
+  constexpr）与既有精确项，清单见 `tests/cxx14/README.md`。
 - **编译标准**：`tests/CMakeLists.txt` 在**源文件级**追加
   `COMPILE_FLAGS "-std=c++14"`，排在全局 `-std=c++98` 之后（实测 GCC/Clang 覆盖成功），
   严格告警旗标保持不变；MSVC 无 `-std` 旗标（顶层 `/std:c++14` 或默认 C++14 模式）。
@@ -149,6 +151,10 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
   （CentOS6 g++ 4.4 / clang 3.4 等）**自动不注册**，默认构建与 ctest 保持基线全绿；
   注册结果写入构建目录内部 cache `CXX14_STD14_TESTS_ENABLED`，供反假绿门禁做
   **条件对账**。
+- **精确路径能力探针**：configure 期 include 公开聚合头真编译探测 A3/A4 所需的
+  编译器内建路径，注入 `CXX14_TEST_TT_A3_EXACT` / `_A4_MOVE_EXACT` /
+  `_A4_NOTHROW_EXACT`（0/1）；测试用常量表达式分档，1 时与 `std` 逐值对拍、
+  0 时按契约边界降级（不硬编码近似值，不写 `#if` 分支）。
 - **标签**：`cxx14_public;cxx14_std14;cxx14_module_<module>`。
 - **与其它目录的区别**：unit/integration/regression 从 C++98 语义出发；本目录只验证
   C++14 标准模式下的标准版本分支行为，不重复 C++98 口径、不参与契约行覆盖统计。
@@ -169,7 +175,7 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 
 排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
 `unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数按清单
-减少 3 项（当前默认构建 210 → 207；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+减少 3 项（当前默认构建 224 → 221；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
 
 ## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）

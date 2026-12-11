@@ -88,8 +88,9 @@ TEST(Cstddef, SizeAndDifferenceTypesMatchHost)
 // CONTRACT: cxx14:19 —— max_align_t 是可用 POD 载体，对齐不小于任何受支持标量
 TEST(Cstddef, MaxAlignTypeHasGreatestScalarAlignment)
 {
-  // 可作完整对象定义/赋值/复制的普通类型。
-  cxx14::max_align_t first;
+  // 可作完整对象定义/赋值/复制的普通类型（值初始化，避免严格档下
+  // -Wuninitialized 对未初始化 POD 拷贝的告警）。
+  cxx14::max_align_t first = cxx14::max_align_t();
   cxx14::max_align_t second = first;
   (void)second;
 
