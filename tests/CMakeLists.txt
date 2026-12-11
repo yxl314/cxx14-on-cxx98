@@ -161,6 +161,13 @@ function(cxx14_add_test_exe src)
     set(_regression_module "")
   endif()
   string(REGEX MATCH "^unit/([^/]+)/" _unit_match "${rel}")
+  if(_unit_match)
+    # 必须先把捕获组落到独立变量：随后的 std14 正则 MATCH 会覆盖 CMAKE_MATCH_1，
+    # 导致 unit 目标的模块标签变成空 `cxx14_module_`（cxx14_module_* 过滤失效）。
+    set(_unit_module "${CMAKE_MATCH_1}")
+  else()
+    set(_unit_module "")
+  endif()
   string(REGEX MATCH "^cxx14/([^/]+)/" _std14_match "${rel}")
   if(_std14_match)
     set(_std14_module "${CMAKE_MATCH_1}")
@@ -171,7 +178,7 @@ function(cxx14_add_test_exe src)
     cxx14_set_test_labels(${target}
       "cxx14_public;cxx14_regression;cxx14_module_${_regression_module}")
   elseif(_unit_match)
-    cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${CMAKE_MATCH_1}")
+    cxx14_set_test_labels(${target} "cxx14_public;cxx14_module_${_unit_module}")
     set(CXX14_UNIT_COUNT "${CXX14_UNIT_COUNT}" PARENT_SCOPE)
   elseif(_std14_match)
     cxx14_set_test_labels(${target}
