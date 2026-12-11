@@ -5,18 +5,23 @@
 // 能力宏 246，实测为 398 个库头定义宏（100 / 0 / 140），另有 85 个内部实现宏
 // 完全未登记（`CXX14_FUNCTIONAL_*` 46、`CXX14_TT_*` 14、属性/内建/诊断宏 25）。
 //
-// 收口方式（不改库）：按实测把白名单登记为 4 类（B13 追加第 5 类：定宽整型
-// MIN/MAX/常量构造宏 55 个 + 4 个新 include guard，相对基线实测 +59）——
-//   ① `CXX14_DETAIL_*` 100；② 非 detail include guard 73；
-//   ③ 公开能力/平台选择宏 140；④ 已登记内部实现宏 85（g++ 15.2 `-std=c++98`）。
-// 计数随编译器/平台内建集差异（clang 22 实测 399，差在 `CXX14_TT_*` 探测路径），
+// 收口方式（不改库）：按实测把白名单登记为 5 类（B13 追加第 5 类：定宽整型
+// MIN/MAX/常量构造宏 55 个 + 4 个新 include guard；A1/A2/A3/A4/B5 追加 1 个
+// detail guard + `CXX14_TT_*` 24 个）——
+//   ① `CXX14_DETAIL_*` 103；② 非 detail include guard 75；
+//   ③ 公开能力/平台选择宏 140；④ 已登记内部实现宏 109（g++ 15.2 `-std=c++98`；
+//   A1/A2/A3/A4/B5 新增 `CXX14_TT_CXX11`/`_CXX11_CONSTEXPR`/
+//   `_CXX11_EXPR_PROBE` 3 个标准版本分支能力宏 + 21 个 `CXX14_TT_BUILTIN_*`
+//   类别内建能力宏，故 ④ 由 85 → 109）；⑤ B13 定宽整型 limits/常量宏 55。
+// 合并后实测 482 = 103 + 75 + 140 + 109 + 55（g++ 15.2 `-std=c++98`）。
+// 计数随编译器/平台内建集差异（clang 22 实测 483，差在 `CXX14_TT_*` 探测路径），
 // 契约以「族」为准；本用例固化跨编译器稳定名，防止白名单被静默改小/改名。
 //
 // 本用例在纯 C++98 下用字符串化观测「宏是否已定义」（未定义时字符串化回拼写），
-// 并追加 ⑤ B13 定宽整型族代表，
+// 并追加 ⑤ B13 定宽整型族代表与类型萃取标准版本/内建能力宏代表，
 // 不依赖 #ifdef（tests/ 纪律禁条件分支），锁定三件事：
-//   1) #7 四类白名单的逐族代表宏在伞头 include 后仍存在/可用；
-//   2) 原 85 个未登记内部宏中跨 g++/clang 共同的 83 个名字逐个仍已定义；
+//   1) #7 五类白名单的逐族代表宏在伞头 include 后仍存在/可用；
+//   2) 原 85 个已登记内部宏名（A1–B5 后为 109）中跨 g++/clang 共同的稳定名逐个仍已定义；
 //   3) 白名单之外的已删除/历史宏族保持不定义（不得重新引入未登记前缀）。
 //
 // 维护：契约 #7/§7 B-8 新增/重命名宏族时，同步更新本文件清单与计数；完整实测
@@ -49,7 +54,7 @@ namespace
 // REGRESSION: HUNT-R1-C9-01
 TEST(Cxx14Regression, HuntR1C901DocumentedResidualWhitelist)
 {
-  // ---- ① `CXX14_DETAIL_*`（g++ 15.2 实测 100：48 内部实现/适配宏 + 52 detail 头 guard）----
+  // ---- ① `CXX14_DETAIL_*`（g++ 15.2 实测 101：48 内部实现/适配宏 + 53 detail 头 guard）----
   CXX14_REGRESSION_EXPECT_DEFINED(CXX14_DETAIL_PP_CAT(a, b));
   CXX14_REGRESSION_EXPECT_DEFINED(CXX14_DETAIL_PP_CAT_(a, b));
   CXX14_REGRESSION_EXPECT_DEFINED(CXX14_DETAIL_PP_EXPAND(0));
@@ -169,6 +174,15 @@ TEST(Cxx14Regression, HuntR1C901DocumentedResidualWhitelist)
       CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_TRIVIALLY_COPYABLE));
       CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_UNDERLYING_TYPE));
     }
+
+  // A1/A2/A3/A4/B5：标准版本分支与类别内建能力宏（C++98 档同样定义，
+  // 分别展开为 0/空或 0/1；`CXX14_TT_CXX11` 在 C++98 构建里恒 0）。
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_CXX11));
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_CXX11_CONSTEXPR));
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_CXX11_EXPR_PROBE));
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_BUILTIN_IS_POINTER));
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_BUILTIN_IS_INTEGRAL));
+  CXX14_REGRESSION_EXPECT_DEFINED((CXX14_TT_BUILTIN_IS_RVALUE_REFERENCE));
 
   // ---- ④ 已登记内部实现宏：编译器移植/属性/内建宏（原全部未登记；
   //      展开为 #pragma 的宏不在此快照，否则旧 gcc 在 .cpp 作用域 -Werror 报错）----

@@ -134,7 +134,8 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   EXPECT_EQ(2u, (unsigned)(cxx14::tuple_size<two_types>::value));
   EXPECT_TRUE((bool)(cxx14::contains<two_types, char>::value));
 
-  // #7 五类白名单逐族代表（基线 398 + B13 定宽整型族 59 的族口径；完整快照见回归用例）：
+  // #7 五类白名单逐族代表（合并后实测 482 的族口径：基线 398 + B13 定宽整型族
+  // 59 + 类型萃取标准版本/内建能力族 25；完整快照见回归用例）：
   // ① CXX14_DETAIL_*（内部实现/适配宏 + detail guard）
   CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_DETAIL_PP_CAT(a, b));
   // ② 非 detail include guard
@@ -161,6 +162,12 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FUNCTIONAL_TEMPLATE_PARAMS_1));
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FUNCTIONAL_ARG_NAMES_2));
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CLASSIC));
+  // 标准版本分支探测（C++98 档 0/空）与类别内建能力宏（A1/A2/A3/A4/B5）：
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CXX11));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CXX11_CONSTEXPR));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CXX11_EXPR_PROBE));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_BUILTIN_IS_POINTER));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_BUILTIN_IS_CONST));
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_DIAGNOSTIC_PUSH_MSVC()));
 
   // ⑤ B13 定宽整型 limits/常量宏族（<cxx14/cstdint.hpp> 转发；伞头 include 后可用）

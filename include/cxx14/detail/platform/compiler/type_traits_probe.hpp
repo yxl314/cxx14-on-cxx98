@@ -9,8 +9,13 @@
 // 探测分档：Clang 3+ / GCC 10+ 有 __has_builtin 逐项精确探测；GCC 5–9 假定
 // 「现代集」；GCC 4.4–4.9 只有经典集；MSVC 19.x 经典集与现代集齐备；其余
 // 编译器无内建 trait，走纯模板近似。
+//
+// 标准版本事实（C++98 / C++11+）由 type_traits_language.hpp 单独探测：那是唯一
+// 允许出现 __cplusplus/_MSVC_LANG 的库头（用户裁决的 type_traits 政策例外），
+// 本文件只使用 CXX14_TT_CXX11 / CXX14_TT_CXX11_EXPR_PROBE 并据此裁剪能力集。
 
 #include <cxx14/detail/platform/compiler/compiler.hpp>
+#include <cxx14/detail/platform/compiler/type_traits_language.hpp>
 
 /* ── 编译器内建 trait 探测（B 类判定的精度来源）──
  * 规范依据：docs/cxx14模拟-01-类型萃取.md §5（优先用编译器内建保证语义精确，
@@ -179,6 +184,80 @@
 #endif
 #if CXX14_COMPILER_MSVC
 # define CXX14_TT_FUNCTION_SIZE_PROBE 1
+#endif
+
+/* ── 类别/关系内建 trait 关键字的能力宏（CXX14_TT_BUILTIN_*，0/1）──
+ *
+ * 规范依据：docs/cxx14模拟-01-类型萃取.md §5「优先用编译器内建保证语义精确」。
+ * 这些内建是 C++11 <type_traits> 各类别判定的关键字形态，各编译器族/版本支持面
+ * 差异很大，故逐项探测并归一化为能力宏；业务头（type_traits.hpp）按宏选
+ * 「内建」或「模板/字符表回退」，不写编译器品牌分支。
+ *
+ * 探测口径：
+ *   - MSVC（未定义 __has_builtin）：不依赖这些类别内建——is_pointer/is_array/
+ *     is_function/is_reference/is_member_pointer 族/const/volatile 的模板回退在
+ *     标准类型范围内**精确**；is_integral/is_floating_point 的字符表同样精确。
+ *     统一给 0，老 MSVC（无内建）与 19.x 同一路径，不引入平台分支。
+ *   - Clang 3+ / GCC 10+：CXX14_HAS_BUILTIN 逐项**诚实**探测。实测（GCC 15.2）：
+ *     __is_pointer/__is_array/__is_function/__is_object/__is_reference/
+ *     __is_member_pointer/__is_member_object_pointer/
+ *     __is_member_function_pointer/__is_const/__is_volatile = 1；
+ *     __is_void/__is_integral/__is_floating_point/__is_arithmetic/
+ *     __is_scalar/__is_compound/__is_fundamental/__is_signed/__is_unsigned = 0；
+ *     Clang 22.1 全量 = 1。
+ *   - GCC 4.4–9（无 __has_builtin）：CXX14_HAS_BUILTIN 恒 0 → 全部回退。
+ *   - __is_base_of/__is_class/__is_union/__is_enum 等经典集由 CXX14_TT_CLASSIC
+ *     统一表达（GCC 4.4+/Clang/MSVC 均提供），不在此重复。 */
+#if CXX14_COMPILER_MSVC
+# define CXX14_TT_BUILTIN_IS_POINTER 0
+# define CXX14_TT_BUILTIN_IS_ARRAY 0
+# define CXX14_TT_BUILTIN_IS_FUNCTION 0
+# define CXX14_TT_BUILTIN_IS_OBJECT 0
+# define CXX14_TT_BUILTIN_IS_REFERENCE 0
+# define CXX14_TT_BUILTIN_IS_LVALUE_REFERENCE 0
+# define CXX14_TT_BUILTIN_IS_RVALUE_REFERENCE 0
+# define CXX14_TT_BUILTIN_IS_MEMBER_POINTER 0
+# define CXX14_TT_BUILTIN_IS_MEMBER_OBJECT_POINTER 0
+# define CXX14_TT_BUILTIN_IS_MEMBER_FUNCTION_POINTER 0
+# define CXX14_TT_BUILTIN_IS_CONST 0
+# define CXX14_TT_BUILTIN_IS_VOLATILE 0
+# define CXX14_TT_BUILTIN_IS_VOID 0
+# define CXX14_TT_BUILTIN_IS_INTEGRAL 0
+# define CXX14_TT_BUILTIN_IS_FLOATING_POINT 0
+# define CXX14_TT_BUILTIN_IS_ARITHMETIC 0
+# define CXX14_TT_BUILTIN_IS_FUNDAMENTAL 0
+# define CXX14_TT_BUILTIN_IS_COMPOUND 0
+# define CXX14_TT_BUILTIN_IS_SCALAR 0
+# define CXX14_TT_BUILTIN_IS_SIGNED 0
+# define CXX14_TT_BUILTIN_IS_UNSIGNED 0
+#else
+# define CXX14_TT_BUILTIN_IS_POINTER CXX14_HAS_BUILTIN(__is_pointer)
+# define CXX14_TT_BUILTIN_IS_ARRAY CXX14_HAS_BUILTIN(__is_array)
+# define CXX14_TT_BUILTIN_IS_FUNCTION CXX14_HAS_BUILTIN(__is_function)
+# define CXX14_TT_BUILTIN_IS_OBJECT CXX14_HAS_BUILTIN(__is_object)
+# define CXX14_TT_BUILTIN_IS_REFERENCE CXX14_HAS_BUILTIN(__is_reference)
+# define CXX14_TT_BUILTIN_IS_LVALUE_REFERENCE \
+	CXX14_HAS_BUILTIN(__is_lvalue_reference)
+# define CXX14_TT_BUILTIN_IS_RVALUE_REFERENCE \
+	CXX14_HAS_BUILTIN(__is_rvalue_reference)
+# define CXX14_TT_BUILTIN_IS_MEMBER_POINTER \
+	CXX14_HAS_BUILTIN(__is_member_pointer)
+# define CXX14_TT_BUILTIN_IS_MEMBER_OBJECT_POINTER \
+	CXX14_HAS_BUILTIN(__is_member_object_pointer)
+# define CXX14_TT_BUILTIN_IS_MEMBER_FUNCTION_POINTER \
+	CXX14_HAS_BUILTIN(__is_member_function_pointer)
+# define CXX14_TT_BUILTIN_IS_CONST CXX14_HAS_BUILTIN(__is_const)
+# define CXX14_TT_BUILTIN_IS_VOLATILE CXX14_HAS_BUILTIN(__is_volatile)
+# define CXX14_TT_BUILTIN_IS_VOID CXX14_HAS_BUILTIN(__is_void)
+# define CXX14_TT_BUILTIN_IS_INTEGRAL CXX14_HAS_BUILTIN(__is_integral)
+# define CXX14_TT_BUILTIN_IS_FLOATING_POINT \
+	CXX14_HAS_BUILTIN(__is_floating_point)
+# define CXX14_TT_BUILTIN_IS_ARITHMETIC CXX14_HAS_BUILTIN(__is_arithmetic)
+# define CXX14_TT_BUILTIN_IS_FUNDAMENTAL CXX14_HAS_BUILTIN(__is_fundamental)
+# define CXX14_TT_BUILTIN_IS_COMPOUND CXX14_HAS_BUILTIN(__is_compound)
+# define CXX14_TT_BUILTIN_IS_SCALAR CXX14_HAS_BUILTIN(__is_scalar)
+# define CXX14_TT_BUILTIN_IS_SIGNED CXX14_HAS_BUILTIN(__is_signed)
+# define CXX14_TT_BUILTIN_IS_UNSIGNED CXX14_HAS_BUILTIN(__is_unsigned)
 #endif
 
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_PROBE_HPP

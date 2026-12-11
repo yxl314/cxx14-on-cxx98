@@ -7,8 +7,10 @@ platform_id / platform_traits / platform_backend。本工具用静态扫描把�
 
 规则（按路径分层，R1–R8 门禁；R9 建议级不 FAIL）：
   R1 原始 OS/编译器/架构/ABI 宏；R2 平台/编译器系统头；R3 裸属性；
-  R4 内联汇编；R5 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG，
-     任何库头都禁止——纯 C++98 单一标准）；
+  R4 内联汇编；R5 语言标准版本分支（CXX14_LANG_VERSION/__cplusplus/_MSVC_LANG）。
+     政策例外（用户裁决 A1/A2/A3/A4/B5）：type_traits 的 platform 层允许标准版本
+     分支，但**精确到唯一文件** cxx14/detail/platform/compiler/type_traits_language.hpp
+     （owner zone `tt_language`）；其余任何库头（detect/其它后端轴/业务头）仍禁止；
   R5+（identity_branch）公共业务头（include/cxx14/<module>/** 非 detail）的条件
      分支禁止直接使用编译器身份/后端选择宏：CXX14_COMPILER_{MSVC,GNU,CLANG,
      OTHER,VERSION}、CXX14_GTHREAD_*、CXX14_ABI_*、CXX14_ATOMIC_BACKEND*、
@@ -141,6 +143,8 @@ def is_system_header(name):
 # ---------------------------------------------------------------------------
 PLATFORM_ROOT = PROF.package + "/detail/platform/"
 DETECT_HPP = PLATFORM_ROOT + "detect.hpp"
+# 类型萃取标准版本分支探测头：R5 的唯一合法 owner（用户裁决的政策例外）。
+TT_LANGUAGE_HPP = PLATFORM_ROOT + "compiler/type_traits_language.hpp"
 BACKEND_PREFIXES = tuple(
     PLATFORM_ROOT + axis + "/" for axis in ("compiler", "os", "arch", "abi"))
 SELECT_PREFIX = PLATFORM_ROOT + "select/"
@@ -152,8 +156,9 @@ RULE_OWNER_ZONES = {
     "system_header": ("backend",),
     "attribute": ("backend",),
     "inline_asm": ("backend",),
-    # R5 语言版本：所有路径（含 detect/后端轴/select/平台核心）一律禁止。
-    "dialect_if": (),
+    # R5 语言版本：默认所有路径禁止；唯一 owner zone 是 type_traits 语言探测头
+    # （用户裁决 A1/A2/A3/A4/B5 的政策例外，精确到单文件，不做目录通配）。
+    "dialect_if": ("tt_language",),
     # R5+ 只对公共业务头生效（见 scan_header 的 zone 判断）。
     "identity_branch": (),
     # R6/R7 是仓库级规则（跨文件），不走 per-file owner。
@@ -166,6 +171,8 @@ def classify_zone(rel):
     """rel 相对 include 根（如 cxx14/atomic/atomic.hpp）。"""
     if rel == DETECT_HPP:
         return "detect"
+    if rel == TT_LANGUAGE_HPP:
+        return "tt_language"
     if rel.startswith(PLATFORM_ROOT):
         if any(rel.startswith(p) for p in BACKEND_PREFIXES):
             return "backend"
@@ -789,6 +796,14 @@ def selftest():
     case("平台核心 platform.hpp 不允许语言标准分支",
          "cxx14/detail/platform/platform.hpp",
          "#if defined(_MSVC_LANG)\n#endif\n", ("dialect_if",))
+    case("type_traits 语言探测头允许标准版本分支（政策例外唯一 owner）",
+         "cxx14/detail/platform/compiler/type_traits_language.hpp",
+         "#if defined(__cplusplus) && __cplusplus >= 201103L\n"
+         "# define CXX14_TT_CXX11 1\n#else\n"
+         "# define CXX14_TT_CXX11 0\n#endif\n", ())
+    case("同一标准版本分支放在 compiler 其它后端头仍禁止",
+         "cxx14/detail/platform/compiler/type_traits_probe.hpp",
+         "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
     case("平台核心 platform.hpp 不允许原始宏",
          "cxx14/detail/platform/platform.hpp",
          "#if defined(_MSC_VER)\n#endif\n", ("raw_macro",))
