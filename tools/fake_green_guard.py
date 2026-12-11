@@ -62,6 +62,10 @@ PROF = profile.load()
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
+# C++14 标准模式测试（tests/cxx14/**）：只在 C++14 支持时注册，按构建目录的
+# 内部 cache 开关条件对账（CMake 侧 CXX14_STD14_TESTS_ENABLED）。
+STD14_DIR = PROF.test("std14_dir", "")
+STD14_CACHE_OPTION = PROF.test("std14_cache_option", "")
 TARGET_PREFIX = PROF.test("target_prefix", "test_")
 INFRA_CACHE_OPTION = PROF.test("infra_cache_option", "")
 INFRA_GATE_TESTS = PROF.test("infra_gate_tests", [])
@@ -95,6 +99,7 @@ class Guard(Checker):
         # tests/CMakeLists.txt 用 --exclude 同步给本门禁，避免误报“未登记”。
         self.excludes = set(excludes or [])
         self.infra = False
+        self.std14 = False
 
     # -- 源 → 目标名（与 tests/CMakeLists.txt cxx14_add_test_exe 同算法） ------
     @staticmethod
@@ -110,10 +115,15 @@ class Guard(Checker):
         return TARGET_PREFIX + name
 
     def expected_targets(self):
-        """从 tests/unit/**、tests/integration/**、tests/regression/** 的
-        *_test.cpp 推导期望集合（辅助 TU 不是用例，不进期望集合）。"""
+        """从 tests/unit|integration|regression/** 的 *_test.cpp 推导期望集合；
+        tests/cxx14/** 仅在构建目录报告「已注册 C++14 标准模式测试」时纳入
+        （条件对账：旧编译器不注册本目录，源存在不算漏登记）。辅助 TU 不是
+        用例，不进期望集合。"""
         out = set()
-        for sub in (UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR):
+        subs = [UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR]
+        if self.std14 and STD14_DIR:
+            subs.append(STD14_DIR)
+        for sub in subs:
             base = os.path.join(self.src, sub)
             pattern = os.path.join(base, "**", "*" + GTEST_SUFFIX)
             for path in glob.glob(pattern, recursive=True):
@@ -149,6 +159,21 @@ class Guard(Checker):
         m = CACHE_INFRA_RE.search(text)
         return bool(m and m.group(1).upper() == "ON")
 
+    def read_cache_flag(self, option):
+        """读构建目录 cache 中任意 BOOL/INTERNAL 开关；缺失或不可读返回 None。"""
+        if not option:
+            return None
+        path = os.path.join(self.build_dir or "", "CMakeCache.txt")
+        if not os.path.isfile(path):
+            return None
+        text = read_text(path, default=None)
+        if text is None:
+            return None
+        m = re.search(r"%s:[A-Z]+=(\w+)" % re.escape(option), text)
+        if not m:
+            return None
+        return m.group(1).upper() in ("ON", "TRUE", "1", "YES")
+
     # -- 检查主体 ------------------------------------------------------------
     def run(self):
         if not self.build_dir:
@@ -166,6 +191,7 @@ class Guard(Checker):
         if self.infra is None:
             return self._env_error("构建目录缺少 CMakeCache.txt：%s"
                                    % self.build_dir)
+        self.std14 = bool(self.read_cache_flag(STD14_CACHE_OPTION))
 
         self.registered = self.parse_ctest_files()
         self.expected = self.expected_targets()
@@ -197,8 +223,10 @@ class Guard(Checker):
 
     def finish(self, env_error=False):
         inf = "ON" if self.infra else "OFF"
+        s14 = "已注册" if self.std14 else "未注册"
         return self.report(
-            "fake_green_guard（CTest 登记 ↔ 测试源对账；infra=%s）" % inf,
+            "fake_green_guard（CTest 登记 ↔ 测试源对账；infra=%s；C++14 标准模式测试%s）"
+            % (inf, s14),
             _GATE_MODE,
             "预期登记 %d / 实际登记 %d / 源对账一致"
             % (len(self.expected), len(self.registered)),
@@ -215,8 +243,9 @@ class Guard(Checker):
 # ---------------------------------------------------------------------------
 # selftest：合成仓库 + 合成构建目录，证明门禁能真实判 FAIL
 # ---------------------------------------------------------------------------
-def _fixture_sources(root, with_unit, aux_tu, with_regression):
-    """写合成测试源树（可选单元/辅助 TU/回归用例）。"""
+def _fixture_sources(root, with_unit, aux_tu, with_regression,
+                     with_std14=False):
+    """写合成测试源树（可选单元/辅助 TU/回归用例/C++14 标准模式用例）。"""
     write_text(os.path.join(root, "include/cxx14/cxx14.hpp"), "// umbrella\n")
     write_text(os.path.join(root, "cmake/.keep"), "")
     if with_unit:
@@ -230,15 +259,23 @@ def _fixture_sources(root, with_unit, aux_tu, with_regression):
         write_text(os.path.join(
             root, "tests/regression/demo/hunt_r1_c1_01_test.cpp"),
             "#include <cxx14/cxx14.hpp>\n")
+    if with_std14 and STD14_DIR:
+        write_text(os.path.join(
+            root, STD14_DIR, "demo/std14_demo_test.cpp"),
+            "#include <cxx14/cxx14.hpp>\n")
 
 
-def _fixture_build(build, tests, testfile, infra, infra_gates):
-    """写合成构建目录（CTest 登记 + CMakeCache infra 开关）。"""
+def _fixture_build(build, tests, testfile, infra, infra_gates, std14=None):
+    """写合成构建目录（CTest 登记 + CMakeCache infra / C++14 开关）。"""
     if testfile:
         write_text(os.path.join(build, "CTestTestfile.cmake"),
                'subdirs("tests")\n' + "\n".join(tests) + "\n")
-    write_text(os.path.join(build, "CMakeCache.txt"),
-           "CXX14_ENABLE_INFRA_TESTS:BOOL=%s\n" % ("ON" if infra else "OFF"))
+    cache = "CXX14_ENABLE_INFRA_TESTS:BOOL=%s\n" % ("ON" if infra else "OFF")
+    if std14 is not None:
+        cache += "%s:INTERNAL=%s\n" % (
+            STD14_CACHE_OPTION or "CXX14_STD14_TESTS_ENABLED",
+            "TRUE" if std14 else "FALSE")
+    write_text(os.path.join(build, "CMakeCache.txt"), cache)
     if infra and infra_gates:
         extra = ['add_test(negative_tests "x")',
                  'add_test(test_purity_guard "x")',
@@ -249,28 +286,35 @@ def _fixture_build(build, tests, testfile, infra, infra_gates):
 
 def _fixture(base, name, with_unit=True, register=True, testfile=True,
              infra=False, infra_gates=True, phantom=None, aux_tu=True,
-             with_build=True, with_regression=False, register_regression=None):
-    """合成树：include/cxx14 + cmake 标记 + 一个单元测试（可选辅助 TU / 回归用例）。
+             with_build=True, with_regression=False, register_regression=None,
+             with_std14=False, register_std14=None, std14=None):
+    """合成树：include/cxx14 + cmake 标记 + 一个单元测试（可选辅助 TU / 回归用例 /
+    C++14 标准模式用例）。
 
-    register_regression 为 None 时跟随 register；显式 False 用于构造
-    「回归源存在但未登记」的反例。
+    register_regression / register_std14 为 None 时跟随 register；显式 False 用于
+    构造「源存在但未登记」的反例；std14（cache 开关）为 None 时不会写入 C++14
+    注册决策（旧构建目录兼容）。
     """
     root = os.path.join(base, name)
-    _fixture_sources(root, with_unit, aux_tu, with_regression)
+    _fixture_sources(root, with_unit, aux_tu, with_regression, with_std14)
     build = os.path.join(root, "build")
     if not with_build:
         return root, build
     if register_regression is None:
         register_regression = register
+    if register_std14 is None:
+        register_std14 = register
     tests = []
     if with_unit and register:
         tests.append('add_test(cxx14_test_unit_demo_demo_smoke_test "x")')
     if with_regression and register_regression:
         tests.append(
             'add_test(cxx14_test_regression_demo_hunt_r1_c1_01_test "x")')
+    if with_std14 and register_std14:
+        tests.append('add_test(cxx14_test_cxx14_demo_std14_demo_test "x")')
     if phantom:
         tests.append('add_test(%s "x")' % phantom)
-    _fixture_build(build, tests, testfile, infra, infra_gates)
+    _fixture_build(build, tests, testfile, infra, infra_gates, std14)
     return root, build
 
 
@@ -330,6 +374,33 @@ def _selftest_env(base, checks):
                   "rc=%d violations=%s" % (rc, bad[:3]))
 
 
+def _selftest_std14(base, checks):
+    """C++14 标准模式目录：按 cache 开关条件对账（注册/未注册/幽灵）。"""
+    root, build = _fixture(base, "std14_on", with_std14=True, std14=True)
+    rc, bad = _run_guard(root, build)
+    checks.expect("C++14 标准模式测试已注册且登记一致 PASS",
+                  rc == 0 and not bad,
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "std14_on_missing", with_std14=True,
+                           std14=True, register_std14=False)
+    rc, bad = _run_guard(root, build)
+    checks.expect("C++14 标准模式源存在但未登记 FAIL",
+                  rc == 1 and any("未登记" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "std14_off", with_std14=True,
+                           std14=False, register_std14=False)
+    rc, bad = _run_guard(root, build)
+    checks.expect("C++14 不支持而未注册：源不进入期望集合（不误报）PASS",
+                  rc == 0 and not bad,
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "std14_off_phantom", with_std14=True,
+                           std14=False)
+    rc, bad = _run_guard(root, build)
+    checks.expect("C++14 不支持却登记了目标：幽灵登记 FAIL",
+                  rc == 1 and any("幽灵" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+
+
 def _selftest_exclude(base, checks):
     """--exclude：只排除显式登记的 TU，不掩盖其它「源未登记」。"""
     root, build = _fixture(base, "exclude_ok")
@@ -356,11 +427,13 @@ def run_selftest():
         _selftest_positive(base, checks)
         _selftest_missing(base, checks)
         _selftest_env(base, checks)
+        _selftest_std14(base, checks)
         _selftest_exclude(base, checks)
     finally:
         shutil.rmtree(base, ignore_errors=True)
     return checks.report("合规树 PASS；源未登记/回归用例未登记/幽灵登记/0 源/"
-                         "infra 缺登记均真实 FAIL；缺 build-dir/CTestTestfile 报 2")
+                         "infra 缺登记/C++14 标准模式条件对账均真实判定；"
+                         "缺 build-dir/CTestTestfile 报 2")
 
 
 def main():
