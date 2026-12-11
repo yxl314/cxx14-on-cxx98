@@ -180,7 +180,7 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 
 - [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A50/B5/C0/D0）
 - [x] `bitset.md`（git 历史归档）的 3 条历史缺陷 + R12 逐条映射（§1.1）
-- [x] 8 个 gtest TU / 34 TEST，LP64 与 `-m32` 均全绿（`ctest -L cxx14_module_bitset`）
+- [x] 6 个 gtest TU / 54 TEST，LP64 全绿（`ctest -R bitset`；历史 `-m32` 矩阵见 §6.1，2026-12-11 于 main `519a21bf` 实测单元 6 TU / 54 TEST）
 - [x] oracle 双标准差分 1 组 35 用例全 SAME（§2）
 - [x] 负向 3 个 TU，`run_negative_tests.py --module bitset` PASS 3/3（§3）
 - [x] 覆盖率 line/branch 双 100%（LP64 gate PASS：460/460、146/146；`-m32`：464/464、145/145），例外 20 条逐行原因（§4）

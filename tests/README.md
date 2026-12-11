@@ -63,10 +63,12 @@ C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译
 - 例外登记在 `docs/test-contract/<module>.coverage-exceptions`
   （`<相对路径>:<行号> sha=<12hex> [分类] 理由`，锚点由
   `tools/coverage_report.py` 逐条校验，0 失效才允许合并）；禁止只改行号、禁止登记可达分支。
-- 当前共 **321 条**（2026-12 例外审计收口：423 → 321；删除 102 条 = 88 条已被测试覆盖的
-  stale 条目 + 4 条无效果条目 + 9 条重复登记 + 1 条新增用例覆盖后删除；逐条见
-  `docs/test-contract/*.coverage-exceptions` 与 `.comment-clean/coverage-exception-audit.md`）。
-  数字由 `tools/coverage_report.py --gate` 维护，随代码/测试变化更新。
+- 当前共 **354 条有效锚点**（2026-12 例外审计收口时为 321 条：423 → 321，删除 102 条 =
+  88 条已被测试覆盖的 stale 条目 + 4 条无效果条目 + 9 条重复登记 + 1 条新增用例覆盖后删除；
+  此后随 R1–R3 修复与覆盖率补测新增 33 条；另有 memory 的 `module-zero-executable-lines`
+  模块级指令 1 条。逐条见 `docs/test-contract/*.coverage-exceptions`）。
+  条数以 `python3 tools/coverage_report.py --build-dir <cov> --gate` 的输出为准，随代码/测试变化更新
+  （2026-12-11 于 main `519a21bf` 用 `tools/coverage_report.py` 的例外加载器实测：354 条、锚点失效率 0）。
 - 覆盖率构建：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`，
   先跑对应模块测试产 `.gcda`，再跑 `ctest -L cxx14_coverage`。
 
@@ -118,9 +120,12 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 - **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
   negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
 - **运行**：`ctest -L cxx14_regression`；回归用例与单元/集成/门禁一起计数。
-  当前默认构建 **224 项** = 216（单元 160 + 集成 17 + 回归 39）+ 8 个 C++14
-  标准模式 TU（编译器支持 C++14 时；不支持则回落 216）；infra 构建
-  **235 项** = 227 + 8。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
+  当前默认构建 **226 项** = 218（单元 161 + 集成 17 + 回归 40）+ 8 个 C++14
+  标准模式 TU（编译器支持 C++14 时；不支持则回落 218）；infra 构建
+  **237 项** = 226 + 11 个门禁用例（负向/布局/include/purity/契约引用/反假绿/
+  平台/分层/标准库依赖/安装导出/tools 审计）。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
+  （2026-12-11 于 main `519a21bf` 实测：configure 打印「单元 161 / 集成 17 / 回归 40 /
+  C++14 标准模式 8 个 TU」，默认 `ctest` 226/226、infra `ctest` 237/237 全绿。）
 
 ## 契约标记与辅助 TU（新增约定）
 
@@ -142,7 +147,8 @@ python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
   下才与 `std` 精确一致。`tests/cxx14/` 专门承载这类以 `-std=c++14`
   编译、用 `static_assert` 与 `std` 对拍的测试；当前覆盖 A1（右值引用形态）、
   A2（char16_t/char32_t）、A3（析构族）、A4（move 族）、B5（integral_constant
-  constexpr）与既有精确项，清单见 `tests/cxx14/README.md`。
+  constexpr）与既有精确项（composite_property / transform_other / infra），共 **8 个 TU**
+  （5 个 A1–A4/B5 专项 + 3 个既有/基础项），清单见 `tests/cxx14/README.md`。
 - **编译标准**：`tests/CMakeLists.txt` 在**源文件级**追加
   `COMPILE_FLAGS "-std=c++14"`，排在全局 `-std=c++98` 之后（实测 GCC/Clang 覆盖成功），
   严格告警旗标保持不变；MSVC 无 `-std` 旗标（顶层 `/std:c++14` 或默认 C++14 模式）。
@@ -175,7 +181,7 @@ cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
 
 排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
 `unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数按清单
-减少 3 项（当前默认构建 224 → 221；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
+减少 3 项（当前默认构建 226 → 223；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
 不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
 
 ## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）

@@ -10,7 +10,7 @@
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（4784 行）；共 **1** 个公开头（排除 `detail/`；合计 4784 行） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14差分-01-类型萃取.md`（120 项矩阵）、`docs/cxx14模拟-01-类型萃取.md`（A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `tests/unit/type_traits/`（10 个主 TU + 1 个辅助 TU / 74 个 TEST）；`tests/regression/type_traits/`（1 个 TU / 5 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；标准模式（C++11/14）精确性对拍见 `tests/cxx14/`（标准模式测试目录，独立交付）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/type_traits/`（10 个主 TU + 1 个辅助 TU / 74 个 TEST）；`tests/regression/type_traits/`（1 个 TU / 5 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（8 TU，独立交付）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）**：契约 123 行（A 53 / B 36 / C 28 / D 6）；`tests/unit/type_traits/` 10 个主 TU + 1 个辅助 TU / 74 TEST；回归 `tests/regression/type_traits/` 1 TU / 5 TEST；负向 44 条；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |
 
@@ -30,6 +30,11 @@
 `CXX14_TT_CXX11` / `CXX14_TT_CXX11_CONSTEXPR` / `CXX14_TT_CXX11_EXPR_PROBE`；
 type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守卫。其它模块/层面继续
 「纯 C++98、零语言标准分支」。
+
+**术语（全仓统一口径）**：描述编译口径时统一用「**C++14 标准模式**」（`-std=c++14` / MSVC
+`/std:c++14` 或默认 C++14 模式编译；C++98 单一口径为对照档）；描述 platform 层机制时统一用
+「**标准版本分支**」（`#if __cplusplus >= 201103L`；MSVC 配合 `_MSVC_LANG`）。不再使用
+「方言 / 消费方言 / dialect」等旧称。
 
 ## 1. 接口契约表
 
@@ -187,7 +192,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 ## 3. 负向测试清单（44 条；C/D 类与 B 类禁止用法）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
-> 结果：**43/43 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则）。
+> 结果：**44/44 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-11 实测）。
 > 每类证据路径：`tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
 > 不含编译器标识/诊断排版 token（test_purity 检查）。
 
@@ -229,14 +234,14 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - [x] **每个 A/B 契约行有签名级编译期探针**（89/89；`conformance_guard --module type_traits --gate` PASS；探针文件禁条件编译）
 - [x] C/D 行负向用例 44 条（含 C28 `void_t`）；负向 runner 44/44 PASS
 - [x] oracle 双标准差分 2 组（396 等值 + 4 已知差异双向核对）；`oracle/*_stdref.cpp` 不 include `<cxx14/...>`
-- [x] `tests/negative/type_traits/` 43 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 43/43 PASS
+- [x] `tests/negative/type_traits/` 44 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 44/44 PASS
 - [x] 「头文件 0 告警」硬门禁：`unit/type_traits/` 全部测试 TU 在 `-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU `-Werror`，不全局关告警）；gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 矩阵复核 0 告警
 - [x] `coverage_report.py --module type_traits --gate` PASS（line 4/4=100%，branch 0/0；见 §4）
 - [x] 3 条 mutation KILLED 证据（§5）
-- [x] `ctest -L cxx14_module_type_traits` 全绿（本机 g++15.2 + clang++22 两套构建均 5/5）；六机八配置全部通过（§9）
+- [x] `ctest -L cxx14_module_type_traits` 全绿（历史记录：旧测试体系本机 g++15.2 + clang++22 两套构建均 5/5；当前基线单元 10 TU / 74 TEST + 回归 1 TU / 5 TEST，2026-12-11 于 main `519a21bf` 实测）；六机八配置为历史记录（§9）
 - [x] 报告：`test-rewrite-type_traits.md`（git 历史归档；契约条目/测试数/覆盖率/新发现缺陷/未覆盖项）
 - [x] **本轮 A1/A2/A3/A4/B5 内建化**：C++11/14 标准模式精确性 std 对拍 256 项 × g++/clang × c++11/c++14 **0 差异**（§9.1）；C++98 档非回归 183 项 × g++/clang **0 差异**，并由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp`（5 TEST）固化
-- [x] **标准版本分支收口**：唯一语言标准守卫文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`；`platform_guard.py --gate` / `--selftest` PASS（`tt_language` owner zone 正/负例）；宏白名单按族同步（`cxx14.md` §1 #7 / §7 B-8：423/424）
+- [x] **标准版本分支收口**：唯一语言标准守卫文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`；`platform_guard.py --gate` / `--selftest` PASS（`tt_language` owner zone 正/负例）；宏白名单按族同步（`cxx14.md` §1 #7 / §7 B-8：g++ 482 / clang 483，五族 = 103 + 75 + 140 + 109 + 55）
 
 ## 7. C++98 语言/实现边界与标准模式差异汇总
 
@@ -299,7 +304,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 `char`/`wchar_t` 符号性由语言事实 `((T)-1 < (T)0)` 推导（MinGW/MSVC 的 16 位 wchar_t 下
 自动判无符号），不硬编码平台结果。
 
-## 9.1 标准模式（C++11/14）精确性对拍记录（本机，2026-12）
+## 9.1 标准模式（C++11/14）精确性对拍记录（本机，2026-12；**历史记录：R4 修复分支**）
 
 > 目的：A1/A2/A3/A4/B5 的精确性用「仓库外探针」与宿主 `std::` 逐值对拍，而非只靠
 > 单元断言。探针不入库（仓库纪律：测试只用公开接口 + 纯 C++98；标准模式对拍目录
@@ -325,9 +330,10 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
   × `-pedantic-errors -Wall -Wextra -Werror` 下 **0 告警**；type_traits 单测 TU +
   新回归 + 集成 TU 在 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` ×
   g++/clang++ × `-m64/-m32` 共 52 个目标 **0 告警**。
-- **测试计数**：默认 ctest **208/208**（基线 207 + 新回归 1）、INFRA ctest
-  **219/219**（基线 218 + 新回归 1）、覆盖率构建 ctest 209/209 全绿；
-  `fake_green_guard` 登记对账 PASS（预期/实际 208）。
+- **测试计数（历史记录）**：R4 修复分支当时默认 ctest **208/208**（基线 207 + 新回归 1）、
+  INFRA ctest **219/219**（基线 218 + 新回归 1）、覆盖率构建 ctest 209/209 全绿；
+  `fake_green_guard` 登记对账 PASS（预期/实际 208）。**当前基线**（2026-12-11 main `519a21bf`）
+  默认 **226/226**、INFRA **237/237**（含 `tests/cxx14/` 标准模式 8 TU）。
 - **覆盖率**：`coverage_report.py --build-dir cov --gate` PASS——17 模块
   line/branch 全 100%，`type_traits 100.0% 4/4`（`type_traits.coverage-exceptions`
   仍为 0 条，无新增例外/锚点迁移）。
