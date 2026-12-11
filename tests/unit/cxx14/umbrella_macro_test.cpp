@@ -3,7 +3,7 @@
 // 契约来源：docs/test-contract/cxx14.md 的 §1 A/B 行
 //   #4 用户预定义宏在伞头 include 后原样保留（push_macro/pop_macro 窗口恢复）；
 //   #6 宿主宏环境不改变（不得改写/删除宿主宏）；
-//   #7 库宏残留面白名单（HUNT-R1-C9-01 按实测登记为 4 类：`CXX14_DETAIL_*` /
+//   #7 库宏残留面白名单（HUNT-R1-C9-01 按实测登记为 4 类 + B13 新增第 5 类：`CXX14_DETAIL_*` /
 //      非 detail include guard / 公开能力·平台选择宏 / 已登记内部实现宏；
 //      本 TU 锁「白名单宏在伞头 include 后仍存在/可用」，完整名单快照见
 //      tests/regression/cxx14/hunt_r1_c9_01_test.cpp）。
@@ -134,7 +134,7 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   EXPECT_EQ(2u, (unsigned)(cxx14::tuple_size<two_types>::value));
   EXPECT_TRUE((bool)(cxx14::contains<two_types, char>::value));
 
-  // #7 四类白名单逐族代表（实测 398 的族口径；完整快照见回归用例）：
+  // #7 五类白名单逐族代表（基线 398 + B13 定宽整型族 59 的族口径；完整快照见回归用例）：
   // ① CXX14_DETAIL_*（内部实现/适配宏 + detail guard）
   CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_DETAIL_PP_CAT(a, b));
   // ② 非 detail include guard
@@ -162,4 +162,15 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_FUNCTIONAL_ARG_NAMES_2));
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_TT_CLASSIC));
   CXX14_TEST_EXPECT_MACRO_DEFINED((CXX14_DIAGNOSTIC_PUSH_MSVC()));
+
+  // ⑤ B13 定宽整型 limits/常量宏族（<cxx14/cstdint.hpp> 转发；伞头 include 后可用）
+  CXX14_TEST_EXPECT_MACRO_DEFINED((INT8_MIN));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((UINT32_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((INT64_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((UINT64_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((INTMAX_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((UINTMAX_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED((SIZE_MAX));
+  CXX14_TEST_EXPECT_MACRO_DEFINED(INT64_C(1));
+  CXX14_TEST_EXPECT_MACRO_DEFINED(UINT64_C(1));
 }

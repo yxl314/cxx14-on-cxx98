@@ -24,8 +24,9 @@ C++11/14 已废弃/移除项一律不提供（P6）。
 | 平台 | 平台层只认 POSIX / Win32 抽象，不认 glibc 专有接口 |
 | 诚实降级 | `initializer_list`、`constexpr` 求值、`nullptr_t`、`char16_t`、弱内存序、`*_at_thread_exit` 等无法兑现的一律不提供 |
 
-公开面：仓库内部一律 `std::` → `cxx14::`；消费者只包含伞头 `<cxx14/cxx14.hpp>` 或 17 个模块聚合头
-`<cxx14/<域>/<域>.hpp>`（单头自足、任意顺序）；细头与 `detail/` 不承诺兼容（`check_layout.py` 强制）。
+公开面：仓库内部一律 `std::` → `cxx14::`；消费者只包含伞头 `<cxx14/cxx14.hpp>`、17 个模块聚合头
+`<cxx14/<域>/<域>.hpp>` 或顶层基础公开头 `<cxx14/version.hpp>` / `<cxx14/cstdint.hpp>` /
+`<cxx14/cstddef.hpp>`（单头自足、任意顺序）；细头与 `detail/` 不承诺兼容（`check_layout.py` 强制）。
 
 ## 2. 语言特性
 
@@ -110,6 +111,26 @@ C++98 没有右值引用。本库用 **`tag<T>` 显式标记 + `rvalue<T>` 持�
 `aligned_storage` / `aligned_union` 与 `detail/platform/support/aligned_buffer.hpp` 统一到
 1/2/4/8/16/32/64/128/256 对齐桶；`rvalue<T>` 载体、smart_ptr 控制块、hashtable 节点共用同一实现，
 over-aligned 1..256 支持，>256 或非法对齐在实例化期编译期拒绝。
+
+### 5.4 定宽整型与尺寸/对齐类型（B13）
+
+C++98 没有 `<cstdint>`（GCC 15 的 `<cstdint>` 在 `-std=c++98` 下直接 `#error`），
+`max_align_t` 也是 C++11 才加入 `<cstddef>` 的类型。本库提供两个**公开基础头**
+（伞头聚合，也可单独包含）：
+
+| 场景 | 原本（C++11/14） | 兼容写法（纯 C++98） | 判定 |
+|---|---|---|---|
+| 定宽整型 | `std::uint32_t` / `std::int64_t` / `std::uint8_t` | `cxx14::uint32_t` / `cxx14::int64_t` / `cxx14::uint8_t`（`<cxx14/cstdint.hpp>`；exact/least/fast/ptr/max 宽度全族） | A |
+| 定宽 MIN/MAX/常量宏 | `INT32_MAX` / `UINT64_MAX` / `INT64_C(1)` | 同名宏（`<cxx14/cstdint.hpp>` 转发；`#ifndef` 守卫，与宿主 `<stdint.h>`/`<cstdint>` 双向共存无重定义告警） | A |
+| 尺寸/差值 | `std::size_t` / `std::ptrdiff_t` | `cxx14::size_t` / `cxx14::ptrdiff_t`（`<cxx14/cstddef.hpp>`；与宿主同一类型，`using` 转发） | A |
+| 最大对齐 | `std::max_align_t` | `cxx14::max_align_t`（POD 最大对齐载体；GNU/Clang 用无参 `__attribute__((aligned))`（i386=16 / x86_64=16），MSVC 用成员自然 ABI 最大对齐（x86=8 / x64=16）；与 std 相比不更小，B 类） | B |
+| `offsetof` | `offsetof(T, m)` | 同名（宿主 C 标准宏转发，全局可用） | A |
+| `nullptr_t` | `std::nullptr_t` | 不提供（C++98 无 `nullptr` 关键字，伪造类型是虚假模拟） | C |
+| `WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` | `<cstdint>` 同名宏 | 不提供（wchar/信号原子域，非定宽整型） | C |
+
+平台回退：64 位类型不直接写 `long long`，统一取 `detail/platform/compiler/stdint.hpp`
+（`__INT*_TYPE__` 内建宏 + `__extension__`/诊断窗口；GCC 4.4 等没有内建宏的编译器回退
+C99 `<stdint.h>`），保证 `-pedantic-errors -Werror` 严格档无 `-Wlong-long`。
 
 ## 6. STL（容器 / 迭代器 / 算法 / 支撑层）
 

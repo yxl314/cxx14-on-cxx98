@@ -3,6 +3,8 @@
 
 规则（用户要求 + task-27；包名/伞头来自项目档案 gate/profiles）：
   * 允许 ``<<pkg>/<pkg>.hpp>``（伞头，引入整个项目）；
+  * 允许顶层基础公开头 ``<<pkg>/<top_allowed_files 项>>``（version.hpp、
+    cstdint.hpp、cstddef.hpp 等公开类型/版本入口）；
   * 允许 ``<<pkg>/<模块>/<模块>.hpp>``（模块级聚合头）；
   * **禁止** ``<<pkg>/<模块>/<细头>.hpp>`` 与 ``<…detail/…>``（更细粒度头）；
   * 禁止测试源码位于 ``detail/`` 目录（detail 测试一律不得存在）。
@@ -29,8 +31,14 @@ PROF = profile.load()
 
 
 def allowed_headers(include_root, pkg):
-    """伞头 + 磁盘上真实存在的模块聚合头（<pkg>/<m>/<m>.hpp）。"""
+    """伞头 + 顶层基础公开头 + 磁盘上真实存在的模块聚合头（<pkg>/<m>/<m>.hpp）。
+
+    顶层基础公开头（version.hpp / cstdint.hpp / cstddef.hpp）由项目档案
+    ``top_allowed_files`` 声明：它们与伞头同级、是公开面（不是 detail/ 细头），
+    测试可以直接包含。
+    """
     allowed = {PROF.umbrella or "%s/%s.hpp" % (pkg, pkg)}
+    allowed |= {"%s/%s" % (pkg, name) for name in PROF.top_allowed_files}
     mod_root = os.path.join(include_root, pkg)
     if os.path.isdir(mod_root):
         for name in os.listdir(mod_root):

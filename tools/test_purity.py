@@ -11,7 +11,9 @@
   * 辅助 TU：``<stem>_<xxx>.cpp``（同目录、非 ``_test.cpp``，链接进测试目标）。
 
 规则（每条独立 PASS/FAIL 行，零白名单、零豁免）：
-  R1 只允许 include 伞头 ``<cxx14/cxx14.hpp>`` 或模块聚合头
+  R1 只允许 include 伞头 ``<cxx14/cxx14.hpp>``、顶层基础公开头
+     （``<cxx14/version.hpp>`` / ``<cxx14/cstdint.hpp>`` / ``<cxx14/cstddef.hpp>``，
+     由档案 ``top_allowed_files`` 声明）或模块聚合头
      ``<cxx14/<module>/<module>.hpp>``；禁止细头、``detail/``、裸 ``<bits/*>``；
   R2 禁平台/编译器/语言标准分支：``#if/#ifdef/#ifndef/#elif``（任何）、
      ``_MSC_VER``/``__GNUC__``/``__clang__``/``__cplusplus``/``_MSVC_LANG``/
@@ -95,8 +97,12 @@ RULES = (
 )
 RULE_IDS = tuple(rid for rid, _title in RULES)
 
-# R1：伞头与模块聚合头的合法形态。
+# R1：伞头、顶层基础公开头与模块聚合头的合法形态。
 UMBRELLA = PROF.umbrella or "%s/%s.hpp" % (PKG, PKG)
+# 顶层基础公开头（version.hpp / cstdint.hpp / cstddef.hpp 等，档案
+# top_allowed_files 声明）：与伞头同级，是公开面而不是 detail/ 细头。
+TOP_PUBLIC_HEADERS = frozenset(
+    "%s/%s" % (PKG, name) for name in PROF.top_allowed_files)
 AGGREGATE_RE = re.compile(
     r"^%s/([^/]+)/\1\.hpp$" % re.escape(PKG))
 
@@ -221,9 +227,10 @@ def check_includes(res, rel, raw):
         quote, header = m.group(1), m.group(2)
         lineno = line_of(raw, m.start())
         if header.startswith(PKG + "/"):
-            if header != UMBRELLA and not AGGREGATE_RE.match(header):
+            if header not in TOP_PUBLIC_HEADERS \
+                    and not AGGREGATE_RE.match(header):
                 res.add("R1", rel, lineno,
-                        "只许 include 伞头 %s 或模块聚合头 %s/<m>/<m>.hpp；"
+                        "只许 include 伞头 %s / 顶层公开头 / 模块聚合头 %s/<m>/<m>.hpp；"
                         "禁止细头/detail：%s"
                         % (UMBRELLA, PKG, header))
         if _is_platform_header(header):
