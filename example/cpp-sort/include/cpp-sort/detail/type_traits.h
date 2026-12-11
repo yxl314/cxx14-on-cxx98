@@ -281,7 +281,7 @@ auto tag_of(T&& value)
 #if defined(__SIZEOF_INT128__) && !defined(_LIBCPP_VERSION)
     template<typename T>
     struct is_integral:
-        std::is_integral<T>::type
+        cxx14::is_integral<T>::type
     {};
 
     template<>
@@ -296,7 +296,7 @@ auto tag_of(T&& value)
 
     template<typename T>
     struct is_signed:
-        std::is_signed<T>::type
+        cxx14::is_signed<T>::type
     {};
 
     template<>
@@ -306,7 +306,7 @@ auto tag_of(T&& value)
 
     template<typename T>
     struct is_unsigned:
-        std::is_unsigned<T>::type
+        cxx14::is_unsigned<T>::type
     {};
 
     template<>

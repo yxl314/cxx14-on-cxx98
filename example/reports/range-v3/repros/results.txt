@@ -1,8 +1,47 @@
-PASS(REPRODUCED) r01_A1_is_nothrow_destructible.cpp
-PASS(REPRODUCED) r02_A2_rvalue_ref_traits.cpp
-PASS(REPRODUCED) r03_A4_move_only_traits.cpp
-PASS(REPRODUCED-COMPILE-ERROR) r04_B1_integral_constant_constexpr.cpp
-PASS(REPRODUCED) r04b_B1_value_ok.cpp
+# 复验结果（基线 main 9b062289 / R4 类型萃取内建化之后；worktree cxx14-ex-rangev3；2026-12-11）
+# 命令（仓库根目录）：CXX=g++ bash example/reports/range-v3/repros/run.sh
+#                  CXX=clang++ bash example/reports/range-v3/repros/run.sh
+# 口径：PASS 表示「当前基线下的预期结果成立」——
+#   * FIXED-NOT-REPRODUCED / FIXED-COMPILES：原缺陷已修复（不再复现）；
+#   * REPRODUCED / REPRODUCED-COMPILE-ERROR：仍开放的边界（复现）；
+#   * POSITIVE：正向探针（替换 + compat 绕行 / 新公开 API 可用）。
+#
+# === g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0 ===
+PASS(FIXED-NOT-REPRODUCED) r01_A1_is_nothrow_destructible.cpp
+PASS(FIXED-NOT-REPRODUCED) r02_A2_rvalue_ref_traits.cpp
+PASS(FIXED-NOT-REPRODUCED) r03_A4_move_only_traits.cpp
+PASS(FIXED-COMPILES) r04_B1_integral_constant_constexpr.cpp
+PASS(POSITIVE) r04b_B1_value_ok.cpp
 PASS(REPRODUCED) r05_B2_std_tag_boundary.cpp
 PASS(REPRODUCED-COMPILE-ERROR) r06_B3_move_tag_vs_rvalue.cpp
---- pass=7 fail=0
+PASS(POSITIVE) r07_positive_vector_sort.cpp
+PASS(POSITIVE) r08_positive_unique_ptr_move.cpp
+PASS(POSITIVE) r09_b6_b9_public_api.cpp
+--- pass=10 fail=0
+#
+# === clang++ (Ubuntu clang 22.1.2) ===
+PASS(FIXED-NOT-REPRODUCED) r01_A1_is_nothrow_destructible.cpp
+PASS(FIXED-NOT-REPRODUCED) r02_A2_rvalue_ref_traits.cpp
+PASS(FIXED-NOT-REPRODUCED) r03_A4_move_only_traits.cpp
+PASS(FIXED-COMPILES) r04_B1_integral_constant_constexpr.cpp
+PASS(POSITIVE) r04b_B1_value_ok.cpp
+PASS(REPRODUCED) r05_B2_std_tag_boundary.cpp
+PASS(REPRODUCED-COMPILE-ERROR) r06_B3_move_tag_vs_rvalue.cpp
+PASS(POSITIVE) r07_positive_vector_sort.cpp
+PASS(POSITIVE) r08_positive_unique_ptr_move.cpp
+PASS(POSITIVE) r09_b6_b9_public_api.cpp
+--- pass=10 fail=0
+#
+# 状态变化（相对上一轮 main 7fd6b228）：
+#   r01（A1/A3 is_nothrow_destructible）：REPRODUCED → FIXED（表达式探针精确）
+#   r02（A1/A2 T&& 形态 trait）：          REPRODUCED → FIXED（T&& 偏特化）
+#   r03（A4 move 族）：                    REPRODUCED → FIXED（is_constructible<T,T&&>）
+#   r04（B5 integral_constant constexpr）：编译失败 → 编译通过（C++11+ constexpr）
+#   r05（B2 tuple_size tag 身份）：        仍 REPRODUCED（std::tuple_size 派生自 std tag）
+#   r06（B3 cxx14 tag 不能绑定 T&&）：      仍 REPRODUCED（C++98 语言边界）
+#
+# 残余差异（trait 矩阵，-std=c++14，g++/clang 一致，仅 4 项）：
+#   is_copy_constructible<int&&> / is_copy_assignable<int&&> /
+#   is_nothrow_copy_constructible<int&&> / is_nothrow_copy_assignable<int&&>
+#   （cxx14 的 copy 族对 T&& 实参与 std 不同；compat 层保留 std 定义精确实现，
+#    range-v3 概念判定与 std 一致）。

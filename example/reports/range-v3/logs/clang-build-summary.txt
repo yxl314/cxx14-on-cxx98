@@ -1,0 +1,19 @@
+# clang++ 22.1.2 全量构建摘要（-std=c++14，Release，-j1；完整日志未入库）
+# 基线 main 9b062289（R4 type_traits 内建化 + compat 简化后）；命令：cmake -S example/range-v3 -B build-clang -DCMAKE_CXX_COMPILER=clang++ ... -DCMAKE_CXX_FLAGS="-isystem <worktree>/include" ; cmake --build build-clang -j1
+
+BUILD rc=0 / 0 error
+real 664.29
+warnings total: 52297
+cxx14 header warnings: 0
+ctest: 255/255 (real 2.72)
+
+## 告警分类（全部为上游 range-v3 0.12.0 旧代码在新 clang 下的告警；与上轮逐项一致）
+  50323 [-Wunsafe-buffer-usage]
+    852 [-Wdeprecated-declarations]
+    495 [-Wunsafe-buffer-usage-in-libc-call]
+    256 [-Wdeprecated-ofast]
+    254 [-Wdeprecated-literal-operator]
+     85 [-Wnrvo]
+     18 [-Wswitch-default]
+     13 [-Wunsafe-buffer-usage-in-unique-ptr-array-access]
+      1 [-Wshadow]

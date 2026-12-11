@@ -26,11 +26,6 @@ namespace detail
     {
         public:
 
-            // Port adaptation: cxx14::begin/end require the nested iterator
-            // typedefs (std::begin accepts member-only ranges).
-            using iterator = ForwardIterator;
-            using const_iterator = ForwardIterator;
-
             constexpr sized_range(ForwardIterator begin, ForwardIterator end,
                                   difference_type_t<ForwardIterator> size):
                 begin_(begin),

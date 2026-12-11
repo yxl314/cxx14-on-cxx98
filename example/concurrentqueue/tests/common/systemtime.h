@@ -15,8 +15,8 @@
 #if defined(ST_WINDOWS)
 namespace moodycamel { typedef unsigned long long SystemTime; }
 #elif defined(ST_APPLE)
-#include <cstdint>
-namespace moodycamel { typedef std::uint64_t SystemTime; }
+#include <cxx14/cstdint.hpp> // B13：定宽整型改用本仓公开头
+namespace moodycamel { typedef cxx14::uint64_t SystemTime; }
 #elif defined(ST_NIX)
 #include <time.h>
 namespace moodycamel { typedef timespec SystemTime; }

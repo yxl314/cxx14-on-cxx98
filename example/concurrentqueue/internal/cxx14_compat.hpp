@@ -10,8 +10,10 @@
 //   * 移动语义走本仓 tag/rvalue 模型（公开定制点 cxx14::move_traits<T>），
 //     **不使用 std::move/std::forward**；无法用 tag 模型表达的转发点按需改写
 //     （降级为拷贝或删掉完美转发，见各调用点注释）。
-//   * 本仓没有的设施（cstdint/cstddef 的 size_t/uint*_t/max_align_t、malloc/free、
-//     std::bad_alloc、std::numeric_limits 等）用宿主 std 补齐，报告逐项列明。
+//   * 本仓没有的设施（malloc/free、std::bad_alloc、std::numeric_limits 等）用宿主
+//     std 补齐，报告逐项列明。B13 合并后 cstdint/cstddef 已由本仓公开头提供，CQ
+//     已迁移（PORTING §14）；`max_align_t` 因对齐阈值语义保留宿主单点（B 类例外，
+//     PORTING §14.5）。
 //
 // 本头只做“语义适配”，不引入第二套同步/移动机制：所有原语最终落到
 // <cxx14/cxx14.hpp> 的公开面（atomic/move/concurrency/chrono/type_traits/...）。
@@ -37,14 +39,16 @@ namespace portstd
 //      `static_cast<T&&>(src)` 构造/赋值。这是 C++11 **语言机制**（右值引用），
 //      不是 std 库设施；cxx14 tag 模型对这类类型不可表达（库缺口，报告 C 类）。
 //   3) 其余（可拷贝类型）→ 拷贝。
-// 判定只用本仓 type_traits（is_move_constructible/is_copy_constructible）。
+// 判定只用本仓 type_traits；A4 修复后（C++11+ 档）is_move_constructible 已按 std
+// 定义精确，本头仍显式用 is_constructible<T,T&&>/is_assignable<T&,T&&> 表达语言层
+// 移动（与 C++11+ 档语义一致，同时保持 C++98 档合同透明）。
 template <typename T>
 struct move_eligible
 { // 1) tag 模型参与
 	enum { tag_aware = (::cxx14::move_traits<T>::nothrow_move != 0) };
-	// cxx14::is_move_constructible 按 C++98 约定与 is_copy_constructible 同值，
-	// 判不出 C++11 移动构造；这里用 is_constructible<T, T&&> / is_assignable<T&,T&&>
-	// 精确判定“语言层移动可用”。CQ 是泛型容器：元素类型只要可移动就必须移动
+	// A4 修复后 cxx14::is_move_constructible 在 C++11+ 档已精确（C++98 档仍为
+	// “移动即拷贝”）；这里用 is_constructible<T, T&&> / is_assignable<T&,T&&>
+	// 显式判定“语言层移动可用”（与库修复档语义一致）。CQ 是泛型容器：元素类型只要可移动就必须移动
 	// （测试断言 moved 标志），tag 模型对未 opt-in 的类型不可表达，故此处按
 	// 语言层右值转换落地（C++11 语言机制，非 std 库设施）。
 	enum { lang_move = (::cxx14::is_constructible<T, T&&>::value != 0) };

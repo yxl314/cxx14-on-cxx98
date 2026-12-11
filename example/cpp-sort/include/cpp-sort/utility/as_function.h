@@ -37,13 +37,13 @@ namespace utility
         {
             template<typename T>
             constexpr auto operator()(T&& t) const
-                noexcept(noexcept(std::mem_fn(t)))
+                noexcept(noexcept(cxx14::mem_fn(t)))
                 -> cppsort::detail::enable_if_t<
                     cxx14::is_member_pointer<cppsort::detail::remove_cvref_t<T>>::value,
-                    decltype(std::mem_fn(t))
+                    decltype(cxx14::mem_fn(t))
                 >
             {
-                return std::mem_fn(t);
+                return cxx14::mem_fn(t);
             }
 
             template<typename T>

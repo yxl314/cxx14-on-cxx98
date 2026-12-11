@@ -1,516 +1,515 @@
-Test project /home/wpx/桌面/tmp/.build-rv3
+Test project /home/wpx/桌面/tmp/.comment-clean/ex-rangev3/build-baseline
         Start   1: range.v3.test.config
-        Start   2: range.v3.test.constexpr_core
-        Start   3: range.v3.test.multiple
-        Start   4: range.v3.test.bug474
-        Start   5: range.v3.test.bug566
-        Start   6: range.v3.test.bug1322
-        Start   7: range.v3.test.bug1335
-        Start   8: range.v3.test.bug1633
   1/255 Test   #1: range.v3.test.config ..............................   Passed    0.01 sec
-  2/255 Test   #2: range.v3.test.constexpr_core ......................   Passed    0.01 sec
-  3/255 Test   #3: range.v3.test.multiple ............................   Passed    0.01 sec
+        Start   2: range.v3.test.constexpr_core
+  2/255 Test   #2: range.v3.test.constexpr_core ......................   Passed    0.00 sec
+        Start   3: range.v3.test.multiple
+  3/255 Test   #3: range.v3.test.multiple ............................   Passed    0.00 sec
+        Start   4: range.v3.test.bug474
   4/255 Test   #4: range.v3.test.bug474 ..............................   Passed    0.01 sec
-  5/255 Test   #5: range.v3.test.bug566 ..............................   Passed    0.01 sec
-        Start   9: range.v3.test.act.concepts
-        Start  10: range.v3.test.act.adjacent_remove_if
-        Start  11: range.v3.test.act.drop
-        Start  12: range.v3.test.act.drop_while
-        Start  13: range.v3.test.act.insert
-  6/255 Test   #6: range.v3.test.bug1322 .............................   Passed    0.01 sec
+        Start   5: range.v3.test.bug566
+  5/255 Test   #5: range.v3.test.bug566 ..............................   Passed    0.00 sec
+        Start   6: range.v3.test.bug1322
+  6/255 Test   #6: range.v3.test.bug1322 .............................   Passed    0.00 sec
+        Start   7: range.v3.test.bug1335
   7/255 Test   #7: range.v3.test.bug1335 .............................   Passed    0.01 sec
-  8/255 Test   #8: range.v3.test.bug1633 .............................   Passed    0.01 sec
-  9/255 Test   #9: range.v3.test.act.concepts ........................   Passed    0.01 sec
- 10/255 Test  #10: range.v3.test.act.adjacent_remove_if ..............   Passed    0.01 sec
-        Start  14: range.v3.test.act.join
-        Start  15: range.v3.test.act.push_front
-        Start  16: range.v3.test.act.push_back
-        Start  17: range.v3.test.act.remove_if
-        Start  18: range.v3.test.act.remove
+        Start   8: range.v3.test.bug1633
+  8/255 Test   #8: range.v3.test.bug1633 .............................   Passed    0.00 sec
+        Start   9: range.v3.test.act.concepts
+  9/255 Test   #9: range.v3.test.act.concepts ........................   Passed    0.00 sec
+        Start  10: range.v3.test.act.adjacent_remove_if
+ 10/255 Test  #10: range.v3.test.act.adjacent_remove_if ..............   Passed    0.00 sec
+        Start  11: range.v3.test.act.drop
  11/255 Test  #11: range.v3.test.act.drop ............................   Passed    0.01 sec
+        Start  12: range.v3.test.act.drop_while
  12/255 Test  #12: range.v3.test.act.drop_while ......................   Passed    0.01 sec
+        Start  13: range.v3.test.act.insert
  13/255 Test  #13: range.v3.test.act.insert ..........................   Passed    0.01 sec
+        Start  14: range.v3.test.act.join
  14/255 Test  #14: range.v3.test.act.join ............................   Passed    0.01 sec
+        Start  15: range.v3.test.act.push_front
  15/255 Test  #15: range.v3.test.act.push_front ......................   Passed    0.01 sec
-        Start  19: range.v3.test.act.unstable_remove_if
-        Start  20: range.v3.test.act.reverse
-        Start  21: range.v3.test.act.shuffle
-        Start  22: range.v3.test.act.slice
-        Start  23: range.v3.test.act.sort
+        Start  16: range.v3.test.act.push_back
  16/255 Test  #16: range.v3.test.act.push_back .......................   Passed    0.01 sec
+        Start  17: range.v3.test.act.remove_if
  17/255 Test  #17: range.v3.test.act.remove_if .......................   Passed    0.01 sec
+        Start  18: range.v3.test.act.remove
  18/255 Test  #18: range.v3.test.act.remove ..........................   Passed    0.01 sec
- 19/255 Test  #20: range.v3.test.act.reverse .........................   Passed    0.01 sec
-        Start  24: range.v3.test.act.split
-        Start  25: range.v3.test.act.stable_sort
-        Start  26: range.v3.test.act.stride
-        Start  27: range.v3.test.act.take
- 20/255 Test  #21: range.v3.test.act.shuffle .........................   Passed    0.01 sec
- 21/255 Test  #19: range.v3.test.act.unstable_remove_if ..............   Passed    0.02 sec
+        Start  19: range.v3.test.act.unstable_remove_if
+ 19/255 Test  #19: range.v3.test.act.unstable_remove_if ..............   Passed    0.02 sec
+        Start  20: range.v3.test.act.reverse
+ 20/255 Test  #20: range.v3.test.act.reverse .........................   Passed    0.01 sec
+        Start  21: range.v3.test.act.shuffle
+ 21/255 Test  #21: range.v3.test.act.shuffle .........................   Passed    0.01 sec
+        Start  22: range.v3.test.act.slice
  22/255 Test  #22: range.v3.test.act.slice ...........................   Passed    0.01 sec
+        Start  23: range.v3.test.act.sort
  23/255 Test  #23: range.v3.test.act.sort ............................   Passed    0.01 sec
+        Start  24: range.v3.test.act.split
  24/255 Test  #24: range.v3.test.act.split ...........................   Passed    0.01 sec
-        Start  28: range.v3.test.act.take_while
-        Start  29: range.v3.test.act.transform
-        Start  30: range.v3.test.act.unique
-        Start  31: range.v3.test.alg.adjacent_find
-        Start  32: range.v3.test.alg.adjacent_remove_if
+        Start  25: range.v3.test.act.stable_sort
  25/255 Test  #25: range.v3.test.act.stable_sort .....................   Passed    0.01 sec
+        Start  26: range.v3.test.act.stride
  26/255 Test  #26: range.v3.test.act.stride ..........................   Passed    0.01 sec
+        Start  27: range.v3.test.act.take
  27/255 Test  #27: range.v3.test.act.take ............................   Passed    0.01 sec
+        Start  28: range.v3.test.act.take_while
  28/255 Test  #28: range.v3.test.act.take_while ......................   Passed    0.01 sec
+        Start  29: range.v3.test.act.transform
  29/255 Test  #29: range.v3.test.act.transform .......................   Passed    0.01 sec
-        Start  33: range.v3.test.alg.all_of
-        Start  34: range.v3.test.alg.any_of
-        Start  35: range.v3.test.alg.none_of
-        Start  36: range.v3.test.alg.binary_search
-        Start  37: range.v3.test.alg.contains
+        Start  30: range.v3.test.act.unique
  30/255 Test  #30: range.v3.test.act.unique ..........................   Passed    0.01 sec
+        Start  31: range.v3.test.alg.adjacent_find
  31/255 Test  #31: range.v3.test.alg.adjacent_find ...................   Passed    0.01 sec
+        Start  32: range.v3.test.alg.adjacent_remove_if
  32/255 Test  #32: range.v3.test.alg.adjacent_remove_if ..............   Passed    0.01 sec
+        Start  33: range.v3.test.alg.all_of
  33/255 Test  #33: range.v3.test.alg.all_of ..........................   Passed    0.01 sec
+        Start  34: range.v3.test.alg.any_of
  34/255 Test  #34: range.v3.test.alg.any_of ..........................   Passed    0.01 sec
-        Start  38: range.v3.test.alg.copy
-        Start  39: range.v3.test.alg.copy_backward
-        Start  40: range.v3.test.alg.copy_if
-        Start  41: range.v3.test.alg.count
-        Start  42: range.v3.test.alg.count_if
+        Start  35: range.v3.test.alg.none_of
  35/255 Test  #35: range.v3.test.alg.none_of .........................   Passed    0.01 sec
+        Start  36: range.v3.test.alg.binary_search
  36/255 Test  #36: range.v3.test.alg.binary_search ...................   Passed    0.01 sec
+        Start  37: range.v3.test.alg.contains
  37/255 Test  #37: range.v3.test.alg.contains ........................   Passed    0.01 sec
+        Start  38: range.v3.test.alg.copy
  38/255 Test  #38: range.v3.test.alg.copy ............................   Passed    0.01 sec
+        Start  39: range.v3.test.alg.copy_backward
  39/255 Test  #39: range.v3.test.alg.copy_backward ...................   Passed    0.01 sec
-        Start  43: range.v3.test.alg.ends_with
-        Start  44: range.v3.test.alg.equal
-        Start  45: range.v3.test.alg.equal_range
-        Start  46: range.v3.test.alg.fill
-        Start  47: range.v3.test.alg.find
- 40/255 Test  #40: range.v3.test.alg.copy_if .........................   Passed    0.01 sec
+        Start  40: range.v3.test.alg.copy_if
+ 40/255 Test  #40: range.v3.test.alg.copy_if .........................   Passed    0.00 sec
+        Start  41: range.v3.test.alg.count
  41/255 Test  #41: range.v3.test.alg.count ...........................   Passed    0.01 sec
- 42/255 Test  #42: range.v3.test.alg.count_if ........................   Passed    0.01 sec
+        Start  42: range.v3.test.alg.count_if
+ 42/255 Test  #42: range.v3.test.alg.count_if ........................   Passed    0.00 sec
+        Start  43: range.v3.test.alg.ends_with
  43/255 Test  #43: range.v3.test.alg.ends_with .......................   Passed    0.01 sec
+        Start  44: range.v3.test.alg.equal
  44/255 Test  #44: range.v3.test.alg.equal ...........................   Passed    0.01 sec
-        Start  48: range.v3.test.alg.find_end
-        Start  49: range.v3.test.alg.find_if
-        Start  50: range.v3.test.alg.find_if_not
-        Start  51: range.v3.test.alg.find_first_of
-        Start  52: range.v3.test.alg.fold
+        Start  45: range.v3.test.alg.equal_range
  45/255 Test  #45: range.v3.test.alg.equal_range .....................   Passed    0.01 sec
+        Start  46: range.v3.test.alg.fill
  46/255 Test  #46: range.v3.test.alg.fill ............................   Passed    0.01 sec
+        Start  47: range.v3.test.alg.find
  47/255 Test  #47: range.v3.test.alg.find ............................   Passed    0.01 sec
+        Start  48: range.v3.test.alg.find_end
  48/255 Test  #48: range.v3.test.alg.find_end ........................   Passed    0.01 sec
+        Start  49: range.v3.test.alg.find_if
  49/255 Test  #49: range.v3.test.alg.find_if .........................   Passed    0.01 sec
-        Start  53: range.v3.test.alg.for_each
-        Start  54: range.v3.test.alg.for_each_n
-        Start  55: range.v3.test.alg.generate
-        Start  56: range.v3.test.alg.generate_n
-        Start  57: range.v3.test.alg.includes
- 50/255 Test  #50: range.v3.test.alg.find_if_not .....................   Passed    0.01 sec
+        Start  50: range.v3.test.alg.find_if_not
+ 50/255 Test  #50: range.v3.test.alg.find_if_not .....................   Passed    0.00 sec
+        Start  51: range.v3.test.alg.find_first_of
  51/255 Test  #51: range.v3.test.alg.find_first_of ...................   Passed    0.01 sec
+        Start  52: range.v3.test.alg.fold
  52/255 Test  #52: range.v3.test.alg.fold ............................   Passed    0.01 sec
+        Start  53: range.v3.test.alg.for_each
  53/255 Test  #53: range.v3.test.alg.for_each ........................   Passed    0.01 sec
+        Start  54: range.v3.test.alg.for_each_n
  54/255 Test  #54: range.v3.test.alg.for_each_n ......................   Passed    0.01 sec
+        Start  55: range.v3.test.alg.generate
  55/255 Test  #55: range.v3.test.alg.generate ........................   Passed    0.01 sec
-        Start  58: range.v3.test.alg.inplace_merge
-        Start  59: range.v3.test.alg.is_heap1
-        Start  60: range.v3.test.alg.is_heap2
-        Start  61: range.v3.test.alg.is_heap3
-        Start  62: range.v3.test.alg.is_heap4
-        Start  63: range.v3.test.alg.is_heap_until1
+        Start  56: range.v3.test.alg.generate_n
  56/255 Test  #56: range.v3.test.alg.generate_n ......................   Passed    0.01 sec
+        Start  57: range.v3.test.alg.includes
  57/255 Test  #57: range.v3.test.alg.includes ........................   Passed    0.01 sec
+        Start  58: range.v3.test.alg.inplace_merge
  58/255 Test  #58: range.v3.test.alg.inplace_merge ...................   Passed    0.01 sec
+        Start  59: range.v3.test.alg.is_heap1
  59/255 Test  #59: range.v3.test.alg.is_heap1 ........................   Passed    0.01 sec
+        Start  60: range.v3.test.alg.is_heap2
  60/255 Test  #60: range.v3.test.alg.is_heap2 ........................   Passed    0.01 sec
-        Start  64: range.v3.test.alg.is_heap_until2
-        Start  65: range.v3.test.alg.is_heap_until3
-        Start  66: range.v3.test.alg.is_heap_until4
-        Start  67: range.v3.test.alg.is_partitioned
-        Start  68: range.v3.test.alg.is_permutation
- 61/255 Test  #61: range.v3.test.alg.is_heap3 ........................   Passed    0.02 sec
+        Start  61: range.v3.test.alg.is_heap3
+ 61/255 Test  #61: range.v3.test.alg.is_heap3 ........................   Passed    0.01 sec
+        Start  62: range.v3.test.alg.is_heap4
  62/255 Test  #62: range.v3.test.alg.is_heap4 ........................   Passed    0.01 sec
+        Start  63: range.v3.test.alg.is_heap_until1
  63/255 Test  #63: range.v3.test.alg.is_heap_until1 ..................   Passed    0.01 sec
+        Start  64: range.v3.test.alg.is_heap_until2
  64/255 Test  #64: range.v3.test.alg.is_heap_until2 ..................   Passed    0.01 sec
+        Start  65: range.v3.test.alg.is_heap_until3
  65/255 Test  #65: range.v3.test.alg.is_heap_until3 ..................   Passed    0.01 sec
+        Start  66: range.v3.test.alg.is_heap_until4
  66/255 Test  #66: range.v3.test.alg.is_heap_until4 ..................   Passed    0.01 sec
-        Start  69: range.v3.test.alg.is_sorted_until
-        Start  70: range.v3.test.alg.is_sorted
-        Start  71: range.v3.test.alg.lexicographical_compare
-        Start  72: range.v3.test.alg.lower_bound
-        Start  73: range.v3.test.alg.make_heap
-        Start  74: range.v3.test.alg.max
- 67/255 Test  #67: range.v3.test.alg.is_partitioned ..................   Passed    0.02 sec
+        Start  67: range.v3.test.alg.is_partitioned
+ 67/255 Test  #67: range.v3.test.alg.is_partitioned ..................   Passed    0.01 sec
+        Start  68: range.v3.test.alg.is_permutation
  68/255 Test  #68: range.v3.test.alg.is_permutation ..................   Passed    0.01 sec
+        Start  69: range.v3.test.alg.is_sorted_until
  69/255 Test  #69: range.v3.test.alg.is_sorted_until .................   Passed    0.01 sec
+        Start  70: range.v3.test.alg.is_sorted
  70/255 Test  #70: range.v3.test.alg.is_sorted .......................   Passed    0.01 sec
+        Start  71: range.v3.test.alg.lexicographical_compare
  71/255 Test  #71: range.v3.test.alg.lexicographical_compare .........   Passed    0.01 sec
-        Start  75: range.v3.test.alg.max_element
-        Start  76: range.v3.test.alg.merge
-        Start  77: range.v3.test.alg.min
-        Start  78: range.v3.test.alg.min_element
-        Start  79: range.v3.test.alg.minmax
- 72/255 Test  #72: range.v3.test.alg.lower_bound .....................   Passed    0.02 sec
+        Start  72: range.v3.test.alg.lower_bound
+ 72/255 Test  #72: range.v3.test.alg.lower_bound .....................   Passed    0.00 sec
+        Start  73: range.v3.test.alg.make_heap
  73/255 Test  #73: range.v3.test.alg.make_heap .......................   Passed    0.01 sec
+        Start  74: range.v3.test.alg.max
  74/255 Test  #74: range.v3.test.alg.max .............................   Passed    0.01 sec
+        Start  75: range.v3.test.alg.max_element
  75/255 Test  #75: range.v3.test.alg.max_element .....................   Passed    0.01 sec
-        Start  80: range.v3.test.alg.minmax_element
-        Start  81: range.v3.test.alg.mismatch
-        Start  82: range.v3.test.alg.move
-        Start  83: range.v3.test.alg.move_backward
- 76/255 Test  #77: range.v3.test.alg.min .............................   Passed    0.01 sec
- 77/255 Test  #76: range.v3.test.alg.merge ...........................   Passed    0.01 sec
+        Start  76: range.v3.test.alg.merge
+ 76/255 Test  #76: range.v3.test.alg.merge ...........................   Passed    0.01 sec
+        Start  77: range.v3.test.alg.min
+ 77/255 Test  #77: range.v3.test.alg.min .............................   Passed    0.01 sec
+        Start  78: range.v3.test.alg.min_element
  78/255 Test  #78: range.v3.test.alg.min_element .....................   Passed    0.01 sec
+        Start  79: range.v3.test.alg.minmax
  79/255 Test  #79: range.v3.test.alg.minmax ..........................   Passed    0.01 sec
+        Start  80: range.v3.test.alg.minmax_element
  80/255 Test  #80: range.v3.test.alg.minmax_element ..................   Passed    0.01 sec
-        Start  84: range.v3.test.alg.next_permutation
-        Start  85: range.v3.test.alg.nth_element
-        Start  86: range.v3.test.alg.partial_sort
-        Start  87: range.v3.test.alg.partial_sort_copy
-        Start  88: range.v3.test.alg.partition
+        Start  81: range.v3.test.alg.mismatch
  81/255 Test  #81: range.v3.test.alg.mismatch ........................   Passed    0.01 sec
+        Start  82: range.v3.test.alg.move
  82/255 Test  #82: range.v3.test.alg.move ............................   Passed    0.01 sec
+        Start  83: range.v3.test.alg.move_backward
  83/255 Test  #83: range.v3.test.alg.move_backward ...................   Passed    0.01 sec
+        Start  84: range.v3.test.alg.next_permutation
  84/255 Test  #84: range.v3.test.alg.next_permutation ................   Passed    0.01 sec
+        Start  85: range.v3.test.alg.nth_element
  85/255 Test  #85: range.v3.test.alg.nth_element .....................   Passed    0.01 sec
+        Start  86: range.v3.test.alg.partial_sort
+ 86/255 Test  #86: range.v3.test.alg.partial_sort ....................   Passed    0.02 sec
+        Start  87: range.v3.test.alg.partial_sort_copy
+ 87/255 Test  #87: range.v3.test.alg.partial_sort_copy ...............   Passed    0.05 sec
+        Start  88: range.v3.test.alg.partition
+ 88/255 Test  #88: range.v3.test.alg.partition .......................   Passed    0.01 sec
         Start  89: range.v3.test.alg.partition_copy
+ 89/255 Test  #89: range.v3.test.alg.partition_copy ..................   Passed    0.00 sec
         Start  90: range.v3.test.alg.partition_point
+ 90/255 Test  #90: range.v3.test.alg.partition_point .................   Passed    0.00 sec
         Start  91: range.v3.test.alg.pop_heap
+ 91/255 Test  #91: range.v3.test.alg.pop_heap ........................   Passed    0.01 sec
         Start  92: range.v3.test.alg.prev_permutation
+ 92/255 Test  #92: range.v3.test.alg.prev_permutation ................   Passed    0.01 sec
         Start  93: range.v3.test.alg.push_heap
- 86/255 Test  #88: range.v3.test.alg.partition .......................   Passed    0.01 sec
- 87/255 Test  #89: range.v3.test.alg.partition_copy ..................   Passed    0.01 sec
- 88/255 Test  #90: range.v3.test.alg.partition_point .................   Passed    0.01 sec
+ 93/255 Test  #93: range.v3.test.alg.push_heap .......................   Passed    0.01 sec
         Start  94: range.v3.test.alg.remove
+ 94/255 Test  #94: range.v3.test.alg.remove ..........................   Passed    0.01 sec
         Start  95: range.v3.test.alg.remove_copy
+ 95/255 Test  #95: range.v3.test.alg.remove_copy .....................   Passed    0.01 sec
         Start  96: range.v3.test.alg.remove_copy_if
- 89/255 Test  #86: range.v3.test.alg.partial_sort ....................   Passed    0.02 sec
- 90/255 Test  #91: range.v3.test.alg.pop_heap ........................   Passed    0.01 sec
- 91/255 Test  #92: range.v3.test.alg.prev_permutation ................   Passed    0.01 sec
- 92/255 Test  #93: range.v3.test.alg.push_heap .......................   Passed    0.01 sec
- 93/255 Test  #94: range.v3.test.alg.remove ..........................   Passed    0.01 sec
+ 96/255 Test  #96: range.v3.test.alg.remove_copy_if ..................   Passed    0.01 sec
         Start  97: range.v3.test.alg.remove_if
+ 97/255 Test  #97: range.v3.test.alg.remove_if .......................   Passed    0.01 sec
         Start  98: range.v3.test.alg.replace
+ 98/255 Test  #98: range.v3.test.alg.replace .........................   Passed    0.00 sec
         Start  99: range.v3.test.alg.replace_copy
+ 99/255 Test  #99: range.v3.test.alg.replace_copy ....................   Passed    0.00 sec
         Start 100: range.v3.test.alg.replace_copy_if
+100/255 Test #100: range.v3.test.alg.replace_copy_if .................   Passed    0.01 sec
         Start 101: range.v3.test.alg.replace_if
- 94/255 Test  #95: range.v3.test.alg.remove_copy .....................   Passed    0.01 sec
- 95/255 Test  #96: range.v3.test.alg.remove_copy_if ..................   Passed    0.01 sec
- 96/255 Test  #97: range.v3.test.alg.remove_if .......................   Passed    0.01 sec
- 97/255 Test  #98: range.v3.test.alg.replace .........................   Passed    0.01 sec
+101/255 Test #101: range.v3.test.alg.replace_if ......................   Passed    0.00 sec
         Start 102: range.v3.test.alg.reverse
+102/255 Test #102: range.v3.test.alg.reverse .........................   Passed    0.01 sec
         Start 103: range.v3.test.alg.reverse_copy
+103/255 Test #103: range.v3.test.alg.reverse_copy ....................   Passed    0.01 sec
         Start 104: range.v3.test.alg.rotate
+104/255 Test #104: range.v3.test.alg.rotate ..........................   Passed    0.01 sec
         Start 105: range.v3.test.alg.rotate_copy
- 98/255 Test  #99: range.v3.test.alg.replace_copy ....................   Passed    0.01 sec
- 99/255 Test #100: range.v3.test.alg.replace_copy_if .................   Passed    0.01 sec
-100/255 Test #101: range.v3.test.alg.replace_if ......................   Passed    0.01 sec
-101/255 Test #102: range.v3.test.alg.reverse .........................   Passed    0.01 sec
+105/255 Test #105: range.v3.test.alg.rotate_copy .....................   Passed    0.00 sec
         Start 106: range.v3.test.alg.sample
+106/255 Test #106: range.v3.test.alg.sample ..........................   Passed    0.01 sec
         Start 107: range.v3.test.alg.search
+107/255 Test #107: range.v3.test.alg.search ..........................   Passed    0.00 sec
         Start 108: range.v3.test.alg.search_n
+108/255 Test #108: range.v3.test.alg.search_n ........................   Passed    0.01 sec
         Start 109: range.v3.test.alg.set_difference1
-102/255 Test #103: range.v3.test.alg.reverse_copy ....................   Passed    0.01 sec
-103/255 Test #104: range.v3.test.alg.rotate ..........................   Passed    0.01 sec
-104/255 Test #105: range.v3.test.alg.rotate_copy .....................   Passed    0.01 sec
-105/255 Test #106: range.v3.test.alg.sample ..........................   Passed    0.01 sec
-106/255 Test #107: range.v3.test.alg.search ..........................   Passed    0.01 sec
+109/255 Test #109: range.v3.test.alg.set_difference1 .................   Passed    0.01 sec
         Start 110: range.v3.test.alg.set_difference2
+110/255 Test #110: range.v3.test.alg.set_difference2 .................   Passed    0.00 sec
         Start 111: range.v3.test.alg.set_difference3
+111/255 Test #111: range.v3.test.alg.set_difference3 .................   Passed    0.00 sec
         Start 112: range.v3.test.alg.set_difference4
+112/255 Test #112: range.v3.test.alg.set_difference4 .................   Passed    0.01 sec
         Start 113: range.v3.test.alg.set_difference5
+113/255 Test #113: range.v3.test.alg.set_difference5 .................   Passed    0.00 sec
         Start 114: range.v3.test.alg.set_difference6
-107/255 Test #108: range.v3.test.alg.search_n ........................   Passed    0.02 sec
-108/255 Test #109: range.v3.test.alg.set_difference1 .................   Passed    0.02 sec
-109/255 Test #110: range.v3.test.alg.set_difference2 .................   Passed    0.01 sec
-110/255 Test #111: range.v3.test.alg.set_difference3 .................   Passed    0.01 sec
-111/255 Test #112: range.v3.test.alg.set_difference4 .................   Passed    0.01 sec
+114/255 Test #114: range.v3.test.alg.set_difference6 .................   Passed    0.00 sec
         Start 115: range.v3.test.alg.set_intersection1
-        Start 116: range.v3.test.alg.set_intersection2
-        Start 117: range.v3.test.alg.set_intersection3
-        Start 118: range.v3.test.alg.set_intersection4
-        Start 119: range.v3.test.alg.set_intersection5
-112/255 Test  #87: range.v3.test.alg.partial_sort_copy ...............   Passed    0.07 sec
-113/255 Test #113: range.v3.test.alg.set_difference5 .................   Passed    0.02 sec
-114/255 Test #114: range.v3.test.alg.set_difference6 .................   Passed    0.02 sec
 115/255 Test #115: range.v3.test.alg.set_intersection1 ...............   Passed    0.01 sec
+        Start 116: range.v3.test.alg.set_intersection2
 116/255 Test #116: range.v3.test.alg.set_intersection2 ...............   Passed    0.01 sec
+        Start 117: range.v3.test.alg.set_intersection3
 117/255 Test #117: range.v3.test.alg.set_intersection3 ...............   Passed    0.01 sec
-        Start 120: range.v3.test.alg.set_intersection6
-        Start 121: range.v3.test.alg.set_symmetric_difference1
-        Start 122: range.v3.test.alg.set_symmetric_difference2
-        Start 123: range.v3.test.alg.set_symmetric_difference3
-        Start 124: range.v3.test.alg.set_symmetric_difference4
-        Start 125: range.v3.test.alg.set_symmetric_difference5
+        Start 118: range.v3.test.alg.set_intersection4
 118/255 Test #118: range.v3.test.alg.set_intersection4 ...............   Passed    0.01 sec
+        Start 119: range.v3.test.alg.set_intersection5
 119/255 Test #119: range.v3.test.alg.set_intersection5 ...............   Passed    0.01 sec
+        Start 120: range.v3.test.alg.set_intersection6
 120/255 Test #120: range.v3.test.alg.set_intersection6 ...............   Passed    0.01 sec
+        Start 121: range.v3.test.alg.set_symmetric_difference1
 121/255 Test #121: range.v3.test.alg.set_symmetric_difference1 .......   Passed    0.01 sec
-        Start 126: range.v3.test.alg.set_symmetric_difference6
-        Start 127: range.v3.test.alg.set_union1
-        Start 128: range.v3.test.alg.set_union2
-        Start 129: range.v3.test.alg.set_union3
+        Start 122: range.v3.test.alg.set_symmetric_difference2
 122/255 Test #122: range.v3.test.alg.set_symmetric_difference2 .......   Passed    0.01 sec
+        Start 123: range.v3.test.alg.set_symmetric_difference3
 123/255 Test #123: range.v3.test.alg.set_symmetric_difference3 .......   Passed    0.01 sec
-124/255 Test #124: range.v3.test.alg.set_symmetric_difference4 .......   Passed    0.01 sec
+        Start 124: range.v3.test.alg.set_symmetric_difference4
+124/255 Test #124: range.v3.test.alg.set_symmetric_difference4 .......   Passed    0.00 sec
+        Start 125: range.v3.test.alg.set_symmetric_difference5
 125/255 Test #125: range.v3.test.alg.set_symmetric_difference5 .......   Passed    0.01 sec
-        Start 130: range.v3.test.alg.set_union4
-        Start 131: range.v3.test.alg.set_union5
-        Start 132: range.v3.test.alg.set_union6
-        Start 133: range.v3.test.alg.shuffle
-126/255 Test #126: range.v3.test.alg.set_symmetric_difference6 .......   Passed    0.01 sec
+        Start 126: range.v3.test.alg.set_symmetric_difference6
+126/255 Test #126: range.v3.test.alg.set_symmetric_difference6 .......   Passed    0.00 sec
+        Start 127: range.v3.test.alg.set_union1
 127/255 Test #127: range.v3.test.alg.set_union1 ......................   Passed    0.01 sec
+        Start 128: range.v3.test.alg.set_union2
 128/255 Test #128: range.v3.test.alg.set_union2 ......................   Passed    0.01 sec
+        Start 129: range.v3.test.alg.set_union3
 129/255 Test #129: range.v3.test.alg.set_union3 ......................   Passed    0.01 sec
-        Start 134: range.v3.test.alg.sort
-        Start 135: range.v3.test.alg.sort_heap
-        Start 136: range.v3.test.alg.stable_partition
-        Start 137: range.v3.test.alg.stable_sort
-130/255 Test #130: range.v3.test.alg.set_union4 ......................   Passed    0.01 sec
+        Start 130: range.v3.test.alg.set_union4
+130/255 Test #130: range.v3.test.alg.set_union4 ......................   Passed    0.00 sec
+        Start 131: range.v3.test.alg.set_union5
 131/255 Test #131: range.v3.test.alg.set_union5 ......................   Passed    0.01 sec
-132/255 Test #132: range.v3.test.alg.set_union6 ......................   Passed    0.01 sec
-133/255 Test #133: range.v3.test.alg.shuffle .........................   Passed    0.01 sec
+        Start 132: range.v3.test.alg.set_union6
+132/255 Test #132: range.v3.test.alg.set_union6 ......................   Passed    0.00 sec
+        Start 133: range.v3.test.alg.shuffle
+133/255 Test #133: range.v3.test.alg.shuffle .........................   Passed    0.00 sec
+        Start 134: range.v3.test.alg.sort
+134/255 Test #134: range.v3.test.alg.sort ............................   Passed    0.21 sec
+        Start 135: range.v3.test.alg.sort_heap
+135/255 Test #135: range.v3.test.alg.sort_heap .......................   Passed    0.01 sec
+        Start 136: range.v3.test.alg.stable_partition
+136/255 Test #136: range.v3.test.alg.stable_partition ................   Passed    0.00 sec
+        Start 137: range.v3.test.alg.stable_sort
+137/255 Test #137: range.v3.test.alg.stable_sort .....................   Passed    0.20 sec
         Start 138: range.v3.test.alg.starts_with
+138/255 Test #138: range.v3.test.alg.starts_with .....................   Passed    0.00 sec
         Start 139: range.v3.test.alg.swap_ranges
+139/255 Test #139: range.v3.test.alg.swap_ranges .....................   Passed    0.01 sec
         Start 140: range.v3.test.alg.transform
+140/255 Test #140: range.v3.test.alg.transform .......................   Passed    0.01 sec
         Start 141: range.v3.test.alg.unique
-134/255 Test #136: range.v3.test.alg.stable_partition ................   Passed    0.01 sec
+141/255 Test #141: range.v3.test.alg.unique ..........................   Passed    0.01 sec
         Start 142: range.v3.test.alg.unique_copy
-135/255 Test #138: range.v3.test.alg.starts_with .....................   Passed    0.01 sec
+142/255 Test #142: range.v3.test.alg.unique_copy .....................   Passed    0.01 sec
         Start 143: range.v3.test.alg.unstable_remove_if
-136/255 Test #135: range.v3.test.alg.sort_heap .......................   Passed    0.01 sec
+143/255 Test #143: range.v3.test.alg.unstable_remove_if ..............   Passed    0.00 sec
         Start 144: range.v3.test.alg.upper_bound
-137/255 Test #139: range.v3.test.alg.swap_ranges .....................   Passed    0.01 sec
-138/255 Test #140: range.v3.test.alg.transform .......................   Passed    0.01 sec
+144/255 Test #144: range.v3.test.alg.upper_bound .....................   Passed    0.01 sec
         Start 145: range.v3.test.alg.sort_n_with_buffer
+145/255 Test #145: range.v3.test.alg.sort_n_with_buffer ..............   Passed    0.00 sec
         Start 146: range.v3.test.iter.basic_iterator
-139/255 Test #141: range.v3.test.alg.unique ..........................   Passed    0.01 sec
-140/255 Test #142: range.v3.test.alg.unique_copy .....................   Passed    0.01 sec
-141/255 Test #143: range.v3.test.alg.unstable_remove_if ..............   Passed    0.01 sec
+146/255 Test #146: range.v3.test.iter.basic_iterator .................   Passed    0.01 sec
         Start 147: range.v3.test.iter.diffmax_t
+147/255 Test #147: range.v3.test.iter.diffmax_t ......................   Passed    0.00 sec
         Start 148: range.v3.test.iter.iterator
+148/255 Test #148: range.v3.test.iter.iterator .......................   Passed    0.01 sec
         Start 149: range.v3.test.iter.common_iterator
-142/255 Test #144: range.v3.test.alg.upper_bound .....................   Passed    0.01 sec
-143/255 Test #145: range.v3.test.alg.sort_n_with_buffer ..............   Passed    0.01 sec
-144/255 Test #146: range.v3.test.iter.basic_iterator .................   Passed    0.01 sec
+149/255 Test #149: range.v3.test.iter.common_iterator ................   Passed    0.00 sec
         Start 150: range.v3.test.iter.reverse_iterator
+150/255 Test #150: range.v3.test.iter.reverse_iterator ...............   Passed    0.01 sec
         Start 151: range.v3.test.iter.unformatted_ostream_iterator
+151/255 Test #151: range.v3.test.iter.unformatted_ostream_iterator ...   Passed    0.01 sec
         Start 152: range.v3.test.iter.counted_iterator
-145/255 Test #147: range.v3.test.iter.diffmax_t ......................   Passed    0.01 sec
-146/255 Test #148: range.v3.test.iter.iterator .......................   Passed    0.01 sec
-147/255 Test #149: range.v3.test.iter.common_iterator ................   Passed    0.01 sec
+152/255 Test #152: range.v3.test.iter.counted_iterator ...............   Passed    0.01 sec
         Start 153: range.v3.test.fun.bind_back
+153/255 Test #153: range.v3.test.fun.bind_back .......................   Passed    0.01 sec
         Start 154: range.v3.test.fun.on
+154/255 Test #154: range.v3.test.fun.on ..............................   Passed    0.01 sec
         Start 155: range.v3.test.num.accumulate
-148/255 Test #150: range.v3.test.iter.reverse_iterator ...............   Passed    0.01 sec
-149/255 Test #151: range.v3.test.iter.unformatted_ostream_iterator ...   Passed    0.01 sec
-150/255 Test #152: range.v3.test.iter.counted_iterator ...............   Passed    0.01 sec
+155/255 Test #155: range.v3.test.num.accumulate ......................   Passed    0.01 sec
         Start 156: range.v3.test.num.adjacent_difference
+156/255 Test #156: range.v3.test.num.adjacent_difference .............   Passed    0.01 sec
         Start 157: range.v3.test.num.inner_product
+157/255 Test #157: range.v3.test.num.inner_product ...................   Passed    0.01 sec
         Start 158: range.v3.test.num.iota
-151/255 Test #153: range.v3.test.fun.bind_back .......................   Passed    0.01 sec
-152/255 Test #154: range.v3.test.fun.on ..............................   Passed    0.01 sec
-153/255 Test #155: range.v3.test.num.accumulate ......................   Passed    0.01 sec
+158/255 Test #158: range.v3.test.num.iota ............................   Passed    0.01 sec
         Start 159: range.v3.test.num.partial_sum
+159/255 Test #159: range.v3.test.num.partial_sum .....................   Passed    0.00 sec
         Start 160: range.v3.test.range.access
+160/255 Test #160: range.v3.test.range.access ........................   Passed    0.01 sec
         Start 161: range.v3.test.range.conversion
-154/255 Test #156: range.v3.test.num.adjacent_difference .............   Passed    0.01 sec
-155/255 Test #157: range.v3.test.num.inner_product ...................   Passed    0.01 sec
+161/255 Test #161: range.v3.test.range.conversion ....................   Passed    0.00 sec
         Start 162: range.v3.test.range.index
+162/255 Test #162: range.v3.test.range.index .........................   Passed    0.01 sec
         Start 163: range.v3.test.range.operations
-156/255 Test #158: range.v3.test.num.iota ............................   Passed    0.01 sec
-157/255 Test #159: range.v3.test.num.partial_sum .....................   Passed    0.01 sec
-158/255 Test #160: range.v3.test.range.access ........................   Passed    0.01 sec
+163/255 Test #163: range.v3.test.range.operations ....................   Passed    0.01 sec
         Start 164: range.v3.test.utility.box
+164/255 Test #164: range.v3.test.utility.box .........................   Passed    0.00 sec
         Start 165: range.v3.test.utility.concepts
+165/255 Test #165: range.v3.test.utility.concepts ....................   Passed    0.01 sec
         Start 166: range.v3.test.utility.common_type
-159/255 Test #161: range.v3.test.range.conversion ....................   Passed    0.01 sec
-160/255 Test #162: range.v3.test.range.index .........................   Passed    0.01 sec
-161/255 Test #163: range.v3.test.range.operations ....................   Passed    0.01 sec
+166/255 Test #166: range.v3.test.utility.common_type .................   Passed    0.01 sec
         Start 167: range.v3.test.utility.compare
+167/255 Test #167: range.v3.test.utility.compare .....................   Passed    0.01 sec
         Start 168: range.v3.test.utility.functional
+168/255 Test #168: range.v3.test.utility.functional ..................   Passed    0.01 sec
         Start 169: range.v3.test.utility.swap
-162/255 Test #164: range.v3.test.utility.box .........................   Passed    0.01 sec
-163/255 Test #165: range.v3.test.utility.concepts ....................   Passed    0.01 sec
+169/255 Test #169: range.v3.test.utility.swap ........................   Passed    0.01 sec
         Start 170: range.v3.test.utility.variant
+170/255 Test #170: range.v3.test.utility.variant .....................   Passed    0.01 sec
         Start 171: range.v3.test.utility.meta
-164/255 Test #166: range.v3.test.utility.common_type .................   Passed    0.01 sec
-165/255 Test #167: range.v3.test.utility.compare .....................   Passed    0.01 sec
-166/255 Test #168: range.v3.test.utility.functional ..................   Passed    0.01 sec
+171/255 Test #171: range.v3.test.utility.meta ........................   Passed    0.01 sec
         Start 172: range.v3.test.utility.scope_exit
+172/255 Test #172: range.v3.test.utility.scope_exit ..................   Passed    0.01 sec
         Start 173: range.v3.test.utility.semiregular_box
+173/255 Test #173: range.v3.test.utility.semiregular_box .............   Passed    0.01 sec
         Start 174: range.v3.test.view.adaptor
-167/255 Test #169: range.v3.test.utility.swap ........................   Passed    0.01 sec
-168/255 Test #170: range.v3.test.utility.variant .....................   Passed    0.01 sec
-169/255 Test #171: range.v3.test.utility.meta ........................   Passed    0.01 sec
+174/255 Test #174: range.v3.test.view.adaptor ........................   Passed    0.01 sec
         Start 175: range.v3.test.view.addressof
+175/255 Test #175: range.v3.test.view.addressof ......................   Passed    0.01 sec
         Start 176: range.v3.test.view.adjacent_remove_if
+176/255 Test #176: range.v3.test.view.adjacent_remove_if .............   Passed    0.01 sec
         Start 177: range.v3.test.view.all
-170/255 Test #172: range.v3.test.utility.scope_exit ..................   Passed    0.01 sec
-171/255 Test #173: range.v3.test.utility.semiregular_box .............   Passed    0.01 sec
-172/255 Test #174: range.v3.test.view.adaptor ........................   Passed    0.01 sec
-173/255 Test #175: range.v3.test.view.addressof ......................   Passed    0.01 sec
+177/255 Test #177: range.v3.test.view.all ............................   Passed    0.01 sec
         Start 178: range.v3.test.view.any_view
+178/255 Test #178: range.v3.test.view.any_view .......................   Passed    0.01 sec
         Start 179: range.v3.test.view.common
+179/255 Test #179: range.v3.test.view.common .........................   Passed    0.01 sec
         Start 180: range.v3.test.view.cache1
+180/255 Test #180: range.v3.test.view.cache1 .........................   Passed    0.00 sec
         Start 181: range.v3.test.view.cartesian_product
-174/255 Test #176: range.v3.test.view.adjacent_remove_if .............   Passed    0.01 sec
-175/255 Test #177: range.v3.test.view.all ............................   Passed    0.01 sec
+181/255 Test #181: range.v3.test.view.cartesian_product ..............   Passed    0.01 sec
         Start 182: range.v3.test.view.chunk
+182/255 Test #182: range.v3.test.view.chunk ..........................   Passed    0.00 sec
         Start 183: range.v3.test.view.chunk_by
-176/255 Test #178: range.v3.test.view.any_view .......................   Passed    0.01 sec
-177/255 Test #179: range.v3.test.view.common .........................   Passed    0.01 sec
+183/255 Test #183: range.v3.test.view.chunk_by .......................   Passed    0.01 sec
         Start 184: range.v3.test.view.concat
+184/255 Test #184: range.v3.test.view.concat .........................   Passed    0.01 sec
         Start 185: range.v3.test.view.const
-178/255 Test #180: range.v3.test.view.cache1 .........................   Passed    0.01 sec
-179/255 Test #181: range.v3.test.view.cartesian_product ..............   Passed    0.01 sec
-180/255 Test #182: range.v3.test.view.chunk ..........................   Passed    0.01 sec
+185/255 Test #185: range.v3.test.view.const ..........................   Passed    0.00 sec
         Start 186: range.v3.test.view.conversion
+186/255 Test #186: range.v3.test.view.conversion .....................   Passed    0.01 sec
         Start 187: range.v3.test.view.counted
+187/255 Test #187: range.v3.test.view.counted ........................   Passed    0.00 sec
         Start 188: range.v3.test.view.cycle
-181/255 Test #183: range.v3.test.view.chunk_by .......................   Passed    0.01 sec
-182/255 Test #184: range.v3.test.view.concat .........................   Passed    0.01 sec
-183/255 Test #185: range.v3.test.view.const ..........................   Passed    0.01 sec
+188/255 Test #188: range.v3.test.view.cycle ..........................   Passed    0.01 sec
         Start 189: range.v3.test.view.delimit
+189/255 Test #189: range.v3.test.view.delimit ........................   Passed    0.01 sec
         Start 190: range.v3.test.view.drop
+190/255 Test #190: range.v3.test.view.drop ...........................   Passed    0.01 sec
         Start 191: range.v3.test.view.drop_exactly
-184/255 Test #186: range.v3.test.view.conversion .....................   Passed    0.01 sec
-185/255 Test #187: range.v3.test.view.counted ........................   Passed    0.01 sec
-186/255 Test #188: range.v3.test.view.cycle ..........................   Passed    0.01 sec
+191/255 Test #191: range.v3.test.view.drop_exactly ...................   Passed    0.01 sec
         Start 192: range.v3.test.view.drop_while
+192/255 Test #192: range.v3.test.view.drop_while .....................   Passed    0.00 sec
         Start 193: range.v3.test.view.drop_last
+193/255 Test #193: range.v3.test.view.drop_last ......................   Passed    0.01 sec
         Start 194: range.v3.test.view.enumerate
-187/255 Test #189: range.v3.test.view.delimit ........................   Passed    0.01 sec
-188/255 Test #190: range.v3.test.view.drop ...........................   Passed    0.01 sec
-189/255 Test #191: range.v3.test.view.drop_exactly ...................   Passed    0.01 sec
+194/255 Test #194: range.v3.test.view.enumerate ......................   Passed    0.00 sec
         Start 195: range.v3.test.view.exclusive_scan
+195/255 Test #195: range.v3.test.view.exclusive_scan .................   Passed    0.01 sec
         Start 196: range.v3.test.view.facade
+196/255 Test #196: range.v3.test.view.facade .........................   Passed    0.01 sec
         Start 197: range.v3.test.view.generate
-190/255 Test #192: range.v3.test.view.drop_while .....................   Passed    0.01 sec
-191/255 Test #193: range.v3.test.view.drop_last ......................   Passed    0.01 sec
-192/255 Test #194: range.v3.test.view.enumerate ......................   Passed    0.01 sec
+197/255 Test #197: range.v3.test.view.generate .......................   Passed    0.01 sec
         Start 198: range.v3.test.view.generate_n
+198/255 Test #198: range.v3.test.view.generate_n .....................   Passed    0.01 sec
         Start 199: range.v3.test.view.getlines
+199/255 Test #199: range.v3.test.view.getlines .......................   Passed    0.01 sec
         Start 200: range.v3.test.view.group_by
-193/255 Test #195: range.v3.test.view.exclusive_scan .................   Passed    0.01 sec
-194/255 Test #196: range.v3.test.view.facade .........................   Passed    0.01 sec
-195/255 Test #197: range.v3.test.view.generate .......................   Passed    0.01 sec
+200/255 Test #200: range.v3.test.view.group_by .......................   Passed    0.01 sec
         Start 201: range.v3.test.view.indirect
+201/255 Test #201: range.v3.test.view.indirect .......................   Passed    0.01 sec
         Start 202: range.v3.test.view.intersperse
+202/255 Test #202: range.v3.test.view.intersperse ....................   Passed    0.01 sec
         Start 203: range.v3.test.view.iota
-196/255 Test #198: range.v3.test.view.generate_n .....................   Passed    0.01 sec
-197/255 Test #199: range.v3.test.view.getlines .......................   Passed    0.01 sec
-198/255 Test #200: range.v3.test.view.group_by .......................   Passed    0.01 sec
+203/255 Test #203: range.v3.test.view.iota ...........................   Passed    0.01 sec
         Start 204: range.v3.test.view.istream
+204/255 Test #204: range.v3.test.view.istream ........................   Passed    0.01 sec
         Start 205: range.v3.test.view.iterator_range
+205/255 Test #205: range.v3.test.view.iterator_range .................   Passed    0.01 sec
         Start 206: range.v3.test.view.join
-199/255 Test #201: range.v3.test.view.indirect .......................   Passed    0.01 sec
-200/255 Test #202: range.v3.test.view.intersperse ....................   Passed    0.01 sec
-201/255 Test #203: range.v3.test.view.iota ...........................   Passed    0.01 sec
+206/255 Test #206: range.v3.test.view.join ...........................   Passed    0.01 sec
         Start 207: range.v3.test.view.linear_distribute
+207/255 Test #207: range.v3.test.view.linear_distribute ..............   Passed    0.01 sec
         Start 208: range.v3.test.view.map
+208/255 Test #208: range.v3.test.view.map ............................   Passed    0.01 sec
         Start 209: range.v3.test.view.move
-202/255 Test #204: range.v3.test.view.istream ........................   Passed    0.01 sec
-203/255 Test #205: range.v3.test.view.iterator_range .................   Passed    0.01 sec
-204/255 Test #206: range.v3.test.view.join ...........................   Passed    0.01 sec
+209/255 Test #209: range.v3.test.view.move ...........................   Passed    0.01 sec
         Start 210: range.v3.test.view.partial_sum
+210/255 Test #210: range.v3.test.view.partial_sum ....................   Passed    0.01 sec
         Start 211: range.v3.test.view.repeat
+211/255 Test #211: range.v3.test.view.repeat .........................   Passed    0.01 sec
         Start 212: range.v3.test.view.remove
-205/255 Test #207: range.v3.test.view.linear_distribute ..............   Passed    0.01 sec
-206/255 Test #208: range.v3.test.view.map ............................   Passed    0.01 sec
-207/255 Test #209: range.v3.test.view.move ...........................   Passed    0.01 sec
+212/255 Test #212: range.v3.test.view.remove .........................   Passed    0.01 sec
         Start 213: range.v3.test.view.remove_if
+213/255 Test #213: range.v3.test.view.remove_if ......................   Passed    0.01 sec
         Start 214: range.v3.test.view.replace
+214/255 Test #214: range.v3.test.view.replace ........................   Passed    0.01 sec
         Start 215: range.v3.test.view.replace_if
-208/255 Test #210: range.v3.test.view.partial_sum ....................   Passed    0.01 sec
-209/255 Test #211: range.v3.test.view.repeat .........................   Passed    0.01 sec
-210/255 Test #212: range.v3.test.view.remove .........................   Passed    0.00 sec
+215/255 Test #215: range.v3.test.view.replace_if .....................   Passed    0.01 sec
         Start 216: range.v3.test.view.reverse
+216/255 Test #216: range.v3.test.view.reverse ........................   Passed    0.01 sec
         Start 217: range.v3.test.view.sample
+217/255 Test #217: range.v3.test.view.sample .........................   Passed    0.01 sec
         Start 218: range.v3.test.view.set_difference
-211/255 Test #213: range.v3.test.view.remove_if ......................   Passed    0.01 sec
-212/255 Test #214: range.v3.test.view.replace ........................   Passed    0.01 sec
-213/255 Test #215: range.v3.test.view.replace_if .....................   Passed    0.00 sec
+218/255 Test #218: range.v3.test.view.set_difference .................   Passed    0.01 sec
         Start 219: range.v3.test.view.set_intersection
+219/255 Test #219: range.v3.test.view.set_intersection ...............   Passed    0.00 sec
         Start 220: range.v3.test.view.set_symmetric_difference
+220/255 Test #220: range.v3.test.view.set_symmetric_difference .......   Passed    0.01 sec
         Start 221: range.v3.test.view.set_union
-214/255 Test #216: range.v3.test.view.reverse ........................   Passed    0.01 sec
-215/255 Test #217: range.v3.test.view.sample .........................   Passed    0.01 sec
+221/255 Test #221: range.v3.test.view.set_union ......................   Passed    0.00 sec
         Start 222: range.v3.test.view.slice
+222/255 Test #222: range.v3.test.view.slice ..........................   Passed    0.00 sec
         Start 223: range.v3.test.view.sliding
-216/255 Test #218: range.v3.test.view.set_difference .................   Passed    0.01 sec
-217/255 Test #219: range.v3.test.view.set_intersection ...............   Passed    0.01 sec
+223/255 Test #223: range.v3.test.view.sliding ........................   Passed    0.00 sec
         Start 224: range.v3.test.view.span
+224/255 Test #224: range.v3.test.view.span ...........................   Passed    0.01 sec
         Start 225: range.v3.test.view.split
-218/255 Test #220: range.v3.test.view.set_symmetric_difference .......   Passed    0.01 sec
-219/255 Test #221: range.v3.test.view.set_union ......................   Passed    0.01 sec
+225/255 Test #225: range.v3.test.view.split ..........................   Passed    0.01 sec
         Start 226: range.v3.test.view.stride
+226/255 Test #226: range.v3.test.view.stride .........................   Passed    0.01 sec
         Start 227: range.v3.test.view.subrange
-220/255 Test #222: range.v3.test.view.slice ..........................   Passed    0.01 sec
-221/255 Test #223: range.v3.test.view.sliding ........................   Passed    0.01 sec
-222/255 Test #224: range.v3.test.view.span ...........................   Passed    0.01 sec
-223/255 Test #225: range.v3.test.view.split ..........................   Passed    0.01 sec
+227/255 Test #227: range.v3.test.view.subrange .......................   Passed    0.01 sec
         Start 228: range.v3.test.view.tail
+228/255 Test #228: range.v3.test.view.tail ...........................   Passed    0.00 sec
         Start 229: range.v3.test.view.take
+229/255 Test #229: range.v3.test.view.take ...........................   Passed    0.00 sec
         Start 230: range.v3.test.view.take_exactly
+230/255 Test #230: range.v3.test.view.take_exactly ...................   Passed    0.00 sec
         Start 231: range.v3.test.view.take_last
-224/255 Test #226: range.v3.test.view.stride .........................   Passed    0.01 sec
-225/255 Test #227: range.v3.test.view.subrange .......................   Passed    0.01 sec
+231/255 Test #231: range.v3.test.view.take_last ......................   Passed    0.00 sec
         Start 232: range.v3.test.view.take_while
+232/255 Test #232: range.v3.test.view.take_while .....................   Passed    0.00 sec
         Start 233: range.v3.test.view.tokenize
-226/255 Test #228: range.v3.test.view.tail ...........................   Passed    0.01 sec
-227/255 Test #229: range.v3.test.view.take ...........................   Passed    0.01 sec
-228/255 Test #230: range.v3.test.view.take_exactly ...................   Passed    0.01 sec
+233/255 Test #233: range.v3.test.view.tokenize .......................   Passed    0.00 sec
         Start 234: range.v3.test.view.transform
+234/255 Test #234: range.v3.test.view.transform ......................   Passed    0.00 sec
         Start 235: range.v3.test.view.trim
+235/255 Test #235: range.v3.test.view.trim ...........................   Passed    0.00 sec
         Start 236: range.v3.test.view.unique
-229/255 Test #231: range.v3.test.view.take_last ......................   Passed    0.01 sec
-230/255 Test #232: range.v3.test.view.take_while .....................   Passed    0.01 sec
-231/255 Test #233: range.v3.test.view.tokenize .......................   Passed    0.01 sec
+236/255 Test #236: range.v3.test.view.unique .........................   Passed    0.00 sec
         Start 237: range.v3.test.view.view
+237/255 Test #237: range.v3.test.view.view ...........................   Passed    0.00 sec
         Start 238: range.v3.test.view.zip
+238/255 Test #238: range.v3.test.view.zip ............................   Passed    0.00 sec
         Start 239: range.v3.test.view.shared
-232/255 Test #234: range.v3.test.view.transform ......................   Passed    0.01 sec
-233/255 Test #235: range.v3.test.view.trim ...........................   Passed    0.01 sec
-234/255 Test #236: range.v3.test.view.unique .........................   Passed    0.01 sec
+239/255 Test #239: range.v3.test.view.shared .........................   Passed    0.00 sec
         Start 240: range.v3.example.comprehensions
+240/255 Test #240: range.v3.example.comprehensions ...................   Passed    0.01 sec
         Start 241: range.v3.example.hello
+241/255 Test #241: range.v3.example.hello ............................   Passed    0.00 sec
         Start 242: range.v3.example.count
-235/255 Test #237: range.v3.test.view.view ...........................   Passed    0.01 sec
-236/255 Test #238: range.v3.test.view.zip ............................   Passed    0.01 sec
+242/255 Test #242: range.v3.example.count ............................   Passed    0.00 sec
         Start 243: range.v3.example.count_if
+243/255 Test #243: range.v3.example.count_if .........................   Passed    0.00 sec
         Start 244: range.v3.example.any_all_none_of
-237/255 Test #239: range.v3.test.view.shared .........................   Passed    0.01 sec
-238/255 Test #240: range.v3.example.comprehensions ...................   Passed    0.01 sec
-239/255 Test #241: range.v3.example.hello ............................   Passed    0.01 sec
-240/255 Test #242: range.v3.example.count ............................   Passed    0.01 sec
+244/255 Test #244: range.v3.example.any_all_none_of ..................   Passed    0.00 sec
         Start 245: range.v3.example.for_each_sequence
+245/255 Test #245: range.v3.example.for_each_sequence ................   Passed    0.00 sec
         Start 246: range.v3.example.for_each_assoc
+246/255 Test #246: range.v3.example.for_each_assoc ...................   Passed    0.01 sec
         Start 247: range.v3.example.is_sorted
+247/255 Test #247: range.v3.example.is_sorted ........................   Passed    0.00 sec
         Start 248: range.v3.example.find
-241/255 Test #243: range.v3.example.count_if .........................   Passed    0.01 sec
-242/255 Test #244: range.v3.example.any_all_none_of ..................   Passed    0.01 sec
+248/255 Test #248: range.v3.example.find .............................   Passed    0.00 sec
         Start 249: range.v3.example.filter_transform
+249/255 Test #249: range.v3.example.filter_transform .................   Passed    0.00 sec
         Start 250: range.v3.example.accumulate_ints
-243/255 Test #245: range.v3.example.for_each_sequence ................   Passed    0.01 sec
-244/255 Test #246: range.v3.example.for_each_assoc ...................   Passed    0.01 sec
-245/255 Test #247: range.v3.example.is_sorted ........................   Passed    0.01 sec
+250/255 Test #250: range.v3.example.accumulate_ints ..................   Passed    0.00 sec
         Start 251: range.v3.example.comprehension_conversion
+251/255 Test #251: range.v3.example.comprehension_conversion .........   Passed    0.00 sec
         Start 252: range.v3.example.sort_unique
+252/255 Test #252: range.v3.example.sort_unique ......................   Passed    0.00 sec
         Start 253: range.v3.example.view.transform
-246/255 Test #248: range.v3.example.find .............................   Passed    0.01 sec
-247/255 Test #249: range.v3.example.filter_transform .................   Passed    0.01 sec
-248/255 Test #250: range.v3.example.accumulate_ints ..................   Passed    0.01 sec
+253/255 Test #253: range.v3.example.view.transform ...................   Passed    0.00 sec
         Start 254: range.v3.example.view.ints
+254/255 Test #254: range.v3.example.view.ints ........................   Passed    0.01 sec
         Start 255: range.v3.example.view.filter
-249/255 Test #251: range.v3.example.comprehension_conversion .........   Passed    0.01 sec
-250/255 Test #252: range.v3.example.sort_unique ......................   Passed    0.01 sec
-251/255 Test #253: range.v3.example.view.transform ...................   Passed    0.01 sec
-252/255 Test #254: range.v3.example.view.ints ........................   Passed    0.00 sec
-253/255 Test #255: range.v3.example.view.filter ......................   Passed    0.00 sec
-254/255 Test #137: range.v3.test.alg.stable_sort .....................   Passed    0.20 sec
-255/255 Test #134: range.v3.test.alg.sort ............................   Passed    0.22 sec
+255/255 Test #255: range.v3.example.view.filter ......................   Passed    0.01 sec
 
 100% tests passed, 0 tests failed out of 255
 
-Total Test time (real) =   0.47 sec
-CTEST rc=0
+Total Test time (real) =   2.06 sec
