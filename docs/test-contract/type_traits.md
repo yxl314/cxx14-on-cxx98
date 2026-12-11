@@ -343,7 +343,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 | 机器 / 工具链 | 档位 | 状态 |
 |---|---|---|
 | 本机 Linux g++ 15.2 / clang++ 22.1 | C++98 + `-std=c++11/14` 标准模式 | **本轮已验**（§9.1） |
-| g++ 4.4.7 / clang 3.4 | C++98（严格档） | 待 Lead 复验（平台层 code review：`CXX14_TT_CXX11=0`、`_EXPR_PROBE=0`，全部回退 C++98 档；注意 **clang 的 C++98 档仍提供 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族按内建精确、g++ 无内建 → 保守近似**，§7 #5 已登记，回归测试按能力宏分档断言） |
+| g++ 4.4.7 / clang 3.4 | C++98（严格档） | 待 Lead 复验（平台层 code review：`CXX14_TT_CXX11=0`、`_EXPR_PROBE=0`，全部回退 C++98 档；注意 **clang 的 C++98 档仍提供 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族按内建精确、g++ 无内建 → 保守近似**，§7 #5 已登记，回归测试按能力宏分档断言）；**centos6 g++ 4.4.7 预验收**：回归测试已消除「宏实参内 `T(...)()`」形态（旧 g++ C++98 解析为“返回函数的类型声明”），改为 `typedef` + 具名对象表达 value/转换/调用三面断言，clang3.4 同解析路径 |
 | MSVC 19.51（`/std:c++14 /W4`） | 标准模式（`_MSVC_LANG` 判定） | 待 Lead 复验 |
 | macOS Apple clang 双编译器 | C++98 + 标准模式 | 待 Lead 复验 |
 
