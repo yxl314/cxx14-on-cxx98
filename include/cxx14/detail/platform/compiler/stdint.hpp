@@ -1,99 +1,52 @@
 #ifndef CXX14_DETAIL_BITSET_STDINT_HPP
 #define CXX14_DETAIL_BITSET_STDINT_HPP 1
 
-// cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail，不新增公开头）
+// cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail；公开面见
+// <cxx14/cstdint.hpp>）
 //
-// C++98 没有 <stdint.h> 的 C++ 包装，而 GCC 6.4 <bitset>/<atomic> 的源码行需要
-// unsigned long long 与 intptr_t/uintptr_t/intmax_t/uintmax_t；直接写 long long
-// 会在 -pedantic 下触发 -Wlong-long 错误。
+// 别名**统一取宿主 C 库 <stdint.h> 的 typedef**（B13-AUDIT-01）：
+//   * exact/least/ptr/max 族：编译器内建 __INT*_TYPE__ 与宿主 typedef 同型；
+//   * **fast 族由实现定义**（"最快 ≥N 位"）：clang Linux 的内建
+//     __INT_FAST16/32_TYPE__ = short/int，而 glibc LP64 的 int_fast16/32_t =
+//     long/long、ILP32 的 int_fast16_t = int —— 内建 fast 族与 C 库 fast 族
+//     **不保证同型**。公开面 cxx14::int_fast16_t 必须与 std::int_fast16_t 同型
+//     才能 1:1 替换（混用宿主 INT_FAST16_MIN 才不会常量转换/变值），故类型与
+//     limits/常量宏统一取同一来源：宿主 <stdint.h>。
+//   * C++98 没有 <stdint.h> 的 C++ 包装，但 C99 <stdint.h> 在目标平台
+//     （glibc/libc++/MSVC/mingw）均可用；本目录是 compiler 轴后端，允许 include
+//     C99 定宽类型头（probe_std_deps S1/S6 的 C99 owner 目录）。
+//   * 旧 glibc（CentOS 6 / glibc 2.12）在 C++98 下用
+//     __STDC_LIMIT_MACROS / __STDC_CONSTANT_MACROS 门控 limits 与常量构造宏
+//     （B13-AUDIT-02）：include 前临时定义、include 后恢复用户原状态。
 //
-// 优先自包含：用 __INT8_TYPE__…__INTMAX_TYPE__ 等编译器内建宏直接 typedef，只在
-// 编译器缺这些宏时回退 <stdint.h>（如 el6 的
-// g++ 4.4.7 只有 __INTMAX_TYPE__ 系列，即走回退）。`__extension__` 抑制 64 位类型
-// 在 LLP64/32 位目标上展开成 long long 时的 -pedantic 告警。
-//
+// 历史：B13 之前用 __INT*_TYPE__ 内建宏 + __extension__ 规避 -Wlong-long 拼写；
+// 该路径已被宿主 typedef 取代（无 long long 拼写，且 fast 族类型正确）。
 // 别名只在 cxx14::detail 内部可见；本文件不是公开模块头。
 
 #include <cstddef>
 
-#if defined(__GNUC__) || defined(__clang__)
-# define CXX14_DETAIL_STDINT_EXT __extension__
-#else
-# define CXX14_DETAIL_STDINT_EXT
+/* 旧 glibc C++98 的宏门控：只在「用户未定义」时临时定义，include 后恢复原状态
+ * （C++11 起标准头无条件提供这些宏；对它们先定义再恢复无副作用）。哨兵宏在
+ * include 后 #undef，不产生残留宏。 */
+#if !defined(__STDC_LIMIT_MACROS)
+# define CXX14_DETAIL_STDINT_LIMIT_MACROS_DEFINED 1
+# define __STDC_LIMIT_MACROS 1
 #endif
-
-#if defined(__INT8_TYPE__) && defined(__INT16_TYPE__) \
-    && defined(__INT32_TYPE__) && defined(__INT64_TYPE__) \
-    && defined(__UINT8_TYPE__) && defined(__UINT16_TYPE__) \
-    && defined(__UINT32_TYPE__) && defined(__UINT64_TYPE__) \
-    && defined(__INT_LEAST8_TYPE__) && defined(__INT_LEAST16_TYPE__) \
-    && defined(__INT_LEAST32_TYPE__) && defined(__INT_LEAST64_TYPE__) \
-    && defined(__UINT_LEAST8_TYPE__) && defined(__UINT_LEAST16_TYPE__) \
-    && defined(__UINT_LEAST32_TYPE__) && defined(__UINT_LEAST64_TYPE__) \
-    && defined(__INT_FAST8_TYPE__) && defined(__INT_FAST16_TYPE__) \
-    && defined(__INT_FAST32_TYPE__) && defined(__INT_FAST64_TYPE__) \
-    && defined(__UINT_FAST8_TYPE__) && defined(__UINT_FAST16_TYPE__) \
-    && defined(__UINT_FAST32_TYPE__) && defined(__UINT_FAST64_TYPE__) \
-    && defined(__INTPTR_TYPE__) && defined(__UINTPTR_TYPE__) \
-    && defined(__INTMAX_TYPE__) && defined(__UINTMAX_TYPE__)
-/* 优先路径：完全用编译器内建宏，不包含 <stdint.h>（C99 头）。 */
-
-namespace cxx14
-{
-namespace detail
-{
-
-#if defined(__GNUC__) && !defined(__clang__) \
-    && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wlong-long"
+#if !defined(__STDC_CONSTANT_MACROS)
+# define CXX14_DETAIL_STDINT_CONSTANT_MACROS_DEFINED 1
+# define __STDC_CONSTANT_MACROS 1
 #endif
-CXX14_DETAIL_STDINT_EXT typedef __INT8_TYPE__ int8_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT16_TYPE__ int16_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT32_TYPE__ int32_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT64_TYPE__ int64_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT8_TYPE__ uint8_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT16_TYPE__ uint16_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT32_TYPE__ uint32_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT64_TYPE__ uint64_t;
-
-CXX14_DETAIL_STDINT_EXT typedef __INT_LEAST8_TYPE__ int_least8_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_LEAST16_TYPE__ int_least16_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_LEAST32_TYPE__ int_least32_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_LEAST64_TYPE__ int_least64_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_LEAST8_TYPE__ uint_least8_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_LEAST16_TYPE__ uint_least16_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_LEAST32_TYPE__ uint_least32_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_LEAST64_TYPE__ uint_least64_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_FAST8_TYPE__ int_fast8_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_FAST16_TYPE__ int_fast16_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_FAST32_TYPE__ int_fast32_t;
-CXX14_DETAIL_STDINT_EXT typedef __INT_FAST64_TYPE__ int_fast64_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_FAST8_TYPE__ uint_fast8_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_FAST16_TYPE__ uint_fast16_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_FAST32_TYPE__ uint_fast32_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINT_FAST64_TYPE__ uint_fast64_t;
-
-CXX14_DETAIL_STDINT_EXT typedef __INTPTR_TYPE__ intptr_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINTPTR_TYPE__ uintptr_t;
-
-CXX14_DETAIL_STDINT_EXT typedef __INTMAX_TYPE__ intmax_t;
-CXX14_DETAIL_STDINT_EXT typedef __UINTMAX_TYPE__ uintmax_t;
-
-} // namespace detail
-} // namespace cxx14
-#if defined(__GNUC__) && !defined(__clang__) \
-    && (__GNUC__ > 4 || (__GNUC__ == 4 && __GNUC_MINOR__ >= 6))
-# pragma GCC diagnostic pop
-#endif
-
-#undef CXX14_DETAIL_STDINT_EXT
-
-#else
-/* 回退路径：编译器不提供定宽类型内建宏（如 g++ 4.4.7），只能用 C99
- * <stdint.h>（glibc 从早期版本即提供；C++98 编译器通常也可用）。 */
 
 #include <stdint.h>
+
+#if defined(CXX14_DETAIL_STDINT_LIMIT_MACROS_DEFINED)
+# undef __STDC_LIMIT_MACROS
+# undef CXX14_DETAIL_STDINT_LIMIT_MACROS_DEFINED
+#endif
+#if defined(CXX14_DETAIL_STDINT_CONSTANT_MACROS_DEFINED)
+# undef __STDC_CONSTANT_MACROS
+# undef CXX14_DETAIL_STDINT_CONSTANT_MACROS_DEFINED
+#endif
 
 namespace cxx14
 {
@@ -135,7 +88,5 @@ typedef ::uintmax_t uintmax_t;
 
 } // namespace detail
 } // namespace cxx14
-
-#endif // 编译器内建定宽类型宏
 
 #endif // CXX14_DETAIL_BITSET_STDINT_HPP

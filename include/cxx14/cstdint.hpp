@@ -22,16 +22,23 @@
 //     UINTPTR_MAX、INTMAX_MIN/MAX、UINTMAX_MAX、PTRDIFF_MIN/MAX、SIZE_MAX；
 //   * 常量构造宏：INT8_C … INT64_C、UINT8_C … UINT64_C、INTMAX_C、UINTMAX_C。
 //
-// 平台回退策略（严格档保证）：
-//   * 64 位类型不直接写 `long long`：统一取自 detail/platform/compiler/stdint.hpp
-//     （GCC 4.5+/Clang 用 __INT*_TYPE__ 内建宏 + __extension__/诊断窗口；
-//     GCC 4.4 等回退 C99 <stdint.h>），保证 -pedantic-errors -Werror 下无
-//     -Wlong-long。
-//   * 没有定宽类型的编译器（极少）由 <stdint.h> 回退提供；两者都缺则该平台
-//     不满足本库「C++98 + 定宽整型」支持面（结构性不可用，非本头静默降级）。
+// 类型/宏来源（B13-AUDIT-01/02 修正）：
+//   * 30 个类型别名与 55 个 limits/常量宏**统一取宿主 <stdint.h>**：fast 族由
+//     实现定义（"最快 ≥N 位"），编译器内建 __INT_FAST16/32_TYPE__ 与 C 库的
+//     int_fast16/32_t 不保证同型（clang Linux：内建 short/int，glibc LP64：
+//     long/long）；本库承诺 `cxx14::int_fast16_t` 与 `std::int_fast16_t`
+//     **同型**（1:1 替换、可与宿主 fast 宏混用），故类型与宏同源取宿主。
+//   * 旧 glibc（CentOS 6 / glibc 2.12）在 C++98 下用
+//     __STDC_LIMIT_MACROS / __STDC_CONSTANT_MACROS 门控 limits 与常量构造宏：
+//     detail 头 include 前临时定义、include 后恢复（消费方无需自行定义）。
+//   * 64 位类型不再写 `long long` 拼写（宿主 typedef 无该拼写），
+//     -pedantic-errors -Werror 严格档无 -Wlong-long；宏展开的告警面与宿主
+//     `<stdint.h>` 同形（detail 头按系统头处理）。
+//   * 没有 C99 <stdint.h> 的极老平台不满足本库「C++98 + 定宽整型」支持面
+//     （结构性不可用，非本头静默降级）。
 //
-// 与宿主 <cstdint>/<stdint.h> 共存：MIN/MAX 宏全部 `#ifndef` 守卫，两种
-// include 顺序都无重定义告警（宿主定义优先，本头只补缺）。
+// 与宿主 <cstdint>/<stdint.h> 共存：宏全部 `#ifndef` 守卫，两种 include 顺序
+// 都无重定义告警（宿主定义优先，本头只补缺）。
 //
 // 不提供（C 类，见 docs/test-contract/cxx14.md）：WCHAR_MIN/MAX、
 //   SIG_ATOMIC_MIN/MAX（wchar/信号原子域，非定宽整型）。
