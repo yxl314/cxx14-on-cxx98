@@ -12,9 +12,33 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+/* B13：定宽/尺寸类型改用本仓公开头。`<cstddef>` 因 B13/M3 例外（max_align_t
+ * 对齐 shim，PORTING §14.5）显式保留；`<cstdint>` **仅**供下方 B13 同型
+ * static_assert（迁移等价性证据）使用，不属于 CQ 代码迁移面。 */
 #include <cstddef>
+#include <cstdint>
+#include <cxx14/cstddef.hpp>
+#include <cxx14/cstdint.hpp>
 #include <string>
 #include <iterator>
+
+/* ── B13 迁移等价性证据（M1/M2）────────────────────────────────────────────
+ * cxx14 定宽整型/尺寸类型与宿主 std 同型 ⇒ 迁移只是拼写替换，不改 ABI、重载
+ * 决议与语义。本块按设计保留 `std::` 拼写（仅此块），不参与“迁移面 grep”。
+ * 注意：`max_align_t` 不在此列——B13/M3 的 B 类例外（对齐语义不可 1:1，CQ
+ * 继续使用宿主 std::max_align_t，见 PORTING §14.5）。 */
+static_assert(::cxx14::is_same< ::cxx14::uint8_t,   ::std::uint8_t >::value,   "B13: uint8_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::uint16_t,  ::std::uint16_t >::value,  "B13: uint16_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::uint32_t,  ::std::uint32_t >::value,  "B13: uint32_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::uint64_t,  ::std::uint64_t >::value,  "B13: uint64_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::int8_t,    ::std::int8_t >::value,    "B13: int8_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::int16_t,   ::std::int16_t >::value,   "B13: int16_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::int32_t,   ::std::int32_t >::value,   "B13: int32_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::int64_t,   ::std::int64_t >::value,   "B13: int64_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::uintptr_t, ::std::uintptr_t >::value, "B13: uintptr_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::intptr_t,  ::std::intptr_t >::value,  "B13: intptr_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::size_t,    ::std::size_t >::value,    "B13: size_t must be same type");
+static_assert(::cxx14::is_same< ::cxx14::ptrdiff_t, ::std::ptrdiff_t >::value, "B13: ptrdiff_t must be same type");
 
 struct MakeSureCustomNewCanPeacefullyCoexist;
 void* operator new(size_t size, MakeSureCustomNewCanPeacefullyCoexist* x);
@@ -38,7 +62,10 @@ namespace {
 	struct tracking_allocator
 	{
 		union tag {
-			std::size_t size;
+			cxx14::size_t size;
+			/* B13/M3（B 类例外）：max_align_t 保留宿主类型——本 shim 用平台
+			 * max_align_t 校验跟踪分配器返回块的对齐参照；cxx14::max_align_t
+			 * 只承诺“对齐不更小”，不可 1:1 替代（PORTING §14.5）。 */
 #ifdef __GNUC__
 			max_align_t dummy;		// GCC forgot to add it to std:: for a while
 #else
@@ -46,7 +73,7 @@ namespace {
 #endif
 		};
 		
-		static inline void* malloc(std::size_t size)
+		static inline void* malloc(cxx14::size_t size)
 		{
 			auto ptr = std::malloc(size + sizeof(tag));
 			if (ptr) {
@@ -67,18 +94,18 @@ namespace {
 			std::free(ptr);
 		}
 		
-		static inline std::size_t current_usage() { return usage.load(); }
+		static inline cxx14::size_t current_usage() { return usage.load(); }
 		
 	private:
-		static ::cxx14::atomic<std::size_t> usage;
+		static ::cxx14::atomic<cxx14::size_t> usage;
 	};
 	
-	::cxx14::atomic<std::size_t> tracking_allocator::usage(0);
+	::cxx14::atomic<cxx14::size_t> tracking_allocator::usage(0);
 }
 
 struct corealgos_allocator
 {
-	static inline void* malloc(std::size_t size) { return tracking_allocator::malloc(size); }
+	static inline void* malloc(cxx14::size_t size) { return tracking_allocator::malloc(size); }
 	static inline void free(void* ptr) { tracking_allocator::free(ptr); }
 };
 
@@ -93,15 +120,15 @@ namespace moodycamel
 {
 struct MallocTrackingTraits : public ConcurrentQueueDefaultTraits
 {
-	static inline void* malloc(std::size_t size) { return tracking_allocator::malloc(size); }
+	static inline void* malloc(cxx14::size_t size) { return tracking_allocator::malloc(size); }
 	static inline void free(void* ptr) { tracking_allocator::free(ptr); }
 };
 
-template<std::size_t BlockSize = ConcurrentQueueDefaultTraits::BLOCK_SIZE, std::size_t InitialIndexSize = ConcurrentQueueDefaultTraits::EXPLICIT_INITIAL_INDEX_SIZE, bool RecycleBlocks = ConcurrentQueueDefaultTraits::RECYCLE_ALLOCATED_BLOCKS>
+template<cxx14::size_t BlockSize = ConcurrentQueueDefaultTraits::BLOCK_SIZE, cxx14::size_t InitialIndexSize = ConcurrentQueueDefaultTraits::EXPLICIT_INITIAL_INDEX_SIZE, bool RecycleBlocks = ConcurrentQueueDefaultTraits::RECYCLE_ALLOCATED_BLOCKS>
 struct TestTraits : public MallocTrackingTraits
 {
-	typedef std::size_t size_t;
-	typedef uint64_t index_t;
+	typedef cxx14::size_t size_t;
+	typedef cxx14::uint64_t index_t;
 	
 	static const size_t BLOCK_SIZE = BlockSize;
 	static const size_t EXPLICIT_INITIAL_INDEX_SIZE = InitialIndexSize;
@@ -120,14 +147,14 @@ struct TestTraits : public MallocTrackingTraits
 
 struct SmallIndexTraits : public MallocTrackingTraits
 {
-	typedef uint16_t size_t;
-	typedef uint16_t index_t;
+	typedef cxx14::uint16_t size_t;
+	typedef cxx14::uint16_t index_t;
 };
 
 struct ExtraSmallIndexTraits : public MallocTrackingTraits
 {
-	typedef uint8_t size_t;
-	typedef uint8_t index_t;
+	typedef cxx14::uint8_t size_t;
+	typedef cxx14::uint8_t index_t;
 };
 
 struct LargeTraits : public MallocTrackingTraits
@@ -301,17 +328,17 @@ struct MOODYCAMEL_ALIGNAS(SUPER_ALIGNMENT) VeryAligned {
 	int value;
 
 	VeryAligned() MOODYCAMEL_NOEXCEPT : value(0) {
-		if (reinterpret_cast<uintptr_t>(this) % SUPER_ALIGNMENT != 0)
+		if (reinterpret_cast<cxx14::uintptr_t>(this) % SUPER_ALIGNMENT != 0)
 			++errors;
 	}
 
 	VeryAligned(int value) MOODYCAMEL_NOEXCEPT : value(value) {
-		if (reinterpret_cast<uintptr_t>(this) % SUPER_ALIGNMENT != 0)
+		if (reinterpret_cast<cxx14::uintptr_t>(this) % SUPER_ALIGNMENT != 0)
 			++errors;
 	}
 
 	VeryAligned(VeryAligned&& x) MOODYCAMEL_NOEXCEPT : value(x.value) {
-		if (reinterpret_cast<uintptr_t>(this) % SUPER_ALIGNMENT != 0)
+		if (reinterpret_cast<cxx14::uintptr_t>(this) % SUPER_ALIGNMENT != 0)
 			++errors;
 		x.value = 0;
 	}
@@ -419,7 +446,7 @@ public:
 	bool circular_less_than()
 	{
 		{
-			uint32_t a, b;
+			cxx14::uint32_t a, b;
 			
 			a = 0; b = 100;
 			ASSERT_OR_FAIL(details::circular_less_than(a, b));
@@ -471,7 +498,7 @@ public:
 		}
 		
 		{
-			uint16_t a, b;
+			cxx14::uint16_t a, b;
 			
 			a = 0; b = 100;
 			ASSERT_OR_FAIL(details::circular_less_than(a, b));
@@ -1397,8 +1424,8 @@ public:
 			
 			std::vector<SimpleThread> threads(MAX_THREADS);
 			for (int rep = 0; rep != 2; ++rep) {
-				for (std::size_t tid = 0; tid != threads.size(); ++tid) {
-					threads[tid] = SimpleThread([&](std::size_t tid) {
+				for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
+					threads[tid] = SimpleThread([&](cxx14::size_t tid) {
 						for (volatile int i = 0; i != 4096; ++i) {
 							continue;
 						}
@@ -1408,16 +1435,16 @@ public:
 						}
 					}, tid);
 				}
-				for (std::size_t tid = 0; tid != threads.size(); ++tid) {
+				for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
 					threads[tid].join();
 				}
 				std::vector<bool> seenIds(threads.size());
-				for (std::size_t i = 0; i != threads.size(); ++i) {
+				for (cxx14::size_t i = 0; i != threads.size(); ++i) {
 					ASSERT_OR_FAIL(q.try_dequeue(item));
 					ASSERT_OR_FAIL(!seenIds[item]);
 					seenIds[item] = true;
 				}
-				for (std::size_t i = 0; i != seenIds.size(); ++i) {
+				for (cxx14::size_t i = 0; i != seenIds.size(); ++i) {
 					ASSERT_OR_FAIL(seenIds[i]);
 				}
 				ASSERT_OR_FAIL(Traits::malloc_count() <= 2 * MAX_THREADS + 1);
@@ -1431,8 +1458,8 @@ public:
 			// Test many threads and implicit queues being created and destroyed concurrently
 			std::vector<SimpleThread> threads(32);
 			std::vector<bool> success(threads.size(), true);
-			for (std::size_t tid = 0; tid != threads.size(); ++tid) {
-				threads[tid] = SimpleThread([&](std::size_t tid) {
+			for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
+				threads[tid] = SimpleThread([&](cxx14::size_t tid) {
 					for (int i = 0; i != 5; ++i) {
 						ConcurrentQueue<int, MallocTrackingTraits> q(1);
 						q.enqueue(i);
@@ -1453,7 +1480,7 @@ public:
 					}
 				}, tid);
 			}
-			for (std::size_t tid = 0; tid != threads.size(); ++tid) {
+			for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
 				threads[tid].join();
 				ASSERT_OR_FAIL(success[tid]);
 			}
@@ -2164,7 +2191,7 @@ public:
 									success[i] = false;
 									break;
 								}
-								for (std::size_t j = 0; j != dequeued; ++j) {
+								for (cxx14::size_t j = 0; j != dequeued; ++j) {
 									if (items[j] != prevItem + 1) {
 										success[i] = false;
 									}
@@ -2212,7 +2239,7 @@ public:
 									success[i] = false;
 									break;
 								}
-								for (std::size_t j = 0; j != dequeued; ++j) {
+								for (cxx14::size_t j = 0; j != dequeued; ++j) {
 									if (items[j] != prevItem + 1) {
 										success[i] = false;
 									}
@@ -2671,7 +2698,7 @@ public:
 					ASSERT_OR_FAIL(result.id == i);
 					ASSERT_OR_FAIL(result.moved);
 				}
-				ASSERT_OR_FAIL(q.size_approx() == (std::uint32_t)(16 - i));
+				ASSERT_OR_FAIL(q.size_approx() == (cxx14::uint32_t)(16 - i));
 			}
 			
 			ASSERT_OR_FAIL(!q.try_dequeue(result));
@@ -2914,7 +2941,7 @@ public:
 					ASSERT_OR_FAIL(result.id == i);
 					ASSERT_OR_FAIL(result.moved);
 				}
-				ASSERT_OR_FAIL(q.size_approx() == (std::uint32_t)(16 - i));
+				ASSERT_OR_FAIL(q.size_approx() == (cxx14::uint32_t)(16 - i));
 			}
 			
 			ASSERT_OR_FAIL(!q.try_dequeue(result));
@@ -3018,8 +3045,8 @@ public:
 			ThrowingMovable::reset();
 			
 			std::vector<SimpleThread> threads(6);
-			for (std::size_t tid = 0; tid != threads.size(); ++tid) {
-				threads[tid] = SimpleThread([&](std::size_t tid) {
+			for (cxx14::size_t tid = 0; tid != threads.size(); ++tid) {
+				threads[tid] = SimpleThread([&](cxx14::size_t tid) {
 					std::vector<ThrowingMovable> inVec;
 					inVec.push_back(ThrowingMovable(1));
 					inVec.push_back(ThrowingMovable(2));
@@ -3033,7 +3060,7 @@ public:
 					ProducerToken tok(q);
 					ThrowingMovable result(-1);
 					
-					for (std::size_t i = 0; i != 8192; ++i) {
+					for (cxx14::size_t i = 0; i != 8192; ++i) {
 						auto magic = (tid + 1) * i + tid * 17 + i;
 						auto op = magic & 7;
 						auto ctorThrow = (magic & 0x10) != 0;
@@ -3074,7 +3101,7 @@ public:
 					}
 				}, tid);
 			}
-			for (std::size_t i = 0; i != threads.size(); ++i) {
+			for (cxx14::size_t i = 0; i != threads.size(); ++i) {
 				threads[i].join();
 			}
 			
@@ -3943,8 +3970,8 @@ public:
 						else {
 							int items[6];
 							for (int k = 0; k < 4096;  ++k) {
-								if (std::size_t dequeued = q.try_dequeue_bulk(items, 6)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.try_dequeue_bulk(items, 6)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4019,8 +4046,8 @@ public:
 							int items[6];
 							int k;
 							for (k = 0; k < 4090; ) {
-								if (std::size_t dequeued = q.wait_dequeue_bulk(items, 6)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.wait_dequeue_bulk(items, 6)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4137,8 +4164,8 @@ public:
 						else {
 							int items[6];
 							for (int k = 0; k < 4096;  ++k) {
-								if (std::size_t dequeued = q.try_dequeue_bulk(t, items, 6)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.try_dequeue_bulk(t, items, 6)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4216,8 +4243,8 @@ public:
 							int items[6];
 							int k;
 							for (k = 0; k < 4090; ) {
-								if (std::size_t dequeued = q.wait_dequeue_bulk(t, items, 6)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.wait_dequeue_bulk(t, items, 6)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4329,8 +4356,8 @@ public:
 							int items[6];
 							int k;
 							for (k = 0; k < 4090; ) {
-								if (std::size_t dequeued = q.wait_dequeue_bulk_timed(items, 6, 1000)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.wait_dequeue_bulk_timed(items, 6, 1000)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4442,8 +4469,8 @@ public:
 							int items[6];
 							int k;
 							for (k = 0; k < 4090; ) {
-								if (std::size_t dequeued = q.wait_dequeue_bulk_timed(tok, items, 6, 1000)) {
-									for (std::size_t x = 0; x != dequeued; ++x) {
+								if (cxx14::size_t dequeued = q.wait_dequeue_bulk_timed(tok, items, 6, 1000)) {
+									for (cxx14::size_t x = 0; x != dequeued; ++x) {
 										item = items[x];
 										int thread = item >> 16;
 										item &= 0xffff;
@@ -4549,7 +4576,7 @@ public:
 			s.signal(); // Single resource available
 
 			auto fnTestSingleAcquire = [&]() {
-				for (std::size_t k = 0; k < 200000; ++k) {
+				for (cxx14::size_t k = 0; k < 200000; ++k) {
 					s.wait(TIMEOUT_US);
 					s.signal();
 				}
@@ -4567,9 +4594,9 @@ public:
 		// Test resource acquisition from multiple threads
 		{
 			const int THREADS = 4;
-			const std::size_t ITERATIONS = 200000;
+			const cxx14::size_t ITERATIONS = 200000;
 			SimpleThread threads[THREADS];
-			const std::size_t arrayItemsToWait[THREADS] = { 1, 2, 3, 7 };
+			const cxx14::size_t arrayItemsToWait[THREADS] = { 1, 2, 3, 7 };
 			LightweightSemaphore s;
 
 			for (int i = 0; i != THREADS; ++i)
@@ -4577,7 +4604,7 @@ public:
 
 			for (int i = 0; i != THREADS; ++i) {
 				threads[i] = SimpleThread([&](int tid) {
-					for (std::size_t k = 0; k < ITERATIONS; ++k)
+					for (cxx14::size_t k = 0; k < ITERATIONS; ++k)
 						s.waitMany(arrayItemsToWait[tid], TIMEOUT_US);
 				}, i);
 			}
@@ -4588,9 +4615,9 @@ public:
 		}
 		{
 			const int THREADS = 5;
-			const std::size_t ITERATIONS = 100000;
+			const cxx14::size_t ITERATIONS = 100000;
 			SimpleThread threads[THREADS];
-			const std::size_t arrayItemsToWait[THREADS] = { 0, 1, 2, 3, 7 };
+			const cxx14::size_t arrayItemsToWait[THREADS] = { 0, 1, 2, 3, 7 };
 			LightweightSemaphore s;
 
 			for (int i = 0; i != THREADS; ++i)
@@ -4599,11 +4626,11 @@ public:
 			for (int i = 0; i != THREADS; ++i) {
 				threads[i] = SimpleThread([&](int tid) {
 					if (tid == 0) {
-						for (std::size_t k = 0; k < ITERATIONS * (THREADS - 1); ++k)
+						for (cxx14::size_t k = 0; k < ITERATIONS * (THREADS - 1); ++k)
 							s.wait(TIMEOUT_US);
 					}
 					else {
-						for (std::size_t k = 0; k < ITERATIONS; ++k) {
+						for (cxx14::size_t k = 0; k < ITERATIONS; ++k) {
 							s.signal();
 							s.waitMany(arrayItemsToWait[tid], TIMEOUT_US);
 						}
@@ -4819,7 +4846,7 @@ public:
 					corealgos::ThreadLocal<TestListItem> local(initialSize);
 					std::vector<SimpleThread> threads(5 * initialSize);
 					std::vector<bool> failed(threads.size());
-					::cxx14::atomic<std::size_t> done(0);
+					::cxx14::atomic<cxx14::size_t> done(0);
 					for (size_t tid = 0; tid != threads.size(); ++tid) {
 						threads[tid] = SimpleThread([&](size_t tid) {
 							failed[tid] = false;
@@ -4939,7 +4966,7 @@ public:
 				::cxx14::array<::cxx14::atomic<int>, MAX_ENTRIES> useCounts;
 				::cxx14::array<::cxx14::atomic<bool>, MAX_ENTRIES> removed;
 				
-				for (std::size_t i = 0; i != useCounts.size(); ++i) {
+				for (cxx14::size_t i = 0; i != useCounts.size(); ++i) {
 					useCounts[i].store(0);
 					removed[i].store(false);
 				}
@@ -5109,7 +5136,7 @@ public:
 
 	bool large_traits()
 	{
-		union Elem { uint32_t x; char dummy[156]; };
+		union Elem { cxx14::uint32_t x; char dummy[156]; };
 
 		ConcurrentQueue<Elem, LargeTraits> q(10000, 0, 48);
 		std::vector<SimpleThread> threads(48);
@@ -5118,8 +5145,8 @@ public:
 				const size_t ELEMENTS = 5000;
 				if (tid != 0) {
 					// Produce
-					for (uint32_t i = 0; i != ELEMENTS; ++i)
-						q.try_enqueue(Elem { ((uint32_t)tid << 16) | i });
+					for (cxx14::uint32_t i = 0; i != ELEMENTS; ++i)
+						q.try_enqueue(Elem { ((cxx14::uint32_t)tid << 16) | i });
 				}
 				else {
 					// Consume

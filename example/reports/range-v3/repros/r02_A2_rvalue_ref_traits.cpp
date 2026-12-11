@@ -1,6 +1,7 @@
-// A2（库缺陷，仍开放）：T&& 形态 trait 覆盖缺失（remove_reference/decay/
-// is_reference/is_function/add_* 对右值引用实参给出与 std 不同的结果）。
-// 实测期望输出 4 行全 true → REPRODUCED
+// A1/A2（原库缺陷）：T&& 形态 trait 覆盖缺失（remove_reference/decay/
+// is_reference/is_function/add_* 对右值引用实参曾与 std 不同）。
+// R4 类型萃取内建化后：C++11/14 标准模式按 T&& 偏特化精确。
+// 实测（g++ 15.2 / clang++ 22.1，-std=c++14）：4 项全 0 → NOT-REPRODUCED（已修复）。
 #include <cxx14/cxx14.hpp>
 #include <type_traits>
 #include <cstdio>

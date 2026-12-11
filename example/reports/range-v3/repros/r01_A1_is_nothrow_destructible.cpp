@@ -1,7 +1,8 @@
-// A1（库缺陷，仍开放）：cxx14::is_nothrow_destructible 对「非平凡但 noexcept」
-// 的析构返回 false（GCC 无 __is_nothrow_destructible 内建，库走
-// __has_trivial_destructor 近似；库文档已登记 B 类近似）。
-// 实测期望输出：std=1 cxx14=0 → REPRODUCED
+// A1/A3（原库缺陷）：cxx14::is_nothrow_destructible 对「非平凡但 noexcept」的
+// 析构曾返回 false（C++98 近似）。
+// R4 类型萃取内建化（main 9b062289 / e8f13a01）后：C++11/14 标准模式用
+// decltype/noexcept(declval<T&>().~T()) 表达式探针精确 → 与 std 一致。
+// 实测（g++ 15.2 / clang++ 22.1，-std=c++14）：std=1 cxx14=1 → NOT-REPRODUCED（已修复）。
 #include <cxx14/cxx14.hpp>
 #include <type_traits>
 #include <cstdio>

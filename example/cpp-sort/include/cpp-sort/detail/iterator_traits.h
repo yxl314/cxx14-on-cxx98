@@ -37,24 +37,10 @@ namespace detail
     using reference_t = typename cxx14::iterator_traits<Iterator>::reference;
 
     // Adapt: host std::string is kept (cxx14 has no string). Its iterators carry
-    // host std tags which cxx14 tag dispatch does not recognise, so normalise
-    // std tag -> cxx14 tag one-way. cxx14 container iterators already carry
-    // cxx14 tags and pass through unchanged.
-    template<typename Tag> struct normalize_iterator_tag { using type = Tag; };
-    template<> struct normalize_iterator_tag<std::random_access_iterator_tag>
-    { using type = cxx14::random_access_iterator_tag; };
-    template<> struct normalize_iterator_tag<std::bidirectional_iterator_tag>
-    { using type = cxx14::bidirectional_iterator_tag; };
-    template<> struct normalize_iterator_tag<std::forward_iterator_tag>
-    { using type = cxx14::forward_iterator_tag; };
-    template<> struct normalize_iterator_tag<std::input_iterator_tag>
-    { using type = cxx14::input_iterator_tag; };
-    template<> struct normalize_iterator_tag<std::output_iterator_tag>
-    { using type = cxx14::output_iterator_tag; };
-
+    // host std tags; cxx14 (main 7fd6b228, HUNT-EX-B6) provides the public
+    // normalisation entry point, so use it instead of a project-local copy.
     template<typename Iterator>
-    using iterator_category_t = typename normalize_iterator_tag<
-        typename cxx14::iterator_traits<Iterator>::iterator_category>::type;
+    using iterator_category_t = typename cxx14::iterator_category_t<Iterator>::type;
 
     // Addition used by proxy iterators from P0022
     template<typename Iterator>

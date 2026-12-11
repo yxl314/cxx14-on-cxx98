@@ -74,7 +74,7 @@ namespace detail
     {
         using is_always_stable = cxx14::integral_constant<
             bool,
-            all(Sorters::is_always_stable::value...)
+            all(typename Sorters::is_always_stable{}()...)
         >;
     };
 

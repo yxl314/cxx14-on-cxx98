@@ -81,7 +81,7 @@ void sleep(int milliseconds)
 SystemTime getSystemTime()
 {
 	CompilerMemBar();
-	std::uint64_t result = mach_absolute_time();
+	cxx14::uint64_t result = mach_absolute_time();
 	CompilerMemBar();
 	
 	return result;
@@ -90,7 +90,7 @@ SystemTime getSystemTime()
 double getTimeDelta(SystemTime start)
 {
 	CompilerMemBar();
-	std::uint64_t end = mach_absolute_time();
+	cxx14::uint64_t end = mach_absolute_time();
 	CompilerMemBar();
 
 	mach_timebase_info_data_t tb = { 0 };

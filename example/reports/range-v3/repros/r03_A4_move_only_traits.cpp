@@ -1,5 +1,7 @@
-// A4（库缺陷，仍开放）：is_nothrow_move_constructible / is_move_constructible
-// 是「移动即拷贝」的 C++98 近似 → move-only 类型（unique_ptr）判 false。
+// A4（原库缺陷）：is_nothrow_move_constructible / is_move_constructible 曾是
+// 「移动即拷贝」的 C++98 近似 → move-only 类型（unique_ptr）判 false。
+// R4 类型萃取内建化后：C++11/14 标准模式按 is_constructible<T, T&&> 精确。
+// 实测（g++ 15.2 / clang++ 22.1，-std=c++14）：std=1 cxx14=1 → NOT-REPRODUCED（已修复）。
 #include <cxx14/cxx14.hpp>
 #include <memory>
 #include <type_traits>
