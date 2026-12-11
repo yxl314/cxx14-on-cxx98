@@ -37,6 +37,11 @@
 #include <valarray>
 
 #include <cxx14/detail/iterator/addressof.hpp>
+// 平台薄入口：CXX14_TYPEOF（GNU: __typeof__ / MSVC: decltype，B9 成员-only
+// range 的返回类型推导）与 CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+// （成员/嵌套 typedef 探测的 SFINAE 写法分档）。与 move.hpp / container 的
+// 同源用法一致，业务头不写编译器/语言标准分支。
+#include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 
@@ -280,6 +285,53 @@ __addressof(_Tp &__r)
     inline typename __iterator_category_of<_Iter>::type
     __iterator_category(const _Iter&)
     { return typename __iterator_category_of<_Iter>::type(); }
+
+  // ---------------------------------------------------------------------------
+  // 1b. 公开迭代器类别归一入口（B6 / HUNT-EX-B6）
+  //
+  // 背景（example/移植问题发现.md B6）：cxx14::iterator_traits 对**宿主**迭代器
+  // （如 std::string / std::vector 的迭代器）按 std [iterator.traits] 原样转发
+  // 五件套，iterator_category 是宿主 ::std::*_iterator_tag；而本库 algorithm /
+  // 容器 / distance 的 tag 分派只认 cxx14::*_iterator_tag。库内分派入口已用
+  // iterator_detail::__host_iterator_tag 归一（HUNT-EX/R2 修复面），但**消费方
+  // 自身**按 tag 分派时没有公开入口，只能各自手写 normalize_iterator_tag 绕行
+  // （cpp-sort detail/iterator_traits.h 即此形态）。本节把同一套归一口径做成
+  // 公开 API，语义与 distance/advance、algorithm 入口**完全一致**（同一个
+  // __host_iterator_tag 实现）：
+  //   * exact 宿主 std tag → 对应 cxx14::*_iterator_tag；
+  //   * 派生自 std::*_iterator_tag 的用户 tag（HUNT-R2-B-01）→ 按最派生类别归一；
+  //   * 本库 tag（含派生自本库 tag 的用户 tag）、非类 tag → 原样保留（不削弱既有
+  //     行为；本库 tag 不受影响）；
+  //   * 指针等经 iterator_traits 得 cxx14 tag 的迭代器 → 原样 cxx14 tag。
+  //
+  // 消费方用法（替代手工 normalize_iterator_tag 绕行）：
+  //   typedef typename cxx14::iterator_category_t<It>::type cat;   // 类型入口
+  //   cat tag = cxx14::normalize_iterator_category(it);            // 值入口
+  //   // 单 tag 归一（已有 tag 值/类型时）：
+  //   typedef typename cxx14::normalize_iterator_tag<Tag>::type ntag;
+  //
+  // B 边界（与 #38 同族，不改）：反向互操作（宿主 std::distance 等按 std tag
+  // 分派）仍不接受本库迭代器——C++98 无法让同一 typedef 同时是两套 tag。
+  // ---------------------------------------------------------------------------
+  /// 宿主 std 迭代器类别 tag → 本库类别 tag 的公开归一 trait（tag 层入口）。
+  template<typename _Tag>
+    struct normalize_iterator_tag : iterator_detail::__host_iterator_tag<_Tag>
+    { };
+
+  /** 迭代器类型的归一类别 tag（迭代器层入口）。C++98 无 alias template，
+      故以带 `::type` 的 trait 形式提供；语义等价于 C++14 的
+      `iterator_category_t<It>` 别名：
+        typename cxx14::iterator_category_t<It>::type  // == 归一后 tag
+      未归一（原样保留）的形态见本小节说明。 */
+  template<typename _Iter>
+    struct iterator_category_t : __iterator_category_of<_Iter>
+    { };
+
+  /// 迭代器值 → 归一后类别 tag（与 distance/advance 入口同一口径）。
+  template<typename _Iter>
+    inline typename iterator_category_t<_Iter>::type
+    normalize_iterator_category(const _Iter&)
+    { return typename iterator_category_t<_Iter>::type(); }
 
 // 2. distance / advance / next / prev（GCC: bits/stl_iterator_base_funcs.h）
   template<typename _InputIterator>
@@ -1678,11 +1730,144 @@ __addressof(_Tp &__r)
   //     证明 `cxx14::size/empty/data` 不存在；
   //   - initializer_list 重载不实现（本库无 initializer_list）。
   //
-  // 容器泛型 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 的返回类型是
-  // `typename _Container::iterator / const_iterator / reverse_iterator /
-  // const_reverse_iterator`——要求 range 提供对应嵌套 typedef（C++98 词汇
-  // 无法推导成员调用的返回类型；仅提供成员函数的 range 不满足本重载，属
-  // 文档化的 B 类边界）。数组与 valarray 特化行为不变。
+  // 容器泛型 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 的返回类型按
+  // std [iterator.range] 语义选择（B9 / HUNT-EX-B9 成员兜底）：
+  //   1) range 提供**对应嵌套 typedef**（iterator / const_iterator /
+  //      reverse_iterator / const_reverse_iterator）→ 用该 typedef（与 GCC 6.4
+  //      参考实现逐字一致，既有行为完全不变）；
+  //   2) 否则若对应**成员可调用**（c.begin()/c.end()/c.rbegin()/c.rend()，
+  //      const 形态按 const 对象调用）→ 返回类型取成员调用表达式类型
+  //      （CXX14_TYPEOF：GNU/Clang 为 __typeof__、MSVC 为 decltype；C++98 无
+  //      decltype，无法用标准词汇推导）。这一档让「只有成员 begin/end、没有
+  //      嵌套 typedef」的 range（cpp-sort 的 span/sized_range/string_wrapper
+  //      形态）按 std::begin/end 语义可用；
+  //   3) 两者皆无 → 返回类型探针无 ::type，函数模板替换失败：`cxx14::begin(x)`
+  //      对非 range 仍是 SFINAE 友好的「无匹配函数」，不是硬错误。
+  // 成员/嵌套 typedef 探测在 C++98 下用 SFINAE 探针（sizeof 数组形参档）实现；
+  // MSVC 的形参依赖 SFINAE 不可靠，按平台能力宏
+  // CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER 改用尾置返回 decltype
+  // （与 move.hpp has_tag_ctor / vector.hpp __vector_has_tag_assign 同口径）。
+  // 数组与 valarray 特化行为不变（数组无成员/typedef → 落 3 后由数组重载命中；
+  // 宿主 valarray 在 C++98 模式无成员 begin/iterator typedef → 由下面的 valarray
+  // 互操作重载命中）。
+  //
+  // B 类边界（诚实登记）：成员 begin()/end() 返回**引用类型**时，GNU/Clang 的
+  // __typeof__ 按 C 语义剥掉引用（MSVC decltype 保留），第 2 档按值返回该迭代器
+  // 值类型 —— 成员返回迭代器引用的形态极罕见，且值返回不改变可观察遍历语义；
+  // 需要精确引用时用提供嵌套 typedef 的 range。
+  namespace iterator_detail
+  {
+  struct __range_probe_yes { char _M_pad[2]; };
+  struct __range_probe_no { char _M_pad; };
+
+  // 依赖表达式 SFINAE 探针：表达式良构 → yes 重载；否则替换失败落省略号重载。
+  // 形参档（GNU/Clang）把表达式放进 sizeof 数组形参；MSVC 档改用尾置返回
+  // decltype（形参里的依赖表达式 SFINAE 会误判，见平台能力宏说明）。
+#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+# define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
+  template <typename _U>                                                      \
+  struct _name                                                                \
+  {                                                                           \
+    template <typename _V>                                                    \
+    static auto test(int) -> decltype(_expr, __range_probe_yes());            \
+    template <typename _V>                                                    \
+    static __range_probe_no test(...);                                        \
+    enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
+  }
+#else
+# define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
+  template <typename _U>                                                      \
+  struct _name                                                                \
+  {                                                                           \
+    template <typename _V>                                                    \
+    static __range_probe_yes test(char (*)[sizeof(_expr)]);                   \
+    template <typename _V>                                                    \
+    static __range_probe_no test(...);                                        \
+    enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
+  }
+#endif
+
+  // 嵌套 typedef 探测（4 种返回类型各一个；缺 typedef 时替换失败）。
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_iterator,
+                             (static_cast<typename _V::iterator *>(0)));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_iterator,
+                             (static_cast<typename _V::const_iterator *>(0)));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_reverse_iterator,
+                             (static_cast<typename _V::reverse_iterator *>(0)));
+  CXX14_ITERATOR_RANGE_PROBE(
+      __range_has_const_reverse_iterator,
+      (static_cast<typename _V::const_reverse_iterator *>(0)));
+
+  // 成员可调用性探测（非 const / const 对象的 8 个成员形态各一个）。
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_begin, ((*(_V *)0).begin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_begin,
+                             ((*(const _V *)0).begin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_end, ((*(_V *)0).end()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_end,
+                             ((*(const _V *)0).end()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_rbegin, ((*(_V *)0).rbegin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_rbegin,
+                             ((*(const _V *)0).rbegin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_rend, ((*(_V *)0).rend()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_const_rend,
+                             ((*(const _V *)0).rend()));
+
+#undef CXX14_ITERATOR_RANGE_PROBE
+
+  // 返回类型选择：<对应嵌套 typedef 是否存在, 对应成员是否可调用>。
+  //   (true,  *)   → typedef 档（既有行为）
+  //   (false, true)→ 成员档（CXX14_TYPEOF 推导成员调用类型）
+  //   (false, false) → 无 ::type（SFINAE 失败）
+#define CXX14_ITERATOR_RANGE_RESULT(_name, _typedef_name, _probe_typedef,      \
+                                    _probe_member, _member_expr)              \
+  template <typename _U, bool = _probe_typedef<_U>::value,                    \
+            bool = _probe_member<_U>::value>                                  \
+  struct _name                                                                \
+  {                                                                           \
+  };                                                                          \
+  template <typename _U, bool _HasMember>                                     \
+  struct _name<_U, true, _HasMember>                                          \
+  {                                                                           \
+    typedef typename _U::_typedef_name type;                                  \
+  };                                                                          \
+  template <typename _U>                                                      \
+  struct _name<_U, false, true>                                               \
+  {                                                                           \
+    typedef CXX14_TYPEOF(_member_expr) type;                                  \
+  }
+
+  CXX14_ITERATOR_RANGE_RESULT(__range_begin_result, iterator,
+                              __range_has_iterator, __range_has_begin,
+                              (*(_U *)0).begin());
+  CXX14_ITERATOR_RANGE_RESULT(__range_const_begin_result, const_iterator,
+                              __range_has_const_iterator,
+                              __range_has_const_begin,
+                              (*(const _U *)0).begin());
+  CXX14_ITERATOR_RANGE_RESULT(__range_end_result, iterator,
+                              __range_has_iterator, __range_has_end,
+                              (*(_U *)0).end());
+  CXX14_ITERATOR_RANGE_RESULT(__range_const_end_result, const_iterator,
+                              __range_has_const_iterator, __range_has_const_end,
+                              (*(const _U *)0).end());
+  CXX14_ITERATOR_RANGE_RESULT(__range_rbegin_result, reverse_iterator,
+                              __range_has_reverse_iterator, __range_has_rbegin,
+                              (*(_U *)0).rbegin());
+  CXX14_ITERATOR_RANGE_RESULT(__range_const_rbegin_result,
+                              const_reverse_iterator,
+                              __range_has_const_reverse_iterator,
+                              __range_has_const_rbegin,
+                              (*(const _U *)0).rbegin());
+  CXX14_ITERATOR_RANGE_RESULT(__range_rend_result, reverse_iterator,
+                              __range_has_reverse_iterator, __range_has_rend,
+                              (*(_U *)0).rend());
+  CXX14_ITERATOR_RANGE_RESULT(__range_const_rend_result,
+                              const_reverse_iterator,
+                              __range_has_const_reverse_iterator,
+                              __range_has_const_rend,
+                              (*(const _U *)0).rend());
+
+#undef CXX14_ITERATOR_RANGE_RESULT
+  } // namespace iterator_detail
 
   /**
    *  @brief  Return an iterator pointing to the first element of
@@ -1690,7 +1875,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::iterator
+    inline typename iterator_detail::__range_begin_result<_Container>::type
     begin(_Container& __cont)
     { return __cont.begin(); }
 
@@ -1700,7 +1885,8 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::const_iterator
+    inline typename iterator_detail::__range_const_begin_result<_Container>::
+      type
     begin(const _Container& __cont)
     { return __cont.begin(); }
 
@@ -1719,7 +1905,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::iterator
+    inline typename iterator_detail::__range_end_result<_Container>::type
     end(_Container& __cont)
     { return __cont.end(); }
 
@@ -1729,7 +1915,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::const_iterator
+    inline typename iterator_detail::__range_const_end_result<_Container>::type
     end(const _Container& __cont)
     { return __cont.end(); }
 
@@ -1749,7 +1935,8 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::const_iterator
+    inline typename iterator_detail::__range_const_begin_result<_Container>::
+      type
     cbegin(const _Container& __cont)
     { return __cont.begin(); }
 
@@ -1764,7 +1951,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::const_iterator
+    inline typename iterator_detail::__range_const_end_result<_Container>::type
     cend(const _Container& __cont)
     { return __cont.end(); }
 
@@ -1819,7 +2006,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::reverse_iterator
+    inline typename iterator_detail::__range_rbegin_result<_Container>::type
     rbegin(_Container& __cont)
     { return __cont.rbegin(); }
 
@@ -1829,7 +2016,8 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::const_reverse_iterator
+    inline typename iterator_detail::__range_const_rbegin_result<_Container>::
+      type
     rbegin(const _Container& __cont)
     { return __cont.rbegin(); }
 
@@ -1849,12 +2037,13 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename _Container::reverse_iterator
+    inline typename iterator_detail::__range_rend_result<_Container>::type
     rend(_Container& __cont)
     { return __cont.rend(); }
 
   template<typename _Container>
-    inline typename _Container::const_reverse_iterator
+    inline typename iterator_detail::__range_const_rend_result<_Container>::
+      type
     rend(const _Container& __cont)
     { return __cont.rend(); }
 
@@ -1869,7 +2058,8 @@ __addressof(_Tp &__r)
     { return reverse_iterator<_Tp*>(__arr); }
 
   template<typename _Container>
-    inline typename _Container::const_reverse_iterator
+    inline typename iterator_detail::__range_const_rbegin_result<_Container>::
+      type
     crbegin(const _Container& __cont)
     { return __cont.rbegin(); }
 
@@ -1879,7 +2069,8 @@ __addressof(_Tp &__r)
     { return reverse_iterator<const _Tp*>(__arr + _Nm); }
 
   template<typename _Container>
-    inline typename _Container::const_reverse_iterator
+    inline typename iterator_detail::__range_const_rend_result<_Container>::
+      type
     crend(const _Container& __cont)
     { return __cont.rend(); }
 

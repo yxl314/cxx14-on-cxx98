@@ -10,11 +10,13 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/container/container.hpp>
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
+#include <deque>
 #include <iterator>
 #include <list>
 #include <sstream>
@@ -287,4 +289,203 @@ TEST(IteratorTraits, StdFacilitiesOverCxx14Adapters)
                                cxx14::reverse_iterator<int*>(values)));
   EXPECT_EQ(3, cxx14::distance(cxx14::move_iterator<int*>(values),
                                cxx14::move_iterator<int*>(values + 3)));
+}
+
+// ---------------------------------------------------------------------------
+// B6（HUNT-EX-B6）：公开迭代器类别归一入口。
+//
+// 缺陷形态（修复前）：iterator_traits 对宿主迭代器原样转发宿主
+// ::std::*_iterator_tag；库内 algorithm / distance / advance 入口由内部
+// __host_iterator_tag 归一，但**消费方自身**按 tag 分派时没有公开入口，只能
+// 各自手写 normalize_iterator_tag + iterator_category_t 绕行（cpp-sort
+// detail/iterator_traits.h 即此形态）。
+// 修复后公开 normalize_iterator_tag<Tag> / iterator_category_t<Iter> /
+// normalize_iterator_category(iter)，与 distance/advance、algorithm 入口同一口径。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+// 派生宿主 tag（宿主合法写法；range-v3 contiguous_iterator_tag 同族）。
+struct derived_host_category : public ::std::random_access_iterator_tag
+{
+};
+
+// 派生本库 tag：归一入口必须原样保留（不吞/不改写）。
+struct derived_cxx_category : public cxx14::random_access_iterator_tag
+{
+};
+
+// 类别由模板参数给出的随机访问迭代器（完整表达式，可进 distance/advance）。
+template <typename Tag>
+struct tag_carrier_iterator
+{
+  typedef Tag iterator_category;
+  typedef int value_type;
+  typedef ::std::ptrdiff_t difference_type;
+  typedef int* pointer;
+  typedef int& reference;
+
+  int* p;
+
+  tag_carrier_iterator() : p(0) {}
+  explicit tag_carrier_iterator(int* q) : p(q) {}
+
+  reference operator*() const { return *p; }
+  pointer operator->() const { return p; }
+  reference operator[](difference_type n) const { return p[n]; }
+
+  tag_carrier_iterator& operator++()
+  {
+    ++p;
+    return *this;
+  }
+  tag_carrier_iterator operator++(int)
+  {
+    tag_carrier_iterator old(*this);
+    ++p;
+    return old;
+  }
+  tag_carrier_iterator& operator--()
+  {
+    --p;
+    return *this;
+  }
+  tag_carrier_iterator operator--(int)
+  {
+    tag_carrier_iterator old(*this);
+    --p;
+    return old;
+  }
+  tag_carrier_iterator& operator+=(difference_type n)
+  {
+    p += n;
+    return *this;
+  }
+  tag_carrier_iterator& operator-=(difference_type n)
+  {
+    p -= n;
+    return *this;
+  }
+  tag_carrier_iterator operator+(difference_type n) const
+  {
+    return tag_carrier_iterator(p + n);
+  }
+  tag_carrier_iterator operator-(difference_type n) const
+  {
+    return tag_carrier_iterator(p - n);
+  }
+  difference_type operator-(const tag_carrier_iterator& rhs) const
+  {
+    return p - rhs.p;
+  }
+  bool operator==(const tag_carrier_iterator& rhs) const { return p == rhs.p; }
+  bool operator!=(const tag_carrier_iterator& rhs) const { return p != rhs.p; }
+  bool operator<(const tag_carrier_iterator& rhs) const { return p < rhs.p; }
+};
+
+} // namespace
+
+// CONTRACT: iterator:39
+TEST(IteratorTraits, PublicNormalizeIteratorTag)
+{
+  // exact 宿主 std tag → 对应 cxx14 tag（5 个类别；与库内分派同一映射）。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag< ::std::input_iterator_tag>::type,
+               cxx14::input_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag< ::std::output_iterator_tag>::type,
+               cxx14::output_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag< ::std::forward_iterator_tag>::type,
+               cxx14::forward_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag<
+                 ::std::bidirectional_iterator_tag>::type,
+               cxx14::bidirectional_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag<
+                 ::std::random_access_iterator_tag>::type,
+               cxx14::random_access_iterator_tag>::value));
+
+  // 派生自宿主 std tag 的用户 tag → 最派生类别归一（HUNT-R2-B-01 同一口径）。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag<derived_host_category>::type,
+               cxx14::random_access_iterator_tag>::value));
+
+  // 本库 tag 原样保留（exact 与派生两形态；不削弱既有行为）。
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag<
+                 cxx14::random_access_iterator_tag>::type,
+               cxx14::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::normalize_iterator_tag<derived_cxx_category>::type,
+               derived_cxx_category>::value));
+
+  // 非类 tag（畸形）原样保留（不对非类实例化 is_base_of 语义）。
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<int>::type,
+                              int>::value));
+}
+
+// CONTRACT: iterator:40
+TEST(IteratorTraits, PublicIteratorCategoryEntryPoints)
+{
+  // iterator_category_t<迭代器>::type：宿主 std 迭代器 → cxx14 tag。
+  typedef cxx14::iterator_category_t< ::std::vector<int>::iterator>::type
+    vector_category;
+  typedef cxx14::iterator_category_t< ::std::list<int>::iterator>::type
+    list_category;
+  typedef cxx14::iterator_category_t< ::std::deque<int>::iterator>::type
+    deque_category;
+  typedef cxx14::iterator_category_t< ::std::istream_iterator<int> >::type
+    stream_category;
+  typedef cxx14::iterator_category_t<int*>::type pointer_category;
+  typedef cxx14::iterator_category_t<tag_carrier_iterator<
+    derived_host_category> >::type derived_host_iterator_category;
+
+  EXPECT_TRUE((cxx14::is_same<vector_category,
+                              cxx14::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<list_category,
+                              cxx14::bidirectional_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<deque_category,
+                              cxx14::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<stream_category,
+                              cxx14::input_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<pointer_category,
+                              cxx14::random_access_iterator_tag>::value));
+  // 派生 tag 的迭代器（HUNT-R2-B-01 形态）同样按类别归一。
+  EXPECT_TRUE((cxx14::is_same<derived_host_iterator_category,
+                              cxx14::random_access_iterator_tag>::value));
+
+  // 本库容器迭代器已是 cxx14 tag：归一后保持 cxx14 tag（不回退成宿主 tag）。
+  typedef cxx14::iterator_category_t<cxx14::vector<int>::iterator>::type
+    own_vector_category;
+  EXPECT_TRUE((cxx14::is_same<own_vector_category,
+                              cxx14::random_access_iterator_tag>::value));
+  EXPECT_FALSE((cxx14::is_same<own_vector_category,
+                               ::std::random_access_iterator_tag>::value));
+
+  // 派生自本库 tag 的用户 tag：原样保留。
+  typedef cxx14::iterator_category_t<tag_carrier_iterator<
+    derived_cxx_category> >::type derived_cxx_iterator_category;
+  EXPECT_TRUE((cxx14::is_same<derived_cxx_iterator_category,
+                              derived_cxx_category>::value));
+
+  // 值入口 normalize_iterator_category(it)：与 cxx14 tag 分派同一口径
+  // （tag_depth 是 cxx14 层次的重载观察点，能证明返回的确实是 cxx14 tag）。
+  std::vector<int> host_vector(3);
+  std::list<int> host_list;
+  host_list.push_back(1);
+  std::deque<int> host_deque(2);
+  EXPECT_EQ(4, tag_depth(cxx14::normalize_iterator_category(host_vector.begin())));
+  EXPECT_EQ(3, tag_depth(cxx14::normalize_iterator_category(host_list.begin())));
+  EXPECT_EQ(4, tag_depth(cxx14::normalize_iterator_category(host_deque.begin())));
+  EXPECT_EQ(1, tag_depth(cxx14::normalize_iterator_category(
+                      ::std::istream_iterator<int>())));
+
+  // 与 distance/advance 入口一致：同一宿主迭代器在两者下都按随机访问/双向
+  // 语义工作（distance 只做 O(1) - 或逐次 ++，归一结果已由上段证明）。
+  EXPECT_EQ(3, static_cast<int>(
+                cxx14::distance(host_vector.begin(), host_vector.end())));
+  EXPECT_EQ(1, static_cast<int>(
+                cxx14::distance(host_list.begin(), host_list.end())));
 }

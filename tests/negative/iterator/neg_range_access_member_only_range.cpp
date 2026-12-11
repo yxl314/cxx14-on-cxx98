@@ -1,21 +1,21 @@
-/* B 类（[iterator.range] 24.7 边界）：容器泛型 begin/end/cbegin/cend/rbegin/rend/crbegin/crend
- * 的返回类型是 `typename _Container::iterator` 等嵌套 typedef（C++98 无 decltype 推导）。
- * 仅提供成员函数、没有嵌套 typedef 的 range 不满足这些重载 —— 本库只承诺 C++98 单一语义；
- * C++14 编译器可编译本库（C++98 代码），但不提供成员调用推导。 */
+/* B 类（[iterator.range] 24.7 边界）：B9 修复后，成员-only range（无嵌套 typedef）
+ * 的 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 按 std [iterator.range] 语义
+ * 「成员优先」可用；但**成员集合必须与访问器匹配**——只提供 begin() 而没有
+ * end() 的 range，对 cxx14::end 仍没有任何可行重载（SFINAE 失败），本库不提供
+ * C++20 ranges 的 end 适配（超出 C++14 目标）。 */
 #include <cxx14/iterator/iterator.hpp>
-// NEG-EXPECT: no type named|no member named|has no member|is not a member|no matching function
+// NEG-EXPECT: no matching function|no type named|no member named|is not a member|has no member
 
-struct MemberOnlyRange
+struct BeginOnlyRange
 {
 	int data[2];
 	int* begin() { return data; }
-	int* end() { return data + 2; }
 };
 
 int main()
 {
-	MemberOnlyRange r;
-	int* first = cxx14::begin(r); // NEG-LINE: 泛型 begin 要求嵌套 iterator typedef
-	(void)first;
+	BeginOnlyRange r;
+	int* last = cxx14::end(r); // NEG-LINE: 成员-only range 缺 end 成员 → end 无匹配重载
+	(void)last;
 	return 0;
 }

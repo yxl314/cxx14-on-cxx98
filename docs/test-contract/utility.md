@@ -120,6 +120,12 @@
 | K4 | `declval<T>()` 返回形态 | `T&`（void→void） | `T&&`（xvalue） | C++98 无右值引用；`is_convertible` 内部已对引用目标做 prvalue 探针修正 | `exchange_test.cpp:ReferenceCollapsing`（sizeof/公共类型/void 形态） |
 | K5 | `integer_sequence` 族形态 | struct+`type`/`__type`；`size` 静态数据成员；`index_sequence_for` 收 typelist；`seq_at` 读取 | alias template；`size()` 函数；类型包；无 `seq_at` | C++98 无 alias template/变参模板/constexpr 函数 | oracle 组 4 + `index_sequence_test.cpp:TypeContracts/BothAliasNames` |
 
+### 7.1 已修复消费方回归：pair 元素 swap 兜底二义（HUNT-EX-N1）
+
+- **现象**：R1 `f0f1875f`（pair/tuple ADL swap 收口）使「无定制 swap 入口」的类元素兜底也做无限定 ADL swap；当元素位于 cxx14 命名空间（典型：`cxx14::vector<int>::iterator`）时，ADL 同时找到 `cxx14::swap` 泛型与 `std::swap` 泛型 → 重载决议二义，`cxx14::pair<iterator, T>::swap`/自由 `swap` 编译失败。旧基线 `eaa82dc` PASS、R1 后 FAIL，std::pair 对等价宿主类型可用（消费方可见回归，由 `example/cpp-sort` 复验发现）。
+- **修复**：`move_detail::element_swap_dispatch` 的「无定制入口」兜底改为限定 `::std::swap`（C++14 [pairs] 对无定制 swap 元素解析到 std::swap 泛型的等价表达）；「探测到 ADL 定制 swap」的分支继续走无限定两阶段查找，定制 swap 必须被调用（R1-C8-01/02/03 语义不变）。
+- **回归**：`tests/regression/utility/hunt_example_n1_pair_swap_test.cpp`（`UtilityRegression.HuntExN1PairSwapWithCxx14IteratorElement` / `...TupleSwapWithCxx14IteratorElement` / `...HostStdAndNestedElementsUnaffected` / `...CustomAdlSwapStillInvoked`）。
+
 ## 8. 完成核对清单
 
 - [x] 公开头文件逐个列尽（2 个公开头 × 40 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）

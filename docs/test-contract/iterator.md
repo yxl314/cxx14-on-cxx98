@@ -7,13 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（1830 行）；共 **1** 个公开头（排除 `detail/`；合计 1830 行） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2087 行）；共 **1** 个公开头（排除 `detail/`；合计 2087 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（7 个 TU / 32 个 TEST）；`tests/negative/iterator/`（6 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/iterator/`（7 个 TU / 36 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（6 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 38 行（A 32 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 7 个 TU / 32 TEST；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）**：契约 40 行（A 34 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 7 个 TU / 36 TEST；回归 2 TU；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 32 行、B 类 3 行、C 类 2 行、D 类 1 行（共 38 行）。
+**A/B/C/D 计数**：A 类 34 行、B 类 3 行、C 类 2 行、D 类 1 行（共 40 行）。
 
 ## 1. 接口契约表
 
@@ -49,10 +49,10 @@
 | 25 | `ostream_iterator<T,CharT,Traits>` | A | [ostream.iterator] 24.5.3 | operator= 写 formatted 输出（可带分隔串）；* 和 ++ no-op 返回自身 | 带/不带分隔符；链式 `*out++ = v` | 流写入异常透传 | O(1)/次 | `unit/iterator/stream_iterators_test.cpp:TEST(StreamIterators, OstreamIteratorWrites)` | `[x]` |
 | 26 | `istreambuf_iterator<CharT,Traits>` | A | [istreambuf.iterator] 24.5.3 | 原始字符读取（含空白）；默认/istream&/streambuf* 构造；缓存字符语义；EOF 相等 | 空流=end；默认迭代器 ++/++(int) no-op；重复解引用缓存；自定义 streambuf；宽字符 | streambuf 操作异常透传 | O(1)/字符 | `unit/iterator/stream_iterators_test.cpp:TEST(StreamIterators, StreambufIterators)` | `[x]` |
 | 27 | `ostreambuf_iterator<CharT,Traits>` | A | [ostreambuf.iterator] 24.5.3 | 原始字符写出；operator= 调 sputc；失败后置 failed 状态 | 空 streambuf 指针构造；sputc 返回 eof 的失败路径；宽字符 | streambuf 操作异常透传 | O(1)/字符 | `unit/iterator/stream_iterators_test.cpp:TEST(StreamIterators, OstreambufIteratorWrites)` | `[x]` |
-| 28 | `begin/end(容器/数组)（含 const 重载）` | A（数组）；B（容器泛型） | [iterator.range] 24.7 | 返回 cont.begin()/end() 或数组首尾指针；const 容器返回 const_iterator | **B 类边界（C++98 单一口径）**：容器泛型重载的返回类型是嵌套 `typename _Container::iterator/const_iterator`——要求 range 提供对应 typedef；仅提供成员 `begin()/end()` 的 range 不满足重载（负向 `neg_range_access_member_only_range.cpp` 锁定）。数组重载返回 `_Tp*`（A）。宿主 std 容器/字符串/一维/多维/const 数组；end-begin 距离 | 容器 begin/end 异常透传 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ContainerBeginEnd)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, Arrays)` | `[x]` |
-| 29 | `cbegin/cend` | A（数组）；B（容器泛型） | [iterator.range] | 返回 const_iterator（容器 begin 的 const 形态） | **B 类边界（C++98 单一口径）**：容器重载返回 `typename _Container::const_iterator`（要求嵌套 typedef）；数组 cbegin 返回 `const _Tp*`；与 begin 的 const 重载区分 | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ContainerBeginEnd)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, Arrays)` | `[x]` |
-| 30 | `rbegin/rend（含 const 重载）` | A（数组）；B（容器泛型） | [iterator.range] | 返回 reverse_iterator（容器 rbegin/rend） | **B 类边界（C++98 单一口径）**：容器重载返回 `typename _Container::reverse_iterator/const_reverse_iterator`（要求嵌套 typedef）；数组 rbegin 返回 `cxx14::reverse_iterator<_Tp*>`；crbegin/crend 容器重载同理要求 typedef，数组特化返回 `reverse_iterator<const _Tp*>`；反向遍历值 | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ReverseAccess)` | `[x]` |
-| 31 | `crbegin/crend` | A（数组）；B（容器泛型） | [iterator.range] | 返回 const_reverse_iterator | **B 类边界（C++98 单一口径）**：容器重载返回 `typename _Container::const_reverse_iterator`（要求嵌套 typedef）；数组 crbegin 返回 `cxx14::reverse_iterator<const _Tp*>` | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ConstReverseAccess)` | `[x]` |
+| 28 | `begin/end(容器/数组)（含 const 重载）` | A | [iterator.range] 24.7 | 返回 cont.begin()/end() 或数组首尾指针；const 容器返回 const_iterator | **容器泛型（B9 / HUNT-EX-B9 已修复）**：返回类型按 std [iterator.range] 语义选择——range 有对应嵌套 typedef（`iterator`/`const_iterator`）时用 typedef（既有行为逐字不变）；无 typedef 但成员 `begin()/end()` 可调用时取成员调用类型（成员-only range，C++98 用平台层 `CXX14_TYPEOF` 推导）；两者皆无则替换失败（SFINAE）。数组重载返回 `_Tp*`。宿主 std 容器/字符串/一维/多维/const 数组；end-begin 距离 | 容器 begin/end 异常透传 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ContainerBeginEnd)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, Arrays)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, MemberOnlyRangeBeginEnd)` | `[x]` |
+| 29 | `cbegin/cend` | A | [iterator.range] | 返回 const_iterator（容器 begin 的 const 形态） | **容器泛型（B9 已修复）**：与 #28 同一返回类型选择——有 `const_iterator` typedef 用 typedef；无 typedef 但有 const 成员 `begin()/end()` 时取 const 成员调用类型（成员-only range）；缺 const 成员则替换失败。数组 cbegin 返回 `const _Tp*`；与 begin 的 const 重载区分 | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ContainerBeginEnd)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, Arrays)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, MemberOnlyRangeBeginEnd)` | `[x]` |
+| 30 | `rbegin/rend（含 const 重载）` | A | [iterator.range] | 返回 reverse_iterator（容器 rbegin/rend） | **容器泛型（B9 已修复）**：有 `reverse_iterator`/`const_reverse_iterator` typedef 用 typedef；无 typedef 但有成员 `rbegin()/rend()` 时取成员调用类型（成员-only range）；数组 rbegin 返回 `cxx14::reverse_iterator<_Tp*>`；反向遍历值 | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ReverseAccess)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, MemberOnlyRangeReverseAccess)` | `[x]` |
+| 31 | `crbegin/crend` | A | [iterator.range] | 返回 const_reverse_iterator | **容器泛型（B9 已修复）**：有 `const_reverse_iterator` typedef 用 typedef；无 typedef 但有 const 成员 `rbegin()/rend()` 时取 const 成员调用类型；数组 crbegin 返回 `cxx14::reverse_iterator<const _Tp*>` | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ConstReverseAccess)`；`unit/iterator/range_access_test.cpp:TEST(RangeAccess, MemberOnlyRangeReverseAccess)` | `[x]` |
 | 32 | `begin/end/cbegin/cend(std::valarray)` | B | [iterator.range]（宿主 valarray 互操作，BUG-ITERATOR-005 回归） | 参考实现（GCC 6.4 + <valarray>）对 valarray 提供 begin/end/cbegin/cend，语义=首元素指针/size；取址用 addressof（DR2188 同源） | C++98 无法表达 trailing-return decltype，显式补 6 个重载；const/非 const、写穿透、单元素、元素重载 operator& | 不抛 | O(1) | `unit/iterator/range_access_test.cpp:TEST(RangeAccess, ValarrayInterop)` | `[x]` |
 | 33 | `非成员 size/empty/data` | C | [iterator.range]（C++17 新增） | 超出 C++14 目标范围 → 显式不提供 | 负向证明 cxx14::size 不存在 | — | — | negative/iterator/neg_range_access_size_not_provided.cpp | `[x]` |
 | 34 | `initializer_list 的 range access 重载` | C | [iterator.range]（C++11） | initializer_list 需花括号实参语法，C++98 无法书写/模拟 → 不提供 | 语法不可表达（同算法模块 min/max initializer_list 结论） | — | — | negative/iterator/neg_initializer_list_range_not_provided.cpp | `[x]` |
@@ -60,6 +60,8 @@
 | 36 | `cxx14::iterator_traits<宿主迭代器> 转发` | A | [iterator.traits]/1 | 转发宿主五件套（category 为宿主 std tag） | std::vector/list/istream_iterator 五件套逐项；**推论：`reverse_iterator<宿主 std 迭代器>` 等适配器的 `iterator_category` 仍为宿主 std tag（见 §6-10）** | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, HostStdIteratorForwarding)` | `[x]` |
 | 37 | `cxx14 适配器迭代器的 traits/五件套` | A | [iterator.traits] | reverse_iterator/move_iterator/插入迭代器/流迭代器五件套 | value_type=void（输出迭代器）、流迭代器 pointer/reference 形态 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, AdapterIteratorTraits)` | `[x]` |
 | 38 | `反向互操作：宿主 std 设施（std::distance 等）作用于 cxx14 迭代器` | B | [iterator.requirements]（文档化边界） | cxx14 迭代器 category 是 cxx14 tag；host std 设施按 std tag 分派会拒绝 | C++98 无法让同一 typedef 同时是两套 tag；改 cxx14 tag 会破坏 cxx14 自身算法分派 → 不可在 cxx14 侧修复；std::iterator_traits 读五件套可用（libstdc++ C++98 主模板有成员回退；**libc++/macOS C++98 无回退，未覆盖实测失败**）→ 跨平台契约断言用 cxx14::iterator_traits；host-std 互操作按平台实测登记 | — | — | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, StdFacilitiesOverCxx14Adapters)` | `[x]` |
+| 39 | `normalize_iterator_tag<Tag>（公开 tag 归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 宿主 `::std::*_iterator_tag` → 对应 `cxx14::*_iterator_tag`；派生自 std tag 的用户 tag 按最派生类别归一；本库 tag（含派生自本库 tag 的用户 tag）与非类 tag 原样保留 | 与 distance/advance、algorithm 入口**同一实现**（同一个 `__host_iterator_tag`），语义完全一致；反向互操作仍为 #38 B 类边界；消费方用它替代手工 `normalize_iterator_tag` 绕行 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicNormalizeIteratorTag)` | `[x]` |
+| 40 | `iterator_category_t<Iter>` / `normalize_iterator_category(it)（公开迭代器类别归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 迭代器类型/值的归一类别：trait `iterator_category_t<Iter>::type`（C++98 无 alias template，以带 `::type` 的 trait 等价消费方 C++14 `iterator_category_t` 别名）；值入口 `normalize_iterator_category(it)` 返回同一 tag | 宿主 std 迭代器（vector/list/deque/istream_iterator/派生 std tag 迭代器）归一为 cxx14 tag；指针 → cxx14 random_access；本库容器/适配器迭代器保持 cxx14 tag（含派生 cxx14 tag 原样）；与 distance/advance 入口一致 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicIteratorCategoryEntryPoints)` | `[x]` |
 
 ## 2. oracle 双标准差分清单
 
@@ -75,7 +77,7 @@
 | 3 | P4 边界：`iterator_traits` 缺成员时的硬错误（C++14 DR2408 为 SFINAE 静默） | `neg_iterator_traits_missing_typedef.cpp` | `no type named\|is not a member of\|has no member` | 编译失败 |
 | 4 | B 边界：`reverse_iterator::operator->` 对“代理引用 + 自定义 operator->”迭代器为 C++14 `&(operator*())` 硬错误（现代 `_S_to_pointer` 才支持） | `neg_reverse_iterator_proxy_arrow.cpp` | `cannot bind non-const lvalue reference\|no matching function\|no matching constructor\|no viable\|cannot convert` | 编译失败 |
 | 5 | C 类：`initializer_list` 的 range access 重载（花括号语法，C++98 不可表达） | `neg_initializer_list_range_not_provided.cpp` | `expected\|declaration\|not declared\|no matching` | 编译失败 |
-| 6 | B 边界：成员-only range 的泛型 `begin/end`（返回类型要求嵌套 `iterator/const_iterator` typedef） | `neg_range_access_member_only_range.cpp` | `no type named\|no member named\|has no member\|is not a member` | 编译失败 |
+| 6 | B 边界：成员-only range **成员集合不完整**（只有 `begin()`、缺 `end()`）时 `cxx14::end` 无匹配重载（B9 修复只做「成员优先 + 无成员退数组/容器链」，不做 C++20 ranges 适配） | `neg_range_access_member_only_range.cpp` | `no matching function\|no type named\|no member named\|is not a member\|has no member` | 编译失败 |
 
 运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 6/6 PASS。
 
@@ -107,9 +109,10 @@
     映射）直接推出。对**跨模块算法分派**的影响：把这类适配器再喂给 cxx14 算法时，其 category 是
     宿主 tag，而 cxx14 迭代器算法分派按 cxx14 tag（同 `#38` 反向互操作边界的衍生面）。实测
     cxx14 `distance/advance/next/prev` 对它的归一化路径正常（宿主 tag 重载经 derived-to-base
-    接受），故不判缺陷；需要 cxx14 tag 语义时请用 cxx14 自己的迭代器作底层（数组指针 /
-    `cxx14::vector` 等）。证据：R2 簇 F `iterator_diff.cpp` 的 `TRAIT revhost` 行（g++/clang/`-m32`
-    一致）。
+    接受），故不判缺陷；需要 cxx14 tag 语义时有两种办法：用 cxx14 自己的迭代器作底层（数组指针 /
+    `cxx14::vector` 等），或经 **B6 公开归一入口** `cxx14::iterator_category_t<It>::type` /
+    `cxx14::normalize_iterator_category(it)` 把该适配器归一回 cxx14 tag（见 #39/#40、§6-12）。
+    证据：R2 簇 F `iterator_diff.cpp` 的 `TRAIT revhost` 行（g++/clang/`-m32` 一致）。
 11. **宿主「派生自 std 迭代器类别」的 tag 归一（`HUNT-R2-B-01`，已修复 `c05a58a`，A 类承诺）**：
     自定义宿主迭代器把 `iterator_category` 声明为 `struct MyTag : std::random_access_iterator_tag`
     （派生 tag，宿主合法写法；range-v3 的 `contiguous_iterator_tag : std::random_access_iterator_tag`
@@ -133,20 +136,69 @@
     严格档 ×64/m32 各 198/198（`-Werror` ⇒ 0 告警）；g++4.4.7/9.5 上三条新回归编译并运行通过。
     狩猎证据：R2 簇 B `exp/tagprobe/matrix.py` 的 270 个编译点（`logs/tag_matrix.txt`）。
 
+12. **B6：公开迭代器类别归一入口（`HUNT-EX-B6`，A 类承诺，本轮新增）**：
+    `iterator_traits` 对宿主迭代器按 std 原样转发五件套、`iterator_category` 是
+    `::std::*_iterator_tag`；库内 algorithm/distance/advance 入口已由内部
+    `__host_iterator_tag` 归一，但消费方自身按 tag 分派时此前没有公开入口，只能各自手写
+    `normalize_iterator_tag` + `iterator_category_t` 绕行（cpp-sort
+    `detail/iterator_traits.h` 即此形态）。**公开 API**：
+    * `template<typename Tag> struct cxx14::normalize_iterator_tag`——tag 层归一
+      （`::type`）：exact/派生自 `std::*_iterator_tag` 的宿主 tag → 对应
+      `cxx14::*_iterator_tag`；本库 tag（含派生自本库 tag 的用户 tag）与非类 tag 原样保留；
+    * `template<typename Iter> struct cxx14::iterator_category_t`——迭代器层归一
+      （`::type`；C++98 无 alias template，以带 `::type` 的 trait 等价消费方 C++14
+      `iterator_category_t` 别名）；
+    * `template<typename Iter> ... cxx14::normalize_iterator_category(const Iter&)`——
+      值入口，返回归一 tag。
+    **语义一致性**：三者与 distance/advance、algorithm 入口使用同一个
+    `__host_iterator_tag` 实现，R2 派生 tag 归一（§6-11）同样覆盖；反向互操作（宿主
+    std 设施吃本库迭代器）仍是 §6-1/#38 的 B 类边界。**消费方用法**（替代手工绕行）：
+    ```cpp
+    typedef typename cxx14::iterator_category_t<It>::type category;  // 类型入口
+    category tag = cxx14::normalize_iterator_category(it);           // 值入口
+    typedef typename cxx14::normalize_iterator_tag<Tag>::type ntag;  // 单 tag 归一
+    ```
+    **回归/证据**：`tests/regression/iterator/hunt_ex_b9_b6_test.cpp`
+    （`IteratorRegression.HuntExB6ConsumerNormalizedTagDispatch`：
+    vector/list/istream_iterator/派生宿主 tag/派生本库 tag/cxx14 容器迭代器 +
+    消费方 tag 分派 + 与 `std::distance` 数值对照）；单测
+    `traits_test:PublicNormalizeIteratorTag`、`traits_test:PublicIteratorCategoryEntryPoints`。
+
+13. **B9：range access 成员兜底（`HUNT-EX-B9`，A 类承诺，本轮新增）**：
+    cpp-sort 的 `span` / `sized_range` / `string_wrapper` 是「只有成员
+    `begin()/end()`、没有嵌套 `iterator`/`const_iterator` typedef」的 range；
+    修复前 `cxx14::begin/end/cbegin/cend/rbegin/rend/crbegin/crend` 的容器泛型返回类型
+    直接写 `typename _Container::iterator` 等 typedef，C++98 无法推导成员调用返回类型 →
+    这类 range 不满足重载，消费方只能保留宿主 `std::begin/end`（宿主 C++14 标准模式下可用）。
+    **修复后（std [iterator.range] 语义）**：对应嵌套 typedef 存在 → 用 typedef（既有行为
+    逐字不变）；无 typedef 但成员可调用 → 返回类型取成员调用表达式类型
+    （平台层 `CXX14_TYPEOF`：GNU/Clang `__typeof__`、MSVC `decltype`；C++98 无标准
+    decltype 词汇）；两者皆无 → 替换失败（SFINAE，`cxx14::begin(non_range)` 仍是
+    「无匹配函数」）。成员/typedef 探测用 C++98 SFINAE 探针；MSVC 档按平台能力宏
+    `CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER` 使用尾置返回 `decltype`
+    （与 move.hpp / container 既有写法同口径；iterator 模块仍纯 C++98、零语言标准分支）。
+    **B 类边界（诚实登记）**：成员 `begin()/end()` 返回**迭代器引用类型**时，GNU/Clang 的
+    `__typeof__` 按 C 语义剥掉引用（MSVC `decltype` 保留），成员档按值返回该迭代器值类型；
+    极罕见，且值返回不改变可观察遍历语义。缺成员（如只有 `begin()` 无 `end()`）仍无匹配
+    重载（负向 #6 锁定）。**回归/证据**：`tests/regression/iterator/hunt_ex_b9_b6_test.cpp`
+    （`HuntExB9MemberOnlyRangeAccess`、`HuntExB9NonRangeStaysSfinaeFriendly`）；单测
+    `range_access_test:MemberOnlyRangeBeginEnd`、`range_access_test:MemberOnlyRangeReverseAccess`。
+
 ## 7. 验收核对清单
 
-- [x] 所有公开接口在本文件有行（38 行：A 32 / B 3 / C 2 / D 1）
-- [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 10 个 unit TU / 49 个 gtest 用例全绿（`ctest -L cxx14_module_iterator` 10/10 PASS）
-- [x] oracle 双标准 20/20 两侧逐名同值
-- [x] 负向 4/4 PASS（措辞无关正则）
-- [x] 覆盖率 gate PASS：line 100%（341/341）/ branch 100%（39/39），0 例外（lcov 口径；gcov 原始臂的重复实例化臂/EH 边已在 §4 说明）
+- [x] 所有公开接口在本文件有行（40 行：A 34 / B 3 / C 2 / D 1）
+- [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
+- [x] `tests/unit/iterator/` 7 个 TU / 36 个 gtest 用例全绿（`ctest -L cxx14_module_iterator` 9/9 PASS）
+- [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
+- [x] 负向 6/6 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新）
+- [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
-- [x] mutation 2 条 KILLED
-- [x] P3-1：`reverse_iterator_test` 越界指针算术（[expr.add] UB）修复；gcc11/gcc15 `-std=c++98 -O2/-O3 -Werror=array-bounds` **0 告警**（未关告警）
-- [x] P3-3：`oracle/iterator_util.hpp` `BitRef` 补显式拷贝构造，clang `-Wextra -Werror` 0 告警
-- [x] 未修改库实现；只改 `tests/{unit,negative}/iterator/**` + 本契约 + 报告
+- [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
+      `check_contract_refs.py --module iterator` PASS
+- [x] 既有 exact-tag / 派生 cxx14 tag / 宿主 std 迭代器行为不变（R2 回归
+      `hunt_r2_b_01_test` 全绿）
 
 ---
 
-生成时间：2026-12-03；构建：本 worktree `build-cov`（g++ 15.2.0；被测侧 `-std=c++98`、参考侧 `-std=c++14`）。
+生成时间：2026-12-11（B9+B6 改进交付）；构建：g++ 15.2.0 `-std=c++98`（`CXX14_TYPEOF` /
+平台能力宏由 `detail/platform` 提供，iterator 模块保持纯 C++98、零语言标准分支）。

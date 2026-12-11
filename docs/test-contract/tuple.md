@@ -144,6 +144,12 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 - **置信度**：高（GCC 6.4 参考实现 + 本地实测）。
 - **修复状态（v6 复核同步）**：`get<T>` 已用 `__tuple_occurrences` 计数 + `__tuple_get_enable` 返回类型 SFINAE 实现“恰出现一次”；负向 `neg_get_type_ambiguous.cpp` **转 PASS**（`run_negative_tests.py --module tuple` 19/19）。修复提交 `6dfe26a`，历史见 `fix-tb-tuple-01.md`（git 历史归档）。
 
+### 7.1.1 HUNT-EX-N1（pair/tuple 元素 swap 兜底二义，已修复）
+
+- **现象**：R1 `f0f1875f` 后，`tuple` 成员/自由 swap 对「无定制 swap 入口」的 cxx14 命名空间类元素（如 `cxx14::vector<int>::iterator`）走无限定 ADL 兜底时与 `std::swap` 泛型二义 → 编译失败；由 `example/cpp-sort` 移植复验发现（旧基线 `eaa82dc` PASS）。
+- **修复**：`move_detail::element_swap_dispatch` 全 false 兜底改为限定 `::std::swap`；ADL 定制 swap 分支不变（C8-02/03 语义保持）。
+- **回归**：`tests/regression/utility/hunt_example_n1_pair_swap_test.cpp` 中 `...TupleSwapWithCxx14IteratorElement`（同文件覆盖 pair 与 tuple 两个复合入口）。
+
 ### 7.2 已知差异（B 类边界，非缺陷）
 
 K1 `forward_as_tuple` 右值 / K2 `tuple_cat` 右值源 / K3 `get<T>(右值 tuple)`：C++98 无右值引用，均为文档化 API 边界（§2，负向证明）；K4 MSVC 空基址布局（同类型空元素地址互异仅 GNU/Itanium 布局承诺，跨平台测试不断言，只断可移植 EBO 形态）；K5 定长按值形参（语义等价）。
