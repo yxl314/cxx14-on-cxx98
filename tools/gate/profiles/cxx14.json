@@ -20,7 +20,7 @@
     "negative_dir": "tests/negative",
     "regression_dir": "tests/regression",
     "std14_dir": "tests/cxx14",
-    "purity_capability_guards": ["CXX14_CHRONO_HAS_STEADY_CLOCK"],
+    "purity_capability_guards": ["CXX14_CHRONO_HAS_STEADY_CLOCK", "CXX14_TT_CXX11"],
     "target_prefix": "cxx14_test_",
     "repro_prefix": "cxx14_repro_",
     "infra_gate_tests": ["negative_tests", "test_purity_guard",
