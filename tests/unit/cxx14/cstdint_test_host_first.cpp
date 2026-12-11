@@ -16,8 +16,12 @@
 // include guard 已生效，后续 include 为 no-op）。测试侧前置定义与库 fallback
 // 同源，不改变 host-first 语义（仍是宿主头先 include），也不影响「无重定义」断言。
 
-#define __STDC_LIMIT_MACROS 1
-#define __STDC_CONSTANT_MACROS 1
+/* 定义为**空宏**（不是 1）：libc++（macOS）的 <stdint.h> 在 C++ 模式无条件
+ * `#define __STDC_LIMIT_MACROS` / `__STDC_CONSTANT_MACROS`（空宏）；本 TU 的
+ * 前置定义与宿主重定义逐字符相同 → C++ 允许的「相同重定义」无告警；旧 glibc
+ * 只看 defined 与否，空宏同样放行 55 个 limits/常量宏。 */
+#define __STDC_LIMIT_MACROS
+#define __STDC_CONSTANT_MACROS
 
 #include <stdint.h>
 

@@ -8,10 +8,22 @@
 // 修复后相对量饱和并钳到后端安全上限，setter 设置后返回 ready；窗口内无
 // setter 时线程阻塞在真实等待原语上（不占 CPU）。
 //
-// 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
 // 判定不依赖精确耗时：状态断言为主；唯一的计时判据是「观察窗口内进程 CPU
-// 时间 < 宽松上限（100ms / 200ms 窗口）」——缺陷实现的忙等必然接近占满窗口
-// （~200ms），修复后趋近 0，阈值留 2 倍以上余量。
+// 时间 < 宽窗口的一半」——忙等缺陷必然接近占满窗口，修复后趋近 0，阈值两侧
+// 各留 2x 以上余量（见 HuntR2D02HugeWaitForDoesNotBusySpin）。
+//
+// 时序脆弱性治理（w13 timing）：
+//   * 极值等待改走 tests/support/timing_handshake.hpp 的有界确定性握手：等待方
+//     在独立线程发布「即将阻塞」状态→通知方确认后延迟置值→有界轮询兜底等待方
+//     返回（超界判红，不把整机 ctest 拖到 300s TIMEOUT）；
+//   * CPU 忙等检测改为「CPU 时钟能力分档 + 宽窗口」：先探测 std::clock() 是否
+//     CPU 时间（Windows 的 clock() 是墙钟，不可测即只做语义断言），可测时用
+//     300ms 窗口、阈值取窗口一半（150ms），既保留「近 100% CPU 自旋」检出能力，
+//     又对调度/覆盖率/高负载噪声留出余量；
+//   * 100ms「置值延迟」只是检测窗口（缺陷在 wait 入口换算时才暴露），不参与
+//     断言；调度异常时只会降低检出灵敏度，不会造成假失败。
+//
+// 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
 
 #include <gtest/gtest.h>
 
@@ -19,90 +31,125 @@
 
 #include <ctime>
 
+#include "support/timing_handshake.hpp"
+
 namespace
 {
 
-// 未来设置方：短暂让出，随后 set_value。
+// future 极值等待形态（kind 与文件头缺陷形态一一对应）。
+struct FutureHugeWait
+{
+  cxx14::future<int> *future;
+  int kind;
+
+  bool operator()(cxx14::mutex &, cxx14::condition_variable &) const
+  {
+    cxx14::future_status status = cxx14::future_status::timeout;
+    if (kind == 0)
+      {
+        status = future->wait_for((cxx14::chrono::nanoseconds::max)());
+      }
+    else if (kind == 1)
+      {
+        status = future->wait_for(cxx14::chrono::hours(3000000));
+      }
+    else if (kind == 2)
+      {
+        const cxx14::chrono::nanoseconds huge(
+            (cxx14::chrono::nanoseconds::max)().count() - 1000000000);
+        status = future->wait_for(huge);
+      }
+    else
+      {
+        status = future->wait_until(
+            cxx14::chrono::steady_clock::time_point::max());
+      }
+    return status == cxx14::future_status::ready;
+  }
+};
+
+// 通知方（future 形态）：确认等待方已发布「即将阻塞」后，延迟 100ms 再置值。
+struct PromiseSetValue
+{
+  cxx14::promise<int> *promise;
+
+  void operator()(cxx14::mutex &, cxx14::condition_variable &) const
+  {
+    cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(100));
+    promise->set_value(42);
+  }
+};
+
+// 断言一个 future 极值等待用例：三阶段握手 + 语义 + 有界耗时。
+// （极值等待本体在独立线程，有界兜底保证实现回归时判红而不是挂死 ctest。）
+void expect_huge_future_wait(int __kind)
+{
+  cxx14::promise<int> *promise = new cxx14::promise<int>();
+  cxx14::future<int> *future
+      = new cxx14::future<int>(promise->get_future());
+  FutureHugeWait wait = { future, __kind };
+  PromiseSetValue set = { promise };
+  const cxx14_test::BoundedTimingOutcome out
+      = cxx14_test::run_bounded_timing_wait(wait, set, false);
+  EXPECT_TRUE(out.entered);
+  EXPECT_TRUE(out.released);
+  EXPECT_TRUE(out.completed);
+  EXPECT_TRUE(out.ok);
+  if (out.completed)
+    {
+      // 缺陷实现「立即 timeout」由 ok=false 判红；「146 年」由 completed=false
+      // （完成兜底 15s）判红。耗时上限与完成兜底拉开 3x，区分明显异常实现。
+      EXPECT_LT(out.elapsed, cxx14::chrono::milliseconds(
+                                 cxx14_test::kTimingFutureElapsedBoundMs));
+      delete future;
+      delete promise;
+    }
+  // 超界时等待方已 detach 且可能仍在访问 promise/future：故意泄漏。
+}
+
+// 未来设置方（past-deadline 用例）：短暂让出，随后 set_value。
 struct FutureSetter
 {
-  cxx14::promise<int> *p;
+  cxx14::promise<int> *promise;
 
   void operator()() const
   {
     cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(100));
-    p->set_value(42);
+    promise->set_value(42);
   }
 };
 
-// 在窗口内进入 wait_for 并报告返回值；进入标志在调用前设置。
-struct FutureWaiter
+// 无 setter 的忙等检测：等待方在独立线程中调用 wait_for(极值相对量)。
+struct BusySpinState
 {
-  cxx14::future<int> *f;
-  cxx14::mutex *gate;
-  bool *entered;
-  cxx14::future_status *status;
+  cxx14::promise<int> *promise;
+  cxx14::future<int> *future;
+  cxx14::mutex gate;
+  bool entered;
+  bool completed;
+  bool ready;
+
+  BusySpinState()
+    : promise(0), future(0), entered(false), completed(false), ready(false) { }
+};
+
+struct BusySpinWaiter
+{
+  BusySpinState *state;
 
   void operator()() const
   {
     {
-      cxx14::lock_guard<cxx14::mutex> guard(*gate);
-      *entered = true;
+      cxx14::unique_lock<cxx14::mutex> lk(state->gate);
+      state->entered = true;
     }
-    *status = f->wait_for((cxx14::chrono::nanoseconds::max)());
-  }
-};
-
-void wait_until_waiter_entered(cxx14::mutex &__gate, bool &__entered)
-{
-  cxx14::unique_lock<cxx14::mutex> lock(__gate);
-  while (!__entered)
-    {
-      lock.unlock();
-      cxx14::this_thread::yield();
-      lock.lock();
-    }
-}
-
-// 极值相对时长（换算到后端绝对时刻时越界）+ setter：设置后必须返回 ready。
-struct HugeWaitForCase
-{
-  int kind;
-
-  void operator()() const
-  {
-    cxx14::promise<int> p;
-    cxx14::future<int> f = p.get_future();
-    FutureSetter setter = { &p };
-    cxx14::thread t(setter);
-    cxx14::future_status status = cxx14::future_status::timeout;
-    if (kind == 0)
-      status = f.wait_for((cxx14::chrono::nanoseconds::max)());
-    else if (kind == 1)
-      status = f.wait_for(cxx14::chrono::hours(3000000));
-    else
-      {
-        const cxx14::chrono::nanoseconds huge(
-            (cxx14::chrono::nanoseconds::max)().count() - 1000000000);
-        status = f.wait_for(huge);
-      }
-    t.join();
-    EXPECT_EQ(cxx14::future_status::ready, status);
-  }
-};
-
-// 极远绝对时刻 + setter：设置后必须返回 ready。
-struct HugeWaitUntilCase
-{
-  void operator()() const
-  {
-    cxx14::promise<int> p;
-    cxx14::future<int> f = p.get_future();
-    FutureSetter setter = { &p };
-    cxx14::thread t(setter);
     const cxx14::future_status status
-        = f.wait_until(cxx14::chrono::steady_clock::time_point::max());
-    t.join();
-    EXPECT_EQ(cxx14::future_status::ready, status);
+        = state->future->wait_for((cxx14::chrono::nanoseconds::max)());
+    {
+      cxx14::unique_lock<cxx14::mutex> lk(state->gate);
+      state->ready = status == cxx14::future_status::ready;
+      state->completed = true;
+    }
   }
 };
 
@@ -113,20 +160,16 @@ struct HugeWaitUntilCase
 // 有 setter 时状态正确但烧 CPU，无 setter 时永不返回）。
 TEST(ConcurrencyRegression, HuntR2D02WaitForHugeDurationsReturnsReady)
 {
-  HugeWaitForCase case0 = { 0 };
-  HugeWaitForCase case1 = { 1 };
-  HugeWaitForCase case2 = { 2 };
-  ASSERT_NO_FATAL_FAILURE(case0());
-  ASSERT_NO_FATAL_FAILURE(case1());
-  ASSERT_NO_FATAL_FAILURE(case2());
+  expect_huge_future_wait(0);
+  expect_huge_future_wait(1);
+  expect_huge_future_wait(2);
 }
 
 // REGRESSION: HUNT-R2-D-02
 // future::wait_until(steady_clock::time_point::max()) 在 setter 设置后返回 ready。
 TEST(ConcurrencyRegression, HuntR2D02WaitUntilSteadyMaxReturnsReady)
 {
-  HugeWaitUntilCase body;
-  ASSERT_NO_FATAL_FAILURE(body());
+  expect_huge_future_wait(3);
 }
 
 // REGRESSION: HUNT-R2-D-02
@@ -134,48 +177,60 @@ TEST(ConcurrencyRegression, HuntR2D02WaitUntilSteadyMaxReturnsReady)
 // 不能占满 CPU 忙等（缺陷实现 ≈ 100% 一个核；修复后 ≈ 0）。
 TEST(ConcurrencyRegression, HuntR2D02HugeWaitForDoesNotBusySpin)
 {
-  cxx14::promise<int> p;
-  cxx14::future<int> f = p.get_future();
-  cxx14::mutex gate;
-  bool entered = false;
-  cxx14::future_status status = cxx14::future_status::timeout;
-  FutureWaiter body = { &f, &gate, &entered, &status };
-  // 忙等检测依赖「std::clock() 是 CPU 时间」：POSIX 为真；Windows（MSVC/MinGW）
-  // 的 clock() 返回 wall 时间，无法区分阻塞与忙等。先做一次「无忙线程的睡眠
-  // 窗口」探测：CPU 时钟在睡眠期间几乎不前进，wall 时钟会前进 ≈睡眠时长。
-  // 不可测时只做语义断言（不引入平台/编译器分支）；可测时保留宽松 CPU 上限
-  // （窗口 200ms 的一半 = 100ms：忙等实现占满 ~200ms，正常阻塞≈0）。
-  // 探测窗口 80ms：wall 时钟在该窗口前进 ≈ CLOCKS_PER_SEC*80/1000；
-  // CPU 时钟（POSIX）在纯睡眠期间几乎不前进。判据取 wall 期望值的一半，
-  // 避免「CLOCKS_PER_SEC 较小（Windows=1000）时 1/4 秒阈值过宽」误判。
-  const long wall_ticks_80ms =
-      static_cast<long>(CLOCKS_PER_SEC) * 80L / 1000L;
+  // CPU 时钟能力分档：先做一次「无忙线程的睡眠窗口」探测——CPU 时钟（POSIX）
+  // 在睡眠期间几乎不前进，墙钟（Windows MSVC/MinGW 的 clock()）会前进 ≈睡眠
+  // 时长。不可测时只做语义断言（不引入平台/编译器分支）。
+  const long wall_ticks_80ms
+      = static_cast<long>(CLOCKS_PER_SEC) * 80L / 1000L;
   const ::std::clock_t probe_begin = ::std::clock();
   cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(80));
   const ::std::clock_t probe_end = ::std::clock();
-  const bool clock_is_cpu =
-      static_cast<long>(probe_end - probe_begin) < wall_ticks_80ms / 2;
+  const bool clock_is_cpu
+      = static_cast<long>(probe_end - probe_begin) < wall_ticks_80ms / 2;
+  // 分档：CLOCKS_PER_SEC 过小（<1000）时窗口内 tick 数太少，判据不可靠 → 不测。
+  const bool clock_tier_ok = static_cast<long>(CLOCKS_PER_SEC) >= 1000L;
+  const bool can_measure_cpu = clock_is_cpu && clock_tier_ok;
 
-  cxx14::thread t(body);
-  wait_until_waiter_entered(gate, entered);
+  BusySpinState *state = new BusySpinState();
+  state->promise = new cxx14::promise<int>();
+  state->future = new cxx14::future<int>(state->promise->get_future());
+  BusySpinWaiter body = { state };
+  cxx14::thread waiter(body);
+  const bool entered = cxx14_test::timing_flag_bounded(
+      state->gate, state->entered, cxx14_test::kTimingConfirmBoundMs);
+
+  // 观察窗口 300ms：缺陷实现（忙等）在窗口内 CPU ≈ 300ms；修复后（阻塞在真实
+  // 等待原语）CPU ≈ 0。判据 = 窗口一半 = CLOCKS_PER_SEC*3/20（POSIX 150ms），
+  // 对正常实现留 >10x 余量、对忙等缺陷留 2x 余量。
   ::std::clock_t cpu_begin = 0;
   ::std::clock_t cpu_end = 0;
-  if (clock_is_cpu)
+  if (can_measure_cpu)
+    cpu_begin = ::std::clock();
+  cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(300));
+  if (can_measure_cpu)
+    cpu_end = ::std::clock();
+
+  state->promise->set_value(42);
+  const bool completed = cxx14_test::timing_flag_bounded(
+      state->gate, state->completed, cxx14_test::kTimingCompletionBoundMs);
+  if (completed)
+    waiter.join();
+  else
+    waiter.detach();
+
+  EXPECT_TRUE(entered);
+  EXPECT_TRUE(completed);
+  if (completed)
     {
-      cpu_begin = ::std::clock();
+      EXPECT_TRUE(state->ready);
+      delete state->future;
+      delete state->promise;
+      delete state;
     }
-  cxx14::this_thread::sleep_for(cxx14::chrono::milliseconds(200));
-  if (clock_is_cpu)
+  if (can_measure_cpu)
     {
-      cpu_end = ::std::clock();
-    }
-  p.set_value(42);
-  t.join();
-  EXPECT_EQ(cxx14::future_status::ready, status);
-  if (clock_is_cpu)
-    {
-      EXPECT_LT(static_cast<long>(cpu_end - cpu_begin),
-                static_cast<long>(CLOCKS_PER_SEC / 10));
+      const long spin_threshold = static_cast<long>(CLOCKS_PER_SEC) * 3L / 20L;
+      EXPECT_LT(static_cast<long>(cpu_end - cpu_begin), spin_threshold);
     }
 }
 

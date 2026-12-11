@@ -182,13 +182,10 @@ TEST(TypeTraitsTransformRef, AddRvalueReferenceIsCxx98LvalueBoundary)
           : cxx14::is_same<
                 cxx14::add_rvalue_reference<int>::type,
                 cxx14::add_lvalue_reference<int>::type>::value>();
-  ttfix::static_check<
-      cxx14_std_mode
-          ? cxx14::is_rvalue_reference<
-                cxx14::add_rvalue_reference<const void>::type>::value
-          : cxx14::is_same<
-                cxx14::add_rvalue_reference<const void>::type,
-                cxx14::add_lvalue_reference<const void>::type>::value>();
+  // cv void 是标准的显式例外：add_rvalue_reference<const void>::type
+  // 恒为 const void（不产生引用），两档同值。
+  ttfix::static_check<cxx14::is_same<
+      cxx14::add_rvalue_reference<const void>::type, const void>::value>();
   ttfix::static_check<
       cxx14_std_mode
           ? cxx14::is_rvalue_reference<
