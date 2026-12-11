@@ -1,41 +1,46 @@
 #ifndef CXX14_DETAIL_PLATFORM_COMPILER_STDINT_LIMITS_HPP
 #define CXX14_DETAIL_PLATFORM_COMPILER_STDINT_LIMITS_HPP 1
 
-// cxx14/detail/platform/compiler/stdint_limits.hpp —— 定宽整型 MIN/MAX 宏（C++98 版 <cstdint> 宏面）
+// cxx14/detail/platform/compiler/stdint_limits.hpp —— 定宽整型 MIN/MAX/常量宏
+// （C++98 版 <cstdint> 宏面；内部 detail，公开面见 <cxx14/cstdint.hpp>）
 //
-// C++98 没有 <cstdint>（GCC 15 的 <cstdint> 在 -std=c++98 下直接 #error），
-// 定宽整型的**类型**由 detail/platform/compiler/stdint.hpp 提供；本头只补
-// C99/C++11 <cstdint> 的 **MIN/MAX 宏面**，公开面 <cxx14/cstdint.hpp> 转发本头。
+// 取值来源（B13-AUDIT-01/02/03 修正后）：
+//   * **主路径：宿主 <stdint.h>**。stdint.hpp 已 include 宿主 C99 定宽类型头
+//     （旧 glibc C++98 由 __STDC_LIMIT_MACROS/__STDC_CONSTANT_MACROS 门控补齐），
+//     55 个 MIN/MAX/常量构造宏由宿主提供 —— 与 std::int_*_t / 宿主宏同源同型、
+//     定义点告警面与宿主一致（glibc 系统头抑制 -Wlong-long）。
+//   * **兜底路径：编译器内建宏**。仅当「宿主 <stdint.h> 未提供 limits 宏但编译器
+//     提供完整 __INT*_MAX__ 内建集」（如 freestanding / 非 C99 库）时才定义；
+//     `#ifndef` 守卫保证不重定义宿主已定义项（正常平台该分支不执行）。
+//   * 两种来源取值等价（同一编译器内建宏/同一 C 库），不存在「同名不同类型」。
 //
-// 取值来源（单一来源，绝不手写魔数）：
-//   * GCC 4.5+ / Clang：编译器预定义 __INT8_MAX__ / __UINT64_MAX__ /
-//     __INT_LEAST*_MAX__ / __INT_FAST*_MAX__ / __INTPTR_MAX__ / __INTMAX_MAX__ /
-//     __PTRDIFF_MAX__ / __SIZE_MAX__（C++98 模式同样存在）；MIN 由
-//     `(-MAX - 1)` 按二进制补码定义计算（与 C99 的 MIN 语义一致）。
-//   * GCC 4.4 等没有上述内建宏的编译器：stdint.hpp 走回退分支包含 C99
-//     <stdint.h>，由宿主头提供同一组宏；本头的 `#ifndef` 守卫自动跳过，
-//     不产生任何重定义。
-//   * 只在**完整**内建集齐备时定义，保证同一 TU 内宏值来源单一。
+// 告警面（B13-AUDIT-03）：本头按系统头处理（GNU/Clang），任何定义点告警与
+// glibc 等系统头同口径；macros 的值/类型不受影响。
 //
 // 与宿主头的共存（两种 include 顺序都无告警）：
-//   * 本头在前：宿主 <stdint.h>/<cstdint> 的 `#define` 位于系统头，重定义诊断
-//     被编译器抑制（-Wmacro-redefined 只报非系统头的重定义点）；
-//   * 宿主头在前：本头 `#ifndef` 守卫跳过，直接用宿主定义。
-//   * 值与宿主一致（同一编译器内建宏），不存在「同名不同类型的宏」。
+//   * 本头在前：宿主头的 `#define` 位于系统头 → 重定义诊断被抑制；
+//   * 宿主头在前：本头 `#ifndef` 守卫跳过。
 //
 // 不提供（C 类，见 docs/test-contract/cxx14.md）：WCHAR_MIN/WCHAR_MAX、
-//   SIG_ATOMIC_MIN/SIG_ATOMIC_MAX（属 wchar/信号原子域，且 Clang 无
-//   __WCHAR_MIN__/__SIG_ATOMIC_MIN__，硬算会在无符号 wchar 目标上给出错误值）。
+//   SIG_ATOMIC_MIN/SIG_ATOMIC_MAX（属 wchar/信号原子域，非定宽整型）。
 //
 // 本目录是 compiler 轴后端：允许出现编译器预定义宏拼写；业务头只消费公开宏。
 
+/* B13-AUDIT-03：本头的宏定义点按系统头处理，使 -Wlong-long 等告警与宿主
+ * <stdint.h> 同形（仅 GNU/Clang 有该 pragma；MSVC 无对应告警）。必须放在
+ * 任何 token 之前。 */
+#if defined(__GNUC__) || defined(__clang__)
+# pragma GCC system_header
+#endif
+
 #include <cxx14/detail/platform/compiler/stdint.hpp>
 
-/* 完整内建集：类型宏（stdint.hpp 主分支）齐备的编译器必然同时提供这些 MAX
- * 宏（GCC 4.5+ / Clang 的 __INT*_TYPE__ 与 __*_MAX__ 两族同批引入）；缺失任一
- * （GCC 4.4 等）则整块跳过，由 C99 <stdint.h> 回退提供——stdint.hpp 主分支
- * 要求全部 TYPE 宏，两者同源，不存在「类型走内建宏、limits 走宿主头」的半接
- * 状态。 */
+/* 兜底定义：仅当宿主 <stdint.h> 未提供 limits 宏（非 C99 库 / freestanding）
+ * 且编译器提供完整 __INT*_MAX__ 内建集（GCC 4.5+ / Clang 的 __INT*_TYPE__ 与
+ * __*_MAX__ 两族同批引入）时执行。正常平台（glibc/libc++/MSVC/mingw）宿主宏
+ * 已定义 → 全部 `#ifndef` 守卫跳过，宏值与定义点归宿主 <stdint.h>。
+ * 缺失任一内建宏（GCC 4.4 等）则整块跳过；此时宏面取决于宿主 C 库（旧 glibc
+ * 已由 stdint.hpp 定义 __STDC_*_MACROS 补齐）。 */
 #if defined(__INT8_MAX__) && defined(__INT16_MAX__) \
     && defined(__INT32_MAX__) && defined(__INT64_MAX__) \
     && defined(__UINT8_MAX__) && defined(__UINT16_MAX__) \

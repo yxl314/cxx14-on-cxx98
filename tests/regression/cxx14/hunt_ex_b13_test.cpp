@@ -11,8 +11,13 @@
 // 收口方式：新增公开头 <cxx14/cstdint.hpp> / <cxx14/cstddef.hpp>，由伞头聚合。
 // 本用例锁定：
 //   1) 只 include 伞头即可使用全部定宽整型 / 尺寸·对齐类型（不再需要宿主头）；
-//   2) 与宿主 <stdint.h>/<stddef.h> 的类型同一与取值一致；
-//   3) MIN/MAX/常量构造宏在伞头下可用。
+//   2) 与宿主 <stdint.h>/<stddef.h> 的类型同一与取值一致（**含 fast 族**：
+//      B13-AUDIT-01 修正后类型与宏统一取宿主 <stdint.h>，clang 上不再出现
+//      int_fast16/32_t 与 std 不同型）；
+//   3) MIN/MAX/常量构造宏在伞头下可用（B13-AUDIT-02：旧 glibc C++98 的
+//      __STDC_LIMIT_MACROS/__STDC_CONSTANT_MACROS 门控由 detail 头补齐；
+//      本 TU 断言 include 后两个 STDC 宏已恢复为未定义）；
+//   4) 回退路径不泄漏内部宏（B13-AUDIT-05：CXX14_DETAIL_STDINT_EXT 已移除）。
 //
 // 纯 C++98、只用 gtest 断言、无平台/编译器/标准版本分支。
 
@@ -43,6 +48,9 @@ struct same_type<A, A>
 #define CXX14_REGRESSION_STRINGIZE(x) CXX14_REGRESSION_STRINGIZE_RAW(x)
 #define CXX14_REGRESSION_EXPECT_MACRO_DEFINED(expr) \
   EXPECT_STRNE(#expr, CXX14_REGRESSION_STRINGIZE(expr))
+// 宏未定义：字符串化仍是拼写本身（用于断言临时宏已恢复、内部宏不泄漏）。
+#define CXX14_REGRESSION_EXPECT_UNDEFINED(name) \
+  EXPECT_STREQ(#name, CXX14_REGRESSION_STRINGIZE(name))
 
 } // namespace
 
@@ -59,13 +67,63 @@ TEST(Cxx14Regression, HuntExB13FixedWidthTypesArePublic)
   EXPECT_TRUE((bool)(same_type<cxx14::uint32_t, ::uint32_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uint64_t, ::uint64_t>::value));
 
-  // 最小/最快宽度族与指针/最大宽度族。
+  // 最小/最快宽度族与指针/最大宽度族：全族与宿主同一。
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least8_t, ::int_least8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least16_t, ::int_least16_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::int_least32_t, ::int_least32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least64_t, ::int_least64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least8_t, ::uint_least8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least16_t, ::uint_least16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least32_t, ::uint_least32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least64_t, ::uint_least64_t>::value));
+  // B13-AUDIT-01 回归：clang 的 __INT_FAST16/32_TYPE__ 与 glibc fast16/32 不同型
+  // （short/int vs long/long）；统一取宿主 typedef 后必须全同型。
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast8_t, ::int_fast8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast16_t, ::int_fast16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast32_t, ::int_fast32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast64_t, ::int_fast64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast8_t, ::uint_fast8_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uint_fast16_t, ::uint_fast16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast32_t, ::uint_fast32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast64_t, ::uint_fast64_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::intptr_t, ::intptr_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uintptr_t, ::uintptr_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::intmax_t, ::intmax_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::uintmax_t, ::uintmax_t>::value));
+}
+
+// REGRESSION: HUNT-EX-B13（B13-AUDIT-02/05）—— 宏面来源与临时宏恢复
+TEST(Cxx14Regression, HuntExB13MacroSourceAndTempMacroRestore)
+{
+  // B13-AUDIT-02：detail 头在 include 宿主 <stdint.h> 前临时定义
+  // __STDC_LIMIT_MACROS/__STDC_CONSTANT_MACROS（旧 glibc C++98 门控），
+  // include 后必须恢复为「未定义」（不把实现细节留给消费方）。
+  CXX14_REGRESSION_EXPECT_UNDEFINED(__STDC_LIMIT_MACROS);
+  CXX14_REGRESSION_EXPECT_UNDEFINED(__STDC_CONSTANT_MACROS);
+
+  // B13-AUDIT-05：回退路径内部宏 CXX14_DETAIL_STDINT_EXT 已移除，不得残留。
+  CXX14_REGRESSION_EXPECT_UNDEFINED(CXX14_DETAIL_STDINT_EXT);
+
+  // 55 个定宽 limits/常量宏必须全部可用（类型与宏同源宿主，fast 族宏不再跨族）。
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INT8_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((UINT64_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INT_LEAST8_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((UINT_LEAST64_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INT_FAST8_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INT_FAST16_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((UINT_FAST16_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INTPTR_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((UINTPTR_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((INTMAX_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((UINTMAX_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((PTRDIFF_MIN));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((PTRDIFF_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED((SIZE_MAX));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED(INT8_C(1));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED(INT64_C(1));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED(UINT64_C(1));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED(INTMAX_C(1));
+  CXX14_REGRESSION_EXPECT_MACRO_DEFINED(UINTMAX_C(1));
 }
 
 // REGRESSION: HUNT-EX-B13

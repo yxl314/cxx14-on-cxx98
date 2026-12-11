@@ -19,9 +19,11 @@
 // 已知边界（B 类，文档化）：
 //   * 对齐取「目标的任何数据类型的最大对齐」：GNU/Clang 用无参
 //     `__attribute__((aligned))`（实测 i386 = 16、x86_64 = 16），MSVC 用成员的
-//     自然 ABI 最大对齐（x86 = 8、x64 = 16）。与 C++11 std::max_align_t 相比
-//     不更小（部分 i386 目标上更大；过对齐对 POD 载体安全）；
-//     需要「最严标量首选对齐」的调用方应改用 cxx14::alignment_of。
+//     自然 ABI 最大对齐（**x86 = 8、x64 = 8** —— MSVC 的 long double 与 double
+//     同型，无 16 字节对齐的标准标量；MSVC `std::max_align_t` 亦为 8，口径一致）。
+//     与 C++11 std::max_align_t 相比**对齐不更小**（部分 i386 目标上更大；过对齐
+//     对 POD 载体安全）；需要「最严标量首选对齐」的调用方应改用
+//     cxx14::alignment_of。
 //   * 本库不提供 cxx14::nullptr_t：C++98 无 nullptr 关键字，没有 nullptr 的
 //     nullptr_t 是虚假模拟（C 类，见 docs/test-contract/cxx14.md）。
 //
@@ -38,8 +40,9 @@ namespace detail
 /* 最大对齐标量载体：数据/整型/浮点/指针四类 ABI 对齐来源各取一个成员。
  *
  * 对齐口径：
- *   * MSVC：成员自然对齐即 ABI 最大对齐（x86 8 / x64 16），与 std::max_align_t
- *     一致，无需对齐属性（__declspec(align) 不能放在成员上）。
+ *   * MSVC：成员自然对齐即 ABI 最大对齐（x86 = 8 / x64 = 8；MSVC 的 long double
+ *     与 double 同型，无 16 字节标准标量），与 std::max_align_t 一致，无需对齐
+ *     属性（__declspec(align) 不能放在成员上）。
  *   * GNU/Clang：i386 SysV 上 long long/double 的 **ABI 布局对齐** 是 4，而
  *     C++11 std::max_align_t 取 `__alignof__(long long)` = 8（preferred
  *     alignment）。无参 `__attribute__((aligned))` 表示「目标的任何数据类型

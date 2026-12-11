@@ -5,9 +5,12 @@
 // 自足编译；若 CXX14_COMPILER_* 尚未由平台层定义，下面的 system_header 判定不
 // 生效，clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro（-Werror
 // 下 FAIL）。平台层是本库唯一允许系统头/原始宏的边界，提前包含不改变语义。
+// （F-1 / HUNT-EX-B13 审计：显式先包含平台薄入口；平台层 include guard 幂等，
+// 下方原有 platform.hpp 包含保留，不改变 include 面。）
+#include <cxx14/detail/platform/platform.hpp>
 
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
-// 实现细节（模板 enable_if 条件、__extension__ 等）上的诊断噪音。
+// 实现细节（模板 enable_if 条件、__extension__、C++98 关键字桥等）上的诊断噪音。
 /* 编译器族判断走 detect.hpp 的归一化宏（业务头不出现原始编译器宏）。 */
 #if CXX14_COMPILER_HAS_GNU_SYSTEM_HEADER_PRAGMA
 # pragma GCC system_header

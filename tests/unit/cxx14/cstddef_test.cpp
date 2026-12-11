@@ -47,6 +47,12 @@ struct align_probe_pointer
   void *value;
 };
 
+struct align_probe_function
+{
+  char prefix;
+  void (*value)();
+};
+
 struct align_probe_max_align
 {
   char prefix;
@@ -96,6 +102,9 @@ TEST(Cstddef, MaxAlignTypeHasGreatestScalarAlignment)
             offsetof(align_probe_long_double, value));
   EXPECT_GE(offsetof(align_probe_max_align, value),
             offsetof(align_probe_pointer, value));
+  // 函数指针（代码 ABI 对齐，部分架构上大于数据指针）也不得超过 max_align_t。
+  EXPECT_GE(offsetof(align_probe_max_align, value),
+            offsetof(align_probe_function, value));
   EXPECT_GE(offsetof(align_probe_long_double, value), 1u);
 }
 

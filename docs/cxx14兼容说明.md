@@ -137,16 +137,19 @@ C++98 没有 `<cstdint>`（GCC 15 的 `<cstdint>` 在 `-std=c++98` 下直接 `#e
 | 场景 | 原本（C++11/14） | 兼容写法（纯 C++98） | 判定 |
 |---|---|---|---|
 | 定宽整型 | `std::uint32_t` / `std::int64_t` / `std::uint8_t` | `cxx14::uint32_t` / `cxx14::int64_t` / `cxx14::uint8_t`（`<cxx14/cstdint.hpp>`；exact/least/fast/ptr/max 宽度全族） | A |
-| 定宽 MIN/MAX/常量宏 | `INT32_MAX` / `UINT64_MAX` / `INT64_C(1)` | 同名宏（`<cxx14/cstdint.hpp>` 转发；`#ifndef` 守卫，与宿主 `<stdint.h>`/`<cstdint>` 双向共存无重定义告警） | A |
+| fast 族同型 | `std::int_fast16_t` / `std::uint_fast32_t` | 同名（与宿主 `<stdint.h>` **同一 typedef**；clang 上不再出现内建 `short/int` 与 glibc `long/long` 不同型） | A |
+| 定宽 MIN/MAX/常量宏 | `INT32_MAX` / `UINT64_MAX` / `INT64_C(1)` | 同名宏（**取值由宿主 `<stdint.h>` 提供**；`#ifndef` 守卫，与宿主 `<stdint.h>`/`<cstdint>` 双向共存无重定义告警；旧 glibc C++98 的 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 门控由 detail 头补） | A |
 | 尺寸/差值 | `std::size_t` / `std::ptrdiff_t` | `cxx14::size_t` / `cxx14::ptrdiff_t`（`<cxx14/cstddef.hpp>`；与宿主同一类型，`using` 转发） | A |
-| 最大对齐 | `std::max_align_t` | `cxx14::max_align_t`（POD 最大对齐载体；GNU/Clang 用无参 `__attribute__((aligned))`（i386=16 / x86_64=16），MSVC 用成员自然 ABI 最大对齐（x86=8 / x64=16）；与 std 相比不更小，B 类） | B |
+| 最大对齐 | `std::max_align_t` | `cxx14::max_align_t`（POD 最大对齐载体；GNU/Clang 用无参 `__attribute__((aligned))`（i386=16 / x86_64=16），MSVC 用成员自然 ABI 最大对齐（**x86=8 / x64=8**，MSVC 的 long double 与 double 同型、无 16 字节标准标量）；与 std 相比对齐不更小，B 类） | B |
 | `offsetof` | `offsetof(T, m)` | 同名（宿主 C 标准宏转发，全局可用） | A |
 | `nullptr_t` | `std::nullptr_t` | 不提供（C++98 无 `nullptr` 关键字，伪造类型是虚假模拟） | C |
 | `WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` | `<cstdint>` 同名宏 | 不提供（wchar/信号原子域，非定宽整型） | C |
 
-平台回退：64 位类型不直接写 `long long`，统一取 `detail/platform/compiler/stdint.hpp`
-（`__INT*_TYPE__` 内建宏 + `__extension__`/诊断窗口；GCC 4.4 等没有内建宏的编译器回退
-C99 `<stdint.h>`），保证 `-pedantic-errors -Werror` 严格档无 `-Wlong-long`。
+类型/宏来源（B13-AUDIT-01/02/03 修正）：30 个类型别名与 55 个 limits/常量宏**统一取宿主
+`<stdint.h>`**（detail 头 include 前定义 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 并在
+include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16_t` 与 `std::int_fast16_t`
+**同型**；detail 头按系统头处理，宏展开的 `-Wlong-long`/`-Wc++11-long-long` 告警面与宿主
+`<stdint.h>` 逐条同形。极老平台无 C99 `<stdint.h>` 时不满足本库「C++98 + 定宽整型」支持面。
 
 ## 6. STL（容器 / 迭代器 / 算法 / 支撑层）
 

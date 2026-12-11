@@ -89,6 +89,31 @@ TEST(Cstdint, LeastFastPointerAndMaxWidthFamilies)
   EXPECT_TRUE((unsigned)sizeof(cxx14::intmax_t) >= 8u);
   EXPECT_TRUE(static_cast<cxx14::intptr_t>(-1) < 0);
   EXPECT_TRUE(static_cast<cxx14::uintptr_t>(-1) > 0);
+
+  // B13-AUDIT-01 回归：30 类型必须与宿主 <stdint.h> 同一（fast 族由实现定义，
+  // 编译器内建 __INT_FAST16/32_TYPE__ 与 C 库的 int_fast16/32_t 不保证同型
+  // （clang Linux：内建 short/int vs glibc long/long）；公开面承诺 1:1 替换，
+  // 故类型统一取宿主 typedef。混用宿主 fast 宏才不会常量转换/变值。
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least8_t, ::int_least8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least16_t, ::int_least16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least32_t, ::int_least32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_least64_t, ::int_least64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least8_t, ::uint_least8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least16_t, ::uint_least16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least32_t, ::uint_least32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_least64_t, ::uint_least64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast8_t, ::int_fast8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast16_t, ::int_fast16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast32_t, ::int_fast32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::int_fast64_t, ::int_fast64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast8_t, ::uint_fast8_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast16_t, ::uint_fast16_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast32_t, ::uint_fast32_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uint_fast64_t, ::uint_fast64_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::intptr_t, ::intptr_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uintptr_t, ::uintptr_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::intmax_t, ::intmax_t>::value));
+  EXPECT_TRUE((bool)(same_type<cxx14::uintmax_t, ::uintmax_t>::value));
 }
 
 // CONTRACT: cxx14:18 —— MIN/MAX 宏取值（二进制补码定义；不用 64 位字面量，
@@ -104,9 +129,9 @@ TEST(Cstdint, MinMaxMacrosHaveStandardValues)
   EXPECT_EQ(65535u, (unsigned)UINT16_MAX);
   EXPECT_EQ(4294967295u, (unsigned)UINT32_MAX);
 
-  // 64 位/最大宽度宏：只锁「已定义」（取值来自编译器内建宏 __INT64_MAX__ 等，
-  // 定义即结构正确；展开 64 位字面量在 ILP32 + C++98 -pedantic 下会引入
-  // 宿主 <stdint.h> 同源的 -Wlong-long，测试 TU 保持严格档 0 告警）。
+  // 64 位/最大宽度宏：只锁「已定义」（取值来自宿主 <stdint.h> 宏；展开 64 位
+  // 字面量在 ILP32 + C++98 -pedantic 下会引入宿主同源的 -Wlong-long，测试 TU
+  // 保持严格档 0 告警）。fast 族宏与类型同源（宿主），不再出现跨族变值。
   CXX14_TEST_EXPECT_MACRO_DEFINED((INT64_MAX));
   CXX14_TEST_EXPECT_MACRO_DEFINED((INT64_MIN));
   CXX14_TEST_EXPECT_MACRO_DEFINED((UINT64_MAX));
