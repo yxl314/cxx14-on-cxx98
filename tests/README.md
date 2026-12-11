@@ -97,12 +97,72 @@ ctest --test-dir build -L cxx14_integration     # 集成
 ctest --test-dir build -L cxx14_regression      # 回归（防回退）
 ctest --test-dir build -L cxx14_std14           # C++14 标准模式（仅支持的编译器）
 ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
+# 并行验证口径（多机/高负载必用；见「时序敏感用例与验证口径」）：
+ctest --test-dir build -j3 -LE cxx14_timing     # 默认并行（222 项，不含时序用例）
+ctest --test-dir build -j1 -L cxx14_timing      # 时序用例单独串行（4 项）
 python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
 ```
 
 > `ctest -L <label>` 在 CMake 2.8.12+ 上均可用（2.8.12 的 ctest 已支持
 > `LABELS` 测试属性；顶层 CMakeLists 覆盖了兼容层里“旧 CMake 不设标签”的
 > 旧实现）。老 CMake 用 `mkdir build && cd build && cmake ..` 时同样生效。
+
+## 时序敏感用例与验证口径（标签 `cxx14_timing`）
+
+**为什么分类**：以下用例内部依赖真实线程调度/睡眠/CPU 时钟（极值等待由另一
+线程唤醒、1ms 级 sleep、CPU 忙等窗口检测）。`ctest -j3` 的机器负载会放大调度
+延迟：旧版 `hunt_r2_d_01_test.cpp` 的手势「先创建通知线程、再让等待方取锁」在
+通知方先抢到互斥量时会丢失唤醒（notify 发生在等待方进入 wait 之前），等待方以
+`time_point::max()`（≈146 年）阻塞，整机 `ctest -j3` 偶发 299s TIMEOUT
+（`TIMEOUT=300`）；`-j1` 单跑 3/3 通过（0.6s）。这是测试自身竞态，不是库缺陷
+（同一手势换成已知正确的 `std::condition_variable` 同样偶发挂死；库侧同一等待在
+确定性手势下 300/300 通过）。
+
+这两个回归用例是本文件「回归测试」一节「确定性」纪律的**登记例外**：判据仍是
+公开语义（`no_timeout`/`ready`/取得锁 + 有界耗时），确定性握手把线程调度依赖
+收敛为「有界等待 + 有界兜底」，不再用 sleep 猜时序。其余回归用例仍必须完全
+确定性、不依赖时钟/线程调度。
+
+**标签清单**（`tests/CMakeLists.txt` 的 `CXX14_TIMING_SENSITIVE_TESTS`，按实测
+sleep/clock/时间窗口断言确定；保留既有标签，仅追加 `cxx14_timing`）：
+
+| 目标 | 时序依赖 |
+|---|---|
+| `cxx14_test_unit_concurrency_thread_test` | `this_thread::sleep_for/sleep_until` 正/负向路径（1ms 级） |
+| `cxx14_test_integration_chrono_thread_test` | chrono + 线程 1/2/5ms 睡眠与 cv/future 等待链 |
+| `cxx14_test_regression_concurrency_hunt_r2_d_01_test` | 极值截止时刻 wait/try_lock 由另一线程唤醒（146 年有效等待） |
+| `cxx14_test_regression_concurrency_hunt_r2_d_02_test` | 极值相对量 future 等待 + CPU 忙等窗口检测 |
+
+**确定性化做法**（`tests/support/timing_handshake.hpp`，不削弱被测语义）：
+
+1. 等待方在独立工作线程中先发布「即将阻塞」状态（互斥量保护）；
+2. 通知方确认该状态后才执行唤醒动作（`notify_all` / `set_value` / 放行持锁线程）；
+3. 通知方在有界窗口内重复通知（CV 形态每 10ms，持续到完成或有界兜底），消除
+   「确认 ⇄ 真正阻塞」的调度间隙；
+4. 通知方用有界轮询兜底等待方返回（确认上限 5s，完成兜底 15s）：超界即判红，
+   不再把进程挂到 ctest `TIMEOUT=300`；超界路径 detach 等待方并故意泄漏共享
+   状态（等待方可能仍在使用，只在失败路径发生）。
+
+**断言强度**：`wait_until(time_point::max())` / `wait_for(nanoseconds::max())`
+仍断言「不会立即超时且能被 notify 唤醒」（`cv_status::no_timeout`（且仍持锁）/
+`future_status::ready` / `try_lock` 成功），并断言 `0 < 耗时 < 2s`（future 形态
+含 100ms 置值检测窗口，上限 5s）——区分「立即超时」（耗时≈0、状态错）与「146 年」
+（完成兜底判红）两级缺陷，不是恒真弱断言。d_02 的 CPU 忙等检测保留：先探测
+`std::clock()` 是否 CPU 时间（Windows 的 `clock()` 是墙钟 → 只做语义断言，平台
+能力分档不写平台分支），可测时用 300ms 观察窗口、阈值取窗口一半（`CLOCKS_PER_SEC`）
+——忙等缺陷 ≈ 占满窗口，正常阻塞 ≈ 0，两侧各留 2x 以上余量。
+
+**验证口径**（多机/并行验证协议固化）：
+
+```bash
+cmake --build build -j3
+ctest --test-dir build -j3 -LE cxx14_timing     # 默认并行：222/222
+ctest --test-dir build -j1 -L cxx14_timing      # 时序用例串行：4/4
+ctest --test-dir build                          # 全量计数不变：226/226
+```
+
+标签只改变**调度口径**，不改全量计数：默认构建 `ctest -N` 仍为 **226**
+（222 + 4），INFRA 构建仍为 **237**（226 + 11 门禁）。
 
 ## 回归测试（`tests/regression/`）
 

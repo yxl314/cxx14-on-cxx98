@@ -70,6 +70,36 @@ if(CXX14_ATOMIC_LIBRARY)
 endif()
 
 # ---------------------------------------------------------------------------
+# 时序敏感用例清单（标签 cxx14_timing）与「追加标签」助手。
+#
+# 判定口径（按实测 sleep/clock/时间窗口断言，不是按目录）：用例内部依赖真实线程
+# 调度/睡眠/CPU 时钟来判断时序 —— 极值等待握手（time_point::max()/
+# nanoseconds::max() 的 wait/try_lock 后由另一线程唤醒）、1ms 级 sleep、CPU
+# 忙等窗口检测。这些用例在 ctest -j3 的机器负载下调度延迟被放大，验证口径为：
+#   * 默认并行：ctest -j3 -LE cxx14_timing（其余 222 项，仍覆盖全部功能面）；
+#   * 时序用例：ctest -j1 -L cxx14_timing（4 项，串行 + 单线程机器时序）。
+# 标签只影响调度口径，不改断言、不改全量计数（默认 226 = 222 + 4；INFRA 237 同理）。
+# 新增时序敏感 TU 时在此登记相对 tests/ 的文件路径（清单外的并行验证不得回归）。
+set(CXX14_TIMING_SENSITIVE_TESTS
+    "unit/concurrency/thread_test.cpp"
+    "integration/chrono_thread_test.cpp"
+    "regression/concurrency/hunt_r2_d_01_test.cpp"
+    "regression/concurrency/hunt_r2_d_02_test.cpp")
+
+# 追加测试标签（cxx14_set_test_labels 是覆盖语义，这里读旧值再拼接）。
+# CMake < 2.8.12 没有 LABELS（与 cxx14_set_test_labels 同口径，不设置）。
+function(cxx14_append_test_label name label)
+  if(CMAKE_VERSION VERSION_LESS "2.8.12")
+    return()
+  endif()
+  get_test_property(${name} LABELS _cxx14_labels)
+  if(NOT _cxx14_labels OR "${_cxx14_labels}" STREQUAL "NOTFOUND")
+    set(_cxx14_labels "")
+  endif()
+  set_tests_properties(${name} PROPERTIES LABELS "${_cxx14_labels};${label}")
+endfunction()
+
+# ---------------------------------------------------------------------------
 # 注册一个 gtest 测试 TU。
 #   目标名 = cxx14_test_ + <相对 tests/ 的路径，'/' -> '_'，去掉 .cpp
 #   例：unit/container/vector_test.cpp -> cxx14_test_unit_container_vector_test
@@ -198,6 +228,14 @@ function(cxx14_add_test_exe src)
       "cxx14_public;cxx14_std14;cxx14_module_${_std14_module}")
   else()
     cxx14_set_test_labels(${target} "cxx14_integration")
+  endif()
+
+  # 时序敏感清单命中则追加 cxx14_timing（保留上面既有标签）：这些用例依赖真实
+  # 线程调度/睡眠/CPU 时钟，默认并行 ctest -j3 下应单独串行验证，见 tests/README.md
+  # 「时序敏感用例与验证口径」与下方清单注释。
+  list(FIND CXX14_TIMING_SENSITIVE_TESTS "${rel}" _cxx14_timing_idx)
+  if(NOT _cxx14_timing_idx EQUAL -1)
+    cxx14_append_test_label(${target} cxx14_timing)
   endif()
 endfunction()
 
