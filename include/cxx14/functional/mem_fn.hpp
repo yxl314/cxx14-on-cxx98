@@ -827,7 +827,11 @@ struct _Memfn_probe_data
 {
   template <typename _P>
   static char _S_test(
-      char (*)[sizeof((declval<_Obj &>() .* declval<_P &>(), 0))]);
+      /* 取地址使被丢弃的表达式是“指针 prvalue”而不是 volatile 左值：
+         旧 clang（3.4）对“丢弃 volatile 左值”报 -Wunused-volatile-lvalue，
+         严格档 -Werror 下会编译失败；`&(obj .* pmd)` 仍在不求值上下文完成
+         成员指针适用性检查，SFINAE 语义不变。 */
+      char (*)[sizeof((&(declval<_Obj &>() .* declval<_P &>()), 0))]);
 
   template <typename _P>
   static char (&_S_test(...))[2];
