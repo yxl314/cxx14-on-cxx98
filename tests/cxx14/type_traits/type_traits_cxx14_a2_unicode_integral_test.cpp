@@ -43,12 +43,37 @@ CXX14_STD14_VALUE_EQ(is_unsigned, char16_t);
 CXX14_STD14_VALUE_EQ(is_unsigned, char32_t);
 
 // ── make_signed / make_unsigned 的宽度映射 ──
-CXX14_STD14_TYPE_EQ(make_signed, char16_t);
-CXX14_STD14_TYPE_EQ(make_unsigned, char16_t);
-CXX14_STD14_TYPE_EQ(make_signed, char32_t);
-CXX14_STD14_TYPE_EQ(make_unsigned, char32_t);
-CXX14_STD14_TYPE_EQ(make_signed, const char16_t);
-CXX14_STD14_TYPE_EQ(make_unsigned, const char32_t);
+//
+// 这里**不对拍宿主 `std::make_signed/make_unsigned`**，而是直接断言标准规定的
+// 映射（[meta.trans.sign]：char16_t→short/unsigned short、char32_t→
+// int/unsigned int；cv 保留）。原因：旧 libstdc++（实测 GCC 5.4 / libstdc++ 5.x）
+// 的 `std::make_unsigned<char16_t>::type` 返回 char16_t 自身（实现偏差），
+// 而本库实现符合标准；若与 std 对拍会把标准实现误判为失败。
+// 另保留一条“std 合规时才做的等价对拍”，在不偏差的宿主上仍能锁 std 一致性。
+static_assert(::std::is_same<::cxx14::make_signed<char16_t>::type, short>::value,
+              "make_signed<char16_t> 应为 short（标准映射）");
+static_assert(::std::is_same<::cxx14::make_unsigned<char16_t>::type,
+                             unsigned short>::value,
+              "make_unsigned<char16_t> 应为 unsigned short（标准映射）");
+static_assert(::std::is_same<::cxx14::make_signed<char32_t>::type, int>::value,
+              "make_signed<char32_t> 应为 int（标准映射）");
+static_assert(::std::is_same<::cxx14::make_unsigned<char32_t>::type,
+                             unsigned int>::value,
+              "make_unsigned<char32_t> 应为 unsigned int（标准映射）");
+static_assert(::std::is_same<::cxx14::make_signed<const char16_t>::type,
+                             const short>::value,
+              "make_signed<const char16_t> 应保留 cv 并映射为 const short");
+static_assert(::std::is_same<::cxx14::make_unsigned<const char32_t>::type,
+                             const unsigned int>::value,
+              "make_unsigned<const char32_t> 应保留 cv 并映射为 const unsigned int");
+
+// 宿主 std 合规时的等价对拍（GCC 5.4 等旧 libstdc++ 上该分支不触发）。
+static_assert(
+    !(::std::is_same<::std::make_unsigned<char16_t>::type,
+                     unsigned short>::value)
+        || ::std::is_same<::cxx14::make_unsigned<char16_t>::type,
+                          ::std::make_unsigned<char16_t>::type>::value,
+    "std::make_unsigned<char16_t> 合规时本库应与 std 一致");
 
 TEST(TypeTraitsCxx14A2, UnicodeCharacterTypesAreIntegral) {
   // C++98 档这些类型不可拼写；C++14 标准模式必须与 std 一样判真。

@@ -39,7 +39,10 @@ struct AdlOnly
     marker.get().value = -1;
   }
 
-private:
+  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。放在 public
+  // 区是为兼容旧编译器（g++ 4.4 等）的 C++98 语义：访问检查不参与 SFINAE，
+  // private 成员会让库内 `has_tag_assign`/ADL swap 探针变成硬错误；这与
+  // tests/regression/tuple(|utility)/hunt_r1_c8_03_test.cpp 的旧编译器边界同因同治。
   AdlOnly(const AdlOnly &);
   AdlOnly &operator=(const AdlOnly &);
 };

@@ -159,37 +159,60 @@ TEST(TypeTraitsTransformRef, AddLvalueReference)
 // CONTRACT: type_traits:B34
 TEST(TypeTraitsTransformRef, AddRvalueReferenceIsCxx98LvalueBoundary)
 {
-  // 契约 B34 / §2.1 #1 / §7 #2：C++98 没有右值引用语法，
-  // add_rvalue_reference 与 add_lvalue_reference 同值（C++14/17 宿主编译
-  // 本库头也不改变该语义）。不把「与 std 的 T&& 相等」当成契约。
-  ttfix::static_check<cxx14::is_same<
-      cxx14::add_rvalue_reference<int>::type,
-      cxx14::add_lvalue_reference<int>::type>::value>();
+  // 契约 B34 / §2.1 #1 / §7 #2：**C++98 编译档**没有右值引用语法，
+  // add_rvalue_reference 与 add_lvalue_reference 同值；**C++11/14 标准模式**
+  // （如 MSVC /std:c++14，旧 MSVC 的 __cplusplus 恒 199711L 需看 _MSVC_LANG，
+  // 平台层已归一为 CXX14_TT_CXX11）下按标准给出 T&&。两条口径都由
+  // CXX14_TT_CXX11 分档断言，不写 #if 分支、不硬编码编译器名。
+  static const bool cxx14_std_mode = (CXX14_TT_CXX11 != 0);
+
+  // 参考/void 类型两档同值（引用折叠 / void 不产生引用）。
   ttfix::static_check<cxx14::is_same<
       cxx14::add_rvalue_reference<int&>::type,
       cxx14::add_lvalue_reference<int&>::type>::value>();
   ttfix::static_check<cxx14::is_same<
       cxx14::add_rvalue_reference<void>::type,
       cxx14::add_lvalue_reference<void>::type>::value>();
-  ttfix::static_check<cxx14::is_same<
-      cxx14::add_rvalue_reference<const void>::type,
-      cxx14::add_lvalue_reference<const void>::type>::value>();
-  ttfix::static_check<cxx14::is_same<
-      cxx14::add_rvalue_reference<int*>::type,
-      cxx14::add_lvalue_reference<int*>::type>::value>();
-  ttfix::static_check<cxx14::is_same<
-      cxx14::add_rvalue_reference<void ()>::type,
-      cxx14::add_lvalue_reference<void ()>::type>::value>();
-  // C++98 口径的可观察结论：结果不是右值引用类型。
-  ttfix::static_check<
-      !cxx14::is_rvalue_reference<cxx14::add_rvalue_reference<int>::type>::value>();
 
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
-                              int&>::value));
+  // 值类型：C++98 档 -> 同 add_lvalue_reference；标准模式 -> 右值引用类型。
+  ttfix::static_check<
+      cxx14_std_mode
+          ? cxx14::is_rvalue_reference<
+                cxx14::add_rvalue_reference<int>::type>::value
+          : cxx14::is_same<
+                cxx14::add_rvalue_reference<int>::type,
+                cxx14::add_lvalue_reference<int>::type>::value>();
+  ttfix::static_check<
+      cxx14_std_mode
+          ? cxx14::is_rvalue_reference<
+                cxx14::add_rvalue_reference<const void>::type>::value
+          : cxx14::is_same<
+                cxx14::add_rvalue_reference<const void>::type,
+                cxx14::add_lvalue_reference<const void>::type>::value>();
+  ttfix::static_check<
+      cxx14_std_mode
+          ? cxx14::is_rvalue_reference<
+                cxx14::add_rvalue_reference<int*>::type>::value
+          : cxx14::is_same<
+                cxx14::add_rvalue_reference<int*>::type,
+                cxx14::add_lvalue_reference<int*>::type>::value>();
+  ttfix::static_check<
+      cxx14_std_mode
+          ? cxx14::is_rvalue_reference<
+                cxx14::add_rvalue_reference<void ()>::type>::value
+          : cxx14::is_same<
+                cxx14::add_rvalue_reference<void ()>::type,
+                cxx14::add_lvalue_reference<void ()>::type>::value>();
+
+  // 可观察结论按同一分档断言。
+  EXPECT_TRUE((cxx14_std_mode
+                   ? cxx14::is_rvalue_reference<
+                         cxx14::add_rvalue_reference<int>::type>::value
+                   : cxx14::is_same<
+                         cxx14::add_rvalue_reference<int>::type,
+                         cxx14::add_lvalue_reference<int>::type>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<void>::type,
                               void>::value));
-  EXPECT_FALSE(cxx14::is_rvalue_reference<
-                   cxx14::add_rvalue_reference<int>::type>::value);
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int&>::type,
                               cxx14::add_lvalue_reference<int&>::type>::value));
 }

@@ -35,13 +35,39 @@ template <typename _Tp, typename _Class>
 _Mem_fn<_Tp _Class::*>
 mem_fn(_Tp _Class::*);
 
-// _Mem_fn_traits_base 的 C++98 定长形态。
-template <typename _Res, typename _Class, typename _Arity, typename _Vararg>
+// 形参位列表：旧编译器保守档的实参可转换性检查用；缺省位为「不校验」哨兵
+// （变参成员函数的变参位、以及元数超出定长 traits 的位）。
+struct _Memfn_no_check
+{
+};
+
+template <typename _A1 = _Memfn_no_check, typename _A2 = _Memfn_no_check,
+          typename _A3 = _Memfn_no_check, typename _A4 = _Memfn_no_check,
+          typename _A5 = _Memfn_no_check, typename _A6 = _Memfn_no_check,
+          typename _A7 = _Memfn_no_check, typename _A8 = _Memfn_no_check>
+struct _Memfn_arg_list
+{
+  typedef _A1 _1;
+  typedef _A2 _2;
+  typedef _A3 _3;
+  typedef _A4 _4;
+  typedef _A5 _5;
+  typedef _A6 _6;
+  typedef _A7 _7;
+  typedef _A8 _8;
+};
+
+// _Mem_fn_traits_base 的 C++98 定长形态。_Cv 记录成员函数指针 cv 位
+// （1=const、2=volatile），_Args 记录形参类型列表。
+template <typename _Res, typename _Class, typename _Arity, typename _Vararg,
+          int _Cv, typename _Args>
 struct _Mem_fn_traits_base
 {
   typedef _Res __result_type;
   typedef _Arity __arity;
   typedef _Vararg __vararg;
+  typedef integral_constant<int, _Cv> __cv;
+  typedef _Args __args;
 };
 
 template <typename _Signature>
@@ -50,280 +76,320 @@ struct _Mem_fn_traits;
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)()>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, false_type>
+          integral_constant<size_t, 0>, false_type, 0,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)(...)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, true_type>
+          integral_constant<size_t, 0>, true_type, 0,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, false_type>
+          integral_constant<size_t, 1>, false_type, 0,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, ...)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, true_type>
+          integral_constant<size_t, 1>, true_type, 0,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, false_type>
+          integral_constant<size_t, 2>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, ...)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, true_type>
+          integral_constant<size_t, 2>, true_type, 0,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, false_type>
+          integral_constant<size_t, 3>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, ...)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, true_type>
+          integral_constant<size_t, 3>, true_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, false_type>
+          integral_constant<size_t, 4>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, true_type>
+          integral_constant<size_t, 4>, true_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)() const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, false_type>
+          integral_constant<size_t, 0>, false_type, 1,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)(...) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, true_type>
+          integral_constant<size_t, 0>, true_type, 1,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, false_type>
+          integral_constant<size_t, 1>, false_type, 1,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, ...) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, true_type>
+          integral_constant<size_t, 1>, true_type, 1,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, false_type>
+          integral_constant<size_t, 2>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, ...) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, true_type>
+          integral_constant<size_t, 2>, true_type, 1,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, false_type>
+          integral_constant<size_t, 3>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, ...) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, true_type>
+          integral_constant<size_t, 3>, true_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, false_type>
+          integral_constant<size_t, 4>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, true_type>
+          integral_constant<size_t, 4>, true_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)() volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, false_type>
+          integral_constant<size_t, 0>, false_type, 2,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)(...) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, true_type>
+          integral_constant<size_t, 0>, true_type, 2,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, false_type>
+          integral_constant<size_t, 1>, false_type, 2,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, ...) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, true_type>
+          integral_constant<size_t, 1>, true_type, 2,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, false_type>
+          integral_constant<size_t, 2>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, ...) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, true_type>
+          integral_constant<size_t, 2>, true_type, 2,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, false_type>
+          integral_constant<size_t, 3>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, ...) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, true_type>
+          integral_constant<size_t, 3>, true_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, false_type>
+          integral_constant<size_t, 4>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, true_type>
+          integral_constant<size_t, 4>, true_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)() const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, false_type>
+          integral_constant<size_t, 0>, false_type, 3,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class>
 struct _Mem_fn_traits<_Res (_Class::*)(...) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 0>, true_type>
+          integral_constant<size_t, 0>, true_type, 3,
+          _Memfn_arg_list<> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, false_type>
+          integral_constant<size_t, 1>, false_type, 3,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, ...) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 1>, true_type>
+          integral_constant<size_t, 1>, true_type, 3,
+          _Memfn_arg_list<_A1> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, false_type>
+          integral_constant<size_t, 2>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, ...) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 2>, true_type>
+          integral_constant<size_t, 2>, true_type, 3,
+          _Memfn_arg_list<_A1, _A2> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, false_type>
+          integral_constant<size_t, 3>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, ...) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 3>, true_type>
+          integral_constant<size_t, 3>, true_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, false_type>
+          integral_constant<size_t, 4>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 4>, true_type>
+          integral_constant<size_t, 4>, true_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4> >
 {
 };
 
@@ -331,97 +397,113 @@ struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, ...) const volatile>
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 5>, false_type>
+          integral_constant<size_t, 5>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 5>, false_type>
+          integral_constant<size_t, 5>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 5>, false_type>
+          integral_constant<size_t, 5>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 5>, false_type>
+          integral_constant<size_t, 5>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 6>, false_type>
+          integral_constant<size_t, 6>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 6>, false_type>
+          integral_constant<size_t, 6>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 6>, false_type>
+          integral_constant<size_t, 6>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 6>, false_type>
+          integral_constant<size_t, 6>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 7>, false_type>
+          integral_constant<size_t, 7>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 7>, false_type>
+          integral_constant<size_t, 7>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 7>, false_type>
+          integral_constant<size_t, 7>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 7>, false_type>
+          integral_constant<size_t, 7>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 8>, false_type>
+          integral_constant<size_t, 8>, false_type, 0,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 8>, false_type>
+          integral_constant<size_t, 8>, false_type, 1,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 8>, false_type>
+          integral_constant<size_t, 8>, false_type, 2,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8> >
 {
 };
 template <typename _Res, typename _Class, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
 struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) const volatile>
     : public _Mem_fn_traits_base<_Res, _Class,
-          integral_constant<size_t, 8>, false_type>
+          integral_constant<size_t, 8>, false_type, 3,
+          _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8> >
 {
 };
 
@@ -446,14 +528,17 @@ struct _Memfn_temp_obj_ok
 // positive，污染消费方的检测式重载选择（例：成员指针比较器被误判为投影器）。
 //
 // 门禁 = 对象形态（_Memfn_form_ok）+ 元数（_Memfn_arity_ok，成员函数指针
-// traits 精确给出）+ 调用表达式探针（_Memfn_gate_*）。前两项是 C++98 可判定的
-// 必要条件、全平台一致；表达式探针把 `(对象 .* 成员指针)(实参...)` 放进
-// sizeof 未求值上下文，精确判定转换/cv/引用绑定，但只在
-// CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE 档可靠（GCC>=5 / Clang；老 GCC 硬错、
-// MSVC 误判，见 detail/platform/compiler/traits.hpp）。不可用档退化为前两项
-// 必要条件的保守近似：确定不可调用的组合（元数/对象类别不匹配）被拒绝，实参
-// 类型不匹配仍放行到函数体（与 function 的 Lvalue-Callable 探针同一口径）。
-// 判定结果落进返回类型的 enable_if，失败是 SFINAE 而不是硬错误。
+// traits 精确给出）+ 额外判据（_Memfn_extra_ok_*）+ 调用表达式探针
+// （_Memfn_gate_*）。对象形态与元数是 C++98 可判定的必要条件、全平台一致；
+// 表达式探针把 `(对象 .* 成员指针)(实参...)` 放进 sizeof 未求值上下文，精确
+// 判定转换/cv/引用绑定，但只在 CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE 档可靠
+// （GCC>=5 / Clang；老 GCC 硬错、MSVC 误判，见 detail/platform/compiler/traits.hpp）。
+// 不可用档（g++ 4.4~4.8 / MSVC）的额外判据用纯类型级条件补齐同一批必要条件：
+// 对象（INVOKE 归一后）cv 必须包含成员函数指针 cv，且每个实参从调用形参类型
+// 到成员函数形参类型必须可隐式转换（变参成员函数的变参位不校验）；否则旧 g++
+// 会在检测式上下文里实例化非法成员函数体（`invalid conversion from
+// 'const Widget*' to 'Widget*'`）。判定结果落进返回类型的 enable_if，失败是
+// SFINAE 而不是硬错误。
 
 // 带 element_type 的对象（本库智能指针）判定。
 template <typename _Tp>
@@ -649,8 +734,6 @@ struct _Memfn_access<3, _MemFunPtr, _ObjT, true>
       _Class, _ObjT, _Memfn_obj_cat<_Class, _ObjT>::value>::type type;
 };
 
-#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
-
 // 实参转发形态：0 = _A&（非 const 左值引用）、1 = const _A&（含右值实参）。
 template <int _ArgForm, typename _A>
 struct _Memfn_arg_ref;
@@ -666,6 +749,8 @@ struct _Memfn_arg_ref<1, _A>
 {
   typedef const _A& type;
 };
+
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
 
 #define CXX14_MEMFN_PROBE_ARGS_1 \
   declval<typename _Memfn_arg_ref<_ArgForm, _A1>::type>()
@@ -826,13 +911,227 @@ CXX14_MEMFN_GATE_IMPL(7)
 
 #undef CXX14_MEMFN_DEFINE_GATE
 
+// 旧编译器保守档的纯类型级判据（只在表达式探针不可用档参与；探针档为空条件，
+// 保持 gate 表达式与消歧语义不变）。
+//
+// 背景：g++ 4.4 上 `(对象 .* 成员指针)(实参...)` 不能放进 sizeof 做表达式
+// SFINAE。若 gate 只判「对象类别 + 元数」，cv 不匹配/实参不可转换的调用会被
+// 判为可用；旧 g++ 还会在检测式上下文里实例化被选中的成员函数体，直接硬错
+// （invalid conversion from 'const Widget*' to 'Widget*'）。这里用 C++98
+// 类型级必要条件补齐：
+//   * 对象（INVOKE 归一后）的 cv 必须包含成员函数指针的 cv（cv 只能加不能减）；
+//   * 每个实参从调用形参（`_A&` / `const _A&`）到成员函数形参必须可隐式转换
+//     （变参成员函数的变参位不校验，C++98 无法命名 "..." 形参）。
+#if CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+template <int _Form, int _ArgForm, typename _MemPtr, typename _ObjT>
+struct _Memfn_extra_ok_0 : public true_type
+{
+};
+
+#define CXX14_MEMFN_DEFINE_EXTRA_OK(n)                                        \
+  template <int _Form, int _ArgForm, typename _MemFunPtr, typename _ObjT,     \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_extra_ok_##n : public true_type                               \
+  {                                                                           \
+  };
+
+#else // !CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+// 对象 cv 位：1 = const、2 = volatile。
+template <typename _Obj>
+struct _Memfn_cv_bits
+    : public integral_constant<int, (is_const<_Obj>::value ? 1 : 0) |
+                                       (is_volatile<_Obj>::value ? 2 : 0)>
+{
+};
+
+// 形参位取用；超出定长 traits 的位（变参成员函数的变参位）取不校验哨兵。
+template <int _I, typename _List>
+struct _Memfn_arg_at
+{
+  typedef _Memfn_no_check type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<1, _List>
+{
+  typedef typename _List::_1 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<2, _List>
+{
+  typedef typename _List::_2 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<3, _List>
+{
+  typedef typename _List::_3 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<4, _List>
+{
+  typedef typename _List::_4 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<5, _List>
+{
+  typedef typename _List::_5 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<6, _List>
+{
+  typedef typename _List::_6 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<7, _List>
+{
+  typedef typename _List::_7 type;
+};
+
+template <typename _List>
+struct _Memfn_arg_at<8, _List>
+{
+  typedef typename _List::_8 type;
+};
+
+// 实参 -> 形参可隐式转换（不校验哨兵位恒真）。
+template <typename _ArgRef, typename _Param>
+struct _Memfn_conv_ok
+    : public integral_constant<bool, is_convertible<_ArgRef, _Param>::value>
+{
+};
+
+template <typename _ArgRef>
+struct _Memfn_conv_ok<_ArgRef, _Memfn_no_check> : public true_type
+{
+};
+
+#define CXX14_MEMFN_CONV_OK(I, A)                                             \
+  _Memfn_conv_ok<                                                             \
+      typename _Memfn_arg_ref<_ArgForm, A>::type,                             \
+      typename _Memfn_arg_at<I, typename _Traits::__args>::type>::value
+
+#define CXX14_MEMFN_DEFINE_ARGS_OK(n)                                         \
+  template <typename _MemFunPtr, int _ArgForm,                                \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_args_ok_##n                                                   \
+  {                                                                           \
+    typedef _Mem_fn_traits<_MemFunPtr> _Traits;                               \
+    static const bool value = CXX14_MEMFN_ARGS_EXPR_##n;                      \
+  };
+
+#define CXX14_MEMFN_ARGS_EXPR_1 CXX14_MEMFN_CONV_OK(1, _A1)
+#define CXX14_MEMFN_ARGS_EXPR_2 \
+  CXX14_MEMFN_ARGS_EXPR_1 && CXX14_MEMFN_CONV_OK(2, _A2)
+#define CXX14_MEMFN_ARGS_EXPR_3 \
+  CXX14_MEMFN_ARGS_EXPR_2 && CXX14_MEMFN_CONV_OK(3, _A3)
+#define CXX14_MEMFN_ARGS_EXPR_4 \
+  CXX14_MEMFN_ARGS_EXPR_3 && CXX14_MEMFN_CONV_OK(4, _A4)
+#define CXX14_MEMFN_ARGS_EXPR_5 \
+  CXX14_MEMFN_ARGS_EXPR_4 && CXX14_MEMFN_CONV_OK(5, _A5)
+#define CXX14_MEMFN_ARGS_EXPR_6 \
+  CXX14_MEMFN_ARGS_EXPR_5 && CXX14_MEMFN_CONV_OK(6, _A6)
+#define CXX14_MEMFN_ARGS_EXPR_7 \
+  CXX14_MEMFN_ARGS_EXPR_6 && CXX14_MEMFN_CONV_OK(7, _A7)
+
+CXX14_MEMFN_DEFINE_ARGS_OK(1)
+CXX14_MEMFN_DEFINE_ARGS_OK(2)
+CXX14_MEMFN_DEFINE_ARGS_OK(3)
+CXX14_MEMFN_DEFINE_ARGS_OK(4)
+CXX14_MEMFN_DEFINE_ARGS_OK(5)
+CXX14_MEMFN_DEFINE_ARGS_OK(6)
+CXX14_MEMFN_DEFINE_ARGS_OK(7)
+
+#undef CXX14_MEMFN_ARGS_EXPR_7
+#undef CXX14_MEMFN_ARGS_EXPR_6
+#undef CXX14_MEMFN_ARGS_EXPR_5
+#undef CXX14_MEMFN_ARGS_EXPR_4
+#undef CXX14_MEMFN_ARGS_EXPR_3
+#undef CXX14_MEMFN_ARGS_EXPR_2
+#undef CXX14_MEMFN_ARGS_EXPR_1
+#undef CXX14_MEMFN_DEFINE_ARGS_OK
+#undef CXX14_MEMFN_CONV_OK
+
+// 对象（INVOKE 归一后）cv 必须包含成员函数指针的 cv。
+template <int _Form, typename _MemFunPtr, typename _ObjT,
+          bool = _Memfn_form_ok<_Form, _MemFunPtr, _ObjT>::value>
+struct _Memfn_object_cv_ok
+{
+  static const bool value = false;
+};
+
+template <int _Form, typename _MemFunPtr, typename _ObjT>
+struct _Memfn_object_cv_ok<_Form, _MemFunPtr, _ObjT, true>
+{
+  typedef typename _Memfn_access<_Form, _MemFunPtr, _ObjT>::type _Access;
+  typedef _Memfn_cv_bits<_Access> _ObjCv;
+  static const bool value =
+      ((_ObjCv::value & _Mem_fn_traits<_MemFunPtr>::__cv::value) ==
+       _ObjCv::value);
+};
+
+// 对象判据：成员函数指针走 cv 检查；成员数据指针只判对象形态。
+template <bool _IsMemFun, int _Form, typename _MemPtr, typename _ObjT>
+struct _Memfn_obj_ok
+    : public integral_constant<bool,
+          _Memfn_form_ok<_Form, _MemPtr, _ObjT>::value>
+{
+};
+
+template <int _Form, typename _MemFunPtr, typename _ObjT>
+struct _Memfn_obj_ok<true, _Form, _MemFunPtr, _ObjT>
+    : public _Memfn_object_cv_ok<_Form, _MemFunPtr, _ObjT>
+{
+};
+
+// 0 元（仅对象实参）：对象判据。
+template <int _Form, int _ArgForm, typename _MemPtr, typename _ObjT>
+struct _Memfn_extra_ok_0
+    : public _Memfn_obj_ok<is_member_function_pointer<_MemPtr>::value, _Form,
+                           _MemPtr, _ObjT>
+{
+};
+
+// 1~7 元：对象 cv + 各实参可转换性（本分支只用于成员函数指针）。
+#define CXX14_MEMFN_DEFINE_EXTRA_OK(n)                                        \
+  template <int _Form, int _ArgForm, typename _MemFunPtr, typename _ObjT,     \
+            CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  struct _Memfn_extra_ok_##n                                                  \
+      : public integral_constant<                                             \
+            bool,                                                             \
+            _Memfn_object_cv_ok<_Form, _MemFunPtr, _ObjT>::value &&           \
+                _Memfn_args_ok_##n<_MemFunPtr, _ArgForm,                      \
+                                   CXX14_FUNCTIONAL_TYPE_PARAMS_##n>::value>  \
+  {                                                                           \
+  };
+
+#endif // CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE
+
+CXX14_MEMFN_DEFINE_EXTRA_OK(1)
+CXX14_MEMFN_DEFINE_EXTRA_OK(2)
+CXX14_MEMFN_DEFINE_EXTRA_OK(3)
+CXX14_MEMFN_DEFINE_EXTRA_OK(4)
+CXX14_MEMFN_DEFINE_EXTRA_OK(5)
+CXX14_MEMFN_DEFINE_EXTRA_OK(6)
+CXX14_MEMFN_DEFINE_EXTRA_OK(7)
+
+#undef CXX14_MEMFN_DEFINE_EXTRA_OK
+
 // 0 元入口：成员函数 0 元调用 / 成员数据指针访问。
 template <int _Form, int _ArgForm, typename _MemPtr, typename _ObjT>
 struct _Memfn_callable_0
     : public _Memfn_gate_0<
           is_member_function_pointer<_MemPtr>::value, _Form,
           _Memfn_form_ok<_Form, _MemPtr, _ObjT>::value &&
-              _Memfn_arity_ok<_MemPtr, 0>::value,
+              _Memfn_arity_ok<_MemPtr, 0>::value &&
+              _Memfn_extra_ok_0<_Form, _ArgForm, _MemPtr, _ObjT>::value,
           _MemPtr, _ObjT>
 {
 };
@@ -845,7 +1144,9 @@ struct _Memfn_callable_0
       : public _Memfn_gate_##n<                                               \
             _Form, _ArgForm,                                                  \
             _Memfn_form_ok<_Form, _MemFunPtr, _ObjT>::value &&                \
-                _Memfn_arity_ok<_MemFunPtr, n>::value,                        \
+                _Memfn_arity_ok<_MemFunPtr, n>::value &&                      \
+                _Memfn_extra_ok_##n<_Form, _ArgForm, _MemFunPtr, _ObjT,        \
+                                    CXX14_FUNCTIONAL_TYPE_PARAMS_##n>::value, \
             _MemFunPtr, _ObjT, CXX14_FUNCTIONAL_TYPE_PARAMS_##n>              \
   {                                                                           \
   };

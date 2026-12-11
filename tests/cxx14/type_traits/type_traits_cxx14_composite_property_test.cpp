@@ -20,6 +20,16 @@
           == ::std::TRAIT<__VA_ARGS__>::value,                           \
       #TRAIT " 与 std 在 C++14 标准模式下不一致")
 
+/* 能力分档断言：CAP=0 时不与 std 对拍（该档按契约登记为近似/假阳性优先，
+   例如无内建/无表达式 SFINAE 的旧 clang 上 is_constructible 族；单点仍由
+   std14 精确档在 CAP=1 时强对拍）。 */
+#define CXX14_STD14_CHECK_VALUE_IF(CAP, TRAIT, ...)                      \
+  static_assert(                                                         \
+      !(CAP)                                                             \
+          || (::cxx14::TRAIT<__VA_ARGS__>::value                         \
+              == ::std::TRAIT<__VA_ARGS__>::value),                      \
+      #TRAIT " 在本档登记的精确路径下与 std 不一致")
+
 namespace
 {
 
@@ -153,7 +163,10 @@ CXX14_STD14_CHECK_VALUE(is_convertible, std14_base*, std14_derived*);
 CXX14_STD14_CHECK_VALUE(is_convertible, int, double);
 CXX14_STD14_CHECK_VALUE(is_default_constructible, std14_empty);
 CXX14_STD14_CHECK_VALUE(is_copy_constructible, std14_empty);
-CXX14_STD14_CHECK_VALUE(is_copy_constructible, std14_no_copy);
+// 不可拷贝类型：旧 clang（无内建/无表达式 SFINAE）上 is_copy_constructible
+// 与契约 §7 #3/#10 一致为“假阳性优先”，故按 A4 能力档分档；现代档强对拍。
+CXX14_STD14_CHECK_VALUE_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                           std14_no_copy);
 CXX14_STD14_CHECK_VALUE(is_destructible, std14_empty);
 CXX14_STD14_CHECK_VALUE(is_destructible, int);
 CXX14_STD14_CHECK_VALUE(is_constructible, std14_convertible_to_int, int);

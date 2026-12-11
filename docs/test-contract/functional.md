@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
-| 公开头文件 | `include/cxx14/functional/functional.hpp`（43 行）、`include/cxx14/functional/bind.hpp`（3759 行）、`include/cxx14/functional/function.hpp`（5075 行）、`include/cxx14/functional/function_objects.hpp`（176 行）、`include/cxx14/functional/invoke.hpp`（1272 行）、`include/cxx14/functional/mem_fn.hpp`（1477 行）、`include/cxx14/functional/reference_wrapper.hpp`（323 行）、`include/cxx14/functional/result_of.hpp`（839 行）；共 **8** 个公开头（排除 `detail/`；合计 12964 行） |
+| 公开头文件 | `include/cxx14/functional/functional.hpp`（43 行）、`include/cxx14/functional/bind.hpp`（3872 行）、`include/cxx14/functional/function.hpp`（5388 行）、`include/cxx14/functional/function_objects.hpp`（176 行）、`include/cxx14/functional/invoke.hpp`（1272 行）、`include/cxx14/functional/mem_fn.hpp`（1780 行）、`include/cxx14/functional/reference_wrapper.hpp`（384 行）、`include/cxx14/functional/result_of.hpp`（839 行）；共 **8** 个公开头（排除 `detail/`；合计 13754 行） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]（C++14 公开 trait 仅此两个；**无 `[func.bind.isrefwrap]` 条款**——`is_reference_wrapper` 是实现内部辅助名，见 #27）；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
 | 测试目录 | `tests/unit/functional/`（8 个 TU / 66 个 TEST）；`tests/regression/functional/`（4 个 TU / 14 个 TEST，A5 等回归）；`tests/negative/functional/`（15 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
@@ -78,7 +78,7 @@
 | 54 | `cxx14::not_fn` / `cxx14::default_searcher` 等 C++17 设施 | D | [func.not_fn]/[func.search]（C++17） | C++17 才有的接口，C++14 标准不含 | D 类：不提供（C++14 口径正确）；负向用例证明不存在 | — | — | neg `neg_functional_not_fn_absent.cpp`、`neg_functional_searcher_absent.cpp` | `[x]` |
 | 55 | `function` 的空 function 指针/空成员指针判空门禁 `_M_not_empty_function` | A | [func.wrap.func.con] p2 + GCC 6.4 | 空指针构造得到空 function，调用抛 `bad_function_call` 而非 SEGV（BUG-FUNCTIONAL-003） | 0~8 元 9 个 `_M_init_functor` 均门禁；覆盖矩阵含空指针 9 档 | — | O(1) | `unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, NullFunctionPointerGivesEmpty)`；`unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, AllAritiesLifecycleMatrix)` | `[x]` |
 | 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残缺陷（cv/实参类型，A-FUNCTIONAL-W2-002/task-200）由 `r3/fix-functional` `05f428a` 修复，独立复核 PASS（`r3-verify-a004-residual.md`（git 历史归档）） | — | 编译期 | `unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, ConstructorSfinaeConstraint)` | `[x]` |
-| 57 | `cxx14::mem_fn(pmf/pmd)` 的 `operator()` SFINAE 友好性 | A | [func.memfn] + [func.require]（`std::mem_fn` 的 `operator()` 返回类型由 INVOKE 推导） | 实参不匹配（元数/实参类型/对象类型/cv）时 `operator()` 在重载决议阶段被剔除：detection idiom（`decltype(declval<Fn&>()(declval<Args>()...))`）与 `std::mem_fn` 一致判不可调用，非法调用是替换失败而不是硬错误或误判可用 | 探针档边界见 §8-13：`CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE=0`（MSVC/老 GCC）退化为「对象形态 + 元数」必要条件的保守近似，实参类型不匹配仍在函数体实例化时报错；C++98 值类别边界（右值对象上的非 const 成员函数、右值智能指针对象）见 §7-8 | 不抛 | 编译期判定 + O(1) 调用 | `unit/functional/mem_fn_test.cpp:TEST(FunctionalMemFn, SfinaeFriendlyCallOperator)`；回归 `regression/functional/hunt_ex_a5_mem_fn_sfinae_test.cpp`（`// REGRESSION: HUNT-EX-A5`） | `[x]` |
+| 57 | `cxx14::mem_fn(pmf/pmd)` 的 `operator()` SFINAE 友好性 | A | [func.memfn] + [func.require]（`std::mem_fn` 的 `operator()` 返回类型由 INVOKE 推导） | 实参不匹配（元数/实参类型/对象类型/cv）时 `operator()` 在重载决议阶段被剔除：detection idiom（`decltype(declval<Fn&>()(declval<Args>()...))`）与 `std::mem_fn` 一致判不可调用，非法调用是替换失败而不是硬错误或误判可用 | 探针档边界见 §8-13：`CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE=0`（MSVC / g++ 4.4~4.8）改用纯类型级额外判据（对象 cv 必须包含成员函数指针 cv + 实参可隐式转换），检测面在「元数 / 对象类别 / cv / 实参可转换性」矩阵内与 `std::mem_fn` 一致；更细的隐式转换/重载集与 C++98 值类别（右值对象上的非 const 成员函数、右值智能指针对象）仍是既有边界（§7-8） | 不抛 | 编译期判定 + O(1) 调用 | `unit/functional/mem_fn_test.cpp:TEST(FunctionalMemFn, SfinaeFriendlyCallOperator)`；回归 `regression/functional/hunt_ex_a5_mem_fn_sfinae_test.cpp`（`// REGRESSION: HUNT-EX-A5`） | `[x]` |
 
 ### 1.1 历史逃逸缺陷覆盖矩阵（`functional.md`（git 历史归档）12 条 + 复合 1 条）
 
@@ -222,9 +222,11 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
     直接写 `is_same<T, reference_wrapper<U>>` 等自有判断（判定语义见 #27）。
 
 13. **`mem_fn` 的 SFINAE 精确度按探针档分档（A5 修复，#57）**：`operator()` 的
-    返回类型门禁 = 对象形态 + 元数 + 调用表达式探针；表达式探针只在
+    返回类型门禁 = 对象形态 + 元数 + 额外判据 + 调用表达式探针。表达式探针只在
     `CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE` 档（GCC≥5 / Clang）可用，此时检测面与
-    `std::mem_fn` 逐形态一致。MSVC / 老 GCC（g++ 4.4）该档关闭，只拒绝确定不可调用的
-    组合（对象类别/元数），实参类型不匹配的调用仍会在函数体实例化时报错——与
-    `function` 构造的 Lvalue-Callable 探针同一 C++98 边界。另有既有值类别边界
-    （§7-8：右值对象上的非 const 成员函数等）不因此改变。
+    `std::mem_fn` 逐形态一致。MSVC / g++ 4.4~4.8 该档关闭，额外判据改用纯类型级
+    必要条件：对象（INVOKE 归一后）cv 必须包含成员函数指针 cv、每个实参从调用形参
+    类型到成员函数形参必须可隐式转换（变参成员函数的变参位不校验）；否则旧 g++
+    会把 cv 不匹配的调用判为可用，并在检测式上下文里实例化非法成员函数体
+    （centos6 实测 `invalid conversion from 'const Widget*' to 'Widget*'`）。残余近似：
+    更细的隐式转换/重载集与 C++98 值类别边界（§7-8）不因此改变。

@@ -25,6 +25,15 @@
 
 #include <gtest/gtest.h>
 
+// 旧 glibc（CentOS 6 / glibc 2.12）C++98 兼容（centos6 预验收）：本 TU 在伞头
+// 之前包含若干宿主 C++ 头（<climits>/<cstdlib>/<cstring>/<string>/<vector>），
+// 旧 glibc 的 <stdint.h> 把 55 个 limits/常量宏门控在
+// __STDC_LIMIT_MACROS / __STDC_CONSTANT_MACROS 之后；若宿主头先包含 <stdint.h>
+// 而这两个宏未定义，随后本库头因 include guard 无法再暴露宏。测试侧前置定义与
+// 库 fallback 同源（不影响 #4/#6 的用户/宿主宏快照语义，也不改变 #7 断言强度）。
+#define __STDC_LIMIT_MACROS 1
+#define __STDC_CONSTANT_MACROS 1
+
 #include <climits>
 #include <cstdlib>
 #include <cstring>

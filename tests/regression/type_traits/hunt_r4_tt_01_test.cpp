@@ -203,9 +203,14 @@ TEST(TypeTraitsRegression, Cxx98StandardModeIntegralConstantStaysCallable)
 {
   // B5 C++98 档：constexpr 修饰不出现（宏展开为空），但 integral_constant 的
   // C++98 语义（编译期 value + 运行期可转换/可调用）与改造前一致。
-  EXPECT_EQ(42, (cxx14::integral_constant<int, 42>::value));
-  EXPECT_EQ(42, ((int)(cxx14::integral_constant<int, 42>())));
-  EXPECT_EQ(42, (cxx14::integral_constant<int, 42>()()));
+  // 旧编译器兼容（g++ 4.4 C++98 centos6 预验收）：宏实参内的 `T(...)()` 形态
+  // 会被解析成“返回函数的类型声明”而报错，故用 typedef + 具名对象表达
+  // “临时量转换”与“operator() 调用”，断言强度不变（value/转换/调用三面）。
+  typedef cxx14::integral_constant<int, 42> ic42_type;
+  ic42_type ic42 = ic42_type();
+  EXPECT_EQ(42, (ic42_type::value));
+  EXPECT_EQ(42, (static_cast<int>(ic42)));
+  EXPECT_EQ(42, (static_cast<int>(ic42())));
   EXPECT_TRUE((bool)(cxx14::true_type::value));
   EXPECT_FALSE((bool)(cxx14::false_type::value));
 }
