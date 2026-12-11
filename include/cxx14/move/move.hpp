@@ -27,6 +27,7 @@
 
 #include <cstddef>
 #include <new>
+#include <algorithm>  // std::swap（元素交换的“无定制 swap”兜底；C++98 声明在 <algorithm>）
 
 /* 编译器设施统一封装（对齐/noreturn/builtin 的跨后端写法）。 */
 #include <cxx14/detail/platform/platform.hpp>
@@ -921,7 +922,9 @@ inline void swap_one(T& a, T& b)
 // 无限定 swap**（两阶段查找）语义分派：
 //   1) 元素 ADL 定制 swap（或更特化的宿主 std swap）-> 经调用方的 ADL 兜底策略
 //      无限定调用（`using std::swap; swap(a,b)`），定制 swap 必须被调用
-//      （HUNT-R1-C8-01/02/03）；
+//      （HUNT-R1-C8-01/02/03）；无限定调用仅在“探测到定制 swap”时使用；无定制
+//      入口的元素走限定 std::swap（HUNT-EX-N1：否则 cxx14 泛型 swap 与 std::swap
+//      同签名二义）。
 //   2) 元素有成员 swap（本库 pair/tuple 自身、unique_ptr 等）-> a.swap(b)，
 //      嵌套复合类型由此递归到最终标量；
 //   3) 元素有 tag 移动构造且无成员 swap -> move_detail::swap_one（tag 三交换，
@@ -1019,7 +1022,13 @@ template<typename T, typename Fallback,
 	 bool TagAssign = has_tag_assign<T>::value>
 struct element_swap_dispatch
 {
-	static void apply(T& a, T& b) { Fallback::apply(a, b); }
+	/* 无任何定制入口的类元素（无 ADL 定制 swap、无成员 swap、无 tag 移动）：
+	   这里**不能**再做无限定 ADL swap —— 元素若位于 cxx14 命名空间（如
+	   cxx14 容器迭代器），ADL 会同时找到 `cxx14::swap` 泛型与 std::swap 泛型，
+	   重载决议二义（HUNT-EX-N1，由 example/cpp-sort 移植时发现）。C++14
+	   [pairs]/[tuple.swap] 对此形态解析到 std::swap 泛型；这里用限定
+	   `::std::swap` 等价表达（C++98 下按拷贝三交换，C++14 消费方言下按移动）。 */
+	static void apply(T& a, T& b) { ::std::swap(a, b); }
 };
 
 /* 1) 元素 ADL 定制 swap 优先：标准逐元素无限定 swap 语义（无限定调用经 ADL

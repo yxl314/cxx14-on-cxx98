@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/container/container.hpp>
 #include <cxx14/iterator/iterator.hpp>
 
 #include <cstddef>
@@ -237,4 +238,225 @@ TEST(RangeAccess, ValarrayInterop)
   const iterator_test_support::address_hijack_null* const_trapped_last =
     cxx14::end(const_trapped);
   EXPECT_TRUE(const_trapped_last == const_trapped_first + 2);
+}
+
+// ---------------------------------------------------------------------------
+// B9（HUNT-EX-B9）：容器泛型 range access 的「成员兜底」。
+//
+// 缺陷形态（修复前）：begin/end/cbegin/cend/rbegin/rend/crbegin/crend 的返回
+// 类型直接写 `typename _Container::iterator` 等嵌套 typedef —— C++98 无法推导
+// 成员调用的返回类型；cpp-sort 的 span / sized_range / string_wrapper 这类
+// 「只有成员 begin/end、没有嵌套 typedef」的 range 因此不满足 cxx14::begin
+// （消费方只能保留宿主 std::begin/end）。
+// 修复后按 std [iterator.range] 语义：
+//   * 有嵌套 typedef → 用 typedef（既有行为逐字不变）；
+//   * 无 typedef 但有成员 → 以成员调用类型为返回类型（CXX14_TYPEOF 推导）；
+//   * 都没有 → 无匹配函数（SFINAE 失败，不是硬错误）。
+// 判据：成员-only range 的 8 个入口与成员调用语义一致；指针/自定义迭代器返回
+// 形态、const/非 const 对象、反向访问、写穿透、distance/advance 全部可用；
+// 数组、宿主 std 容器、本库容器（有嵌套 typedef）行为不回退。
+// ---------------------------------------------------------------------------
+namespace
+{
+
+// 指针返回的成员-only range：没有任何嵌套 typedef。
+struct member_only_range
+{
+  int data[3];
+  member_only_range()
+  {
+    data[0] = 1;
+    data[1] = 2;
+    data[2] = 3;
+  }
+  int* begin() { return data; }
+  int* end() { return data + 3; }
+};
+
+// 带 const 成员重载的成员-only range：const 对象得到 const 指针。
+struct member_only_const_range
+{
+  int data[3];
+  member_only_const_range()
+  {
+    data[0] = 4;
+    data[1] = 5;
+    data[2] = 6;
+  }
+  int* begin() { return data; }
+  int* end() { return data + 3; }
+  const int* begin() const { return data; }
+  const int* end() const { return data + 3; }
+};
+
+// 成员返回自定义迭代器（非指针）的成员-only range。
+struct member_only_custom_range
+{
+  int data[3];
+  iterator_test_support::counters ops;
+  member_only_custom_range()
+  {
+    data[0] = 7;
+    data[1] = 8;
+    data[2] = 9;
+  }
+  iterator_test_support::random_counting_iterator begin()
+  {
+    return iterator_test_support::random_counting_iterator(data, &ops);
+  }
+  iterator_test_support::random_counting_iterator end()
+  {
+    return iterator_test_support::random_counting_iterator(data + 3, &ops);
+  }
+  iterator_test_support::random_counting_iterator begin() const
+  {
+    return iterator_test_support::random_counting_iterator(data, 0);
+  }
+  iterator_test_support::random_counting_iterator end() const
+  {
+    return iterator_test_support::random_counting_iterator(data + 3, 0);
+  }
+};
+
+// 反向成员（rbegin/rend）返回 cxx14::reverse_iterator 的成员-only range。
+struct member_only_reverse_range
+{
+  int data[3];
+  member_only_reverse_range()
+  {
+    data[0] = 1;
+    data[1] = 2;
+    data[2] = 3;
+  }
+  cxx14::reverse_iterator<int*> rbegin()
+  { return cxx14::reverse_iterator<int*>(data + 3); }
+  cxx14::reverse_iterator<int*> rend()
+  { return cxx14::reverse_iterator<int*>(data); }
+  cxx14::reverse_iterator<const int*> rbegin() const
+  { return cxx14::reverse_iterator<const int*>(data + 3); }
+  cxx14::reverse_iterator<const int*> rend() const
+  { return cxx14::reverse_iterator<const int*>(data); }
+};
+
+} // namespace
+
+// CONTRACT: iterator:28
+// CONTRACT: iterator:29
+TEST(RangeAccess, MemberOnlyRangeBeginEnd)
+{
+  // 非 const 成员-only range：begin/end 返回成员调用类型（int*）。
+  member_only_range values;
+  int* first = cxx14::begin(values);
+  int* last = cxx14::end(values);
+  EXPECT_TRUE(first == values.data);
+  EXPECT_TRUE(last == values.data + 3);
+  EXPECT_EQ(1, *first);
+  EXPECT_EQ(3, cxx14::distance(first, last));
+
+  // cbegin/cend 走 const 成员形态：无 const 重载的成员-only range 不可用，
+  // 这里只对带 const 成员的 range 断言（缺 const 成员时 cbegin 无匹配，
+  // 与 std::cbegin 要求一致）。
+  member_only_const_range writeable;
+  int* writable_first = cxx14::begin(writeable);
+  *writable_first = 40;
+  EXPECT_EQ(40, writeable.data[0]);
+  EXPECT_EQ(3, cxx14::distance(cxx14::begin(writeable), cxx14::end(writeable)));
+
+  const member_only_const_range& read_only = writeable;
+  const int* const_first = cxx14::begin(read_only);
+  const int* const_last = cxx14::end(read_only);
+  EXPECT_TRUE(const_first == writeable.data);
+  EXPECT_TRUE(const_last == writeable.data + 3);
+  EXPECT_EQ(40, *const_first);
+
+  // cbegin/cend：const 形态（成员-only range 的 const 成员调用）。
+  const int* cfirst = cxx14::cbegin(writeable);
+  const int* clast = cxx14::cend(writeable);
+  EXPECT_TRUE(cfirst == writeable.data);
+  EXPECT_TRUE(clast == writeable.data + 3);
+  EXPECT_EQ(3, cxx14::distance(cfirst, clast));
+
+  // 成员返回自定义迭代器（非指针）：返回类型由成员调用推导。
+  member_only_custom_range custom;
+  iterator_test_support::random_counting_iterator cit = cxx14::begin(custom);
+  iterator_test_support::random_counting_iterator cend = cxx14::end(custom);
+  EXPECT_EQ(7, *cit);
+  EXPECT_EQ(3, cxx14::distance(cit, cend));
+  int sum = 0;
+  for (; cit != cend; ++cit) sum += *cit;
+  EXPECT_EQ(24, sum);
+
+  // advance/next 与自定义迭代器类别（cxx14 tag）一致。
+  iterator_test_support::random_counting_iterator advanced = cxx14::begin(custom);
+  cxx14::advance(advanced, 2);
+  EXPECT_EQ(9, *advanced);
+  EXPECT_EQ(8, *cxx14::next(cxx14::begin(custom)));
+
+  // 有嵌套 typedef 的宿主 std 容器仍走 typedef 档（既有行为不回退）。
+  std::vector<int> host(3);
+  host[0] = 10;
+  std::vector<int>::iterator host_first = cxx14::begin(host);
+  std::vector<int>::iterator host_last = cxx14::end(host);
+  EXPECT_TRUE(host_first == host.begin());
+  EXPECT_TRUE(host_last == host.end());
+
+  // 本库容器迭代器同样走 typedef 档。
+  cxx14::vector<int> own(2);
+  own[0] = 21;
+  cxx14::vector<int>::iterator own_first = cxx14::begin(own);
+  cxx14::vector<int>::iterator own_last = cxx14::end(own);
+  EXPECT_TRUE(own_first == own.begin());
+  EXPECT_TRUE(own_last == own.end());
+  EXPECT_EQ(21, *own_first);
+
+  // 原生数组：既有重载优先级不变（成员/typedef 档对数组替换失败）。
+  int native[3] = {11, 12, 13};
+  int* native_first = cxx14::begin(native);
+  int* native_last = cxx14::end(native);
+  EXPECT_TRUE(native_first == native);
+  EXPECT_EQ(3, native_last - native_first);
+  const int* native_cfirst = cxx14::cbegin(native);
+  EXPECT_TRUE(native_cfirst == native);
+}
+
+// CONTRACT: iterator:30
+// CONTRACT: iterator:31
+TEST(RangeAccess, MemberOnlyRangeReverseAccess)
+{
+  // 非 const：rbegin/rend 返回成员调用类型（cxx14::reverse_iterator<int*>）。
+  member_only_reverse_range values;
+  cxx14::reverse_iterator<int*> rfirst = cxx14::rbegin(values);
+  cxx14::reverse_iterator<int*> rlast = cxx14::rend(values);
+  EXPECT_EQ(3, *rfirst);
+  EXPECT_TRUE(rlast.base() == values.data);
+  int collected[3] = {0, 0, 0};
+  int index = 0;
+  for (cxx14::reverse_iterator<int*> it = rfirst; it != rlast; ++it)
+    collected[index++] = *it;
+  EXPECT_EQ(3, collected[0]);
+  EXPECT_EQ(2, collected[1]);
+  EXPECT_EQ(1, collected[2]);
+  EXPECT_EQ(3, cxx14::distance(rfirst, rlast));
+
+  // const：rbegin/rend/crbegin/crend 走 const 成员形态。
+  const member_only_reverse_range& read_only = values;
+  cxx14::reverse_iterator<const int*> crfirst = cxx14::rbegin(read_only);
+  cxx14::reverse_iterator<const int*> crlast = cxx14::rend(read_only);
+  EXPECT_EQ(3, *crfirst);
+  EXPECT_TRUE(crlast.base() == values.data);
+  EXPECT_EQ(3, cxx14::distance(crfirst, crlast));
+
+  cxx14::reverse_iterator<const int*> ccrfirst = cxx14::crbegin(values);
+  cxx14::reverse_iterator<const int*> ccrlast = cxx14::crend(values);
+  EXPECT_EQ(3, *ccrfirst);
+  EXPECT_TRUE(ccrlast.base() == values.data);
+
+  // 数组反向访问（既有数组重载）行为不变。
+  int native[3] = {1, 2, 3};
+  cxx14::reverse_iterator<int*> arr_first = cxx14::rbegin(native);
+  cxx14::reverse_iterator<int*> arr_last = cxx14::rend(native);
+  EXPECT_EQ(3, *arr_first);
+  EXPECT_TRUE(arr_last.base() == native);
+  cxx14::reverse_iterator<const int*> arr_cfirst = cxx14::crbegin(native);
+  EXPECT_EQ(3, *arr_cfirst);
 }
