@@ -1361,7 +1361,7 @@ namespace __detail
       // 失败（键已存在）由调用方销毁节点，std emplace 允许消耗实参。
       template<typename _A1, typename _A2>
 	__node_type*
-	_M_allocate_node(const _A1& __a1, const _A2& __a2);
+	_M_allocate_node(_A1& __a1, _A2& __a2);
 
       void
       _M_deallocate_node(__node_type* __n);
@@ -1405,8 +1405,8 @@ namespace __detail
   template<typename _NodeAlloc>
     template<typename _A1, typename _A2>
     typename _Hashtable_alloc<_NodeAlloc>::__node_type*
-    _Hashtable_alloc<_NodeAlloc>::_M_allocate_node(const _A1& __a1,
-						   const _A2& __a2)
+    _Hashtable_alloc<_NodeAlloc>::_M_allocate_node(_A1& __a1,
+						   _A2& __a2)
     {
       typename __node_alloc_traits::pointer __nptr
 	= __node_alloc_traits::allocate(_M_node_allocator(), 1);

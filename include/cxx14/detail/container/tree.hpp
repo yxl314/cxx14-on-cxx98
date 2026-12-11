@@ -83,7 +83,7 @@
 #define CXX14_TREE_NODE_CTOR_1(_A1)                                            \
 	template<typename _A1>                                                        \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1)                         \
+	_M_construct_node(_Link_type __node, _A1& __a1)                         \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -98,7 +98,7 @@
 	}                                                                             \
 	template<typename _A1>                                                        \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1)                                               \
+	_M_create_node(_A1& __a1)                                               \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1);                                             \
@@ -107,7 +107,7 @@
 #define CXX14_TREE_NODE_CTOR_2(_A1, _A2)                                       \
 	template<typename _A1, typename _A2>                                          \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2)        \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2)        \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -122,7 +122,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2>                                          \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2)                              \
+	_M_create_node(_A1& __a1, _A2& __a2)                              \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2);                                       \
@@ -131,7 +131,7 @@
 #define CXX14_TREE_NODE_CTOR_3(_A1, _A2, _A3)                                  \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -146,7 +146,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3)             \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3)             \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3);                                 \
@@ -155,7 +155,7 @@
 #define CXX14_TREE_NODE_CTOR_4(_A1, _A2, _A3, _A4)                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -170,7 +170,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4) \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4);                           \
@@ -179,7 +179,7 @@
 #define CXX14_TREE_NODE_CTOR_5(_A1, _A2, _A3, _A4, _A5)                        \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -194,7 +194,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5) \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5);                     \
@@ -203,7 +203,7 @@
 #define CXX14_TREE_NODE_CTOR_6(_A1, _A2, _A3, _A4, _A5, _A6)                   \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -218,7 +218,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6) \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6);               \
@@ -227,7 +227,7 @@
 #define CXX14_TREE_NODE_CTOR_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)              \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -242,7 +242,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7) \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6, __a7);         \
@@ -251,7 +251,7 @@
 #define CXX14_TREE_NODE_CTOR_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)         \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	void                                                                          \
-	_M_construct_node(_Link_type __node, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_construct_node(_Link_type __node, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) \
 	{                                                                             \
 	  try                                                                         \
 	    {                                                                         \
@@ -266,7 +266,7 @@
 	}                                                                             \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	_Link_type                                                                    \
-	_M_create_node(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_create_node(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) \
 	{                                                                             \
 	  _Link_type __tmp = _M_get_node();                                           \
 	  _M_construct_node(__tmp, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);   \
@@ -285,141 +285,141 @@
 	iterator                                                                      \
 	_M_emplace_hint_equal(const_iterator __pos)                                   \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node()); }
-#define CXX14_TREE_EMPLACE_1(_A1)                                              \
+#define CXX14_TREE_EMPLACE_1(_CV, _A1)                                              \
 	template<typename _A1>                                                        \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1)                                            \
+	_M_emplace_unique(_CV _A1& __a1)                                            \
 	{ return _M_emplace_unique_node(_M_create_node(__a1)); }                      \
 	template<typename _A1>                                                        \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1)                                             \
+	_M_emplace_equal(_CV _A1& __a1)                                             \
 	{ return _M_emplace_equal_node(_M_create_node(__a1)); }                       \
 	template<typename _A1>                                                        \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1)                 \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1)                 \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1)); }          \
 	template<typename _A1>                                                        \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1)                  \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1)                  \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1)); }
-#define CXX14_TREE_EMPLACE_2(_A1, _A2)                                         \
+#define CXX14_TREE_EMPLACE_2(_CV, _A1, _A2)                                         \
 	template<typename _A1, typename _A2>                                          \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2)                           \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2)                           \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2)); }                \
 	template<typename _A1, typename _A2>                                          \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2)                            \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2)                            \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2)); }                 \
 	template<typename _A1, typename _A2>                                          \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2)); }    \
 	template<typename _A1, typename _A2>                                          \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2)); }
-#define CXX14_TREE_EMPLACE_3(_A1, _A2, _A3)                                    \
+#define CXX14_TREE_EMPLACE_3(_CV, _A1, _A2, _A3)                                    \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3)          \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3)          \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3)); }          \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3)           \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3)           \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3)); }           \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3)); } \
 	template<typename _A1, typename _A2, typename _A3>                            \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3)); }
-#define CXX14_TREE_EMPLACE_4(_A1, _A2, _A3, _A4)                               \
+#define CXX14_TREE_EMPLACE_4(_CV, _A1, _A2, _A3, _A4)                               \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4) \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4)); }    \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4) \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4)); }     \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4>              \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4)); }
-#define CXX14_TREE_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)                          \
+#define CXX14_TREE_EMPLACE_5(_CV, _A1, _A2, _A3, _A4, _A5)                          \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5) \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5) \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5)); }
-#define CXX14_TREE_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)                     \
+#define CXX14_TREE_EMPLACE_6(_CV, _A1, _A2, _A3, _A4, _A5, _A6)                     \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6) \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6) \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6)); }
-#define CXX14_TREE_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)                \
+#define CXX14_TREE_EMPLACE_7(_CV, _A1, _A2, _A3, _A4, _A5, _A6, _A7)                \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7) \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7) \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7)); }
-#define CXX14_TREE_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)           \
+#define CXX14_TREE_EMPLACE_8(_CV, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)           \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	pair<iterator, bool>                                                          \
-	_M_emplace_unique(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_emplace_unique(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7, _CV _A8& __a8) \
 	{ return _M_emplace_unique_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	iterator                                                                      \
-	_M_emplace_equal(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_emplace_equal(_CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7, _CV _A8& __a8) \
 	{ return _M_emplace_equal_node(_M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	iterator                                                                      \
-	_M_emplace_hint_unique(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_emplace_hint_unique(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7, _CV _A8& __a8) \
 	{ return _M_emplace_hint_unique_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); } \
 	template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> \
 	iterator                                                                      \
-	_M_emplace_hint_equal(const_iterator __pos, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) \
+	_M_emplace_hint_equal(const_iterator __pos, _CV _A1& __a1, _CV _A2& __a2, _CV _A3& __a3, _CV _A4& __a4, _CV _A5& __a5, _CV _A6& __a6, _CV _A7& __a7, _CV _A8& __a8) \
 	{ return _M_emplace_hint_equal_node(__pos, _M_create_node(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)); }
 
 namespace cxx14
@@ -1830,14 +1830,24 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       // 私有 *_node 助手）。C++14 分支在类外定义（源 L2091-2239），C++98
       // 落地为类内 inline，减少定长重载的定义样板。
       CXX14_TREE_EMPLACE_0()
-      CXX14_TREE_EMPLACE_1(_A1)
-      CXX14_TREE_EMPLACE_2(_A1, _A2)
-      CXX14_TREE_EMPLACE_3(_A1, _A2, _A3)
-      CXX14_TREE_EMPLACE_4(_A1, _A2, _A3, _A4)
-      CXX14_TREE_EMPLACE_5(_A1, _A2, _A3, _A4, _A5)
-      CXX14_TREE_EMPLACE_6(_A1, _A2, _A3, _A4, _A5, _A6)
-      CXX14_TREE_EMPLACE_7(_A1, _A2, _A3, _A4, _A5, _A6, _A7)
-      CXX14_TREE_EMPLACE_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+      CXX14_TREE_EMPLACE_1(const, _A1)
+      #define CXX14_EMPLACE_NC
+      CXX14_TREE_EMPLACE_1(CXX14_EMPLACE_NC, _A1)
+      CXX14_TREE_EMPLACE_2(const, _A1, _A2)
+      CXX14_TREE_EMPLACE_2(CXX14_EMPLACE_NC, _A1, _A2)
+      CXX14_TREE_EMPLACE_3(const, _A1, _A2, _A3)
+      CXX14_TREE_EMPLACE_3(CXX14_EMPLACE_NC, _A1, _A2, _A3)
+      CXX14_TREE_EMPLACE_4(const, _A1, _A2, _A3, _A4)
+      CXX14_TREE_EMPLACE_4(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4)
+      CXX14_TREE_EMPLACE_5(const, _A1, _A2, _A3, _A4, _A5)
+      CXX14_TREE_EMPLACE_5(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5)
+      CXX14_TREE_EMPLACE_6(const, _A1, _A2, _A3, _A4, _A5, _A6)
+      CXX14_TREE_EMPLACE_6(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6)
+      CXX14_TREE_EMPLACE_7(const, _A1, _A2, _A3, _A4, _A5, _A6, _A7)
+      CXX14_TREE_EMPLACE_7(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7)
+      CXX14_TREE_EMPLACE_8(const, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+      CXX14_TREE_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
+      #undef CXX14_EMPLACE_NC
 
     private:
       void

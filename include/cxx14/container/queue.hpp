@@ -236,6 +236,66 @@ class queue
 		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
 
+
+	// ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
+	// 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
+	// 左值引用转发到底层容器 emplace_back；const 左值/临时量仍走 const& 档。
+	template <typename _A1>
+	void
+	emplace(_A1& __a1)
+	{
+		c.emplace_back(__a1);
+	}
+
+	template <typename _A1, typename _A2>
+	void
+	emplace(_A1& __a1, _A2& __a2)
+	{
+		c.emplace_back(__a1, __a2);
+	}
+
+	template <typename _A1, typename _A2, typename _A3>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3)
+	{
+		c.emplace_back(__a1, __a2, __a3);
+	}
+
+	template <typename _A1, typename _A2, typename _A3, typename _A4>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+	{
+		c.emplace_back(__a1, __a2, __a3, __a4);
+	}
+
+	template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+	{
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5);
+	}
+
+	template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+	{
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6);
+	}
+
+	template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+	{
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	}
+
+	template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+	void
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+	{
+		c.emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	}
+
 	void
 	pop()
 	{

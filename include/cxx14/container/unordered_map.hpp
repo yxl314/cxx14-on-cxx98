@@ -549,6 +549,113 @@ template<typename _Key, typename _Tp,
     { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
 	return _M_h.insert(__hint, __v); }
 
+    // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
+    // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
+    // 左值引用原样转发（1 元在栈上直接构造 value_type，2 元以上按各
+    // 容器的 C++98 构造边界处理）；const 左值/临时量仍走 const& 档。
+    template<typename _A1>
+      pair<iterator, bool>
+      emplace(_A1& __a1)
+      { return _M_h.emplace(__a1); }
+
+    template<typename _A1, typename _A2>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2)
+      { return _M_h.emplace(__a1, __a2); }
+
+    template<typename _A1, typename _A2, typename _A3>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3)
+      { value_type __v(__a1, mapped_type(__a2, __a3));
+        return _M_h.insert(__v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4));
+        return _M_h.insert(__v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
+        return _M_h.insert(__v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+              _A6& __a6)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
+        return _M_h.insert(__v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+              _A6& __a6, _A7& __a7)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
+        return _M_h.insert(__v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      pair<iterator, bool>
+      emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+              _A6& __a6, _A7& __a7, _A8& __a8)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
+        return _M_h.insert(__v); }
+
+    template<typename _A1>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1)
+      { return _M_h.emplace_hint(__hint, __a1).first; }
+
+    template<typename _A1, typename _A2>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1,
+                   _A2& __a2)
+      { return _M_h.emplace_hint(__hint, __a1, __a2).first; }
+
+    template<typename _A1, typename _A2, typename _A3>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3)
+      { value_type __v(__a1, mapped_type(__a2, __a3));
+        return _M_h.insert(__hint, __v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3,
+                                          _A4& __a4)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4));
+        return _M_h.insert(__hint, __v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3,
+                                          _A4& __a4, _A5& __a5)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5));
+        return _M_h.insert(__hint, __v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3,
+                                          _A4& __a4, _A5& __a5, _A6& __a6)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6));
+        return _M_h.insert(__hint, __v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3,
+                                          _A4& __a4, _A5& __a5, _A6& __a6,
+                                          _A7& __a7)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7));
+        return _M_h.insert(__hint, __v); }
+
+    template<typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator
+      emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2, _A3& __a3,
+                                          _A4& __a4, _A5& __a5, _A6& __a6,
+                                          _A7& __a7, _A8& __a8)
+      { value_type __v(__a1, mapped_type(__a2, __a3, __a4, __a5, __a6, __a7, __a8));
+        return _M_h.insert(__hint, __v); }
+
     /**
      *  @brief Erases an element from an %unordered_map.
      *  @param  __position  An iterator pointing to the element to be erased.

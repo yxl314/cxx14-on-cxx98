@@ -1317,7 +1317,7 @@ namespace container
       // 重复时销毁节点（std emplace 允许消耗实参）。
       template<typename _A1, typename _A2>
 	__ireturn_type
-	_M_emplace(cxx14::true_type, const _A1& __a1, const _A2& __a2)
+	_M_emplace(cxx14::true_type, _A1& __a1, _A2& __a2)
 	{
 	  __node_type* __n = this->_M_allocate_node(__a1, __a2);
 	  __hash_code __code = 0;
@@ -1347,7 +1347,7 @@ namespace container
 
       template<typename _A1, typename _A2>
 	iterator
-	_M_emplace(cxx14::false_type, const _A1& __a1, const _A2& __a2)
+	_M_emplace(cxx14::false_type, _A1& __a1, _A2& __a2)
 	{
 	  __node_type* __n = this->_M_allocate_node(__a1, __a2);
 	  __hash_code __code;
@@ -1529,6 +1529,93 @@ namespace container
 		     const _A8& __a8)
 	{
 	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
+	}
+      // ===== C++98 扩展（B8）：emplace 非 const 左值引用档（支撑层内部入口）=====
+      // 由 public 容器（unordered_*）的非 const 左值重载转发；与既有 const& 档
+      // 并存，非常量左值优先绑定本组重载。2 元路径仍在节点内就地构造 value_type
+      // （与 const& 档同一路径，仅参数量化不同），其余元数按栈上 value_type 构造。
+      template<typename _A1>
+	__ireturn_type
+	emplace(_A1& __a1)
+	{
+	  value_type __v(__a1);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2)
+	{ return _M_emplace(__unique_keys(), __a1, __a2); }
+
+      template<typename _A1, typename _A2, typename _A3>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3)
+	{
+	  value_type __v(__a1, __a2, __a3);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+	{
+	  value_type __v(__a1, __a2, __a3, __a4);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+	{
+	  value_type __v(__a1, __a2, __a3, __a4, __a5);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+		_A6& __a6)
+	{
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+		_A6& __a6, _A7& __a7)
+	{
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1, typename _A2, typename _A3, typename _A4,
+	       typename _A5, typename _A6, typename _A7, typename _A8>
+	__ireturn_type
+	emplace(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5,
+		_A6& __a6, _A7& __a7, _A8& __a8)
+	{
+	  value_type __v(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	  return _M_emplace(__unique_keys(), __v);
+	}
+
+      template<typename _A1>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, _A1& __a1)
+	{
+	  value_type __v(__a1);
+	  return _M_emplace_hint(__unique_keys(), __hint, __v);
+	}
+
+      template<typename _A1, typename _A2>
+	__ireturn_type
+	emplace_hint(const_iterator __hint, _A1& __a1, _A2& __a2)
+	{
+	  value_type __v(__a1, __a2);
 	  return _M_emplace_hint(__unique_keys(), __hint, __v);
 	}
 

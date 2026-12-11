@@ -876,8 +876,8 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor1
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	_Emplace_ctor1(vector *__v, const _A1 &__a1) : _M_v(__v), _M_a1(__a1) { }
+	_A1 _M_a1;
+	_Emplace_ctor1(vector *__v, _A1 __a1) : _M_v(__v), _M_a1(__a1) { }
 	void operator()(pointer __p) const
 	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1); }
       };
@@ -885,9 +885,9 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor2
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	_Emplace_ctor2(vector *__v, const _A1 &__a1, const _A2 &__a2)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_Emplace_ctor2(vector *__v, _A1 __a1, _A2 __a2)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2) { }
 	void operator()(pointer __p) const
 	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2); }
@@ -896,11 +896,11 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor3
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	_Emplace_ctor3(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_Emplace_ctor3(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
 	void operator()(pointer __p) const
 	{ _Alloc_traits::construct(_M_v->_M_impl, __p, _M_a1, _M_a2, _M_a3); }
@@ -909,12 +909,12 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor4
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	const _A4 &_M_a4;
-	_Emplace_ctor4(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3, const _A4 &__a4)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_A4 _M_a4;
+	_Emplace_ctor4(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3, _A4 __a4)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
 	void operator()(pointer __p) const
 	{
@@ -927,13 +927,13 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor5
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	const _A4 &_M_a4;
-	const _A5 &_M_a5;
-	_Emplace_ctor5(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_A4 _M_a4;
+	_A5 _M_a5;
+	_Emplace_ctor5(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3, _A4 __a4, _A5 __a5)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
 	  _M_a5(__a5) { }
 	void operator()(pointer __p) const
@@ -947,15 +947,15 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor6
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	const _A4 &_M_a4;
-	const _A5 &_M_a5;
-	const _A6 &_M_a6;
-	_Emplace_ctor6(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-		       const _A6 &__a6)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_A4 _M_a4;
+	_A5 _M_a5;
+	_A6 _M_a6;
+	_Emplace_ctor6(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3, _A4 __a4, _A5 __a5,
+		       _A6 __a6)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
 	  _M_a5(__a5), _M_a6(__a6) { }
 	void operator()(pointer __p) const
@@ -969,16 +969,16 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor7
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	const _A4 &_M_a4;
-	const _A5 &_M_a5;
-	const _A6 &_M_a6;
-	const _A7 &_M_a7;
-	_Emplace_ctor7(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-		       const _A6 &__a6, const _A7 &__a7)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_A4 _M_a4;
+	_A5 _M_a5;
+	_A6 _M_a6;
+	_A7 _M_a7;
+	_Emplace_ctor7(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3, _A4 __a4, _A5 __a5,
+		       _A6 __a6, _A7 __a7)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
 	  _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
 	void operator()(pointer __p) const
@@ -992,17 +992,17 @@ __vector_shrink_to_fit(_Vector &__v)
       struct _Emplace_ctor8
       {
 	vector *_M_v;
-	const _A1 &_M_a1;
-	const _A2 &_M_a2;
-	const _A3 &_M_a3;
-	const _A4 &_M_a4;
-	const _A5 &_M_a5;
-	const _A6 &_M_a6;
-	const _A7 &_M_a7;
-	const _A8 &_M_a8;
-	_Emplace_ctor8(vector *__v, const _A1 &__a1, const _A2 &__a2,
-		       const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
-		       const _A6 &__a6, const _A7 &__a7, const _A8 &__a8)
+	_A1 _M_a1;
+	_A2 _M_a2;
+	_A3 _M_a3;
+	_A4 _M_a4;
+	_A5 _M_a5;
+	_A6 _M_a6;
+	_A7 _M_a7;
+	_A8 _M_a8;
+	_Emplace_ctor8(vector *__v, _A1 __a1, _A2 __a2,
+		       _A3 __a3, _A4 __a4, _A5 __a5,
+		       _A6 __a6, _A7 __a7, _A8 __a8)
 	: _M_v(__v), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
 	  _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
 	void operator()(pointer __p) const
@@ -1067,7 +1067,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	    ++this->_M_impl._M_finish;
 	  }
 	else
-	  _M_emplace_back_aux_ctor(_Emplace_ctor1<_A1>(this, __a1));
+	  _M_emplace_back_aux_ctor(_Emplace_ctor1<const _A1&>(this, __a1));
       }
       template <typename _A1, typename _A2>
       void emplace_back(const _A1& __a1, const _A2& __a2)
@@ -1079,7 +1079,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	    ++this->_M_impl._M_finish;
 	  }
 	else
-	  _M_emplace_back_aux_ctor(_Emplace_ctor2<_A1, _A2>(this, __a1, __a2));
+	  _M_emplace_back_aux_ctor(_Emplace_ctor2<const _A1&, const _A2&>(this, __a1, __a2));
       }
       template <typename _A1, typename _A2, typename _A3>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3)
@@ -1092,7 +1092,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor3<_A1, _A2, _A3>(this, __a1, __a2, __a3));
+	      _Emplace_ctor3<const _A1&, const _A2&, const _A3&>(this, __a1, __a2, __a3));
       }
       template <typename _A1, typename _A2, typename _A3, typename _A4>
       void emplace_back(const _A1& __a1, const _A2& __a2, const _A3& __a3,
@@ -1106,7 +1106,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor4<_A1, _A2, _A3, _A4>(this, __a1, __a2, __a3, __a4));
+	      _Emplace_ctor4<const _A1&, const _A2&, const _A3&, const _A4&>(this, __a1, __a2, __a3, __a4));
       }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
 		typename _A5>
@@ -1121,7 +1121,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor5<_A1, _A2, _A3, _A4, _A5>(this, __a1, __a2, __a3,
+	      _Emplace_ctor5<const _A1&, const _A2&, const _A3&, const _A4&, const _A5&>(this, __a1, __a2, __a3,
 						      __a4, __a5));
       }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
@@ -1137,7 +1137,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor6<_A1, _A2, _A3, _A4, _A5, _A6>(
+	      _Emplace_ctor6<const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&>(
 		  this, __a1, __a2, __a3, __a4, __a5, __a6));
       }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
@@ -1154,7 +1154,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor7<_A1, _A2, _A3, _A4, _A5, _A6, _A7>(
+	      _Emplace_ctor7<const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&>(
 		  this, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
       }
       template <typename _A1, typename _A2, typename _A3, typename _A4,
@@ -1172,8 +1172,237 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	else
 	  _M_emplace_back_aux_ctor(
-	      _Emplace_ctor8<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>(
+	      _Emplace_ctor8<const _A1&, const _A2&, const _A3&, const _A4&, const _A5&, const _A6&, const _A7&, const _A8&>(
 		  this, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+      }
+
+
+      // ===== C++98 扩展（B8）：emplace 非 const 左值引用档 =====
+      // 与既有 const& 档并存：非常量左值优先绑定本组重载，实参按非 const
+      // 左值引用原样交给元素构造（快路径/扩容路径都不额外拷贝）；const 左值/
+      // 临时量仍走 const& 档。
+      template <typename _A1>
+      void emplace_back(_A1& __a1)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor1<_A1&>(this, __a1));
+      }
+
+      template <typename _A1, typename _A2>
+      void emplace_back(_A1& __a1, _A2& __a2)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor2<_A1&, _A2&>(this, __a1, __a2));
+      }
+
+      template <typename _A1, typename _A2, typename _A3>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor3<_A1&, _A2&, _A3&>(this, __a1, __a2, __a3));
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor4<_A1&, _A2&, _A3&, _A4&>(this, __a1, __a2, __a3, __a4));
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor5<_A1&, _A2&, _A3&, _A4&, _A5&>(this, __a1, __a2, __a3, __a4, __a5));
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor6<_A1&, _A2&, _A3&, _A4&, _A5&, _A6&>(this, __a1, __a2, __a3, __a4, __a5, __a6));
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor7<_A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&>(this, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      void emplace_back(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+      {
+	if (this->_M_impl._M_finish != this->_M_impl._M_end_of_storage)
+	  {
+	    _Alloc_traits::construct(this->_M_impl, this->_M_impl._M_finish,
+				     __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	    ++this->_M_impl._M_finish;
+	  }
+	else
+	  _M_emplace_back_aux_ctor(_Emplace_ctor8<_A1&, _A2&, _A3&, _A4&, _A5&, _A6&, _A7&, _A8&>(this, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+      }
+
+      template <typename _A1>
+      iterator emplace(const_iterator __position, _A1& __a1)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1);
+	else
+	  {
+	    _Tp __tmp(__a1);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
+      }
+
+      template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+      iterator emplace(const_iterator __position, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+      {
+	const size_type __n = __position - cbegin();
+	if (__position == cend())
+	  emplace_back(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	else
+	  {
+	    _Tp __tmp(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+	    _M_insert_aux_arg(__position._M_const_cast(),
+			      cxx14::move_if_noexcept(__tmp));
+	  }
+	return iterator(this->_M_impl._M_start + __n);
       }
 
       /** @brief emplace 的定长重载（0~8 元，返回指向新元素的迭代器）。
@@ -1321,6 +1550,7 @@ __vector_shrink_to_fit(_Vector &__v)
 	  }
 	return iterator(this->_M_impl._M_start + __n);
       }
+
 
       /** @brief C++14 resize(size_type)（值初始化新增元素）。 */
       void
@@ -2784,6 +3014,12 @@ template<typename _Alloc>
       void emplace_back(const _A1& __a1)
       { push_back(bool(__a1)); }
 
+      // B8：非 const 左值实参版本（bool 元素无引用成员语义，仍按值位写入；
+      // 与 const& 档并存，非常量左值优先绑定）。
+      template <typename _A1>
+      void emplace_back(_A1& __a1)
+      { push_back(bool(__a1)); }
+
       void emplace_back()
       { push_back(false); }
 
@@ -3185,6 +3421,12 @@ template<typename _Alloc>
     template <typename _A1>
     iterator
     emplace(const_iterator __position, const _A1& __a1)
+    { return insert(__position, bool(__a1)); }
+
+    // B8：非 const 左值实参版本（与 const& 档并存）。
+    template <typename _A1>
+    iterator
+    emplace(const_iterator __position, _A1& __a1)
     { return insert(__position, bool(__a1)); }
 
     void

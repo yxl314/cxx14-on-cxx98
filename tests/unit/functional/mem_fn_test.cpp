@@ -14,6 +14,75 @@
 
 #include "unit/functional/support_functional_fixtures.hpp"
 
+namespace
+{
+
+// C++98 detection idiom：把 mem_fn 结果的调用表达式放进 sizeof 未求值上下文，
+// 非法调用必须是干净的替换失败（A5 回归口径；语义同 std::mem_fn 的 operator()
+// 返回类型推导，C++98 无 decltype 用 sizeof 探针表达）。
+template <typename _Fn>
+struct nullary_call
+{
+  template <typename _U>
+  static char _S_test(char (*)[sizeof((cxx14::declval<_U&>()(), 0))]);
+
+  template <typename _U>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+};
+
+template <typename _Fn, typename _A1>
+struct unary_call
+{
+  template <typename _U>
+  static char _S_test(
+      char (*)[sizeof((cxx14::declval<_U&>()(cxx14::declval<_A1>()), 0))]);
+
+  template <typename _U>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+};
+
+template <typename _Fn, typename _A1, typename _A2>
+struct binary_call
+{
+  template <typename _U>
+  static char _S_test(char (*)[sizeof((
+      cxx14::declval<_U&>()(cxx14::declval<_A1>(),
+                            cxx14::declval<_A2>()),
+      0))]);
+
+  template <typename _U>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+};
+
+// 派生对象经基类成员指针调用：局部类在 C++98 不能作模板实参，放在具名空间。
+struct WidgetDerived : functional_test::Widget
+{
+};
+
+template <typename _Fn, typename _A1, typename _A2, typename _A3>
+struct ternary_call
+{
+  template <typename _U>
+  static char _S_test(char (*)[sizeof((
+      cxx14::declval<_U&>()(cxx14::declval<_A1>(),
+                            cxx14::declval<_A2>(),
+                            cxx14::declval<_A3>()),
+      0))]);
+
+  template <typename _U>
+  static char (&_S_test(...))[2];
+
+  static const bool value = sizeof(_S_test<_Fn>(0)) == 1;
+};
+
+} // namespace
+
 // CONTRACT: functional:20
 TEST(FunctionalMemFn, MemberFunctionBasic)
 {
@@ -219,4 +288,99 @@ TEST(FunctionalMemFn, ResultTypeTraits)
   int& reference = member(widget);
   reference = 77;
   EXPECT_EQ(77, widget.value);
+}
+
+// CONTRACT: functional:57
+TEST(FunctionalMemFn, SfinaeFriendlyCallOperator)
+{
+  typedef functional_test::Widget Widget;
+  typedef int (Widget::*nullary_pmf)() const;
+  typedef int (Widget::*unary_pmf)(int) const;
+  typedef int (Widget::*binary_pmf)(int, int) const;
+  typedef int (Widget::*nonconst_pmf)(int);
+  typedef int Widget::*data_pmf;
+  typedef cxx14::_Mem_fn<nullary_pmf> nullary_fn;
+  typedef cxx14::_Mem_fn<unary_pmf> unary_fn;
+  typedef cxx14::_Mem_fn<binary_pmf> binary_fn;
+  typedef cxx14::_Mem_fn<nonconst_pmf> nonconst_fn;
+  typedef cxx14::_Mem_fn<data_pmf> data_fn;
+  typedef cxx14::_Mem_fn<int (functional_test::BaseWidget::*)() const> base_fn;
+
+  // 元数不匹配：std::mem_fn 在重载决议阶段拒绝，本库同口径。
+  EXPECT_TRUE((nullary_call<nullary_fn>::value == false));
+  EXPECT_TRUE((unary_call<nullary_fn, Widget&>::value == true));
+  EXPECT_TRUE((binary_call<nullary_fn, Widget&, int&>::value == false));
+  EXPECT_TRUE((unary_call<unary_fn, Widget&>::value == false));
+  EXPECT_TRUE((binary_call<unary_fn, Widget&, int&>::value == true));
+  EXPECT_TRUE((ternary_call<unary_fn, Widget&, int&, int&>::value == false));
+  EXPECT_TRUE((binary_call<binary_fn, Widget&, int&>::value == false));
+  EXPECT_TRUE((ternary_call<binary_fn, Widget&, int&, int&>::value == true));
+
+  // 实参类型/对象类型不匹配：SFINAE 而不是误判可用。
+  EXPECT_TRUE((binary_call<unary_fn, Widget&, int&>::value == true));
+  EXPECT_TRUE((binary_call<unary_fn, Widget&, double&>::value == true));
+  EXPECT_TRUE((binary_call<unary_fn, Widget&, const int&>::value == true));
+  EXPECT_TRUE((binary_call<unary_fn, const Widget&, int&>::value == true));
+  EXPECT_TRUE((binary_call<nonconst_fn, const Widget&, int&>::value == false));
+  EXPECT_TRUE((binary_call<unary_fn, int&, int&>::value == false));
+  EXPECT_TRUE((binary_call<unary_fn, WidgetDerived&, int&>::value == true));
+  EXPECT_TRUE((unary_call<base_fn, functional_test::DerivedWidget&>::value ==
+               true));
+  EXPECT_TRUE((unary_call<base_fn, Widget&>::value == false));
+
+  // 对象形态：指针 / reference_wrapper / 临时对象（const 成员函数）。
+  EXPECT_TRUE((binary_call<unary_fn, Widget*, int&>::value == true));
+  EXPECT_TRUE((unary_call<unary_fn,
+                          cxx14::reference_wrapper<Widget> >::value == false));
+  EXPECT_TRUE((unary_call<nullary_fn,
+                          cxx14::reference_wrapper<Widget> >::value == true));
+  EXPECT_TRUE((binary_call<unary_fn, cxx14::reference_wrapper<Widget>,
+                           int&>::value == true));
+  EXPECT_TRUE((unary_call<nullary_fn, Widget>::value == true));
+  EXPECT_TRUE((unary_call<nonconst_fn, Widget>::value == false));
+
+  // 成员数据指针：单对象实参；错误对象/多余实参同样是替换失败。
+  EXPECT_TRUE((nullary_call<data_fn>::value == false));
+  EXPECT_TRUE((unary_call<data_fn, Widget&>::value == true));
+  EXPECT_TRUE((unary_call<data_fn, const Widget&>::value == true));
+  EXPECT_TRUE((unary_call<data_fn, Widget*>::value == true));
+  EXPECT_TRUE((unary_call<data_fn, int&>::value == false));
+  EXPECT_TRUE((binary_call<data_fn, Widget&, int&>::value == false));
+
+  // 空成员指针变量：类型与有效成员指针一致，可用性判定相同（NULL 只影响运行期
+  // 解引用，与 std 一致，不在检测面区分）。
+  nullary_pmf null_pmf = 0;
+  data_pmf null_pmf_data = 0;
+  (void)null_pmf;
+  (void)null_pmf_data;
+  EXPECT_TRUE((nullary_call<cxx14::_Mem_fn<nullary_pmf> >::value == false));
+  EXPECT_TRUE((unary_call<cxx14::_Mem_fn<nullary_pmf>, Widget&>::value ==
+               true));
+
+  // const/volatile 档：cv 不匹配必须被拒绝。
+  typedef cxx14::_Mem_fn<long (Widget::*)() volatile> volatile_fn;
+  typedef cxx14::_Mem_fn<int (Widget::*)() const volatile> cv_fn;
+  // volatile/cv 成员函数可作用于 cv 更弱的对象（资格转换只加不减）；
+  // 反向（cv 更强的成员函数作用于 cv 更弱的对象）必须被拒绝。
+  EXPECT_TRUE((unary_call<volatile_fn, Widget&>::value == true));
+  EXPECT_TRUE((unary_call<volatile_fn, volatile Widget&>::value == true));
+  EXPECT_TRUE((unary_call<volatile_fn, const Widget&>::value == false));
+  EXPECT_TRUE((unary_call<cv_fn, const Widget&>::value == true));
+  EXPECT_TRUE((unary_call<cv_fn, const volatile Widget&>::value == true));
+  EXPECT_TRUE((unary_call<cv_fn, volatile Widget&>::value == true));
+  EXPECT_TRUE((unary_call<nonconst_fn, const volatile Widget&>::value ==
+               false));
+
+  // 合法面保持不变：运行时值与既有语义一致。
+  Widget widget(7);
+  const Widget const_widget(8);
+  int a1 = 1;
+  int a2 = 2;
+  EXPECT_EQ(8, cxx14::mem_fn(&Widget::add_const)(widget, a1));
+  EXPECT_EQ(3, cxx14::mem_fn(&Widget::sum2)(widget, a1, a2));
+  EXPECT_EQ(5, cxx14::mem_fn(&Widget::sum2)(widget, 3, a2));
+  EXPECT_EQ(8, cxx14::mem_fn(&Widget::read_const)(const_widget));
+  int& slot = cxx14::mem_fn(&Widget::value)(widget);
+  slot = 9;
+  EXPECT_EQ(9, widget.value);
 }
