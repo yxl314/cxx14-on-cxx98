@@ -7,6 +7,17 @@
 // 严格档口径：取值校验只用 8/16/32 位与指针/尺寸宽度（展开 64 位字面量在
 // ILP32 + C++98 -pedantic 下与宿主 <stdint.h> 同源地产生 -Wlong-long，本 TU
 // 保持 0 告警）；64 位族只锁「已定义」。
+//
+// 旧 glibc（CentOS 6 / glibc 2.12）C++98 兼容（centos6 预验收发现）：旧版
+// `<stdint.h>` 把 55 个 limits/常量宏门控在 `__STDC_LIMIT_MACROS` /
+// `__STDC_CONSTANT_MACROS` 之后。本 TU 刻意「宿主头先于本库头」，若不在宿主头
+// include 前定义这两个宏，宿主头不会暴露 `INT8_MAX`/`UINT32_MAX`/`SIZE_MAX`/
+// `PTRDIFF_MAX` 等（本库 detail 头在自身 include 前定义 STDC 宏，但宿主头的
+// include guard 已生效，后续 include 为 no-op）。测试侧前置定义与库 fallback
+// 同源，不改变 host-first 语义（仍是宿主头先 include），也不影响「无重定义」断言。
+
+#define __STDC_LIMIT_MACROS 1
+#define __STDC_CONSTANT_MACROS 1
 
 #include <stdint.h>
 
