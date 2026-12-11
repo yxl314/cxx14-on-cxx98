@@ -8,23 +8,25 @@
 #   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
 #   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
 #   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
-# 本文件共 48 条（R2 覆盖率收口追加 5 条，见文件末段）；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
+# 本文件共 49 条（R2 覆盖率收口追加 5 条，见文件末段）；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/container/deque.hpp
 cxx14/container/deque.hpp:465 sha=fa979f8b6037 [EH] 构造调用点的 EH 清理块（block 1）臂；正常循环路径已覆盖（block 0 全臂 covered）
-cxx14/container/deque.hpp:1173 sha=1685a495be20 [defensive] map 指针空判定：合法构造的 deque（含 tag 搬空的源）_M_map 恒非空，false 臂防御性
-cxx14/container/deque.hpp:1525 sha=393a596f619a [defensive] map 指针空判定：合法构造的 deque（含 tag 搬空的源）_M_map 恒非空，false 臂防御性
-cxx14/container/deque.hpp:3123 sha=c8b281d2fa48 [defensive] _M_default_append 仅在 resize(sz>size) 时调用，__n 恒 >0
-cxx14/container/deque.hpp:3761 sha=67b891101e9e [defensive] block 0 两臂：map_size > 2*new 的压缩分支——重分配触发条件已保证 new_num_nodes>=map_size，压缩恒 false（GCC 原文死分支）
-cxx14/container/deque.hpp:3763 sha=c5c56ff804b9 [defensive] map 富余压缩分支不可达（见 3326 不变量）；GCC 6.4 原文同构死代码
-cxx14/container/deque.hpp:3764 sha=872abd2fbc07 [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3765 sha=6cdcca5ae645 [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3766 sha=ab6f101abdf7 [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3767 sha=65f9497aa1da [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3768 sha=d12de150912b [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3771 sha=14a733947fc1 [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3772 sha=d12de150912b [defensive] map 富余压缩分支不可达（见 3326）
-cxx14/container/deque.hpp:3773 sha=43c3f4e0269c [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:1184 sha=1685a495be20 [defensive] map 指针空判定：合法构造的 deque（含 tag 搬空的源）_M_map 恒非空，false 臂防御性
+cxx14/container/deque.hpp:1536 sha=393a596f619a [defensive] map 指针空判定：合法构造的 deque（含 tag 搬空的源）_M_map 恒非空，false 臂防御性
+cxx14/container/deque.hpp:3134 sha=c8b281d2fa48 [defensive] _M_default_append 仅在 resize(sz>size) 时调用，__n 恒 >0
+cxx14/container/deque.hpp:3772 sha=67b891101e9e [defensive] block 0 两臂：map_size > 2*new 的压缩分支——重分配触发条件已保证 new_num_nodes>=map_size，压缩恒 false（GCC 原文死分支）
+cxx14/container/deque.hpp:3774 sha=c5c56ff804b9 [defensive] map 富余压缩分支不可达（见 3326 不变量）；GCC 6.4 原文同构死代码
+cxx14/container/deque.hpp:3775 sha=872abd2fbc07 [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3776 sha=6cdcca5ae645 [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3777 sha=ab6f101abdf7 [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3778 sha=65f9497aa1da [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3779 sha=d12de150912b [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3782 sha=14a733947fc1 [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3783 sha=d12de150912b [defensive] map 富余压缩分支不可达（见 3326）
+cxx14/container/deque.hpp:3784 sha=43c3f4e0269c [defensive] map 富余压缩分支不可达（见 3326）
+
+cxx14/container/deque.hpp:2869 sha=8fd775674e92 [EH] operator==(deque,deque) 的 && 表达式：显式拷贝构造（用户提供）改变 -O0 调用点 CFG，gcov 在该行留下一处未标 throw 的 landing-pad 残臂（block 1 末尾 arm）；真实 `&&` 语义臂在 block 0/1 并集全部 covered（相等/不等长度比较由 seq_deque 用例覆盖），分类=[EH] 调用点异常清理边记账伪影
 
 ## cxx14/container/forward_list.hpp
 cxx14/container/forward_list.hpp:213 sha=31c88d320a00 [UB] _M_transfer_after 的 __end==0 分支：仅 splice_after(pos,other,before_first,before_last) 传入 before_last==before_begin()（UB 前置条件违反）时可达

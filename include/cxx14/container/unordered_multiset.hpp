@@ -352,14 +352,13 @@ namespace cxx14
        *  @brief Attempts to build and insert an element into the
        *  %unordered_multiset.
        *  @param __args  Arguments used to generate an element.
-       *  @return  A pair, of which the first element is an iterator that points
-       *           to the possibly inserted element, and the second is a bool
-       *           that is true if the element was actually inserted.
+       *  @return  An iterator that points to the element with key equivalent
+       *           to the one generated from @a __args（multi 语义：同键可重复
+       *           插入，不返回 bool；HUNT-EX-EM-01 修复前此处误用 pair 返回）。
        *
        *  This function attempts to build and insert an element into the
-       *  %unordered_multiset. An %unordered_multiset relies on unique keys and thus an
-       *  element is only inserted if it is not already present in the
-       *  %unordered_multiset.
+       *  %unordered_multiset. A %unordered_multiset keeps equivalent keys
+       *  and thus multiple copies of the same key can be inserted.
        *
        *  Insertion requires amortized constant time.
        *
@@ -439,9 +438,8 @@ namespace cxx14
 		const _A4& __a4, const _A5& __a5, const _A6& __a6,
 		const _A7& __a7, const _A8& __a8)
 	{
-	  cxx14::pair<iterator, bool> __r = _M_h.emplace(__a1, __a2, __a3, __a4, __a5, __a6, __a7,
+	  return _M_h.emplace(__a1, __a2, __a3, __a4, __a5, __a6, __a7,
 			      __a8);
-	  return __r;
 	}
 
       /**
