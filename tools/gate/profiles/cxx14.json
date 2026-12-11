@@ -3,7 +3,7 @@
   "name": "cxx14",
   "package": "cxx14",
   "umbrella": "cxx14/cxx14.hpp",
-  "top_allowed_files": ["cxx14.hpp", "version.hpp"],
+  "top_allowed_files": ["cxx14.hpp", "version.hpp", "cstdint.hpp", "cstddef.hpp"],
   "version_header": "version.hpp",
   "detail_dir": "detail",
   "modules": [

@@ -13,11 +13,11 @@
     `ctest` 里作为独立 gate 用例 `layout_guard` 运行。
 
 检查项
-    L1 顶层布局：include/cxx14/ 根下只允许 {cxx14.hpp, version.hpp} 两个
-       文件 + 七个目录 {type_traits, move, variadic, atomic, smart_ptr, container, detail}，
-       不允许再平铺实现头。
+    L1 顶层布局：include/cxx14/ 根下只允许档案登记的基础公开头（伞头 cxx14.hpp、
+        version.hpp、cstdint.hpp、cstddef.hpp）+ 模块目录 + detail/，
+        不允许再平铺实现头。
     L2 模块聚合头存在：6 个模块目录下各有 <module>/<module>.hpp。
-    L3 伞头只聚合模块聚合头（+ version.hpp），不得直接引用 detail/ 细头。
+    L3 伞头只聚合模块聚合头 + 顶层基础公开头，不得直接引用 detail/ 细头。
     L4 细头（模块目录内非聚合头）只允许同模块的聚合头包含；不得被别的模块/
        消费者直接包含。**例外**：container 模块内公共细头（vector.hpp 等六个
        容器头）允许被同模块其它细头/聚合头互相包含（跨模块仍只允许聚合头）。
@@ -62,9 +62,13 @@ TOP_ALLOWED_FILES = PROF.top_allowed_files
 MODULES = PROF.modules
 DETAIL_DIR = PROF.detail_dir
 UMBRELLA = os.path.basename(PROF.umbrella)
-VERSION_HEADER = PROF.get("version_header", "version.hpp")
 
 INCLUDE_RE = include_re(PROF.package)
+
+# 顶层公开头（伞头 + version.hpp + cstdint.hpp/cstddef.hpp 等基础公开头）：
+# L1 只允许这些文件平铺在 include/<pkg>/ 根下；L3 允许（并要求）伞头聚合
+# 除自身外的全部顶层公开头；L6 允许消费者直接包含它们。
+TOP_PUBLIC_HEADERS = {PROF.package + "/" + f for f in TOP_ALLOWED_FILES}
 
 # 消费者目录：档案声明的目录（profile.consumer_dirs）。
 CONSUMER_DIRS = PROF.consumer_dirs
@@ -119,7 +123,7 @@ def scan(repo):
         errors.append("L3 缺少伞头 %s/%s" % (pkg, UMBRELLA))
     else:
         uinc = includes_of(UMBRELLA)
-        allowed = {pkg + "/" + VERSION_HEADER} | {
+        allowed = (TOP_PUBLIC_HEADERS - {pkg + "/" + UMBRELLA}) | {
             pkg + "/" + AGGREGATE.format(m=m) for m in MODULES}
         for i in uinc:
             if i not in allowed:
@@ -169,11 +173,11 @@ def scan(repo):
             for fn in files:
                 if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
                     consumer_files.append(os.path.join(root, fn))
-    # 公开包含面 = 伞头 + 17 个模块聚合头 + version.hpp（公开版本入口，
-    # README 列为公开头：消费者/库实现需要版本宏时直接包含它，与伞头同级，
-    # 不属于 detail/ 细头，不破坏“消费者只允许包含公开头”的严格性）。
-    public_ok = ({pkg + "/" + AGGREGATE.format(m=m) for m in MODULES}
-                 | {pkg + "/" + UMBRELLA, pkg + "/" + VERSION_HEADER})
+    # 公开包含面 = 伞头 + 17 个模块聚合头 + 顶层公开头（version.hpp 版本入口、
+    # cstdint.hpp/cstddef.hpp 基础类型入口；它们与伞头同级，不属于 detail/ 细头，
+    # 不破坏“消费者只允许包含公开头”的严格性）。
+    public_ok = (TOP_PUBLIC_HEADERS
+                 | {pkg + "/" + AGGREGATE.format(m=m) for m in MODULES})
     c_checked = 0
     # 消费者文件只读一遍，L6/L7 两查共用。
     consumer_texts = [(rel_posix(p, repo), read_text(p, default=""))
@@ -202,10 +206,14 @@ def scan(repo):
 
 def _build_valid_tree(root):
     inc = os.path.join(root, "include", PROF.package)
-    _write(os.path.join(inc, "version.hpp"), "#ifndef _VERSION_HPP\n"
-           "#define _VERSION_HPP\n#endif\n")
-    lines = ["#ifndef _CXX14_HPP", "#define _CXX14_HPP",
-             "#include <cxx14/version.hpp>"]
+    lines = ["#ifndef _CXX14_HPP", "#define _CXX14_HPP"]
+    for name in sorted(TOP_ALLOWED_FILES):
+        if name == UMBRELLA:
+            continue
+        guard = "_" + name.replace(".", "_").upper() + "_"
+        _write(os.path.join(inc, name),
+               "#ifndef %s\n#define %s\n#endif\n" % (guard, guard))
+        lines.append("#include <%s/%s>" % (PROF.package, name))
     for m in MODULES:
         _write(os.path.join(inc, m, m + ".hpp"),
                "#ifndef _%s_HPP\n#define _%s_HPP\n#endif\n" % (m.upper(), m.upper()))

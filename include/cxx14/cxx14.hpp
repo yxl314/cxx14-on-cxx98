@@ -14,6 +14,13 @@
 //   宏在该头末尾 #undef。CXX14_HAS_* / CXX14_ATOMIC_* / ATOMIC_* /
 //   CXX14_TYPELIST* / CXX14_STATIC_ASSERT* 是文档化的公开能力宏。
 #include <cxx14/version.hpp>
+// 定宽整型 / 尺寸·对齐类型（B13 公开面补齐）：C++98 没有 <cstdint>，max_align_t
+// 也是 C++11 才加入 <cstddef> 的类型；这两个公开头提供 cxx14::int8_t …
+// cxx14::uint64_t / cxx14::size_t / cxx14::max_align_t 等，消费方不再被迫整组
+// 保留宿主 <cstdint>/<cstddef>。放在模块聚合头之前：定宽整型是基础类型别名，
+// 各模块（atomic/chrono 等）的公开面依赖它们。
+#include <cxx14/cstddef.hpp>
+#include <cxx14/cstdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/variadic/variadic.hpp>

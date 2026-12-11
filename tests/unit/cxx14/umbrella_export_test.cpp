@@ -180,3 +180,58 @@ TEST(UmbrellaExport, PlatformBackedModulesUsableWithoutPlatformBranches)
   EXPECT_TRUE(wide.test(64));
   EXPECT_EQ(1u, wide.count());
 }
+
+// CONTRACT: cxx14:1 —— 伞头聚合 B13 公开面：定宽整型 / 尺寸·对齐类型
+// （`<cxx14/cstdint.hpp>` 与 `<cxx14/cstddef.hpp>` 是公开头，伞头必须导出其名字）
+TEST(UmbrellaExport, ExportsPublicFixedWidthAndSizeTypes)
+{
+  // 定宽整型：只 include 伞头即可使用（exact/least/fast/ptr/max 宽度）。
+  cxx14::int8_t exact8 = 0;
+  cxx14::uint8_t uexact8 = 0;
+  cxx14::int16_t exact16 = 0;
+  cxx14::uint16_t uexact16 = 0;
+  cxx14::int32_t exact32 = 0;
+  cxx14::uint32_t uexact32 = 0;
+  cxx14::int64_t exact64 = 0;
+  cxx14::uint64_t uexact64 = 0;
+  cxx14::int_least8_t least8 = 0;
+  cxx14::uint_least64_t uleast64 = 0;
+  cxx14::int_fast8_t fast8 = 0;
+  cxx14::uint_fast64_t ufast64 = 0;
+  cxx14::intptr_t intptr_value = 0;
+  cxx14::uintptr_t uintptr_value = 0;
+  cxx14::intmax_t intmax_value = 0;
+  cxx14::uintmax_t uintmax_value = 0;
+  EXPECT_EQ(1u, (unsigned)sizeof(exact8));
+  EXPECT_EQ(1u, (unsigned)sizeof(uexact8));
+  EXPECT_EQ(2u, (unsigned)sizeof(exact16));
+  EXPECT_EQ(2u, (unsigned)sizeof(uexact16));
+  EXPECT_EQ(4u, (unsigned)sizeof(exact32));
+  EXPECT_EQ(4u, (unsigned)sizeof(uexact32));
+  EXPECT_EQ(8u, (unsigned)sizeof(exact64));
+  EXPECT_EQ(8u, (unsigned)sizeof(uexact64));
+  EXPECT_TRUE((unsigned)sizeof(least8) >= 1u);
+  EXPECT_TRUE((unsigned)sizeof(uleast64) >= 8u);
+  EXPECT_TRUE((unsigned)sizeof(fast8) >= 1u);
+  EXPECT_TRUE((unsigned)sizeof(ufast64) >= 8u);
+  EXPECT_EQ(sizeof(void *), sizeof(intptr_value));
+  EXPECT_EQ(sizeof(void *), sizeof(uintptr_value));
+  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(intmax_value));
+  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(uintmax_value));
+
+  // 尺寸/对齐类型。
+  cxx14::size_t size_value = 0;
+  cxx14::ptrdiff_t diff_value = 0;
+  cxx14::max_align_t aligned_value;
+  (void)aligned_value;
+  EXPECT_EQ(sizeof(std::size_t), sizeof(size_value));
+  EXPECT_EQ(sizeof(std::ptrdiff_t), sizeof(diff_value));
+  EXPECT_GE(sizeof(cxx14::max_align_t), sizeof(long double));
+
+  // MIN/MAX 宏（伞头 include 后可用）。
+  EXPECT_EQ(127, INT8_MAX);
+  EXPECT_EQ(-128, INT8_MIN);
+  EXPECT_EQ(4294967295u, (unsigned)UINT32_MAX);
+  EXPECT_EQ(static_cast<cxx14::size_t>(-1),
+            static_cast<cxx14::size_t>(SIZE_MAX));
+}

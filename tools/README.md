@@ -38,8 +38,8 @@ tools/
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
 | `platform_guard.py` | 平台层 owner/宏/后端矩阵 | `--repo . --gate` |
 | `api_guard.py` | 底层 API 调用层（clang-query AST 规则） | `--repo .` |
-| `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头；消费者扫描 `consumer_dirs`=tests/src，含 regression） | `--repo .` / `--selftest` |
-| `check_test_includes.py` | 测试只允许包含伞头/模块聚合头（扫描整棵 `tests/**`，含 regression） | `--repo .` |
+| `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头；顶层基础公开头 `top_allowed_files`（version.hpp / cstdint.hpp / cstddef.hpp）与伞头同级；消费者扫描 `consumer_dirs`=tests/src，含 regression） | `--repo .` / `--selftest` |
+| `check_test_includes.py` | 测试只允许包含伞头/顶层基础公开头/模块聚合头（扫描整棵 `tests/**`，含 regression） | `--repo .` |
 | `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov>` |
 | `install_export_guard.py` | install/export 包端到端（下游 find_package 真编译） | `--repo . --gate` |
 | `gate_skip.py` | 显式 SKIP 占位（固定退出 77 = CTest SKIP） | `--reason ... --gate <id>` |
