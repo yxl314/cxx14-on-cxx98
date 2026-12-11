@@ -23,6 +23,12 @@
 static_assert(CXX14_TEST_STD_LEVEL >= 201402L,
               "tests/cxx14/ 的 TU 必须以 C++14 标准模式编译（-std=c++14）");
 
+// 标准版本分支自检：平台层唯一守卫文件 type_traits_language.hpp 归一化的
+// CXX14_TT_CXX11 在 C++14 标准模式必须为 1（精确路径启用）；C++98 档为 0
+// （近似路径，由 tests/regression/type_traits/hunt_r4_tt_01_test.cpp 锁定）。
+static_assert(CXX14_TT_CXX11 == 1,
+              "标准版本分支：C++14 标准模式下 CXX14_TT_CXX11 必须为 1");
+
 namespace
 {
 

@@ -130,7 +130,7 @@
 
 - [x] 公开头文件逐个列尽（2 个公开头 × 40 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）
 - [x] A 类等价验证；B 类边界/已知差异登记并测试；C/D 类有负向用例（#23 piecewise C、#40 rel_ops D）
-- [x] 每契约簇有 gtest 断言（7 TU / 38 用例；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] 每契约簇有 gtest 断言（7 TU / 35 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 4 组（pair/make_pair/exchange/index_sequence），已知差异 K1 双向核对
 - [x] `tests/negative/utility/` 11 条负向用例，NEG-EXPECT 措辞无关（g++/clang++ 双编译器 PASS）
 - [x] `coverage_report.py --module utility --gate` PASS（line 22/22=100%，branch 0/0；无数据头与结构性不可达已登记 §4/§6）

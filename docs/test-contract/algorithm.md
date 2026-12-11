@@ -9,9 +9,9 @@
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
 | 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2673 行）、`include/cxx14/algorithm/numeric.hpp`（155 行）；共 **2** 个公开头（排除 `detail/`；合计 2828 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（15 个 TU / 196 个 TEST）；`tests/negative/algorithm/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/algorithm/`（16 个主 TU + 1 个辅助 TU / **201 个 TEST**）；`tests/negative/algorithm/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 102 行（A 87 / B 6 / C 8 / D 1）；`tests/unit/algorithm/` 15 个 TU / 196 TEST；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 102 行（A 87 / B 6 / C 8 / D 1）；`tests/unit/algorithm/` 16 个主 TU + 1 个辅助 TU / **201 TEST**；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 87 行、B 类 6 行、C 类 8 行、D 类 1 行（共 102 行）。
 
@@ -228,7 +228,7 @@
 
 - [x] 所有公开接口在本文件有行（102 行：A 87 / B 6 / C 8 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 15 个 unit TU / 196 个 gtest 用例全绿（`ctest -L cxx14_module_algorithm`）
+- [x] 16 个 unit TU / 201 个 gtest 用例全绿（`ctest -R algorithm`；2026-12-11 于 main `519a21bf` 实测）
 - [x] oracle 双标准：29 值语义 + 42 复杂度场景，两侧逐名同值
 - [x] 负向 10/10 PASS（措辞无关正则，不绑定编译器）
 - [x] `coverage_report.py --module algorithm --gate` PASS（line 100% / branch 100%，21 条例外登记，两数分布见 §4）

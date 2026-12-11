@@ -75,7 +75,7 @@ C++98 没有右值引用。本库用 **`tag<T>` 显式标记 + `rvalue<T>` 持�
 | 场景 | 原本（C++11/14） | 兼容写法（纯 C++98） | 判定 |
 |---|---|---|---|
 | 变参形参包 | `template<class... A> void f(A...);` | 0~8 元定长重载（宏生成）；第 9 元编译失败（负向固化） | B |
-| `emplace` 族 | `v.emplace_back(a,b,c);` | 同写法（0~8 元） | B |
+| `emplace` 族 | `v.emplace_back(a,b,c);` | 同写法（0~8 元；**非 const 左值实参按非 const 引用转发**，B8 已修复；实参混入临时量时整组退回 `const&` 档） | B |
 | 工厂 | `make_shared<T>(a,b)` / `make_unique<T>(a,b)` | 同名（0~8 元） | B |
 | 转发 | `std::forward<A>(a)...` | `variadic::construct` 内按 `const&` 转发（引用/数组/函数类型精确传递） | B |
 | 类型表运算 | tuple / `index_sequence` 元编程 | `typelist` + `tuple_size`/`tuple_element`/`contains`/`index_of`/`concat` | A |
@@ -156,7 +156,7 @@ include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16
 | 场景 | 原本（C++11/14） | 兼容写法（纯 C++98） | 判定 |
 |---|---|---|---|
 | 容器初始化 | `std::vector<int> v = {1,2,3};` | `int a[] = {1,2,3}; cxx14::vector<int> v(a, a+3);` | C |
-| `emplace` | `m.emplace(a, b);` | 同写法（0~8 元） | B |
+| `emplace` | `m.emplace(a, b);` | 同写法（0~8 元；**非 const 左值实参按非 const 引用转发**，B8 已修复；残余 = 0~8 元上限、临时量退回 `const&` 档） | B |
 | `cbegin/cend` / `shrink_to_fit` / `data` | 成员函数 | 同名（`vector<bool>::data()` 为 GCC 源忠实桩 `void data()`） | A |
 | 有状态 allocator 下的移动赋值 | `v = std::move(x)` | `v = cxx14::move(x)`：按运行期 allocator 相等性分派（相等 O(1) 窃取；不等逐元素 move） | B |
 | 透明比较器查找 | `m.find("abc")`（`is_transparent`） | 同写法，**仅有序容器**；unordered 异构查找（C++20）不提供 | B |
@@ -179,7 +179,7 @@ include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16
 | `type_index` 内部链接类型跨 TU 作键 | 可区分性由宿主 ABI 决定，本库与宿主 `std::type_index` 行为一致；需跨 TU 请用外部链接类型 |
 | 跨 `std` 容器 | 只承诺拷贝；move-only 元素编译失败 |
 | `function` | 无 SBO；无 `operator==(nullptr_t)`，用 `!f` |
-| 容器 `emplace` / `tuple` / `function` / `bind` | 定长 0~8 元；超限编译失败 |
+| 容器 `emplace` / `tuple` / `function` / `bind` | 定长 0~8 元；超限编译失败；容器 `emplace` 非 const 左值实参按非 const 引用转发（B8 已修复） |
 | `exception_ptr` | 需平台 EH ABI 可用（Itanium/MSVC）；`-fno-exceptions` 下降级见 §10 |
 
 ## 7. 智能指针

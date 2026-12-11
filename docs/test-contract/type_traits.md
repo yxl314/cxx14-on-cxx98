@@ -10,7 +10,7 @@
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（4784 行）；共 **1** 个公开头（排除 `detail/`；合计 4784 行） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14差分-01-类型萃取.md`（120 项矩阵）、`docs/cxx14模拟-01-类型萃取.md`（A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `tests/unit/type_traits/`（10 个主 TU + 1 个辅助 TU / 74 个 TEST）；`tests/regression/type_traits/`（1 个 TU / 5 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；标准模式（C++11/14）精确性对拍见 `tests/cxx14/`（标准模式测试目录，独立交付）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/type_traits/`（10 个主 TU + 1 个辅助 TU / 74 个 TEST）；`tests/regression/type_traits/`（1 个 TU / 5 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（8 TU，独立交付）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）**：契约 123 行（A 53 / B 36 / C 28 / D 6）；`tests/unit/type_traits/` 10 个主 TU + 1 个辅助 TU / 74 TEST；回归 `tests/regression/type_traits/` 1 TU / 5 TEST；负向 44 条；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |
 
@@ -30,6 +30,11 @@
 `CXX14_TT_CXX11` / `CXX14_TT_CXX11_CONSTEXPR` / `CXX14_TT_CXX11_EXPR_PROBE`；
 type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守卫。其它模块/层面继续
 「纯 C++98、零语言标准分支」。
+
+**术语（全仓统一口径）**：描述编译口径时统一用「**C++14 标准模式**」（`-std=c++14` / MSVC
+`/std:c++14` 或默认 C++14 模式编译；C++98 单一口径为对照档）；描述 platform 层机制时统一用
+「**标准版本分支**」（`#if __cplusplus >= 201103L`；MSVC 配合 `_MSVC_LANG`）。不再使用
+「方言 / 消费方言 / dialect」等旧称。
 
 ## 1. 接口契约表
 
@@ -187,7 +192,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 ## 3. 负向测试清单（44 条；C/D 类与 B 类禁止用法）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
-> 结果：**43/43 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则）。
+> 结果：**44/44 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-11 实测）。
 > 每类证据路径：`tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
 > 不含编译器标识/诊断排版 token（test_purity 检查）。
 
@@ -229,14 +234,14 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - [x] **每个 A/B 契约行有签名级编译期探针**（89/89；`conformance_guard --module type_traits --gate` PASS；探针文件禁条件编译）
 - [x] C/D 行负向用例 44 条（含 C28 `void_t`）；负向 runner 44/44 PASS
 - [x] oracle 双标准差分 2 组（396 等值 + 4 已知差异双向核对）；`oracle/*_stdref.cpp` 不 include `<cxx14/...>`
-- [x] `tests/negative/type_traits/` 43 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 43/43 PASS
+- [x] `tests/negative/type_traits/` 44 条负向用例覆盖 C/D 类与禁止用法；`run_negative_tests.py --module type_traits` 44/44 PASS
 - [x] 「头文件 0 告警」硬门禁：`unit/type_traits/` 全部测试 TU 在 `-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU `-Werror`，不全局关告警）；gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 矩阵复核 0 告警
 - [x] `coverage_report.py --module type_traits --gate` PASS（line 4/4=100%，branch 0/0；见 §4）
 - [x] 3 条 mutation KILLED 证据（§5）
-- [x] `ctest -L cxx14_module_type_traits` 全绿（本机 g++15.2 + clang++22 两套构建均 5/5）；六机八配置全部通过（§9）
+- [x] `ctest -L cxx14_module_type_traits` 全绿（历史记录：旧测试体系本机 g++15.2 + clang++22 两套构建均 5/5；当前基线单元 10 TU / 74 TEST + 回归 1 TU / 5 TEST，2026-12-11 于 main `519a21bf` 实测）；六机八配置为历史记录（§9）
 - [x] 报告：`test-rewrite-type_traits.md`（git 历史归档；契约条目/测试数/覆盖率/新发现缺陷/未覆盖项）
 - [x] **本轮 A1/A2/A3/A4/B5 内建化**：C++11/14 标准模式精确性 std 对拍 256 项 × g++/clang × c++11/c++14 **0 差异**（§9.1）；C++98 档非回归 183 项 × g++/clang **0 差异**，并由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp`（5 TEST）固化
-- [x] **标准版本分支收口**：唯一语言标准守卫文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`；`platform_guard.py --gate` / `--selftest` PASS（`tt_language` owner zone 正/负例）；宏白名单按族同步（`cxx14.md` §1 #7 / §7 B-8：423/424）
+- [x] **标准版本分支收口**：唯一语言标准守卫文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`；`platform_guard.py --gate` / `--selftest` PASS（`tt_language` owner zone 正/负例）；宏白名单按族同步（`cxx14.md` §1 #7 / §7 B-8：g++ 482 / clang 483，五族 = 103 + 75 + 140 + 109 + 55）
 
 ## 7. C++98 语言/实现边界与标准模式差异汇总
 
@@ -251,7 +256,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 | 2 | **A1 标准模式差异**：C++98 档无右值引用 → `add_rvalue_reference` 与 `add_lvalue_reference` 同值、`is_rvalue_reference` 恒 false；C++11/14 标准模式按 `T&&` 精确（`remove_reference<int&&>`、`decay<int&&>`、`is_reference/is_lvalue_reference/is_rvalue_reference<int&&>`、`add_rvalue_reference<int>` 与 std 同值） | `add_rvalue_reference`、`remove_reference`、`decay`、`is_reference`、`is_lvalue_reference`、`is_rvalue_reference` | C++98 档由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp` 锁定；标准模式由 `tests/cxx14/` 对拍 + §9.1 | 标准版本分支（platform 层 `type_traits_language.hpp`） |
 | 3 | C++98 无 deleted 函数/表达式 SFINAE → 含 const/引用成员类的 `is_copy_assignable`/`is_assignable` 在 GCC/Clang 上判真（C++14 std 判假）；C++11/14 标准模式有 `__is_assignable` 内建（GCC 6+/Clang/MSVC）时与 std 同值 | `is_copy_assignable`、`is_assignable`、`*_move_assignable` | 单元断言（按 `CXX14_COMPILER_MSVC` 分档）+ oracle 已知差异 #2–#4 双向登记 | BUG-TT-003 文档化 |
 | 4 | C++98 访问检查不参与 SFINAE → 私有拷贝构造/私有基类探测曾为硬错误；N1/N2 修复后改为**假阳性优先**的可判定近似（不再硬错误）；第四轮 A-R4-TRAITS-001 把 `is_convertible` 的**所有目标形态**（值/引用/指针）纳入同一策略：有内建（GCC 13+/Clang/MSVC）精确，无内建（GCC 4.4–12）风险形态宽判真、**绝不硬错误** | `is_constructible` 族、`is_copy_constructible`、`is_convertible` | §2.2 #1–#4 登记；测试不硬编码老编译器的近似值（能力宏分档）；六机实测均不再硬错误 | N1/N2 预验证（`6105c43`）+ 第四轮 A-R4-TRAITS-001 |
-| 5 | **A3 标准模式差异**：C++98 档 GCC 无 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族保守近似（非平凡公共析构类假阴性）；C++11/14 标准模式用内建（Clang/MSVC）或 `decltype/noexcept(declval<T&>().~T())` 表达式探针（GCC 4.7+）**精确**：非平凡但 noexcept 的析构判真、私有/删除析构判假、数组按元素递归、void/函数判假、引用/标量判真 | `is_destructible`、`is_nothrow_destructible` | C++98 档回归锁定（`hunt_r4_tt_01`）；标准模式对拍见 §9.1 | 标准版本分支 + `CXX14_TT_CXX11_EXPR_PROBE` |
+| 5 | **A3 析构族按「标准版本 × 编译器内建能力」三层分档**：① **C++98 档 + 无析构内建**（GCC 全档、clang3.4 等经典档）：保守近似——仅平凡析构类判不抛/可析构，非平凡公共析构类假阴性；② **C++98 档 + 有内建**（**clang 的 `__is_destructible`/`__is_nothrow_destructible` 在 `-std=c++98` 模式也可用**）：按 C++98 异常规格精确——`throw()` 非抛出析构判真（含成员传播）、无规格用户析构按 C++98 语义判假、trivial 判真；③ **C++11/14 标准模式**：内建（Clang/MSVC）或 `decltype/noexcept(declval<T&>().~T())` 表达式探针（GCC 4.7+）按 C++11+ 语义精确——隐式 noexcept 析构判真、`noexcept(false)` 判假、私有/删除析构判假、数组按元素递归、void/函数判假、引用/标量判真 | `is_destructible`、`is_nothrow_destructible` | 回归测试 `hunt_r4_tt_01` 按 `CXX14_TT_CXX11`/`CXX14_TT_{DESTRUCTIBLE,NOTHROW_DESTRUCTIBLE}` 能力宏分档断言（不硬编码单编译器近似值、无 `#if` 分支）；标准模式与 std 对拍见 §9.1 / `tests/cxx14/` A3 对拍 | 标准版本分支 + `CXX14_TT_CXX11_EXPR_PROBE` + 能力宏 |
 | 6 | C++98 隐式成员无 `throw()` 规格 → nothrow 族在 `-std=c++98` 模式可能假阴性（现代内建按 C++98 异常规格判定）；C++11/14 标准模式下 nothrow 族由内建（GCC 6+/Clang/MSVC）判定，与 std 同值 | nothrow 族 | 仅断言稳定值（int/noncopy），边界值按能力宏分档 | 头注释「nothrow 族语义边界」 |
 | 7 | 无 `__underlying_type` 的老编译器（GCC 4.4）→ `underlying_type` 诚实不提供 `type`；`make_signed/unsigned<枚举>` 相应不可用 | `underlying_type`、`make_signed`、`make_unsigned` | `#if defined(CXX14_TT_UNDERLYING_TYPE)` 分档；无内建分支只断言枚举判定（§8 #2） | 头注释「诚实失败」 |
 | 8 | `common_type` 无公共类型/超 8 元、`aligned_storage` 非法对齐/超桶、`alignment_of<void>`、`make_*<bool>` 为编译期硬错误（std 部分场景 SFINAE 友好） | 对应 B 类行 | 负向用例（§3 #34–43） | 契约 §1 边界列 |
@@ -259,8 +264,8 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 | 10 | 「假阳性优先」近似：`is_convertible<私有拷贝类&, 类>`、`is_copy_constructible<继承私有拷贝基类>`、`is_convertible<私有/保护/歧义基类, 基类引用/指针>` 在**无内建老编译器**（GCC 4.4–12）返回 1（std=0）；有 `__is_convertible`/`__is_constructible` 内建（GCC 13+/Clang/MSVC）时与 std 同值 0 | `is_convertible`、`is_constructible` 族 | 登记为 B 类近似（§2.2 #1–#4），**不判缺陷**、不放入 oracle 等值表；六机实测老编译器亦不再硬错误（第四轮 A-R4-TRAITS-001 修复后） | 六机预验证 N1/N2 + 本机 g++15.2/clang++22/g++4.4.7/5.4/9.5 实测 |
 | 11 | MSVC 19.51 的 `std::aligned_storage<L, A>` 对扩展对齐（`A > alignof(max_align_t)`，如 16/32）触发标准库自身 static_assert | `aligned_storage`（oracle 参考侧） | oracle 等值差分只覆盖基础对齐桶 1/4/8；cxx14 的 16/32/64/128/256 桶由 `core_test` 独立验证（平台边界，非本库缺陷） | MSVC 19.51 实测 |
 | 12 | MSVC 允许「函数指针→`void*`」隐式转换扩展：MSVC 的 `__is_convertible` 判真，而 `std::is_convertible` 按标准规则判假；GCC/Clang 判假 | `is_convertible`（函数指针→void* 形态） | 该形态**不放入**跨平台等值差分/单元矩阵（主机语言扩展语义不一致）；A 类标准语义在 GCC/Clang 上由其他转换矩阵覆盖 | MSVC 19.51 实测 |
-| 13 | MSVC 始终启用 C++11 语义（无真正 C++98 语言模式）：`deleted` 隐式赋值可被内建精确判定 → §2.1 #2–#4 在 MSVC 上与 std 同值；同时 MSVC 的 `_MSVC_LANG` 判定标准模式，故 A1–A4/B5 精确路径在 MSVC 上始终生效 | `is_assignable`/`is_copy_assignable` 等；A1–A4/B5 | 测试按归一化平台宏 `CXX14_COMPILER_MSVC` 分档锁定两种登记结果（§2.1 说明）；不判缺陷 | MSVC 19.51 实测 |
-| 14 | **A4 标准模式差异**：C++98 档无移动语义，`is_move_*`/`is_nothrow_move_*`/`is_trivially_move_*` 与对应 copy 族同值（「移动即拷贝」）；C++11/14 标准模式按 `T&&` 语义：`is_constructible<T,T&&>` / `is_nothrow_constructible<T,T&&>` / `is_assignable<T&,T&&>` / `is_nothrow_assignable<T&,T&&>`（move-only 类型判真、noexcept move 判真，与 std 同值）。无 `__is_constructible`/`__is_assignable` 内建的老编译器（GCC 4.7–5.x）在标准模式下仍回退 C++98 近似（超出五机支持矩阵，登记为边界） | `is_move_constructible`、`is_nothrow_move_constructible`、`is_move_assignable`、`is_nothrow_move_assignable`、`is_trivially_move_*` | C++98 档回归锁定（`hunt_r4_tt_01`）；标准模式对拍见 §9.1 | 标准版本分支 + `CXX14_TT_CONSTRUCTIBLE`/`_ASSIGNABLE`/`_NOTHROW_*` |
+| 13 | MSVC 始终启用 C++11 语义（无真正 C++98 语言模式）：`deleted` 隐式赋值可被内建精确判定 → §2.1 #2–#4 在 MSVC 上与 std 同值；同时 MSVC 的 `_MSVC_LANG` 判定标准模式，故 A1–A4/B5 精确路径在 MSVC 上始终生效（`integral_constant` 为 constexpr、析构族按 C++11+ 语义：无规格用户析构隐式 noexcept → 不抛析构判真；`throw()`/`noexcept(true)` 判真） | `is_assignable`/`is_copy_assignable` 等；A1–A4/B5 | 测试按归一化平台宏 `CXX14_COMPILER_MSVC` / `CXX14_TT_CXX11` 分档锁定两种登记结果（§2.1 说明）；不判缺陷 | MSVC 19.51 实测 |
+| 14 | **A4 标准模式差异**：C++98 档无移动语义，`is_move_*`/`is_nothrow_move_*`/`is_trivially_move_*` 与对应 copy 族同值（「移动即拷贝」）；C++11/14 标准模式按 `T&&` 语义：`is_constructible<T,T&&>` / `is_nothrow_constructible<T,T&&>` / `is_assignable<T&,T&&>` / `is_nothrow_assignable<T&,T&&>`（move-only 类型判真、noexcept move 判真，与 std 同值）。C++98 档无移动语义，移动族一律与 copy 族同值（与编译器是否在 C++98 模式提供 `__is_constructible` 等内建无关——C++98 档不启用 T&& 路径）；无 `__is_constructible`/`__is_assignable` 内建的老编译器（GCC 4.7–5.x）在标准模式下仍回退 C++98 近似（超出五机支持矩阵，登记为边界） | `is_move_constructible`、`is_nothrow_move_constructible`、`is_move_assignable`、`is_nothrow_move_assignable`、`is_trivially_move_*` | C++98 档回归锁定（`hunt_r4_tt_01` 的“移动=拷贝”跨档不变量 + trivial 类型两档均平凡）；标准模式对拍见 §9.1 / `tests/cxx14/` A4 对拍 | 标准版本分支 + `CXX14_TT_CONSTRUCTIBLE`/`_ASSIGNABLE`/`_NOTHROW_*` |
 | 15 | **A2/B5 标准模式差异**：`is_integral<char16_t/char32_t>` 在 C++11/14 标准模式为真（C++98 档类型空间不可拼写），`make_signed/unsigned` 按宽度映射（char16_t→short/unsigned short、char32_t→int/unsigned int）；`integral_constant` 的转换运算符/`operator()` 在标准模式为 `constexpr`（C++98 档展开为空，非 constexpr 语义，但 `value`/运行期可调用语义不变） | `is_integral`、`is_arithmetic`、`is_fundamental`、`is_scalar`、`make_signed`、`make_unsigned`、`integral_constant` | C++98 档回归锁定（`hunt_r4_tt_01`）；标准模式对拍/常量表达式探针见 §9.1 | `CXX14_TT_CXX11` / `CXX14_TT_CXX11_CONSTEXPR` |
 | 16 | `declval<T>()` 在 C++11/14 标准模式仍返回左值引用（C++98 近似；精确 `T&&` 的 `declval` 会改变全库 SFINAE 面，不在本轮范围）。A3 的析构探针在模块内部使用私有 `detail::tt_declval_rvalue`（声明为 `noexcept` 的 `T&&` 返回）而非公开 `declval` | `declval`（A52） | 公开 `declval` 语义保持不变（单元/契约行不回归）；内部探针仅标准模式编译 | 本轮范围边界（A52 仍按 C++98 近似交付） |
 | 17 | 标准模式精确性与编译器能力绑定：类别内建（`__is_pointer` 等）按 `CXX14_TT_BUILTIN_*` 逐项探测（Clang 全量、GCC 14+ 部分、MSVC 无类别内建走模板/字符表回退——标准类型范围内等价）；`A3` 的无内建档需要 `decltype/noexcept` 表达式 SFINAE（`CXX14_TT_CXX11_EXPR_PROBE`，GCC 4.7+） | 全部 A/B 行 | 能力宏分档；五机矩阵（g++15/clang22/g++4.4/clang3.4/MSVC c++14/macOS）由 Lead 复验（§9.2） | platform 探测宏 |
@@ -299,7 +304,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 `char`/`wchar_t` 符号性由语言事实 `((T)-1 < (T)0)` 推导（MinGW/MSVC 的 16 位 wchar_t 下
 自动判无符号），不硬编码平台结果。
 
-## 9.1 标准模式（C++11/14）精确性对拍记录（本机，2026-12）
+## 9.1 标准模式（C++11/14）精确性对拍记录（本机，2026-12；**历史记录：R4 修复分支**）
 
 > 目的：A1/A2/A3/A4/B5 的精确性用「仓库外探针」与宿主 `std::` 逐值对拍，而非只靠
 > 单元断言。探针不入库（仓库纪律：测试只用公开接口 + 纯 C++98；标准模式对拍目录
@@ -325,9 +330,10 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
   × `-pedantic-errors -Wall -Wextra -Werror` 下 **0 告警**；type_traits 单测 TU +
   新回归 + 集成 TU 在 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` ×
   g++/clang++ × `-m64/-m32` 共 52 个目标 **0 告警**。
-- **测试计数**：默认 ctest **208/208**（基线 207 + 新回归 1）、INFRA ctest
-  **219/219**（基线 218 + 新回归 1）、覆盖率构建 ctest 209/209 全绿；
-  `fake_green_guard` 登记对账 PASS（预期/实际 208）。
+- **测试计数（历史记录）**：R4 修复分支当时默认 ctest **208/208**（基线 207 + 新回归 1）、
+  INFRA ctest **219/219**（基线 218 + 新回归 1）、覆盖率构建 ctest 209/209 全绿；
+  `fake_green_guard` 登记对账 PASS（预期/实际 208）。**当前基线**（2026-12-11 main `519a21bf`）
+  默认 **226/226**、INFRA **237/237**（含 `tests/cxx14/` 标准模式 8 TU）。
 - **覆盖率**：`coverage_report.py --build-dir cov --gate` PASS——17 模块
   line/branch 全 100%，`type_traits 100.0% 4/4`（`type_traits.coverage-exceptions`
   仍为 0 条，无新增例外/锚点迁移）。
@@ -337,7 +343,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 | 机器 / 工具链 | 档位 | 状态 |
 |---|---|---|
 | 本机 Linux g++ 15.2 / clang++ 22.1 | C++98 + `-std=c++11/14` 标准模式 | **本轮已验**（§9.1） |
-| g++ 4.4.7 / clang 3.4 | C++98（严格档） | 待 Lead 复验（平台层 code review：`CXX14_TT_CXX11=0`、`_EXPR_PROBE=0`，全部回退 C++98 档） |
+| g++ 4.4.7 / clang 3.4 | C++98（严格档） | 待 Lead 复验（平台层 code review：`CXX14_TT_CXX11=0`、`_EXPR_PROBE=0`，全部回退 C++98 档；注意 **clang 的 C++98 档仍提供 `__is_destructible`/`__is_nothrow_destructible` 内建 → 析构族按内建精确、g++ 无内建 → 保守近似**，§7 #5 已登记，回归测试按能力宏分档断言） |
 | MSVC 19.51（`/std:c++14 /W4`） | 标准模式（`_MSVC_LANG` 判定） | 待 Lead 复验 |
 | macOS Apple clang 双编译器 | C++98 + 标准模式 | 待 Lead 复验 |
 

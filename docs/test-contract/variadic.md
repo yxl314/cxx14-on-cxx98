@@ -152,7 +152,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 
 - [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
 - [x] `variadic.md`（git 历史归档）的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
-- [x] 6 个 gtest TU / **30 TEST** 全绿（`ctest -L cxx14_module_variadic`）
+- [x] 6 个 gtest TU / **27 TEST** 全绿（`ctest -R variadic`；2026-12-11 于 main `519a21bf` 实测）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
 - [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）
 - [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）

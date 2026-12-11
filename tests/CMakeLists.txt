@@ -124,6 +124,13 @@ function(cxx14_add_test_exe src)
       cxx14_target_compile_options(${target}
         "-DCXX14_TEST_STD_LEVEL=__cplusplus")
     endif()
+    # A3/A4 精确路径能力探针结果（configure 期 include 公开头实测，见下方
+    # 「精确性能力探针」段）：测试源码据此做常量表达式分档，不写 #if 分支、
+    # 不硬编码编译器名/版本。
+    cxx14_target_compile_options(${target}
+      "-DCXX14_TEST_TT_A3_EXACT=${CXX14_STD14_A3_EXACT}"
+      "-DCXX14_TEST_TT_A4_MOVE_EXACT=${CXX14_STD14_A4_MOVE_EXACT}"
+      "-DCXX14_TEST_TT_A4_NOTHROW_EXACT=${CXX14_STD14_A4_NOTHROW_EXACT}")
   else()
     cxx14_set_cxx_standard(${target} 98)
   endif()
@@ -289,6 +296,67 @@ elseif(_cxx14_std14_mode STREQUAL "AUTO")
   endif()
 endif()
 if(CXX14_STD14_ENABLED)
+  # 精确性能力探针（configure 期真编译，CMake 2.8.12 兼容）：直接 include
+  # 公开 type_traits 聚合头，检查平台层归一化能力宏是否就位。结果注入为测试
+  # 可见宏 CXX14_TEST_TT_A3_EXACT / _A4_MOVE_EXACT / _A4_NOTHROW_EXACT（0/1）：
+  #   * A3 is_destructible/is_nothrow_destructible 精确路径 = __is_destructible
+  #     内建（Clang/MSVC）或标准模式表达式探针（GCC 4.7+，CXX14_TT_CXX11_EXPR_PROBE）；
+  #   * A4 move 构造/赋值精确路径 = __is_constructible + __is_assignable 内建；
+  #   * A4 nothrow move 族精确路径 = __is_nothrow_constructible +
+  #     __is_nothrow_assignable 内建。
+  # 能力缺失的档位（如 GCC 5.4/11 标准模式的 nothrow 族）在测试里降级为
+  # 「定义等价断言」（契约 type_traits.md §7 #14 登记的 B 类边界），不判红。
+  include(CheckCXXSourceCompiles)
+  set(_cxx14_std14_saved_includes "${CMAKE_REQUIRED_INCLUDES}")
+  set(_cxx14_std14_saved_flags "${CMAKE_REQUIRED_FLAGS}")
+  set(_cxx14_std14_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+  set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  if(NOT MSVC)
+    set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+  endif()
+  check_cxx_source_compiles("
+#include <cxx14/type_traits/type_traits.hpp>
+#if !defined(CXX14_TT_DESTRUCTIBLE) && !CXX14_TT_CXX11_EXPR_PROBE
+#error A3_exact_destructible_path_unavailable
+#endif
+int main() { return 0; }
+" CXX14_STD14_A3_EXACT_CAP)
+  check_cxx_source_compiles("
+#include <cxx14/type_traits/type_traits.hpp>
+#if !defined(CXX14_TT_CONSTRUCTIBLE) || !defined(CXX14_TT_ASSIGNABLE)
+#error A4_exact_move_family_unavailable
+#endif
+int main() { return 0; }
+" CXX14_STD14_A4_MOVE_EXACT_CAP)
+  check_cxx_source_compiles("
+#include <cxx14/type_traits/type_traits.hpp>
+#if !defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE) \
+    || !defined(CXX14_TT_NOTHROW_ASSIGNABLE)
+#error A4_exact_nothrow_move_family_unavailable
+#endif
+int main() { return 0; }
+" CXX14_STD14_A4_NOTHROW_EXACT_CAP)
+  set(CMAKE_REQUIRED_INCLUDES "${_cxx14_std14_saved_includes}")
+  set(CMAKE_REQUIRED_FLAGS "${_cxx14_std14_saved_flags}")
+  set(CMAKE_REQUIRED_QUIET "${_cxx14_std14_saved_quiet}")
+  set(CXX14_STD14_A3_EXACT 0)
+  if(CXX14_STD14_A3_EXACT_CAP)
+    set(CXX14_STD14_A3_EXACT 1)
+  endif()
+  set(CXX14_STD14_A4_MOVE_EXACT 0)
+  if(CXX14_STD14_A4_MOVE_EXACT_CAP)
+    set(CXX14_STD14_A4_MOVE_EXACT 1)
+  endif()
+  set(CXX14_STD14_A4_NOTHROW_EXACT 0)
+  if(CXX14_STD14_A4_NOTHROW_EXACT_CAP)
+    set(CXX14_STD14_A4_NOTHROW_EXACT 1)
+  endif()
+  message(STATUS
+    "cxx14 标准模式精确性探针：A3=${CXX14_STD14_A3_EXACT} "
+    "A4_move=${CXX14_STD14_A4_MOVE_EXACT} "
+    "A4_nothrow=${CXX14_STD14_A4_NOTHROW_EXACT}（0 = 该档按契约边界降级）")
+
   file(GLOB_RECURSE CXX14_STD14_SOURCES
        "${CXX14_TESTS_DIR}/cxx14/*/*_test.cpp")
   list(SORT CXX14_STD14_SOURCES)

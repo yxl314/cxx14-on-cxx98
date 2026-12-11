@@ -8,7 +8,9 @@
 ```text
 tests/regression/<module>/hunt_r1_<bugid>_test.cpp   第 1 轮 bug hunt 的回归用例
 tests/regression/<module>/hunt_r2_<bugid>_test.cpp   第 2 轮
-tests/regression/<module>/hunt_r3_<bugid>_test.cpp   第 3 轮（后续轮次同理递增）
+tests/regression/<module>/hunt_r3_<bugid>_test.cpp   第 3 轮
+tests/regression/<module>/hunt_r4_<bugid>_test.cpp   第 4 轮（当前仅 type_traits 的 R4-TT）
+tests/regression/<module>/hunt_ex_<bugid>_test.cpp   example 真实项目移植复验（EX）发现的缺陷
 tests/regression/cxx14/regression_infra_smoke_test.cpp  基础设施 smoke（非业务回归）
 ```
 
@@ -16,10 +18,15 @@ tests/regression/cxx14/regression_infra_smoke_test.cpp  基础设施 smoke（非
 `tests/unit/<module>/` 完全一致；`cxx14/` 是伞头/基础设施级用例。**用例按缺陷归属
 的模块落目录**，不按缺陷发现的入口（跨模块缺陷取主要责任模块）。
 
+当前共 **40 个回归 TU**（R1–R4 引用缺陷 + example 移植复验的 `HUNT-EX-A5/B6/B8/B9/B13/N1/EM-01` 等），
+与单元 161 + 集成 17 合计 C++98 口径 **218 个 TU**。
+
 ## 命名规范
 
 - 文件名：`hunt_r<轮次>_<bugid>_test.cpp`，轮次从 `r1` 开始，`bugid` 用轮内编号
-  （如 `c1_01`、`c2_03`）。一个文件一个 CTest 用例。
+  （如 `c1_01`、`c2_03`）；example 真实项目移植复验轮发现并修复的缺陷用
+  `hunt_ex_<bugid>_test.cpp`（`<bugid>` 如 `a5`/`b8`/`b9`/`b13`/`n1`/`em_01`，
+  `ex` = example，标记形态 `// REGRESSION: HUNT-EX-<编号>`）。一个文件一个 CTest 用例。
 - 例：`tests/regression/container/hunt_r1_c1_01_test.cpp` →
   CTest 目标 `cxx14_test_regression_container_hunt_r1_c1_01_test`，
   标签 `cxx14_public;cxx14_regression;cxx14_module_container`。
@@ -42,7 +49,8 @@ TEST(ContainerRegression, HuntR1C101VectorPushBackInvalidatesIterators)
 
 - 形态固定为 `// REGRESSION: HUNT-<轮次>-<类>-<编号>`：轮次与文件名 `hunt_r<轮次>`
   一致（`HUNT-R1` ↔ `hunt_r1`），`<类>/<编号>` 与 `<bugid>` 对应（`C1-01` ↔ `c1_01`）。
-  一个 TEST 可写多条标记（同一缺陷多面），但每条独占一行、不得合并。
+  example 移植复验的回归用 `// REGRESSION: HUNT-EX-<编号>`（如 `HUNT-EX-B8` ↔
+  `hunt_ex_b8_test.cpp`）。一个 TEST 可写多条标记（同一缺陷多面），但每条独占一行、不得合并。
 - 回归用例**不使用** `// CONTRACT:` 标记：契约覆盖对账
   （`tools/check_contract_refs.py`）只扫 `tests/unit/**`、`tests/integration/**`；
   回归标记不参与契约行覆盖统计，也不得用来冒充契约覆盖。
@@ -83,13 +91,15 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j3
 ctest --test-dir build -L cxx14_regression          # 只跑回归用例
 ctest --test-dir build -L cxx14_public              # 单元 + 回归（公开面）
-ctest --test-dir build                              # 全量（169 + 回归用例数）
+ctest --test-dir build                              # 全量（226 = 218 C++98 + 8 C++14 标准模式）
 python3 tools/test_purity.py --repo . --module <module> --gate   # 规范自查
 ```
 
-回归用例默认参与 `ctest` 全量与 `-L cxx14_public`（默认构建 171 项 = 169 + 本目录
-2 个回归：1 个 infra smoke + 1 个宏白名单回归）；infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 182 项
-（180 + 2）。新增回归用例后数量按 `+N` 同步增长。
+回归用例默认参与 `ctest` 全量与 `-L cxx14_public`（当前默认构建 **226 项** =
+218（单元 161 + 集成 17 + 本目录 40 个回归 TU）+ 8 个 C++14 标准模式 TU；
+infra 构建（`-DCXX14_ENABLE_INFRA_TESTS=ON`）为 **237 项** = 226 + 11 个门禁用例）。
+新增回归用例后数量按 `+N` 同步增长。
+（2026-12-11 于 main `519a21bf` 实测：默认 `ctest` 226/226、infra `ctest` 237/237 全绿。）
 
 ## 新增回归用例流程
 

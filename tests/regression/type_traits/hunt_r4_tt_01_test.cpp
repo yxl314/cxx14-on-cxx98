@@ -28,7 +28,9 @@ namespace
 #define CXX14_REGRESSION_TT_STRINGIZE_RAW(x) #x
 #define CXX14_REGRESSION_TT_STRINGIZE(x) CXX14_REGRESSION_TT_STRINGIZE_RAW(x)
 
-// C++98 可拼写的拷贝型/非平凡析构型（用于锁定「移动即拷贝」C++98 边界）。
+// C++98 可拼写的拷贝型/析构型（用于锁定「移动即拷贝」C++98 边界与析构族
+// 分档）。析构异常规格差异（C++98 的 throw() / 无规格）都可用 C++98 语法表达，
+// 且不同编译器/标准档的 trait 结果不同，故由能力宏 + 标准模式分支对账。
 struct Cxx98Copy
 {
   Cxx98Copy() {}
@@ -36,10 +38,34 @@ struct Cxx98Copy
   Cxx98Copy &operator=(const Cxx98Copy &) { return *this; }
 };
 
+// 平凡析构（隐式、可平凡复制）：两档都应判可析构且不抛析构。
+struct Cxx98Trivial
+{
+  int value;
+};
+
+// 用户提供析构、无异常规格：C++11+ 标准模式隐式 noexcept；C++98 语言语义下
+// 是“可能抛出”，故 C++98 档（无论内建/近似）都应判不抛析构为假。
 struct Cxx98NontrivialDtor
 {
   ~Cxx98NontrivialDtor() {}
   int value;
+};
+
+// 用户提供析构 + C++98 显式非抛出规格 `throw()`：C++98 语义即非抛出。
+// C++98 档下，有 __is_nothrow_destructible 内建的编译器（clang）能精确判真；
+// 无内建经典档（g++4.4/clang3.4 等）只有“仅平凡析构为真”的保守近似（假阴性）。
+struct Cxx98ThrowSpecDtor
+{
+  ~Cxx98ThrowSpecDtor() throw() {}
+  int value;
+};
+
+// 非平凡析构成员：析构异常规格由成员继承（C++98 语义为非抛出），用于覆盖
+// “成员级 noexcept 传播”在两种档位下的差异。
+struct Cxx98ThrowSpecMember
+{
+  Cxx98ThrowSpecDtor member;
 };
 
 } // namespace
@@ -55,8 +81,11 @@ TEST(TypeTraitsRegression, Cxx98StandardModeBoundaryHasNoRvalueSemantics)
             (0 == std::strcmp("",
                               CXX14_REGRESSION_TT_STRINGIZE(
                                   CXX14_TT_CXX11_CONSTEXPR))));
-  // A3 表达式探针仅在 GCC 标准模式下启用；全部 C++98 构建档恒 0。
-  EXPECT_STREQ("0", CXX14_REGRESSION_TT_STRINGIZE(CXX14_TT_CXX11_EXPR_PROBE));
+  // A3 表达式探针选择宏已登记（其**取值**是实现选择：GCC 标准模式=1（无析构
+  // 内建，走表达式探针），有内建档=0；行为差异由 HUNT-R4-TT-03 按能力宏分档
+  // 断言，不在此硬编码具体值）。
+  EXPECT_STRNE("CXX14_TT_CXX11_EXPR_PROBE",
+               CXX14_REGRESSION_TT_STRINGIZE(CXX14_TT_CXX11_EXPR_PROBE));
 
   // A1：remove_reference / decay / is_reference 在 C++98 与标准模式同值。
   EXPECT_TRUE(
@@ -77,8 +106,14 @@ TEST(TypeTraitsRegression, Cxx98StandardModeBoundaryHasNoRvalueSemantics)
 // REGRESSION: HUNT-R4-TT-02
 TEST(TypeTraitsRegression, Cxx98StandardModeMoveTraitsStayCopyEquivalence)
 {
-  // A4 C++98 边界：移动族与拷贝族同值（契约 B10/B11/B12/B19/B20/B21 登记的
-  // 「移动即拷贝」近似不得在 C++98 档被静默改成 T&& 语义）。
+  // A4：对「只有拷贝、没有移动」的 C++98 可拼写类型，两个档位都必须满足
+  // “移动语义退化为拷贝”的**跨档不变量**（C++98 档是契约 B10/B11/B12/B19/B20/
+  // B21 登记的近似；标准模式是 std 的 T&& 语义恰好回落到拷贝构造/赋值）。
+  // 对 trivial 类型，两档还都必须判 move/copy 平凡。
+  EXPECT_TRUE((cxx14::is_trivially_copy_constructible<Cxx98Trivial>::value));
+  EXPECT_TRUE((cxx14::is_trivially_move_constructible<Cxx98Trivial>::value));
+  EXPECT_TRUE((cxx14::is_trivially_copy_assignable<Cxx98Trivial>::value));
+  EXPECT_TRUE((cxx14::is_trivially_move_assignable<Cxx98Trivial>::value));
   EXPECT_EQ((bool)(cxx14::is_copy_constructible<Cxx98Copy>::value),
             (bool)(cxx14::is_move_constructible<Cxx98Copy>::value));
   EXPECT_EQ((bool)(cxx14::is_nothrow_copy_constructible<Cxx98Copy>::value),
@@ -96,7 +131,20 @@ TEST(TypeTraitsRegression, Cxx98StandardModeMoveTraitsStayCopyEquivalence)
 // REGRESSION: HUNT-R4-TT-03
 TEST(TypeTraitsRegression, Cxx98StandardModeDestructibleKeepsConservativeBoundary)
 {
-  // 析构族：非类目标恒真、void/函数类型恒假、数组按元素递归——两档一致。
+  // 判据来源（不写编译器/标准分支宏的 #if）：标准版本由 CXX14_TT_CXX11 给出，
+  // 内建能力由平台层 CXX14_TT_* 能力宏给出（未定义时字符串化回拼写）。
+  const bool standard_mode = (CXX14_TT_CXX11 != 0);
+  const bool has_nothrow_builtin =
+      (0 != std::strcmp("CXX14_TT_NOTHROW_DESTRUCTIBLE",
+                        CXX14_REGRESSION_TT_STRINGIZE(
+                            CXX14_TT_NOTHROW_DESTRUCTIBLE)));
+  const bool has_destructible_builtin =
+      (0 != std::strcmp("CXX14_TT_DESTRUCTIBLE",
+                        CXX14_REGRESSION_TT_STRINGIZE(
+                            CXX14_TT_DESTRUCTIBLE)));
+
+  // ── 两档恒真不变量（不依赖编译器/标准档）──
+  // 标量/引用恒可析构且不抛；void/函数类型恒不可析构；已知界数组按元素递归。
   EXPECT_TRUE((cxx14::is_destructible<int>::value));
   EXPECT_TRUE((cxx14::is_destructible<int &>::value));
   EXPECT_FALSE((cxx14::is_destructible<void>::value));
@@ -106,15 +154,34 @@ TEST(TypeTraitsRegression, Cxx98StandardModeDestructibleKeepsConservativeBoundar
   EXPECT_TRUE((cxx14::is_nothrow_destructible<int &>::value));
   EXPECT_FALSE((cxx14::is_nothrow_destructible<void>::value));
   EXPECT_FALSE((cxx14::is_nothrow_destructible<int()>::value));
+  EXPECT_TRUE((cxx14::is_nothrow_destructible<int[3]>::value));
+  // 平凡析构类：无论内建/近似档都判可析构且不抛析构。
+  EXPECT_TRUE((cxx14::is_destructible<Cxx98Trivial>::value));
+  EXPECT_TRUE((cxx14::is_nothrow_destructible<Cxx98Trivial>::value));
 
-  // 非平凡析构类：C++98 档保守近似（无 __is_nothrow_destructible 内建的档位
-  // 判假）；有该内建的档位（Clang/MSVC，无论 -std 档）按内建精确判真。
-  const bool has_nothrow_builtin =
-      (0 != std::strcmp("CXX14_TT_NOTHROW_DESTRUCTIBLE",
-                        CXX14_REGRESSION_TT_STRINGIZE(
-                            CXX14_TT_NOTHROW_DESTRUCTIBLE)));
-  EXPECT_EQ(has_nothrow_builtin,
+  // ── 用户提供析构、无异常规格 ──
+  // 标准模式（C++11+ 语义）：析构隐式 noexcept → 不抛析构为真。
+  // C++98 档：语言上“可能抛出”，内建（clang 的 __is_nothrow_destructible 在
+  // C++98 模式对无规格用户析构判假）与保守近似（仅平凡析构为真）都给假。
+  EXPECT_EQ(standard_mode,
             (bool)(cxx14::is_nothrow_destructible<Cxx98NontrivialDtor>::value));
+
+  // ── C++98 显式非抛出析构 `throw()` / 成员继承 ──
+  // 标准模式 → 真（throw() 即 noexcept(true)）；C++98 档按编译器内建能力分档：
+  //   有 __is_nothrow_destructible 内建（clang 的 C++98 档也提供）→ 精确判真；
+  //   无内建经典档（g++4.4/clang3.4 等）→ 契约 §7 #5 登记的保守近似（假阴性）。
+  EXPECT_EQ(standard_mode || has_nothrow_builtin,
+            (bool)(cxx14::is_nothrow_destructible<Cxx98ThrowSpecDtor>::value));
+  EXPECT_EQ(standard_mode || has_nothrow_builtin,
+            (bool)(cxx14::is_nothrow_destructible<Cxx98ThrowSpecMember>::value));
+
+  // ── 可析构性 ──
+  // 标准模式或有 __is_destructible 内建 → 精确判真；
+  // 无内建经典档 → 契约 §7 #5 登记的保守近似（非平凡析构类假阴性）。
+  EXPECT_EQ(standard_mode || has_destructible_builtin,
+            (bool)(cxx14::is_destructible<Cxx98NontrivialDtor>::value));
+  EXPECT_EQ(standard_mode || has_destructible_builtin,
+            (bool)(cxx14::is_destructible<Cxx98ThrowSpecDtor>::value));
 }
 
 // REGRESSION: HUNT-R4-TT-04

@@ -8,9 +8,9 @@
 |---|---|
 | 模块 | `smart_ptr`（聚合头 `#include <cxx14/smart_ptr/smart_ptr.hpp>`） |
 | 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（41 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（944 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（312 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2223 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1363 行）；共 **5** 个公开头（排除 `detail/`；合计 4883 行） |
-| 测试目录 | `tests/unit/smart_ptr/`（9 个 TU / 113 个 TEST）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/smart_ptr/`（9 个 TU / **114 个 TEST**；另回归 4 TU）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 9 个 TU / 113 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 9 个 TU / **114 TEST**；回归 4 TU；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
 | A/B/C/D | A 类 8 行、B 类 39 行、C 类 0 行、D 类 0 行（共 47 行） |
 
 公开头（`include/cxx14/smart_ptr/`）：
@@ -54,7 +54,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 
 列说明：`#` 编号；`签名` 精简签名；`类` A/B/C/D；`条款` C++14 标准段；
 `语义` 期望可观察行为；`边界/差异` 已知差异；`测试` 用例（`TEST(TU名, 用例名)` 简写）。
-全部行为均已由黑盒 gtest TU 覆盖（9 个 TU / 113 条 TEST；证据列由 `// CONTRACT:` 标记回填）。
+全部行为均已由黑盒 gtest TU 覆盖（9 个 TU / 114 条 TEST；证据列由 `// CONTRACT:` 标记回填）。
 
 ### U 组：`unique_ptr` / `default_delete` / `make_unique`（[unique.ptr]）
 
@@ -172,7 +172,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 ## §6 完成检查清单
 
 - [x] 契约文件（本文件）：§0–§6 完整；A/B/C/D 分类与标准条款逐条对应
-- [x] 黑盒测试：`tests/unit/smart_ptr/` 23 个 TU / 118 条 TEST；只 include
+- [x] 黑盒测试：`tests/unit/smart_ptr/` 9 个 TU / 114 条 TEST（另回归 4 TU / 4 TEST）；只 include
       `<cxx14/smart_ptr/smart_ptr.hpp>`（或伞头），无 detail 依赖
 - [x] 历史缺陷回归：SMARTPTR-001（`shared_ptr<T[]>` delete[] 析构计数 3）、
       SMARTPTR-002（MI 异型比较严格弱序，`common_type<_Tp1*,_Tp2*>`）、
@@ -183,10 +183,10 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 - [x] 覆盖率：`coverage_report.py --module smart_ptr --gate` → **line 100% / branch 100%**
       （原 1013/1029 行、509/644 臂 + 87 条例外登记）
 - [x] 变异：3 处注入全部 KILLED（先红后绿）
-- [x] ASan/LSan：smart_ptr 全部 23 个模块测试可执行文件（`ctest -R smart_ptr` 25 个）0 error / 0 leak（见报告）
+- [x] ASan/LSan：smart_ptr 全部模块测试可执行文件（`ctest -R smart_ptr` 13 个）0 error / 0 leak（见报告）
 - [x] TSan：`（已归档）`（承接 task-36 harness，scale=1/3）0 data race；仓库并发路径 `smart_ptr_concurrent_paths_test` 在 TSan 构建下 0 race（见报告）
-- [x] purity（147 TU 全库扫描）PASS；scope matrix（smart_ptr 23 TU 注册）PASS
-- [x] `ctest -L cxx14_module_smart_ptr`：23/23 全绿（`ctest -R smart_ptr` 25/25）
+- [x] purity（全库扫描）PASS；scope matrix（smart_ptr 13 TU 注册 = 9 单元 + 4 回归）PASS
+- [x] `ctest -R smart_ptr`：13/13 全绿（单元 9 + 回归 4；2026-12-11 于 main `519a21bf` 实测）
 - [x] 库代码仅 P3-4 注释修正（`shared_ptr_atomic.hpp` 的 atomic_is_lock_free 语义注释按实测/契约 A1 改成「链接 pthread 后恒 false」），无实现/接口/语义变更
 
 ---

@@ -22,7 +22,7 @@
 |---|---|---|
 | 新增容器 `array`/`forward_list`/四个 `unordered_*` | **A** | 自研容器（C++98 容器无法注入 emplace/移动语义） |
 | `cbegin`/`cend`/`crbegin`/`crend`/`data`/`shrink_to_fit` | **A** | 平凡新增，直接实现 |
-| `emplace` 族 | **B** | 变参转 `variadic::construct`，**最多 8 个实参**；超出需用户显式构造 |
+| `emplace` 族 | **B** | 变参转 `variadic::construct`，**最多 8 个实参**；超出需用户显式构造。**B8 已修复**（`fc2e6373`）：emplace/emplace_back/emplace_front/emplace_hint/emplace_after 的**非 const 左值实参按非 const 引用转发**（容器全族 234 入口，元素构造绑定原对象）；残余边界 = 0~8 元定长上限、实参混入临时量时整组退回 `const&` 档 |
 | 右值重载（`push_back(T&&)`/`push_front`/`push`/`insert`/`assign`） | **B** | 用 `cxx14::tag<T>` 载体，调用点须写 `cxx14::move(x)` |
 | `map`/`set` 的 C++14 透明查找重载 | **B** | 需 `is_transparent` 检测（SFINAE）；要求编译器支持成员模板特化 |
 | 平凡新增成员（非 constexpr 版） | **A** | 去掉 `constexpr` 后运行时一致 |
@@ -91,3 +91,4 @@
 | C/D 条目 | C=22、D=17，均有逐项理由 |
 | 与差分清单一致 | 子域条目数（295/38/86）与差分清单总览一致 |
 | 已知边界 | `<utility> pair` 的 tag 移动构造 / `make_pair` tag 重载不提供（C++98 下 pair 保持值语义，容器域 pair 头不承诺 C++14 移动入口） |
+| B8 非 const 左值档 | 容器 `emplace` 族非 const 左值实参按非 const 引用转发（234 入口，`fc2e6373` 已修复）；残余 = 0~8 元上限、实参含临时量时退回 `const&` 档（契约 `container-sequences.md` #40/#43/#63/#78/#102、`container-associative.md` #6/#17） |

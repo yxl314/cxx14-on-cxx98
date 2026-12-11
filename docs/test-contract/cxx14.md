@@ -10,9 +10,9 @@
 | 公开头文件 | 顶层公开头 **4** 个（各模块头另计）：`include/cxx14/cxx14.hpp`（45 行，伞头）+ `include/cxx14/version.hpp`（44 行，版本入口）+ `include/cxx14/cstdint.hpp`（87 行，定宽整型）+ `include/cxx14/cstddef.hpp`（46 行，尺寸/对齐类型） |
 | 聚合的模块 | 17 个模块聚合头：`algorithm atomic bitset chrono concurrency container error functional iterator memory move smart_ptr tuple typeindex type_traits utility variadic` + 2 个公开基础头 `cstdint.hpp` / `cstddef.hpp`（B13：定宽整型 / 尺寸·对齐类型；README「两层公开面」：伞头 = 17 模块聚合头的超集，且每模块聚合头单独自足） |
 | 标准依据 | 无单个标准条款（伞头本身不引入语义）；契约来源 = README「公开面契约」（单头自足/任意顺序/两层公开面）+ 伞头 F7 宏纪律注释 + `docs/cxx14兼容说明.md`（header-only 形态与版本 TU） |
-| 测试目录 | `tests/unit/cxx14/`（7 个主 TU + 25 个辅助 TU / 22 个 TEST）；`tests/negative/cxx14/`（6 条负向用例）；回归 `tests/regression/cxx14/`（1 条 infra smoke + 宏白名单回归 + B13 定宽整型回归）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/cxx14/`（7 个主 TU + 25 个辅助 TU / **24 个 TEST**）；`tests/negative/cxx14/`（6 条负向用例）；回归 `tests/regression/cxx14/`（3 个 TU：1 条 infra smoke + 宏白名单回归 + B13 定宽整型回归）；标准模式对拍见 `tests/cxx14/`（8 TU）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + B13 公开面补齐**：契约 20 行（A 12 / B 2 / C 3 / D 3）；`tests/unit/cxx14/` 7 个主 TU + 25 个辅助 TU / 22 TEST；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module cxx14`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module cxx14 --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + B13 公开面补齐**：契约 20 行（A 12 / B 2 / C 3 / D 3）；`tests/unit/cxx14/` 7 个主 TU + 25 个辅助 TU / **24 TEST**；负向 6 条；回归 3 个 TU；契约对账 `python3 tools/check_contract_refs.py --repo . --module cxx14`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module cxx14 --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 12 行、B 类 2 行、C 类 3 行、D 类 3 行（共 20 行）。
 
@@ -68,7 +68,7 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 | `__glibcxx_assert` 语义（BUG-CXX14-001 回归） | 控制组 vs 伞头组 | 两组子进程均非 0（断言生效，未静默关闭） | 探针 `macro_snapshot.py` M4 |
 | 伞头聚合导出（17 模块） | 20 用例 + 41 oracle 例 | PASS | `umbrella_export_test.cpp`、`umbrella_oracle_test.cpp` |
 | 多 TU 一致性 | 3 TU + 主程序 × 2 编译配置 | **OK / 0 warning / `-flto -Wodr` 0 告警** | 探针 `multitu/`（tu_fwd/tu_rev/tu_umb/main） |
-| 全库公开测试（本模块） | 26 目标 / 60 用例（Linux） | **26/26 目标 PASS**（本机 g++ Debug；clang++ 26/26） | `ctest -L cxx14_module_cxx14` |
+| 全库公开测试（本模块，当前基线） | 7 主 TU + 25 辅助 TU / **24 TEST**；回归 3 TU；负向 6 条 | **全部 PASS**（2026-12-11 于 main `519a21bf`：本模块单元 7 TU / 24 TEST 与回归 3 TU 均绿） | `ctest -R 'unit_cxx14|regression_cxx14'`；负向 `run_negative_tests.py --module cxx14` 6/6 |
 
 > 注：上表为 legacy 兼容层删除前基线的历史矩阵结果（全库 181 头）。legacy 清理后
 > `include/` 现有 **156** 个 `.hpp`（B13 新增 4 个：`cstdint.hpp`/`cstddef.hpp` 与两个 compiler 轴 detail 头；类型萃取标准版本分支新增 `compiler/type_traits_language.hpp` 1 个）；该 4 编译器全库矩阵本轮未重跑（Lead 验收决定是否复跑），
@@ -121,7 +121,10 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 > **历史记录**：以下为测试重写前的覆盖率数字（旧测试体系），已失效、不再维护。
 > 本轮重写后的实测以 `python3 tools/coverage_report.py --module cxx14 --gate` 输出为准；本文件不固化新数字。
 
-## 6. 六机矩阵（本模块实测）
+## 6. 六机矩阵（历史记录：legacy 兼容层删除前旧测试体系，本轮未重跑）
+
+> 下表数字为历史存档（旧测试体系的 26 个目标 / 60 用例），不代表当前测试规模；当前规模见 §0
+> 与 `tests/README.md`（本模块 7 主 TU + 25 辅助 TU / 24 TEST + 回归 3 TU + 标准模式对拍 8 TU）。
 
 | 机器 | 工具链 | 编译 | 运行 | 备注 |
 |---|---|---|---|---|
@@ -155,7 +158,7 @@ python3 tools/run_negative_tests.py --repo . --module cxx14
 - [x] oracle 双标准差分：旧资产已随测试重写移除（历史记录见 §3），证据改由 `// CONTRACT:` 标记对账承担
 - [x] 负向 6/6 PASS（detail 名/C++17/initializer_list/apply/GNU allocator/越界聚合）
 - [x] 多 TU：3 TU 不同 include 顺序 + 主程序链接运行一致，`-flto -Wodr` 0 告警（in-tree 限制说明见 §1 #16）
-- [x] 本机 g++/clang++ Release：cxx14 模块 5 个测试目标（14 TEST）ctest 全绿（本轮 legacy 同步实测）；其余六机矩阵为历史记录（见 §6，旧测试体系，未重跑）
+- [x] 本机 g++/clang++ Release：cxx14 模块 7 个主 TU + 25 个辅助 TU / **24 TEST**（+ 回归 3 TU）ctest 全绿（2026-12-11 于 main `519a21bf` 实测）；其余六机矩阵为历史记录（见 §6，旧测试体系，未重跑）
 - [x] 门禁：`test_purity.py --gate` PASS、`check_test_includes.py` PASS、`check_contract_refs.py --module cxx14` PASS、`run_negative_tests --module cxx14` 6/6 PASS、模块聚合头自足 17/17 由 `selfsuff_*` 目标与 `tools/check_layout.py` 覆盖
 - [x] 覆盖率口径：伞头/version 按 test-spec §5 排除于分母；`--module cxx14` 被工具显式拒绝（证据入报告），契约以 §2 矩阵承担等价验收
 - [x] 历史新发现缺陷 FD-CXX14-02（MSVC ext_shim 宏卫生）随 legacy 兼容层整体删除而消除（见 §7 B-2）；#17 MSVC 平台边界仍为 B 类平台限制
