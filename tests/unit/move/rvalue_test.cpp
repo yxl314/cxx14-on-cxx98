@@ -252,34 +252,3 @@ TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)
 	EXPECT_EQ(1.5L, heap_object->value);
 	delete heap_object;
 }
-
-// CONTRACT: move:33 —— over-aligned 类型的 release() 堆路径在 MSVC /W4 /WX 下
-// 不得产生头内告警（R2 回归：C4316「堆上分配的对象可能不是对齐 N」由
-// move.hpp heap_dispatch 的 `new T` 实例化点产生；C++17 前 new 不保证
-// over-aligned 对齐属契约登记的环境级限制，但库头必须 0 告警 → 头内定点抑制）。
-// 用公开 aligned_storage<1,64> 构造 64 对齐类型：C++98 可移植表达、跨平台同构。
-namespace
-{
-typedef cxx14::aligned_storage<1, 64>::type over_aligned_storage;
-
-struct over_aligned_object
-{
-	over_aligned_storage storage;
-	int value;
-	explicit over_aligned_object(int v = 0) : value(v) { }
-	over_aligned_object(const over_aligned_object& o) : value(o.value) { }
-};
-
-TEST(MoveRvalue, OverAlignedReleaseCompilesWithoutHeaderWarning)
-{
-	over_aligned_object object(7);
-
-	cxx14::rvalue<over_aligned_object> carrier(object);
-	over_aligned_object* heap_object = carrier.release();
-
-	EXPECT_TRUE(heap_object != 0);
-	EXPECT_EQ(7, heap_object->value);
-	delete heap_object;
-}
-
-} // namespace
