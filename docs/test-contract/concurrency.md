@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
-| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（35 行）、`include/cxx14/concurrency/condition_variable.hpp`（507 行）、`include/cxx14/concurrency/future.hpp`（3957 行）、`include/cxx14/concurrency/mutex.hpp`（1460 行）、`include/cxx14/concurrency/shared_mutex.hpp`（412 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7056 行） |
+| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（28 行）、`include/cxx14/concurrency/condition_variable.hpp`（525 行）、`include/cxx14/concurrency/future.hpp`（3981 行）、`include/cxx14/concurrency/mutex.hpp`（1463 行）、`include/cxx14/concurrency/shared_mutex.hpp`（444 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7126 行） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
 | 测试目录 | `tests/unit/concurrency/`（12 个 TU / 169 个 TEST）；`tests/negative/concurrency/`（14 条负向用例）；跨模块断言见 `tests/integration/` |

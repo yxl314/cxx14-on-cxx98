@@ -145,7 +145,7 @@ TEST(UmbrellaMacro, DocumentedResidualMacrosRemainUsable)
   EXPECT_EQ(2u, (unsigned)(cxx14::tuple_size<two_types>::value));
   EXPECT_TRUE((bool)(cxx14::contains<two_types, char>::value));
 
-  // #7 五类白名单逐族代表（合并后实测 482 的族口径：基线 398 + B13 定宽整型族
+  // #7 五类白名单逐族代表（合并后实测 486 的族口径（Hunt-R2 复测；clang 21.1.8 为 487）：基线 398 + B13 定宽整型族
   // 59 + 类型萃取标准版本/内建能力族 25；完整快照见回归用例）：
   // ① CXX14_DETAIL_*（内部实现/适配宏 + detail guard）
   CXX14_TEST_EXPECT_MACRO_DEFINED(CXX14_DETAIL_PP_CAT(a, b));

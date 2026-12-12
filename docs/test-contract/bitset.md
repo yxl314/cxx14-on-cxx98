@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `bitset`（聚合头 `#include <cxx14/bitset/bitset.hpp>`；伞头亦转出） |
-| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1465 行）；共 **1** 个公开头（排除 `detail/`；合计 1465 行） |
+| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1474 行）；共 **1** 个公开头（排除 `detail/`；合计 1474 行） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
 | 测试目录 | `tests/unit/bitset/`（6 个 TU / 54 个 TEST）；`tests/negative/bitset/`（3 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |

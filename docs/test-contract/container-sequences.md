@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
-| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（392 行）、vector.hpp（4212 行）、deque.hpp（3448 行）、list.hpp（2305 行）、forward_list.hpp（2514 行）；聚合头 `container.hpp`（78 行）另计 |
+| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（392 行）、vector.hpp（4611 行）、deque.hpp（3894 行）、list.hpp（2380 行）、forward_list.hpp（2555 行）；聚合头 `container.hpp`（69 行）另计 |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**27 个 TU / 340 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 10 TU / 84 TEST）；`tests/negative/container/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**28 个 TU / 349 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 10 TU / 84 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/cxx14差分-02-STL.md` §2；`docs/cxx14模拟-02-STL.md` §2/§5/§6；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 27 个 TU / 340 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 28 个 TU / 349 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
 **A/B/C/D 计数**：A 类 104 行、B 类 14 行、C 类 7 行、D 类 0 行（共 125 行）。

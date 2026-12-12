@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2087 行）；共 **1** 个公开头（排除 `detail/`；合计 2087 行） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2100 行）；共 **1** 个公开头（排除 `detail/`；合计 2100 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（7 个 TU / 36 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（6 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/iterator/`（10 个 TU / 51 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（6 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）**：契约 40 行（A 34 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 7 个 TU / 36 TEST；回归 2 TU；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）**：契约 40 行（A 34 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 10 个 TU / 51 TEST；回归 2 TU；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 34 行、B 类 3 行、C 类 2 行、D 类 1 行（共 40 行）。
 

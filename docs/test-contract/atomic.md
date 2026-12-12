@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
-| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2169 行）；共 **1** 个公开头（排除 `detail/`；合计 2169 行） |
+| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2174 行）；共 **1** 个公开头（排除 `detail/`；合计 2174 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/cxx14差分-04-并发套件.md`（§0/§6 单序政策与后端矩阵）、`docs/cxx14模拟-04-并发套件.md` |
 | 测试目录 | `tests/unit/atomic/`（8 个 TU / 44 个 TEST）；`tests/negative/atomic/`（14 条负向用例）；跨模块断言见 `tests/integration/` |

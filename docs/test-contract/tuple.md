@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `tuple`（聚合头 `#include <cxx14/tuple/tuple.hpp>`） |
-| 公开头文件 | `include/cxx14/tuple/tuple.hpp`（2873 行）；共 **1** 个公开头（排除 `detail/`；合计 2873 行） |
+| 公开头文件 | `include/cxx14/tuple/tuple.hpp`（3309 行）；共 **1** 个公开头（排除 `detail/`；合计 3309 行） |
 | 标准依据 | C++14 **[tuple]** 20.4：`[tuple]`/`[tuple.tuple]` 20.4.2.1（构造/赋值）、`[tuple.elem]` 20.4.2.6（`get`）、`[tuple.helper]` 20.4.2.5（`tuple_size`/`tuple_element`）、`[tuple.creation]` 20.4.2.4（`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`）、`[tuple.rel]` 20.4.2.7（比较六件套）、`[tuple.swap]` 20.4.2.8；`[func.require]`（INVOKE 无关）；`[tuple.apply]` 20.4.2.9 为 **C++17**（D 类）；`[tuple.cnstr]` 的 allocator-extended 构造为 C++11 uses_allocator（C 类）；`[variant]`/structured bindings 不涉及 |
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
 | 测试目录 | `tests/unit/tuple/`（8 个 TU / 52 个 TEST）；`tests/negative/tuple/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
