@@ -1,5 +1,5 @@
-#ifndef CXX14_CONTAINER_ADDRESSOF_HPP
-#define CXX14_CONTAINER_ADDRESSOF_HPP 1
+#ifndef CXX14_DETAIL_ITERATOR_ADDRESSOF_HPP
+#define CXX14_DETAIL_ITERATOR_ADDRESSOF_HPP 1
 
 // cxx14/detail/iterator/addressof.hpp —— addressof 兼容转发入口
 //
@@ -10,8 +10,9 @@
 //
 // 新代码请只包含公开头/聚合头；模块公共头若需要 addressof，应经本模块的
 // 私有 detail 适配层（如 move/detail/addressof_include.hpp）引入，不得直接
-// 包含平台 support 子头（module_guard 规则）。
+// 包含平台 support 子头（人工审计约定；该纪律暂无专门机器门禁，见 Round2
+// 验收报告缺口清单）。
 
 #include <cxx14/detail/platform/support/addressof.hpp>
 
-#endif // CXX14_CONTAINER_ADDRESSOF_HPP
+#endif // CXX14_DETAIL_ITERATOR_ADDRESSOF_HPP

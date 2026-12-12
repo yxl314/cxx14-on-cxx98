@@ -9,8 +9,8 @@
 // layout_guard 用例）。
 
 // 宏纪律：
-//   跨头使用的内部实现宏统一收敛到 CXX14_DETAIL_ 前缀（CXX14_DETAIL_PP_* /
-//   CXX14_DETAIL_PP_* 等），属于实现细节、不承诺兼容；仅在本头内展开的
+//   跨头使用的内部实现宏统一收敛到 CXX14_DETAIL_ 前缀（如 CXX14_DETAIL_PP_*、
+//   CXX14_DETAIL_ABI_* 等），属于实现细节、不承诺兼容；仅在本头内展开的
 //   宏在该头末尾 #undef。CXX14_HAS_* / CXX14_ATOMIC_* / ATOMIC_* /
 //   CXX14_TYPELIST* / CXX14_STATIC_ASSERT* 是文档化的公开能力宏。
 #include <cxx14/version.hpp>
@@ -33,9 +33,10 @@
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/concurrency/concurrency.hpp>
-// 容器聚合头放在 smart_ptr 之前：容器支撑层提供 cxx14::hash 主模板定义，
-// smart_ptr 的 unique_ptr.hpp 只声明主模板并定义 hash<T*> 偏特化，先定义主
-// 模板、后声明偏特化是 C++98 合法顺序（见 docs/cxx14差分-02-STL.md §6）。
+// 容器聚合头位于 smart_ptr 之前（仅为阅读顺序一致，不构成依赖）：cxx14::hash 的
+// 唯一实体在 detail/container/functional_hash.hpp，由 smart_ptr 的模块私有 adapter
+// 自行引入；17 个模块聚合头均单头自足，伞头 include 顺序不影响正确性
+// （见 docs/test-contract/cxx14.md 契约 #2/#3）。
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>

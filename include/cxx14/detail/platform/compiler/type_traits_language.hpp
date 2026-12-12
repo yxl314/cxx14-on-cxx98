@@ -74,4 +74,21 @@
 # define CXX14_TT_CXX11_CONSTEXPR
 #endif
 
+/* ── CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG：common_type 的 GCC -Wextra 诊断窗 ──
+ *
+ * common_type 2 元实现用 `false ? declval<A>() : declval<B>()` 取条件表达式类型；
+ * 当一操作数为枚举、另一为非枚举时，GCC（>= 4.6）在 -Wextra 下告警
+ * "enumerated and non-enumerated type in conditional expression"，项目严格档
+ * （-Werror）会让任意实例化 common_type<枚举, 算术> 的用户 TU 编译失败
+ * （round2 BUG-TT-R2-001，GCC 16.2 实测 C++98/C++14 两档均复现；Clang/MSVC 无此告警）。
+ * 该告警无独立 -W 开关（只能按 -Wextra 名抑制），且诊断 pragma 只对**定义处**
+ * 生效（实例化点再开窗口无效）；故 type_traits.hpp 在定义该 typedef 处开一个最小
+ * push/ignored/pop 窗口。GCC 4.4/4.5 不支持 diagnostic push/pop，且实测无该告警，
+ * 故这些档宏为 0（不展开任何 pragma）。 */
+#if CXX14_COMPILER_GNU && CXX14_COMPILER_GNU_AT_LEAST_4006
+# define CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG 1
+#else
+# define CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG 0
+#endif
+
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_TYPE_TRAITS_LANGUAGE_HPP

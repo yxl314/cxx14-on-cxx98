@@ -90,7 +90,7 @@ TEST(Cstdint, LeastFastPointerAndMaxWidthFamilies)
   EXPECT_TRUE(static_cast<cxx14::intptr_t>(-1) < 0);
   EXPECT_TRUE(static_cast<cxx14::uintptr_t>(-1) > 0);
 
-  // B13-AUDIT-01 回归：30 类型必须与宿主 <stdint.h> 同一（fast 族由实现定义，
+  // B13-AUDIT-01 回归：28 类型必须与宿主 <stdint.h> 同一（fast 族由实现定义，
   // 编译器内建 __INT_FAST16/32_TYPE__ 与 C 库的 int_fast16/32_t 不保证同型
   // （clang Linux：内建 short/int vs glibc long/long）；公开面承诺 1:1 替换，
   // 故类型统一取宿主 typedef。混用宿主 fast 宏才不会常量转换/变值。

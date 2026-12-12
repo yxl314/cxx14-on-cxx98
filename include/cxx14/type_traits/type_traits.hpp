@@ -1165,6 +1165,39 @@ struct is_floating_point
 };
 #endif
 
+#if CXX14_TT_CXX11
+/* R2 修复（BUG-TT-R2-002）：C++11+ 档 std::nullptr_t 是基本类型（[basic.fundamental]）
+   且是标量类型（[basic.types]），故 std::is_fundamental/is_scalar<nullptr_t> 为真、
+   is_compound<nullptr_t> 为假；而无 __is_* 内建的回退路径（GCC/MSVC）按 C++98 类型
+   空间组合判定会漏掉 nullptr_t（fundamental/scalar 判假、compound 判真），与 std
+   逐值不一致。本判定只给 is_fundamental/is_scalar 的回退组合使用；is_compound 由
+   !is_fundamental 自动修正。cv 形态按 [meta.unary.comp]（对 cv T 与 T 结果相同）
+   与 std 一致判真；C++98 档 nullptr_t 不可拼写，特化不出现，行为逐字不变。 */
+namespace detail
+{
+template <typename T>
+struct is_null_pointer_cxx11 : false_type
+{
+};
+template <>
+struct is_null_pointer_cxx11< ::std::nullptr_t> : true_type
+{
+};
+template <>
+struct is_null_pointer_cxx11<const ::std::nullptr_t> : true_type
+{
+};
+template <>
+struct is_null_pointer_cxx11<volatile ::std::nullptr_t> : true_type
+{
+};
+template <>
+struct is_null_pointer_cxx11<const volatile ::std::nullptr_t> : true_type
+{
+};
+} // namespace detail
+#endif // CXX14_TT_CXX11
+
 #if CXX14_TT_BUILTIN_IS_ARITHMETIC
 template <typename T>
 struct is_arithmetic : integral_constant<bool, __is_arithmetic(T)>
@@ -1184,11 +1217,20 @@ struct is_fundamental : integral_constant<bool, __is_fundamental(T)>
 {
 };
 #else
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_fundamental
+	: integral_constant<bool, is_arithmetic<T>::value || is_void<T>::value
+				  || detail::is_null_pointer_cxx11<T>::value>
+{
+};
+#else
 template <typename T>
 struct is_fundamental
 	: integral_constant<bool, is_arithmetic<T>::value || is_void<T>::value>
 {
 };
+#endif
 #endif
 
 /* ────────────────────── 有符号 / 无符号判定 ──────────────────────
@@ -2022,7 +2064,19 @@ struct common_type2_impl
 	// 「T&」（如 int*&），而 GNU __typeof__ 给出 T；统一 decay 后两端一致，
 	// 否则 common_type<int*,int*>::type 在 MSVC 上是 int*&，unique_ptr 的
 	// std::less<common_type<...>> 比较会因参数类型不匹配而编译失败。
+	/* R2 修复（BUG-TT-R2-001）：GCC -Wextra 对「枚举 + 非枚举」操作数的条件表达式
+	   告警（项目 -Werror 下使 common_type<枚举, 算术> 实例化失败）；该告警无独立
+	   -W 开关且诊断 pragma 只对定义处生效，故在此 typedef 定义处开最小诊断窗。
+	   条件宏语义见 detail/platform/compiler/type_traits_language.hpp；非 GCC 档
+	   不展开任何 pragma（GCC 4.4/4.5 也不展开，且实测无该告警）。 */
+#if CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wextra"
+#endif
 	typedef typename decay<CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;
+#if CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG
+# pragma GCC diagnostic pop
+#endif
 };
 
 /* 两边（decay 后）都是 void：结果是 void。 */
@@ -2651,12 +2705,22 @@ struct is_scalar : integral_constant<bool, __is_scalar(T)>
 {
 };
 #else
+#if CXX14_TT_CXX11
+template <typename T>
+struct is_scalar
+	: integral_constant<bool, is_arithmetic<T>::value || is_enum<T>::value
+					|| is_pointer<T>::value || is_member_pointer<T>::value
+					|| detail::is_null_pointer_cxx11<T>::value>
+{
+};
+#else
 template <typename T>
 struct is_scalar
 	: integral_constant<bool, is_arithmetic<T>::value || is_enum<T>::value
 					|| is_pointer<T>::value || is_member_pointer<T>::value>
 {
 };
+#endif
 #endif
 
 /* is_compound：非基本类型且非 void（::std::is_compound<void> 为假）。 */

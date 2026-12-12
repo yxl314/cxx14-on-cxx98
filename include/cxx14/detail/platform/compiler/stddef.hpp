@@ -46,7 +46,7 @@ namespace detail
  *   * GNU/Clang：i386 SysV 上 long long/double 的 **ABI 布局对齐** 是 4，而
  *     C++11 std::max_align_t 取 `__alignof__(long long)` = 8（preferred
  *     alignment）。无参 `__attribute__((aligned))` 表示「目标的任何数据类型
- *     的最大对齐」，与 std 口径一致且跨架构自动正确（i386 = 8、x86_64 = 16）；
+ *     的最大对齐」，与 std 口径一致且跨架构自动正确（i386 = 16、x86_64 = 16）；
  *     过对齐（如 AVX 目标 32）对 POD 载体安全。 */
 #if CXX14_COMPILER_MSVC
 struct max_align_t

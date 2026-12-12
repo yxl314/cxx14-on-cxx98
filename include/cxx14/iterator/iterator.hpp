@@ -877,14 +877,15 @@ __addressof(_Tp &__r)
       back_insert_iterator&
       operator=(const typename _Container::value_type& __value)
       {
-#if defined(_MSC_VER) && defined(_M_IX86)
-	// MSVC x86 /O2 代码生成缺陷规避（cl 19.52 实测：仅 /O2 触发，/Ob0 修复）：
+#if CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG
+	// MSVC x86 /O2 代码生成缺陷规避（cl 19.52 实测：仅 /O2 触发，/Ob0 修复；
+	// 能力判定见 detail/platform/detect.hpp 的
+	// CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG）：
 	// __value 可能引用源迭代器的内部可变状态（如 istream_iterator::_M_value），
-	// 当 push_back 的实参与之别名时，cl x86 /O2 会把取值错误下沉到 ++源迭代器
-	// 之后，导致 std::copy + back_inserter 得到 5,5,6 而非 5,6,7（项目自测
+	// 当 push_back 的实参与之别名时，该档会把取值错误下沉到 ++源迭代器 之后，
+	// 导致 std::copy + back_inserter 得到 5,5,6 而非 5,6,7（项目自测
 	// copy_move_fill_test.cpp 命中）。先落到独立局部对象再入容器以打断别名。
-	// C++98 下 push_back 本就按值拷贝，可观察语义不变；仅多一次拷贝，
-	// 且用 _MSC_VER && _M_IX86 限定，其它平台零影响。
+	// C++98 下 push_back 本就按值拷贝，可观察语义不变；仅多一次拷贝。
 	typename _Container::value_type __cxx14_back_insert_tmp(__value);
 	container->push_back(__cxx14_back_insert_tmp);
 #else

@@ -43,15 +43,21 @@
    引入，避免公共头跨模块 include detail）。 */
 #include <cxx14/move/detail/addressof_include.hpp>
 /* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
- * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
+ * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范、
+ * C4316 堆对象 over-aligned）。
  * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
  * 缺陷；按「库头不产生 MSVC 告警」边界，在本头作用域内定点关闭后恢复
- * （宏在非 MSVC 展开为空，公共头不含平台分支）。 */
+ * （宏在非 MSVC 展开为空，公共头不含平台分支）。
+ * C4316（R2 发现）：heap_dispatch 对 over-aligned T 的 `new T(__src)` 是释放
+ * 路径（release）的实例化点；C++17 前全局 new 不保证 over-aligned 对齐，契约
+ * move:33 已登记为环境级限制，但用户在 /W4 /WX 下实例化 release() 时该告警会让
+ * 用户构建失败 —— 属模板实例化产物（警告位置在本头），按上述边界定点关闭。 */
 CXX14_DIAGNOSTIC_PUSH_MSVC()
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4702)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4244)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4121)
 CXX14_DIAGNOSTIC_IGNORE_MSVC(4290)
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4316)
 
 namespace cxx14
 {

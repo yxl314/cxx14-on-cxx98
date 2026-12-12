@@ -1,5 +1,5 @@
-#ifndef CXX14_DETAIL_BITSET_STDINT_HPP
-#define CXX14_DETAIL_BITSET_STDINT_HPP 1
+#ifndef CXX14_DETAIL_PLATFORM_COMPILER_STDINT_HPP
+#define CXX14_DETAIL_PLATFORM_COMPILER_STDINT_HPP 1
 
 // cxx14/detail/platform/compiler/stdint.hpp —— 定宽整型别名（内部 detail；公开面见
 // <cxx14/cstdint.hpp>）
@@ -89,4 +89,4 @@ typedef ::uintmax_t uintmax_t;
 } // namespace detail
 } // namespace cxx14
 
-#endif // CXX14_DETAIL_BITSET_STDINT_HPP
+#endif // CXX14_DETAIL_PLATFORM_COMPILER_STDINT_HPP

@@ -1,6 +1,7 @@
 // 模块私有实现 detail：容器支撑层 cxx14::hash 的唯一实体转发点。
-// 公共模块头只包含本模块私有实现细节，不直接包含其他模块 detail
-// （module_guard cross_module_detail 收口）；本头位于顶层 detail/smart_ptr/
+// 公共模块头只包含本模块私有实现细节，不直接包含其他模块 detail。注：跨模块
+// detail 引用目前无机器门禁覆盖（已知覆盖缺口，见 Round2 验收报告缺口清单）。
+// 本头位于顶层 detail/smart_ptr/
 // （与 compare_ops.hpp / unwrap_ref.hpp 同层：smart_ptr 的模块私有实现），
 // 本头自足、可单头编译。注意：不加 include guard（与
 // smart_ptr/detail/*_include.hpp 适配头一致，跟随 support 头 include 语义）。

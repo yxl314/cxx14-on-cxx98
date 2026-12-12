@@ -166,6 +166,25 @@
 #endif
 
 /* ---------------------------------------------------------------------------
+ * 5b. 能力宏：MSVC x86 /O2 back_insert_iterator 别名代码生成缺陷（cl 19.52）
+ *
+ * 事实（round2 task-18 定位）：cl 19.52 的 x86 /O2 在「copy + back_insert_iterator」
+ * 场景、源迭代器的 operator* 返回“指向其内部可变状态的引用”时，会把取值错误
+ * 下沉到 ++源迭代器 之后（实测 std::copy / cxx14::copy 得到 5,5,6 而非 5,6,7；
+ * /Ob0 修复；最小自定义迭代器零 cxx14 头即可复现 → 编译器代码生成缺陷）。
+ * 规避：include/cxx14/iterator/iterator.hpp 的 back_insert_iterator::operator=
+ * 在本档先把 __value 落到独立局部对象再 push_back（打断 push_back 实参与源
+ * 迭代器内部状态的别名）；C++98 下 push_back 本就按值拷贝，可观察语义不变，
+ * 仅非平凡元素多一次拷贝，其它平台零影响。
+ * 本宏是业务头唯一判定点：业务头只消费该归一化能力，不直写编译器/架构原始宏。
+ * ------------------------------------------------------------------------- */
+#if CXX14_COMPILER_MSVC && CXX14_ARCH_X86
+# define CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG 1
+#else
+# define CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG 0
+#endif
+
+/* ---------------------------------------------------------------------------
  * 6. 异常 ABI 族（归一化）
  *
  * MSVC 工具链（含 clang-cl）走 MSVC EH；GNU/Clang（含 MinGW）走 Itanium EH。

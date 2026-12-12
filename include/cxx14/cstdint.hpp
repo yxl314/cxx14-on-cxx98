@@ -23,7 +23,7 @@
 //   * 常量构造宏：INT8_C … INT64_C、UINT8_C … UINT64_C、INTMAX_C、UINTMAX_C。
 //
 // 类型/宏来源（B13-AUDIT-01/02 修正）：
-//   * 30 个类型别名与 55 个 limits/常量宏**统一取宿主 <stdint.h>**：fast 族由
+//   * 28 个类型别名与 55 个 limits/常量宏**统一取宿主 <stdint.h>**：fast 族由
 //     实现定义（"最快 ≥N 位"），编译器内建 __INT_FAST16/32_TYPE__ 与 C 库的
 //     int_fast16/32_t 不保证同型（clang Linux：内建 short/int，glibc LP64：
 //     long/long）；本库承诺 `cxx14::int_fast16_t` 与 `std::int_fast16_t`

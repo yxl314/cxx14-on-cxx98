@@ -1,21 +1,14 @@
 {
-  "machine": "tipray",
-  "compiler": "D:\\Program Files\\Microsoft Visual Studio\\VC\\Tools\\MSVC\\14.51.36231\\bin\\Hostx64\\x64\\cl.exe",
-  "compiler_version": "Microsoft (R) C/C++ Optimizing Compiler Version 19.51.36260 for x64",
-  "flags": "/nologo /utf-8 /std:c++14 /EHsc /W4 /c /I src\\include",
-  "recorded_at": "2026-12-03T18:47:37+0800",
-  "evidence_status": "stale",
-  "recheck_required": true,
-  "capability_boundary": "纯 C++98 整改后：库只承诺 C++98 语义，C++14/17 编译器可编译本库头但不提供 C++11+ 精确语义。宿主标准库能力边界：std::uncaught_exception() 自 C++17 起为 [[deprecated]]（MSVC C4996 / gcc -Wdeprecated-declarations，/WX -Werror 下报错），自 C++20 起被移除（硬错误）；condition_variable_any 固定使用该 C++98 入口。因此本证据只覆盖 /std:c++14；/std:c++17+ 的 /WX 口径不再成立，需在装有原生 MSVC 的机器上按当前头内容重录（`python3 tools/probe_std_deps.py --record-msvc-evidence`）。",
-  "note": "S11c 原生 MSVC 证据。msvc_atomic.hpp 按设计在非 MSVC 上 #error（mingw 的 intrin.h 缺 _InterlockedExchange8、Linux clang-cl 缺 MSVC 标准库头），故只能在装有 MSVC 的机器上真实验证；头内容 sha256 一变证据即失效。本次纯 C++98 整改（T5 等）后头内容已变：sha256 与记录不一致，证据判过期（probe_std_deps S11c 记 C 类客观未验证，--strict-c 下 FAIL），须重录后才能恢复 A 类通过。",
+  "machine": "vivi",
+  "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.EXE",
+  "recorded_at": "2026-12-12T14:46:34+0800",
   "headers": {
     "cxx14/detail/platform/compiler/msvc_atomic.hpp": {
-      "sha256": "9c81a4da5464c281f7281da29911ca955a4e54866f01547690e563d7a77d5004",
-      "sha256_current": "31aea6b20365d736677f561f2f82be89838fec56f7175073197b62c9790c94fa",
+      "sha256": "f8e28965af14bf92fd563c6db23b35ba8ffb714dc2d3150208a7d72316653c29",
       "result": "pass",
       "rc": 0,
       "warnings": 0,
-      "detail": "录制时（纯 C++98 整改前）cl 19.51.36260 /utf-8：/std:c++14 与 /std:c++17 均 0 error 0 warning；整改后头内容 sha256 已变（9c81…→31ae…），该 0 warning 结论失效，/std:c++17 另受 std::uncaught_exception 弃用（C4996）限制，须重录。"
+      "detail": ""
     }
   }
 }
