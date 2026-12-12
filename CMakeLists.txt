@@ -202,14 +202,27 @@ else()
   find_package(Python3 COMPONENTS Interpreter QUIET)
 endif()
 
-# 脚本门禁开关：tools/ 下的 Python 门禁只在 Python3 可用时注册（脚本 CLI/退出码
-# 契约见 tools/README.md；缺解释器时明确不注册，不静默注册成空用例）。
+# 脚本门禁开关：tools/ 下的 Python 门禁**强制要求 Python >= 3.11**。
+#
+# 政策（与多机验收口径一致）：门禁只在现代机器上运行；老旧机器（老 Python /
+# 老编译器）只要求 ctest 通过，不注册门禁用例、不做兼容垫片。缺解释器或版本
+# 不足时不注册任何门禁（明确 STATUS 说明，不静默注册成空用例）。
 if(Python3_Interpreter_FOUND AND Python3_EXECUTABLE)
-  set(CXX14_PY_GUARDS_OK TRUE)
+  execute_process(COMMAND ${Python3_EXECUTABLE} -c
+                    "import sys;sys.stdout.write('%d.%d' % sys.version_info[:2])"
+                  OUTPUT_VARIABLE CXX14_PY_VERSION ERROR_QUIET)
+  if(CXX14_PY_VERSION VERSION_LESS 3.11)
+    set(CXX14_PY_GUARDS_OK FALSE)
+    message(STATUS "cxx14 脚本门禁：FALSE（Python ${CXX14_PY_VERSION} < 3.11；"
+                   "门禁要求 Python >= 3.11，老机器只跑 ctest）")
+  else()
+    set(CXX14_PY_GUARDS_OK TRUE)
+    message(STATUS "cxx14 脚本门禁：TRUE（Python ${CXX14_PY_VERSION} >= 3.11）")
+  endif()
 else()
   set(CXX14_PY_GUARDS_OK FALSE)
+  message(STATUS "cxx14 脚本门禁：FALSE（未找到 Python3；门禁要求 Python >= 3.11）")
 endif()
-message(STATUS "cxx14 脚本门禁：${CXX14_PY_GUARDS_OK}（Python3=${Python3_EXECUTABLE}）")
 
 find_package(Threads REQUIRED)
 
