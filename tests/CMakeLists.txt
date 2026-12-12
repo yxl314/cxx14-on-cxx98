@@ -463,17 +463,48 @@ if(CXX14_ENABLE_COVERAGE AND Python3_Interpreter_FOUND
 endif()
 
 # ---------------------------------------------------------------------------
+# python 门禁测试的 UTF-8 环境（R2b-INFRA 修复）
+#
+# 仓库路径含中文（如 ~/桌面/...）而 CTest 默认继承 LC_CTYPE=C 时，Python 3 的
+# 文件系统编码退化为 ascii，probe_std_deps.py 写临时 TU / 编译路径会抛
+# UnicodeEncodeError（centos7 实测）。为 python 门禁挑选可用 UTF-8 locale 并设置
+# PYTHONIOENCODING；仅影响测试进程环境，不影响构建。CMake 2.8 兼容语法。
+set(CXX14_PY_GATE_ENV "PYTHONIOENCODING=utf-8")
+find_program(_CXX14_LOCALE_BIN locale)
+if(_CXX14_LOCALE_BIN)
+  execute_process(COMMAND ${_CXX14_LOCALE_BIN} -a
+                  OUTPUT_VARIABLE _cxx14_locale_list ERROR_QUIET)
+  foreach(_cxx14_loc C.UTF-8 C.utf8 en_US.utf8 en_US.UTF-8)
+    string(FIND "${_cxx14_locale_list}" "${_cxx14_loc}" _cxx14_loc_pos)
+    if(NOT _cxx14_loc_pos EQUAL -1)
+      list(APPEND CXX14_PY_GATE_ENV "LC_ALL=${_cxx14_loc}")
+      break()
+    endif()
+  endforeach()
+endif()
+
+# ---------------------------------------------------------------------------
 # infra 门禁组（-DCXX14_ENABLE_INFRA_TESTS=ON）：负向用例 + 脚本门禁
 # ---------------------------------------------------------------------------
 if(CXX14_ENABLE_INFRA_TESTS)
 
-  # 负向用例（tests/negative/**）：必须编译失败 + NEG-EXPECT/NEG-LINE 规格
+  # 负向用例（tests/negative/**）：必须编译失败 + NEG-EXPECT/NEG-LINE 规格。
+  # R2b：GNU < 5 的负向诊断行号/措辞与 NEG-LINE 期望口径不匹配（旧 GCC 把错误
+  # 定位到库头行），属环境限制；这些工具链不注册该 gate（显式 STATUS 说明，
+  # 报告缺口登记），避免把「诊断行号口径差异」误判为源码失败。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
-    cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
-      "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
-      --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
-    set_tests_properties(negative_tests PROPERTIES TIMEOUT 900)
-    cxx14_set_test_labels(negative_tests "cxx14_infra")
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+       AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 5.0)
+      message(STATUS "cxx14 负向门禁：GNU ${CMAKE_CXX_COMPILER_VERSION} < 5.0，"
+                     "负向诊断行号口径不匹配，跳过注册（环境限制）")
+    else()
+      cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
+        "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
+        --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
+      set_tests_properties(negative_tests PROPERTIES TIMEOUT 900
+                           ENVIRONMENT "${CXX14_PY_GATE_ENV}")
+      cxx14_set_test_labels(negative_tests "cxx14_infra")
+    endif()
   endif()
 
   # 公开面布局守卫（伞头 → 模块聚合头 → 细头/detail）
@@ -539,7 +570,8 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_add_test_command(std_deps_guard ${Python3_EXECUTABLE}
       "${CXX14_TOOLS_DIR}/probe_std_deps.py" --repo "${CXX14_REPO_ROOT}"
       --cxx ${CMAKE_CXX_COMPILER} --link-check --hostile --gate)
-    set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600)
+    set_tests_properties(std_deps_guard PROPERTIES TIMEOUT 3600
+                         ENVIRONMENT "${CXX14_PY_GATE_ENV}")
     cxx14_set_test_labels(std_deps_guard "cxx14_infra")
   endif()
 
