@@ -205,7 +205,8 @@ include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16
 | `join/detach/joinable` | 同名 | 同名（析构未 join → `terminate`，与 std 一致） | A |
 | `sleep_for` | `this_thread::sleep_for(1s)` | `this_thread::sleep_for(cxx14::chrono::seconds(1))` | B |
 | mutex 四族 | `std::mutex` / `recursive_mutex` / `timed_mutex` / `recursive_timed_mutex` | `cxx14::` 同名（pthread 后端；单线程退化下 timed 族仍提供，不伪造超时） | B |
-| 锁卫兵 / `lock` / `try_lock` / `call_once` | 同名 | `cxx14::` 同名（`unique_lock` 支持三种 tag） | A |
+| 锁卫兵 / `lock` / `try_lock` | 同名 | `cxx14::` 同名（`unique_lock` 支持三种 tag） | A |
+| `call_once` | 同名 | `cxx14::call_once` 同名（一次执行/异常回滚后可重试/并发只执行一次与 std 一致）；**B 边界（Hunt-R2 F1）：callable 按值拷贝**——左值 callable 的内部状态修改对调用方不可见（std 用 `Callable&&` 转发，C++98 无转发引用；实测 `_Callable&` 重载与按值重载并存时对类左值/函数左值均二义性，不可行）；右值 callable 不受影响；需要状态可见时用 `cxx14::ref(obj)` / `cxx14::cref(obj)` 包装 | B |
 | 条件变量 | `condition_variable` / `_any` | `cxx14::` 同名；`notify_all_at_thread_exit` 提供 | B |
 | `async` / `future` / `promise` / `packaged_task` | 同名 | `cxx14::` 同名（`launch` 为 struct enum，支持 `\|`） | B |
 | 原子整型/指针 | `std::atomic<int>` | `cxx14::atomic<int>`（seq_cst） | B |
