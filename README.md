@@ -102,6 +102,8 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
 测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 11 项 INFRA 门禁
+（**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
+不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
 （布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计；新编译器参考
 226 公开 + 11 infra = 237），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。

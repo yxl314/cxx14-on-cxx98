@@ -491,36 +491,15 @@ endif()
 if(CXX14_ENABLE_INFRA_TESTS)
 
   # 负向用例（tests/negative/**）：必须编译失败 + NEG-EXPECT/NEG-LINE 规格。
-  # R2b：GNU < 5 的负向诊断行号/措辞与 NEG-LINE 期望口径不匹配（旧 GCC 把错误
-  # 定位到库头行），属环境限制；这些工具链不注册该 gate（显式 STATUS 说明，
-  # 报告缺口登记），避免把「诊断行号口径差异」误判为源码失败。
+  # 门禁只在现代机器运行（顶层 CMakeLists 强制 Python >= 3.11）；老机器只跑
+  # ctest，不注册门禁、不做诊断措辞兼容垫片。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/run_negative_tests.py")
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
-       AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 5.0)
-      # 旧 GCC 负向诊断行号/措辞口径不匹配：仍注册同名用例（fake_green 要求 infra
-      # 门禁必须登记），用 gate_skip 显式 SKIP；旧 CTest（<3.9）无 SKIP_RETURN_CODE，
-      # 退化为 --pass（显式原因 + 退出 0，项目既有 tools_audit --cpd-missing-ok 先例）。
-      set(_cxx14_neg_skip_args --gate negative_tests
-          --reason "旧 GNU(<5) 负向诊断行号/措辞与 NEG-LINE 期望不匹配（环境限制，见报告）")
-      if(CMAKE_VERSION VERSION_LESS "3.9")
-        list(APPEND _cxx14_neg_skip_args --pass)
-      endif()
-      cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
-        "${CXX14_TOOLS_DIR}/gate_skip.py" ${_cxx14_neg_skip_args})
-      set_tests_properties(negative_tests PROPERTIES TIMEOUT 60
-                           ENVIRONMENT "${CXX14_PY_GATE_ENV}")
-      if(NOT CMAKE_VERSION VERSION_LESS "3.9")
-        set_tests_properties(negative_tests PROPERTIES SKIP_RETURN_CODE 77)
-      endif()
-      cxx14_set_test_labels(negative_tests "cxx14_infra")
-    else()
-      cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
-        "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
-        --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
-      set_tests_properties(negative_tests PROPERTIES TIMEOUT 900
-                           ENVIRONMENT "${CXX14_PY_GATE_ENV}")
-      cxx14_set_test_labels(negative_tests "cxx14_infra")
-    endif()
+    cxx14_add_test_command(negative_tests ${Python3_EXECUTABLE}
+      "${CXX14_TOOLS_DIR}/run_negative_tests.py" --repo "${CXX14_REPO_ROOT}"
+      --cxx ${CMAKE_CXX_COMPILER} --jobs 3 --gate)
+    set_tests_properties(negative_tests PROPERTIES TIMEOUT 900
+                         ENVIRONMENT "${CXX14_PY_GATE_ENV}")
+    cxx14_set_test_labels(negative_tests "cxx14_infra")
   endif()
 
   # 公开面布局守卫（伞头 → 模块聚合头 → 细头/detail）
