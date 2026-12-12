@@ -22,6 +22,64 @@ def include_re(pkg):
                       re.escape(pkg), re.M)
 
 
+# 单行 include 形态（配合 logical_lines 使用；合并反斜杠续行后不会漏检）。
+INCLUDE_LINE_ANY_RE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]')
+
+
+def logical_lines(text):
+    """把反斜杠续行合并为 (起始行号, 逻辑行文本) 序列。
+
+    动机（HUNT-R3）：``#include \\`` + 下一行头名的写法是合法预处理（行拼接
+    先于指令解析），按物理行扫描 include 的守卫会被静默绕过。
+    """
+    out, buf, start = [], [], None
+    for ln, line in enumerate(text.splitlines(), 1):
+        if start is None:
+            start = ln
+        stripped = line.rstrip()
+        if stripped.endswith("\\"):
+            buf.append(stripped[:-1])
+            continue
+        buf.append(line)
+        out.append((start, " ".join(buf)))
+        buf, start = [], None
+    if buf:
+        out.append((start, " ".join(buf)))
+    return out
+
+
+INCLUDE_MACRO_LINE_RE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]*$')
+DEFINE_HEADER_RE = re.compile(
+    r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)[ \t]+[<"]([^>"]+)[>"]')
+
+
+def parse_includes(text):
+    """解析 include 行，返回 [(起始行号, header, quote)]。
+
+    HUNT-R3：除续行合并外，还解析一级宏间接形态
+    ``#define H <hdr>`` + ``#include H``（纯文本级近似，不做完整预处理；
+    拼接/条件化等更复杂形态仍是已知边界）。
+    """
+    lines = logical_lines(text)
+    defs = {}
+    for _ln, logical in lines:
+        dm = DEFINE_HEADER_RE.match(logical)
+        if dm:
+            defs.setdefault(dm.group(1), dm.group(2))
+    out = []
+    for ln, logical in lines:
+        m = INCLUDE_LINE_ANY_RE.match(logical)
+        if m:
+            out.append((ln, m.group(2), m.group(1)))
+            continue
+        mm = INCLUDE_MACRO_LINE_RE.match(logical)
+        if mm and mm.group(1) in defs:
+            out.append((ln, defs[mm.group(1)], "<"))
+    return out
+
+
 def strip_code(text):
     """抹掉注释与字符串字面量；块注释按行数换行，保持行号一致。"""
     t = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)

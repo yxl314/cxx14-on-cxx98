@@ -190,6 +190,12 @@ def is_public_business(rel):
     """
     if not rel.startswith(PROF.package + "/"):
         return False
+    # HUNT-R3 硬化：伞头与顶层基础公开头同样是公共面，不得按身份/后端分支。
+    if rel == PROF.umbrella:
+        return True
+    for name in PROF.top_allowed_files:
+        if rel == PROF.package + "/" + name:
+            return True
     rest = rel[len(PROF.package) + 1:]
     parts = rest.split("/")
     if len(parts) < 2:
@@ -207,6 +213,9 @@ BUSINESS_FORBIDDEN_IDENTITY_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_ABI_",
     r"^CXX14_ATOMIC_BACKEND",
     r"^CXX14_PLATFORM_",
+    # 架构身份宏（platform/arch/）：公共业务头不得按架构分支，能力判断走
+    # traits/能力宏。R2 狩猎补登记（原列表遗漏 → 静默放行，gate 假阴性）。
+    r"^CXX14_ARCH_",
 ))
 
 # 允许的能力宏（白名单；集中一处、加注释）。新增能力宏时在此登记。
@@ -219,6 +228,11 @@ BUSINESS_ALLOWED_CAPABILITY_PATTERNS = tuple(re.compile(p) for p in (
     r"^CXX14_CHRONO_HAS_",
     # 类型萃取内建能力（platform/compiler/type_traits_probe.hpp）
     r"^CXX14_TT_",
+    # 编译器“已识别”能力位（platform/compiler/version.hpp）：chrono 仅在已知
+    # 编译器上展开 push/pop 诊断窗口；是能力位而非编译器身份（身份宏见上方
+    # CXX14_COMPILER_MSVC/GNU/... 禁用列表）。R2 狩猎显式登记，消除“未分类即
+    # 放行”的静默行为。
+    r"^CXX14_COMPILER_KNOWN$",
     # 平台层归一化能力宏（CXX14_HAS_RTTI / _ITANIUM_EH / _MSVC_EH / ...）
     r"^CXX14_HAS_[A-Za-z0-9_]+$",
 ))
@@ -329,7 +343,8 @@ def scan_header(rel, raw_text):
                 lines[ln - 1] if ln <= len(lines) else "")
 
     if not owned("system_header"):
-        for ln, line in enumerate(lines, 1):
+        # HUNT-R3：逻辑行解析，`#include \\` + 系统头名不得绕过。
+        for ln, line in _logical_lines(lines):
             m = INCLUDE_LINE_RE.match(line)
             if m and is_system_header(m.group(1)):
                 add("system_header", ln, m.group(1).strip(), line)
@@ -364,16 +379,27 @@ def scan_header(rel, raw_text):
     # R5+：公共业务头的身份/选择分支。select/ 与平台核心仍按旧 R5 纪律
     # （不得 #if CXX14_PLATFORM_*/CXX14_HAS_*，能力判断走 platform_traits）。
     if is_public_business(rel):
+        # HUNT-R3：条件行之外，`#define` 宏体（别名隐藏身份宏）与身份宏定义名
+        # 同样构成绕过；普通代码中的使用不判（库内合法用它做能力派发：如
+        # CXX14_PLATFORM_ID 的值比较 / CXX14_GTHREAD_*_INIT 初始化器）。
         for ln, text in logical:
             m = CONDITIONAL_LINE_RE.match(text)
-            if not m:
-                continue
+            if m:
+                body = m.group(1)
+            else:
+                dm = DEFINE_LINE_RE.match(text) or UNDEF_LINE_RE.match(text)
+                if not dm:
+                    continue
+                body = text
             seen = set()
-            for cm in MACRO_TOKEN_RE.finditer(m.group(1)):
+            for cm in MACRO_TOKEN_RE.finditer(body):
                 token = cm.group(0)
                 if token in seen:
                     continue
                 seen.add(token)
+                if (m is None and dm and token == dm.group(1)
+                        and token.startswith("CXX14_")):
+                    pass  # 身份宏定义名也判（下方 forbidden 过滤决定）
                 if _matches_any(BUSINESS_ALLOWED_CAPABILITY_PATTERNS, token):
                     continue
                 if not _matches_any(BUSINESS_FORBIDDEN_IDENTITY_PATTERNS,
@@ -652,6 +678,9 @@ SELFTEST_BUSINESS_BAD = """\
 #if CXX14_ATOMIC_BACKEND_ID
 # define DEMO_ATOMIC 1
 #endif
+#if CXX14_ARCH_X86
+# define DEMO_ARCH 1
+#endif
 #if __cplusplus >= 201103L
 # define DEMO_DIALECT 1
 #endif
@@ -776,6 +805,12 @@ def selftest():
           "raw_macro", "system_header"))
     case("公共业务头能力宏零误报", "cxx14/demo/clean.hpp",
          SELFTEST_BUSINESS_CLEAN, ())
+    case("R5+ 架构身份宏 CXX14_ARCH_* 必须检出（R2 补登记）",
+         "cxx14/demo/arch.hpp",
+         "#if CXX14_ARCH_X86\n#endif\n", ("identity_branch",))
+    case("R5+ CXX14_COMPILER_KNOWN 登记为能力宏（零误报）",
+         "cxx14/demo/known.hpp",
+         "#if CXX14_COMPILER_KNOWN\n#endif\n", ())
     case("R5+ 例外表允许 atomic 公开头后端分派",
          "cxx14/atomic/atomic.hpp", SELFTEST_BUSINESS_ATOMIC_EXCEPTION, ())
     case("detect.hpp 原始宏合法", "cxx14/detail/platform/detect.hpp",
@@ -810,6 +845,26 @@ def selftest():
     case("模块私有 detail 不属于 R5+ 范围（只受 R1 约束）",
          "cxx14/detail/container/demo.hpp",
          "#if CXX14_COMPILER_MSVC\n#endif\n", ())
+    case("R5+ 普通代码中的身份宏使用不判（库内合法能力派发；边界登记）",
+         "cxx14/demo/plain_use.hpp",
+         "inline int demo_arch() { return CXX14_ARCH_X86; }\n",
+         ())
+    case("R5+ 别名宏定义体内身份宏必须检出（HUNT-R3 回归）",
+         "cxx14/demo/alias.hpp",
+         "#define DEMO_ALIAS CXX14_COMPILER_MSVC\n#if DEMO_ALIAS\n#endif\n",
+         ("identity_branch",))
+    case("R5+ 业务头定义身份宏必须检出（HUNT-R3 回归）",
+         "cxx14/demo/define_identity.hpp",
+         "#define CXX14_ARCH_X86 1\n", ("identity_branch",))
+    case("伞头身份分支必须检出（HUNT-R3 公共面硬化）",
+         "cxx14/cxx14.hpp", "#if CXX14_ARCH_X86\n#endif\n",
+         ("identity_branch",))
+    case("顶层公开头身份分支必须检出（HUNT-R3 公共面硬化）",
+         "cxx14/version.hpp", "#if CXX14_COMPILER_MSVC\n#endif\n",
+         ("identity_branch",))
+    case("业务头续行 include 系统头必须检出（HUNT-R3 回归）",
+         "cxx14/demo/cont_inc.hpp", "#include \\\n<windows.h>\n",
+         ("system_header",))
 
     got = sorted({v["token"] for v in scan_header(
         "cxx14/demo/dialect.hpp",

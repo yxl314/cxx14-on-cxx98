@@ -7,10 +7,10 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `smart_ptr`（聚合头 `#include <cxx14/smart_ptr/smart_ptr.hpp>`） |
-| 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（41 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（944 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（312 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2223 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1363 行）；共 **5** 个公开头（排除 `detail/`；合计 4883 行） |
-| 测试目录 | `tests/unit/smart_ptr/`（9 个 TU / **114 个 TEST**；另回归 4 TU）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（30 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（944 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（317 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2270 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1337 行）；共 **5** 个公开头（排除 `detail/`；合计 4898 行） |
+| 测试目录 | `tests/unit/smart_ptr/`（11 个 TU / **119 个 TEST**；另回归 4 TU）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 9 个 TU / **114 TEST**；回归 4 TU；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 11 个 TU / **119 TEST**；回归 4 TU；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
 | A/B/C/D | A 类 8 行、B 类 39 行、C 类 0 行、D 类 0 行（共 47 行） |
 
 公开头（`include/cxx14/smart_ptr/`）：
@@ -172,7 +172,7 @@ A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
 ## §6 完成检查清单
 
 - [x] 契约文件（本文件）：§0–§6 完整；A/B/C/D 分类与标准条款逐条对应
-- [x] 黑盒测试：`tests/unit/smart_ptr/` 9 个 TU / 114 条 TEST（另回归 4 TU / 4 TEST）；只 include
+- [x] 黑盒测试：`tests/unit/smart_ptr/` 11 个 TU / 119 条 TEST（另回归 4 TU / 4 TEST）；只 include
       `<cxx14/smart_ptr/smart_ptr.hpp>`（或伞头），无 detail 依赖
 - [x] 历史缺陷回归：SMARTPTR-001（`shared_ptr<T[]>` delete[] 析构计数 3）、
       SMARTPTR-002（MI 异型比较严格弱序，`common_type<_Tp1*,_Tp2*>`）、

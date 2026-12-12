@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
-| 公开头文件 | `include/cxx14/variadic/variadic.hpp`（477 行）、`include/cxx14/variadic/typelist.hpp`（373 行）；共 **2** 个公开头（排除 `detail/`；合计 850 行） |
+| 公开头文件 | `include/cxx14/variadic/variadic.hpp`（477 行）、`include/cxx14/variadic/typelist.hpp`（405 行）；共 **2** 个公开头（排除 `detail/`；合计 882 行） |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
-| 测试目录 | `tests/unit/variadic/`（6 个 TU / 27 个 TEST）；`tests/negative/variadic/`（7 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/variadic/`（9 个 TU / 39 个 TEST）；`tests/negative/variadic/`（7 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `variadic.md`（git 历史归档）的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
-| 完成状态 | **本轮测试重写交付**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 6 个 TU / 27 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 9 个 TU / 39 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 10 行、B 类 22 行、C 类 2 行、D 类 0 行（共 34 行）。
 A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98

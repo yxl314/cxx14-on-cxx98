@@ -48,8 +48,8 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                          # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
-from gate.source import (include_re, read_text, rel_posix,  # noqa: E402
-                         write_text)
+from gate.source import (include_re, parse_includes, read_text,  # noqa: E402
+                         rel_posix, write_text)
 
 _write = write_text
 
@@ -117,7 +117,9 @@ def scan(repo):
 
     def includes_of(rel):
         with open(os.path.join(inc, rel), "r", encoding="utf-8", errors="replace") as f:
-            return INCLUDE_RE.findall(f.read())
+            # HUNT-R3：续行合并后再解析，防止 `#include \\` + 头名绕过。
+            return [h for _ln, h, _quote in parse_includes(f.read())
+                    if h.startswith(PROF.package + "/")]
 
     # ---------- L3 伞头 ----------
     if UMBRELLA not in headers:
@@ -185,7 +187,7 @@ def scan(repo):
                       for p in consumer_files]
     for rel, text in consumer_texts:
         c_checked += 1
-        for i in INCLUDE_RE.findall(text):
+        for _ln, i, _quote in parse_includes(text):
             if i not in public_ok and i.startswith(pkg + "/"):
                 errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>" % (rel, i))
     stats["L6"] = "%d 个消费者文件" % c_checked
@@ -198,7 +200,9 @@ def scan(repo):
                 errors.append("L7 %s 里 <include %s> 指向不存在的文件" % (h, i))
     # 消费者里的 include 也要能解析
     for rel, text in consumer_texts:
-        for i in INCLUDE_RE.findall(text):
+        for _ln, i, _quote in parse_includes(text):
+            if not i.startswith(pkg + "/"):
+                continue
             if not os.path.isfile(os.path.join(inc, i[len(pkg) + 1:])):
                 errors.append("L7 %s 里 <%s> 指向不存在的文件" % (rel, i))
     stats["L7"] = "%d 个头文件" % len(headers)
@@ -237,6 +241,28 @@ def selftest():
         errs, _stats = scan(tmp)
         checks.append(("顶层平铺头违规检出", any(
             "L1" in e and "bad_toplevel.hpp" in e for e in errs)))
+        # HUNT-R3 回归：续行 include 不得绕过 L3 伞头 / L6 消费者包含面。
+        inc = os.path.join(tmp, "include", PROF.package)
+        fine_mod = MODULES[0]
+        fine_rel = "%s/%s/%s_fine.hpp" % (PROF.package, fine_mod, fine_mod)
+        _write(os.path.join(inc, fine_mod, fine_mod + "_fine.hpp"),
+               "#ifndef _FINE_HPP\n#define _FINE_HPP\n#endif\n")
+        _write(os.path.join(inc, UMBRELLA),
+               open(os.path.join(inc, UMBRELLA), encoding="utf-8").read()
+               + "#include \\\n<%s>\n" % fine_rel)
+        errs, _stats = scan(tmp)
+        checks.append(("伞头续行 include 细头违规检出", any(
+            "L3" in e and "_fine.hpp" in e for e in errs)))
+        cons_root = os.path.join(tmp, "tests")
+        _write(os.path.join(cons_root, "cont_consumer.cpp"),
+               "#include \\\n<%s>\n" % fine_rel)
+        _write(os.path.join(cons_root, "macro_consumer.cpp"),
+               "#define CONT_HDR <%s>\n#include CONT_HDR\n" % fine_rel)
+        errs, _stats = scan(tmp)
+        checks.append(("消费者续行 include 细头违规检出", any(
+            "L6" in e and "_fine.hpp" in e for e in errs)))
+        checks.append(("消费者宏间接 include 细头违规检出", any(
+            "L6" in e and "_fine.hpp" in e for e in errs)))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     failed = [c for c in checks if not c[1]]

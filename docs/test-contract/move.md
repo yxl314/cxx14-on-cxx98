@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,022 行） |
-| 公开头文件 | `include/cxx14/move/move.hpp`（1121 行）；共 **1** 个公开头（排除 `detail/`；合计 1121 行） |
+| 公开头文件 | `include/cxx14/move/move.hpp`（1254 行）；共 **1** 个公开头（排除 `detail/`；合计 1254 行） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/cxx14模拟-02-STL.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（7 个 TU / 70 个 TEST）；`tests/negative/move/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/move/`（8 个 TU / 70 个 TEST）；`tests/negative/move/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 35 行（A 23 / B 7 / C 5 / D 0）；`tests/unit/move/` 7 个 TU / 70 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 35 行（A 23 / B 7 / C 5 / D 0）；`tests/unit/move/` 8 个 TU / 70 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 23 行、B 类 7 行、C 类 5 行、D 类 0 行（共 35 行）。
 

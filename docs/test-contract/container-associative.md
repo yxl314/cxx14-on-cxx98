@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
-| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1104 行）、multimap.hpp（761 行）、set.hpp（951 行）、multiset.hpp（997 行）、unordered_map.hpp（887 行）、unordered_multimap.hpp（826 行）、unordered_set.hpp（888 行）、unordered_multiset.hpp（927 行）、queue.hpp（304 行）、priority_queue.hpp（277 行）、stack.hpp（299 行）；聚合头 `container.hpp`（78 行）另计 |
+| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1242 行）、multimap.hpp（899 行）、set.hpp（1042 行）、multiset.hpp（1088 行）、unordered_map.hpp（984 行）、unordered_multimap.hpp（923 行）、unordered_set.hpp（995 行）、unordered_multiset.hpp（1032 行）、queue.hpp（364 行）、priority_queue.hpp（345 行）、stack.hpp（359 行）；聚合头 `container.hpp`（69 行）另计 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**27 个 TU / 340 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 10 TU / 84 TEST）；`tests/negative/container/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**28 个 TU / 349 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 10 TU / 84 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 38 行（A 29 / B 1 / C 4 / D 4）；`tests/unit/container/` 27 个 TU / 340 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 38 行（A 29 / B 1 / C 4 / D 4）；`tests/unit/container/` 28 个 TU / 349 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | A/B/C/D | A 类 29 行、B 类 1 行、C 类 4 行、D 类 4 行（共 38 行） |
 
 ## 1. 接口契约表
@@ -210,7 +210,7 @@
 
 - [x] 公开头逐个列尽（本半区 11 个公开头 × 38 个接口族/行为行；`grep` 枚举成员无遗漏；序列半区不在本文件）
 - [x] A 类等价验证；B 类边界与近似登记并测试；C/D 类有负向用例（8 条）
-- [x] 每契约簇有 gtest 断言（本半区 10 TU / 84 TEST；全模块两半区合计 27 TU / 340 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] 每契约簇有 gtest 断言（本半区 10 TU / 84 TEST；共享 1 TU / 9 TEST；全模块两半区合计 28 TU / 349 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 3 组（47+35+23 = 105 用例表项），全部一致，已知差异清单为空
 - [x] `tests/negative/container/` 8 条负向用例，NEG-EXPECT 措辞无关，PASS 8/8
 - [x] 本半区 line/branch 100%（剔除前 99.48%/89.26% → 剔除后 100%/100%；缺陷修复后 1535/1535 行、345/345 分支；剩余 17 行结构性例外逐条登记并分类）

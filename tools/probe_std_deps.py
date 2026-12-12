@@ -56,6 +56,7 @@ from gate.proc import run as _run                           # noqa: E402
 from gate.results import CLASS_LABEL                        # noqa: E402
 from gate.results import Results as Result                  # noqa: E402
 from gate.source import (COMMENT_RE, INCLUDE_ANY_RE, STRING_RE,  # noqa: E402
+                         parse_includes,                        # noqa: E402
                          iter_files, read_text, rel_posix,
                          strip_code)
 
@@ -287,7 +288,7 @@ def scan(repo_root, results):
     for rel, raw in units:
         code = strip_code(raw)
         # S1 include 分类
-        for quote, name in INCLUDE_RE.findall(raw):
+        for _ln, name, quote in parse_includes(raw):
             if quote == '"':
                 continue  # 同目录相对包含 = 本库
             kind, ok, hint = classify_header(rel, name)

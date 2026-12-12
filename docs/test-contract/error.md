@@ -7,7 +7,7 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `error`（聚合头 `#include <cxx14/error/error.hpp>`） |
-| 公开头文件 | `include/cxx14/error/error.hpp`（14 行）、`include/cxx14/error/exception.hpp`（458 行）、`include/cxx14/error/system_error.hpp`（620 行）；共 **3** 个公开头（排除 `detail/`；合计 1092 行） |
+| 公开头文件 | `include/cxx14/error/error.hpp`（14 行）、`include/cxx14/error/exception.hpp`（532 行）、`include/cxx14/error/system_error.hpp`（620 行）；共 **3** 个公开头（排除 `detail/`；合计 1166 行） |
 | 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[depr.exception]`（C++11/17 废弃项） |
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`） |
 | 测试目录 | `tests/unit/error/`（6 个 TU / **54 个 TEST**）；`tests/negative/error/`（12 条负向用例）；跨模块断言见 `tests/integration/` |

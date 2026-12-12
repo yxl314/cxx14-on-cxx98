@@ -73,7 +73,8 @@ from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
 from gate.results import Results                            # noqa: E402
 from gate.selftest import SelfChecks                        # noqa: E402
 from gate.source import (INCLUDE_ANY_RE, iter_files,        # noqa: E402
-                         line_of, read_text, rel_posix,     # noqa: E402
+                         line_of, parse_includes,           # noqa: E402
+                         read_text, rel_posix,              # noqa: E402
                          strip_code, write_text)
 
 PROF = profile.load()
@@ -228,9 +229,8 @@ def _is_platform_header(header):
 
 def check_includes(res, rel, raw):
     """R1 cxx14 include 白名单、R3 平台头、R4 相对/绝对路径。"""
-    for m in INCLUDE_ANY_RE.finditer(raw):
-        quote, header = m.group(1), m.group(2)
-        lineno = line_of(raw, m.start())
+    # HUNT-R3：续行合并后解析，`#include \\` + 头名不得绕过 R1/R3/R4。
+    for lineno, header, quote in parse_includes(raw):
         if header.startswith(PKG + "/"):
             if header not in TOP_PUBLIC_HEADERS \
                     and not AGGREGATE_RE.match(header):
@@ -739,6 +739,10 @@ def selftest():
 
         bad = os.path.join(tmp, "bad")
         _build_bad_tree(bad)
+        # HUNT-R3 回归：续行 include 细头必须命中 R1。
+        write_text(os.path.join(bad, "tests/unit/demo/bad_cont_include_test.cpp"),
+                   "#include \\\n<cxx14/demo/extra.hpp>\n"
+                   "TEST(DemoCont, X) { EXPECT_EQ(1, 1); }\n")
         bad_res = scan(bad, None)
         got = set(rid for rid in RULE_IDS if bad_res.violations[rid])
         for rid, title in RULES:
@@ -753,6 +757,10 @@ def selftest():
             "能力宏守卫的错误形态仍命中 R2",
             any("bad_guard_test" in x for x in bad_res.violations["R2"]),
             "；".join(bad_res.violations["R2"][:3]))
+        checks.expect("R1 续行 include 细头不得绕过（HUNT-R3 回归）",
+                      any("bad_cont_include" in x
+                          for x in bad_res.violations["R1"]),
+                      "；".join(bad_res.violations["R1"][:3]))
         checks.expect("R7 绑定编译器文案被拒",
                any("gcc" in x for x in bad_res.violations["R7"]),
                "；".join(bad_res.violations["R7"][:2]))

@@ -35,6 +35,7 @@ from gate import profile                        # noqa: E402
 from gate.configio import load_rules as _load_rules  # noqa: E402
 from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
                          write_text as _write)
+from gate.source import parse_includes as _source_parse_includes  # noqa: E402
 from gate.source import strip_code              # noqa: E402
 
 INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^">]+)[">]', re.M)
@@ -66,13 +67,14 @@ def iter_headers(inc_root):
 
 
 def parse_includes(text):
-    """返回 [(lineno, target)]；注释/字符串已由 strip_code 抹掉。"""
+    """返回 [(lineno, target)]；注释/字符串已由 strip_code 抹掉。
+
+    HUNT-R3：经 gate.source.parse_includes 解析（合并反斜杠续行），
+    防止 `#include \\` + 头名绕过层叠方向检查。
+    """
     code = strip_code(text)
-    out = []
-    for m in INCLUDE_RE.finditer(code):
-        lineno = code.count("\n", 0, m.start()) + 1
-        out.append((lineno, m.group(1).strip()))
-    return out
+    return [(ln, target.strip())
+            for ln, target, _quote in _source_parse_includes(code)]
 
 
 def resolve_target(includer_rel, target):
@@ -260,6 +262,9 @@ def selftest(verbose=False):
            'static const char *kText = "#include <cxx14/detail/platform/select/backend.hpp>";\n')
     _write(os.path.join(inc, "cxx14/bad/bad_select.hpp"),
            "#include <cxx14/detail/platform/select/backend.hpp>\n")
+    # HUNT-R3 回归：续行 include 不得绕过层叠方向检查。
+    _write(os.path.join(inc, "cxx14/bad/bad_cont.hpp"),
+           "#include \\\n<cxx14/detail/platform/os/posix/clock.hpp>\n")
     rules = {
         "version": 1,
         "layers": [
@@ -305,6 +310,8 @@ def selftest(verbose=False):
         ("cxx14/bad/bad.hpp", 1, "L8_public_to_platform_internal"),
         ("cxx14/bad/bad.hpp", 2, "L8_public_to_platform_internal"),
         ("cxx14/bad/bad_select.hpp", 1, "L8_public_to_platform_internal"),
+        # HUNT-R3 回归：续行写法同样违约。
+        ("cxx14/bad/bad_cont.hpp", 1, "L8_public_to_platform_internal"),
         # 通用 facade 跨 owner 直连具体后端：L9 必须 FAIL。
         ("cxx14/detail/platform/platform.hpp", 1, "L9_facade_to_backend"),
         ("cxx14/detail/platform/platform.hpp", 2, "L9_facade_to_backend"),
@@ -314,7 +321,7 @@ def selftest(verbose=False):
         cases.append(("违规检出 %s:%d %s" % item, item in got))
     cases.append(("公共模块 include 平台 backend/ABI/select 仍 FAIL",
                   len([v for v in violations
-                       if v["file"].startswith("cxx14/bad/")]) == 3))
+                       if v["file"].startswith("cxx14/bad/")]) == 4))
     cases.append(("注释/字符串 include 不误报",
                   not any(v["file"] == "cxx14/bad/bad.hpp"
                           and v["line"] not in (1, 2) for v in violations)))
@@ -330,13 +337,13 @@ def selftest(verbose=False):
     cases.append(("owner 规则不是放行表（代码不读取白名单/转发层）",
                   ("allow" + "list") not in open(__file__, encoding="utf-8").read()
                   and ("forward" + "ers") not in open(__file__, encoding="utf-8").read()))
-    cases.append(("违规总数 = 5", len(violations) == 5))
+    cases.append(("违规总数 = 6", len(violations) == 6))
     cases.append(("违规必须 FAIL", res.fail))
     cases.append(("悬空 include 检测", len(missing) == 0))
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
         print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
-    print("\n[selftest] 合成违规 %d 处，期望 5 处；owner 内部委派 %d 处（规则允许）；PASS %d/%d"
+    print("\n[selftest] 合成违规 %d 处，期望 6 处；owner 内部委派 %d 处（规则允许）；PASS %d/%d"
           % (len(violations), len(owner_allowed), len(cases) - len(bad),
              len(cases)))
     if verbose:
