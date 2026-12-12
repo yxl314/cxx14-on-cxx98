@@ -262,7 +262,10 @@ TEST(ContainerHuntRound2, SelfAssignmentSwapAndEmptyContainerEdges)
 
   cxx14::vector<int> empty;
   empty.swap(empty);
-  empty = empty;
+  /* 经别名做自赋值：避免 clang -Wself-assign-overloaded 把字面自赋值
+     提升为 -Werror（语义仍是自赋值）。 */
+  cxx14::vector<int>& empty_self = empty;
+  empty = empty_self;
   empty.erase(empty.begin(), empty.end());
   empty.clear();
   EXPECT_TRUE(empty.empty());

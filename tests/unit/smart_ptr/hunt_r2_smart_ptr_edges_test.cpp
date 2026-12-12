@@ -121,7 +121,10 @@ TEST(SmartPtrHuntR2, SelfAssignSwapAndMoveSafety)
 {
   cxx14::shared_ptr<int> p(new int(3));
   cxx14::shared_ptr<int> keep(p);
-  p = p;
+  /* 经别名做自赋值：避免 clang -Wself-assign-overloaded 在 -Werror 下判错
+     （语义仍是自赋值）。 */
+  cxx14::shared_ptr<int>& p_alias = p;
+  p = p_alias;
   EXPECT_EQ(3, *p);
   EXPECT_EQ(2L, p.use_count());
 
@@ -135,7 +138,8 @@ TEST(SmartPtrHuntR2, SelfAssignSwapAndMoveSafety)
   EXPECT_EQ(3, *moved);
 
   cxx14::weak_ptr<int> w(moved);
-  w = w;
+  cxx14::weak_ptr<int>& w_alias = w;
+  w = w_alias;
   EXPECT_EQ(1L, w.use_count());
   EXPECT_FALSE(w.expired());
   w.swap(w);

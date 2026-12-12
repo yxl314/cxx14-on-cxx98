@@ -2062,7 +2062,13 @@ struct none
    故改为结构等价、无告警的表达式：对含枚举操作数的条件表达式，先对两操作数做一元
    `+`（触发整型提升/通常一元转换，即标准常规算术转换的第一步），再取条件表达式类型；
    非枚举路径保持原表达式（指针/类类型等语义不变）。 */
-template <typename A, typename B, bool = is_enum<A>::value || is_enum<B>::value>
+/* 分派条件：仅当「涉及枚举」且「两侧不是同一类型」时走一元 + 提升路径。
+   同一枚举类型（decay 后相同）必须保持枚举类型（std：common_type<E,E>::type = E），
+   且同型枚举的条件表达式不触发 GCC -Wextra；两侧不同枚举（如 E1/E2）走提升路径
+   同时消掉 GCC -Wenum-compare（该告警在基线同样存在）。 */
+template <typename A, typename B,
+          bool = (is_enum<A>::value || is_enum<B>::value)
+                 && !is_same<A, B>::value>
 struct common_type2_expr
 {
 	typedef typename decay<CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;

@@ -147,10 +147,14 @@ TEST(AlgorithmHuntRound2, NonPositiveCountsDoNotWrite)
 
 TEST(AlgorithmHuntRound2, EmptyRangeAlgorithmsAreNoOps)
 {
-  int storage[1] = {0};
+  /* R2b：数组至少 _S_threshold+1 个元素——空区间 sort 的分支表达式
+     `__first + _S_threshold` 在 GCC5.4/-O2 会被 -Warray-bounds 判为越界
+     （libstdc++ 因系统头不告警；本库头是用户头，故测试用足够大的数组，
+     空区间语义不变）。 */
+  int storage[32] = {0};
   int* first = storage;
   int* last = storage;
-  int out[1] = {0};
+  int out[32] = {0};
   EXPECT_EQ(out, cxx14::copy(first, last, out));
   EXPECT_EQ(out, cxx14::move(first, last, out));
   EXPECT_EQ(last, cxx14::remove(first, last, 1));
