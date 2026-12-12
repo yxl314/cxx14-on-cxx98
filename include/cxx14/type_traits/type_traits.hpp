@@ -2056,6 +2056,24 @@ namespace detail
 struct none
 {
 };
+/* R2 修复（BUG-TT-R2-001 二期）：GCC -Wextra 对「枚举 + 非枚举」操作数条件表达式告警
+   （项目 -Werror 下使 common_type<枚举, 算术> 实例化即失败）。首版用「定义处最小诊断
+   pragma 窗」在 GCC 4.4/4.8 上对模板实例化点无效（实例化告警取实例化点 pragma 状态），
+   故改为结构等价、无告警的表达式：对含枚举操作数的条件表达式，先对两操作数做一元
+   `+`（触发整型提升/通常一元转换，即标准常规算术转换的第一步），再取条件表达式类型；
+   非枚举路径保持原表达式（指针/类类型等语义不变）。 */
+template <typename A, typename B, bool = is_enum<A>::value || is_enum<B>::value>
+struct common_type2_expr
+{
+	typedef typename decay<CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;
+};
+
+template <typename A, typename B>
+struct common_type2_expr<A, B, true>
+{
+	typedef typename decay<CXX14_TYPEOF(false ? +declval<A>() : +declval<B>())>::type type;
+};
+
 template <typename A, typename B, bool = is_void<A>::value && is_void<B>::value>
 struct common_type2_impl
 {
@@ -2064,19 +2082,7 @@ struct common_type2_impl
 	// 「T&」（如 int*&），而 GNU __typeof__ 给出 T；统一 decay 后两端一致，
 	// 否则 common_type<int*,int*>::type 在 MSVC 上是 int*&，unique_ptr 的
 	// std::less<common_type<...>> 比较会因参数类型不匹配而编译失败。
-	/* R2 修复（BUG-TT-R2-001）：GCC -Wextra 对「枚举 + 非枚举」操作数的条件表达式
-	   告警（项目 -Werror 下使 common_type<枚举, 算术> 实例化失败）；该告警无独立
-	   -W 开关且诊断 pragma 只对定义处生效，故在此 typedef 定义处开最小诊断窗。
-	   条件宏语义见 detail/platform/compiler/type_traits_language.hpp；非 GCC 档
-	   不展开任何 pragma（GCC 4.4/4.5 也不展开，且实测无该告警）。 */
-#if CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG
-# pragma GCC diagnostic push
-# pragma GCC diagnostic ignored "-Wextra"
-#endif
-	typedef typename decay<CXX14_TYPEOF(false ? declval<A>() : declval<B>())>::type type;
-#if CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG
-# pragma GCC diagnostic pop
-#endif
+	typedef typename common_type2_expr<A, B>::type type;
 };
 
 /* 两边（decay 后）都是 void：结果是 void。 */

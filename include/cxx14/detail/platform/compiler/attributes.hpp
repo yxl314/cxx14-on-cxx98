@@ -122,6 +122,42 @@ struct alignof_abi
 #endif
 
 /* ---------------------------------------------------------------------------
+ * 1c. over-aligned new 实例化点告警窗口（-Waligned-new，仅新 Clang）
+ *
+ * C++17 前全局 new 不保证 over-aligned（alignof(T) > alignof(max_align_t)）对齐：
+ * 新 Clang 在 `new T` 处报 -Waligned-new；本库 move 的 heap_dispatch
+ * （release() 搬回堆的实例化点）会在用户 TU 实例化。该告警语义归属
+ * 「C++98 无 aligned new」的环境级限制（契约 move:33 已登记），警告位置在库头
+ * 实例化点，按「库头不产生告警」边界定点抑制（Clang 用 __has_warning 探测，
+ * 老 Clang 不认识该选项则不展开任何 pragma）。
+ *
+ * 边界（R2 实测）：GCC 拒绝 `#pragma GCC diagnostic ignored "-Waligned-new"`
+ * （GCC 16：'-Waligned-new' is not an option that controls warnings），无法在
+ * 库头抑制；MSVC 对应告警 C4316 由业务头用 CXX14_DIAGNOSTIC_IGNORE_MSVC(4316)
+ * 关闭（move.hpp 既有窗口）。GCC 用户对 over-aligned 类型实例化 release() 时
+ * 若开 -Werror 会得到 -Waligned-new —— 属 C++98 无 aligned new 的既有环境限制，
+ * 契约 move:33 登记（不提供可移植回归测试：该告警只出现在 GCC 且不可 pragma 抑制）。
+ * ------------------------------------------------------------------------- */
+#if CXX14_COMPILER_CLANG
+# if defined(__has_warning)
+#  if __has_warning("-Waligned-new")
+#   define CXX14_HAS_ALIGNED_NEW_DIAG 1
+#  endif
+# endif
+#endif
+#if defined(CXX14_HAS_ALIGNED_NEW_DIAG)
+# define CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW() _Pragma("clang diagnostic push")
+# define CXX14_DIAGNOSTIC_IGNORE_ALIGNED_NEW() \
+	_Pragma("clang diagnostic ignored \"-Waligned-new\"")
+# define CXX14_DIAGNOSTIC_POP_ALIGNED_NEW() _Pragma("clang diagnostic pop")
+# undef CXX14_HAS_ALIGNED_NEW_DIAG
+#else
+# define CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW()
+# define CXX14_DIAGNOSTIC_IGNORE_ALIGNED_NEW()
+# define CXX14_DIAGNOSTIC_POP_ALIGNED_NEW()
+#endif
+
+/* ---------------------------------------------------------------------------
  * 2. 类型推导
  * ------------------------------------------------------------------------- */
 /* typeof：C++98 无标准写法；GNU 用 __typeof__，MSVC 走 C++11 decltype

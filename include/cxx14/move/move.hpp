@@ -291,10 +291,18 @@ struct steal_dispatch<true>
 // **用户类型**的 new/delete 配对缺陷（诊断归属用户的定义点，测试侧 R05 修复），
 // 本库头只是模板实例化点；按「库头不产生告警」的边界，在这里做最小窗口抑制
 // （仅 GCC >= 14，且只覆盖这两个 apply 定义；语义与分配/释放配对完全不变）。
+//
+// R2 追加：over-aligned T（alignof > max_align_t）的 `new T` 在新 Clang 触发
+// -Waligned-new、MSVC 触发 C4316（C++17 前全局 new 不保证对齐，契约 move:33
+// 登记为环境级限制）；release() 的用户实例化点在本库头，故同一窗口追加
+// aligned-new 告警抑制（Clang 能力宏，其它编译器展开为空；GCC 拒绝该 pragma，
+// 其用户侧边界见 platform/compiler/attributes.hpp 的 1c 注释）。
 #if CXX14_COMPILER_GNU_AT_LEAST_14000
 # pragma GCC diagnostic push
 # pragma GCC diagnostic ignored "-Wmismatched-new-delete"
 #endif
+CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW()
+CXX14_DIAGNOSTIC_IGNORE_ALIGNED_NEW()
 template<bool _HasTagCtor>
 struct heap_dispatch
 {
@@ -308,6 +316,7 @@ struct heap_dispatch<true>
 	template<typename T>
 	static T* apply(T& __src) { return new T(tag<T>(__src)); }
 };
+CXX14_DIAGNOSTIC_POP_ALIGNED_NEW()
 #if CXX14_COMPILER_GNU_AT_LEAST_14000
 # pragma GCC diagnostic pop
 #endif
