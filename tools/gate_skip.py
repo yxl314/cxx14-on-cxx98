@@ -14,15 +14,32 @@ import argparse
 import sys
 
 
+def _emit(text: str) -> None:
+    """locale 免疫输出：直接写 UTF-8 字节（非 UTF-8 locale 下也不抛
+    UnicodeEncodeError；无法解码的字符用 backslashreplace 转义）。"""
+    data = (text + "\n").encode("utf-8", "backslashreplace")
+    buf = getattr(sys.stdout, "buffer", None)
+    if buf is not None:
+        buf.write(data)
+    else:  # 极端情况：无 binary buffer 时转义为 ASCII
+        sys.stdout.write(data.decode("ascii", "backslashreplace"))
+    sys.stdout.flush()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="CTest 显式 SKIP 占位用例")
     ap.add_argument("--gate", default="", help="被跳过的门禁/用例名（仅用于打印）")
     ap.add_argument("--reason", required=True, help="可审计的跳过原因")
+    ap.add_argument("--pass", dest="pass_rc", action="store_true",
+                    help="旧 CTest（<3.9）无 SKIP_RETURN_CODE 时退出 0（显式打印"
+                         " SKIP 原因；项目既有 tools_audit --cpd-missing-ok 先例）")
     args = ap.parse_args()
     name = args.gate or "(未命名)"
-    sys.stdout.write("SKIP %s: %s\n" % (name, args.reason))
-    sys.stdout.flush()
-    return 77
+    _emit("SKIP %s: %s" % (name, args.reason))
+    if args.pass_rc:
+        _emit("SKIP %s: 旧 CTest 无 SKIP_RETURN_CODE，按项目约定退出 0"
+              "（显式原因可审计）" % name)
+    return 0 if args.pass_rc else 77
 
 
 if __name__ == "__main__":

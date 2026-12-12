@@ -9,6 +9,8 @@
 
 #include <cxx14/concurrency/concurrency.hpp>
 
+#include <stdexcept>
+
 #include "unit/concurrency/support_concurrency.hpp"
 
 namespace
@@ -351,4 +353,97 @@ TEST(CallOnceInvoke, ConcurrentMemberPointerCallsOnce)
   t2.join();
   t3.join();
   EXPECT_EQ(1, c.value);
+}
+
+namespace
+{
+
+// Hunt-R2 F1：按值拷贝语义的可观测体——内部计数 + 可选外部副作用指针。
+struct F1Stateful
+{
+  int calls;
+  int *external;
+
+  F1Stateful() : calls(0), external(0) { }
+  explicit F1Stateful(int *__e) : calls(0), external(__e) { }
+
+  void operator()()
+  {
+    ++calls;
+    if (external)
+      ++*external;
+  }
+};
+
+// Hunt-R2 F1：异常路径——抛异常次数由外部指针控制（拷贝间共享）。
+struct F1ThrowBody
+{
+  int *calls;
+  int *fail_left;
+
+  F1ThrowBody(int *__c, int *__f) : calls(__c), fail_left(__f) { }
+
+  void operator()()
+  {
+    ++*calls;
+    if (*fail_left > 0)
+      {
+	--*fail_left;
+	throw std::runtime_error("call_once f1 throw");
+      }
+  }
+};
+
+} // namespace
+
+// CONTRACT: concurrency:10（Hunt-R2 F1 B 边界锁定）
+// call_once 的 callable 按值拷贝：左值 callable 的内部状态修改对调用方不可见；
+// 副作用只能通过外部指针/引用观察到（证明拷贝确实被调用了一次）。
+TEST(CallOnce, CallableCopiedByValueStateNotVisible)
+{
+  int external = 0;
+  F1Stateful body(&external);
+  cxx14::once_flag flag;
+
+  cxx14::call_once(flag, body);
+  EXPECT_EQ(1, external);
+  EXPECT_EQ(0, body.calls);
+
+  cxx14::call_once(flag, body);
+  EXPECT_EQ(1, external);
+  EXPECT_EQ(0, body.calls);
+}
+
+// CONTRACT: concurrency:10（Hunt-R2 F1 B 边界 workaround）
+// 需要左值状态可见时用 cxx14::ref 包装：reference_wrapper 按值拷贝但调用作用于原对象。
+TEST(CallOnce, RefWrappedCallableStateVisible)
+{
+  F1Stateful body;
+  cxx14::once_flag flag;
+
+  cxx14::call_once(flag, cxx14::ref(body));
+  EXPECT_EQ(1, body.calls);
+
+  cxx14::call_once(flag, cxx14::ref(body));
+  EXPECT_EQ(1, body.calls);
+}
+
+// CONTRACT: concurrency:10（Hunt-R2 F1 异常路径锁定）
+// 抛异常后 once_flag 保持未完成状态：同一 flag 可重试，成功后不再执行。
+TEST(CallOnce, ExceptionLeavesFlagUnsetAndRetrySucceeds)
+{
+  int calls = 0;
+  int fail_left = 1;
+  F1ThrowBody body(&calls, &fail_left);
+  cxx14::once_flag flag;
+
+  EXPECT_THROW(cxx14::call_once(flag, body), std::runtime_error);
+  EXPECT_EQ(1, calls);
+  EXPECT_EQ(0, fail_left);
+
+  cxx14::call_once(flag, body);
+  EXPECT_EQ(2, calls);
+
+  cxx14::call_once(flag, body);
+  EXPECT_EQ(2, calls);
 }
