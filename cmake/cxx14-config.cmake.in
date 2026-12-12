@@ -7,8 +7,8 @@
 # cxx14::<module>（17 个公开模块接口目标，链接 cxx14::cxx14，不拆二进制）。
 # 下游用法：find_package(cxx14 CONFIG REQUIRED) 后
 #   target_link_libraries(app PRIVATE cxx14::cxx14)   # 或 cxx14::<module>
-# 版本兼容 SameMajorVersion（8.x 内 API/源码兼容，ABI 跨编译器不承诺，见
-# docs/VERSIONING.md §4）。老 CMake(< 3.1) 不提供 imported targets：本文件明确报错，
+# 版本兼容 SameMajorVersion（8.x 内 API/源码兼容，ABI 跨编译器不承诺）。老
+# CMake(< 3.1) 不提供 imported targets：本文件明确报错，
 # 请改用 add_subdirectory 集成。
 
 if(CMAKE_VERSION VERSION_LESS "3.1")

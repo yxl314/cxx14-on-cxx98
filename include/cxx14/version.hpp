@@ -12,7 +12,8 @@
 //     可用于 `#if CXX14_VERSION >= 80100`（单调可比）；
 //   CXX14_VERSION_STRING —— 版本串字面量 "8.3.1"；
 //   CXX14_VERSION_ATLEAST(major, minor, patch) —— 版本 >= 指定三元组。
-// 一致性由 version_macros_test.cpp 锁定（三元组 == 字符串展开 == 编码展开）；
+// 一致性由 tests/unit/cxx14/umbrella_version_test.cpp 与
+// tests/regression/cxx14/hunt_r1_c9_01_test.cpp 锁定（三元组 == 字符串展开 == 编码展开）；
 // CMake/install 侧从本头抽取三元组生成包版本（单一事实源，避免版本漂移）。
 
 #define CXX14_VERSION_MAJOR 8

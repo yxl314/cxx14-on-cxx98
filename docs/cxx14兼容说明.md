@@ -145,7 +145,7 @@ C++98 没有 `<cstdint>`（GCC 15 的 `<cstdint>` 在 `-std=c++98` 下直接 `#e
 | `nullptr_t` | `std::nullptr_t` | 不提供（C++98 无 `nullptr` 关键字，伪造类型是虚假模拟） | C |
 | `WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` | `<cstdint>` 同名宏 | 不提供（wchar/信号原子域，非定宽整型） | C |
 
-类型/宏来源（B13-AUDIT-01/02/03 修正）：30 个类型别名与 55 个 limits/常量宏**统一取宿主
+类型/宏来源（B13-AUDIT-01/02/03 修正）：28 个类型别名与 55 个 limits/常量宏**统一取宿主
 `<stdint.h>`**（detail 头 include 前定义 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 并在
 include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16_t` 与 `std::int_fast16_t`
 **同型**；detail 头按系统头处理，宏展开的 `-Wlong-long`/`-Wc++11-long-long` 告警面与宿主
@@ -315,11 +315,14 @@ include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16
 
 - 构建：CMake ≥ 2.8.12（老版本用 `mkdir build && cd build && cmake ..`）；库以 `-std=c++98` 编译；
   header-only 主体 + 唯一 TU `src/libs.cpp`（版本标识）。
-- 测试：公开模块单元测试（`LABELS=cxx14_public`）+ Phase 2 集成测试 + 负向用例（必须编译失败）+
-  oracle 双标准差分（被测 TU 用 C++98、参考侧用 C++14 链接同测逐项比对）。
-- 门禁：布局（两级公开面）、测试纯净性/反假绿、平台层、include 层叠、仅依赖 C++98 标准库、
-  接口签名探针（`CONFORMANCE-ROW`）、负向诊断、安装包可消费、覆盖例外锚点等。
-- 发布口径：`ctest` 全量 + 各门禁全 PASS 才算通过；SKIP 只表示未测，不得作为通过依据。
+- 测试：公开模块单元测试（`tests/unit/`，`LABELS=cxx14_public`）+ 集成测试（`tests/integration/`）+
+  回归测试（`tests/regression/`）+ 负向用例（`tests/negative/`，必须编译失败）+ C++14 标准模式测试
+  （`tests/cxx14/`，仅 type_traits 标准版本分支）；契约行覆盖由测试内 `// CONTRACT: <stem>:<行号>`
+  标记对账（`tools/check_contract_refs.py`）。
+- 门禁（`-DCXX14_ENABLE_INFRA_TESTS=ON` 注册 CTest INFRA 共 11 项）：布局两级公开面、测试包含粒度、
+  测试纯净度、契约覆盖、反假绿、平台层边界、include 层叠方向、仅依赖 C++98 标准库、install/export
+  包端到端、负向用例、tools 自身质量审计；另 `-DCXX14_ENABLE_COVERAGE=ON` 启动覆盖率门禁。
+- 发布口径：`ctest` 全量（公开测试 + INFRA 门禁）全 PASS 才算通过；SKIP 只表示未测，不得作为通过依据。
 
 ## 13. C++17 及以后一律排除
 

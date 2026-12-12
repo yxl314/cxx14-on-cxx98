@@ -1,5 +1,5 @@
-#ifndef CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP
-#define CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP 1
+#ifndef CXX14_DETAIL_SMART_PTR_DEFAULT_DELETE_HPP
+#define CXX14_DETAIL_SMART_PTR_DEFAULT_DELETE_HPP 1
 
 // cxx14/smart_ptr/detail/default_delete.hpp —— default_delete 唯一实现源
 //
@@ -105,4 +105,4 @@ using detail::memory::default_delete;
 
 } // namespace cxx14
 
-#endif // CXX14_DETAIL_MEMORY_DEFAULT_DELETE_HPP
+#endif // CXX14_DETAIL_SMART_PTR_DEFAULT_DELETE_HPP

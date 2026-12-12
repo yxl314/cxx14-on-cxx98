@@ -93,14 +93,18 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 ## 测试与门禁
 
 - **公开矩阵**：`tests/unit/<module>/*_test.cpp`（18 个目录，含伞头），每个 TU 一个 CTest 用例；
-- **集成测试**：`tests/integration/phase2/`（跨模块调用线）；
+- **集成测试**：`tests/integration/`（跨模块调用线与日常场景）；
+- **回归测试**：`tests/regression/<module>/`（历史缺陷/宏白名单回归，`// REGRESSION:` 标记）；
 - **负向用例**：`tests/negative/<module>/`，规格是「必须编译失败」且诊断命中 `NEG-EXPECT` 正则；
-- **oracle 双标准差分**：`tests/unit/<module>/oracle/<name>_stdref.cpp` 以 `-std=c++14` 编参考侧，
-  与被测 `-std=c++98` 用例链接后运行期逐项对拍；
-- **接口签名探针**：`api_conformance*_test.cpp` 以 `// CONFORMANCE-ROW: <契约>:<行号>` 锁定契约行。
+- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`，仅 type_traits 标准版本分支；
+  旧编译器自动不注册）；
+- **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
+  `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
-测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加负向/对抗探针/脚本门禁，
-`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见各脚本 `--help`。
+测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 11 项 INFRA 门禁
+（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计；新编译器参考
+226 公开 + 11 infra = 237），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+`tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
 

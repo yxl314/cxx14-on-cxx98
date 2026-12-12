@@ -5,7 +5,7 @@
     本库的头文件按模块组织（对齐参考工程 libs 的「两级公开面」纪律）：
 
         <cxx14/cxx14.hpp>                        伞头（唯一推荐入口）
-          └─ <cxx14/<module>/<module>.hpp>        6 个模块聚合头
+          └─ <cxx14/<module>/<module>.hpp>        每个模块目录一个聚合头（当前 17 个）
              └─ 细头 / <cxx14/detail/*.hpp>      模块内部实现（不承诺兼容）
 
     这条纪律如果只写在文档里，几次改动后就会漂移（有人直接 include 细头、
@@ -16,7 +16,8 @@
     L1 顶层布局：include/cxx14/ 根下只允许档案登记的基础公开头（伞头 cxx14.hpp、
         version.hpp、cstdint.hpp、cstddef.hpp）+ 模块目录 + detail/，
         不允许再平铺实现头。
-    L2 模块聚合头存在：6 个模块目录下各有 <module>/<module>.hpp。
+    L2 模块聚合头存在：每个模块目录下各有 <module>/<module>.hpp（模块清单以
+        tools/gate/profiles/cxx14.json 为准；当前 17 个）。
     L3 伞头只聚合模块聚合头 + 顶层基础公开头，不得直接引用 detail/ 细头。
     L4 细头（模块目录内非聚合头）只允许同模块的聚合头包含；不得被别的模块/
        消费者直接包含。**例外**：container 模块内公共细头（vector.hpp 等六个
