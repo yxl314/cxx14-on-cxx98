@@ -323,7 +323,11 @@ include 后恢复，旧 glibc C++98 才有 55 宏），保证 `cxx14::int_fast16
 - 门禁（`-DCXX14_ENABLE_INFRA_TESTS=ON` 注册 CTest INFRA 共 11 项）：布局两级公开面、测试包含粒度、
   测试纯净度、契约覆盖、反假绿、平台层边界、include 层叠方向、仅依赖 C++98 标准库、install/export
   包端到端、负向用例、tools 自身质量审计；另 `-DCXX14_ENABLE_COVERAGE=ON` 启动覆盖率门禁。
-- 发布口径：`ctest` 全量（公开测试 + INFRA 门禁）全 PASS 才算通过；SKIP 只表示未测，不得作为通过依据。
+- **门禁运行政策**：脚本门禁强制要求 **Python >= 3.11**，且**只在现代机器上运行**；老旧工具链
+  （老 Python / 老编译器）只要求 `ctest` 通过，不注册门禁、不做诊断/环境兼容垫片（Python < 3.11
+  或缺解释器时 `configure` 打印明确 STATUS 并跳过门禁注册）。
+- 发布口径：现代机器 = `ctest` 全量（公开测试 + INFRA 门禁）全 PASS；老机器 = 公开 `ctest` 全 PASS
+  （按政策不注册门禁）。SKIP 只表示未测，不得作为通过依据。
 
 ## 13. C++17 及以后一律排除
 
