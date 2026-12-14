@@ -3,7 +3,11 @@
  "reference": {
   "std": "c++14",
   "namespace": "std",
-  "file_patterns_from": "modules"
+  "file_patterns_from": "modules",
+  "stdlib": "gcc64",
+  "inline_namespaces": [],
+  "gcc64_include": "third_party/gcc-6.4/include/c++/6",
+  "gcc64_arch_include": "third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6"
  },
  "target": {
   "std": "c++98",
@@ -38,7 +42,6 @@
     "bits/predefined_ops.h"
    ],
    "exempt_missing": [
-    "char_traits",
     "get_temporary_buffer",
     "random_shuffle",
     "return_temporary_buffer"
@@ -64,7 +67,13 @@
     "atomic_thread_fence",
     "atomic_signal_fence",
     "kill_dependency",
-    "memory_order"
+    "memory_order",
+    "memory_order_acq_rel",
+    "memory_order_acquire",
+    "memory_order_consume",
+    "memory_order_relaxed",
+    "memory_order_release",
+    "memory_order_seq_cst"
    ]
   },
   "bitset": {
@@ -76,7 +85,8 @@
    ],
    "files": [
     "bitset$"
-   ]
+   ],
+   "exempt_missing": []
   },
   "chrono": {
    "std": [
@@ -93,7 +103,8 @@
     "bits/chrono",
     "bits/parse_numbers",
     "bits/ratio"
-   ]
+   ],
+   "exempt_missing": []
   },
   "concurrency": {
    "std": [
@@ -114,7 +125,8 @@
     "shared_mutex$",
     "bits/std_mutex.h",
     "bits/unique_lock.h"
-   ]
+   ],
+   "exempt_missing": []
   },
   "container": {
    "std": [
@@ -150,7 +162,8 @@
     "bits/stl_queue.h",
     "bits/stl_stack.h",
     "array$"
-   ]
+   ],
+   "exempt_missing": []
   },
   "cstddef": {
    "std": [
@@ -162,7 +175,8 @@
    "files": [
     "cstddef$",
     "stddef.h"
-   ]
+   ],
+   "exempt_missing": []
   },
   "cstdint": {
    "std": [
@@ -174,12 +188,14 @@
    "files": [
     "cstdint$",
     "stdint.h"
-   ]
+   ],
+   "exempt_missing": []
   },
   "detail": {
    "std": [],
    "target": [],
-   "skip": true
+   "skip": true,
+   "exempt_missing": []
   },
   "error": {
    "std": [
@@ -236,7 +252,8 @@
     "iterator$",
     "bits/stl_iterator",
     "bits/stream_iterator"
-   ]
+   ],
+   "exempt_missing": []
   },
   "memory": {
    "std": [
@@ -258,20 +275,9 @@
     "bits/align.h"
    ],
    "exempt_missing": [
-    "char_traits",
-    "const_void_pointer",
-    "construct",
     "get_temporary_buffer",
-    "is_always_equal",
-    "propagate_on_container_copy_assignment",
-    "propagate_on_container_move_assignment",
-    "propagate_on_container_swap",
     "raw_storage_iterator",
-    "rebind",
-    "rebind_alloc",
-    "rebind_traits",
-    "return_temporary_buffer",
-    "void_pointer"
+    "return_temporary_buffer"
    ]
   },
   "move": {
@@ -279,7 +285,8 @@
    "target": [
     "cxx14/move/move.hpp"
    ],
-   "extension": true
+   "extension": true,
+   "exempt_missing": []
   },
   "smart_ptr": {
    "std": [
@@ -311,9 +318,7 @@
     "tuple$",
     "bits/stl_pair.h"
    ],
-   "exempt_missing": [
-    "complex"
-   ]
+   "exempt_missing": []
   },
   "type_traits": {
    "std": [
@@ -344,7 +349,8 @@
    "files": [
     "typeindex$",
     "bits/typeindex"
-   ]
+   ],
+   "exempt_missing": []
   },
   "utility": {
    "std": [
@@ -360,7 +366,6 @@
     "bits/utility.h"
    ],
    "exempt_missing": [
-    "complex",
     "tuple_element_t"
    ]
   },
@@ -369,8 +374,22 @@
    "target": [
     "cxx14/variadic/variadic.hpp"
    ],
-   "extension": true
+   "extension": true,
+   "exempt_missing": []
   }
  },
- "exempt_reasons_doc": "docs/API分析/api-inventory-exemptions.md"
+ "exempt_reasons_doc": "docs/API分析/api-inventory-exemptions.md",
+ "reference_exclude": [
+  "char_traits",
+  "has_trivial_*",
+  "value_t",
+  "is_always_equal",
+  "propagate_on_container_*",
+  "const_void_pointer",
+  "void_pointer",
+  "rebind",
+  "rebind_alloc",
+  "rebind_traits",
+  "construct"
+ ]
 }

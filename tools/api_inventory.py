@@ -41,6 +41,9 @@ except ImportError:  # pragma: no cover - 环境缺失
     _ci = None
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
+_GCC64 = {"gcc64_include": "third_party/gcc-6.4/include/c++/6",
+          "gcc64_arch_include":
+              "third_party/gcc-6.4/include/aarch64-linux-gnu/c++/6"}
 DEFAULT_CONFIG = os.path.join(_HERE, "config", "api_inventory.json")
 
 _KIND_MAP = {
@@ -112,9 +115,12 @@ def _require_libclang():
     _configure_libclang()
 
 
-def _system_includes():
-    """取得 clang++ 的系统 include 路径（libclang 不会自动带上 GCC 头路径）。"""
-    cmd = [os.environ.get("CXX", "clang++"), "-E", "-x", "c++", "-", "-v"]
+def _system_includes(stdlib=None):
+    """取得 clang++ 的系统 include 路径（libclang 不会自动带上头文件搜索路径）。"""
+    cmd = [os.environ.get("CXX", "clang++")]
+    if stdlib:
+        cmd.append("-stdlib=" + stdlib)
+    cmd += ["-E", "-x", "c++", "-", "-v"]
     proc = subprocess.run(cmd, input="", text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, check=False)
     paths, started = [], False
@@ -131,13 +137,24 @@ def _system_includes():
     return paths
 
 
-def _parse(repo, includes, std, tag):
+def _parse(repo, includes, std, tag, stdlib=None):
     prefix = "api_inventory_%s" % tag
     src = "".join("#include <%s>\n" % h for h in includes)
     args = ["-x", "c++-header", "-std=" + std, "-fsyntax-only",
             "-I" + os.path.join(repo, "include")]
-    for path in _system_includes():
-        args.append("-isystem" + path)
+    if stdlib == "gcc64":
+        for key in ("gcc64_include", "gcc64_arch_include"):
+            args += ["-isystem", os.path.join(repo, _GCC64[key])]
+        args.append("-nostdinc++")
+        for path in _system_includes():
+            if "/c++/" in path or path.endswith("/include/c++"):
+                continue
+            args.append("-isystem" + path)
+    else:
+        if stdlib:
+            args.append("-stdlib=" + stdlib)
+        for path in _system_includes(stdlib):
+            args.append("-isystem" + path)
     index = _ci.Index.create()
     tu = index.parse(prefix + ".cpp", args=args,
                      unsaved_files=[(prefix + ".cpp", src)],
@@ -303,26 +320,34 @@ def _inherited_members(qualname, class_map, prefix, depth=0, seen=None):
     return members
 
 
-def _public_class_symbols(classes, filters, file_patterns, prefix):
+def _strip_inline_parts(parts, inline_ns):
+    if len(parts) > 1 and parts[1] in inline_ns:
+        return [parts[0]] + parts[2:]
+    return parts
+
+
+def _public_class_symbols(classes, filters, file_patterns, prefix, inline_ns=()):
     symbols = {}
     for qualname, entry in classes.items():
-        if _skip_parts(qualname.split("::"), filters):
+        parts = _strip_inline_parts(qualname.split("::"), inline_ns)
+        if _skip_parts(parts, filters):
             continue
         if not _file_allowed(entry["file"], file_patterns):
             continue
-        symbols[(qualname, "class", "")] = _symbol(qualname, "class", "", entry)
+        shown = "::".join(parts)
+        symbols[(shown, "class", "")] = _symbol(shown, "class", "", entry)
         for member in _inherited_members(qualname, classes, prefix):
             name = member["name"]
             if _skip_symbol_name(name):
                 continue
-            full = qualname + "::" + name
+            full = shown + "::" + name
             key = (full, member["kind"], member["signature"])
             symbols[key] = _symbol(full, member["kind"], member["signature"],
                                    entry, inherited=True)
     return symbols
 
 
-def _public_namespace_symbols(tu, root_ns, filters, file_patterns):
+def _public_namespace_symbols(tu, root_ns, filters, file_patterns, inline_ns=()):
     symbols = {}
     for cursor in tu.cursor.walk_preorder():
         kind = _KIND_MAP.get(_kind_name(cursor))
@@ -331,7 +356,7 @@ def _public_namespace_symbols(tu, root_ns, filters, file_patterns):
         if not cursor.location.file or not _file_allowed(
                 cursor.location.file.name, file_patterns):
             continue
-        parts = _parent_parts(cursor)
+        parts = _strip_inline_parts(_parent_parts(cursor), inline_ns)
         if not parts or parts[0] != root_ns:
             continue
         if _skip_symbol_name(cursor.spelling):
@@ -346,10 +371,12 @@ def _public_namespace_symbols(tu, root_ns, filters, file_patterns):
     return symbols
 
 
-def _public_symbols(tu, root_ns, filters, file_patterns):
+def _public_symbols(tu, root_ns, filters, file_patterns, inline_ns=()):
     classes = _collect_classes(tu, root_ns)
-    symbols = _public_class_symbols(classes, filters, file_patterns, root_ns)
-    symbols.update(_public_namespace_symbols(tu, root_ns, filters, file_patterns))
+    symbols = _public_class_symbols(classes, filters, file_patterns, root_ns,
+                                    inline_ns)
+    symbols.update(_public_namespace_symbols(tu, root_ns, filters, file_patterns,
+                                            inline_ns))
     return [symbols[key] for key in sorted(symbols)]
 
 
@@ -364,14 +391,25 @@ def _symbol(qualname, kind, signature, cursor_or_entry, inherited=False):
             "file": file_name, "line": line, "inherited": inherited}
 
 
+def _strip_inline(symbol, root_ns, inline):
+    parts = symbol["qualname"].split("::")
+    if len(parts) > 1 and parts[0] == root_ns and parts[1] in inline:
+        parts = [parts[0]] + parts[2:]
+        symbol = dict(symbol)
+        symbol["qualname"] = "::".join(parts)
+    return symbol
+
+
 def _surface(cfg, module, repo, surface):
     spec = cfg["modules"][module]
+    stdlib = None
     if not spec or spec.get("skip"):
         return None
     if surface == "reference":
         if not spec.get("std"):
             return None
         std = cfg["reference"]["std"]
+        stdlib = cfg["reference"].get("stdlib")
         includes = spec["std"]
         patterns = spec.get("files", [])
         tag = module + "_ref"
@@ -384,8 +422,17 @@ def _surface(cfg, module, repo, surface):
         patterns = _target_patterns(module, includes)
         tag = module + "_target"
         root_ns = cfg["target"]["namespace"]
-    tu = _parse(repo, includes, std, tag)
-    return _public_symbols(tu, root_ns, cfg["filters"], patterns)
+    tu = _parse(repo, includes, std, tag, stdlib)
+    inline = tuple(cfg["reference"].get("inline_namespaces", ())) \
+        if surface == "reference" else ()
+    symbols = _public_symbols(tu, root_ns, cfg["filters"], patterns, inline)
+    if surface == "reference":
+        import fnmatch as _fn
+        excl = cfg.get("reference_exclude", [])
+        symbols = [sym for sym in symbols
+                   if not any(_fn.fnmatchcase(sym["qualname"].split("::")[-1], pat)
+                              for pat in excl)]
+    return symbols
 
 
 def _target_patterns(module, includes):

@@ -62,7 +62,7 @@ tools/
 > python3 tools/api_diff.py --repo . --gate          # 门禁模式（未登记顶层差异 FAIL）
 > ```
 >
-> 口径：reference = 宿主 libstdc++ 的 C++14 面（按模块标准头/文件正则过滤），
+> 口径：reference = 仓库内 vendored GCC 6.4 头（C++14 严格面；按模块标准头/文件正则过滤，libstdc++ 扩展名剔除），
 > target = `cxx14` 公开头；v1 门禁只判**顶层**符号，类成员级（继承/using 展开）
 > 仅报告；预期 C/D 缺失用 `tools/config/api_inventory.json` 的
 > `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
