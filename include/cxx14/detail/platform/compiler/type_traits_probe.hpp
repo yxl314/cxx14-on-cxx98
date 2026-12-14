@@ -30,19 +30,20 @@
    但它们确是内建；直接按品牌给出经典集，避免退化成近似。 */
 #define CXX14_TT_CLASSIC 1
 #endif
-/* Clang 的 __is_* 类别内建是「上下文敏感关键字」：若本 TU 先包含了旧版
- * libstdc++（其 <bits/cpp_type_traits.h> 在 std 里声明了 __is_void /
- * __is_pointer / __is_arithmetic / __is_scalar 等同名类模板），clang 会把这些
- * 关键字降级为普通标识符（-Wkeyword-compat），此后 `__is_void(T)` 被当作
- * 函数式调用 → -Werror 下硬错误（aarch64 / GCC 13 头 + clang 18 实测，PAD-003）。
- * 判定：本头解析时若 __GLIBCXX__ 已定义（libstdc++ 已在包含链前列），clang 一律
- * 走可移植回退；否则（本头先于 libstdc++、macOS libc++、Windows MSVC STL）保持
- * 内建。两条路径在标准类型范围内语义等价（回退即 GCC 档现用实现）。 */
-#if defined(__clang__) && defined(__GLIBCXX__)
-# define CXX14_TT_CLANG_BUILTIN_KEYWORDS_OK 0
-#else
-# define CXX14_TT_CLANG_BUILTIN_KEYWORDS_OK 1
-#endif
+/* 类别/关系内建 trait 关键字（__is_void 等）**统一走可移植回退**：
+ *
+ * 1) Clang 的 __is_* 是「上下文敏感关键字」：一旦同一 TU 中先包含的宿主标准库
+ *    声明了同名标识符（典型：libstdc++ <bits/cpp_type_traits.h> 的
+ *    std::__is_void / __is_pointer / __is_arithmetic / __is_scalar），clang 会把
+ *    这些关键字降级为普通标识符（-Wkeyword-compat），此后 `__is_void(T)` 被当作
+ *    函数式调用 → -Werror 下硬错误（aarch64 / GCC 13 头 + clang 18 实测，PAD-003）。
+ *    公共头无法控制使用方 TU 的包含顺序，故不能安全依赖这些关键字。
+ * 2) 项目纪律禁止在公共头引用 libstdc++ 专有宏（如 __GLIBCXX__）做平台判别
+ *    （std_deps 门禁 S2），因此也不能按「是否 libstdc++」分流。
+ * 3) 回退实现按标准语义精确，且 GCC 全档（无这些内建）本就使用回退并通过全部
+ *    严格档 + C++14 标准模式测试；旧 clang（如 3.8）的 __has_builtin 对五项
+ *    亦为 0、同样走回退并通过。故统一回退无语义损失。
+ */
 
 #if CXX14_COMPILER_MSVC
 /* ── MSVC 19.x：经典集与现代集内建全部提供，另有 __underlying_type（按
@@ -245,11 +246,8 @@
 # define CXX14_TT_BUILTIN_IS_SIGNED 0
 # define CXX14_TT_BUILTIN_IS_UNSIGNED 0
 #else
-# if CXX14_TT_CLANG_BUILTIN_KEYWORDS_OK
-#  define CXX14_TT_PROBE_BUILTIN(x) CXX14_HAS_BUILTIN(x)
-# else
-#  define CXX14_TT_PROBE_BUILTIN(x) 0
-# endif
+/* 统一走可移植回退（详见上方说明）：探测宏恒 0，不引用宿主标准库宏。 */
+# define CXX14_TT_PROBE_BUILTIN(x) 0
 # define CXX14_TT_BUILTIN_IS_POINTER CXX14_TT_PROBE_BUILTIN(__is_pointer)
 # define CXX14_TT_BUILTIN_IS_ARRAY CXX14_TT_PROBE_BUILTIN(__is_array)
 # define CXX14_TT_BUILTIN_IS_FUNCTION CXX14_TT_PROBE_BUILTIN(__is_function)
