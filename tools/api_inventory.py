@@ -389,6 +389,9 @@ def _target_patterns(module, includes):
             patterns.append("include/cxx14/" + module + "/")
         else:
             patterns.append("include/cxx14/" + os.path.basename(header) + "$")
+    # 公开实体可能声明在 detail 头内（namespace cxx14 直接可见，如算法实现）；
+    # 允许 detail 文件参与目标面收集，避免把「实现放在 detail」误报为漏 API。
+    patterns.append("include/cxx14/detail/")
     return patterns
 
 

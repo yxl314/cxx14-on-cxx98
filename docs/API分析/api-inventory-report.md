@@ -6,67 +6,97 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 87 | 66 | 24 | 0 | 3 | 0 | 3 |
+| algorithm | 87 | 137 | 6 | 0 | 46 | 10 | 8 |
 | atomic | 132 | 126 | 35 | 6 | 20 | 15 | 4 |
-| bitset | 40 | 42 | 0 | 0 | 2 | 0 | 2 |
-| chrono | 103 | 121 | 4 | 9 | 10 | 21 | 0 |
-| concurrency | 192 | 220 | 15 | 23 | 18 | 48 | 5 |
-| container | 637 | 748 | 0 | 6 | 7 | 110 | 10 |
+| bitset | 40 | 113 | 0 | 0 | 63 | 10 | 2 |
+| chrono | 103 | 121 | 0 | 9 | 6 | 21 | 0 |
+| concurrency | 192 | 291 | 14 | 23 | 73 | 63 | 10 |
+| container | 637 | 809 | 0 | 6 | 58 | 120 | 10 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 61 | 142 | 11 | 20 | 16 | 96 | 3 |
-| functional | 32 | 35 | 6 | 4 | 5 | 8 | 7 |
-| iterator | 109 | 174 | 1 | 10 | 15 | 61 | 4 |
-| memory | 97 | 22 | 62 | 35 | 16 | 6 | 0 |
-| move（扩展） | - | 108 | - | - | - | - | - |
-| smart_ptr | 98 | 90 | 9 | 21 | 10 | 12 | 4 |
-| tuple | 37 | 26 | 5 | 9 | 3 | 0 | 12 |
+| error | 61 | 143 | 7 | 20 | 13 | 96 | 3 |
+| functional | 32 | 109 | 2 | 3 | 60 | 22 | 7 |
+| iterator | 109 | 175 | 1 | 10 | 16 | 61 | 4 |
+| memory | 97 | 99 | 32 | 35 | 49 | 21 | 5 |
+| move（扩展） | - | 109 | - | - | - | - | - |
+| smart_ptr | 98 | 161 | 7 | 21 | 65 | 27 | 4 |
+| tuple | 37 | 90 | 3 | 0 | 55 | 1 | 13 |
 | type_traits | 149 | 210 | 30 | 14 | 6 | 99 | 1 |
-| typeindex | 14 | 13 | 0 | 1 | 0 | 0 | 0 |
-| utility | 42 | 20 | 24 | 10 | 5 | 7 | 2 |
+| typeindex | 14 | 84 | 0 | 0 | 61 | 9 | 0 |
+| utility | 42 | 91 | 11 | 1 | 53 | 8 | 4 |
 | variadic（扩展） | - | 28 | - | - | - | - | - |
 
 ## algorithm
 
-### 未豁免缺失（顶层）（24）
+### 未豁免缺失（顶层）（6）
 
-- `binary_search`（function）
 - `char_traits`（class）
-- `copy`（function）
-- `copy_backward`（function）
-- `copy_n`（function）
-- `count`（function）
-- `count_if`（function）
-- `equal_range`（function）
-- `fill`（function）
-- `fill_n`（function）
-- `find`（function）
-- `find_if`（function）
 - `get_temporary_buffer`（function）
 - `istreambuf_iterator`（class）
-- `iter_swap`（function）
-- `lexicographical_compare`（function）
-- `lower_bound`（function）
-- `max`（function）
-- `min`（function）
 - `ostreambuf_iterator`（class）
 - `random_shuffle`（function）
 - `return_temporary_buffer`（function）
-- `swap_ranges`（function）
-- `upper_bound`（function）
 
-### 未登记多余（顶层）（3）
+### 未登记多余（顶层）（46）
 
+- `addressof`（function）
+- `argument_type`（alias）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal_to`（alias）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `hash`（class）
+- `identity`（alias）
 - `is_heap`（function）
 - `is_heap_until`（function）
+- `less_equal`（alias）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `make_heap`（function）
+- `make_pair`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `operator!=`（function）
+- `operator<`（function）
+- `operator<=`（function）
+- `operator==`（function）
+- `operator>`（function）
+- `operator>=`（function）
+- `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
 - `rotate`（function）
+- `sort_heap`（function）
+- `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 0、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 10、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（3）
+### 签名偏差（8）
 
+- `copy`（function）：reference=['_OI()'] target=['_OutputIterator()']
+- `copy_backward`（function）：reference=['_BI2()'] target=['_BidirectionalIterator2()']
+- `fill_n`（function）：reference=['_OI()'] target=['_OutputIterator()']
+- `max`（function）：reference=['_Tp()', 'const _Tp &()'] target=['const _Tp &()']
+- `min`（function）：reference=['_Tp()', 'const _Tp &()'] target=['const _Tp &()']
 - `minmax`（function）：reference=['pair<_Tp, _Tp>()', 'pair<const _Tp &, const _Tp &>()'] target=['pair<_Tp, _Tp>()']
 - `move`（function）：reference=['_OI()'] target=['_OutputIterator()']
 - `move_backward`（function）：reference=['_BI2()'] target=['_BidirectionalIterator2()']
@@ -167,14 +197,75 @@
 
 （无）
 
-### 未登记多余（顶层）（2）
+### 未登记多余（顶层）（63）
 
+- `addressof`（function）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `identity`（alias）
+- `iter_swap`（function）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `make_pair`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `operator!=`（function）
+- `operator<`（function）
+- `operator<=`（function）
+- `operator==`（function）
+- `operator>`（function）
+- `operator>=`（function）
+- `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
 - `ptrdiff_t`（alias）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
 - `size_t`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
+- `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 0、签名偏差 5（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 10、签名偏差 5（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（7）
 
@@ -188,22 +279,15 @@
 
 ## chrono
 
-### 未豁免缺失（顶层）（4）
+### 未豁免缺失（顶层）（0）
 
-- `ratio_add`（alias）
-- `ratio_divide`（alias）
-- `ratio_multiply`（alias）
-- `ratio_subtract`（alias）
+（无）
 
-### 未登记多余（顶层）（10）
+### 未登记多余（顶层）（6）
 
 - `int64_t`（alias）
 - `intmax_t`（alias）
 - `numeric_limits`（alias）
-- `ratio_add`（class）
-- `ratio_divide`（class）
-- `ratio_multiply`（class）
-- `ratio_subtract`（class）
 - `uint64_t`（alias）
 - `uintmax_t`（alias）
 - `value`（variable）
@@ -227,11 +311,10 @@
 
 ## concurrency
 
-### 未豁免缺失（顶层）（15）
+### 未豁免缺失（顶层）（14）
 
 - `async`（enumerator）
 - `broken_promise`（enumerator）
-- `cv_status`（enum）
 - `deferred`（enumerator）
 - `future_already_retrieved`（enumerator）
 - `future_errc`（enum）
@@ -245,15 +328,53 @@
 - `ready`（enumerator）
 - `timeout`（enumerator）
 
-### 未登记多余（顶层）（18）
+### 未登记多余（顶层）（73）
 
+- `addressof`（function）
+- `allocator_traits`（alias）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
 - `condition_variable_any`（class）
-- `cv_status`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
 - `execute_native_thread_routine`（function）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
 - `future_errc`（class）
 - `future_status`（class）
+- `greater`（alias）
+- `greater_equal`（alias）
 - `hash`（class）
+- `identity`（alias）
+- `iter_swap`（function）
 - `launch`（class）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `make_pair`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
 - `native_create`（alias）
 - `native_detach`（alias）
 - `native_join`（alias）
@@ -261,16 +382,33 @@
 - `native_t`（alias）
 - `native_time_t`（alias）
 - `native_yield`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
 - `operator=`（alias）
 - `operator==`（function）
+- `pair`（class）
+- `plus`（alias）
+- `pointer_traits`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
 - `thread`（class）
 - `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 23、多余 48、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
+- 缺失 23、多余 63、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（30）
+### 签名偏差（35）
 
 - `async`（function）：reference=['future<__async_result_of<_Fn, _Args...>>()'] target=['future<typename __async_res_2<_Fn, _A0>::type>()', 'future<typename __async_result_of<_Fn, null_type>::type>()', 'future<typename __async_result_of<_Fn, typelist<_A0, null_type> >::type>()']
 - `condition_variable::condition_variable`（member）：reference=['void()', 'void(const condition_variable &)'] target=['void()']
@@ -283,7 +421,12 @@
 - `mutex::mutex`（member）：reference=['void()', 'void(const mutex &)'] target=['void()']
 - `notify_all_at_thread_exit`（function）：reference=['void(condition_variable &,unique_lock<mutex>)'] target=['void(condition_variable &,const cxx14::tag<unique_lock<mutex> > &)', 'void(condition_variable &,unique_lock<mutex>)']
 - `once_flag::once_flag`（member）：reference=['void()', 'void(const once_flag &)'] target=['void()']
+- `operator!=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator&`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch::_enum)']
+- `operator<`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
+- `operator<=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
+- `operator>`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
+- `operator>=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator|`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch::_enum)']
 - `promise::operator=`（member）：reference=['promise<_Res> &(const promise<_Res> &)', 'promise<_Res> &(promise<_Res> &&)', 'promise<void> &(const promise<void> &)'] target=['_Derived &(const tag<_Derived> &)']
 - `promise::promise`（member）：reference=['void()', 'void(const promise<_Res> &)', 'void(const promise<void> &)'] target=['void()', 'void(const tag<promise<_Res> > &)', 'void(const tag<promise<void> > &)']
@@ -309,19 +452,70 @@
 
 （无）
 
-### 未登记多余（顶层）（7）
+### 未登记多余（顶层）（58）
 
+- `addressof`（function）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
 - `copy`（function）
 - `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
 - `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
 - `hash`（class）
+- `identity`（alias）
+- `iter_swap`（function）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `make_pair`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
 - `ptrdiff_t`（alias）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
 - `size_t`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
 - `tuple_element_index_out_of_bounds_369`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 110、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
+- 缺失 6、多余 120、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（110）
 
@@ -457,37 +651,30 @@
 
 ## error
 
-### 未豁免缺失（顶层）（11）
+### 未豁免缺失（顶层）（7）
 
-- `bad_exception`（class）
-- `exception`（class）
 - `get_terminate`（function）
 - `get_unexpected`（function）
 - `hash`（class）
-- `set_terminate`（function）
 - `set_unexpected`（function）
-- `terminate`（function）
 - `uncaught_exception`（function）
 - `unexpected`（function）
 - `unexpected_handler`（alias）
 
-### 未登记多余（顶层）（16）
+### 未登记多余（顶层）（13）
 
-- `bad_exception`（alias）
+- `addressof`（function）
 - `current_exception`（function）
 - `errc`（class）
 - `error_category`（class）
-- `exception`（alias）
 - `exception_ptr`（alias）
 - `generic_category`（function）
 - `make_exception_ptr`（function）
 - `nested_exception`（class）
 - `rethrow_exception`（function）
 - `rethrow_if_nested`（function）
-- `set_terminate`（alias）
 - `string`（alias）
 - `system_category`（function）
-- `terminate`（alias）
 - `throw_with_nested`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
@@ -505,31 +692,83 @@
 
 ## functional
 
-### 未豁免缺失（顶层）（6）
+### 未豁免缺失（顶层）（2）
 
-- `argument_type`（alias）
 - `first_argument_type`（alias）
-- `hash`（class）
-- `operator!=`（function）
-- `operator==`（function）
 - `second_argument_type`（alias）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（60）
 
+- `addressof`（function）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `identity`（alias）
 - `invoke`（alias）
 - `is_reference_wrapper`（class）
+- `iter_swap`（function）
 - `less`（class）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `make_pair`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `operator<`（function）
+- `operator<=`（function）
+- `operator>`（function）
+- `operator>=`（function）
+- `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
 - `result_of`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
 - `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 4、多余 8、签名偏差 1（类继承/using 展开的完整比对见后续阶段）
+- 缺失 3、多余 22、签名偏差 2（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（8）
+### 签名偏差（9）
 
 - `bind`（function）：reference=['typename _Bind_helper<__is_socketlike<_Func>::value, _Func, _BoundArgs...>::type()', 'typename _Bindres_helper<_Result, _Func, _BoundArgs...>::type()'] target=['_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type ()>()', '_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type (typename decay<const _B0 &>::type)>()', '_Bind<typename _Maybe_wrap_member_pointer<typename decay<_Func>::type>::type (typename decay<const _B0 &>::type, typename decay<const _B1 &>::type)>()']
 - `cref`（function）：reference=['reference_wrapper<const _Tp>()', 'void()'] target=['reference_wrapper<const _Tp>()']
+- `hash::operator()`（member）：reference=['size_t(bool)', 'size_t(char)', 'size_t(char16_t)'] target=['::std::size_t(_Tp)', '::std::size_t(bool)', '::std::size_t(char)']
 - `mem_fn`（function）：reference=['_Mem_fn<_Tp _Class::*>()'] target=['detail::functional::_Mem_fn<_Tp _Class::*>()']
 - `operator()`（function）：reference=['_CVArg &&()', '_Result()', '_Safe_tuple_element_t<(is_placeholder<_Arg>::value - 1), _Tuple> &&()'] target=['_Result()', 'typename _Bind_result_of<_Functor, _B0, typelist<_A1, null_type> >::type()', 'typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, null_type> > >::type()']
 - `operator=`（function）：reference=['_Requires<_Callable<_Functor>, function<_Res (_ArgTypes...)> &>()', 'function<_Res (_ArgTypes...)> &()'] target=['typename enable_if<detail::functional::__is_lvalue_callable_0<_Functor, _Res>::value, function<_Res ()> &>::type()', 'typename enable_if<detail::functional::__is_lvalue_callable_1<_Functor, _Res, _A1>::value, function<_Res (_A1)> &>::type()', 'typename enable_if<detail::functional::__is_lvalue_callable_2<_Functor, _Res, _A1, _A2>::value, function<_Res (_A1, _A2)> &>::type()']
@@ -543,8 +782,9 @@
 
 - `iterator`（class）
 
-### 未登记多余（顶层）（15）
+### 未登记多余（顶层）（16）
 
+- `addressof`（function）
 - `begin`（function）
 - `cbegin`（function）
 - `cend`（function）
@@ -579,46 +819,24 @@
 
 ## memory
 
-### 未豁免缺失（顶层）（62）
+### 未豁免缺失（顶层）（32）
 
-- `align`（function）
-- `allocator`（class）
-- `allocator`（function）
-- `allocator_traits`（class）
 - `allocator_type`（alias）
 - `char_traits`（class）
 - `const_pointer`（alias）
 - `const_void_pointer`（alias）
 - `construct`（function）
-- `copy`（function）
-- `copy_backward`（function）
-- `declare_no_pointers`（function）
-- `declare_reachable`（function）
-- `destroy`（function）
 - `difference_type`（alias）
 - `element_type`（alias）
-- `equal`（function）
-- `fill`（function）
-- `fill_n`（function）
-- `get_pointer_safety`（function）
 - `get_temporary_buffer`（function）
 - `is_always_equal`（alias）
 - `is_permutation`（function）
 - `istreambuf_iterator`（class）
-- `iter_swap`（function）
-- `lexicographical_compare`（function）
-- `lower_bound`（function）
-- `max`（function）
-- `min`（function）
 - `mismatch`（function）
 - `move`（function）
 - `move_backward`（function）
-- `operator!=`（function）
-- `operator==`（function）
 - `ostreambuf_iterator`（class）
 - `pointer`（alias）
-- `pointer_safety`（enum）
-- `pointer_traits`（class）
 - `preferred`（enumerator）
 - `propagate_on_container_copy_assignment`（alias）
 - `propagate_on_container_move_assignment`（alias）
@@ -633,39 +851,72 @@
 - `size_type`（alias）
 - `strict`（enumerator）
 - `swap`（alias）
-- `swap_ranges`（function）
-- `type`（alias）
-- `undeclare_no_pointers`（function）
-- `undeclare_reachable`（function）
-- `uninitialized_copy`（function）
-- `uninitialized_copy_n`（function）
-- `uninitialized_fill`（function）
-- `uninitialized_fill_n`（function）
 - `value_type`（alias）
 - `void_pointer`（alias）
 
-### 未登记多余（顶层）（16）
+### 未登记多余（顶层）（49）
 
-- `align`（alias）
-- `allocator`（alias）
+- `addressof`（function）
 - `allocator_arg`（alias）
 - `allocator_arg_t`（alias）
-- `allocator_traits`（alias）
-- `declare_no_pointers`（alias）
-- `declare_reachable`（alias）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
 - `default_delete`（alias）
-- `get_pointer_safety`（alias）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `hash`（class）
+- `identity`（alias）
+- `less_equal`（alias）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `make_heap`（function）
+- `make_pair`（function）
 - `make_unique`（alias）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
 - `new_allocator`（alias）
-- `pointer_safety`（alias）
-- `pointer_traits`（alias）
-- `undeclare_no_pointers`（alias）
-- `undeclare_reachable`（alias）
+- `not_equal_to`（alias）
+- `operator<`（function）
+- `operator<=`（function）
+- `operator>`（function）
+- `operator>=`（function）
+- `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
+- `sort_heap`（function）
+- `uninitialized_default_n`（function）
+- `upper_bound`（function）
 - `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 35、多余 6、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 35、多余 21、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+
+### 签名偏差（5）
+
+- `copy`（function）：reference=['_OI()'] target=['_OutputIterator()']
+- `copy_backward`（function）：reference=['_BI2()'] target=['_BidirectionalIterator2()']
+- `fill_n`（function）：reference=['_OI()'] target=['_OutputIterator()']
+- `operator!=`（function）：reference=['bool()', 'bool(const allocator<_Tp> &,const allocator<_Tp> &)'] target=['bool()']
+- `operator==`（function）：reference=['bool()', 'bool(const allocator<_Tp> &,const allocator<_Tp> &)'] target=['bool()']
 
 ## move
 
@@ -683,7 +934,7 @@
 
 ## smart_ptr
 
-### 未豁免缺失（顶层）（9）
+### 未豁免缺失（顶层）（7）
 
 - `atomic_compare_exchange_strong_explicit`（function）
 - `atomic_compare_exchange_weak_explicit`（function）
@@ -691,26 +942,79 @@
 - `atomic_load_explicit`（function）
 - `atomic_store_explicit`（function）
 - `auto_ptr`（class）
-- `default_delete`（class）
-- `default_delete`（function）
 - `operator()`（function）
 
-### 未登记多余（顶层）（10）
+### 未登记多余（顶层）（65）
 
+- `addressof`（function）
 - `allocator`（alias）
 - `allocator_traits`（alias）
+- `argument_type`（alias）
 - `binary_function`（class）
-- `default_delete`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
 - `get`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `hash`（class）
+- `identity`（alias）
+- `iter_swap`（function）
 - `less`（class）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `make_pair`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
 - `nullptr_t`（alias）
+- `pair`（class）
+- `plus`（alias）
+- `pointer_traits`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
 - `reference_wrapper`（class）
+- `result_type`（alias）
 - `size_t`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
+- `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 - `value`（enumerator）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 21、多余 12、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
+- 缺失 21、多余 27、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（14）
 
@@ -731,36 +1035,90 @@
 
 ## tuple
 
-### 未豁免缺失（顶层）（5）
+### 未豁免缺失（顶层）（3）
 
 - `array`（class）
 - `complex`（class）
-- `make_pair`（function）
-- `pair`（class）
 - `tuple`（function）
 
-### 未登记多余（顶层）（3）
+### 未登记多余（顶层）（55）
 
+- `addressof`（function）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `hash`（class）
+- `identity`（alias）
 - `ignore`（variable）
+- `iter_swap`（function）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
 - `reference_wrapper`（class）
+- `result_type`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
 - `tuple_element_index_out_of_bounds_1575`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 9、多余 0、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 1、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（16）
+### 签名偏差（20）
 
 - `forward_as_tuple`（function）：reference=['tuple<_Elements &&...>()'] target=['tuple<>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>()']
 - `get`（function）：reference=['_Tp &&()', '_Tp &()', '__enable_if_t<(__i >= sizeof...(_Elements))>()'] target=['typename detail::__tuple_get_enable<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, _Tp, typename detail::tuple_cref<_Tp>::type>::type()', 'typename detail::__tuple_get_enable<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, _Tp, typename detail::tuple_ref<_Tp>::type>::type()', 'typename detail::tuple_cref<typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >::type>::type()']
+- `make_pair`（function）：reference=['pair<typename __decay_and_strip<_T1>::__type, typename __decay_and_strip<_T2>::__type>()'] target=['pair<typename detail::__pair_decay_and_strip<_T1>::__type, typename detail::__pair_decay_and_strip<_T2>::__type>()']
 - `make_tuple`（function）：reference=['tuple<typename __decay_and_strip<_Elements>::__type...>()'] target=['tuple<>()', 'tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type, typename detail::__decay_and_strip<_M7>::__type>()', 'tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type>()']
-- `operator!=`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
-- `operator<`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
-- `operator<=`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator!=`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator<`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator<=`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
 - `operator=`（function）：reference=['__enable_if_t<__assignable<_U1, _U2>(), tuple<_T1, _T2> &>()', '__enable_if_t<__assignable<const _U1 &, const _U2 &>(), tuple<_T1, _T2> &>()'] target=['_Tuple_impl<_Idx, typelist<_T0, null_type> > &()', '_Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type> > > &()', '_Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type> > > > &()']
-- `operator==`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
-- `operator>`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
-- `operator>=`（function）：reference=['bool()'] target=['typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator==`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator>`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `operator>=`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
+- `pair::operator=`（function）：reference=['typename enable_if<__and_<is_assignable<_T1 &, _U1 &&>, is_assignable<_T2 &, _U2 &&>>::value, pair<_T1, _T2> &>::type()', 'typename enable_if<__and_<is_assignable<_T1 &, const _U1 &>, is_assignable<_T2 &, const _U2 &>>::value, pair<_T1, _T2> &>::type()'] target=['typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value && detail::__pair_assignable_from<_T2, _U2>::value, pair<_T1, _T2> &>::type()']
+- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(__conditional_t<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __nonesuch &>)', 'pair<_T1, _T2> &(__conditional_t<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __nonesuch &&>)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
 - `tie`（function）：reference=['tuple<_Elements &...>()'] target=['tuple<>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>()']
 - `tuple::operator=`（function）：reference=['__enable_if_t<__assignable<_UElements...>(), tuple<_Elements...> &>()', '__enable_if_t<__assignable<const _UElements &...>(), tuple<_Elements...> &>()'] target=['typename cxx14::enable_if<detail::tuple_arity<_T0, _T1>::value == 2 && detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()', 'typename cxx14::enable_if<detail::tuple_arity<_T0, _T1>::value == 2 && detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()', 'typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()']
 - `tuple::operator=`（member）：reference=['tuple<_Elements...> &(__conditional_t<__assignable<_Elements...>(), tuple<_Elements...> &&, __nonesuch &&>)', 'tuple<_Elements...> &(__conditional_t<__assignable<const _Elements &...>(), const tuple<_Elements...> &, const __nonesuch &>)'] target=['tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &)', 'tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &)']
@@ -826,36 +1184,48 @@
 
 （无）
 
-### 未登记多余（顶层）（0）
-
-（无）
-
-### 成员级差异（v1 仅报告，未纳入门禁）
-
-- 缺失 1、多余 0、签名偏差 2（类继承/using 展开的完整比对见后续阶段）
-
-### 签名偏差（2）
-
-- `type_index::hash_code`（member）：reference=['size_t()'] target=['::std::size_t()']
-- `type_index::type_index`（member）：reference=['void(const type_info &)'] target=['void(const ::std::type_info &)']
-
-## utility
-
-### 未豁免缺失（顶层）（24）
+### 未登记多余（顶层）（61）
 
 - `addressof`（function）
-- `array`（class）
-- `complex`（class）
-- `exchange`（function）
-- `forward`（function）
-- `ignore`（variable）
-- `index_sequence`（alias）
-- `index_sequence_for`（alias）
-- `make_index_sequence`（alias）
-- `make_integer_sequence`（alias）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `identity`（alias）
+- `iter_swap`（function）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
 - `make_pair`（function）
-- `move`（function）
-- `move_if_noexcept`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
 - `operator!=`（function）
 - `operator<`（function）
 - `operator<=`（function）
@@ -863,26 +1233,115 @@
 - `operator>`（function）
 - `operator>=`（function）
 - `pair`（class）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
+- `sort_heap`（function）
+- `swap_ranges`（function）
+- `type`（alias）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
+
+### 成员级差异（v1 仅报告，未纳入门禁）
+
+- 缺失 0、多余 9、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+
+### 签名偏差（3）
+
+- `hash::operator()`（member）：reference=['size_t(const type_index &)'] target=['::std::size_t(_Tp)', '::std::size_t(bool)', '::std::size_t(char)']
+- `type_index::hash_code`（member）：reference=['size_t()'] target=['::std::size_t()']
+- `type_index::type_index`（member）：reference=['void(const type_info &)'] target=['void(const ::std::type_info &)']
+
+## utility
+
+### 未豁免缺失（顶层）（11）
+
+- `array`（class）
+- `complex`（class）
+- `exchange`（function）
+- `forward`（function）
+- `ignore`（variable）
+- `move`（function）
+- `move_if_noexcept`（function）
 - `tuple`（class）
 - `tuple_element`（class）
 - `tuple_element_t`（alias）
 - `tuple_size`（class）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（53）
 
-- `index_sequence`（class）
-- `index_sequence_for`（class）
-- `make_index_sequence`（class）
-- `make_integer_sequence`（class）
+- `argument_type`（alias）
+- `binary_search`（function）
+- `bit_and`（alias）
+- `bit_or`（alias）
+- `bit_xor`（alias）
+- `copy`（function）
+- `copy_backward`（function）
+- `copy_n`（function）
+- `count`（function）
+- `count_if`（function）
+- `destroy`（function）
+- `destroy_n`（function）
+- `divides`（alias）
+- `equal`（function）
+- `equal_range`（function）
+- `equal_to`（alias）
+- `fill`（function）
+- `fill_n`（function）
+- `find`（function）
+- `find_if`（function）
+- `greater`（alias）
+- `greater_equal`（alias）
+- `hash`（class）
+- `identity`（alias）
+- `iter_swap`（function）
+- `less_equal`（alias）
+- `lexicographical_compare`（function）
+- `logical_and`（alias）
+- `logical_not`（alias）
+- `logical_or`（alias）
+- `lower_bound`（function）
+- `make_heap`（function）
+- `max`（function）
+- `min`（function）
+- `minus`（alias）
+- `modulus`（alias）
+- `multiplies`（alias）
+- `negate`（alias）
+- `not_equal_to`（alias）
+- `plus`（alias）
+- `pop_heap`（function）
+- `push_heap`（function）
+- `reference_wrapper`（class）
+- `result_type`（alias）
 - `seq_at`（class）
+- `sort_heap`（function）
+- `swap_ranges`（function）
+- `uninitialized_copy`（function）
+- `uninitialized_copy_n`（function）
+- `uninitialized_default_n`（function）
+- `uninitialized_fill`（function）
+- `uninitialized_fill_n`（function）
+- `upper_bound`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 10、多余 7、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 1、多余 8、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（2）
+### 签名偏差（7）
 
+- `addressof`（function）：reference=['_Tp *()', 'const _Tp *()'] target=['_Tp *()']
 - `get`（function）：reference=['_Tp &&()', '_Tp &()', '__tuple_element_t<__i, tuple<_Elements...>> &&()'] target=['tag<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>()', 'typename detail::__pair_lref<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type()', 'typename detail::__pair_param<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type()']
+- `make_pair`（function）：reference=['pair<typename __decay_and_strip<_T1>::__type, typename __decay_and_strip<_T2>::__type>()'] target=['pair<typename detail::__pair_decay_and_strip<_T1>::__type, typename detail::__pair_decay_and_strip<_T2>::__type>()']
+- `pair::operator=`（function）：reference=['typename enable_if<__and_<is_assignable<_T1 &, _U1 &&>, is_assignable<_T2 &, _U2 &&>>::value, pair<_T1, _T2> &>::type()', 'typename enable_if<__and_<is_assignable<_T1 &, const _U1 &>, is_assignable<_T2 &, const _U2 &>>::value, pair<_T1, _T2> &>::type()'] target=['typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value && detail::__pair_assignable_from<_T2, _U2>::value, pair<_T1, _T2> &>::type()']
+- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(__conditional_t<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __nonesuch &>)', 'pair<_T1, _T2> &(__conditional_t<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __nonesuch &&>)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
 - `swap`（function）：reference=['typename enable_if<__and_<__not_<__is_tuple_like<_Tp>>, is_move_constructible<_Tp>, is_move_assignable<_Tp>>::value>::type()', 'typename enable_if<__is_swappable<_Tp>::value>::type()', 'void()'] target=['void()']
 
 ## variadic

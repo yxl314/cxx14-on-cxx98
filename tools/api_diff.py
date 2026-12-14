@@ -71,6 +71,25 @@ def _index(symbols):
     return out
 
 
+def _name_kinds(index):
+    names = {}
+    for name, kind in index:
+        names.setdefault(name, set()).add(kind)
+    return names
+
+
+def _compatible(ref_kind, tgt_kind):
+    if ref_kind == tgt_kind:
+        return True
+    if tgt_kind == "alias" and ref_kind in ("class", "function", "enum",
+                                           "variable", "alias", "enumerator"):
+        return True
+    if ref_kind == "alias" and tgt_kind in ("class", "function", "enum",
+                                           "variable"):
+        return True
+    return False
+
+
 def _exempt(name, kind, patterns):
     full = name if kind not in ("member", "field") else name
     return _match_any(full, patterns) or _match_any(full.split("::")[-1], patterns)
@@ -89,11 +108,15 @@ def _diff_module(module, ref_payload, tgt_payload, cfg):
     missing_allow += list(module_cfg.get("exempt_missing", []))
     extra_allow = list(cfg.get("allowed_extra", []))
     extra_allow += list(module_cfg.get("allowed_extra", []))
+    ref_names = _name_kinds(ref)
+    tgt_names = _name_kinds(tgt)
     missing, missing_exempt = [], []
     for key in sorted(ref):
         if key in tgt:
             continue
         name, kind = key
+        if any(_compatible(kind, other) for other in tgt_names.get(name, ())):
+            continue
         item = {"qualname": name, "kind": kind}
         if _exempt(name, kind, missing_allow):
             missing_exempt.append(item)
@@ -104,6 +127,8 @@ def _diff_module(module, ref_payload, tgt_payload, cfg):
         if key in ref:
             continue
         name, kind = key
+        if any(_compatible(other, kind) for other in ref_names.get(name, ())):
+            continue
         item = {"qualname": name, "kind": kind}
         if _exempt(name, kind, extra_allow):
             extra_allowed.append(item)
