@@ -599,4 +599,19 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(tools_audit_guard "cxx14_infra")
   endif()
 
+  # API 清单完整性门禁（reference C++14 面 ↔ cxx14 伞头公开面）。
+  # 依赖 clang++ + libclang Python 绑定；依赖缺失时工具退出 77 → CTest Skipped
+  #（可选分析依赖不把矩阵变红），有依赖时对未登记缺失严格 FAIL。
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_inventory_gate.py")
+    cxx14_add_test_command(api_inventory_guard ${Python3_EXECUTABLE}
+      "${CXX14_TOOLS_DIR}/api_inventory_gate.py" --repo "${CXX14_REPO_ROOT}"
+      --out-dir "${CMAKE_BINARY_DIR}/api-inventory")
+    set_tests_properties(api_inventory_guard PROPERTIES TIMEOUT 1800
+                         ENVIRONMENT "${CXX14_PY_GATE_ENV}")
+    if(NOT CMAKE_VERSION VERSION_LESS "3.9")
+      set_tests_properties(api_inventory_guard PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    cxx14_set_test_labels(api_inventory_guard "cxx14_infra")
+  endif()
+
 endif() # CXX14_ENABLE_INFRA_TESTS

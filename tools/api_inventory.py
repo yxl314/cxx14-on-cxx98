@@ -89,11 +89,18 @@ _LIBCLANG_CANDIDATES = (
 )
 
 
+_LIBCLANG_READY = [False]
+
+
 def _configure_libclang():
+    if _LIBCLANG_READY[0]:
+        return ""
     for path in _LIBCLANG_CANDIDATES:
         if os.path.exists(path):
             _ci.Config.set_library_file(path)
+            _LIBCLANG_READY[0] = True
             return path
+    _LIBCLANG_READY[0] = True
     return ""
 
 
@@ -149,7 +156,7 @@ def _parent_parts(cursor):
     parent = cursor.semantic_parent
     class_kinds = (_ci.CursorKind.NAMESPACE, _ci.CursorKind.CLASS_DECL,
                    _ci.CursorKind.CLASS_TEMPLATE, _ci.CursorKind.STRUCT_DECL,
-                   _ci.CursorKind.UNION_DECL)
+                   _ci.CursorKind.UNION_DECL, _ci.CursorKind.ENUM_DECL)
     while parent is not None:
         try:
             parent_kind = parent.kind
@@ -413,29 +420,24 @@ def _parse_args(argv):
                         help="输出目录（相对 --repo，默认 data/api）")
     parser.add_argument("--list-modules", action="store_true",
                         help="列出配置中的模块后退出")
+    parser.add_argument("--umbrella", action="store_true",
+                        help="只提取伞头 <cxx14/cxx14.hpp> 的全局目标面")
     return parser.parse_args(argv)
 
 
-def main(argv=None):
-    args = _parse_args(argv or sys.argv[1:])
-    repo = os.path.abspath(args.repo)
-    cfg = _load_json(args.config)
-    modules = sorted(cfg["modules"])
-    if args.list_modules:
-        for name in modules:
-            kind = "extension" if cfg["modules"][name] is None else "standard"
-            print("%-12s %s" % (name, kind))
-        return 0
-    _require_libclang()
-    selected = args.module or modules
-    unknown = [m for m in selected if m not in cfg["modules"]]
-    if unknown:
-        print("ERROR: 未知模块 %s" % ",".join(unknown), file=sys.stderr)
-        return 2
-    out_dir = os.path.join(repo, args.out_dir)
-    surfaces = ("reference", "target") if args.surface == "all" else (args.surface,)
+def _run_umbrella(cfg, repo, out_dir):
+    tu = _parse(repo, ["cxx14/cxx14.hpp"], "c++98", "umbrella")
+    symbols = _public_symbols(tu, cfg["target"]["namespace"], cfg["filters"],
+                              ["include/cxx14/"])
+    path = os.path.join(out_dir, "umbrella-target.json")
+    _write_json(path, {"module": "__umbrella__", "surface": "target",
+                       "count": len(symbols), "symbols": symbols})
+    print("%-12s %-9s %4d -> %s" % ("umbrella", "target", len(symbols), path))
+
+
+def _run_surfaces(cfg, modules, repo, surfaces, out_dir):
     for surface in surfaces:
-        for module in selected:
+        for module in modules:
             try:
                 symbols = _surface(cfg, module, repo, surface)
             except SystemExit as exc:
@@ -450,6 +452,36 @@ def main(argv=None):
             _write_json(path, payload)
             print("%-12s %-9s %4d -> %s" % (module, surface, len(symbols), path))
     return 0
+
+
+def _resolve_modules(cfg, requested):
+    selected = requested or sorted(cfg["modules"])
+    unknown = [name for name in selected if name not in cfg["modules"]]
+    if unknown:
+        print("ERROR: 未知模块 %s" % ",".join(unknown), file=sys.stderr)
+        return None
+    return selected
+
+
+def main(argv=None):
+    args = _parse_args(argv or sys.argv[1:])
+    repo = os.path.abspath(args.repo)
+    cfg = _load_json(args.config)
+    if args.list_modules:
+        for name in sorted(cfg["modules"]):
+            kind = "extension" if cfg["modules"][name] is None else "standard"
+            print("%-12s %s" % (name, kind))
+        return 0
+    _require_libclang()
+    modules = _resolve_modules(cfg, args.module)
+    if modules is None:
+        return 2
+    out_dir = os.path.join(repo, args.out_dir)
+    if args.umbrella:
+        _run_umbrella(cfg, repo, out_dir)
+        return 0
+    surfaces = ("reference", "target") if args.surface == "all" else (args.surface,)
+    return _run_surfaces(cfg, modules, repo, surfaces, out_dir)
 
 
 if __name__ == "__main__":

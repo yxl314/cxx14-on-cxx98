@@ -101,11 +101,11 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
-测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 11 项 INFRA 门禁
+测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 12 项 INFRA 门禁
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
-（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计；新编译器参考
-226 公开 + 11 infra = 237），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；新编译器参考
+237 公开 + 12 infra = 249），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
@@ -136,7 +136,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 |---|---|
 | [docs/cxx14兼容说明.md](docs/cxx14兼容说明.md) | 原本写法 ↔ 兼容写法对照（语言特性/移动/STL/智能指针/并发/时间/平台） |
 | [docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 17 模块能力与边界总表（A/B/C/D） |
-| [docs/API分析/](docs/API分析/) | 五域差分与模拟分析 |
+| [docs/API分析/](docs/API分析/) | 20 模块差分与模拟分析（每模块一篇） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
 
