@@ -7,7 +7,7 @@
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | algorithm | 86 | 137 | 0 | 0 | 46 | 10 | 8 |
-| atomic | 122 | 142 | 0 | 6 | 38 | 16 | 2 |
+| atomic | 122 | 134 | 0 | 6 | 30 | 16 | 2 |
 | bitset | 40 | 113 | 0 | 0 | 63 | 10 | 2 |
 | chrono | 104 | 121 | 0 | 8 | 6 | 19 | 0 |
 | concurrency | 213 | 281 | 0 | 31 | 67 | 34 | 11 |
@@ -102,7 +102,7 @@
 
 （无）
 
-### 未登记多余（顶层）（38）
+### 未登记多余（顶层）（30）
 
 - `atomic_int16_t`（alias）
 - `atomic_int32_t`（alias）
@@ -114,10 +114,6 @@
 - `atomic_uint64_t`（alias）
 - `atomic_uint8_t`（alias）
 - `difference_type`（alias）
-- `int16_t`（alias）
-- `int32_t`（alias）
-- `int64_t`（alias）
-- `int8_t`（alias）
 - `int_fast16_t`（alias）
 - `int_fast32_t`（alias）
 - `int_fast64_t`（alias）
@@ -128,10 +124,6 @@
 - `int_least8_t`（alias）
 - `intptr_t`（alias）
 - `spinlock`（class）
-- `uint16_t`（alias）
-- `uint32_t`（alias）
-- `uint64_t`（alias）
-- `uint8_t`（alias）
 - `uint_fast16_t`（alias）
 - `uint_fast32_t`（alias）
 - `uint_fast64_t`（alias）
