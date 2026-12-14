@@ -22,7 +22,7 @@
 | 组 | 判定 | 说明 / 边界 |
 |---|---|---|
 | `size_t` / `ptrdiff_t` | **A** | 与 `::std::size_t`/`::std::ptrdiff_t` 同一类型（using 转发） |
-| `max_align_t` | **A（B：对齐数值平台相关）** | GNU/Clang 用无参 `__attribute__((aligned))`（实测 i386/x86_64 = 16）；MSVC 用自然 ABI 最大对齐（x86/x64 = 8，与 MSVC `std::max_align_t` 一致）；对齐不小于 C++11 `std::max_align_t` |
+| `max_align_t` | **A（B：对齐数值平台相关）** | GNU/Clang 用无参 `__attribute__((aligned))`（实测 i386/x86_64 = 16、**macOS arm64 AppleClang = 16**）；MSVC 用自然 ABI 最大对齐（x86/x64 = 8，与 MSVC `std::max_align_t` 一致）；对齐不小于 C++11 `std::max_align_t`（arm64 上 16 > libc++ 的 8，属 B 类过对齐，POD 载体安全） |
 | `offsetof` | **A** | 转发宿主 C 标准宏 |
 | `nullptr_t` | **C** | C++98 无 `nullptr` 关键字，不提供 |
 
