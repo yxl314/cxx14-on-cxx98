@@ -238,7 +238,7 @@ TEST(AtomicTypes, DefaultConstructionGivesDeterministicValue)
 
 // §1.5 别名表：每个别名必须指向对应 atomic<底座类型> 的同一类型。映射错误 =
 // 本用例编译失败（比运行期断言更强）。表无 `#` 列，门禁不要求契约标记。
-TEST(AtomicTypes, ThirtyFiveAliasesMapToExpectedSpecializations)
+TEST(AtomicTypes, FortyThreeAliasesMapToExpectedSpecializations)
 {
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_bool, cxx14::atomic<bool> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_char, cxx14::atomic<char> >::value));
@@ -262,6 +262,23 @@ TEST(AtomicTypes, ThirtyFiveAliasesMapToExpectedSpecializations)
                               cxx14::atomic<cxx14::atomic_llong::value_type> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_ullong,
                               cxx14::atomic<cxx14::atomic_ullong::value_type> >::value));
+
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int8_t,
+                              cxx14::atomic<cxx14::int8_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_uint8_t,
+                              cxx14::atomic<cxx14::uint8_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int16_t,
+                              cxx14::atomic<cxx14::int16_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_uint16_t,
+                              cxx14::atomic<cxx14::uint16_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int32_t,
+                              cxx14::atomic<cxx14::int32_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_uint32_t,
+                              cxx14::atomic<cxx14::uint32_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int64_t,
+                              cxx14::atomic<cxx14::int64_t> >::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_uint64_t,
+                              cxx14::atomic<cxx14::uint64_t> >::value));
 
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int_least8_t,
                               cxx14::atomic<cxx14::int_least8_t> >::value));

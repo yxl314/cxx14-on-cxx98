@@ -76,6 +76,14 @@ namespace cxx14
 /* 定宽整型别名取自 detail 头（C++98 无 <cstdint>），提入 cxx14 作用域以保留 GCC 原文的未限定拼写。
  * atomic_intmax_t/atomic_uintmax_t 须用 detail:: 限定：<chrono> 在 cxx14 作用域给了 intmax_t
  * 的 long long 形制，与 <cstdint> 形制同名不同类型，伞头下会冲突。 */
+using detail::int8_t;
+using detail::int16_t;
+using detail::int32_t;
+using detail::int64_t;
+using detail::uint8_t;
+using detail::uint16_t;
+using detail::uint32_t;
+using detail::uint64_t;
 using detail::int_least8_t;
 using detail::int_least16_t;
 using detail::int_least32_t;
@@ -1877,6 +1885,22 @@ using namespace detail::atomic_builtin_shim;
   typedef atomic<detail::cxx14_unsigned_long_long>	atomic_ullong;
 
   typedef atomic<wchar_t>		atomic_wchar_t;
+
+  typedef atomic<int8_t>		atomic_int8_t;
+
+  typedef atomic<uint8_t>		atomic_uint8_t;
+
+  typedef atomic<int16_t>		atomic_int16_t;
+
+  typedef atomic<uint16_t>		atomic_uint16_t;
+
+  typedef atomic<int32_t>		atomic_int32_t;
+
+  typedef atomic<uint32_t>		atomic_uint32_t;
+
+  typedef atomic<int64_t>		atomic_int64_t;
+
+  typedef atomic<uint64_t>		atomic_uint64_t;
 
   typedef atomic<int_least8_t>		atomic_int_least8_t;
 

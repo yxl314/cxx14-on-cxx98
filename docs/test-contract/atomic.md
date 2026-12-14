@@ -9,7 +9,7 @@
 | 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
 | 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2174 行）；共 **1** 个公开头（排除 `detail/`；合计 2174 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
-| 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/cxx14差分-04-并发套件.md`（§0/§6 单序政策与后端矩阵）、`docs/cxx14模拟-04-并发套件.md` |
+| 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/API分析/02-atomic.md`（单序政策与后端矩阵） |
 | 测试目录 | `tests/unit/atomic/`（8 个 TU / 44 个 TEST）；`tests/negative/atomic/`（14 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮测试重写交付**：契约 47 行（A 24 / B 9 / C 9 / D 5）；`tests/unit/atomic/` 8 个 TU / 44 TEST；负向 14 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
@@ -67,16 +67,17 @@
 | A21 | `T atomic_fetch_add/sub/and/or/xor(CXX14_ATOMIC_BASE<T>*, T)`（整型专用） | A | 29.6.6 | 返回旧值；形参接受 `atomic<整型>*`（派生到基类转换），也可直接作用于基类 | 非 GCC 原文形参（GCC 6.4 同形参），头注释标注"非 CXX14 标准面细节" | `unit/atomic/atomic_arithmetic_test.cpp:TEST(AtomicArithmetic, FreeFetchFunctionsReturnOldValue)` | `[x]` |
 | A22 | `T* atomic_fetch_add/sub(atomic<T*>*, ptrdiff_t)` | A | 29.6.6 | 元素单位指针算术（A14） | — | `unit/atomic/atomic_pointer_test.cpp:TEST(AtomicPointer, FreeFetchAddSubUsesElementUnits)` | `[x]` |
 
-### 1.5 类型别名（[atomics.types.generic] 表 146；**35 个** = 标准 37 个别名剔除 char16_t/char32_t 两个 C 类）
+### 1.5 类型别名（[atomics.types.generic] 表 146；**43 个** = 标准 45 个别名剔除 char16_t/char32_t 两个 C 类）
 
-> 每个别名必须指向对应 `atomic<底座类型>` 的同一类型；`types_test:ThirtySixAliasesMapToExpectedSpecializations`
+> 每个别名必须指向对应 `atomic<底座类型>` 的同一类型；`types_test:FortyThreeAliasesMapToExpectedSpecializations`
 > 用"仅接受 `atomic<底座>*` 的重载"逐个编译期校验（映射错误 = 测试编译失败），并实例化读写。
 > 负向证明 `atomic_char16_t` 不提供（C7）。
 
-| 组 | 别名（共 35） | 类 | 测试 |
+| 组 | 别名（共 43） | 类 | 测试 |
 |---|---|---|---|
 | bool + 字符 | `atomic_bool`、`atomic_char`、`atomic_schar`、`atomic_uchar`、`atomic_wchar_t` | A | 同上 |
 | 短/整/长/长整 | `atomic_short`、`atomic_ushort`、`atomic_int`、`atomic_uint`、`atomic_long`、`atomic_ulong`、`atomic_llong`、`atomic_ullong` | A | 同上 |
+| 精确宽度 | `atomic_int8/16/32/64_t`、`atomic_uint8/16/32/64_t`（8） | A | 同上 |
 | least | `atomic_int_least8/16/32/64_t`、`atomic_uint_least8/16/32/64_t`（8） | A | 同上 |
 | fast | `atomic_int_fast8/16/32/64_t`、`atomic_uint_fast8/16/32/64_t`（8） | A | 同上 |
 | 指针宽度/极值 | `atomic_intptr_t`、`atomic_uintptr_t`、`atomic_size_t`、`atomic_intmax_t`、`atomic_uintmax_t`、`atomic_ptrdiff_t`（6） | A | 同上 |
@@ -218,7 +219,7 @@
 
 ## 7. 完成核对清单
 
-- [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、35 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
+- [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、43 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
 - [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 14 条负向用例
 - [x] 每契约簇有 gtest 断言（44 TEST；无恒真、无运行时跳过、无 detail include）
 - [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明

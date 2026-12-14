@@ -72,3 +72,9 @@ cxx14/container/vector.hpp:2003 sha=ec37d32af60c [EH] back() 非 const 重载签
 cxx14/container/vector.hpp:3789 sha=ee7b680d8bfe [defensive] 源元素拷贝抛出 catch 中 `if (__tmp != pointer())` 的假臂不可达：该 catch 只在源非空时可达（__xlen != 0 时 allocate 已成功，__tmp 恒非空）；真臂与释放/重抛行由 seq_strong_guarantee_paths_test.cpp 覆盖
 ## cxx14/container/list.hpp —— R2 覆盖率收口追加（2026-12-11）
 cxx14/container/list.hpp:2331 sha=83d78089ce92 [defensive] _List_node_base::_M_transfer 的 `__first != __last` 假臂：所有内部调用点（splice 区间形式、merge 两个调用点）都先保证区间非空；`this != __last` 假臂由自 splice 边界用例覆盖
+cxx14/container/deque.hpp:2405 sha=633566e2f46a [measurement] emplace 单参非 const 重载的 end() 快路径：gcov 未在该实例化块记录分支（begin() 快路径已覆盖，等价语义由 emplace 用例覆盖）
+cxx14/container/list.hpp:2114 sha=3b6318fc18ac [measurement] _M_merge 比较调用的跨实例化 lcov 块号合并残臂（block 1 全臂已覆盖等价语义；同 2072 已登记同型）
+cxx14/container/map.hpp:222 sha=29bab8dc8e45 [measurement] tag 移动 + 指定分配器构造的分配器相等比较：默认无状态分配器实例化下比较恒真、有状态运行期分派由同一条件在 gcov 归属行覆盖（同 forward_list/list/vector<bool> 同型例外）
+cxx14/container/multimap.hpp:172 sha=29bab8dc8e45 [measurement] 同 map.hpp:222：tag 移动 + 指定分配器构造的分配器相等比较 gcov 归属残臂
+cxx14/container/multiset.hpp:263 sha=29bab8dc8e45 [measurement] 同 map.hpp:222：tag 移动 + 指定分配器构造的分配器相等比较 gcov 归属残臂
+cxx14/container/vector.hpp:2559 sha=848bfa70a8e4 [measurement] _Bit_reference::operator< 的短路表达式：跨实例化 lcov 块号合并残臂（vector<bool> 比较语义由既有 bool 路径用例覆盖）
