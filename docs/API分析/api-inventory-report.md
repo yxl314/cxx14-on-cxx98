@@ -6,32 +6,30 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 89 | 68 | 26 | 0 | 5 | 0 | 3 |
-| atomic | 117 | 90 | 35 | 4 | 2 | 10 | 4 |
-| bitset | 40 | 40 | 0 | 0 | 0 | 0 | 2 |
-| chrono | 103 | 116 | 4 | 9 | 5 | 21 | 0 |
-| concurrency | 192 | 211 | 15 | 23 | 10 | 47 | 5 |
-| container | 637 | 743 | 1 | 6 | 6 | 107 | 10 |
+| algorithm | 87 | 66 | 24 | 0 | 3 | 0 | 3 |
+| atomic | 132 | 126 | 35 | 6 | 20 | 15 | 4 |
+| bitset | 40 | 42 | 0 | 0 | 2 | 0 | 2 |
+| chrono | 103 | 121 | 4 | 9 | 10 | 21 | 0 |
+| concurrency | 192 | 220 | 15 | 23 | 18 | 48 | 5 |
+| container | 637 | 748 | 0 | 6 | 7 | 110 | 10 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 61 | 135 | 12 | 20 | 10 | 96 | 3 |
-| functional | 32 | 32 | 6 | 4 | 3 | 7 | 7 |
-| iterator | 110 | 172 | 2 | 10 | 13 | 61 | 4 |
+| error | 61 | 142 | 11 | 20 | 16 | 96 | 3 |
+| functional | 32 | 35 | 6 | 4 | 5 | 8 | 7 |
+| iterator | 109 | 174 | 1 | 10 | 15 | 61 | 4 |
 | memory | 97 | 22 | 62 | 35 | 16 | 6 | 0 |
-| move（扩展） | - | 111 | - | - | - | - | - |
-| smart_ptr | 98 | 85 | 9 | 21 | 7 | 10 | 4 |
+| move（扩展） | - | 108 | - | - | - | - | - |
+| smart_ptr | 98 | 90 | 9 | 21 | 10 | 12 | 4 |
 | tuple | 37 | 26 | 5 | 9 | 3 | 0 | 12 |
-| type_traits | 149 | 209 | 30 | 14 | 5 | 99 | 1 |
+| type_traits | 149 | 210 | 30 | 14 | 6 | 99 | 1 |
 | typeindex | 14 | 13 | 0 | 1 | 0 | 0 | 0 |
 | utility | 42 | 20 | 24 | 10 | 5 | 7 | 2 |
-| variadic（扩展） | - | 37 | - | - | - | - | - |
+| variadic（扩展） | - | 28 | - | - | - | - | - |
 
 ## algorithm
 
-### 未豁免缺失（顶层）（26）
+### 未豁免缺失（顶层）（24）
 
-- `(unnamed enum at /usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/bits/stl_algo.h:1807:3)`（enum）
-- `(unnamed enum at /usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/bits/stl_algo.h:2681:3)`（enum）
 - `binary_search`（function）
 - `char_traits`（class）
 - `copy`（function）
@@ -57,10 +55,8 @@
 - `swap_ranges`（function）
 - `upper_bound`（function）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（3）
 
-- `(unnamed enum at /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/include/cxx14/algorithm/algorithm.hpp:1588:1)`（enum）
-- `(unnamed enum at /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/include/cxx14/algorithm/algorithm.hpp:2036:1)`（enum）
 - `is_heap`（function）
 - `is_heap_until`（function）
 - `rotate`（function）
@@ -115,14 +111,32 @@
 - `operator&`（function）
 - `operator|`（function）
 
-### 未登记多余（顶层）（2）
+### 未登记多余（顶层）（20）
 
 - `atomic_pointer_ops`（class）
+- `int_fast16_t`（alias）
+- `int_fast32_t`（alias）
+- `int_fast64_t`（alias）
+- `int_fast8_t`（alias）
+- `int_least16_t`（alias）
+- `int_least32_t`（alias）
+- `int_least64_t`（alias）
+- `int_least8_t`（alias）
+- `intptr_t`（alias）
 - `spinlock`（class）
+- `uint_fast16_t`（alias）
+- `uint_fast32_t`（alias）
+- `uint_fast64_t`（alias）
+- `uint_fast8_t`（alias）
+- `uint_least16_t`（alias）
+- `uint_least32_t`（alias）
+- `uint_least64_t`（alias）
+- `uint_least8_t`（alias）
+- `uintptr_t`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 4、多余 10、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
+- 缺失 6、多余 15、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（20）
 
@@ -153,9 +167,10 @@
 
 （无）
 
-### 未登记多余（顶层）（0）
+### 未登记多余（顶层）（2）
 
-（无）
+- `ptrdiff_t`（alias）
+- `size_t`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -180,12 +195,17 @@
 - `ratio_multiply`（alias）
 - `ratio_subtract`（alias）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（10）
 
+- `int64_t`（alias）
+- `intmax_t`（alias）
+- `numeric_limits`（alias）
 - `ratio_add`（class）
 - `ratio_divide`（class）
 - `ratio_multiply`（class）
 - `ratio_subtract`（class）
+- `uint64_t`（alias）
+- `uintmax_t`（alias）
 - `value`（variable）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
@@ -225,7 +245,7 @@
 - `ready`（enumerator）
 - `timeout`（enumerator）
 
-### 未登记多余（顶层）（10）
+### 未登记多余（顶层）（18）
 
 - `condition_variable_any`（class）
 - `cv_status`（alias）
@@ -234,13 +254,21 @@
 - `future_status`（class）
 - `hash`（class）
 - `launch`（class）
+- `native_create`（alias）
+- `native_detach`（alias）
+- `native_join`（alias）
+- `native_self`（alias）
+- `native_t`（alias）
+- `native_time_t`（alias）
+- `native_yield`（alias）
+- `operator=`（alias）
 - `operator==`（function）
 - `thread`（class）
 - `type`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 23、多余 47、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
+- 缺失 23、多余 48、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（30）
 
@@ -277,22 +305,23 @@
 
 ## container
 
-### 未豁免缺失（顶层）（1）
+### 未豁免缺失（顶层）（0）
 
-- `(unnamed enum at /usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/bits/stl_bvector.h:73:3)`（enum）
+（无）
 
-### 未登记多余（顶层）（6）
+### 未登记多余（顶层）（7）
 
-- `(unnamed enum at /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/include/cxx14/container/vector.hpp:2516:3)`（enum）
 - `copy`（function）
 - `copy_backward`（function）
 - `fill`（function）
 - `hash`（class）
+- `ptrdiff_t`（alias）
+- `size_t`（alias）
 - `tuple_element_index_out_of_bounds_369`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 107、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
+- 缺失 6、多余 110、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（110）
 
@@ -428,7 +457,7 @@
 
 ## error
 
-### 未豁免缺失（顶层）（12）
+### 未豁免缺失（顶层）（11）
 
 - `bad_exception`（class）
 - `exception`（class）
@@ -438,22 +467,27 @@
 - `set_terminate`（function）
 - `set_unexpected`（function）
 - `terminate`（function）
-- `terminate_handler`（alias）
 - `uncaught_exception`（function）
 - `unexpected`（function）
 - `unexpected_handler`（alias）
 
-### 未登记多余（顶层）（10）
+### 未登记多余（顶层）（16）
 
+- `bad_exception`（alias）
 - `current_exception`（function）
 - `errc`（class）
 - `error_category`（class）
+- `exception`（alias）
+- `exception_ptr`（alias）
 - `generic_category`（function）
 - `make_exception_ptr`（function）
 - `nested_exception`（class）
 - `rethrow_exception`（function）
 - `rethrow_if_nested`（function）
+- `set_terminate`（alias）
+- `string`（alias）
 - `system_category`（function）
+- `terminate`（alias）
 - `throw_with_nested`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
@@ -480,15 +514,17 @@
 - `operator==`（function）
 - `second_argument_type`（alias）
 
-### 未登记多余（顶层）（3）
+### 未登记多余（顶层）（5）
 
+- `invoke`（alias）
 - `is_reference_wrapper`（class）
 - `less`（class）
+- `result_of`（alias）
 - `type`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 4、多余 7、签名偏差 1（类继承/using 展开的完整比对见后续阶段）
+- 缺失 4、多余 8、签名偏差 1（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（8）
 
@@ -503,12 +539,11 @@
 
 ## iterator
 
-### 未豁免缺失（顶层）（2）
+### 未豁免缺失（顶层）（1）
 
-- `(unnamed enum at /usr/lib/gcc/x86_64-linux-gnu/15/../../../../include/c++/15/bits/stl_iterator.h:1828:7)`（enum）
 - `iterator`（class）
 
-### 未登记多余（顶层）（13）
+### 未登记多余（顶层）（15）
 
 - `begin`（function）
 - `cbegin`（function）
@@ -521,8 +556,10 @@
 - `normalize_iterator_category`（function）
 - `normalize_iterator_tag`（class）
 - `ostreambuf_iterator`（class）
+- `ptrdiff_t`（alias）
 - `rbegin`（function）
 - `rend`（function）
+- `size_t`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -658,19 +695,22 @@
 - `default_delete`（function）
 - `operator()`（function）
 
-### 未登记多余（顶层）（7）
+### 未登记多余（顶层）（10）
 
-- `(unnamed enum at /home/wpx/桌面/tmp/main-project/cxx14-on-cxx98/include/cxx14/smart_ptr/shared_ptr_base.hpp:1262:7)`（enum）
+- `allocator`（alias）
+- `allocator_traits`（alias）
 - `binary_function`（class）
+- `default_delete`（alias）
 - `get`（function）
 - `less`（class）
 - `nullptr_t`（alias）
 - `reference_wrapper`（class）
+- `size_t`（alias）
 - `value`（enumerator）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 21、多余 10、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
+- 缺失 21、多余 12、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（14）
 
@@ -763,13 +803,14 @@
 - `swap`（function）
 - `underlying_type_t`（alias）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（6）
 
 - `constructible1_expr_id`（class）
 - `constructible1_same_source`（class）
 - `constructible_ref_probe`（class）
 - `copy_construct_probe`（class）
 - `is_base_of_access_agnostic`（class）
+- `none`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 

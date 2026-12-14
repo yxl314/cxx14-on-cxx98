@@ -164,6 +164,14 @@ def _parent_parts(cursor):
     return parts
 
 
+def _skip_symbol_name(name):
+    if not name or name.startswith("_") or name.startswith("("):
+        return True
+    if _UPPER_RE.match(name) or "anonymous" in name or "unnamed" in name:
+        return True
+    return " at " in name
+
+
 def _skip_parts(parts, filters):
     prefixes = tuple(filters.get("skip_segment_prefixes", ["_", "__"]))
     exact = set(filters.get("skip_segments", ["detail"]))
@@ -298,8 +306,7 @@ def _public_class_symbols(classes, filters, file_patterns, prefix):
         symbols[(qualname, "class", "")] = _symbol(qualname, "class", "", entry)
         for member in _inherited_members(qualname, classes, prefix):
             name = member["name"]
-            if (not name or name.startswith("_") or _UPPER_RE.match(name)
-                    or "anonymous" in name):
+            if _skip_symbol_name(name):
                 continue
             full = qualname + "::" + name
             key = (full, member["kind"], member["signature"])
@@ -319,6 +326,8 @@ def _public_namespace_symbols(tu, root_ns, filters, file_patterns):
             continue
         parts = _parent_parts(cursor)
         if not parts or parts[0] != root_ns:
+            continue
+        if _skip_symbol_name(cursor.spelling):
             continue
         full_parts = parts + [cursor.spelling]
         if _skip_parts(full_parts, filters):
