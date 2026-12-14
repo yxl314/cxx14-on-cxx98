@@ -6,36 +6,31 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 87 | 137 | 6 | 0 | 46 | 10 | 8 |
-| atomic | 132 | 126 | 35 | 6 | 20 | 15 | 4 |
+| algorithm | 87 | 137 | 0 | 0 | 46 | 10 | 8 |
+| atomic | 132 | 142 | 0 | 12 | 28 | 15 | 4 |
 | bitset | 40 | 113 | 0 | 0 | 63 | 10 | 2 |
-| chrono | 103 | 121 | 0 | 9 | 6 | 21 | 0 |
-| concurrency | 192 | 291 | 14 | 23 | 73 | 63 | 10 |
-| container | 637 | 809 | 0 | 6 | 58 | 120 | 10 |
+| chrono | 103 | 121 | 0 | 8 | 6 | 20 | 0 |
+| concurrency | 194 | 281 | 0 | 33 | 70 | 52 | 10 |
+| container | 637 | 809 | 0 | 4 | 58 | 93 | 10 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 61 | 143 | 7 | 20 | 13 | 96 | 3 |
-| functional | 32 | 109 | 2 | 3 | 60 | 22 | 7 |
-| iterator | 109 | 175 | 1 | 10 | 16 | 61 | 4 |
-| memory | 97 | 99 | 32 | 35 | 49 | 21 | 5 |
+| error | 61 | 65 | 0 | 18 | 13 | 16 | 3 |
+| functional | 32 | 109 | 0 | 3 | 60 | 20 | 7 |
+| iterator | 109 | 175 | 0 | 10 | 16 | 61 | 4 |
+| memory | 97 | 99 | 0 | 25 | 49 | 21 | 5 |
 | move（扩展） | - | 109 | - | - | - | - | - |
-| smart_ptr | 98 | 161 | 7 | 21 | 65 | 27 | 4 |
-| tuple | 37 | 90 | 3 | 0 | 55 | 1 | 13 |
-| type_traits | 149 | 210 | 30 | 14 | 6 | 99 | 1 |
+| smart_ptr | 98 | 161 | 0 | 20 | 64 | 28 | 4 |
+| tuple | 37 | 90 | 0 | 0 | 55 | 1 | 13 |
+| type_traits | 149 | 210 | 0 | 14 | 6 | 99 | 1 |
 | typeindex | 14 | 84 | 0 | 0 | 61 | 9 | 0 |
-| utility | 42 | 91 | 11 | 1 | 53 | 8 | 4 |
-| variadic（扩展） | - | 28 | - | - | - | - | - |
+| utility | 42 | 91 | 0 | 0 | 53 | 7 | 4 |
+| variadic（扩展） | - | 36 | - | - | - | - | - |
 
 ## algorithm
 
-### 未豁免缺失（顶层）（6）
+### 未豁免缺失（顶层）（0）
 
-- `char_traits`（class）
-- `get_temporary_buffer`（function）
-- `istreambuf_iterator`（class）
-- `ostreambuf_iterator`（class）
-- `random_shuffle`（function）
-- `return_temporary_buffer`（function）
+（无）
 
 ### 未登记多余（顶层）（46）
 
@@ -103,47 +98,17 @@
 
 ## atomic
 
-### 未豁免缺失（顶层）（35）
+### 未豁免缺失（顶层）（0）
 
-- `atomic_char16_t`（alias）
-- `atomic_char32_t`（alias）
-- `atomic_compare_exchange_strong_explicit`（function）
-- `atomic_compare_exchange_weak_explicit`（function）
-- `atomic_exchange_explicit`（function）
-- `atomic_fetch_add_explicit`（function）
-- `atomic_fetch_and_explicit`（function）
-- `atomic_fetch_or_explicit`（function）
-- `atomic_fetch_sub_explicit`（function）
-- `atomic_fetch_xor_explicit`（function）
-- `atomic_flag_clear_explicit`（function）
-- `atomic_flag_test_and_set_explicit`（function）
-- `atomic_init`（function）
-- `atomic_int16_t`（alias）
-- `atomic_int32_t`（alias）
-- `atomic_int64_t`（alias）
-- `atomic_int8_t`（alias）
-- `atomic_load_explicit`（function）
-- `atomic_signal_fence`（function）
-- `atomic_store_explicit`（function）
-- `atomic_thread_fence`（function）
-- `atomic_uint16_t`（alias）
-- `atomic_uint32_t`（alias）
-- `atomic_uint64_t`（alias）
-- `atomic_uint8_t`（alias）
-- `kill_dependency`（function）
-- `memory_order`（enum）
-- `memory_order_acq_rel`（enumerator）
-- `memory_order_acquire`（enumerator）
-- `memory_order_consume`（enumerator）
-- `memory_order_relaxed`（enumerator）
-- `memory_order_release`（enumerator）
-- `memory_order_seq_cst`（enumerator）
-- `operator&`（function）
-- `operator|`（function）
+（无）
 
-### 未登记多余（顶层）（20）
+### 未登记多余（顶层）（28）
 
 - `atomic_pointer_ops`（class）
+- `int16_t`（alias）
+- `int32_t`（alias）
+- `int64_t`（alias）
+- `int8_t`（alias）
 - `int_fast16_t`（alias）
 - `int_fast32_t`（alias）
 - `int_fast64_t`（alias）
@@ -154,6 +119,10 @@
 - `int_least8_t`（alias）
 - `intptr_t`（alias）
 - `spinlock`（class）
+- `uint16_t`（alias）
+- `uint32_t`（alias）
+- `uint64_t`（alias）
+- `uint8_t`（alias）
 - `uint_fast16_t`（alias）
 - `uint_fast32_t`（alias）
 - `uint_fast64_t`（alias）
@@ -166,7 +135,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 15、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
+- 缺失 12、多余 15、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（20）
 
@@ -294,7 +263,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 9、多余 21、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
+- 缺失 8、多余 20、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（10）
 
@@ -311,24 +280,11 @@
 
 ## concurrency
 
-### 未豁免缺失（顶层）（14）
+### 未豁免缺失（顶层）（0）
 
-- `async`（enumerator）
-- `broken_promise`（enumerator）
-- `deferred`（enumerator）
-- `future_already_retrieved`（enumerator）
-- `future_errc`（enum）
-- `future_status`（enum）
-- `launch`（enum）
-- `no_state`（enumerator）
-- `no_timeout`（enumerator）
-- `operator<<`（function）
-- `promise`（function）
-- `promise_already_satisfied`（enumerator）
-- `ready`（enumerator）
-- `timeout`（enumerator）
+（无）
 
-### 未登记多余（顶层）（73）
+### 未登记多余（顶层）（70）
 
 - `addressof`（function）
 - `allocator_traits`（alias）
@@ -354,14 +310,11 @@
 - `fill_n`（function）
 - `find`（function）
 - `find_if`（function）
-- `future_errc`（class）
-- `future_status`（class）
 - `greater`（alias）
 - `greater_equal`（alias）
 - `hash`（class）
 - `identity`（alias）
 - `iter_swap`（function）
-- `launch`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -406,7 +359,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 23、多余 63、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
+- 缺失 33、多余 52、签名偏差 25（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（35）
 
@@ -515,7 +468,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 120、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
+- 缺失 4、多余 93、签名偏差 100（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（110）
 
@@ -651,15 +604,9 @@
 
 ## error
 
-### 未豁免缺失（顶层）（7）
+### 未豁免缺失（顶层）（0）
 
-- `get_terminate`（function）
-- `get_unexpected`（function）
-- `hash`（class）
-- `set_unexpected`（function）
-- `uncaught_exception`（function）
-- `unexpected`（function）
-- `unexpected_handler`（alias）
+（无）
 
 ### 未登记多余（顶层）（13）
 
@@ -679,7 +626,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 20、多余 96、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 18、多余 16、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（6）
 
@@ -692,10 +639,9 @@
 
 ## functional
 
-### 未豁免缺失（顶层）（2）
+### 未豁免缺失（顶层）（0）
 
-- `first_argument_type`（alias）
-- `second_argument_type`（alias）
+（无）
 
 ### 未登记多余（顶层）（60）
 
@@ -762,7 +708,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 3、多余 22、签名偏差 2（类继承/using 展开的完整比对见后续阶段）
+- 缺失 3、多余 20、签名偏差 2（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（9）
 
@@ -778,9 +724,9 @@
 
 ## iterator
 
-### 未豁免缺失（顶层）（1）
+### 未豁免缺失（顶层）（0）
 
-- `iterator`（class）
+（无）
 
 ### 未登记多余（顶层）（16）
 
@@ -819,40 +765,9 @@
 
 ## memory
 
-### 未豁免缺失（顶层）（32）
+### 未豁免缺失（顶层）（0）
 
-- `allocator_type`（alias）
-- `char_traits`（class）
-- `const_pointer`（alias）
-- `const_void_pointer`（alias）
-- `construct`（function）
-- `difference_type`（alias）
-- `element_type`（alias）
-- `get_temporary_buffer`（function）
-- `is_always_equal`（alias）
-- `is_permutation`（function）
-- `istreambuf_iterator`（class）
-- `mismatch`（function）
-- `move`（function）
-- `move_backward`（function）
-- `ostreambuf_iterator`（class）
-- `pointer`（alias）
-- `preferred`（enumerator）
-- `propagate_on_container_copy_assignment`（alias）
-- `propagate_on_container_move_assignment`（alias）
-- `propagate_on_container_swap`（alias）
-- `raw_storage_iterator`（class）
-- `rebind`（alias）
-- `rebind_alloc`（alias）
-- `rebind_traits`（alias）
-- `relaxed`（enumerator）
-- `return_temporary_buffer`（function）
-- `search`（function）
-- `size_type`（alias）
-- `strict`（enumerator）
-- `swap`（alias）
-- `value_type`（alias）
-- `void_pointer`（alias）
+（无）
 
 ### 未登记多余（顶层）（49）
 
@@ -908,7 +823,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 35、多余 21、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 25、多余 21、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（5）
 
@@ -934,17 +849,11 @@
 
 ## smart_ptr
 
-### 未豁免缺失（顶层）（7）
+### 未豁免缺失（顶层）（0）
 
-- `atomic_compare_exchange_strong_explicit`（function）
-- `atomic_compare_exchange_weak_explicit`（function）
-- `atomic_exchange_explicit`（function）
-- `atomic_load_explicit`（function）
-- `atomic_store_explicit`（function）
-- `auto_ptr`（class）
-- `operator()`（function）
+（无）
 
-### 未登记多余（顶层）（65）
+### 未登记多余（顶层）（64）
 
 - `addressof`（function）
 - `allocator`（alias）
@@ -1010,11 +919,10 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
-- `value`（enumerator）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 21、多余 27、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
+- 缺失 20、多余 28、签名偏差 10（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（14）
 
@@ -1035,11 +943,9 @@
 
 ## tuple
 
-### 未豁免缺失（顶层）（3）
+### 未豁免缺失（顶层）（0）
 
-- `array`（class）
-- `complex`（class）
-- `tuple`（function）
+（无）
 
 ### 未登记多余（顶层）（55）
 
@@ -1128,38 +1034,9 @@
 
 ## type_traits
 
-### 未豁免缺失（顶层）（30）
+### 未豁免缺失（顶层）（0）
 
-- `add_const_t`（alias）
-- `add_cv_t`（alias）
-- `add_lvalue_reference_t`（alias）
-- `add_pointer_t`（alias）
-- `add_rvalue_reference_t`（alias）
-- `add_volatile_t`（alias）
-- `aligned_storage_t`（alias）
-- `aligned_union_t`（alias）
-- `common_type_t`（alias）
-- `conditional_t`（alias）
-- `decay_t`（alias）
-- `enable_if_t`（alias）
-- `is_final`（class）
-- `is_literal_type`（class）
-- `is_null_pointer`（class）
-- `is_pod`（class）
-- `make_signed_t`（alias）
-- `make_unsigned_t`（alias）
-- `reference_wrapper`（class）
-- `remove_all_extents_t`（alias）
-- `remove_const_t`（alias）
-- `remove_cv_t`（alias）
-- `remove_extent_t`（alias）
-- `remove_pointer_t`（alias）
-- `remove_reference_t`（alias）
-- `remove_volatile_t`（alias）
-- `result_of`（class）
-- `result_of_t`（alias）
-- `swap`（function）
-- `underlying_type_t`（alias）
+（无）
 
 ### 未登记多余（顶层）（6）
 
@@ -1260,19 +1137,9 @@
 
 ## utility
 
-### 未豁免缺失（顶层）（11）
+### 未豁免缺失（顶层）（0）
 
-- `array`（class）
-- `complex`（class）
-- `exchange`（function）
-- `forward`（function）
-- `ignore`（variable）
-- `move`（function）
-- `move_if_noexcept`（function）
-- `tuple`（class）
-- `tuple_element`（class）
-- `tuple_element_t`（alias）
-- `tuple_size`（class）
+（无）
 
 ### 未登记多余（顶层）（53）
 
@@ -1332,7 +1199,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 1、多余 8、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 7、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（7）
 

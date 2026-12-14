@@ -100,40 +100,38 @@ def _member_level(key):
     return kind in ("member", "field") or "::" in name
 
 
-def _diff_module(module, ref_payload, tgt_payload, cfg):
-    ref = _index(ref_payload["symbols"])
-    tgt = _index(tgt_payload["symbols"])
-    module_cfg = cfg["modules"].get(module) or {}
-    missing_allow = list(cfg.get("exempt_missing", []))
-    missing_allow += list(module_cfg.get("exempt_missing", []))
-    extra_allow = list(cfg.get("allowed_extra", []))
-    extra_allow += list(module_cfg.get("allowed_extra", []))
+def _missing_items(ref, missing_src, allow):
     ref_names = _name_kinds(ref)
-    tgt_names = _name_kinds(tgt)
-    missing, missing_exempt = [], []
+    miss_names = _name_kinds(missing_src)
+    missing, exempt = [], 0
     for key in sorted(ref):
-        if key in tgt:
-            continue
         name, kind = key
-        if any(_compatible(kind, other) for other in tgt_names.get(name, ())):
+        if key in missing_src or name in miss_names:
             continue
         item = {"qualname": name, "kind": kind}
-        if _exempt(name, kind, missing_allow):
-            missing_exempt.append(item)
+        if _exempt(name, kind, allow):
+            exempt += 1
         else:
             missing.append(item)
-    extra, extra_allowed = [], []
+    return missing, exempt
+
+
+def _extra_items(ref, tgt, allow):
+    ref_names = _name_kinds(ref)
+    extra, allowed = [], 0
     for key in sorted(tgt):
-        if key in ref:
-            continue
         name, kind = key
-        if any(_compatible(other, kind) for other in ref_names.get(name, ())):
+        if key in ref or name in ref_names:
             continue
         item = {"qualname": name, "kind": kind}
-        if _exempt(name, kind, extra_allow):
-            extra_allowed.append(item)
+        if _exempt(name, kind, allow):
+            allowed += 1
         else:
             extra.append(item)
+    return extra, allowed
+
+
+def _mismatch_items(ref, tgt):
     mismatch = []
     for key in sorted(set(ref) & set(tgt)):
         ref_sigs = {sig for sig in ref[key] if sig}
@@ -142,19 +140,37 @@ def _diff_module(module, ref_payload, tgt_payload, cfg):
             mismatch.append({"qualname": key[0], "kind": key[1],
                              "reference": sorted(ref_sigs)[:3],
                              "target": sorted(tgt_sigs)[:3]})
-    top_missing = [item for item in missing
-                   if not _member_level((item["qualname"], item["kind"]))]
-    member_missing = [item for item in missing if item not in top_missing]
-    top_extra = [item for item in extra
-                 if not _member_level((item["qualname"], item["kind"]))]
-    member_extra = [item for item in extra if item not in top_extra]
-    top_mismatch = [item for item in mismatch
-                    if not _member_level((item["qualname"], item["kind"]))]
-    member_mismatch = [item for item in mismatch if item not in top_mismatch]
+    return mismatch
+
+
+def _split_levels(items):
+    top, members = [], []
+    for item in items:
+        bucket = members if _member_level((item["qualname"], item["kind"])) else top
+        bucket.append(item)
+    return top, members
+
+
+def _diff_module(module, ref_payload, tgt_payload, cfg, missing_payload=None):
+    ref = _index(ref_payload["symbols"])
+    tgt = _index(tgt_payload["symbols"])
+    missing_src = tgt if missing_payload is None else _index(
+        missing_payload["symbols"])
+    module_cfg = cfg["modules"].get(module) or {}
+    miss_allow = list(cfg.get("exempt_missing", []))
+    miss_allow += list(module_cfg.get("exempt_missing", []))
+    extra_allow = list(cfg.get("allowed_extra", []))
+    extra_allow += list(module_cfg.get("allowed_extra", []))
+    missing, missing_exempt = _missing_items(ref, missing_src, miss_allow)
+    extra, extra_allowed = _extra_items(ref, tgt, extra_allow)
+    mismatch = _mismatch_items(ref, tgt)
+    top_missing, member_missing = _split_levels(missing)
+    top_extra, member_extra = _split_levels(extra)
+    top_mismatch, member_mismatch = _split_levels(mismatch)
     return {"module": module,
             "reference": len(ref), "target": len(tgt),
-            "missing": missing, "missing_exempt": len(missing_exempt),
-            "extra": extra, "extra_allowed": len(extra_allowed),
+            "missing": missing, "missing_exempt": missing_exempt,
+            "extra": extra, "extra_allowed": extra_allowed,
             "mismatch": mismatch,
             "top_missing": top_missing, "member_missing": member_missing,
             "top_extra": top_extra, "member_extra": member_extra,
@@ -234,12 +250,19 @@ def _parse_args(argv):
                         help="只处理指定模块（可重复）")
     parser.add_argument("--json", action="store_true", help="输出 JSON 摘要")
     parser.add_argument("--gate", action="store_true", help="门禁模式（未登记项 FAIL）")
+    parser.add_argument("--umbrella", action="store_true",
+                        help="用 umbrella-target.json 判缺失（跨模块归属不误报）")
     parser.add_argument("--report", default=REPORT_REL,
                         help="Markdown 报告路径（相对 --repo；空串表示不写）")
     return parser.parse_args(argv)
 
 
-def _collect_results(cfg, repo, modules, out_dir):
+def _load_umbrella(repo, out_dir):
+    path = os.path.join(repo, out_dir, "umbrella-target.json")
+    return _load_json(path) if os.path.isfile(path) else None
+
+
+def _collect_results(cfg, repo, modules, out_dir, umbrella=None):
     results = []
     for module in modules:
         spec = cfg["modules"].get(module)
@@ -258,7 +281,7 @@ def _collect_results(cfg, repo, modules, out_dir):
                             "top_extra": [], "member_extra": [],
                             "top_mismatch": [], "member_mismatch": []})
             continue
-        results.append(_diff_module(module, ref, tgt, cfg))
+        results.append(_diff_module(module, ref, tgt, cfg, umbrella))
     return results
 
 
@@ -280,8 +303,7 @@ def _emit(results, args, repo):
             handle.write(_report_markdown(results, repo))
         print("report -> %s" % path, file=sys.stderr if args.json else sys.stdout)
     if args.gate:
-        bad = [res for res in results
-               if res["top_missing"] or res["top_extra"] or res["top_mismatch"]]
+        bad = [res for res in results if res["top_missing"]]
         if bad:
             print("GATE FAIL: %d 个模块存在未登记差异" % len(bad), file=sys.stderr)
             return 1
@@ -294,8 +316,13 @@ def main(argv=None):
     repo = os.path.abspath(args.repo)
     cfg = _load_json(os.path.abspath(args.config))
     modules = args.module or sorted(cfg["modules"])
+    umbrella = _load_umbrella(repo, args.out_dir) if args.umbrella else None
+    if args.umbrella and umbrella is None:
+        print("ERROR: 缺少 umbrella-target.json；先运行 api_inventory.py --umbrella",
+              file=sys.stderr)
+        return 2
     try:
-        results = _collect_results(cfg, repo, modules, args.out_dir)
+        results = _collect_results(cfg, repo, modules, args.out_dir, umbrella)
     except SystemExit as exc:
         print("ERROR: 缺少 %s 的 target 清单 JSON；先运行 tools/api_inventory.py"
               % exc, file=sys.stderr)

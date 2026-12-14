@@ -67,6 +67,9 @@ tools/
 > 仅报告；预期 C/D 缺失用 `tools/config/api_inventory.json` 的
 > `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
 > `.gitignore` 忽略，报告随仓库提交便于复核。
+>
+> 门禁注册：`api_inventory_guard`（INFRA 组）跑 `tools/api_inventory_gate.py`
+> （先刷新清单再以伞头口径判未登记缺失）；依赖缺失时退出 77 → CTest Skipped。
 
 >
 > 旧的 `conformance_guard.py` 已删除：它依赖的 `tests/api_probe/conformance.hpp`、

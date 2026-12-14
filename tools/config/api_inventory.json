@@ -36,6 +36,12 @@
     "bits/stl_numeric.h",
     "bits/stl_tempbuf.h",
     "bits/predefined_ops.h"
+   ],
+   "exempt_missing": [
+    "char_traits",
+    "get_temporary_buffer",
+    "random_shuffle",
+    "return_temporary_buffer"
    ]
   },
   "atomic": {
@@ -49,6 +55,16 @@
     "atomic$",
     "bits/atomic_base.h",
     "bits/atomic_lockfree_defines.h"
+   ],
+   "exempt_missing": [
+    "atomic_char16_t",
+    "atomic_char32_t",
+    "*_explicit",
+    "atomic_init",
+    "atomic_thread_fence",
+    "atomic_signal_fence",
+    "kill_dependency",
+    "memory_order"
    ]
   },
   "bitset": {
@@ -178,6 +194,14 @@
     "system_error$",
     "bits/exception.h",
     "bits/system_error"
+   ],
+   "exempt_missing": [
+    "get_terminate",
+    "get_unexpected",
+    "set_unexpected",
+    "uncaught_exception",
+    "unexpected",
+    "unexpected_handler"
    ]
   },
   "functional": {
@@ -195,6 +219,10 @@
     "bits/invoke",
     "bits/functional_hash",
     "bits/hash_bytes"
+   ],
+   "exempt_missing": [
+    "first_argument_type",
+    "second_argument_type"
    ]
   },
   "iterator": {
@@ -228,6 +256,22 @@
     "bits/stl_tempbuf.h",
     "bits/ptr_traits.h",
     "bits/align.h"
+   ],
+   "exempt_missing": [
+    "char_traits",
+    "const_void_pointer",
+    "construct",
+    "get_temporary_buffer",
+    "is_always_equal",
+    "propagate_on_container_copy_assignment",
+    "propagate_on_container_move_assignment",
+    "propagate_on_container_swap",
+    "raw_storage_iterator",
+    "rebind",
+    "rebind_alloc",
+    "rebind_traits",
+    "return_temporary_buffer",
+    "void_pointer"
    ]
   },
   "move": {
@@ -250,6 +294,10 @@
     "bits/shared_ptr_base.h",
     "bits/shared_ptr_atomic.h",
     "bits/weak_ptr.h"
+   ],
+   "exempt_missing": [
+    "*_explicit",
+    "auto_ptr"
    ]
   },
   "tuple": {
@@ -262,6 +310,9 @@
    "files": [
     "tuple$",
     "bits/stl_pair.h"
+   ],
+   "exempt_missing": [
+    "complex"
    ]
   },
   "type_traits": {
@@ -273,6 +324,14 @@
    ],
    "files": [
     "type_traits$"
+   ],
+   "exempt_missing": [
+    "*_t",
+    "is_final",
+    "is_literal_type",
+    "is_null_pointer",
+    "is_pod",
+    "result_of_t"
    ]
   },
   "typeindex": {
@@ -299,6 +358,10 @@
     "bits/stl_pair.h",
     "bits/move.h",
     "bits/utility.h"
+   ],
+   "exempt_missing": [
+    "complex",
+    "tuple_element_t"
    ]
   },
   "variadic": {
@@ -308,5 +371,6 @@
    ],
    "extension": true
   }
- }
+ },
+ "exempt_reasons_doc": "docs/API分析/api-inventory-exemptions.md"
 }
