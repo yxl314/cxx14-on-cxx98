@@ -1773,6 +1773,14 @@ __addressof(_Tp &__r)
   struct __range_probe_yes { char _M_pad[2]; };
   struct __range_probe_no { char _M_pad; };
 
+  // 仅声明、不定义的「不取值表达式」辅助：等价于 std::declval。
+  // 用途：在 sizeof / __typeof__ 等不取值上下文中代替 (*(_Tp *)0) 空指针
+  // 解引用。GCC 13 起 -Wnonnull 会对 __typeof__ 内的空指针解引用直接报错
+  // （-Werror 下构建失败）；本写法全平台（GCC/Clang/MSVC、C++98/C++11+）语义
+  // 等价，且不改变任何 SFINAE 行为（PAD-002）。
+  template <typename _U>
+  _U &__range_declval();
+
   // 依赖表达式 SFINAE 探针：表达式良构 → yes 重载；否则替换失败落省略号重载。
   // 形参档（GNU/Clang）把表达式放进 sizeof 数组形参；MSVC 档改用尾置返回
   // decltype（形参里的依赖表达式 SFINAE 会误判，见平台能力宏说明）。
@@ -1812,18 +1820,18 @@ __addressof(_Tp &__r)
       (static_cast<typename _V::const_reverse_iterator *>(0)));
 
   // 成员可调用性探测（非 const / const 对象的 8 个成员形态各一个）。
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_begin, ((*(_V *)0).begin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_begin, (__range_declval<_V>().begin()));
   CXX14_ITERATOR_RANGE_PROBE(__range_has_const_begin,
-                             ((*(const _V *)0).begin()));
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_end, ((*(_V *)0).end()));
+                             (__range_declval<const _V>().begin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_end, (__range_declval<_V>().end()));
   CXX14_ITERATOR_RANGE_PROBE(__range_has_const_end,
-                             ((*(const _V *)0).end()));
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_rbegin, ((*(_V *)0).rbegin()));
+                             (__range_declval<const _V>().end()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_rbegin, (__range_declval<_V>().rbegin()));
   CXX14_ITERATOR_RANGE_PROBE(__range_has_const_rbegin,
-                             ((*(const _V *)0).rbegin()));
-  CXX14_ITERATOR_RANGE_PROBE(__range_has_rend, ((*(_V *)0).rend()));
+                             (__range_declval<const _V>().rbegin()));
+  CXX14_ITERATOR_RANGE_PROBE(__range_has_rend, (__range_declval<_V>().rend()));
   CXX14_ITERATOR_RANGE_PROBE(__range_has_const_rend,
-                             ((*(const _V *)0).rend()));
+                             (__range_declval<const _V>().rend()));
 
 #undef CXX14_ITERATOR_RANGE_PROBE
 
@@ -1851,33 +1859,33 @@ __addressof(_Tp &__r)
 
   CXX14_ITERATOR_RANGE_RESULT(__range_begin_result, iterator,
                               __range_has_iterator, __range_has_begin,
-                              (*(_U *)0).begin());
+                              __range_declval<_U>().begin());
   CXX14_ITERATOR_RANGE_RESULT(__range_const_begin_result, const_iterator,
                               __range_has_const_iterator,
                               __range_has_const_begin,
-                              (*(const _U *)0).begin());
+                              __range_declval<const _U>().begin());
   CXX14_ITERATOR_RANGE_RESULT(__range_end_result, iterator,
                               __range_has_iterator, __range_has_end,
-                              (*(_U *)0).end());
+                              __range_declval<_U>().end());
   CXX14_ITERATOR_RANGE_RESULT(__range_const_end_result, const_iterator,
                               __range_has_const_iterator, __range_has_const_end,
-                              (*(const _U *)0).end());
+                              __range_declval<const _U>().end());
   CXX14_ITERATOR_RANGE_RESULT(__range_rbegin_result, reverse_iterator,
                               __range_has_reverse_iterator, __range_has_rbegin,
-                              (*(_U *)0).rbegin());
+                              __range_declval<_U>().rbegin());
   CXX14_ITERATOR_RANGE_RESULT(__range_const_rbegin_result,
                               const_reverse_iterator,
                               __range_has_const_reverse_iterator,
                               __range_has_const_rbegin,
-                              (*(const _U *)0).rbegin());
+                              __range_declval<const _U>().rbegin());
   CXX14_ITERATOR_RANGE_RESULT(__range_rend_result, reverse_iterator,
                               __range_has_reverse_iterator, __range_has_rend,
-                              (*(_U *)0).rend());
+                              __range_declval<_U>().rend());
   CXX14_ITERATOR_RANGE_RESULT(__range_const_rend_result,
                               const_reverse_iterator,
                               __range_has_const_reverse_iterator,
                               __range_has_const_rend,
-                              (*(const _U *)0).rend());
+                              __range_declval<const _U>().rend());
 
 #undef CXX14_ITERATOR_RANGE_RESULT
   } // namespace iterator_detail
