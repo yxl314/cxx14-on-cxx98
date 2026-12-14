@@ -121,6 +121,30 @@ CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_move_assignable,
                         a4_copy_only);
 CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_move_constructible,
                         int);
+
+// 引用类型的 copy 族引用折叠（ARM64/macOS 深度测试发现）：
+// `copy_arg<T>`/`lref_arg<T>` 对 T=U&& 必须折叠为 U&，否则
+// is_copy_constructible<int&&> 误判真、is_copy_assignable<int&&> 误判假。
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                        int&&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                        const int&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                        int&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                        const int&&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+                        volatile int&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_assignable,
+                        int&&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_assignable,
+                        const int&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_assignable,
+                        int&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_assignable,
+                        const int&&);
+CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_assignable,
+                        volatile int&);
 CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_assignable,
                         a4_move_only&, a4_move_only&&);
 

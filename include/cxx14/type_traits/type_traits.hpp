@@ -3006,7 +3006,9 @@ struct copy_arg
 template <typename T>
 struct copy_arg<T, true>
 {
-	typedef T type;
+	/* T 为引用时，`const T&` 的引用折叠结果统一为 remove_reference<T>::type&：
+	   U& & -> U&；U&& & -> U&（const 对引用类型无意义）。 */
+	typedef typename remove_reference<T>::type &type;
 };
 
 /* copy_arg_safe<T>：对不可引用类型（void/函数）给出 void 占位，供模式匹配用。 */
@@ -3032,7 +3034,8 @@ struct lref_arg
 template <typename T>
 struct lref_arg<T, true>
 {
-	typedef T type;
+	/* `T&` 的引用折叠结果：U& & -> U&；U&& & -> U&。 */
+	typedef typename remove_reference<T>::type &type;
 };
 
 /* ── 近似原语（无对应内建时使用；误差方向以假阴性为主）── */
