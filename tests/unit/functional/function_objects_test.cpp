@@ -149,8 +149,12 @@ TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
                cxx14::equal_to<int>::result_type>::value));
 
   // identity：返回实参本身的 const 引用。
+  // 说明：用具名函数对象调用，避免 GCC 13 的 -Wdangling-reference 对
+  // 「在临时函数对象上取返回引用」的误报（identity 返回的是实参引用，
+  // 不指向临时对象；断言 &identity_result == &number 保证语义不变）。
   int number = 42;
-  const int& identity_result = cxx14::identity<int>()(number);
+  cxx14::identity<int> identity_functor;
+  const int& identity_result = identity_functor(number);
   EXPECT_EQ(42, identity_result);
   EXPECT_TRUE(&identity_result == &number);
 }

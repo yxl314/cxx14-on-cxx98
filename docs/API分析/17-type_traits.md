@@ -34,6 +34,9 @@
 - 标准版本分支**唯一允许**在 `detail/platform/compiler/type_traits_language.hpp`（platform_guard R5 的 `tt_language` owner zone）；其余 16 模块保持纯 C++98。
 - 老编译器（GCC4.4/clang3.4/3.8、旧 libstdc++）无内建时降级为模板近似，按能力宏分档并在契约登记；`is_constructible` 旧 clang 误报按优先级登记。
 - 测试：`tests/cxx14/type_traits/` 9 个标准模式 TU（std14 标签）；A1/A2/A3/A4/B5 分文件覆盖。
+- **ARM64 深度测试补充（2026-12-14）**：`copy_arg<T>`/`lref_arg<T>` 对 `T=U&&`
+  的引用折叠修正为 `U&`（否则 `is_copy_constructible<int&&>` 误判真、
+  `is_copy_assignable<int&&>` 误判假）；A4 标准模式对拍新增引用类型断言。
 
 ## 4 已知边界与校验
 
