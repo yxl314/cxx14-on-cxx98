@@ -27,7 +27,7 @@
 >
 > 纯 C++98 单一口径：本模块头文件没有标准版本宏分档分支；`nullptr` 统一为 `_Sp_nullptr_t*` 标记类型。
 
-A/B/C/D 分类（与 `docs/cxx14差分-03-智能指针.md` 一致）：
+A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 
 - **A（语义等价）**：`allocator_traits` / `pointer_traits` / `uses_allocator` / `allocator_arg` /
   `static|dynamic|const_pointer_cast` / `get_deleter` / `uninitialized_copy_n` / `owner_less` /

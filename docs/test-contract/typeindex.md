@@ -9,7 +9,7 @@
 | 模块 | `typeindex`（聚合头 `#include <cxx14/typeindex/typeindex.hpp>`） |
 | 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（102 行）；共 **1** 个公开头（排除 `detail/`；合计 102 行） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
-| 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/cxx14差分-02-STL.md` |
+| 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/API分析/18-typeindex.md` |
 | 测试目录 | `tests/unit/typeindex/`（1 个主 TU + 2 个辅助 TU / 15 个 TEST）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮测试重写交付**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 1 个主 TU + 2 个辅助 TU / 15 TEST；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |

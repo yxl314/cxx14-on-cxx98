@@ -9,7 +9,7 @@
 | 模块 | `type_traits`（聚合头 `#include <cxx14/type_traits/type_traits.hpp>`） |
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（4850 行）；共 **1** 个公开头（排除 `detail/`；合计 4850 行） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
-| 兼容性分类来源 | `docs/cxx14差分-01-类型萃取.md`（120 项矩阵）、`docs/cxx14模拟-01-类型萃取.md`（A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
+| 兼容性分类来源 | `docs/API分析/17-type_traits.md`（120 项矩阵，A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
 | 测试目录 | `tests/unit/type_traits/`（11 个 TU / 74 个 TEST）；`tests/regression/type_traits/`（2 个 TU / 8 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（8 TU，独立交付）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）**：契约 123 行（A 53 / B 36 / C 28 / D 6）；`tests/unit/type_traits/` 11 个 TU / 74 TEST；回归 `tests/regression/type_traits/` 2 TU / 8 TEST；负向 44 条；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |

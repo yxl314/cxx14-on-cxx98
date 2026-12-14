@@ -9,7 +9,7 @@
 | 模块 | `chrono`（聚合头 `#include <cxx14/chrono/chrono.hpp>`；公开头共 2 个） |
 | 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1251 行）、`include/cxx14/chrono/ratio.hpp`（723 行）；共 **2** 个公开头（排除 `detail/`；合计 1974 行） |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
-| 兼容性分类来源 | `docs/cxx14差分-05-时间.md`（57 项：A43/B12/C2/D0）、`docs/cxx14模拟-05-时间.md`、`docs/cxx14兼容说明.md` §10 |
+| 兼容性分类来源 | `docs/API分析/04-chrono.md`（57 项：A43/B12/C2/D0）、`docs/cxx14兼容说明.md` §10 |
 | 测试目录 | `tests/unit/chrono/`（8 个主 TU + 2 个辅助 TU / 53 个 TEST）；`tests/negative/chrono/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮测试重写交付**：契约 56 行（A 40 / B 6 / C 9 / D 1）；`tests/unit/chrono/` 8 个主 TU + 2 个辅助 TU / 53 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
@@ -154,7 +154,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 §7.2，且 32 位下**宿主 std 的极值等待行为不是合格差分 oracle**（同报告 §3-S2）。
 
 > A 类 41 行 / B 类 5 行（#9、#11、#36、#40、#51、#56 合并计为 B 行）/ C 类 9 行 / D 类 1 行；
-> 合计 56 条接口行。与 `docs/cxx14差分-05-时间.md` 的 57 项矩阵一一对应（另加本库实现提供项：
+> 合计 56 条接口行。与 `docs/API分析/04-chrono.md` 的 57 项矩阵一一对应（另加本库实现提供项：
 > ODR 定义、能力宏、钩子、用户宏保留），C++17 项单列为 D 行。
 
 ## 2. oracle 双标准差分清单
