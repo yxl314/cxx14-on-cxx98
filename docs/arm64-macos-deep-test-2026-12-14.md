@@ -25,6 +25,7 @@
 | 时序重复 | `ctest -j1 -L cxx14_timing --repeat until-fail:5` | **4/4 PASS**（5 轮无 flake） |
 | 负向用例 | `run_negative_tests.py --gate` | **248/248 PASS**（A 真实违规 0、C 未验证 0、B 收口 0） |
 | ARM64 探针 | `arm64_probe.cpp` + 双标准 `type_traits` 对拍 | 见 §3/§4 |
+| 双标准行为对拍 | 容器/算法/智能指针/元组/函数/原子 vs `std`（C++14） | **0 mismatch**（`arm64_dual.cpp`） |
 
 ## 3. ARM64 探针结果
 
@@ -61,6 +62,18 @@ exception_ptr=1
 - **回归测试**：`tests/cxx14/type_traits/type_traits_cxx14_a4_move_test.cpp` 新增
   `int&&`/`const int&`/`int&`/`const int&&`/`volatile int&` 的 copy 构造/赋值对拍。
 - **验证**：本地默认 237/237、INFRA 249/249、覆盖率 17 模块 100%、API 清单门禁 PASS；macarm 重新跑完整 deep3 矩阵 **O2 237/237、ASan 234/234、负向 248/248、探针 0 失败**。
+
+## 4.1 双标准行为对拍（补充）
+
+`arm64_dual.cpp` 在 macarm 的 C++14 模式下同时使用 `std::` 与 `cxx14::`，对以下行为做等值比较：
+
+- `vector` 插入/删除/排序/去重；`deque`、`list`（sort/unique）、`forward_list`；
+- `map`/`set`/`unordered_map` 的插入/删除/查找/计数；
+- `<algorithm>` 的 copy/count/find/sort；
+- `shared_ptr`/`weak_ptr` 的 use_count/lock/expired、`unique_ptr`；
+- `tuple`/`pair`/`function`；`atomic<int>` 的 fetch_add/load。
+
+结果：**build=0、run=0、fails=0（0 mismatch）**。该探针未发现新的行为缺陷。
 
 ## 5. 门禁与质量状态
 | 项 | 状态 |
