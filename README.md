@@ -138,6 +138,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 17 模块能力与边界总表（A/B/C/D） |
 | [docs/API分析/](docs/API分析/) | 20 模块差分与模拟分析（每模块一篇） |
 | [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、API 遗漏/超出审计、A/B/C/D 复核、发布工程） |
+| [docs/arm64-macos-deep-test-2026-12-14.md](docs/arm64-macos-deep-test-2026-12-14.md) | macarm（macOS arm64）深度测试报告（O2/ASan+UBSan/负向/时序/探针） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
 
