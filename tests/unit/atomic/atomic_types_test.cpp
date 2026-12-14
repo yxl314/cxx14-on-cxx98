@@ -10,6 +10,7 @@
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
+#include <cxx14/cstdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
