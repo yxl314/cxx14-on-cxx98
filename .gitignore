@@ -72,3 +72,4 @@ _vb/
 # 移植验证报告（example/ 内嵌项目，报告需入库）
 !/example/reports/
 !/example/reports/**
+/data/api/

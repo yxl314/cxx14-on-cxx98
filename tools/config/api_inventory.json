@@ -1,0 +1,312 @@
+{
+ "schema": "cxx14-api-inventory/1",
+ "reference": {
+  "std": "c++14",
+  "namespace": "std",
+  "file_patterns_from": "modules"
+ },
+ "target": {
+  "std": "c++98",
+  "namespace": "cxx14",
+  "include_dir": "include"
+ },
+ "filters": {
+  "skip_segment_prefixes": [
+   "_",
+   "__"
+  ],
+  "skip_segments": [
+   "detail"
+  ]
+ },
+ "allowed_extra": [],
+ "modules": {
+  "algorithm": {
+   "std": [
+    "algorithm",
+    "numeric"
+   ],
+   "target": [
+    "cxx14/algorithm/algorithm.hpp",
+    "cxx14/algorithm/numeric.hpp"
+   ],
+   "files": [
+    "bits/stl_algo.h",
+    "bits/stl_algobase.h",
+    "bits/stl_numeric.h",
+    "bits/stl_tempbuf.h",
+    "bits/predefined_ops.h"
+   ]
+  },
+  "atomic": {
+   "std": [
+    "atomic"
+   ],
+   "target": [
+    "cxx14/atomic/atomic.hpp"
+   ],
+   "files": [
+    "atomic$",
+    "bits/atomic_base.h",
+    "bits/atomic_lockfree_defines.h"
+   ]
+  },
+  "bitset": {
+   "std": [
+    "bitset"
+   ],
+   "target": [
+    "cxx14/bitset/bitset.hpp"
+   ],
+   "files": [
+    "bitset$"
+   ]
+  },
+  "chrono": {
+   "std": [
+    "chrono",
+    "ratio"
+   ],
+   "target": [
+    "cxx14/chrono/chrono.hpp",
+    "cxx14/chrono/ratio.hpp"
+   ],
+   "files": [
+    "chrono$",
+    "ratio$",
+    "bits/chrono",
+    "bits/parse_numbers",
+    "bits/ratio"
+   ]
+  },
+  "concurrency": {
+   "std": [
+    "thread",
+    "mutex",
+    "condition_variable",
+    "future",
+    "shared_mutex"
+   ],
+   "target": [
+    "cxx14/concurrency/concurrency.hpp"
+   ],
+   "files": [
+    "thread$",
+    "mutex$",
+    "condition_variable$",
+    "future$",
+    "shared_mutex$",
+    "bits/std_mutex.h",
+    "bits/unique_lock.h"
+   ]
+  },
+  "container": {
+   "std": [
+    "array",
+    "vector",
+    "deque",
+    "list",
+    "forward_list",
+    "map",
+    "set",
+    "unordered_map",
+    "unordered_set",
+    "stack",
+    "queue"
+   ],
+   "target": [
+    "cxx14/container/container.hpp"
+   ],
+   "files": [
+    "bits/stl_vector.h",
+    "bits/stl_bvector.h",
+    "bits/stl_deque.h",
+    "bits/stl_list.h",
+    "bits/forward_list.h",
+    "bits/stl_map.h",
+    "bits/stl_multimap.h",
+    "bits/stl_set.h",
+    "bits/stl_multiset.h",
+    "bits/stl_tree.h",
+    "bits/hashtable.h",
+    "bits/unordered_map.h",
+    "bits/unordered_set.h",
+    "bits/stl_queue.h",
+    "bits/stl_stack.h",
+    "array$"
+   ]
+  },
+  "cstddef": {
+   "std": [
+    "cstddef"
+   ],
+   "target": [
+    "cxx14/cstddef.hpp"
+   ],
+   "files": [
+    "cstddef$",
+    "stddef.h"
+   ]
+  },
+  "cstdint": {
+   "std": [
+    "cstdint"
+   ],
+   "target": [
+    "cxx14/cstdint.hpp"
+   ],
+   "files": [
+    "cstdint$",
+    "stdint.h"
+   ]
+  },
+  "detail": {
+   "std": [],
+   "target": [],
+   "skip": true
+  },
+  "error": {
+   "std": [
+    "exception",
+    "system_error"
+   ],
+   "target": [
+    "cxx14/error/error.hpp"
+   ],
+   "files": [
+    "exception$",
+    "system_error$",
+    "bits/exception.h",
+    "bits/system_error"
+   ]
+  },
+  "functional": {
+   "std": [
+    "functional"
+   ],
+   "target": [
+    "cxx14/functional/functional.hpp"
+   ],
+   "files": [
+    "functional$",
+    "bits/std_function.h",
+    "bits/refwrap.h",
+    "bits/bind",
+    "bits/invoke",
+    "bits/functional_hash",
+    "bits/hash_bytes"
+   ]
+  },
+  "iterator": {
+   "std": [
+    "iterator"
+   ],
+   "target": [
+    "cxx14/iterator/iterator.hpp"
+   ],
+   "files": [
+    "iterator$",
+    "bits/stl_iterator",
+    "bits/stream_iterator"
+   ]
+  },
+  "memory": {
+   "std": [
+    "memory"
+   ],
+   "target": [
+    "cxx14/memory/memory.hpp"
+   ],
+   "files": [
+    "memory$",
+    "bits/allocator.h",
+    "bits/alloc_traits.h",
+    "bits/stl_algobase.h",
+    "bits/stl_construct.h",
+    "bits/stl_raw_storage_iter.h",
+    "bits/stl_uninitialized.h",
+    "bits/stl_tempbuf.h",
+    "bits/ptr_traits.h",
+    "bits/align.h"
+   ]
+  },
+  "move": {
+   "std": [],
+   "target": [
+    "cxx14/move/move.hpp"
+   ],
+   "extension": true
+  },
+  "smart_ptr": {
+   "std": [
+    "memory"
+   ],
+   "target": [
+    "cxx14/smart_ptr/smart_ptr.hpp"
+   ],
+   "files": [
+    "bits/unique_ptr.h",
+    "bits/shared_ptr.h",
+    "bits/shared_ptr_base.h",
+    "bits/shared_ptr_atomic.h",
+    "bits/weak_ptr.h"
+   ]
+  },
+  "tuple": {
+   "std": [
+    "tuple"
+   ],
+   "target": [
+    "cxx14/tuple/tuple.hpp"
+   ],
+   "files": [
+    "tuple$",
+    "bits/stl_pair.h"
+   ]
+  },
+  "type_traits": {
+   "std": [
+    "type_traits"
+   ],
+   "target": [
+    "cxx14/type_traits/type_traits.hpp"
+   ],
+   "files": [
+    "type_traits$"
+   ]
+  },
+  "typeindex": {
+   "std": [
+    "typeindex"
+   ],
+   "target": [
+    "cxx14/typeindex/typeindex.hpp"
+   ],
+   "files": [
+    "typeindex$",
+    "bits/typeindex"
+   ]
+  },
+  "utility": {
+   "std": [
+    "utility"
+   ],
+   "target": [
+    "cxx14/utility/utility.hpp"
+   ],
+   "files": [
+    "utility$",
+    "bits/stl_pair.h",
+    "bits/move.h",
+    "bits/utility.h"
+   ]
+  },
+  "variadic": {
+   "std": [],
+   "target": [
+    "cxx14/variadic/variadic.hpp"
+   ],
+   "extension": true
+  }
+ }
+}

@@ -50,6 +50,24 @@ tools/
 
 > `api_guard.py`（以及 clang-query 依赖的 AST 规则）**默认不注册**到 CTest：
 > 需要本机安装 `clang-query` 才能运行，属可选手工审计工具。
+> `api_inventory.py` + `api_diff.py`（API 清单对账）同样**默认不注册**到 CTest：
+> 需要本机 `clang` 与 `libclang` Python 绑定（`pip install --user libclang`），
+> 属可选手工审计工具。用法：
+>
+> ```bash
+> python3 tools/api_inventory.py --repo .            # 提取全部模块的 reference/target 符号 JSON
+> python3 tools/api_inventory.py --repo . --module atomic
+> python3 tools/api_diff.py --repo .                 # 表格摘要 + 生成 docs/API分析/api-inventory-report.md
+> python3 tools/api_diff.py --repo . --module atomic --json
+> python3 tools/api_diff.py --repo . --gate          # 门禁模式（未登记顶层差异 FAIL）
+> ```
+>
+> 口径：reference = 宿主 libstdc++ 的 C++14 面（按模块标准头/文件正则过滤），
+> target = `cxx14` 公开头；v1 门禁只判**顶层**符号，类成员级（继承/using 展开）
+> 仅报告；预期 C/D 缺失用 `tools/config/api_inventory.json` 的
+> `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
+> `.gitignore` 忽略，报告随仓库提交便于复核。
+
 >
 > 旧的 `conformance_guard.py` 已删除：它依赖的 `tests/api_probe/conformance.hpp`、
 > `// CONFORMANCE-ROW` 探针体系随测试重写一并移除；契约覆盖对账由
