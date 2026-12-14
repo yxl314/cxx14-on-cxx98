@@ -391,6 +391,18 @@ def _symbol(qualname, kind, signature, cursor_or_entry, inherited=False):
             "file": file_name, "line": line, "inherited": inherited}
 
 
+def _assert_gcc64_reference(symbols, repo, module):
+    """门禁参考面必须来自仓库内 vendored GCC 6.4（C 库头除外）。"""
+    root = os.path.join(repo, "third_party", "gcc-6.4")
+    for sym in symbols:
+        path = sym.get("file", "")
+        if not path or path.startswith(root) or "/usr/include" in path:
+            continue
+        print("ERROR: %s 参考符号 %s 不来自 vendored GCC 6.4：%s" % (
+            module, sym["qualname"], path), file=sys.stderr)
+        raise SystemExit(2)
+
+
 def _strip_inline(symbol, root_ns, inline):
     parts = symbol["qualname"].split("::")
     if len(parts) > 1 and parts[0] == root_ns and parts[1] in inline:
@@ -427,6 +439,7 @@ def _surface(cfg, module, repo, surface):
         if surface == "reference" else ()
     symbols = _public_symbols(tu, root_ns, cfg["filters"], patterns, inline)
     if surface == "reference":
+        _assert_gcc64_reference(symbols, repo, module)
         import fnmatch as _fn
         excl = cfg.get("reference_exclude", [])
         symbols = [sym for sym in symbols
