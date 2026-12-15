@@ -119,9 +119,11 @@ option(CXX14_ENABLE_INSTALL
        "生成 install/export 规则（下游 find_package(cxx14)）" ON)
 
 # 调用层守卫 api_guard（Clang AST，需 clang-query）默认 OFF：无 clang-query 的环境
-# 不阻塞；开启方式 `cmake .. -DCXX14_ENABLE_API_GUARD=ON`，缺失时脚本明确 SKIP。
+# 不阻塞；显式 `-DCXX14_ENABLE_API_GUARD=ON` 会注册为 INFRA 测试。注意开启即视为
+# 环境要求：缺 clang-query、查询超时、matcher/probe 解析失败均 FAIL（exit 1/2），
+# 不静默 SKIP；因此只有确认装有 clang-query 的环境才应开启。
 option(CXX14_ENABLE_API_GUARD
-       "Enable api_guard CTest cases (requires clang-query)" OFF)
+       "Enable api_guard CTest case (requires clang-query; missing tool fails)" OFF)
 
 # 测试范围：CTest 默认只注册公开模块口径（unit/integration + 伞头目录）；
 # composite/cross 探针、负向用例、GCC 复现与脚本门禁属 infra 组，显式

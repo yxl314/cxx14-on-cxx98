@@ -601,7 +601,8 @@ if(CXX14_ENABLE_INFRA_TESTS)
 
   # API 清单完整性门禁（reference C++14 面 ↔ cxx14 伞头公开面）。
   # 依赖 clang++ + libclang Python 绑定；依赖缺失时工具退出 77 → CTest Skipped
-  #（可选分析依赖不把矩阵变红），有依赖时对未登记缺失严格 FAIL。
+  #（可选分析依赖不把矩阵变红）；依赖存在后对未登记顶层 missing 严格 FAIL，
+  # 且参考面/目标面为空、清单 JSON 损坏等数据错误同样 FAIL（不再静默 SKIP）。
   if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_inventory_gate.py")
     cxx14_add_test_command(api_inventory_guard ${Python3_EXECUTABLE}
       "${CXX14_TOOLS_DIR}/api_inventory_gate.py" --repo "${CXX14_REPO_ROOT}"
@@ -615,3 +616,20 @@ if(CXX14_ENABLE_INFRA_TESTS)
   endif()
 
 endif() # CXX14_ENABLE_INFRA_TESTS
+
+# 调用层守卫 api_guard（可选，显式 -DCXX14_ENABLE_API_GUARD=ON 才注册）。
+# 与 api_inventory_guard 不同：clang-query 是显式开启后的硬依赖，缺失时脚本
+# 退出 2（FAIL）而不是 SKIP；因此不设置 SKIP_RETURN_CODE，避免“开了门禁但
+# 实际没跑”仍显示绿色。
+if(CXX14_ENABLE_API_GUARD)
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/api_guard.py")
+    cxx14_add_test_command(api_guard ${Python3_EXECUTABLE}
+      "${CXX14_TOOLS_DIR}/api_guard.py" --repo "${CXX14_REPO_ROOT}" --gate)
+    set_tests_properties(api_guard PROPERTIES TIMEOUT 1200
+                         ENVIRONMENT "${CXX14_PY_GATE_ENV}")
+    cxx14_set_test_labels(api_guard "cxx14_infra")
+  else()
+    message(STATUS "cxx14 api_guard：开启但未注册（需要 Python >= 3.11 且 "
+                   "tools/api_guard.py 存在）")
+  endif()
+endif()

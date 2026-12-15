@@ -171,9 +171,17 @@ def _parse(repo, includes, std, tag, stdlib=None):
 def _parent_parts(cursor):
     parts = []
     parent = cursor.semantic_parent
-    class_kinds = (_ci.CursorKind.NAMESPACE, _ci.CursorKind.CLASS_DECL,
+    class_kinds = [_ci.CursorKind.NAMESPACE, _ci.CursorKind.CLASS_DECL,
                    _ci.CursorKind.CLASS_TEMPLATE, _ci.CursorKind.STRUCT_DECL,
-                   _ci.CursorKind.UNION_DECL, _ci.CursorKind.ENUM_DECL)
+                   _ci.CursorKind.UNION_DECL, _ci.CursorKind.ENUM_DECL]
+    # 类模板偏特化里的构造函数/Lambda 等 cursor 的 semantic_parent 是
+    # CLASS_TEMPLATE_PARTIAL_SPECIALIZATION；不把它算进父链会把构造/成员
+    # 误报成命名空间级函数（例如 std::promise<_Res&>、std::tuple<...>）。
+    partial = getattr(_ci.CursorKind,
+                      "CLASS_TEMPLATE_PARTIAL_SPECIALIZATION", None)
+    if partial is not None:
+        class_kinds.append(partial)
+    class_kinds = tuple(class_kinds)
     while parent is not None:
         try:
             parent_kind = parent.kind
