@@ -787,6 +787,93 @@ def test_pct():
 
 
 # ---------------------------------------------------------------------------
+# gcov <= 14 signature-continuation normalization
+# ---------------------------------------------------------------------------
+_SIG_SRC = (
+    "inline int\n"                 # 1
+    "foo() noexcept\n"             # 2  uncovered signature continuation
+    "{\n"                          # 3
+    "  return 1;\n"                # 4
+    "}\n"                          # 5
+    "int\n"                        # 6
+    "bar() throw()\n"              # 7  uncovered signature continuation
+    "  : m_(0)\n"                  # 8
+    "{\n"                          # 9
+    "  return 2;\n"                # 10
+    "}\n"                          # 11
+    "int\n"                        # 12
+    "baz()\n"                      # 13 plain declarator: NOT normalized
+    "{\n"                          # 14
+    "  if (x)\n"                   # 15 control line: NOT normalized
+    "  {\n"                        # 16
+    "    return 3;\n"              # 17
+    "  }\n"                        # 18
+    "  return 4;\n"                # 19
+    "}\n"                          # 20
+    "void\n"                       # 21
+    "qux() noexcept; // decl\n"     # 22 declaration: no body follows
+)
+
+
+def test_signature_continuation_lines_gcov14():
+    lines = _SIG_SRC.splitlines()
+    cov = {"lines": {2: 0, 3: 1, 4: 1, 7: 0, 9: 1, 10: 1, 13: 0, 14: 1,
+                     15: 0, 16: 1, 17: 1, 18: 1, 19: 1, 20: 1, 22: 0},
+           "branches": {}}
+    assert cr.signature_continuation_lines(cov, lines) == {2, 7}
+
+
+def test_signature_continuation_lines_edge_cases():
+    lines = ["  foo() noexcept // note", "{", "}", "", ": m_", "{",
+             "  bar() throw()", "int x;", "  baz() throw()", ": a(1) {", "}"]
+    cov = {"lines": {1: 0, 7: 0, 9: 0}, "branches": {}}
+    assert cr.signature_continuation_lines(cov, lines) == {1, 9}
+    assert cr.signature_continuation_lines(cov, None) == set()
+    assert cr.signature_continuation_lines({"lines": {1: 0, 99: 0}},
+                                           ["x"]) == set()
+    # covered lines and non-tail lines are never normalized
+    assert cr.signature_continuation_lines(
+        {"lines": {2: 1}}, ["foo() noexcept", "{"]) == set()
+    # blank/comment lines between signature and body are skipped
+    assert cr.signature_continuation_lines(
+        {"lines": {1: 0}}, ["foo() noexcept", "", "// comment", "{"]) == {1}
+    # signature at EOF with no body line is not normalized
+    assert cr.signature_continuation_lines(
+        {"lines": {1: 0}}, ["foo() noexcept"]) == set()
+
+
+_SIG_HEADER = "inline int\nfoo() noexcept\n{\n  return 1;\n}\n"
+
+
+def test_summarize_and_uncovered_ignore_signature_continuation(tmp_path):
+    repo = build_repo(tmp_path, headers={
+        "include/cxx14/algorithm/sig.hpp": _SIG_HEADER})
+    per_module = {"algorithm": {"cxx14/algorithm/sig.hpp": {
+        "lines": {2: 0, 3: 1, 4: 1}, "branches": {}}}}
+    summary = cr.summarize(per_module, repo, "linux")
+    assert summary["algorithm"]["line_total"] == 2
+    assert summary["algorithm"]["line_covered"] == 2
+    assert cr.uncovered_items(per_module, summary, repo, "algorithm",
+                              200) == []
+    assert cr.uncovered_structured(per_module, summary,
+                                   repo, "algorithm") == []
+
+
+def test_signature_normalization_keeps_real_uncovered_lines(tmp_path):
+    repo = build_repo(tmp_path, headers={
+        "include/cxx14/algorithm/sig2.hpp": _SIG_HEADER})
+    per_module = {"algorithm": {"cxx14/algorithm/sig2.hpp": {
+        "lines": {2: 0, 3: 0, 4: 0}, "branches": {}}}}
+    summary = cr.summarize(per_module, repo, "linux")
+    assert summary["algorithm"]["line_total"] == 2
+    assert summary["algorithm"]["line_covered"] == 0
+    got = list(cr.iter_uncovered(per_module, summary, repo, "algorithm"))
+    assert [(r[0], r[1], r[2]) for r in got] == [
+        ("cxx14/algorithm/sig2.hpp", 3, "line"),
+        ("cxx14/algorithm/sig2.hpp", 4, "line")]
+
+
+# ---------------------------------------------------------------------------
 # read_source / snippet
 # ---------------------------------------------------------------------------
 def test_read_source(tmp_path):

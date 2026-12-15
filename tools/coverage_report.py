@@ -616,15 +616,74 @@ def _branch_arms(cov, exc_keys, src_lines):
     return bt, bc, eh_bookkeep
 
 
+# ---------------------------------------------------------------------------
+# gcov <= 14 口径归一化：函数签名续行（v1.6）
+# ---------------------------------------------------------------------------
+# 多行函数定义
+#     inline system_clock::time_point
+#     system_clock::now() noexcept
+#     {
+# 在 gcov 15（Linux 基线）下不为「函数名所在续行」产 DA 记录；gcov 14
+# （macOS 门禁机 Homebrew g++-14 实测）会为该续行产出 DA:<line>,0，而函数体
+# 行正常计数。该续行不含任何语句，不是真实未覆盖代码；若计入分母，任何
+# gcov <= 14 的机器都会在同一批签名上假 FAIL。这里统一归一化：**未覆盖**
+# 且源码以 throw()/noexcept 结尾、其后（允许空行/注释/构造函数初始化列表）
+# 紧跟函数体 `{` 的续行，不计入行分母、也不列入未覆盖清单。真实未覆盖的
+# 函数仍会因函数体行未覆盖而 FAIL，故不降低门禁强度。
+_SIGNATURE_TAIL_RE = re.compile(r"(?:throw\s*\(\s*\)|noexcept)\s*$")
+
+
+def _strip_line_comment(text):
+    """去掉行尾 // 注释（仅用于签名归一化的文本判定）。"""
+    idx = text.find("//")
+    return text[:idx] if idx >= 0 else text
+
+
+def _function_body_follows(lines, lineno):
+    """lineno 的续行之后是否紧跟函数体 `{`（可跨初始化列表/注释/空行）。"""
+    i = lineno  # lines 0-based：行号 lineno 的下一行下标即 lineno
+    while i < len(lines):
+        text = _strip_line_comment(lines[i]).strip()
+        i += 1
+        if not text:
+            continue
+        if text.startswith("{"):
+            return True
+        if text.startswith((":", ",")):
+            if "{" in text:
+                return True
+            continue
+        return False
+    return False
+
+
+def signature_continuation_lines(cov, src_lines):
+    """返回「未覆盖的函数签名续行」行号集合（gcov<=14 归一化，见上）。"""
+    out = set()
+    if not src_lines:
+        return out
+    for lineno, count in cov.get("lines", {}).items():
+        if count > 0 or lineno < 1 or lineno > len(src_lines):
+            continue
+        text = _strip_line_comment(src_lines[lineno - 1]).strip()
+        if _SIGNATURE_TAIL_RE.search(text) and \
+                _function_body_follows(src_lines, lineno):
+            out.add(lineno)
+    return out
+
+
 def _file_stats(rel, cov, exceptions, repo):
     """单个头文件的覆盖率统计（含例外剔除与分支臂归并）。"""
+    src_lines = read_source(repo, rel)
+    sig_lines = signature_continuation_lines(cov, src_lines)
     exc_lines = _excepted_lines(cov, rel, exceptions)
     exc_keys = _excepted_branch_keys(cov, rel, exc_lines, exceptions)
-    bt, bc, eh_bookkeep = _branch_arms(cov, exc_keys, read_source(repo, rel))
+    retired = exc_lines | sig_lines
+    bt, bc, eh_bookkeep = _branch_arms(cov, exc_keys, src_lines)
     return {
         "line_covered": sum(1 for ln, c in cov["lines"].items()
-                            if c > 0 and ln not in exc_lines),
-        "line_total": len(cov["lines"]) - len(exc_lines),
+                            if c > 0 and ln not in retired),
+        "line_total": len(cov["lines"]) - len(retired),
         "branch_covered": bc, "branch_total": bt,
         "excepted_lines": len(exc_lines), "excepted_branches": len(exc_keys),
         "eh_bookkeeping_branches": eh_bookkeep,
@@ -777,9 +836,11 @@ def iter_uncovered(per_module, summary, repo, module, exceptions=None):
         if cov is None:
             continue
         lines = read_source(repo, rel)
+        sig_lines = signature_continuation_lines(cov, lines)
         for lineno in sorted(cov["lines"]):
             if cov["lines"][lineno] <= 0 and \
-                    not is_excepted(exceptions, rel, lineno):
+                    not is_excepted(exceptions, rel, lineno) and \
+                    lineno not in sig_lines:
                 yield rel, lineno, "line", lines
         for (lineno, block, branch), taken in sorted(cov["branches"].items()):
             if taken <= 0 and not is_excepted(exceptions, rel, lineno) and \

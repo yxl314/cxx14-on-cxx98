@@ -69,6 +69,23 @@ tools/
 > python3 tools/api_diff.py --repo . --check-report  # 校验已提交报告不陈旧
 > ```
 >
+> 跨平台参考面解析（macOS 门禁机等非 Linux 宿主）：vendored GCC 6.4 参考头依赖
+> Linux glibc/内核头。可把 glibc 头目录（含 `features.h` shim）解包到工作目录，
+> 用环境变量 `CXX14_API_REF_INCLUDES`（`:` 分隔，按 `shim -> usr/include ->
+> usr/include/<arch>-linux-gnu` 顺序）注入；该变量**只**作用于 `gcc64` 参考面
+> （追加在 vendored C++ 头之后，供 libstdc++ 的 `#include_next` 命中），目标面
+> 仍用宿主 libc++/libstdc++。Linux 宿主留空即可。示例（macOS）：
+>
+> ```bash
+> export CXX14_API_REF_INCLUDES="$PWD/../glibc-shim:$PWD/../sysroot/usr/include:$PWD/../sysroot/usr/include/x86_64-linux-gnu"
+> PYTHONPATH=<libclang 绑定目录> python3 tools/api_inventory_gate.py --repo . --out-dir <tmp>
+> ```
+>
+> `docs/API分析/api-inventory-report.md` 基线由 **libclang 18.1.1**（`pip install
+> libclang==18.1.1`）生成：`clang_getTypeSpelling` 对模板参数的拼写随 libclang 版本
+> 变化（如 `_Res` vs `type-parameter-0-0`），换版本后 `--check-report` 会因这类
+> 纯拼写差异报陈旧，需用同一 libclang 重生成报告（实质门禁 `--gate` 不受影响）。
+>
 > 口径：reference = 仓库内 vendored GCC 6.4 头（C++14 严格面；按模块标准头/文件正则过滤，libstdc++ 扩展名剔除），
 > target = `cxx14` 公开头；v1 门禁默认只判**顶层 missing**；`--strict-extra` /
 > `--strict-mismatch` 可把顶层 extra / 签名 mismatch 也纳入 FAIL；类成员级

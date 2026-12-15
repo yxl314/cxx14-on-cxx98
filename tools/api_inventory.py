@@ -137,6 +137,17 @@ def _system_includes(stdlib=None):
     return paths
 
 
+# 非 Linux 宿主（如 macOS 门禁机）解析 vendored GCC 6.4 参考面时，libstdc++ 头
+# 依赖 Linux glibc/内核头；通过环境变量注入额外的 -isystem 目录（os.pathsep
+# 分隔，首项可为 features.h shim）。仅作用于 gcc64 参考面；目标面仍用宿主头。
+_REF_INCLUDES_ENV = "CXX14_API_REF_INCLUDES"
+
+
+def _ref_extra_includes():
+    raw = os.environ.get(_REF_INCLUDES_ENV, "")
+    return [path for path in raw.split(os.pathsep) if path]
+
+
 def _parse(repo, includes, std, tag, stdlib=None):
     prefix = "api_inventory_%s" % tag
     src = "".join("#include <%s>\n" % h for h in includes)
@@ -145,6 +156,11 @@ def _parse(repo, includes, std, tag, stdlib=None):
     if stdlib == "gcc64":
         for key in ("gcc64_include", "gcc64_arch_include"):
             args += ["-isystem", os.path.join(repo, _GCC64[key])]
+        # 额外参考头（glibc/内核头）必须排在 vendored C++ 头之后：libstdc++ 的
+        # <cstdlib>/<cstring>/<cstdint> 等用 #include_next 取 C 头，只有排在其后
+        # 才能被 include_next 命中；同时仍排在宿主系统头之前。
+        for path in _ref_extra_includes():
+            args.append("-isystem" + path)
         args.append("-nostdinc++")
         for path in _system_includes():
             if "/c++/" in path or path.endswith("/include/c++"):

@@ -239,6 +239,38 @@ def test_parse_gcc64_builds_isystem_args(monkeypatch, tmp_path):
     assert log["options"] is ci.TranslationUnit.PARSE_SKIP_FUNCTION_BODIES
 
 
+def test_ref_extra_includes_env(monkeypatch):
+    monkeypatch.delenv("CXX14_API_REF_INCLUDES", raising=False)
+    assert api_inventory._ref_extra_includes() == []
+    monkeypatch.setenv("CXX14_API_REF_INCLUDES", "/shim:/sysroot/usr/include")
+    assert api_inventory._ref_extra_includes() == ["/shim",
+                                                   "/sysroot/usr/include"]
+    monkeypatch.setenv("CXX14_API_REF_INCLUDES", "")
+    assert api_inventory._ref_extra_includes() == []
+
+
+def test_parse_gcc64_appends_ref_extra_includes_after_cxx_headers(monkeypatch, tmp_path):
+    log, ci = _install_parse(monkeypatch)
+    monkeypatch.setenv("CXX14_API_REF_INCLUDES",
+                       os.pathsep.join(["/shim", "/sysroot/usr/include"]))
+    monkeypatch.setattr(api_inventory, "_system_includes",
+                        lambda stdlib=None: ["/usr/include"])
+    repo = str(tmp_path)
+    tu = api_inventory._parse(repo, ["vector"], "c++14", "ref_env", "gcc64")
+    assert tu is ci.index.tu
+    assert log["args"] == [
+        "-x", "c++-header", "-std=c++14", "-fsyntax-only",
+        "-I" + os.path.join(repo, "include"),
+        "-isystem", os.path.join(repo, "third_party", "gcc-6.4",
+                                "include", "c++", "6"),
+        "-isystem", os.path.join(repo, "third_party", "gcc-6.4", "include",
+                                "aarch64-linux-gnu", "c++", "6"),
+        "-isystem/shim", "-isystem/sysroot/usr/include",
+        "-nostdinc++",
+        "-isystem/usr/include",
+    ]
+
+
 @pytest.mark.parametrize("stdlib,expected_flag", [
     (None, None),
     ("libc++", "-stdlib=libc++"),
