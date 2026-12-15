@@ -1,5 +1,15 @@
 # 变更记录
 
+## 1.0.5（2026-12-15）
+
+B 类边界处理版本：1.0.3 分类的 1580 行 B 全部处置；复用 1.0.4 三机验证基线。
+
+- B 行处置：upgrade-A **10**、keep-B **1570**；A/B/C/D = **1482/1570/297/652 = 4001**。
+  - upgrade-A：algorithm `min/max` 两值 4、memory `default_delete` 1、bitset hash 4、error `is_error_condition_enum<errc>` 1。
+- 补边界/负向用例；契约逐模块追加 1.0.5 B 处置节；无近似冒充 A。
+- tools pytest **1309 passed**、tools 覆盖率 100%；本地 INFRA+coverage 254+1 全 PASS。
+- **1.0.4/1.0.5 合并三机验证**（ubuntu26/win11/macarm）；全部 PASS 后 tag 1.0.5。
+
 ## 1.0.4（2026-12-15）
 
 A 类接口补全：实现 1.0.3 分类出的全部 A（102 行），并补测试/契约/门禁。
