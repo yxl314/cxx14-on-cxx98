@@ -55,8 +55,9 @@ TEST(SharedPtr, raw_pointer_construct)
   EXPECT_EQ(5, *p);
   EXPECT_TRUE(static_cast<bool>(p));
 
-  // nullptr_t 形态与默认构造等价（标准 [util.smartptr.shared.const]/8）。
-  cxx14::shared_ptr<int> from_nullptr((cxx14::nullptr_t)0);
+  // 空指针常量形态与默认构造等价（标准 [util.smartptr.shared.const]/8）。
+  // 1.0.3 公开面收缩：nullptr_t marker 收进内部，公开面只写 0/NULL。
+  cxx14::shared_ptr<int> from_nullptr(0);
   EXPECT_EQ(0L, from_nullptr.use_count());
   EXPECT_EQ(static_cast<int*>(0), from_nullptr.get());
 }

@@ -8,7 +8,7 @@ struct my_category : public cxx14::error_category
 	my_category(const my_category &other)  // NEG-LINE
 		: cxx14::error_category(other) { }
 	virtual const char *name() const throw() { return "my"; }
-	virtual cxx14::string message(int) const { return "my"; }
+	virtual ::std::string message(int) const { return "my"; }
 };
 
 int main()

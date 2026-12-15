@@ -7,21 +7,21 @@
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | algorithm | 86 | 136 | 0 | 0 | 43 | 12 | 8 |
-| atomic | 123 | 134 | 0 | 6 | 28 | 17 | 2 |
+| atomic | 123 | 129 | 0 | 6 | 27 | 13 | 2 |
 | bitset | 40 | 112 | 0 | 0 | 60 | 12 | 2 |
-| chrono | 102 | 119 | 0 | 9 | 5 | 21 | 0 |
-| concurrency | 219 | 282 | 0 | 37 | 63 | 38 | 11 |
-| container | 643 | 793 | 0 | 2 | 52 | 104 | 6 |
+| chrono | 102 | 118 | 0 | 9 | 4 | 21 | 0 |
+| concurrency | 219 | 274 | 0 | 37 | 55 | 38 | 11 |
+| container | 643 | 792 | 0 | 2 | 52 | 103 | 6 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 59 | 65 | 0 | 16 | 13 | 16 | 3 |
+| error | 59 | 64 | 0 | 16 | 12 | 16 | 3 |
 | functional | 32 | 115 | 0 | 2 | 59 | 26 | 4 |
 | iterator | 104 | 169 | 0 | 5 | 16 | 55 | 1 |
 | memory | 81 | 98 | 0 | 45 | 48 | 23 | 3 |
 | move（扩展） | - | 106 | - | - | - | - | - |
-| smart_ptr | 92 | 154 | 0 | 18 | 61 | 26 | 3 |
-| tuple | 34 | 89 | 0 | 0 | 51 | 4 | 12 |
-| type_traits | 186 | 203 | 0 | 24 | 6 | 68 | 1 |
+| smart_ptr | 92 | 152 | 0 | 18 | 60 | 25 | 3 |
+| tuple | 34 | 88 | 0 | 0 | 51 | 3 | 12 |
+| type_traits | 186 | 192 | 0 | 24 | 1 | 62 | 1 |
 | typeindex | 14 | 81 | 0 | 0 | 58 | 9 | 0 |
 | utility | 39 | 91 | 0 | 1 | 51 | 10 | 3 |
 | variadic（扩展） | - | 58 | - | - | - | - | - |
@@ -99,13 +99,12 @@
 
 （无）
 
-### 未登记多余（顶层）（28）
+### 未登记多余（顶层）（27）
 
 - `atomic_int16_t`（alias）
 - `atomic_int32_t`（alias）
 - `atomic_int64_t`（alias）
 - `atomic_int8_t`（alias）
-- `atomic_pointer_ops`（class）
 - `atomic_uint16_t`（alias）
 - `atomic_uint32_t`（alias）
 - `atomic_uint64_t`（alias）
@@ -132,7 +131,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 17、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
+- 缺失 6、多余 13、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（18）
 
@@ -243,11 +242,10 @@
 
 （无）
 
-### 未登记多余（顶层）（5）
+### 未登记多余（顶层）（4）
 
 - `int64_t`（alias）
 - `intmax_t`（alias）
-- `numeric_limits`（alias）
 - `uint64_t`（alias）
 - `uintmax_t`（alias）
 
@@ -270,7 +268,7 @@
 
 （无）
 
-### 未登记多余（顶层）（63）
+### 未登记多余（顶层）（55）
 
 - `addressof`（function）
 - `allocator_traits`（alias）
@@ -290,7 +288,6 @@
 - `equal`（function）
 - `equal_range`（function）
 - `equal_to`（alias）
-- `execute_native_thread_routine`（function）
 - `fill`（function）
 - `fill_n`（function）
 - `find`（function）
@@ -312,13 +309,6 @@
 - `minus`（alias）
 - `modulus`（alias）
 - `multiplies`（alias）
-- `native_create`（alias）
-- `native_detach`（alias）
-- `native_join`（alias）
-- `native_self`（alias）
-- `native_t`（alias）
-- `native_time_t`（alias）
-- `native_yield`（alias）
 - `negate`（alias）
 - `not_equal_to`（alias）
 - `pair`（class）
@@ -444,7 +434,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 2、多余 104、签名偏差 94（类继承/using 展开的完整比对见后续阶段）
+- 缺失 2、多余 103、签名偏差 94（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（100）
 
@@ -584,7 +574,7 @@
 
 （无）
 
-### 未登记多余（顶层）（13）
+### 未登记多余（顶层）（12）
 
 - `addressof`（function）
 - `current_exception`（function）
@@ -596,21 +586,23 @@
 - `nested_exception`（class）
 - `rethrow_exception`（function）
 - `rethrow_if_nested`（function）
-- `string`（alias）
 - `system_category`（function）
 - `throw_with_nested`（function）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 16、多余 16、签名偏差 2（类继承/using 展开的完整比对见后续阶段）
+- 缺失 16、多余 16、签名偏差 5（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（5）
+### 签名偏差（8）
 
+- `error_code::message`（member）：reference=['string()'] target=['::std::string()']
 - `error_code::operator=`（function）：reference=['typename enable_if<is_error_code_enum<_ErrorCodeEnum>::value, error_code &>::type()'] target=['typename cxx14::enable_if<is_error_code_enum<_ErrorCodeEnum>::value, error_code &>::type()']
+- `error_condition::message`（member）：reference=['string()'] target=['::std::string()']
 - `error_condition::operator=`（function）：reference=['typename enable_if<is_error_condition_enum<_ErrorConditionEnum>::value, error_condition &>::type()'] target=['typename cxx14::enable_if<is_error_condition_enum<_ErrorConditionEnum>::value, error_condition &>::type()']
 - `make_error_code`（function）：reference=['error_code(errc)'] target=['error_code(errc::_enum)']
 - `make_error_condition`（function）：reference=['error_condition(errc)'] target=['error_condition(errc::_enum)']
 - `operator<<`（function）：reference=['basic_ostream<_CharT, _Traits> &()'] target=['::std::basic_ostream<_CharT, _Traits> &()']
+- `system_error::system_error`（member）：reference=['void(error_code)', 'void(error_code,const char *)', 'void(error_code,const string &)'] target=['void(error_code)', 'void(error_code,const ::std::string &)', 'void(error_code,const char *)']
 
 ## functional
 
@@ -823,7 +815,7 @@
 
 （无）
 
-### 未登记多余（顶层）（61）
+### 未登记多余（顶层）（60）
 
 - `addressof`（function）
 - `allocator`（alias）
@@ -870,7 +862,6 @@
 - `multiplies`（alias）
 - `negate`（alias）
 - `not_equal_to`（alias）
-- `nullptr_t`（alias）
 - `pair`（class）
 - `plus`（alias）
 - `pointer_traits`（alias）
@@ -889,9 +880,9 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 18、多余 26、签名偏差 12（类继承/using 展开的完整比对见后续阶段）
+- 缺失 18、多余 25、签名偏差 13（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（15）
+### 签名偏差（16）
 
 - `allocate_shared`（function）：reference=['shared_ptr<_Tp1>()', 'shared_ptr<_Tp>()'] target=['shared_ptr<_Tp1>()', 'shared_ptr<_Tp>()', 'typename cxx14::enable_if<cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false && !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value && !cxx14::is_constructible<_Tp, const _A1 &>::value, shared_ptr<_Tp> >::type()']
 - `make_shared`（function）：reference=['shared_ptr<_Tp>()'] target=['shared_ptr<_Tp>()', 'typename cxx14::enable_if<cxx14::detail::smart_ptr::_Hunt_is_ref_wrapper<_A1>::value == false && !cxx14::is_function<_A1>::value && !cxx14::is_array<_A1>::value && !cxx14::is_constructible<_Tp, const _A1 &>::value, shared_ptr<_Tp> >::type()']
@@ -900,11 +891,12 @@
 - `shared_ptr::operator*`（member）：reference=['typename std::add_lvalue_reference<_Tp>::type()'] target=['typename ::cxx14::add_lvalue_reference<element_type>::type()']
 - `shared_ptr::operator->`（member）：reference=['_Tp *()'] target=['element_type *()']
 - `shared_ptr::operator=`（member）：reference=['__shared_ptr<_Tp, _Lp> &(__shared_ptr<_Tp, _Lp> &&)', '__shared_ptr<_Tp, _Lp> &(const __shared_ptr<_Tp, _Lp> &)', 'shared_ptr<_Tp> &(const shared_ptr<_Tp> &)'] target=['__shared_ptr<_Tp, _Lp> &(const cxx14::tag<__shared_ptr<_Tp, _Lp> > &)', 'shared_ptr<_Tp> &(const cxx14::tag<shared_ptr<_Tp> > &)']
-- `shared_ptr::shared_ptr`（member）：reference=['void()', 'void(const shared_ptr<_Tp> &)', 'void(nullptr_t)'] target=['void()', 'void(const cxx14::tag<shared_ptr<_Tp> > &)', 'void(nullptr_t)']
-- `unique_ptr::get_deleter`（member）：reference=['const deleter_type &()', 'deleter_type &()'] target=['typename add_lvalue_reference<deleter_type>::type()', 'typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type()']
+- `shared_ptr::shared_ptr`（member）：reference=['void()', 'void(const shared_ptr<_Tp> &)', 'void(nullptr_t)'] target=['void()', 'void(const cxx14::tag<shared_ptr<_Tp> > &)', 'void(detail::smart_ptr::nullptr_t)']
+- `unique_ptr::get_deleter`（member）：reference=['const deleter_type &()', 'deleter_type &()'] target=['typename add_lvalue_reference<deleter_type>::type()', 'typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type()']
 - `unique_ptr::operator=`（function）：reference=['typename enable_if<__and_<__safe_conversion_up<_Up, _Ep>, is_assignable<deleter_type &, _Ep &&>>::value, unique_ptr<_Tp, _Dp> &>::type()', 'typename enable_if<__and_<__safe_conversion_up<_Up, _Ep>, is_assignable<deleter_type &, _Ep &&>>::value, unique_ptr<_Tp[], _Dp> &>::type()'] target=['typename enable_if<__and_<__safe_conversion_up<_Up, _Ep>, is_convertible<_Ep, deleter_type> >::value, unique_ptr<_Tp, _Dp> &>::type()', 'typename enable_if<__and_<__safe_conversion_up<_Up, _Ep>, is_convertible<_Ep, deleter_type> >::value, unique_ptr<_Tp[], _Dp> &>::type()']
-- `unique_ptr::operator=`（member）：reference=['unique_ptr<_Tp, _Dp> &(const unique_ptr<_Tp, _Dp> &)', 'unique_ptr<_Tp, _Dp> &(nullptr_t)', 'unique_ptr<_Tp, _Dp> &(unique_ptr<_Tp, _Dp> &&)'] target=['unique_ptr<_Tp, _Dp> &(const cxx14::tag<unique_ptr<_Tp, _Dp> > &)', 'unique_ptr<_Tp, _Dp> &(nullptr_t)', 'unique_ptr<_Tp[], _Dp> &(const cxx14::tag<unique_ptr<_Tp[], _Dp> > &)']
+- `unique_ptr::operator=`（member）：reference=['unique_ptr<_Tp, _Dp> &(const unique_ptr<_Tp, _Dp> &)', 'unique_ptr<_Tp, _Dp> &(nullptr_t)', 'unique_ptr<_Tp, _Dp> &(unique_ptr<_Tp, _Dp> &&)'] target=['unique_ptr<_Tp, _Dp> &(const cxx14::tag<unique_ptr<_Tp, _Dp> > &)', 'unique_ptr<_Tp, _Dp> &(detail::smart_ptr::nullptr_t)', 'unique_ptr<_Tp[], _Dp> &(const cxx14::tag<unique_ptr<_Tp[], _Dp> > &)']
 - `unique_ptr::operator[]`（member）：reference=['typename std::add_lvalue_reference<element_type>::type(size_t)'] target=['typename cxx14::add_lvalue_reference<element_type>::type(size_t)']
+- `unique_ptr::reset`（member）：reference=['void(nullptr_t)', 'void(pointer)'] target=['void(detail::smart_ptr::nullptr_t)', 'void(pointer)']
 - `unique_ptr::unique_ptr`（member）：reference=['void()', 'void(const unique_ptr<_Tp, _Dp> &)', 'void(const unique_ptr<_Tp[], _Dp> &)'] target=['void()', 'void(const cxx14::tag<unique_ptr<_Tp, _Dp> > &)', 'void(const cxx14::tag<unique_ptr<_Tp[], _Dp> > &)']
 - `weak_ptr::operator=`（member）：reference=['__weak_ptr<_Tp, _Lp> &(__weak_ptr<_Tp, _Lp> &&)', '__weak_ptr<_Tp, _Lp> &(const __weak_ptr<_Tp, _Lp> &)', 'weak_ptr<_Tp> &(const weak_ptr<_Tp> &)'] target=['__weak_ptr<_Tp, _Lp> &(const cxx14::tag<__weak_ptr<_Tp, _Lp> > &)', 'weak_ptr<_Tp> &(const cxx14::tag<weak_ptr<_Tp> > &)']
 - `weak_ptr::weak_ptr`（member）：reference=['void()', 'void(const weak_ptr<_Tp> &)', 'void(weak_ptr<_Tp> &&)'] target=['void()', 'void(const cxx14::tag<weak_ptr<_Tp> > &)']
@@ -971,7 +963,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 4、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 3、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（19）
 
@@ -1001,18 +993,13 @@
 
 （无）
 
-### 未登记多余（顶层）（6）
+### 未登记多余（顶层）（1）
 
-- `constructible1_expr_id`（class）
-- `constructible1_same_source`（class）
-- `constructible_ref_probe`（class）
-- `copy_construct_probe`（class）
-- `is_base_of_access_agnostic`（class）
 - `none`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 24、多余 68、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 24、多余 62、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（1）
 

@@ -61,7 +61,11 @@ namespace cxx14
 
 // 适配器比较的私有助手（前缀 __stack_ 避免与其它容器头的文件级助手
 // 重名；allocator 实参经 ADL 查找时不会二义）。
-namespace container_adaptor_detail
+namespace detail
+{
+namespace container
+{
+namespace adaptor
 {
 
 template <typename _Sequence>
@@ -79,7 +83,9 @@ __stack_less(const _Sequence &__x, const _Sequence &__y)
 										  __y.begin(), __y.end());
 }
 
-} // namespace container_adaptor_detail
+} // namespace adaptor
+} // namespace container
+} // namespace detail
 
 template <typename _Tp, typename _Sequence = cxx14::deque<_Tp> >
 class stack
@@ -309,14 +315,14 @@ template <typename _Tp, typename _Seq>
 inline bool
 operator==(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
 {
-	return container_adaptor_detail::__stack_equal(__x.c, __y.c);
+	return detail::container::adaptor::__stack_equal(__x.c, __y.c);
 }
 
 template <typename _Tp, typename _Seq>
 inline bool
 operator<(const stack<_Tp, _Seq> &__x, const stack<_Tp, _Seq> &__y)
 {
-	return container_adaptor_detail::__stack_less(__x.c, __y.c);
+	return detail::container::adaptor::__stack_less(__x.c, __y.c);
 }
 
 template <typename _Tp, typename _Seq>

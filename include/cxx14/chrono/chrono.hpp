@@ -94,8 +94,8 @@ CXX14_SYSTEM_HEADER
 namespace cxx14
 {
 
-using ::std::numeric_limits;
-
+/* 1.0.3 公开面收缩（extra-audit A1）：本库没有 <limits> 模块，不把宿主
+ * std::numeric_limits 注入 cxx14；内部一律用 ::std::numeric_limits 限定。 */
 namespace chrono
 {
 
@@ -335,7 +335,7 @@ namespace chrono
       {
 	static _Rep
 	get()
-	{ return (numeric_limits<_Rep>::min)(); }
+	{ return (::std::numeric_limits<_Rep>::min)(); }
       };
 
     template<typename _Rep>
@@ -343,7 +343,7 @@ namespace chrono
       {
 	static _Rep
 	get()
-	{ return -(numeric_limits<_Rep>::max)(); }
+	{ return -(::std::numeric_limits<_Rep>::max)(); }
       };
 
     /// duration_values
@@ -356,7 +356,7 @@ namespace chrono
 
 	static constexpr _Rep
 	(max)()
-	{ return (numeric_limits<_Rep>::max)(); }
+	{ return (::std::numeric_limits<_Rep>::max)(); }
 
 	static constexpr _Rep
 	(min)()

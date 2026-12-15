@@ -9,7 +9,7 @@
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
 | 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2100 行）；共 **1** 个公开头（排除 `detail/`；合计 2100 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（10 个 TU / 51 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（6 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/iterator/`（10 个 TU / 51 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（7 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）**：契约 40 行（A 34 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 10 个 TU / 51 TEST；回归 2 TU；负向 6 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
@@ -68,7 +68,7 @@
 > **历史记录**：旧 `tests/unit/iterator/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module iterator`）。
 
-## 3. 负向测试清单（6 条，全部 PASS）
+## 3. 负向测试清单（7 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -190,7 +190,7 @@
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
 - [x] `tests/unit/iterator/` 7 个 TU / 36 个 gtest 用例全绿（`ctest -L cxx14_module_iterator` 9/9 PASS）
 - [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
-- [x] 负向 6/6 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新）
+- [x] 负向 7/7 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新）
 - [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
 - [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
@@ -202,3 +202,11 @@
 
 生成时间：2026-12-11（B9+B6 改进交付）；构建：g++ 15.2.0 `-std=c++98`（`CXX14_TYPEOF` /
 平台能力宏由 `detail/platform` 提供，iterator 模块保持纯 C++98、零语言标准分支）。
+
+---
+
+## 8. 1.0.3 公开面收缩（task-4）
+
+- 内部命名空间 `iterator_detail` 移入 `detail::iterator`（范围探测、宿主 tag 归一、`__addressof` 薄转发等实现设施）；公开入口 `normalize_iterator_tag` / `iterator_category_t` / `normalize_iterator_category` 不变。
+- 负向锁定：`tests/negative/iterator/neg_iterator_detail_not_exported.cpp`。
+- 对账：`docs/API分析/api-surface/prune-report.md`。

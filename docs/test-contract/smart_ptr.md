@@ -8,9 +8,9 @@
 |---|---|
 | 模块 | `smart_ptr`（聚合头 `#include <cxx14/smart_ptr/smart_ptr.hpp>`） |
 | 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（30 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（944 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（317 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2270 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1337 行）；共 **5** 个公开头（排除 `detail/`；合计 4898 行） |
-| 测试目录 | `tests/unit/smart_ptr/`（11 个 TU / **119 个 TEST**；另回归 4 TU）；`tests/negative/smart_ptr/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/smart_ptr/`（11 个 TU / **119 个 TEST**；另回归 4 TU）；`tests/negative/smart_ptr/`（22 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 11 个 TU / **119 TEST**；回归 4 TU；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 47 行（A 8 / B 39 / C 0 / D 0）；`tests/unit/smart_ptr/` 11 个 TU / **119 TEST**；回归 4 TU；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
 | A/B/C/D | A 类 8 行、B 类 39 行、C 类 0 行、D 类 0 行（共 47 行） |
 
 公开头（`include/cxx14/smart_ptr/`）：
@@ -26,6 +26,7 @@
 > 行数为本轮实测（`wc -l`）。
 >
 > 纯 C++98 单一口径：本模块头文件没有标准版本宏分档分支；`nullptr` 统一为 `_Sp_nullptr_t*` 标记类型。
+> **1.0.3 公开面收缩**：该标记类型收进 `detail::smart_ptr::nullptr_t`，`cxx14::nullptr_t` 不提供（cstddef 契约 #20）；shared_ptr/unique_ptr 的空指针构造与比较语义不变。
 
 A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 
@@ -130,7 +131,7 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 > **历史记录**：旧 `tests/unit/smart_ptr/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module smart_ptr`）。
 
-## §3 负向测试清单（`tests/negative/smart_ptr/`，20 例）
+## §3 负向测试清单（`tests/negative/smart_ptr/`，22 例）
 
 | # | 用例 | 拒绝的语义 | NEG-EXPECT（措辞无关） |
 |---|---|---|---|
@@ -154,8 +155,10 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 | NEG-18 | `neg_smart_ptr_atomic_explicit.cpp` | `atomic_load_explicit`（C 类不提供） | `is not a member\|no matching function` |
 | NEG-19 | `neg_smart_ptr_atomic_volatile.cpp` | volatile 重载（C 类不提供） | `no matching function` |
 | NEG-20 | `neg_smart_ptr_memory_order_arg.cpp` | `memory_order` 形参（C 类不提供） | `no member named\|has no member` |
+| NEG-21 | `neg_nullptr_t_not_exported.cpp` | `cxx14::nullptr_t`（C 类不提供；marker 已收 detail） | `no member named\|has not been declared\|does not name a type` |
+| NEG-22 | `neg_unique_ptr_detail_not_exported.cpp` | `cxx14::unique_ptr_detail`（内部命名空间，已移 `detail::smart_ptr`） | `no template named\|no member named\|has not been declared` |
 
-运行证据：`run_negative_tests.py --module smart_ptr --jobs 4` → **PASS 20/20**。
+运行证据：`run_negative_tests.py --module smart_ptr --jobs 4` → **PASS 22/22**。
 
 ---
 
@@ -179,7 +182,7 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
       SMARTPTR-003（`shared_ptr(nullptr_t, Deleter[,Alloc])` 编译通过）
 - [x] 双标准 oracle：3 组 43 例（unique_ptr 16 / shared_ptr 17 / weak+owner+atomic 10），
       参考侧 C++14 独立编译，运行期逐项比对
-- [x] 负向测试：20 例全 PASS（C/D 类不提供接口 + 语言约束拒绝）
+- [x] 负向测试：22 例全 PASS（C/D 类不提供接口 + 语言约束拒绝 + 1.0.3 公开面收缩锁定）
 - [x] 覆盖率：`coverage_report.py --module smart_ptr --gate` → **line 100% / branch 100%**
       （原 1013/1029 行、509/644 臂 + 87 条例外登记）
 - [x] 变异：3 处注入全部 KILLED（先红后绿）
@@ -232,3 +235,12 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
    原语（如 `__atomic_*_8`）或对齐敏感指令——x86 上未对齐的 `cmpxchg8b` 不保证原子；
    需要 preferred 对齐时改用 `make_shared<atomic<ll>>` 载体或显式对齐分配器。证据：
    R3 `-m32` 探针 p06/p22（g++15/clang22 双编译器，`R3-A-S1`）。
+
+---
+
+## §8 1.0.3 公开面收缩（task-4）
+
+- `cxx14::nullptr_t`（`_Sp_nullptr_t*`）内部化为 `detail::smart_ptr::nullptr_t`（新头 `include/cxx14/detail/smart_ptr/nullptr_marker.hpp`）；`shared_ptr/unique_ptr` 的空指针构造、`reset`、比较运算符语义不变，公开可写形式仍是 `0`/`NULL`。
+- `unique_ptr_detail` 命名空间（含 `_Ref_tuple`/`_Unique_ptr_ops`/`swap` 等）移入 `detail::smart_ptr`；`get_deleter()` 返回类型拼写随之改为 `detail::smart_ptr::_Const_deleter_ref<...>`（同一实体，语义等价）。
+- 公开 `cxx14::get` 的 `_Ref_tuple` 内部重载仍保留（classification D，2 行），留待 1.0.4 处理；本版未扩大范围。
+- 负向锁定：NEG-21/22；契约对账见 `docs/API分析/api-surface/prune-report.md`。

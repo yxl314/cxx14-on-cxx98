@@ -302,3 +302,33 @@ grep -n "owner_before" third_party/gcc-6.4/include/c++/6/bits/shared_ptr_base.h 
 ---
 
 **审计结论**：1.0.3 真正可执行的“多余公开面”收缩为 41 行（删除 2、移 detail/降可见性 36、契约处置 3），其中无高风险删除项；风险集中在 `nullptr_t` 契约矛盾、扩展模块口径、`CXX14_ATOMIC_*` 公开基类/宏残留面。建议按 §6.1 先行落地低风险 38 行（A1/A2 + L1~L9/L11），同时由 lead 裁决 H1/H3/H4/H5 后再处理 `nullptr_t` 与原子基类。
+
+---
+
+## 9. 1.0.3 执行结果（task-4 回填，2026-12-15）
+
+> 基线：`main@9e39589b`（本审计基于 `main@249d940c`，结论未变）；执行分支 `feat/103-prune`。
+> 完整变更/验证证据见同目录 `prune-report.md`。
+
+### 9.1 已执行（39/41 行）
+
+| 动作 | 条目 | 结果 |
+|---|---|---|
+| 删除公开名 | A1 `cxx14::numeric_limits`、A2 `cxx14::string` | 已删除 using；内部/公开签名改 `::std::numeric_limits` / `::std::string`（同类型、ABI 不变） |
+| 移入 detail | L1 `CXX14_ATOMIC_FLAG_DATA_TYPE`、L2 `atomic_pointer_ops`、L3 `native_*`、L4 `execute_native_thread_routine`、L5 `container_adaptor_detail`、L6 `unique_ptr_detail`、L7 `iterator_detail`、L8 type_traits 探针 | 全部内化到 `detail::{atomic,concurrency,container::adaptor,smart_ptr,iterator,type_traits}`；公开拼写相应限定 |
+| 降可见性 | L9 `aligned_union::size_value`、L11 静态断言 typedef ×2 | L9：private + `_M_size_value`；L11：private + `_` 前缀（抽取器过滤）；标准公开面 `type`/`alignment_value` 不变 |
+| 内部化 | L10 `cxx14::nullptr_t` | 标记类型收进 `detail::smart_ptr::nullptr_t`；`shared_ptr/unique_ptr` 空指针构造/比较语义不变；契约维持 cstddef #20「不提供」 |
+| 复算 | target 公开面 | 4376 → 4337 行（−39）；名字路径 target-only 613 → 574 行 / 423 → 391 名字，与上表逐项对应，0 新增 |
+
+### 9.2 保留待后续（2/41 行 + 政策项）
+
+- **T1 `functional_contract`（2 行）**：维持 §4.3 结论，保留至 1.0.4 统一移 `detail::functional` 并同步 `future.hpp` + 3 个测试；本版未静默改名。
+- **H3/H4 `CXX14_ATOMIC_BASE` / `CXX14_ATOMIC_FLAG_BASE`**：按任务约束保留源码拼写与 ABI，本版不动。
+- **H5 `is_reference_wrapper` / Q5 `move_detail`**：不在本版范围，维持原建议。
+- **H6/P1/P2 宏与扩展模块口径**：move/variadic/version 与宏白名单保留；口径单列属 1.0.4 工具工作。
+- **L12/L13**：按原判定保留（正常内部命名）。
+- **`cxx14::get`（classification D，2 行）**：不在本 41 行清单内，保留待 1.0.4 与分类并集处理。
+
+### 9.3 验证
+
+`prune-report.md` §5：默认 ctest 237/237、tools pytest 1264/1264、覆盖率 100%、`tools_audit --gate` PASS、`api_inventory_gate` PASS，新增 13 条负向用例全 PASS。

@@ -133,7 +133,7 @@ public:
 
   virtual const char *name() const throw() { return "future"; }
 
-  virtual cxx14::string message(int __i) const
+  virtual ::std::string message(int __i) const
   {
     switch (__i)
       {

@@ -287,7 +287,7 @@ ctest --test-dir $OUT/port-v5-strict -j1 --output-on-failure
 | C2 | `r12_initializer_list_absent.cpp` | 无 `initializer_list` 构造 | **仍存在** | r12 FAIL：`could not convert '{1, 2, 3}'`；A16/A17 仍必须 |
 | C3 | `r13_integral_constant_not_constexpr.cpp` | `integral_constant::operator()` 非 constexpr | **✅ 已修复（=B5）** | r13 **FAIL→PASS**；A2/A19 中 A2 已移除、A19 仍必须（`cxx14::less` 非 constexpr） |
 | C4 | 探针 `c4_missing_api.cpp` | 不提供 `is_invocable*` 等 | **仍存在** | 探针 FAIL：`'is_invocable' is not a member of 'cxx14'` |
-| C5 | `r16_string_not_covered.cpp` | 不提供 `std::string` 实现 | **仍存在（说明性 PASS）** | r16 PASS：`cxx14::string` 是宿主 `std::string` 别名 |
+| C5 | `r16_string_not_covered.cpp` | 不提供 `std::string` 实现，且不向 cxx14 注入 `std::string` | **仍存在（说明性 PASS；1.0.3 起 `cxx14::string` 已删除）** | r16 PASS：字符串路径直接使用宿主 `std::string` |
 
 ### 6.4 复现总表（16 个，当前库 `9b062289`；g++ 与 clang++ 一致）
 

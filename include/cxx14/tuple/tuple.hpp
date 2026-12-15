@@ -1570,9 +1570,13 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T7>
 struct tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
 {
+    /* 1.0.3 公开面收缩（extra-audit L11）：编译期诊断类域 typedef 是内部
+     * 实现细节，放 private；标准公开成员 type 仍在 public。 */
+private:
     CXX14_STATIC_ASSERT_DEPENDENT(
         (__i < detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value),
-        tuple_element_index_out_of_bounds);
+        _tuple_element_index_out_of_bounds);
+public:
     typedef typename cxx14::tuple_element<
         __i, typename detail::tuple_types<
                  _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::type type;

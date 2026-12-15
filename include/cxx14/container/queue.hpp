@@ -59,7 +59,11 @@
 namespace cxx14
 {
 
-namespace container_adaptor_detail
+namespace detail
+{
+namespace container
+{
+namespace adaptor
 {
 
 template <typename _Sequence>
@@ -77,7 +81,9 @@ __queue_less(const _Sequence &__x, const _Sequence &__y)
 										  __y.begin(), __y.end());
 }
 
-} // namespace container_adaptor_detail
+} // namespace adaptor
+} // namespace container
+} // namespace detail
 
 template <typename _Tp, typename _Sequence = cxx14::deque<_Tp> >
 class queue
@@ -314,14 +320,14 @@ template <typename _Tp, typename _Seq>
 inline bool
 operator==(const queue<_Tp, _Seq> &__x, const queue<_Tp, _Seq> &__y)
 {
-	return container_adaptor_detail::__queue_equal(__x.c, __y.c);
+	return detail::container::adaptor::__queue_equal(__x.c, __y.c);
 }
 
 template <typename _Tp, typename _Seq>
 inline bool
 operator<(const queue<_Tp, _Seq> &__x, const queue<_Tp, _Seq> &__y)
 {
-	return container_adaptor_detail::__queue_less(__x.c, __y.c);
+	return detail::container::adaptor::__queue_less(__x.c, __y.c);
 }
 
 template <typename _Tp, typename _Seq>

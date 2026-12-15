@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/error/error.hpp`（14 行）、`include/cxx14/error/exception.hpp`（532 行）、`include/cxx14/error/system_error.hpp`（620 行）；共 **3** 个公开头（排除 `detail/`；合计 1166 行） |
 | 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[depr.exception]`（C++11/17 废弃项） |
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`） |
-| 测试目录 | `tests/unit/error/`（6 个 TU / **54 个 TEST**）；`tests/negative/error/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/error/`（6 个 TU / **54 个 TEST**）；`tests/negative/error/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 33 行（A 22 / B 6 / C 2 / D 3）；`tests/unit/error/` 6 个 TU / **54 TEST**；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 33 行（A 22 / B 6 / C 2 / D 3）；`tests/unit/error/` 6 个 TU / **54 TEST**；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 22 行、B 类 6 行、C 类 2 行、D 类 3 行（共 33 行）。
 
@@ -268,3 +268,11 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 - **影响面**：仅在 macOS/libc++ 上对**零值** `system_error` 的 `what()` 文本观察；
   错误码语义（`code()`/比较/`default_error_condition`）不受影响。测试侧不断言该文本
   （避免把实现定义文案写死）。
+
+---
+
+## 10. 1.0.3 公开面收缩（task-4）
+
+- 删除 `using ::std::string;`：`cxx14::string` 不再是公开名（本库没有 `<string>` 模块）；`error_category::message` / `system_error` 构造与 `future` 的类别签名改为 `::std::string`（同一宿主类型，ABI 不变）。
+- 负向锁定：`tests/negative/error/neg_string_not_exported.cpp`；既有 `neg_error_category_copy.cpp` 的签名拼写同步为 `::std::string`（仍按私有拷贝构造拒绝）。
+- 对账：`docs/API分析/api-surface/prune-report.md`。

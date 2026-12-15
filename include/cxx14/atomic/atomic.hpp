@@ -1032,6 +1032,10 @@ using namespace detail::atomic_builtin_shim;
    * SYNC/LOCK 用 CAS 循环 + 元素指针算术（每次重试重算目标地址；fetch_* 返回旧值、
    * add_fetch/sub_fetch 返回新值，契约同 std）。完整性仍由 _M_type_size 的 static_check
    * 保证：void/函数/不完整类型指针的算术编译失败（负向用例不变）。 */
+  namespace detail
+  {
+  /* 1.0.3 公开面收缩（extra-audit L2）：指针 fetch_* 的后端分派实现是
+   * CXX14_ATOMIC_BASE<T*> 的内部设施，只在 detail::atomic 内可见。 */
   template <typename _P, int _Backend>
   struct atomic_pointer_ops
   {
@@ -1118,6 +1122,7 @@ using namespace detail::atomic_builtin_shim;
     { return CXX14_ATOMIC_RAW_SUB_FETCH(__p, __bytes, __ATOMIC_SEQ_CST); }
   };
 #endif
+  } // namespace detail
 
   // Base types for atomics.
   template<typename _IntTp>
@@ -1134,14 +1139,18 @@ using namespace detail::atomic_builtin_shim;
 #ifndef __GCC_ATOMIC_TEST_AND_SET_TRUEVAL
 # define __GCC_ATOMIC_TEST_AND_SET_TRUEVAL 1
 #endif
-#if __GCC_ATOMIC_TEST_AND_SET_TRUEVAL == 1
-    typedef bool CXX14_ATOMIC_FLAG_DATA_TYPE;
-#else
-    typedef unsigned char CXX14_ATOMIC_FLAG_DATA_TYPE;
-#endif
 
   namespace detail
   {
+  /* 1.0.3 公开面收缩（extra-audit L1）：atomic_flag 的内部存储类型名
+   * （CXX14_ 前缀）只在 detail::atomic 内可见；公开的
+   * CXX14_ATOMIC_FLAG_BASE 成员类型拼写为 detail::...，布局/ABI 不变。 */
+#if __GCC_ATOMIC_TEST_AND_SET_TRUEVAL == 1
+  typedef bool CXX14_ATOMIC_FLAG_DATA_TYPE;
+#else
+  typedef unsigned char CXX14_ATOMIC_FLAG_DATA_TYPE;
+#endif
+
   /* atomic_flag 也按 CXX14_ATOMIC_BACKEND_ID 分派（LOCK 走锁池、SYNC 走 __sync_lock_*、
    * MSVC 走 msvc_atomic、ATOMIC 走 __atomic_test_and_set/clear）；真值统一取
    * __GCC_ATOMIC_TEST_AND_SET_TRUEVAL（目标可能不是 1）。 */
@@ -1196,7 +1205,7 @@ using namespace detail::atomic_builtin_shim;
    */
   struct CXX14_ATOMIC_FLAG_BASE
   {
-    CXX14_ATOMIC_FLAG_DATA_TYPE _M_i;
+    detail::CXX14_ATOMIC_FLAG_DATA_TYPE _M_i;
   };
 
   // D 类：ATOMIC_FLAG_INIT 与 atomic_flag(bool) 转换构造整体删除；默认构造显式清零，
@@ -1389,7 +1398,7 @@ using namespace detail::atomic_builtin_shim;
       typedef detail::atomic_ops<
 	  detail::selected_backend<__pointer_type>::value,
 	  __pointer_type> _M_ops;
-      typedef atomic_pointer_ops<
+      typedef detail::atomic_pointer_ops<
 	  __pointer_type,
 	  detail::selected_backend<__pointer_type>::value> _M_fetch_ops;
 

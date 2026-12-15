@@ -10,7 +10,7 @@
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（4850 行）；共 **1** 个公开头（排除 `detail/`；合计 4850 行） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/17-type_traits.md`（120 项矩阵，A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `tests/unit/type_traits/`（11 个 TU / 74 个 TEST）；`tests/regression/type_traits/`（2 个 TU / 8 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（44 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（8 TU，独立交付）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/type_traits/`（11 个 TU / 74 个 TEST）；`tests/regression/type_traits/`（2 个 TU / 8 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（46 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（8 TU，独立交付）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
 | 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）**：契约 123 行（A 53 / B 36 / C 28 / D 6）；`tests/unit/type_traits/` 11 个 TU / 74 TEST；回归 `tests/regression/type_traits/` 2 TU / 8 TEST；负向 44 条；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |
 
@@ -189,10 +189,10 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 > **历史记录**：旧 `tests/unit/type_traits/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module type_traits`）。
 
-## 3. 负向测试清单（44 条；C/D 类与 B 类禁止用法）
+## 3. 负向测试清单（46 条；C/D 类与 B 类禁止用法）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
-> 结果：**44/44 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-11 实测）。
+> 结果：**46/46 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-11 实测）。
 > 每类证据路径：`tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
 > 不含编译器标识/诊断排版 token（test_purity 检查）。
 
@@ -366,3 +366,10 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - GCC 4.4.7 无 C++14 支持时 oracle 参考侧需借用支持 C++14 的编译器（cing 标签；CMake 在
   老 CMake/编译器上会打印 `SKIP oracle 参考侧`）——本任务把该差异记录在报告（框架层限制），
   不视为模块缺陷。
+
+## 7. 1.0.3 公开面收缩（task-4）
+
+- 构造/转换近似的 SFINAE 探针（`constructible1_expr_id`、`copy_construct_probe`、`is_base_of_access_agnostic`、`constructible1_same_source`、`constructible_ref_probe`）移入 `detail::type_traits`；公开 trait 名与语义不变。
+- `aligned_union` 非标准内部尺寸成员降为 private 且改用 `_M_size_value`；标准公开面仅 `type` / `alignment_value`（B32 不变）。`tuple_element<array<...>>` / `tuple_element<tuple<...>>` 的编译期诊断 typedef 改 private + `_` 前缀，不再进入公开面。
+- 负向锁定：`tests/negative/type_traits/neg_constructible_probes_not_exported.cpp`、`neg_aligned_union_size_value_not_exported.cpp`。
+- 对账：`docs/API分析/api-surface/prune-report.md`。

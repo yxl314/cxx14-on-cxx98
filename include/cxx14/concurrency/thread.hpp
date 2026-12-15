@@ -118,19 +118,10 @@ namespace cxx14
 {
 
 // 垫片把整族 __gthread_* 放进 detail::concurrency（避免与 libstdc++ 自带
-// bits/gthr.h 的全局同名符号冲突）；GCC <thread> 里是全局名字，这里用 using
-// 声明把同一族名字带进 cxx14，拼写一致。注意：平台层在 cxx14 作用域另有
-// detail::concurrency::native_active_p 兼容声明（原子模块自旋锁用），若整族
-// using 会变成重载集而出歧义，故 CXX14_PLATFORM_THREAD_ACTIVE_P 单独用全限定名
-// 调用，其余类型/函数名逐个 using。__gthread_t 也必须 using——单线程后端下它是
-// int，若落到全局 libstdc++ gthr 的 pthread_t 会与 __gthread_create 实参类型不匹配。
-using detail::concurrency::native_t;
-using detail::concurrency::native_create;
-using detail::concurrency::native_join;
-using detail::concurrency::native_detach;
-using detail::concurrency::native_self;
-using detail::concurrency::native_yield;
-using detail::concurrency::native_time_t;
+// bits/gthr.h 的全局同名符号冲突）。1.0.3 公开面收缩（extra-audit L3）：本库
+// 不再把 native_* 适配名重导出到 cxx14 顶层；实现内一律写
+// detail::concurrency::native_* 限定名（GCC <thread> 的全局 __gthread_* 是
+// 宿主内部名，本库不冒充公开面）。
 
   /**
    * @defgroup threads Threads
@@ -577,6 +568,12 @@ using detail::concurrency::native_time_t;
   inline
   thread::_State::~_State() { }
 
+  namespace detail
+  {
+  namespace concurrency
+  {
+  // 1.0.3 公开面收缩（extra-audit L4）：线程启动例程是 thread 的内部实现，
+  // 收进 detail::concurrency，不在 cxx14 顶层公开（static，无外部 ABI）。
   static void*
   execute_native_thread_routine(void* __p)
   {
@@ -595,6 +592,8 @@ using detail::concurrency::native_time_t;
     delete __t;
     return 0;
   }
+  } // namespace concurrency
+  } // namespace detail
 
   inline void
   thread::_M_start_thread(_State* __state)
@@ -604,7 +603,7 @@ using detail::concurrency::native_time_t;
     void (*__depend)() = detail::concurrency::thread_ops::start_thread_proxy();
     (void) __depend;
     const int __err = detail::concurrency::native_create(&_M_id._M_thread,
-				       &execute_native_thread_routine, __state);
+				       &detail::concurrency::execute_native_thread_routine, __state);
     if (__err)
       {
 	delete __state;

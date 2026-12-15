@@ -289,3 +289,11 @@
 - [x] `ctest -L cxx14_module_container` 全绿（15/15）
 - [x] `test_purity` 全绿
 - [x] 报告说明已覆盖 / 未覆盖（含理由）/ 边界 / 验证证据
+
+---
+
+## 7. 1.0.3 公开面收缩（task-4）
+
+- queue/stack 适配器比较助手命名空间 `container_adaptor_detail` 移入 `detail::container::adaptor`；`queue/stack` 公开成员与比较语义不变。
+- 负向锁定：`tests/negative/container/neg_container_adaptor_detail_not_exported.cpp`。
+- 对账：`docs/API分析/api-surface/prune-report.md`。
