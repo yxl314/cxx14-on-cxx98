@@ -164,6 +164,38 @@ get(const tag<pair<_Tp1, _Tp2> > &__pr)
     return detail::__pair_get<_Int>::__move_get(__pr.get());
 }
 
+// GCC: pair 的按类型 get（C++14 [pair.astuple]/4-7；C++98 无 alias template 与
+// 右值引用，返回类型经 __pair_lref/__pair_param 折叠引用元素——pair<T&,U> 的
+// get<T&> 仍返回 T&；右值形态由 tag 载体承担，见上面的 get<Int>(tag<pair>)）。
+// T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义（编译期错误）。
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_lref<_Tp>::type
+get(pair<_Tp, _Up> &__pr)
+{
+    return __pr.first;
+}
+
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_param<_Tp>::type
+get(const pair<_Tp, _Up> &__pr)
+{
+    return __pr.first;
+}
+
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_lref<_Tp>::type
+get(pair<_Up, _Tp> &__pr)
+{
+    return __pr.second;
+}
+
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_param<_Tp>::type
+get(const pair<_Up, _Tp> &__pr)
+{
+    return __pr.second;
+}
+
 // GCC: free swap(pair<_T1,_T2>&, pair<_T1,_T2>&)（stl_pair.h 的 pair::swap
 // 之上的非成员版本；本库 pair 只有成员 swap，这里补齐 <utility> 公开面）。
 template <typename _T1, typename _T2>

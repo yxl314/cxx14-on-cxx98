@@ -159,3 +159,41 @@ TEST(UtilityGet, TagGetNonTrivialElement)
   EXPECT_EQ(&mp.first, &moved_tag.get());
   EXPECT_EQ(5, moved_tag.get().value);
 }
+
+// CONTRACT: utility:41
+TEST(UtilityGet, ByTypePairForms)
+{
+  // #41 C++14 [pair.astuple]/4-7：get<T>(pair&) / get<T>(const pair&) 按类型
+  // 取元素（T 在 pair 中恰出现一次）；返回元素引用且写穿。
+  cxx14::pair<int, long> p(3, 4L);
+  int& first = cxx14::get<int>(p);
+  EXPECT_EQ(&p.first, &first);
+  first = 30;
+  EXPECT_EQ(30, p.first);
+
+  long& second = cxx14::get<long>(p);
+  EXPECT_EQ(&p.second, &second);
+  second = 40L;
+  EXPECT_EQ(40L, p.second);
+
+  // const pair：const 元素引用，不可写穿。
+  const cxx14::pair<int, long> cp(5, 6L);
+  const int& cfirst = cxx14::get<int>(cp);
+  const long& csecond = cxx14::get<long>(cp);
+  EXPECT_EQ(cp.first, cfirst);
+  EXPECT_EQ(cp.second, csecond);
+  EXPECT_EQ(&cp.first, &cfirst);
+  EXPECT_EQ(&cp.second, &csecond);
+
+  // 顺序无关：int 在第二位时 get<int> 命中 second。
+  cxx14::pair<long, int> q(7L, 8);
+  EXPECT_EQ(8, cxx14::get<int>(q));
+  EXPECT_EQ(&q.second, &cxx14::get<int>(q));
+
+  // 引用元素折叠为自身（pair<int&, long> 的 get<int&> 写穿 referent）。
+  int referent = 9;
+  cxx14::pair<int&, long> rp(referent, 10L);
+  cxx14::get<int&>(rp) = 90;
+  EXPECT_EQ(90, referent);
+  EXPECT_EQ(&referent, &cxx14::get<int&>(rp));
+}

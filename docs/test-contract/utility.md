@@ -12,9 +12,9 @@
 | 标准依据 | [utility] 20.2（[utility.swap] / [utility.exchange] / [utility.forward] / [utility.move] / [utility.declval]）；[pairs] 20.3（[pair] / [pair.spec] / [pair.astuple]）；[intseq] 20.5；[tuple.helper]；[function.objects] rel_ops |
 | 测试目录 | `tests/unit/utility/`（7 个 TU / 35 个 TEST）；`tests/negative/utility/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 40 行（A 18 / B 20 / C 1 / D 1）；`tests/unit/utility/` 7 个 TU / 35 TEST；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.7 A 复审补 #41**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 7 个 TU / 36 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 18 行、B 类 20 行、C 类 1 行、D 类 1 行（共 40 行）。
+**A/B/C/D 计数**：A 类 19 行、B 类 20 行、C 类 1 行、D 类 1 行（共 41 行）。
 
 ## 1. 接口契约表
 
@@ -62,6 +62,7 @@
 | 37 | `seq_at<TL, I>::value` | B | [intseq] 20.5（C++14 无对应具名接口，展开/结构化访问的 C++98 载体） | 第 I 个元素值（越界无匹配 = 硬错） | 越界负向 `index_sequence_out_of_range.cpp`；元素 `value_type` 可读 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, SeqAtValues)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)` | `[x]` |
 | 38 | `tuple_size`/`tuple_element` for 序列编码 | B | [intseq] 20.5 / [tuple.helper] | 标准未给 integer_sequence 提供 tuple_size 特化；本库为自有编码提供 `tuple_size/_Index_range` 读取（长度/第 I 元素类型） | C++98 适配层扩展（B 类） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TupleInterfaceExtensions)` | `[x]` |
 | 39 | `make_index_sequence<N>` 大 N 可编译性 | B（P1 回归） | [intseq] 20.5 复杂度 | 默认 `-ftemplate-depth` 下 N=16384 可用（std 同规模） | BUG-UTILITY-005 回归：旧实现 O(N) 深度（GCC≥897 硬错 / clang-18 N=1024 ICE）；现惰性区间 O(1)。实测 N=65536 仍 0.18s/109MB | 不抛 | O(1) 实例化深度 | `unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, DefaultDepth16384)`；`unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, WrappedSequence16384)`；`unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, SeqAtMiddle)` | `[x]` |
+| 41 | `get<T>(pair&)` / `get<T>(const pair&)` 按类型取元素（1.0.7 A 复审补：1.0.3 分类 4 行 reference_only/signature_mismatch 曾缺面） | A | [pair.astuple] 20.3.2/4-7 | T 在 pair 中恰出现一次时返回该元素引用（const pair 为 const 引用；引用元素折叠为自身）；出现两次时二义（与 std 同为编译期错误） | C++14 右值形态 `get<T>(pair&&)` 的 C++98 载体未提供（B 类，登记于 tuple #37 同族；用 `get<T>(tag<pair>)`/get<I> 表达）；C++98 无 alias template，本实现用 `__pair_lref`/`__pair_param` 折叠引用元素 | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, ByTypePairForms)`；负向 `negative/utility/get_type_ambiguous_pair.cpp` | `[x]` |
 | 40 | `cxx14::rel_ops` | **D** | [function.objects] rel_ops（C++20 移除） | 显式不提供（命名空间不存在） | 负向 `rel_ops_not_provided.cpp` 固定 | — | — | `tests/negative/utility/rel_ops_not_provided.cpp`（NEG-EXPECT 命中） | `[x]` |
 
 > 说明：`tag<T>`/`rvalue<T>`/`move_traits<T>`/`is_trivial_for_move` 是 move 模块公开的 C++98 载体设施（非标准 [utility] 接口），其契约归 move 模块；本模块只在 #9–#12/#19/#25/#26/#28 的 B 行中作为“载体语义”引用并做可观察断言。
@@ -71,7 +72,7 @@
 > **历史记录**：旧 `tests/unit/utility/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module utility`）。
 
-## 3. 负向测试清单（11 条，g++ 15.2 与 clang++ 22.1 均 PASS）
+## 3. 负向测试清单（12 条，g++ 15.2 与 clang++ 22.1 均 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -86,6 +87,7 @@
 | 9 | 负长度序列拒绝（对应 static_assert(_Num>=0)） | `make_integer_sequence_negative_length.cpp` | 同上 | 编译失败 |
 | 10 | `rel_ops` D 类不提供 | `rel_ops_not_provided.cpp` | `has not been declared\|is not a member\|no member named` | 编译失败 |
 | 11 | 标量 swap 不在本库重载（登记 B 边界 K3） | `swap_scalar_boundary.cpp` | `no matching function\|no match for` | 编译失败 |
+| 12 | 按类型 `get<T>(pair)` 的 T 出现两次 → 二义（C++14 同） | `get_type_ambiguous_pair.cpp` | `ambiguous\|no matching (function\|constructor)\|no match for` | 编译失败 |
 
 命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`（11/11 PASS），`--cxx clang++`（11/11 PASS，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
 
