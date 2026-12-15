@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """`tools/api_inventory.py` 单元测试。
 
-全部使用合成 libclang 假对象与假 subprocess，不依赖真实 clang / libclang。
+全部使用合成 libclang 假对象与假 gate.proc 封装，不依赖真实 clang / libclang。
 """
 
 from __future__ import print_function
@@ -249,9 +249,9 @@ def test_require_libclang_present_configures(monkeypatch):
 def test_system_includes_parses_clang_search_list(monkeypatch):
     recorded = {}
 
-    def fake_run(cmd, **kwargs):
+    def fake_run_capture(cmd, **kwargs):
         recorded["cmd"] = cmd
-        recorded["input"] = kwargs.get("input")
+        recorded["input"] = kwargs.get("input_text")
         return types.SimpleNamespace(
             stdout="",
             stderr=(
@@ -264,7 +264,7 @@ def test_system_includes_parses_clang_search_list(monkeypatch):
                 " /after/end\n"
             ))
 
-    monkeypatch.setattr(api_inventory.subprocess, "run", fake_run)
+    monkeypatch.setattr(api_inventory.proc_mod, "run_capture", fake_run_capture)
     monkeypatch.delenv("CXX", raising=False)
     assert api_inventory._system_includes() == [
         "/usr/include", "/System/Library/Frameworks"]
@@ -275,13 +275,13 @@ def test_system_includes_parses_clang_search_list(monkeypatch):
 def test_system_includes_honours_cxx_and_stdlib(monkeypatch):
     recorded = {}
 
-    def fake_run(cmd, **kwargs):
+    def fake_run_capture(cmd, **kwargs):
         recorded["cmd"] = cmd
         return types.SimpleNamespace(
             stdout="",
             stderr="#include <...> search starts here:\n /some/include\n")
 
-    monkeypatch.setattr(api_inventory.subprocess, "run", fake_run)
+    monkeypatch.setattr(api_inventory.proc_mod, "run_capture", fake_run_capture)
     monkeypatch.setenv("CXX", "g++-13")
     assert api_inventory._system_includes("libstdc++") == ["/some/include"]
     assert recorded["cmd"] == [

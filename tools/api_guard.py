@@ -58,13 +58,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate import proc as proc_mod  # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
 from gate.configio import load_rules as _load_rules  # noqa: E402
 
@@ -227,11 +227,10 @@ def windows_preflight(clang_query, extra_args):
                      "int main() { return 0; }\n")
         cmd = [clang, "-std=c++98", "-fsyntax-only"] + list(extra_args or []) + [tu]
         try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT)
-            out, _ = proc.communicate(timeout=TIMEOUT_QUERY)
-            rc = proc.returncode
-        except (OSError, subprocess.TimeoutExpired) as exc:
+            handle = proc_mod.start(cmd)
+            out, _ = handle.communicate(timeout=TIMEOUT_QUERY)
+            rc = handle.returncode
+        except (OSError, proc_mod.TimeoutExpired) as exc:
             print("[api_guard] ERROR: Windows 预检无法执行: %s；未验证=FAIL" % exc)
             return False
         if rc != 0:
@@ -359,15 +358,14 @@ def run_query(clang_query, probe, include_dir, matcher,
     if extra_args:
         cmd.extend(extra_args)
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT)
-        out, _ = proc.communicate(timeout=TIMEOUT_QUERY)
+        handle = proc_mod.start(cmd)
+        out, _ = handle.communicate(timeout=TIMEOUT_QUERY)
     except OSError as exc:
         raise SystemExit("[api_guard] ERROR: 无法执行 clang-query: %s" % exc)
-    except subprocess.TimeoutExpired:
-        return [], _timeout_error(proc)
+    except proc_mod.TimeoutExpired:
+        return [], _timeout_error(handle)
     text = out.decode("utf-8", "replace")
-    return _parse_query_output(text), _query_error(text, proc.returncode)
+    return _parse_query_output(text), _query_error(text, handle.returncode)
 
 
 def write_probes(include_dir, outdir, tu_mode):
@@ -779,11 +777,10 @@ def _selftest_compile_db(tmp, probe):
 
 def _run_selftest_cli(tmp, extra):
     """以当前解释器跑本工具 CLI（自检子进程）；返回 (rc, 解码文本)。"""
-    proc = subprocess.run(
+    result = proc_mod.run_capture(
         [sys.executable, os.path.abspath(__file__), "--repo", tmp]
-        + list(extra),
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    return proc.returncode, proc.stdout.decode("utf-8", "replace")
+        + list(extra), timeout=None, merge_stderr=True)
+    return result.returncode, result.stdout
 
 
 def _selftest_posix_run(tmp, inc, probe, rules, clang_query):

@@ -2,7 +2,8 @@
 """Unit tests for ``tools/api_guard.py``.
 
 The clang-query / clang / compile_commands interactions are faked through
-``subprocess`` monkeypatching and ``tmp_path``: no real compiler is required.
+``gate.proc`` wrapper monkeypatching and ``tmp_path``: no real compiler is
+required.
 """
 from __future__ import print_function
 
@@ -60,24 +61,8 @@ def _touch_executable(path):
     return str(path)
 
 
-def _fake_subprocess(popen=None, run=None):
-    """A stand-in for the ``subprocess`` module used by api_guard."""
-    import subprocess as real
-
-    fake = types.SimpleNamespace(
-        PIPE=real.PIPE,
-        STDOUT=real.STDOUT,
-        TimeoutExpired=real.TimeoutExpired,
-    )
-    if popen is not None:
-        fake.Popen = popen
-    if run is not None:
-        fake.run = run
-    return fake
-
-
 class _FakeProc(object):
-    """Minimal Popen double."""
+    """Minimal ``gate.proc.Proc`` double (communicate / kill / returncode)."""
 
     def __init__(self, output=b"", returncode=0, communicate_error=None):
         self._output = output
@@ -98,15 +83,15 @@ class _FakeProc(object):
         self.killed = True
 
 
-class _FakePopenFactory(object):
-    """Popen replacement recording commands and returning a fake proc."""
+class _FakeStart(object):
+    """``gate.proc.start`` replacement recording commands and returning a proc."""
 
     def __init__(self, proc_factory):
         self.proc_factory = proc_factory
         self.commands = []
         self.procs = []
 
-    def __call__(self, cmd, stdout=None, stderr=None):
+    def __call__(self, cmd, **kwargs):
         self.commands.append(list(cmd))
         proc = self.proc_factory(cmd)
         self.procs.append(proc)
@@ -273,22 +258,19 @@ def test_windows_preflight_paths(tmp_path, monkeypatch):
 
     monkeypatch.setattr(api_guard, "find_clang", lambda query: "/fake/clang")
 
-    def raising_popen(cmd, stdout=None, stderr=None):
+    def raising_start(cmd, **kwargs):
         raise OSError("cannot exec")
 
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=raising_popen))
+    monkeypatch.setattr(api_guard.proc_mod, "start", raising_start)
     assert api_guard.windows_preflight("/fake/clang-query", []) is False
 
-    factory = _FakePopenFactory(
+    factory = _FakeStart(
         lambda cmd: _FakeProc(output=b"line1\nline2\nerr\n", returncode=1))
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=factory))
+    monkeypatch.setattr(api_guard.proc_mod, "start", factory)
     assert api_guard.windows_preflight("/fake/clang-query", ["-D_X"]) is False
 
-    factory = _FakePopenFactory(lambda cmd: _FakeProc(output=b"", returncode=0))
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=factory))
+    factory = _FakeStart(lambda cmd: _FakeProc(output=b"", returncode=0))
+    monkeypatch.setattr(api_guard.proc_mod, "start", factory)
     assert api_guard.windows_preflight("/fake/clang-query", ["-D_X"]) is True
     assert "-D_X" in factory.commands[0]
 
@@ -331,10 +313,9 @@ def test_run_query_success_parses_matches(monkeypatch, tmp_path):
         "/inc/d.hpp:9:9: note: \"root\" binds here",
         "plain trailing line",
     ]).encode()
-    factory = _FakePopenFactory(
+    factory = _FakeStart(
         lambda cmd: _FakeProc(output=output, returncode=0))
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=factory))
+    monkeypatch.setattr(api_guard.proc_mod, "start", factory)
 
     hits, error = api_guard.run_query("/fake/clang-query", "/tmp/probe.cpp",
                                       "/tmp/include", "callExpr()",
@@ -351,11 +332,10 @@ def test_run_query_success_parses_matches(monkeypatch, tmp_path):
 
 
 def test_run_query_oserror_raises(monkeypatch):
-    def raising_popen(cmd, stdout=None, stderr=None):
+    def raising_start(cmd, **kwargs):
         raise OSError("no clang-query")
 
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=raising_popen))
+    monkeypatch.setattr(api_guard.proc_mod, "start", raising_start)
     with pytest.raises(SystemExit):
         api_guard.run_query("/fake/clang-query", "/tmp/probe.cpp",
                             "/tmp/include", "matcher")
@@ -366,9 +346,8 @@ def test_run_query_timeout(monkeypatch):
 
     timeout = real.TimeoutExpired(cmd=["clang-query"], timeout=1)
     proc = _FakeProc(output=b"partial output", communicate_error=timeout)
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=_FakePopenFactory(
-                            lambda cmd: proc)))
+    monkeypatch.setattr(api_guard.proc_mod, "start", _FakeStart(
+        lambda cmd: proc))
     hits, error = api_guard.run_query("/fake/clang-query", "/tmp/probe.cpp",
                                       "/tmp/include", "matcher")
     assert hits == []
@@ -390,9 +369,8 @@ def test_run_query_timeout_cleanup_failure(monkeypatch):
             raise RuntimeError("cleanup failed")
 
     proc = _BrokenProc()
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=_FakePopenFactory(
-                            lambda cmd: proc)))
+    monkeypatch.setattr(api_guard.proc_mod, "start", _FakeStart(
+        lambda cmd: proc))
     hits, error = api_guard.run_query("/fake/clang-query", "/tmp/probe.cpp",
                                       "/tmp/include", "matcher")
     assert hits == []
@@ -400,10 +378,9 @@ def test_run_query_timeout_cleanup_failure(monkeypatch):
 
 
 def test_run_query_error_returncode(monkeypatch):
-    factory = _FakePopenFactory(
+    factory = _FakeStart(
         lambda cmd: _FakeProc(output=b"matcher exploded", returncode=2))
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(popen=factory))
+    monkeypatch.setattr(api_guard.proc_mod, "start", factory)
     hits, error = api_guard.run_query("/fake/clang-query", "/tmp/probe.cpp",
                                       "/tmp/include", "matcher")
     assert hits == []
@@ -755,14 +732,13 @@ def test_selftest_runs_all_cases(monkeypatch, capsys):
     monkeypatch.setattr(api_guard, "scan", fake_scan)
     subprocess_calls = []
 
-    def fake_run(cmd, stdout=None, stderr=None):
+    def fake_run_capture(cmd, **kwargs):
         subprocess_calls.append(list(cmd))
         return types.SimpleNamespace(
             returncode=2,
-            stdout="未验证=FAIL 未找到 clang-query".encode("utf-8"))
+            stdout="未验证=FAIL 未找到 clang-query")
 
-    monkeypatch.setattr(api_guard, "subprocess",
-                        _fake_subprocess(run=fake_run))
+    monkeypatch.setattr(api_guard.proc_mod, "run_capture", fake_run_capture)
     rc = api_guard.selftest("/fake/clang-query")
     out = capsys.readouterr().out
     assert rc in (0, 1)
