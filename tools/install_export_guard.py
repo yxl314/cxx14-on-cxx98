@@ -262,6 +262,7 @@ class Guard(Checker):
         return matches[0] if matches else ""
 
     def verify_install_tree(self, prefix):
+        """安装树端到端校验：头文件树/静态库/CMake 包/许可/派生头声明。"""
         inc = os.path.join(prefix, "include", "cxx14", "cxx14.hpp")
         self.check(os.path.isfile(inc), "安装树缺 include/cxx14/cxx14.hpp")
         # 安装树 include/ 下只允许头文件（源码分发元数据不得进安装树）。
@@ -270,6 +271,12 @@ class Guard(Checker):
                self.find_one(prefix, "**/cxx14_smart_ptr.lib") or
                self.find_one(prefix, "**/*cxx14_smart_ptr*.lib"))
         self.check(bool(lib), "安装树缺 cxx14 静态库（libcxx14_smart_ptr.a/.lib）")
+        self._verify_cmake_package(prefix)
+        self._verify_licenses(prefix)
+        self._verify_derived_headers(prefix)
+
+    def _verify_cmake_package(self, prefix):
+        """校验导出目标/包配置/版本兼容文件，并与 version.hpp 的版本对账。"""
         cfg_dir = ""
         target_files = glob.glob(os.path.join(
             prefix, "**", "cxx14Targets.cmake"), recursive=True)
@@ -297,6 +304,8 @@ class Guard(Checker):
             self.check("cxx14Targets.cmake" in ct,
                        "cxx14-config.cmake 未 include 导出目标文件")
 
+    def _verify_licenses(self, prefix):
+        """安装树必须分发 COPYING3/COPYING.RUNTIME/LICENSE，且 RUNTIME 是 RLE。"""
         lic_dir = self.find_one(prefix, "**/cxx14/COPYING3")
         lic_dir = os.path.dirname(lic_dir) if lic_dir else ""
         for name in ("COPYING3", "COPYING.RUNTIME", "LICENSE"):
@@ -307,7 +316,9 @@ class Guard(Checker):
             rle = _read(os.path.join(lic_dir, "COPYING.RUNTIME"))
             self.check("GCC RUNTIME LIBRARY EXCEPTION" in rle,
                        "安装的 COPYING.RUNTIME 不是 RLE 文本")
-        # 安装后的派生头文件必须保留许可声明
+
+    def _verify_derived_headers(self, prefix):
+        """安装后的派生头文件必须保留许可声明（防 install 规则裁剪头文件）。"""
         for rel in DERIVED_PROBE_FILES:
             path = os.path.join(prefix, rel)
             text = _read(path)
