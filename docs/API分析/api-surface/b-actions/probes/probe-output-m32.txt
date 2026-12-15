@@ -1,0 +1,7 @@
+(b64.to_ullong() == v)                                         = 1
+(b32.to_ullong() == (u64)0x89ABCDEFUL)                         = 1
+(b65.to_ullong() == v)                                         = 1
+(b65.test(64) == false)                                        = 1
+threw                                                          = 1
+(sizeof(b64.to_ullong()) * 8 == 64)                            = 1
+(cxx14::bitset<0>().to_ullong() == 0)                          = 1

@@ -16,6 +16,24 @@
 
 **A/B/C/D 计数**：A 类 53 行、B 类 36 行、C 类 28 行、D 类 6 行（共 123 行）。
 
+**1.0.5 B 复核（meta-extensions B 组，type_traits 77 行 diff）**：逐边界组复现结论见
+`docs/API分析/api-surface/b-actions/meta-extensions.md` §2。36 个 §1 B 行（B01–B36）
+**全部保留 B、无升级**：77 行 diff 是 B01–B36 在
+`target_only`/`signature_mismatch` 下的逐档声明展开（0~8 元定长特化 + `detail::none`
+哨兵、`constexpr` 缺口、内建近似、`void`/非枚举/超元数拒绝形态）。关键边界复现：
+（a）**定长上限**：`is_constructible`/`is_nothrow_constructible`/`is_trivially_constructible`
+0~8 元可用、9 元 `wrong number of template arguments`；`common_type`/`aligned_union`
+1~8 元可用、9 元硬错（负向 #36/#37）；
+（b）**内建近似**：`is_constructible<私有构造>`/`is_convertible<私有基类>` 在
+GCC 13+/Clang/MSVC 内建档与 std 同值，无内建老编译器（GCC 4.4–12）按"假阳性优先"
+近似（§2.2），C++98 档 `is_move_*`/`is_nothrow_destructible` 与 copy/平凡族同值；
+（c）**载体/拒绝形态**：`add_rvalue_reference<T>` 在 C++98 档与
+`add_lvalue_reference<T>` 同值（无 `T&&` 语法）、`alignment_of<void>`/`underlying_type<非枚举>`
+显式拒绝、`aligned_storage` 超桶拒绝（负向 #40–#43）；
+（d）**B5 标准版本分支**：`integral_constant` 的 `constexpr` 转换/`operator()` 在
+C++98 档为空、C++11/14 标准档精确（`tests/cxx14/type_traits/` 对拍）。
+1.0.5 独立探针（C++98 档 + `-m32` 无关）复现见 b-actions §6。
+
 **模块性质说明（覆盖率口径关键）**：type_traits 是**纯编译期模板头**——公开接口只产出类型与
 编译期常量，不生成运行时代码。gcov 只统计「真实编译出的可执行行」，因此本模块的公开头
 分母只有 `integral_constant` 的两个运行期成员函数（`operator value_type()`、`operator()()`）

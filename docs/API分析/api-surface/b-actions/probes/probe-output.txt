@@ -1,0 +1,88 @@
+== 正例（编译期/运行期断言）
+--- p_bitset_uint64.cpp
+(b64.to_ullong() == v)                                         = 1
+(b32.to_ullong() == (u64)0x89ABCDEFUL)                         = 1
+(b65.to_ullong() == v)                                         = 1
+(b65.test(64) == false)                                        = 1
+threw                                                          = 1
+(sizeof(b64.to_ullong()) * 8 == 64)                            = 1
+(cxx14::bitset<0>().to_ullong() == 0)                          = 1
+--- p_functional_boundaries.cpp
+(!f8)                                                          = 1
+(sizeof(cxx14::function<int()>) > 0)                           = 1
+(sizeof(cxx14::function<int(int,int,int,int,int,int,int,int)>) > 0) = 1
+(cxx14::is_constructible<cxx14::function<int()>, NonCallable>::value) = 0
+(cxx14::is_constructible<cxx14::function<int()>, int (*)()>::value) = 1
+(cxx14::is_constructible<cxx14::function<int(int)>, int (*)()>::value) = 0
+(int)!src                                                      = 1
+(dst() == 42)                                                  = 1
+(cxx14::bind(&free8, 1, 2, 3, 4, 5, 6, 7, 8)() == 36)          = 1
+(cxx14::is_placeholder<cxx14::_Placeholder<9> >::value == 9)   = 1
+(cxx14::is_placeholder<cxx14::_Placeholder<29> >::value == 29) = 1
+(cxx14::bind<int>(&forty_two)() == 42)                         = 1
+(rw(a1,a2,a3,a4,a5,a6,a7,a8) == 36)                            = 1
+--- p_move_boundaries.cpp
+(r.v == 7)                                                     = 1
+(t.get().v == 7)                                               = 1
+(&ra[0] == &arr[0])                                            = 1
+(cr_ref.v == 7)                                                = 1
+(vr_ref.v == 7)                                                = 1
+(fn_lvalue() == 5)                                             = 1
+(t2.get().v == 7)                                              = 1
+(cr2.v == 7)                                                   = 1
+(cxx14::exchange(e1, Res()).v == 7)                            = 1
+(cxx14::exchange(e2, cxx14::move(nv)).get().v == 7)            = 1
+(e2.v == 9)                                                    = 1
+(cxx14::exchange(co1, co2).v == 1)                             = 1
+(co2.v == 4)                                                   = 1
+(got.get().v == 2)                                             = 1
+(fr.v == 7)                                                    = 1
+(ft.get().v == 7)                                              = 1
+--- p_tt_boundaries.cpp
+(cxx14::is_constructible<Trivial1>::value)                 = 1
+(cxx14::is_constructible<TwoCtor, int, int>::value)        = 1
+(cxx14::is_constructible<TwoCtor, int>::value)             = 0
+(cxx14::is_constructible<PrivCtor>::value)                 = 0
+(cxx14::is_copy_constructible<Trivial1>::value)            = 1
+(cxx14::is_move_constructible<Trivial1>::value)            = 1
+(cxx14::is_trivially_move_constructible<Trivial1>::value)  = 1
+(cxx14::is_assignable<int&, int>::value)                   = 1
+(cxx14::is_assignable<NoAssign&, const NoAssign&>::value)  = 0
+(cxx14::is_copy_assignable<NoAssign>::value)               = 0
+(cxx14::is_move_assignable<NoAssign>::value)               = 0
+(cxx14::is_trivially_move_assignable<Trivial1>::value)     = 1
+(cxx14::is_destructible<PrivDtor>::value)                  = 0
+(cxx14::is_trivially_destructible<Trivial1>::value)        = 1
+(cxx14::is_nothrow_destructible<NothrowDtor>::value)       = 0
+(cxx14::is_trivial<Trivial1>::value)                       = 1
+(cxx14::is_trivially_copyable<Trivial1>::value)            = 1
+(cxx14::is_standard_layout<Trivial1>::value)               = 1
+(cxx14::is_polymorphic<Poly>::value)                       = 1
+(cxx14::is_abstract<Abstract>::value)                      = 1
+(cxx14::is_convertible<DerivedP*, BaseP*>::value)          = 0
+(cxx14::is_convertible<DerivedP*, void*>::value)           = 1
+(cxx14::alignment_of<double>::value)                       = 8
+(sizeof(cxx14::aligned_storage<8, 8>::type))               = 8
+(cxx14::alignment_of<cxx14::aligned_storage<8, 8>::type>::value) = 8
+(sizeof(cxx14::aligned_union<1, int, double>::type))       = 8
+(cxx14::alignment_of<cxx14::aligned_union<1, int, double>::type>::value) = 8
+(cxx14::is_same<cxx14::add_rvalue_reference<int>::type, int&>::value) = 1
+(cxx14::is_same<cxx14::add_rvalue_reference<int&>::type, int&>::value) = 1
+(sizeof(cxx14::underlying_type<PlainEnum>::type) == sizeof(int)) = 1
+(cxx14::is_same<cxx14::common_type<int, long>::type, long>::value) = 1
+(sizeof(typename cxx14::common_type<int, long, double, unsigned, short, char, long, float>::type) > 0) = 1
+(cxx14::is_same<cxx14::aligned_union<8, char, short, int, long, float, double, long double, void*>::type, cxx14::aligned_union<8, char, short, int, long, float, double, long double, void*>::type>::value) = 1
+(cxx14::integral_constant<int, 7>::value)                  = 7
+(cxx14::integral_constant<int, 7>()())                     = 7
+((int)cxx14::integral_constant<int, 7>())                  = 7
+(cxx14::is_compound<Trivial1>::value)                      = 1
+(cxx14::is_member_pointer<int Trivial1::*>::value)         = 1
+== 负例（必须编译失败）
+EXPECTED-FAIL neg_func_bind9.cpp
+EXPECTED-FAIL neg_func_function9.cpp
+EXPECTED-FAIL neg_func_refwrap9.cpp
+EXPECTED-FAIL neg_tt_aligned_union_nine.cpp
+EXPECTED-FAIL neg_tt_alignment_of_void.cpp
+EXPECTED-FAIL neg_tt_common_type_nine.cpp
+EXPECTED-FAIL neg_tt_is_constructible_nine.cpp
+EXPECTED-FAIL neg_tt_underlying_type_non_enum.cpp
