@@ -146,6 +146,8 @@ def max_nesting(func):
     best = [0]
 
     def visit(node, depth):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return
         if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While)):
             inner = depth + 1
             best[0] = max(best[0], inner)
@@ -155,8 +157,6 @@ def max_nesting(func):
                 visit(stmt, depth)
             return
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
             visit(child, depth)
 
     for stmt in func.body:

@@ -631,7 +631,7 @@ _STMT_TEXT_CACHE = {}
 
 def _statement_text(lines, lineno):
     """把 lineno 所在语句拼成一行：向前回溯到上一条 `;`/`{`/`}`，向后到语句终止。"""
-    key = (id(lines), lineno)
+    key = (tuple(lines), lineno)
     cached = _STMT_TEXT_CACHE.get(key)
     if cached is not None:
         return cached

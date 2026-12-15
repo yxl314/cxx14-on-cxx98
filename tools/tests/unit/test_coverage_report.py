@@ -831,6 +831,14 @@ def _dp(text):
     return cr.is_decision_point([text], 1)
 
 
+def test_statement_text_cache_does_not_alias_reused_list_ids():
+    cr._STMT_TEXT_CACHE.clear()
+    first = ["if (x) {", "  y();", "}"]
+    assert cr._statement_text(first, 2) == "y();"
+    second = ["int z;", "int w;"]
+    assert cr._statement_text(second, 2) == "int w;"
+
+
 def test_is_decision_point_variants():
     lines = ["int main() {", "  if (x) {", "    return 1;", "  }",
              "  for (;;) {", "    break;", "  }", "  return 0;", "}"]

@@ -146,6 +146,11 @@ def test_parse_includes_strips_comments_and_strings():
     assert layer_guard.parse_includes(text) == [(5, "cxx14/real.hpp")]
 
 
+def test_parse_includes_quoted_header():
+    assert layer_guard.parse_includes(
+        '#include "cxx14/quote.hpp"\n') == [(1, "cxx14/quote.hpp")]
+
+
 def test_parse_includes_backslash_continuation():
     assert layer_guard.parse_includes(
         "#include \\\n<cxx14/cont.hpp>\n") == [(1, "cxx14/cont.hpp")]

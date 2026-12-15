@@ -141,6 +141,12 @@ static inline void demo3(void) { __asm__ volatile("nop"); }
 """
 
 
+def test_scan_header_quoted_system_header():
+    got = scan_text("cxx14/demo/q.hpp", '#include "windows.h"\n')
+    assert [v["rule"] for v in got] == ["system_header"]
+    assert got[0]["token"] == "windows.h"
+
+
 def test_scan_header_business_all_rules():
     violations = scan_text("cxx14/demo/bad.hpp", BUSINESS_BAD)
     got = sorted((v["rule"], v["line"], v["token"]) for v in violations)

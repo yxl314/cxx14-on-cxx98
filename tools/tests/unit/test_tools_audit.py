@@ -179,6 +179,18 @@ def test_max_nesting_ignores_nested_function_defs():
     assert tools_audit.max_nesting(func) == 0
 
 
+def test_max_nesting_skips_def_inside_if_body():
+    tree = _parse(
+        "def outer(x):\n"
+        "    if x:\n"
+        "        def inner():\n"
+        "            if True:\n"
+        "                while True:\n"
+        "                    pass\n"
+        "    return 1\n")
+    assert tools_audit.max_nesting(tree.body[0]) == 1
+
+
 def test_is_docstring_variants():
     tree = _parse('"""doc."""\n42\nx = 1\n')
     call_expr = _parse("f()\n").body[0]

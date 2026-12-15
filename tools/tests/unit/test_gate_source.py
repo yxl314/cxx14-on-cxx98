@@ -7,7 +7,7 @@ import pytest
 
 from gate.source import (iter_files, iter_headers, line_of, logical_lines,
                          parse_includes, read_text, rel_posix, strip_code,
-                         write_text)
+                         strip_comments, write_text)
 
 
 # -- logical_lines ---------------------------------------------------------
@@ -93,6 +93,15 @@ def test_strip_code_removes_comments_and_strings_preserving_newlines():
     assert '""' in out
     assert "char q = 'x';" in out
     assert 'const char *e = "";' in out
+
+
+def test_strip_comments_keeps_quoted_include_strings():
+    text = ('// #include <fake.hpp>\n'
+            '/* #include "fake2.hpp" */\n'
+            '#include "cxx14/real.hpp"\n')
+    out = strip_comments(text)
+    assert 'fake.hpp' not in out and 'fake2.hpp' not in out
+    assert '#include "cxx14/real.hpp"' in out
 
 
 def test_line_of_maps_character_offsets_to_line_numbers():

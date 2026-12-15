@@ -35,7 +35,7 @@ from gate.configio import load_rules as _load_rules  # noqa: E402
 from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
                          write_text as _write)
 from gate.source import parse_includes as _source_parse_includes  # noqa: E402
-from gate.source import strip_code              # noqa: E402
+from gate.source import strip_comments          # noqa: E402
 
 DEFAULT_RULES = "tools/config/layer_rules.json"
 PROF = profile.load()
@@ -65,12 +65,12 @@ def iter_headers(inc_root):
 
 
 def parse_includes(text):
-    """返回 [(lineno, target)]；注释/字符串已由 strip_code 抹掉。
+    """返回 [(lineno, target)]；注释已抹掉，字符串/引号 include 保留。
 
     HUNT-R3：经 gate.source.parse_includes 解析（合并反斜杠续行），
     防止 `#include \\` + 头名绕过层叠方向检查。
     """
-    code = strip_code(text)
+    code = strip_comments(text)
     return [(ln, target.strip())
             for ln, target, _quote in _source_parse_includes(code)]
 

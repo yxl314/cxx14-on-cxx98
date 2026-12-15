@@ -67,10 +67,18 @@ def parse_includes(text):
     return out
 
 
+def strip_comments(text):
+    """只抹注释、保留字符串字面量（include 指令解析用）。
+
+    `strip_code` 会把 `#include "..."` 的引号头名也抹掉；include 解析需要
+    保留引号内容，但必须排除注释里的伪 include。
+    """
+    return COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
+
+
 def strip_code(text):
     """抹掉注释与字符串字面量；块注释按行数换行，保持行号一致。"""
-    t = COMMENT_RE.sub(lambda m: "\n" * m.group(0).count("\n"), text)
-    return STRING_RE.sub('""', t)
+    return STRING_RE.sub('""', strip_comments(text))
 
 
 def line_of(text, pos):

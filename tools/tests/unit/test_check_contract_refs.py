@@ -191,6 +191,13 @@ def test_table_meta_variants():
     assert ccr._table_meta("", ["| # | 契约点 | 类 |"]) == (2, True, "")
     assert ccr._table_meta("### 1.1 A 类",
                           ["| # | 接口 | 说明 |"]) == (None, False, "A")
+    assert ccr._table_meta(
+        "### 1.8 非标准内部/兼容设施（公开头内，非 C++14 面）",
+        ["| # | 接口 | 类型 | 说明 | 测试 |"]) == (None, True, "")
+    meta = (None, True, "")
+    assert ccr._row_entry(["A27", "spinlock", "兼容设施", "x", "y"],
+                          meta) == ("A27", {"class": "A", "required": False,
+                                            "boundary": True})
 
 
 def test_row_class_precedence():
@@ -201,10 +208,8 @@ def test_row_class_precedence():
     # no class column / no heading -> row id prefix
     assert ccr._row_class(["B-"], (None, False, "")) == "B"
     assert ccr._row_class(["x", "y"], (None, False, "")) == ""
-    # NOTE: CLASS_VALUE_RE rejects a class letter followed by a digit, so the
-    # documented "row-id prefix" fallback does not fire for ids like A1/B3.
-    # It only produces a class for cells such as "B-" (see bug report).
-    assert ccr._row_class(["B3"], (None, False, "")) == ""
+    assert ccr._row_class(["B3"], (None, False, "")) == "B"
+    assert ccr._row_class(["A10"], (None, False, "")) == "A"
 
 
 def test_row_entry_variants():
@@ -213,11 +218,14 @@ def test_row_entry_variants():
     assert ccr._row_entry([], normal_meta) is None
     assert ccr._row_entry(["-", "-", "-"], normal_meta) is None
     assert ccr._row_entry(["abc"], normal_meta) is None
-    assert ccr._row_entry(["A1", "", ""], normal_meta) is None
+    assert ccr._row_entry(["A1", "", ""], normal_meta) == (
+        "A1", {"class": "A", "required": True, "boundary": False})
     assert ccr._row_entry(["B1", "x", "B"], boundary_meta) == (
         "B1", {"class": "B", "required": False, "boundary": True})
     assert ccr._row_entry(["A1", "x", "A"], normal_meta) == (
         "A1", {"class": "A", "required": True, "boundary": False})
+    # valid row id but no class column/heading/prefix -> cannot determine class
+    assert ccr._row_entry(["1", "x", ""], normal_meta) is None
 
 
 def test_merge_entry_takes_stricter_union():
@@ -350,7 +358,7 @@ def test_parse_contract_rich(tmp_path):
     assert info["error"] == ""
     rows = info["rows"]
     assert set(rows) == {"A1", "A2", "A10", "B1", "B2", "C1", "D1",
-                         "B4", "A3", "D2", "A6"}
+                         "B3", "C2", "B4", "A3", "D2", "A6"}
     # heading class fallback for the class-column-less A 类 table
     assert rows["A1"]["class"] == "A"
     assert rows["A1"]["required"] is True
@@ -363,8 +371,9 @@ def test_parse_contract_rich(tmp_path):
     # C/D rows parse but are not required
     assert rows["C1"]["required"] is False
     assert rows["D1"]["required"] is False
-    # rows without class column and without heading class are skipped
-    assert "B3" not in rows and "C2" not in rows
+    # rows without class column/heading class fall back to the row-id prefix
+    assert rows["B3"]["class"] == "B" and rows["B3"]["required"] is True
+    assert rows["C2"]["class"] == "C" and rows["C2"]["required"] is False
     # heading class fallback for a class-column-less table
     assert rows["B4"]["class"] == "B"
     assert rows["B4"]["required"] is True

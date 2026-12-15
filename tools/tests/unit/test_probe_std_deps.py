@@ -251,7 +251,8 @@ def test_scan_both_layouts_and_all_findings(tmp_path, monkeypatch):
     assert "cxx14/demo/bad.hpp" in s5["hint"]
 
     s6 = rows["S6 C99 头只在定宽类型头 owner 目录"]
-    assert s6["ok"] is True
+    assert s6["ok"] is False
+    assert "cxx14/demo/bad.hpp" in s6["hint"]
 
     # src/ layout is auto-detected too.
     src_root = tmp_path / "srcrepo"
@@ -899,6 +900,16 @@ def test_msvc_native_check_evidence_paths(monkeypatch, tmp_path):
     probe._msvc_native_check(str(root), results, "/tmp")
     row = results.rows[0]
     assert row["ok"] is False and "证据缺项" in row["hint"]
+
+    rel_missing = probe.WINDOWS_MSVC_HEADERS[-1]
+    (root / "include" / rel_missing).unlink()
+    _write(evidence, json.dumps({"headers": {rel_missing: {
+        "sha256": "whatever", "result": "pass"}}}))
+    results = _results()
+    probe._msvc_native_check(str(root), results, "/tmp")
+    row = results.rows[0]
+    assert row["ok"] is False and "证据缺项" in row["hint"]
+    _write(root / "include" / rel_missing, "// header content\n")
 
     rel = probe.WINDOWS_MSVC_HEADERS[0]
     good_sha = hashlib.sha256(

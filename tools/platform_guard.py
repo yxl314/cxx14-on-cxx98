@@ -52,7 +52,7 @@ from gate.console import configure_stdio  # noqa: E402
 from gate import profile                          # noqa: E402
 from gate.layout import resolve_repo              # noqa: E402
 from gate.results import Results as Result        # noqa: E402
-from gate.source import strip_code                # noqa: E402
+from gate.source import strip_comments, strip_code  # noqa: E402
 
 PROF = profile.load()
 
@@ -126,7 +126,8 @@ PREPROC_DIRECTIVE_RE = re.compile(
     r"(?P<body>.*)$")
 DIALECT_MACRO_RE = re.compile(
     r"\b(?:CXX14_LANG_VERSION|__cplusplus|_MSVC_LANG)\b")
-INCLUDE_LINE_RE = re.compile(r"^[ \t]*#[ \t]*include[ \t]*<([^>]+)>")
+INCLUDE_LINE_RE = re.compile(
+    r'^[ \t]*#[ \t]*include[ \t]*[<"]([^>"]+)[>"]')
 MACRO_TOKEN_RE = re.compile(r"\b(CXX14_[A-Za-z0-9_]+)\b")
 DEFINE_LINE_RE = re.compile(
     r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)")
@@ -318,6 +319,8 @@ def scan_header(rel, raw_text):
     """扫描单个头文件，返回违规列表（R1–R5 + R5+；仓库级规则见 scan_repo）。"""
     code = strip_code(raw_text)
     lines = code.splitlines()
+    include_text = strip_comments(raw_text)
+    include_lines = include_text.splitlines()
     zone = classify_zone(rel)
     violations = []
 
@@ -344,7 +347,7 @@ def scan_header(rel, raw_text):
 
     if not owned("system_header"):
         # HUNT-R3：逻辑行解析，`#include \\` + 系统头名不得绕过。
-        for ln, line in _logical_lines(lines):
+        for ln, line in _logical_lines(include_lines):
             m = INCLUDE_LINE_RE.match(line)
             if m and is_system_header(m.group(1)):
                 add("system_header", ln, m.group(1).strip(), line)
