@@ -1,0 +1,358 @@
+{
+  "by_kind": {
+    "class": {
+      "kind_mismatch": 2,
+      "matched": 18,
+      "module_mismatch": 0,
+      "reference_only": 20,
+      "signature_mismatch": 2,
+      "target_only": 2
+    },
+    "class_partial_specialization": {
+      "kind_mismatch": 1,
+      "matched": 25,
+      "module_mismatch": 0,
+      "reference_only": 30,
+      "signature_mismatch": 29,
+      "target_only": 119
+    },
+    "class_template": {
+      "kind_mismatch": 0,
+      "matched": 42,
+      "module_mismatch": 1,
+      "reference_only": 54,
+      "signature_mismatch": 102,
+      "target_only": 50
+    },
+    "constructor": {
+      "kind_mismatch": 8,
+      "matched": 109,
+      "module_mismatch": 0,
+      "reference_only": 153,
+      "signature_mismatch": 120,
+      "target_only": 79
+    },
+    "conversion_function": {
+      "kind_mismatch": 0,
+      "matched": 2,
+      "module_mismatch": 0,
+      "reference_only": 10,
+      "signature_mismatch": 4,
+      "target_only": 19
+    },
+    "destructor": {
+      "kind_mismatch": 0,
+      "matched": 21,
+      "module_mismatch": 0,
+      "reference_only": 39,
+      "signature_mismatch": 6,
+      "target_only": 22
+    },
+    "enum": {
+      "kind_mismatch": 6,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 1,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "enumerator": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 98,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "field": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 2,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "function": {
+      "kind_mismatch": 7,
+      "matched": 36,
+      "module_mismatch": 0,
+      "reference_only": 26,
+      "signature_mismatch": 6,
+      "target_only": 15
+    },
+    "function_template": {
+      "kind_mismatch": 10,
+      "matched": 391,
+      "module_mismatch": 0,
+      "reference_only": 305,
+      "signature_mismatch": 297,
+      "target_only": 822
+    },
+    "macro": {
+      "kind_mismatch": 0,
+      "matched": 10,
+      "module_mismatch": 0,
+      "reference_only": 80,
+      "signature_mismatch": 0,
+      "target_only": 139
+    },
+    "member_function": {
+      "kind_mismatch": 8,
+      "matched": 590,
+      "module_mismatch": 0,
+      "reference_only": 255,
+      "signature_mismatch": 302,
+      "target_only": 183
+    },
+    "namespace": {
+      "kind_mismatch": 0,
+      "matched": 3,
+      "module_mismatch": 0,
+      "reference_only": 2,
+      "signature_mismatch": 0,
+      "target_only": 15
+    },
+    "struct": {
+      "kind_mismatch": 2,
+      "matched": 28,
+      "module_mismatch": 0,
+      "reference_only": 41,
+      "signature_mismatch": 7,
+      "target_only": 27
+    },
+    "type_alias": {
+      "kind_mismatch": 11,
+      "matched": 360,
+      "module_mismatch": 6,
+      "reference_only": 155,
+      "signature_mismatch": 0,
+      "target_only": 173
+    },
+    "union": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 1,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "using_declaration": {
+      "kind_mismatch": 0,
+      "matched": 54,
+      "module_mismatch": 0,
+      "reference_only": 4,
+      "signature_mismatch": 0,
+      "target_only": 54
+    },
+    "variable": {
+      "kind_mismatch": 0,
+      "matched": 16,
+      "module_mismatch": 0,
+      "reference_only": 54,
+      "signature_mismatch": 1,
+      "target_only": 14
+    }
+  },
+  "by_module": {
+    "algorithm": {
+      "kind_mismatch": 0,
+      "matched": 21,
+      "module_mismatch": 0,
+      "reference_only": 47,
+      "signature_mismatch": 85,
+      "target_only": 0
+    },
+    "atomic": {
+      "kind_mismatch": 0,
+      "matched": 105,
+      "module_mismatch": 0,
+      "reference_only": 201,
+      "signature_mismatch": 50,
+      "target_only": 122
+    },
+    "bitset": {
+      "kind_mismatch": 0,
+      "matched": 40,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 18,
+      "target_only": 0
+    },
+    "chrono": {
+      "kind_mismatch": 6,
+      "matched": 82,
+      "module_mismatch": 0,
+      "reference_only": 38,
+      "signature_mismatch": 36,
+      "target_only": 34
+    },
+    "concurrency": {
+      "kind_mismatch": 12,
+      "matched": 175,
+      "module_mismatch": 0,
+      "reference_only": 110,
+      "signature_mismatch": 56,
+      "target_only": 188
+    },
+    "container": {
+      "kind_mismatch": 9,
+      "matched": 829,
+      "module_mismatch": 0,
+      "reference_only": 91,
+      "signature_mismatch": 374,
+      "target_only": 503
+    },
+    "cstddef": {
+      "kind_mismatch": 2,
+      "matched": 1,
+      "module_mismatch": 0,
+      "reference_only": 4,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "cstdint": {
+      "kind_mismatch": 0,
+      "matched": 28,
+      "module_mismatch": 0,
+      "reference_only": 85,
+      "signature_mismatch": 0,
+      "target_only": 0
+    },
+    "detail": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 0,
+      "target_only": 68
+    },
+    "error": {
+      "kind_mismatch": 6,
+      "matched": 56,
+      "module_mismatch": 0,
+      "reference_only": 167,
+      "signature_mismatch": 12,
+      "target_only": 7
+    },
+    "functional": {
+      "kind_mismatch": 2,
+      "matched": 27,
+      "module_mismatch": 4,
+      "reference_only": 223,
+      "signature_mismatch": 23,
+      "target_only": 183
+    },
+    "iterator": {
+      "kind_mismatch": 0,
+      "matched": 173,
+      "module_mismatch": 0,
+      "reference_only": 15,
+      "signature_mismatch": 22,
+      "target_only": 52
+    },
+    "memory": {
+      "kind_mismatch": 8,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 107,
+      "signature_mismatch": 0,
+      "target_only": 13
+    },
+    "move": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 0,
+      "target_only": 136
+    },
+    "smart_ptr": {
+      "kind_mismatch": 1,
+      "matched": 131,
+      "module_mismatch": 0,
+      "reference_only": 53,
+      "signature_mismatch": 51,
+      "target_only": 52
+    },
+    "tuple": {
+      "kind_mismatch": 2,
+      "matched": 6,
+      "module_mismatch": 0,
+      "reference_only": 97,
+      "signature_mismatch": 29,
+      "target_only": 125
+    },
+    "type_traits": {
+      "kind_mismatch": 2,
+      "matched": 22,
+      "module_mismatch": 1,
+      "reference_only": 70,
+      "signature_mismatch": 102,
+      "target_only": 76
+    },
+    "typeindex": {
+      "kind_mismatch": 0,
+      "matched": 5,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 9,
+      "target_only": 0
+    },
+    "utility": {
+      "kind_mismatch": 5,
+      "matched": 4,
+      "module_mismatch": 2,
+      "reference_only": 22,
+      "signature_mismatch": 9,
+      "target_only": 8
+    },
+    "variadic": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 0,
+      "target_only": 159
+    },
+    "version": {
+      "kind_mismatch": 0,
+      "matched": 0,
+      "module_mismatch": 0,
+      "reference_only": 0,
+      "signature_mismatch": 0,
+      "target_only": 7
+    }
+  },
+  "diff_types": {
+    "kind_mismatch": 55,
+    "matched": 1705,
+    "module_mismatch": 7,
+    "reference_only": 1330,
+    "signature_mismatch": 876,
+    "target_only": 1733
+  },
+  "inputs": {
+    "reference": "docs/API分析/api-surface/reference.csv",
+    "target": "docs/API分析/api-surface/target.csv"
+  },
+  "macro": {
+    "diff_types": {
+      "kind_mismatch": 0,
+      "matched": 10,
+      "module_mismatch": 0,
+      "reference_only": 80,
+      "signature_mismatch": 0,
+      "target_only": 139
+    },
+    "rows": {
+      "reference": 90,
+      "target": 149
+    }
+  },
+  "rows": {
+    "classified": 8349,
+    "reference": 3973,
+    "target": 4376
+  },
+  "schema": "cxx14-api-surface-diff/1"
+}
