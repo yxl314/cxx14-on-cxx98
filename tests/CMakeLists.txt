@@ -599,6 +599,23 @@ if(CXX14_ENABLE_INFRA_TESTS)
     cxx14_set_test_labels(tools_audit_guard "cxx14_infra")
   endif()
 
+  # tools/tests 自身质量审计：测试代码与生产工具同一 PMD/CPD 阈值、无例外。
+  # CPD 工具缺失时与 tools_audit 相同按 SKIP(77)/--cpd-missing-ok 处理。
+  if(CXX14_PY_GUARDS_OK AND EXISTS "${CXX14_TOOLS_DIR}/tools_audit.py")
+    set(_cxx14_tools_tests_audit_args --repo "${CXX14_REPO_ROOT}"
+      --profile tests --gate)
+    if(CMAKE_VERSION VERSION_LESS "3.9")
+      list(APPEND _cxx14_tools_tests_audit_args --cpd-missing-ok)
+    endif()
+    cxx14_add_test_command(tools_tests_audit_guard ${Python3_EXECUTABLE}
+      "${CXX14_TOOLS_DIR}/tools_audit.py" ${_cxx14_tools_tests_audit_args})
+    set_tests_properties(tools_tests_audit_guard PROPERTIES TIMEOUT 600)
+    if(NOT CMAKE_VERSION VERSION_LESS "3.9")
+      set_tests_properties(tools_tests_audit_guard PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
+    cxx14_set_test_labels(tools_tests_audit_guard "cxx14_infra")
+  endif()
+
   # API 清单完整性门禁（reference C++14 面 ↔ cxx14 伞头公开面）。
   # 依赖 clang++ + libclang Python 绑定；依赖缺失时工具退出 77 → CTest Skipped
   #（可选分析依赖不把矩阵变红）；依赖存在后对未登记顶层 missing 严格 FAIL，

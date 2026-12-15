@@ -29,8 +29,9 @@
     过的工具必须修到通过（不得靠例外掩盖）。
 
 profile
-    `--profile gate`（默认）按阈值判定并在 gate 下应用例外；`--profile report`
-    打印全量清单（含例外项），不判定失败（用于存量盘点）。
+    `--profile gate`（默认）按阈值判定生产 tools；`--profile report` 打印
+    全量清单（含例外项），不判定失败；`--profile tests` 用同一组阈值审计
+    `tools/tests`（测试代码门禁，无例外）。
 
 用法
     python3 tools/tools_audit.py --repo . --gate
@@ -101,6 +102,12 @@ def iter_python_files(tools_dir, include_gate=False):
             continue
         out.append((rel, path))
     return sorted(out)
+
+
+def iter_all_python_files(root):
+    """root 下全部 Python 文件（排序，用于 tools/tests 审计）。"""
+    return sorted((rel_posix(path, root), path)
+                  for path in iter_files(root, (".py",)))
 
 
 def iter_functions(tree):
@@ -290,9 +297,11 @@ def _find_external(names):
     return None
 
 
-def _cpd_jscpd(jscpd, tools_dir, th):
-    cmd = [jscpd, tools_dir, "--format", "python",
-           "--ignore", "**/tests/**",
+def _cpd_jscpd(jscpd, tools_dir, th, ignore_tests=True):
+    cmd = [jscpd, tools_dir, "--format", "python"]
+    if ignore_tests:
+        cmd += ["--ignore", "**/tests/**"]
+    cmd += [
            "--min-lines", str(th["cpd_lines"]),
            "--min-tokens", str(th["cpd_tokens"]),
            "--reporters", "console", "--threshold", "0",
@@ -323,11 +332,12 @@ def _cpd_pmd(pmd, tools_dir, th):
     return "PASS", "pmd cpd：0 处重复块（minimum-tokens=%d）" % th["cpd_tokens"]
 
 
-def run_cpd(tools_dir, th):
+def run_cpd(tools_dir, th, ignore_tests=True):
     """返回 (state, detail)；state ∈ {PASS, FAIL, SKIP}。"""
     jscpd = _find_external(("jscpd",))
     if jscpd:
-        return _cpd_jscpd(jscpd, tools_dir, th)
+        return _cpd_jscpd(jscpd, tools_dir, th,
+                           ignore_tests=ignore_tests)
     pmd = _find_external(("pmd",))
     if pmd:
         return _cpd_pmd(pmd, tools_dir, th)
@@ -372,14 +382,20 @@ def load_cpd_policy(root):
 
 def evaluate(root, profile_name, do_cpd=True):
     """收集审计结果：返回 dict（violations/excepted/cpd/files/profile）。"""
-    tools_dir = os.path.join(root, "tools")
-    th = GATE_THRESHOLDS if profile_name == "gate" else REPORT_THRESHOLDS
-    exceptions = load_exceptions(root) if profile_name == "gate" else {}
+    if profile_name == "tests":
+        scan_dir = os.path.join(root, "tools", "tests")
+        th = GATE_THRESHOLDS
+        exceptions = {}
+        scan_files = iter_all_python_files(scan_dir)
+        ignore_tests = False
+    else:
+        scan_dir = os.path.join(root, "tools")
+        th = GATE_THRESHOLDS if profile_name == "gate" else REPORT_THRESHOLDS
+        exceptions = load_exceptions(root) if profile_name == "gate" else {}
+        scan_files = iter_python_files(scan_dir, include_gate=True)
+        ignore_tests = True
     violations, excepted, trees = [], [], {}
-    files = iter_python_files(tools_dir)
-    # PMD-lite 覆盖入口脚本 + gate/ 共享框架；CPD 只在入口脚本间查重复
-    # （gate/ 内的复用是设计使然）。
-    for rel, path in iter_python_files(tools_dir, include_gate=True):
+    for rel, path in scan_files:
         bad, tree = check_file(rel, read_text(path), th)
         if tree is not None:
             trees[rel] = tree
@@ -394,15 +410,15 @@ def evaluate(root, profile_name, do_cpd=True):
         else:
             violations.append(item)
     cpd_state, cpd_detail = ("SKIP", "未执行（--no-cpd）") if not do_cpd \
-        else run_cpd(tools_dir, th)
-    return {"profile": profile_name, "tools_dir": tools_dir,
-            "files": len(files),
-            "pmd_files": len(iter_python_files(tools_dir, include_gate=True)),
+        else run_cpd(scan_dir, th, ignore_tests=ignore_tests)
+    return {"profile": profile_name, "tools_dir": scan_dir,
+            "files": len(iter_python_files(scan_dir))
+            if profile_name != "tests" else len(scan_files),
+            "pmd_files": len(scan_files),
             "violations": violations,
             "excepted": excepted, "cpd": (cpd_state, cpd_detail),
             "cpd_policy": load_cpd_policy(root),
             "thresholds": th}
-
 
 def _rule_label(rule, th):
     """规则标题里按阈值格式化（无占位符的标题原样返回）。"""
@@ -472,7 +488,7 @@ def print_report(payload, skip_exit_code=None):
     if fails:
         print("\n小结：FAIL（违规 %d 处；例外 %d 条）"
               % (len(payload["violations"]), len(payload["excepted"])))
-        return EXIT_FAIL if payload["profile"] == "gate" else EXIT_OK
+        return EXIT_FAIL if payload["profile"] in ("gate", "tests") else EXIT_OK
     if payload["cpd"][0] == "SKIP":
         if skip_exit_code is None:
             skip_exit_code = payload.get("cpd_policy", {}).get(
@@ -656,8 +672,10 @@ def main():
                     help="仓库根（默认：本工具上一级）")
     ap.add_argument("--gate", action="store_true",
                     help="门禁模式（违规退出 1；CPD 工具缺失退出 77）")
-    ap.add_argument("--profile", choices=("gate", "report"), default="gate",
-                    help="gate：按阈值判定并应用例外；report：打印全量清单")
+    ap.add_argument("--profile", choices=("gate", "report", "tests"),
+                    default="gate",
+                    help="gate：生产工具门禁；report：全量清单；"
+                         "tests：tools/tests 测试代码门禁（无例外）")
     ap.add_argument("--cpd-missing-ok", dest="cpd_missing_ok",
                     action="store_true",
                     help="CPD 外部工具缺失时退出 0（打印 SKIP），供无 "

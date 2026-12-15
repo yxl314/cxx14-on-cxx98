@@ -10,7 +10,8 @@ import sys
 
 import pytest
 
-REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(TESTS_DIR, "..", ".."))
 TOOLS_DIR = os.path.join(REPO_ROOT, "tools")
 
 
@@ -56,6 +57,7 @@ def run_cli(repo_root):
 
 
 def pytest_configure(config):
-    for path in (REPO_ROOT, TOOLS_DIR):
+    # TESTS_DIR 让 unit/、integration/ 都能 `import support` / `import clang_fixture`。
+    for path in (REPO_ROOT, TOOLS_DIR, TESTS_DIR):
         if path not in sys.path:
             sys.path.insert(0, path)

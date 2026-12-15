@@ -8,20 +8,8 @@ from __future__ import print_function
 
 import json
 import os
-
-
-def _write_json(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-
-
-def _symbol(qualname, kind="function", signature=""):
-    return {"qualname": qualname, "kind": kind, "signature": signature}
-
-
-def _payload(module, surface, symbols):
-    return {"module": module, "surface": surface, "count": len(symbols),
-            "symbols": symbols}
+from support import (symbol as _symbol, surface_payload as _payload,
+                     write_json as _write_json)
 
 
 def _prepare_repo(tmp_path):

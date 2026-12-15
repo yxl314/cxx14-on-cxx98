@@ -14,6 +14,7 @@ import runpy
 import sys
 
 import pytest
+from support import write_text as _write
 
 import layer_guard
 
@@ -48,16 +49,6 @@ RULES = {
          "deny": ["public_module"], "reason": "detail 不得反包含公共面"},
     ],
 }
-
-
-def _write(path, text):
-    """写文件并自动建父目录。"""
-    parent = os.path.dirname(str(path))
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(str(path), "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return str(path)
 
 
 def build_repo(tmp_path, rules=RULES):

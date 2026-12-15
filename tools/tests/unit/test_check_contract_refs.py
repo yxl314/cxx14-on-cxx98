@@ -15,6 +15,7 @@ import subprocess
 import sys
 
 import pytest
+from support import write_text as write_file
 
 import check_contract_refs as ccr
 
@@ -73,14 +74,6 @@ TEST(Demo, G) { EXPECT_EQ(3, 1 + 2); }
 // CONTRACT: demo:B1
 TEST(Demo, Boundary) { EXPECT_EQ(4, 2 + 2); }
 """
-
-
-def write_file(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fp:
-        fp.write(text)
 
 
 def build_repo(tmp_path, contract=CLEAN_CONTRACT, unit_test=CLEAN_TEST,

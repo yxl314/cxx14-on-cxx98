@@ -15,6 +15,7 @@ import sys
 import types
 
 import pytest
+from support import write_text as _write
 
 _TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -53,16 +54,6 @@ tools_audit = _load_tool_module()
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return path
-
-
 def _parse(source):
     return ast.parse(source)
 
@@ -384,7 +375,8 @@ def test_run_cpd_dispatch(monkeypatch):
                         if names[0] == getattr(tools_audit, "_enabled", None)
                         else None)
     monkeypatch.setattr(tools_audit, "_cpd_jscpd",
-                        lambda path, tools, th: calls.append("jscpd") or ("PASS", "j"))
+                        lambda path, tools, th, **kw: calls.append("jscpd")
+                        or ("PASS", "j"))
     monkeypatch.setattr(tools_audit, "_cpd_pmd",
                         lambda path, tools, th: calls.append("pmd") or ("PASS", "p"))
     monkeypatch.setattr(tools_audit, "_enabled", "jscpd", raising=False)
@@ -445,7 +437,8 @@ def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     _write(tools / "dup_a.py", "def dup(a):\n    return a + 1\n")
     _write(tools / "dup_b.py", "def dup(a):\n    return a + 1\n")
     _write(tools / "broken.py", "def oops(:\n")
-    monkeypatch.setattr(tools_audit, "run_cpd", lambda d, th: ("PASS", "fake"))
+    monkeypatch.setattr(tools_audit, "run_cpd",
+                        lambda d, th, **kw: ("PASS", "fake"))
 
     report = tools_audit.evaluate(str(tmp_path), "report")
     rules = {item[0] for item in report["violations"]}

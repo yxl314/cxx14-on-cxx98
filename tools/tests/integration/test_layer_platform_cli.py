@@ -7,20 +7,12 @@ from __future__ import print_function
 
 import json
 import os
+from support import write_text as _write
 
 
 # ---------------------------------------------------------------------------
 # 合成仓库
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    parent = os.path.dirname(str(path))
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(str(path), "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return str(path)
-
-
 def _layer_rules():
     return {
         "version": 1,

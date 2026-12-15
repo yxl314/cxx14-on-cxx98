@@ -12,6 +12,7 @@ import os
 import shutil
 
 import pytest
+from support import write_text as _write
 
 VERSION = "8.1.0"
 
@@ -107,15 +108,6 @@ if "--build" in args:
 
 _fail("fake cmake: unsupported args %r\n" % (args,))
 '''.replace("'VERSION'", "'%s'" % VERSION)
-
-
-def _write(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
 
 
 def _write_install_tree(root):

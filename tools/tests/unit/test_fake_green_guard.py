@@ -14,6 +14,9 @@ import sys
 
 import pytest
 
+from support import reload_for_path_bootstrap
+from support import write_text as _write
+
 _TESTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TOOLS = os.path.dirname(_TESTS)
 _REPO = os.path.dirname(_TOOLS)
@@ -30,16 +33,6 @@ INFRA_KEY = "CXX14_ENABLE_INFRA_TESTS"
 # ---------------------------------------------------------------------------
 # 合成 fixture（本文件自包含：不依赖其它 agent 的 fixture/conftest 资产）
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = os.fspath(path)
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _mk_repo(tmp_path, name="repo", unit=True, integration=False,
              regression=False, aux=False, std14=False, extra=()):
     """合成仓库树：include/cxx14 + cmake 标记 + 可选测试源。"""
@@ -365,25 +358,8 @@ def test_main_without_gate_mode_returns_zero_on_violation(tmp_path,
 
 
 def test_module_level_sys_path_bootstrap():
-    """模块级 ``if _HERE not in sys.path: insert`` 的 True 分支。
-
-    正常 import 时 conftest 已把 tools/ 放入 sys.path（False 分支）；这里从
-    sys.path 移除后用同一份源码 exec 一次，让 ``_HERE`` 未被登记 -> 执行插入。
-    """
-    here = fgg._HERE
-    path = os.path.join(here, "fake_green_guard.py")
-    saved = sys.path[:]
-    sys.path[:] = [p for p in sys.path
-                   if os.path.abspath(p or ".") != here]
-    try:
-        with open(path, encoding="utf-8") as fh:
-            src = fh.read()
-        namespace = {"__name__": "fake_green_guard_bootstrap",
-                     "__file__": path}
-        exec(compile(src, path, "exec"), namespace)
-        assert here in sys.path
-    finally:
-        sys.path[:] = saved
+    """模块级 ``if _HERE not in sys.path: insert`` 的 True 分支。"""
+    reload_for_path_bootstrap(fgg)
 
 
 def test_module_entrypoint_runs_main_under_dunder_main(monkeypatch, capsys):

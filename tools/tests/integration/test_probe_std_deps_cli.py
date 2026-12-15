@@ -10,28 +10,14 @@ import json
 import os
 import shutil
 import sys
+from support import executable as _executable
+from support import write_text as _write
 
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
 REPO_ROOT = os.path.dirname(TOOLS_DIR)
 MSVC_HEADER = os.path.join(
     "include", "cxx14", "detail", "platform", "compiler", "msvc_atomic.hpp")
-
-
-def _write(path, text):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return path
-
-
-def _executable(path, text):
-    _write(path, text)
-    os.chmod(str(path), 0o755)
-    return str(path)
 
 
 def _synthetic_repo(tmp_path):

@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 import pytest
+from support import write_text as write_file
 
 import coverage_report as cr
 
@@ -37,14 +38,6 @@ def _reset_statement_cache():
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def write_file(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fp:
-        fp.write(text)
-
-
 def _proc(returncode=0, stdout="", stderr=""):
     return subprocess.CompletedProcess(["cmd"], returncode, stdout, stderr)
 

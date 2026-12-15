@@ -14,6 +14,9 @@ import pytest
 
 import api_inventory
 from api_surface_lib import common, decl
+from clang_fixture import (CursorBase, Kind as _Kind, Location as _Loc,
+                           TypeRef as _Type,
+                           WalkPreorderTU as _FakeTU)
 
 
 # ---------------------------------------------------------------------------
@@ -21,28 +24,6 @@ from api_surface_lib import common, decl
 # ---------------------------------------------------------------------------
 class _Obj(types.SimpleNamespace):
     pass
-
-
-class _Kind(object):
-    def __init__(self, name):
-        self.name = name
-
-
-class _File(object):
-    def __init__(self, name):
-        self.name = name
-
-
-class _Loc(object):
-    def __init__(self, file_name, line=0, column=0):
-        self.file = _File(file_name) if file_name is not None else None
-        self.line = line
-        self.column = column
-
-
-class _Type(object):
-    def __init__(self, spelling):
-        self.spelling = spelling
 
 
 class _Raiser(object):
@@ -54,7 +35,7 @@ def _tok(text):
     return _Obj(spelling=text)
 
 
-class FakeCursor(object):
+class FakeCursor(CursorBase):
     """按需可配置的 cursor；未覆盖的访问器返回 False/空。"""
 
     def __init__(self, spelling="", kind="FUNCTION_DECL",
@@ -83,9 +64,6 @@ class FakeCursor(object):
                      "is_pure_virtual_method", "is_explicit_method",
                      "is_deleted_method", "is_default_method"):
             setattr(self, name, lambda: False)
-
-    def get_children(self):
-        return iter(self._children)
 
     def get_usr(self):
         return self._usr
@@ -797,11 +775,6 @@ def test_assign_overloads():
 # ---------------------------------------------------------------------------
 # extract / build_hub
 # ---------------------------------------------------------------------------
-class _FakeTU(object):
-    def __init__(self, cursors):
-        self.cursor = _Obj(walk_preorder=lambda: iter(cursors))
-
-
 def test_extract(monkeypatch, tmp_path):
     repo = str(tmp_path)
     inventory = {"modules": {"algorithm": {"files": ["algorithm$"]}},

@@ -9,10 +9,9 @@ CLI 输出；另含 ``--selftest`` 与作为 ``__main__`` 执行的入口分支�
 from __future__ import print_function
 
 import os
-import runpy
 import sys
-
-import pytest
+from support import run_script_as_main as _run_script_as_main
+from support import write_text as _write
 
 import check_layout
 
@@ -25,17 +24,6 @@ TOP_ALLOWED = set(check_layout.TOP_ALLOWED_FILES)
 # ---------------------------------------------------------------------------
 # 合成目录树辅助
 # ---------------------------------------------------------------------------
-def _write(path, text=""):
-    """写文件并创建父目录；返回字符串路径。"""
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _inc(root):
     return os.path.join(str(root), "include", PKG)
 
@@ -49,34 +37,6 @@ def _valid_repo(tmp_path):
 
 def _scan_repo(root):
     return check_layout.scan(root)
-
-
-def _run_script_as_main(script_path, argv=()):
-    """以 ``__main__`` 执行脚本（覆盖 ``if __name__ == "__main__"`` 分支）。
-
-    执行期间临时把脚本所在目录移出 ``sys.path``：脚本模块级
-    ``if _HERE not in sys.path`` 的 True 分支（把工具目录补进 sys.path）
-    也由此覆盖。gate 包已在导入本测试模块时缓存，删除 sys.path 项不影响。
-    """
-    tools_dir = os.path.dirname(os.path.abspath(script_path))
-    saved_path = list(sys.path)
-    saved_argv = list(sys.argv)
-
-    def _same_tools(entry):
-        if not entry:
-            return False
-        return (os.path.normcase(os.path.realpath(entry))
-                == os.path.normcase(os.path.realpath(tools_dir)))
-
-    sys.path[:] = [p for p in sys.path if not _same_tools(p)]
-    sys.argv = [script_path] + list(argv)
-    try:
-        with pytest.raises(SystemExit) as excinfo:
-            runpy.run_path(script_path, run_name="__main__")
-        return excinfo.value.code
-    finally:
-        sys.path[:] = saved_path
-        sys.argv = saved_argv
 
 
 # ---------------------------------------------------------------------------
