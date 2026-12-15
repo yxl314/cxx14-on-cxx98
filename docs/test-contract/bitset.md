@@ -12,9 +12,19 @@
 | 测试目录 | `tests/unit/bitset/`（6 个 TU / 54 个 TEST）；`tests/negative/bitset/`（3 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
-| 完成状态 | **本轮测试重写交付**：契约 55 行（A 50 / B 5 / C 0 / D 0）；`tests/unit/bitset/` 6 个 TU / 54 TEST；负向 3 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核**：契约 55 行（A 51 / B 4 / C 0 / D 0；1.0.5 B 复核 hash 族 #52 升级 A）；`tests/unit/bitset/` 6 个 TU / 54 TEST；负向 3 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 50 行、B 类 5 行、C 类 0 行、D 类 0 行（共 55 行）。
+**A/B/C/D 计数**：A 类 51 行、B 类 4 行、C 类 0 行、D 类 0 行（共 55 行）。
+
+**1.0.5 B 复核（bitset B 组，6 行 diff）**：逐边界组复现结论见
+`docs/API分析/api-surface/b-actions/meta-extensions.md` §5。
+（a）`bitset(unsigned long long)` 构造（#3）与 `to_ullong()`（#29）的 B 边界为
+**C++98 无 `unsigned long long` 词法**：公开载体为 `detail::uint64_t`（64 位定宽），
+LP64/ILP32/LLP64 上均保持"取 64 位值低 N 位 / 返回 64 位值"语义，**不升级 A**
+（返回/形参类型拼写与 std 不同型）；`-m32` ILP32 实跑与 hi/lo 拆分断言见
+`probe`（b-actions §6）。
+（b）`hash<bitset<N>>`（#52）**由 B 升级 A**：标准不规定具体哈希数值，相等→同值
+已跨构造历史/位宽验证，`hash<bitset<0>>==0`；实现载体差异不构成语义差异。
 C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 新增的
 `all()`/`to_ullong()`/`to_string` 重载族/hash）本移植版**全部提供**，不存在
 "未诚实的接口"；负向用例改用于锁定 A 类的前置约束（explicit 构造等）。
@@ -77,7 +87,7 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 49 | `bitset operator>>(size_t pos) const`（成员；**无自由移位运算符**，同上更正） | A | [bitset.members] | 右移返回新值 | 同上 | 不抛 | O(N/字宽) | `unit/bitset/bitset_ops_test.cpp:TEST(BitsetOps, RightShiftMember)` | `[x]` |
 | 50 | `basic_istream& operator>>(basic_istream&, bitset&)` | A | [bitset.operators] | 取 N 个 0/1 字符：**遇非 0/1 只终止、不置 failbit、字符保留**（BUG-BITSET-002）；一个都没取到才置 failbit；不足 N 遇 EOF 置 eofbit 不置 failbit；内部流异常 → catch(...) → badbit | char/wchar_t 流；N=0 不取字符不置 fail；坏 streambuf 异常路径 | 不抛（内部异常转 badbit） | O(N) | `unit/bitset/bitset_io_test.cpp:TEST(BitsetIo, InputExtractsZeroOneCharacters)`；`unit/bitset/bitset_io_test.cpp:TEST(BitsetIo, InputInternalStreamExceptionSetsBadbit)`；`unit/bitset/bitset_io_test.cpp:TEST(BitsetIo, WideInput)` | `[x]` |
 | 51 | `basic_ostream& operator<<(basic_ostream&, const bitset&)` | A | [bitset.operators] | 输出与 to_string 一致的 0/1 串；char/wchar_t 流 | N=0/65；流状态正常 | 流异常按 iostream 惯例 | O(N) | `unit/bitset/bitset_io_test.cpp:TEST(BitsetIo, Output)` | `[x]` |
-| 52 | `hash<bitset<N>>`（C++11 容器哈希设施） | **B** | [unord.hash] 20.5.3 | 相等对象 hash 相同；`hash<bitset<0>>` 恒 0；返回 size_t | 标准不规定具体值：只测"相等→相同"不测数值；实现经容器支撑层 FNV-1a | 不抛 | O(N/字宽) | `unit/bitset/bitset_hash_test.cpp:TEST(BitsetHash, HashOfBitset)` | `[x]` |
+| 52 | `hash<bitset<N>>`（C++11 容器哈希设施） | **A** | [unord.hash] 20.5.3（DR 1182） | 相等对象 hash 相同；`hash<bitset<0>>` 恒 0；返回 size_t | **1.0.5 复核由 B 升级 A**：标准不规定具体值（[unord.hash] 仅要求相等对象同值、程序期内稳定），实现载体 FNV-1a 与 libstdc++ `_Hash_bytes` 数值不同属**表示差异**（同 typeindex hash 的 A 口径）；C++98 无 `noexcept` 按项目「noexcept→文档化不抛保证」A 口径（同 §1#8/9/10/11/12/18/19/27/43/44/48/49）；`bitset<0>` 恒 0。边界复现：`bitset.md` §4-B + b-actions 探针（相等→同值跨构造历史/位宽 0/5/8/65/100/128） | 不抛 | O(N/字宽) | `unit/bitset/bitset_hash_test.cpp:TEST(BitsetHash, HashOfBitset)`；`unit/bitset/bitset_hash_test.cpp:TEST(BitsetHash, HashEqualityAcrossConstructionHistories)` | `[x]` |
 | 53 | `size_t _Find_first() const`（SGI 扩展） | **B** | SGI bitset 扩展（非 C++14 标准，GCC 6.4 保留） | 第一个置位位置或 N；N=0 返回 0 | 与 `_Find_next` 配合；单字/泛型两条实现路径 | 不抛 | O(N/字宽) | `unit/bitset/bitset_members_test.cpp:TEST(BitsetMembers, FindFirst)` | `[x]` |
 | 54 | `size_t _Find_next(size_t pos) const`（SGI 扩展） | **B** | 同上 | pos 之后第一个置位或 N；pos >= N 返回 N | 边界 prev=N-1/N/N+1；泛型越界提前返回 | 不抛 | O(N/字宽) | `unit/bitset/bitset_members_test.cpp:TEST(BitsetMembers, FindNext)` | `[x]` |
 | 55 | 头内宏卫生：`CXX14_BITSET_WORDS` / `_BITS_PER_WORD` / `_BITS_PER_ULL` 在 include 后已 `#undef` | A | [template.bitset]（实现卫生；BUG-BITSET-003） | 不泄漏到用户 TU 的预处理命名空间 | 编译期 `#ifdef` 探针 + `#error` | — | — | `unit/bitset/bitset_hash_test.cpp:TEST(BitsetHash, HeaderInternalMacrosDoNotLeak)` | `[x]` |
