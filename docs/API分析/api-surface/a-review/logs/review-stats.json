@@ -1,0 +1,27 @@
+{
+  "a_rows": 701,
+  "by_module": {
+    "algorithm": 116,
+    "container": 264,
+    "iterator": 72,
+    "memory": 100,
+    "tuple": 28,
+    "utility": 21,
+    "cstddef": 6,
+    "cstdint": 85,
+    "typeindex": 9
+  },
+  "by_result": {
+    "pass": 697,
+    "fixed": 4
+  },
+  "probe_keys": 538,
+  "probe_fail_keys": [],
+  "fixed_rows": [
+    "core.csv:1598 utility std::get",
+    "core.csv:1599 utility std::get",
+    "core.csv:1600 utility std::get",
+    "core.csv:1610 utility std::get"
+  ],
+  "downgraded_rows": []
+}

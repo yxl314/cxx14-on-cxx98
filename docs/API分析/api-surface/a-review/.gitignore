@@ -1,0 +1,2 @@
+# 复审探针构建产物（可由 scripts/review_core.py 重新生成，不入库）
+logs/build/
