@@ -73,3 +73,7 @@ _vb/
 !/example/reports/
 !/example/reports/**
 /data/api/
+
+# pytest / coverage artifacts
+.coverage
+.pytest_cache/

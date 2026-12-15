@@ -188,10 +188,9 @@ def test_definitions_unescapes_filename():
     assert definitions["FOO"]["file"] == "é.hpp"
 
 
-def test_definitions_empty_define_body_raises():
-    # 畸形输入（clang 不会产出空 #define）目前抛 IndexError，记录现状
-    with pytest.raises(IndexError):
-        macros._definitions("#define \n")
+def test_definitions_empty_define_body_ignored():
+    # 畸形输入（clang 不会产出空 #define）忽略，不引入空名称
+    assert macros._definitions("#define \n") == {}
 
 
 # ---------------------------------------------------------------------------

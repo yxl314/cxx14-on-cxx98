@@ -104,6 +104,16 @@ def test_iter_python_files_skips_gate_by_default(tmp_path):
     assert "gate/shared.py" in with_gate
 
 
+def test_iter_python_files_skips_tests_tree(tmp_path, monkeypatch):
+    tools = _tools_tree(tmp_path)
+    _write(tools / "tests" / "unit" / "test_x.py", "x = 1\n")
+    rels = [rel for rel, _path in tools_audit.iter_python_files(str(tools))]
+    assert "tests/unit/test_x.py" not in rels
+    monkeypatch.setattr(tools_audit, "rel_posix",
+                        lambda _path, _root: "tests\\unit\\test_x.py")
+    assert tools_audit.iter_python_files(str(tools)) == []
+
+
 def test_iter_functions_includes_async_functions():
     tree = _parse("def sync():\n    pass\n\n\nasync def coro():\n    pass\n")
     names = [node.name for node in tools_audit.iter_functions(tree)]

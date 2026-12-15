@@ -94,6 +94,8 @@ def iter_python_files(tools_dir, include_gate=False):
     out = []
     for path in iter_files(tools_dir, (".py",)):
         rel = rel_posix(path, tools_dir)
+        if rel.startswith("tests/") or rel.startswith("tests\\"):
+            continue
         if not include_gate and (rel.startswith("gate/")
                                  or rel.startswith("gate\\")):
             continue
@@ -290,6 +292,7 @@ def _find_external(names):
 
 def _cpd_jscpd(jscpd, tools_dir, th):
     cmd = [jscpd, tools_dir, "--format", "python",
+           "--ignore", "**/tests/**",
            "--min-lines", str(th["cpd_lines"]),
            "--min-tokens", str(th["cpd_tokens"]),
            "--reporters", "console", "--threshold", "0",
