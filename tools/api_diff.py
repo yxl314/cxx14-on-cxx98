@@ -78,18 +78,6 @@ def _name_kinds(index):
     return names
 
 
-def _compatible(ref_kind, tgt_kind):
-    if ref_kind == tgt_kind:
-        return True
-    if tgt_kind == "alias" and ref_kind in ("class", "function", "enum",
-                                           "variable", "alias", "enumerator"):
-        return True
-    if ref_kind == "alias" and tgt_kind in ("class", "function", "enum",
-                                           "variable"):
-        return True
-    return False
-
-
 def _exempt(name, kind, patterns):
     full = name if kind not in ("member", "field") else name
     return _match_any(full, patterns) or _match_any(full.split("::")[-1], patterns)

@@ -27,16 +27,6 @@ def load_json(path):
         return json.load(fh)
 
 
-def dump_json(path, obj, indent=1):
-    """写 JSON（UTF-8、保留非 ASCII）；自动创建父目录。"""
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        json.dump(obj, fh, ensure_ascii=False, indent=indent)
-        fh.write("\n")
-
-
 def load_rules(tool, repo, default_rel, explicit=None, keys=()):
     """定位 + 读取 + 必填字段校验的规则文件装载；失败即 SystemExit。"""
     path = find_config(repo, default_rel, explicit)
