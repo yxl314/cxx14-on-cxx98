@@ -1,6 +1,6 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.0.3-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.0.4-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
@@ -147,6 +147,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/1.0.6计划书.md](docs/1.0.6计划书.md) | 1.0.6 每模块 API 对照表 |
 | [docs/1.0.7计划书.md](docs/1.0.7计划书.md) | 1.0.7 A 接口准确性审核 + 三机验证 |
 | [docs/1.0.8计划书.md](docs/1.0.8计划书.md) | 1.0.8 A 接口运行时效果审核 + 三机验证 |
+| [docs/API分析/api-surface/classification-cxx98-baseline.md](docs/API分析/api-surface/classification-cxx98-baseline.md) | C++98 可直接使用/转发面清单（A/B/C/D 完整口径的补充） |
 | [docs/九机验证报告.md](docs/九机验证报告.md) | 九机严格档验证报告（macarm / pad / aarch64 Kylin / 六机，含 PAD 修复、负向/时序/探针、ASan/UBSan） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
