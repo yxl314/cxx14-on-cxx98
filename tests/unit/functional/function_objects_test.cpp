@@ -158,3 +158,34 @@ TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
   EXPECT_EQ(42, identity_result);
   EXPECT_TRUE(&identity_result == &number);
 }
+
+// CONTRACT: functional:58
+// C++14 [bitwise.operations] p4 的非透明一元 bit_not：~x 语义 + C++14 公开
+// 别名 argument_type/result_type；透明特化 bit_not<void> 属 C 类不提供
+// （负向用例 neg_functional_bit_not_transparent_absent.cpp 固化）。
+TEST(FunctionalFunctionObjects, NonTransparentBitNot)
+{
+  // ~x 值语义（有符号/无符号按 operator~ 的整型提升）。
+  EXPECT_EQ(~0, cxx14::bit_not<int>()(0));
+  EXPECT_EQ(~6, cxx14::bit_not<int>()(6));
+  EXPECT_EQ(~static_cast<unsigned long>(0UL),
+            cxx14::bit_not<unsigned long>()(0UL));
+  EXPECT_EQ(static_cast<unsigned char>(~0x0F),
+            cxx14::bit_not<unsigned char>()(0x0F));
+
+  // 具名函数对象可 const 调用（与主模板一致的 const operator()）。
+  const cxx14::bit_not<int> bit_not_functor;
+  EXPECT_EQ(~42, bit_not_functor(42));
+
+  // C++14 公开面：一元函数对象别名 argument_type / result_type（GCC 6.4 经
+  // unary_function<_Tp, _Tp> 基类提供；本库按 C++14 直接给别名，不引入
+  // C++17 已移除的 unary_function）。
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::bit_not<int>::argument_type>::value));
+  EXPECT_TRUE((functional_test::same_type<int,
+               cxx14::bit_not<int>::result_type>::value));
+
+  // 非透明：没有 is_transparent 标记（透明特化是 C 类不提供）。
+  EXPECT_FALSE((functional_test::has_is_transparent<
+                cxx14::bit_not<int> >::value));
+}
