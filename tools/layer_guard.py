@@ -222,48 +222,10 @@ def print_report(res, verbose=False):
 # ---------------------------------------------------------------------------
 # 自检
 # ---------------------------------------------------------------------------
-def selftest(verbose=False):
-    """合成 include 树：违规必须检出并 FAIL；owner 路径内部委派必须放行。
 
-    覆盖正反例（零白名单，规则由路径 owner 决定）：
-      - 公共模块 include 平台 backend/ABI/select → L8 FAIL；
-      - platform facade 跨 owner include 具体后端 → L9 FAIL；
-      - platform owner 内部 facade → 自身后端子目录 → owner 路径规则允许；
-      - 注释/字符串中的 include 不误报。
-    """
-    import tempfile
-    import shutil
-    tmp = tempfile.mkdtemp(prefix="layer-guard-selftest-")
-    inc = os.path.join(tmp, "include")
-    _write(os.path.join(inc, "cxx14/cxx14.hpp"), "#include <cxx14/demo/demo.hpp>\n")
-    _write(os.path.join(inc, "cxx14/demo/demo.hpp"),
-           "#include <cxx14/detail/platform/platform.hpp>\n")
-    # 通用 facade 跨 owner 直连具体 OS/ABI 后端：必须 L9 FAIL。
-    _write(os.path.join(inc, "cxx14/detail/platform/platform.hpp"),
-           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n"
-           "#include <cxx14/detail/platform/abi/msvc.hpp>\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/abi/msvc.hpp"), "// abi\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/select/backend.hpp"), "// sel\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/os/posix/clock.hpp"), "// be\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/os/win32/clock.hpp"), "// be\n")
-    # platform owner 内部 facade → 自身后端子目录：owner 路径规则允许。
-    _write(os.path.join(inc, "cxx14/detail/platform/os/backend.hpp"),
-           "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
-           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
-    _write(os.path.join(inc, "cxx14/detail/platform/os/thread_ops.hpp"),
-           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
-    # 公共模块直连平台后端：必须 L8 FAIL（注释/字符串里的 include 不误报）。
-    _write(os.path.join(inc, "cxx14/bad/bad.hpp"),
-           "#include <cxx14/detail/platform/abi/msvc.hpp>\n"
-           "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
-           "// #include <cxx14/detail/platform/select/backend.hpp>\n"
-           'static const char *kText = "#include <cxx14/detail/platform/select/backend.hpp>";\n')
-    _write(os.path.join(inc, "cxx14/bad/bad_select.hpp"),
-           "#include <cxx14/detail/platform/select/backend.hpp>\n")
-    # HUNT-R3 回归：续行 include 不得绕过层叠方向检查。
-    _write(os.path.join(inc, "cxx14/bad/bad_cont.hpp"),
-           "#include \\\n<cxx14/detail/platform/os/posix/clock.hpp>\n")
-    rules = {
+def _selftest_rules():
+    """自检用合成规则：路径分层与 owner_root 形态与真实规则一致。"""
+    return {
         "version": 1,
         "layers": [
             {"name": "platform_backend",
@@ -294,14 +256,45 @@ def selftest(verbose=False):
              "owner_scope": True},
         ],
     }
-    rules_path = os.path.join(tmp, "layer_rules.json")
-    _write(rules_path, json.dumps(rules, indent=2))
-    rules_loaded, rules_file = load_rules(tmp, rules_path)
-    headers, edges, violations, missing, owner_allowed = scan_repo(
-        inc, rules_loaded)
-    res = ScanResult(headers, edges, violations, missing, rules_file,
-                     owner_allowed)
 
+
+def _build_selftest_tree(tmp):
+    """在 tmp/include 下生成合成 include 树（正例 + 各类反例）；返回 include 根。"""
+    inc = os.path.join(tmp, "include")
+    _write(os.path.join(inc, "cxx14/cxx14.hpp"),
+           "#include <cxx14/demo/demo.hpp>\n")
+    _write(os.path.join(inc, "cxx14/demo/demo.hpp"),
+           "#include <cxx14/detail/platform/platform.hpp>\n")
+    # 通用 facade 跨 owner 直连具体 OS/ABI 后端：必须 L9 FAIL。
+    _write(os.path.join(inc, "cxx14/detail/platform/platform.hpp"),
+           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n"
+           "#include <cxx14/detail/platform/abi/msvc.hpp>\n")
+    _write(os.path.join(inc, "cxx14/detail/platform/abi/msvc.hpp"), "// abi\n")
+    _write(os.path.join(inc, "cxx14/detail/platform/select/backend.hpp"), "// sel\n")
+    _write(os.path.join(inc, "cxx14/detail/platform/os/posix/clock.hpp"), "// be\n")
+    _write(os.path.join(inc, "cxx14/detail/platform/os/win32/clock.hpp"), "// be\n")
+    # platform owner 内部 facade → 自身后端子目录：owner 路径规则允许。
+    _write(os.path.join(inc, "cxx14/detail/platform/os/backend.hpp"),
+           "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
+           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
+    _write(os.path.join(inc, "cxx14/detail/platform/os/thread_ops.hpp"),
+           "#include <cxx14/detail/platform/os/posix/clock.hpp>\n")
+    # 公共模块直连平台后端：必须 L8 FAIL（注释/字符串里的 include 不误报）。
+    _write(os.path.join(inc, "cxx14/bad/bad.hpp"),
+           "#include <cxx14/detail/platform/abi/msvc.hpp>\n"
+           "#include <cxx14/detail/platform/os/win32/clock.hpp>\n"
+           "// #include <cxx14/detail/platform/select/backend.hpp>\n"
+           'static const char *kText = "#include <cxx14/detail/platform/select/backend.hpp>";\n')
+    _write(os.path.join(inc, "cxx14/bad/bad_select.hpp"),
+           "#include <cxx14/detail/platform/select/backend.hpp>\n")
+    # HUNT-R3 回归：续行 include 不得绕过层叠方向检查。
+    _write(os.path.join(inc, "cxx14/bad/bad_cont.hpp"),
+           "#include \\\n<cxx14/detail/platform/os/posix/clock.hpp>\n")
+    return inc
+
+
+def _selftest_cases(violations, missing, owner_allowed, res, source_text):
+    """程序化断言清单 [(label, ok)]：正例放行 + 各类反例必须检出。"""
     got = sorted({(v["file"], v["line"], v["rule"]) for v in violations})
     expected = [
         # 公共模块直连 ABI / OS 后端 / select：L8 必须 FAIL。
@@ -314,9 +307,7 @@ def selftest(verbose=False):
         ("cxx14/detail/platform/platform.hpp", 1, "L9_facade_to_backend"),
         ("cxx14/detail/platform/platform.hpp", 2, "L9_facade_to_backend"),
     ]
-    cases = []
-    for item in expected:
-        cases.append(("违规检出 %s:%d %s" % item, item in got))
+    cases = [("违规检出 %s:%d %s" % item, item in got) for item in expected]
     cases.append(("公共模块 include 平台 backend/ABI/select 仍 FAIL",
                   len([v for v in violations
                        if v["file"].startswith("cxx14/bad/")]) == 4))
@@ -332,25 +323,55 @@ def selftest(verbose=False):
                       "cxx14/detail/platform/os/thread_ops.hpp")
                       for v in violations)))
     cases.append(("owner 路径内部委派计数 = 3", len(owner_allowed) == 3))
+    # 规则引擎不得存在任何放行表/转发层读取路径（owner 规则按路径判定）。
     cases.append(("owner 规则不是放行表（代码不读取白名单/转发层）",
-                  ("allow" + "list") not in open(__file__, encoding="utf-8").read()
-                  and ("forward" + "ers") not in open(__file__, encoding="utf-8").read()))
+                  ("allow" + "list") not in source_text
+                  and ("forward" + "ers") not in source_text))
     cases.append(("违规总数 = 6", len(violations) == 6))
     cases.append(("违规必须 FAIL", res.fail))
     cases.append(("悬空 include 检测", len(missing) == 0))
-    bad = [name for name, ok in cases if not ok]
-    for name, ok in cases:
-        print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
-    print("\n[selftest] 合成违规 %d 处，期望 6 处；owner 内部委派 %d 处（规则允许）；PASS %d/%d"
-          % (len(violations), len(owner_allowed), len(cases) - len(bad),
-             len(cases)))
-    if verbose:
-        for item in got:
-            print("  ", item)
-        for e in owner_allowed:
-            print("   owner:", e)
-    shutil.rmtree(tmp, ignore_errors=True)
-    return 0 if not bad else 1
+    return cases, got
+
+
+def selftest(verbose=False):
+    """合成 include 树：违规必须检出并 FAIL；owner 路径内部委派必须放行。
+
+    覆盖正反例（零白名单，规则由路径 owner 决定）：
+      - 公共模块 include 平台 backend/ABI/select → L8 FAIL；
+      - platform facade 跨 owner include 具体后端 → L9 FAIL；
+      - platform owner 内部 facade → 自身后端子目录 → owner 路径规则允许；
+      - 注释/字符串中的 include 不误报。
+    """
+    import tempfile
+    import shutil
+    tmp = tempfile.mkdtemp(prefix="layer-guard-selftest-")
+    try:
+        inc = _build_selftest_tree(tmp)
+        rules_path = os.path.join(tmp, "layer_rules.json")
+        _write(rules_path, json.dumps(_selftest_rules(), indent=2))
+        rules_loaded, rules_file = load_rules(tmp, rules_path)
+        headers, edges, violations, missing, owner_allowed = scan_repo(
+            inc, rules_loaded)
+        res = ScanResult(headers, edges, violations, missing, rules_file,
+                         owner_allowed)
+        source_text = open(__file__, encoding="utf-8").read()
+        cases, got = _selftest_cases(violations, missing, owner_allowed, res,
+                                     source_text)
+        bad = [name for name, ok in cases if not ok]
+        for name, ok in cases:
+            print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
+        print("\n[selftest] 合成违规 %d 处，期望 6 处；owner 内部委派 %d 处"
+              "（规则允许）；PASS %d/%d"
+              % (len(violations), len(owner_allowed), len(cases) - len(bad),
+                 len(cases)))
+        if verbose:
+            for item in got:
+                print("  ", item)
+            for e in owner_allowed:
+                print("   owner:", e)
+        return 0 if not bad else 1
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---------------------------------------------------------------------------

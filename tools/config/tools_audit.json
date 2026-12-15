@@ -21,16 +21,6 @@
       "reason": "存量覆盖率门禁（lead 另行处理，本轮不改）：summarize/main 长函数与 lcov 解析高复杂。"
     },
     {
-      "path": "install_export_guard.py",
-      "rules": ["PMD-COMPLEXITY"],
-      "reason": "存量 install/export 守卫：verify_install_tree 复杂度 15；本轮未修订。"
-    },
-    {
-      "path": "layer_guard.py",
-      "rules": ["PMD-FUNC-LEN"],
-      "reason": "存量 include 层叠守卫：selftest 124 行（合成树构造集中）；本轮未修订。"
-    },
-    {
       "path": "platform_guard.py",
       "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY"],
       "reason": "存量平台层守卫：scan_header 88 行/复杂度 25、selftest 93 行；本轮未修订。"
