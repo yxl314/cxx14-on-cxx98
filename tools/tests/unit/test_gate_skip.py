@@ -14,6 +14,8 @@ import sys
 
 import pytest
 
+from support import run_as_main
+
 GATE_SKIP_MODULE = "tools/gate_skip.py"
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__),
                                          "..", "..", ".."))
@@ -123,17 +125,7 @@ def test_script_entrypoint_exits_with_skip_code(monkeypatch):
     monkeypatch.setattr(sys, "argv", [
         "gate_skip.py", "--gate", "script_case", "--reason", "脚本入口"])
     monkeypatch.setattr(sys, "stdout", stream)
-    spec = importlib.util.spec_from_file_location(GATE_SKIP_MODULE,
-                                                  GATE_SKIP_SCRIPT)
-    module_globals = {
-        "__name__": "__main__",
-        "__file__": GATE_SKIP_SCRIPT,
-        "__spec__": spec,
-    }
-    with open(GATE_SKIP_SCRIPT, "r", encoding="utf-8") as fh:
-        source = fh.read()
-    with pytest.raises(SystemExit) as exc:
-        exec(compile(source, GATE_SKIP_SCRIPT, "exec"), module_globals)
-    assert exc.value.code == 77
+    code = run_as_main(gate_skip).code
+    assert code == 77
     assert stream.buffer.getvalue().decode("utf-8") == (
         "SKIP script_case: 脚本入口\n")

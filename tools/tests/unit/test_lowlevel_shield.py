@@ -46,30 +46,46 @@ def _production_files():
     return sorted(found)
 
 
+def _import_violations(node):
+    """import/from import 直接引用 subprocess 的违规。"""
+    if isinstance(node, ast.Import):
+        return [(node.lineno, "import " + alias.name)
+                for alias in node.names
+                if alias.name == "subprocess"
+                or alias.name.startswith("subprocess.")]
+    if isinstance(node, ast.ImportFrom):
+        module = node.module or ""
+        if module == "subprocess" or module.startswith("subprocess."):
+            return [(node.lineno, "from " + module + " import ...")]
+    return []
+
+
+def _attribute_violations(node):
+    """subprocess.* / os.system 属性访问的违规。"""
+    if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Name):
+        return []
+    if node.value.id == "subprocess":
+        return [(node.lineno, "subprocess." + node.attr)]
+    if node.value.id == "os" and node.attr == "system":
+        return [(node.lineno, "os.system")]
+    return []
+
+
+def _call_violations(node):
+    """裸 Popen(...) 调用的违规。"""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+            and node.func.id == "Popen":
+        return [(node.lineno, "Popen(...)")]
+    return []
+
+
 def _process_violations(source, filename):
     """返回 AST 中直接访问外部进程的违规 [(lineno, reason), ...]。"""
     bad = []
     for node in ast.walk(ast.parse(source, filename=filename)):
-        if isinstance(node, ast.Import):
-            for alias in node.names:
-                if (alias.name == "subprocess"
-                        or alias.name.startswith("subprocess.")):
-                    bad.append((node.lineno, "import " + alias.name))
-        elif isinstance(node, ast.ImportFrom):
-            module = node.module or ""
-            if module == "subprocess" or module.startswith("subprocess."):
-                bad.append((node.lineno, "from " + module + " import ..."))
-        elif isinstance(node, ast.Attribute):
-            if isinstance(node.value, ast.Name) and \
-                    node.value.id == "subprocess":
-                bad.append((node.lineno, "subprocess." + node.attr))
-            elif isinstance(node.value, ast.Name) and \
-                    node.value.id == "os" and node.attr == "system":
-                bad.append((node.lineno, "os.system"))
-        elif isinstance(node, ast.Call):
-            func = node.func
-            if isinstance(func, ast.Name) and func.id == "Popen":
-                bad.append((node.lineno, "Popen(...)"))
+        bad.extend(_import_violations(node))
+        bad.extend(_attribute_violations(node))
+        bad.extend(_call_violations(node))
     return bad
 
 

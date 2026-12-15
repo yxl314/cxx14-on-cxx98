@@ -8,25 +8,11 @@ from __future__ import print_function
 
 import os
 import sys
+from support import executable as _executable
+from support import write_text as _write
 
 TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
-
-
-def _write(path, text):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return path
-
-
-def _executable(path, text):
-    _write(path, text)
-    os.chmod(str(path), 0o755)
-    return str(path)
 
 
 def _synthetic_repo(tmp_path, bad=False):

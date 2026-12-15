@@ -15,6 +15,7 @@ import sys
 import types
 
 import pytest
+from support import write_text as _write
 
 _TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -53,16 +54,6 @@ tools_audit = _load_tool_module()
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return path
-
-
 def _parse(source):
     return ast.parse(source)
 

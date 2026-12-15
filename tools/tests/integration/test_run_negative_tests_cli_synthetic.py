@@ -10,9 +10,9 @@ from __future__ import print_function
 
 import os
 import shutil
-import sys
 
 import pytest
+from support import write_text as _write
 
 GOOD_CASE = (
     "// NEG-EXPECT: invalid conversion\n"
@@ -82,15 +82,6 @@ if "-c" in args:
 
 _fail("fake-g++: unsupported invocation %r\n" % (args,))
 '''
-
-
-def _write(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
 
 
 @pytest.fixture

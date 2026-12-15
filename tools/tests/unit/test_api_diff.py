@@ -7,7 +7,6 @@
 from __future__ import print_function
 
 import builtins
-import importlib.util
 import json
 import os
 import sys
@@ -15,48 +14,16 @@ import types
 
 import pytest
 
-
-def _load_tool(filename, module_name):
-    """按 coverage 的 `--cov=tools/<file>.py` 模块名加载工具源码。
-
-    coverage 7.18 会把非目录的 --cov 值当作模块名；用该模块名加载后，
-    给定覆盖率命令才能匹配并统计到本文件。
-    """
-
-    root = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))
-    path = os.path.join(root, filename)
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _run_as_main(module, module_name):
-    path = module.__file__
-    with open(path, "r", encoding="utf-8") as handle:
-        source = handle.read()
-    namespace = {
-        "__name__": "__main__",
-        "__file__": path,
-        "__spec__": types.SimpleNamespace(name=module_name),
-    }
-    with pytest.raises(SystemExit) as exc:
-        exec(compile(source, path, "exec"), namespace)
-    return exc.value
-
+from support import (load_tool as _load_tool, run_as_main, symbol,
+                     symbol_payload, write_json as _write_json)
 
 api_diff = _load_tool("api_diff.py", "tools/api_diff.py")
 
 
-def _payload(*symbols):
-    return {"module": "m", "surface": "target", "count": len(symbols),
-            "symbols": list(symbols)}
+_payload = symbol_payload
 
 
-def _symbol(qualname, kind="function", signature=""):
-    return {"qualname": qualname, "kind": kind, "signature": signature}
+_symbol = symbol
 
 
 def _result(module, **overrides):
@@ -85,11 +52,6 @@ def _emit_args(**overrides):
                   strict_mismatch=False, report="", check_report=False)
     values.update(overrides)
     return types.SimpleNamespace(**values)
-
-
-def _write_json(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -937,6 +899,6 @@ def test_module_main_guard(monkeypatch, tmp_path, capsys):
         "api_diff.py", "--repo", str(repo), "--config", str(cfg_path),
         "--out-dir", "data/api", "--report", "", "--json", "--gate",
     ])
-    code = _run_as_main(api_diff, "tools/api_diff.py").code
+    code = run_as_main(api_diff).code
     assert code == 1
     assert "GATE FAIL" in capsys.readouterr().err

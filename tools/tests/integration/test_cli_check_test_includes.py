@@ -6,24 +6,9 @@
 
 from __future__ import print_function
 
-import json
 import os
-
-
-def _profile(repo_root):
-    path = os.path.join(repo_root, "tools", "gate", "profiles", "cxx14.json")
-    with open(path, encoding="utf-8") as fp:
-        return json.load(fp)
-
-
-def _write(path, text=""):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
+from support import load_profile as _profile
+from support import write_text as _write
 
 
 def _repo(tmp_path, prof):

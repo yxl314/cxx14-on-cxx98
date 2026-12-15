@@ -11,10 +11,9 @@ from __future__ import print_function
 import importlib.util
 import json
 import os
-import runpy
 import sys
-
-import pytest
+from support import run_script_as_main as _run_script_as_main
+from support import write_text as _write
 
 import gate.profile as gate_profile
 import test_purity
@@ -31,16 +30,6 @@ MODULES = list(test_purity.MODULES)
 # ---------------------------------------------------------------------------
 # 合成目录树 / 执行辅助
 # ---------------------------------------------------------------------------
-def _write(path, text=""):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _clean_tree(tmp_path):
     root = os.path.join(str(tmp_path), "clean")
     test_purity._build_clean_tree(root)
@@ -67,29 +56,6 @@ def _cli_repo(tmp_path, with_tests=True):
 def _run_main(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["test_purity.py"] + list(argv))
     return test_purity.main()
-
-
-def _run_script_as_main(script_path, argv=()):
-    """以 ``__main__`` 执行脚本（覆盖 __main__ 分支与 sys.path 补目录分支）。"""
-    tools_dir = os.path.dirname(os.path.abspath(script_path))
-    saved_path = list(sys.path)
-    saved_argv = list(sys.argv)
-
-    def _same_tools(entry):
-        if not entry:
-            return False
-        return (os.path.normcase(os.path.realpath(entry))
-                == os.path.normcase(os.path.realpath(tools_dir)))
-
-    sys.path[:] = [p for p in sys.path if not _same_tools(p)]
-    sys.argv = [script_path] + list(argv)
-    try:
-        with pytest.raises(SystemExit) as excinfo:
-            runpy.run_path(script_path, run_name="__main__")
-        return excinfo.value.code
-    finally:
-        sys.path[:] = saved_path
-        sys.argv = saved_argv
 
 
 # ---------------------------------------------------------------------------

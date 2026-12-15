@@ -15,6 +15,7 @@ import sys
 import types
 
 import pytest
+from support import write_text as _write
 
 _TOOLS_DIR = os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))))
@@ -45,16 +46,6 @@ api_guard = _load_tool_module()
 # ---------------------------------------------------------------------------
 # helpers
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as handle:
-        handle.write(text)
-    return path
-
-
 def _touch_executable(path):
     _write(path, "#!/bin/sh\nexit 0\n")
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)

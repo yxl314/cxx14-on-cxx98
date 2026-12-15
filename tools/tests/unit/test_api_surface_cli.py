@@ -19,6 +19,9 @@ import pytest
 import api_inventory
 import api_surface
 from api_surface_lib import common, decl, macros
+from clang_fixture import (CursorBase, Kind as _Kind, Location as _Loc,
+                           TypeRef as _Type,
+                           WalkPreorderTU as _TU)
 
 
 # ---------------------------------------------------------------------------
@@ -289,29 +292,7 @@ class _Obj(object):
         self.__dict__.update(kwargs)
 
 
-class _Kind(object):
-    def __init__(self, name):
-        self.name = name
-
-
-class _File(object):
-    def __init__(self, name):
-        self.name = name
-
-
-class _Loc(object):
-    def __init__(self, file_name, line=0, column=0):
-        self.file = _File(file_name)
-        self.line = line
-        self.column = column
-
-
-class _Type(object):
-    def __init__(self, spelling):
-        self.spelling = spelling
-
-
-class _Cursor(object):
+class _Cursor(CursorBase):
     """synthetic libclang cursor，仅实现 decl 抽取所需接口。"""
 
     def __init__(self, spelling, kind, file_name, line=1, column=1,
@@ -335,9 +316,6 @@ class _Cursor(object):
                      "is_deleted_method", "is_default_method"):
             setattr(self, name, lambda: False)
 
-    def get_children(self):
-        return iter(self._children)
-
     def get_usr(self):
         return "usr:" + self.spelling
 
@@ -346,11 +324,6 @@ class _Cursor(object):
 
     def is_definition(self):
         return True
-
-
-class _TU(object):
-    def __init__(self, cursors):
-        self.cursor = _Obj(walk_preorder=lambda: iter(cursors))
 
 
 def _write_repo_config(repo):

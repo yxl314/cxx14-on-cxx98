@@ -7,27 +7,14 @@ monkeypatch 替换 inventory 提取（写入合成 JSON），其余检查/对账
 
 from __future__ import print_function
 
-import json
 import os
 from pathlib import Path
+from support import (symbol as _symbol, surface_payload as _payload,
+                     write_json as _write_json)
 
 import api_diff
 import api_inventory
 import api_inventory_gate as gate
-
-
-def _write_json(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-
-
-def _symbol(qualname, kind="function", signature=""):
-    return {"qualname": qualname, "kind": kind, "signature": signature}
-
-
-def _payload(module, surface, symbols):
-    return {"module": module, "surface": surface, "count": len(symbols),
-            "symbols": symbols}
 
 
 def _script(tools_dir):

@@ -15,6 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from support import reload_for_path_bootstrap
+from support import write_text as _write
+
 _TESTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TOOLS = os.path.dirname(_TESTS)
 _REPO = os.path.dirname(_TOOLS)
@@ -28,16 +31,6 @@ import run_negative_tests as rnt  # noqa: E402
 # ---------------------------------------------------------------------------
 # 合成仓库/文件辅助
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = os.fspath(path)
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _mk_repo(tmp_path, cases=(), include=True, name="repo"):
     """合成仓库：include/<pkg>/<pkg>.hpp + cmake 标记 + tests/negative 用例。"""
     root = str(tmp_path / name)
@@ -745,20 +738,7 @@ def test_main_cxxflags_used_in_context(cli_env, tmp_path, capsys):
 
 def test_module_level_sys_path_bootstrap():
     """模块级 ``if _HERE not in sys.path: insert`` 的 True 分支。"""
-    here = rnt._HERE
-    path = os.path.join(here, "run_negative_tests.py")
-    saved = sys.path[:]
-    sys.path[:] = [p for p in sys.path
-                   if os.path.abspath(p or ".") != here]
-    try:
-        with open(path, encoding="utf-8") as fh:
-            src = fh.read()
-        namespace = {"__name__": "run_negative_tests_bootstrap",
-                     "__file__": path}
-        exec(compile(src, path, "exec"), namespace)
-        assert here in sys.path
-    finally:
-        sys.path[:] = saved
+    reload_for_path_bootstrap(rnt)
 
 
 def test_module_entrypoint_runs_under_dunder_main(monkeypatch, capsys):

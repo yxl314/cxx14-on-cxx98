@@ -8,47 +8,15 @@ JSON 清单文件全部为合成 payload，不调用真实 clang。
 from __future__ import print_function
 
 import builtins
-import importlib.util
 import json
 import os
 import sys
-import types
 
 import pytest
 
 import api_inventory
 
-
-def _load_tool(filename, module_name):
-    """按 coverage 的 `--cov=tools/<file>.py` 模块名加载工具源码。
-
-    coverage 7.18 会把非目录的 --cov 值当作模块名；用该模块名加载后，
-    给定覆盖率命令才能匹配并统计到本文件。
-    """
-
-    root = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))
-    path = os.path.join(root, filename)
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _run_as_main(module, module_name):
-    path = module.__file__
-    with open(path, "r", encoding="utf-8") as handle:
-        source = handle.read()
-    namespace = {
-        "__name__": "__main__",
-        "__file__": path,
-        "__spec__": types.SimpleNamespace(name=module_name),
-    }
-    with pytest.raises(SystemExit) as exc:
-        exec(compile(source, path, "exec"), namespace)
-    return exc.value
-
+from support import load_tool as _load_tool, run_as_main, write_json as _write_json
 
 # 先以 coverage 兼容模块名加载 api_diff，避免后续普通 import 抢先，
 # 使给定 --cov=tools/api_diff.py 命令仍能统计到该文件。
@@ -57,12 +25,6 @@ _MEASURED_API_DIFF = _load_tool("api_diff.py", "tools/api_diff.py")
 import api_diff  # noqa: E402
 
 gate = _load_tool("api_inventory_gate.py", "tools/api_inventory_gate.py")
-
-
-def _write_json(path, payload):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, ensure_ascii=False),
-                    encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -533,6 +495,6 @@ def test_module_main_guard_inserts_tools_dir(monkeypatch):
     monkeypatch.setattr(sys, "path", [
         entry for entry in sys.path
         if os.path.abspath(entry) != tools_dir])
-    code = _run_as_main(gate, "tools/api_inventory_gate.py").code
+    code = run_as_main(gate).code
     assert code == 0
     assert calls and calls[0][-1] == "--list-modules"

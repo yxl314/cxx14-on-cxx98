@@ -9,10 +9,9 @@ detail/ 目录规则）、CLI PASS/FAIL 输出与 ``--selftest`` 入口。
 from __future__ import print_function
 
 import os
-import runpy
 import sys
-
-import pytest
+from support import run_script_as_main as _run_script_as_main
+from support import write_text as _write
 
 import check_test_includes
 
@@ -25,16 +24,6 @@ TOP_INCLUDES = {"%s/%s" % (PKG, name)
 # ---------------------------------------------------------------------------
 # 合成目录树辅助
 # ---------------------------------------------------------------------------
-def _write(path, text=""):
-    path = str(path)
-    parent = os.path.dirname(path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _repo(tmp_path, extra_fine=True):
     """合成仓库：include/<pkg>/demo/demo.hpp 聚合头 + 可选细头。"""
     root = os.path.join(str(tmp_path), "repo")
@@ -43,29 +32,6 @@ def _repo(tmp_path, extra_fine=True):
     if extra_fine:
         _write(os.path.join(inc, "demo", "extra.hpp"))
     return root
-
-
-def _run_script_as_main(script_path, argv=()):
-    """以 ``__main__`` 执行脚本（覆盖 __main__ 分支与 sys.path 补目录分支）。"""
-    tools_dir = os.path.dirname(os.path.abspath(script_path))
-    saved_path = list(sys.path)
-    saved_argv = list(sys.argv)
-
-    def _same_tools(entry):
-        if not entry:
-            return False
-        return (os.path.normcase(os.path.realpath(entry))
-                == os.path.normcase(os.path.realpath(tools_dir)))
-
-    sys.path[:] = [p for p in sys.path if not _same_tools(p)]
-    sys.argv = [script_path] + list(argv)
-    try:
-        with pytest.raises(SystemExit) as excinfo:
-            runpy.run_path(script_path, run_name="__main__")
-        return excinfo.value.code
-    finally:
-        sys.path[:] = saved_path
-        sys.argv = saved_argv
 
 
 # ---------------------------------------------------------------------------

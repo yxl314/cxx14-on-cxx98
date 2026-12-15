@@ -7,17 +7,7 @@
 from __future__ import print_function
 
 import os
-
-import pytest
-
-
-def _write(path, text):
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
+from support import assert_selftest_passes, write_text as _write
 
 
 def _mk_repo(tmp_path, regression=False, unit=True):
@@ -135,8 +125,7 @@ def test_cli_no_gate_returns_zero_on_violation(run_cli, tools_dir, tmp_path):
 
 def test_cli_selftest(run_cli, tools_dir):
     proc = _cli(run_cli, tools_dir, "--selftest")
-    assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert "SELFTEST PASS" in proc.stdout
+    assert_selftest_passes(proc)
 
 
 def test_cli_exclude_ignores_extra_tu(run_cli, tools_dir, tmp_path):

@@ -6,7 +6,10 @@
 
 - `unit/`：直接导入 `tools/*.py`、`tools/gate/`、`tools/api_surface_lib/`，单函数/单规则级测试。
 - `integration/`：通过 CLI / CTest 风格入口执行完整门禁，使用临时仓库 fixture。
-- `fixtures/`：合成仓库/测试数据。
+- `support.py`：跨文件共享 helper（工具源码加载、`__main__` 执行、合成文件/JSON 写出、
+  CLI selftest 断言），测试文件只 import，不再各抄一份 `_load_tool`/`_write`。
+- `clang_fixture.py`：共享 fake libclang 对象；单元测试直接 import，
+  `integration/test_api_inventory_cli.py` 把同一份源码写进临时 `clang/cindex.py`。
 
 ## 运行
 
@@ -19,7 +22,10 @@ python3 -m pytest tools/tests \
 
 覆盖口径：`tools/` 下所有 Python 源（不含 `tools/tests/`）；要求公开接口行覆盖与分支覆盖 100%。
 
-当前基线：**1209 个测试**，`7099` statements / `2698` branches，行/分支均 **100%**。
+当前基线：**1221 个测试**，`7119` statements / `2698` branches，行/分支均 **100%**。
+
+此外测试代码本身与生产工具使用同一套 PMD/CPD 阈值（见下），由后续
+`tools_audit --profile tests` 门禁固化。
 
 ## 约定
 
@@ -27,6 +33,11 @@ python3 -m pytest tools/tests \
 - 外部依赖（clang/clang-query/lcov/jscpd/pmd/cmake）用 monkeypatch/fake executable 隔离；
   需要真实工具的测试放 `integration/` 并显式标记 `@pytest.mark.external`。
 - 每个测试文件归属一个工具的职责范围，避免跨文件共享可变全局状态。
+- 测试代码自身也须落到生产工具阈值内：函数 ≤80 行、复杂度 ≤12、嵌套 ≤4、
+  行长 ≤100，且无 `eval()`/`exec()`、裸 `except:`、通配 import、跨文件同体函数；
+  jscpd（`min-lines=8, min-tokens=100`）对 `tools/tests` 0 重复块。
+  共享样板只能进 `support.py` / `clang_fixture.py`，不得复制粘贴；不得靠例外或
+  `# noqa` / `# pragma` 变绿。
 - 内部包（`tools/gate`、`tools/api_surface_lib`）严格遵守最小暴露：`__all__` 精确受控、
   包初始化不 import/re-export 实现模块；对仓库外部的唯一契约是入口脚本的 CLI。
   边界由 `unit/test_package_exposure.py` 固化，新增公开导出必须同步修改该文件的登记表。

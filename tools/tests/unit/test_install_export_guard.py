@@ -13,6 +13,9 @@ import sys
 
 import pytest
 
+from support import reload_for_path_bootstrap
+from support import write_text as _write
+
 _TESTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _TOOLS = os.path.dirname(_TESTS)
 _REPO = os.path.dirname(_TOOLS)
@@ -26,16 +29,6 @@ import install_export_guard as ieg  # noqa: E402
 # ---------------------------------------------------------------------------
 # 合成仓库 / 安装前缀
 # ---------------------------------------------------------------------------
-def _write(path, text):
-    path = os.fspath(path)
-    parent = os.path.dirname(path)
-    if parent and not os.path.isdir(parent):
-        os.makedirs(parent)
-    with open(path, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    return path
-
-
 def _mk_repo(tmp_path, name="repo", version=("8", "1", "0"),
              drop_macro=None):
     root = str(tmp_path / name)
@@ -471,12 +464,11 @@ def test_verify_install_tree_version_and_config_content(make_guard,
     assert "未 include 导出目标文件" in text
 
 
-def test_verify_install_tree_license_variants(make_guard, tmp_path):
-    # 无许可目录
-    prefix = str(tmp_path / "no_lic")
+def _write_install_skeleton(prefix, unique_ptr_text):
+    """写安装树公共骨架：头文件/静态库/CMake 包配置（许可目录另写）。"""
     _write(os.path.join(prefix, "include", "cxx14", "cxx14.hpp"), "// x\n")
     _write(os.path.join(prefix, "include", "cxx14", "smart_ptr",
-                        "unique_ptr.hpp"), ieg.DERIVED_TEXT)
+                        "unique_ptr.hpp"), unique_ptr_text)
     for rel in ieg.DERIVED_PROBE_FILES[1:]:
         _write(os.path.join(prefix, rel), ieg.DERIVED_TEXT)
     _write(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"), "")
@@ -484,6 +476,12 @@ def test_verify_install_tree_license_variants(make_guard, tmp_path):
     _write(os.path.join(cfg, "cxx14Targets.cmake"), ieg.GOOD_TARGETS)
     _write(os.path.join(cfg, "cxx14-config.cmake"), ieg.GOOD_CONFIG)
     _write(os.path.join(cfg, "cxx14-config-version.cmake"), ieg.GOOD_VERSION)
+
+
+def test_verify_install_tree_license_variants(make_guard, tmp_path):
+    # 无许可目录
+    prefix = str(tmp_path / "no_lic")
+    _write_install_skeleton(prefix, ieg.DERIVED_TEXT)
     guard = make_guard()
     guard._verify_licenses(prefix)
     assert any("缺许可文件" in v for v in guard.violations)
@@ -500,16 +498,7 @@ def test_verify_install_tree_license_variants(make_guard, tmp_path):
 
 def test_verify_install_tree_derived_header_variants(make_guard, tmp_path):
     prefix = str(tmp_path / "derived")
-    _write(os.path.join(prefix, "include", "cxx14", "cxx14.hpp"), "// x\n")
-    _write(os.path.join(prefix, "include", "cxx14", "smart_ptr",
-                        "unique_ptr.hpp"), "// stripped\n")
-    for rel in ieg.DERIVED_PROBE_FILES[1:]:
-        _write(os.path.join(prefix, rel), ieg.DERIVED_TEXT)
-    _write(os.path.join(prefix, "lib", "libcxx14_smart_ptr.a"), "")
-    cfg = os.path.join(prefix, "lib", "cmake", "cxx14")
-    _write(os.path.join(cfg, "cxx14Targets.cmake"), ieg.GOOD_TARGETS)
-    _write(os.path.join(cfg, "cxx14-config.cmake"), ieg.GOOD_CONFIG)
-    _write(os.path.join(cfg, "cxx14-config-version.cmake"), ieg.GOOD_VERSION)
+    _write_install_skeleton(prefix, "// stripped\n")
     lic = os.path.join(prefix, "share", "cxx14")
     _write(os.path.join(lic, "COPYING3"), "GPL\n")
     _write(os.path.join(lic, "COPYING.RUNTIME"),
@@ -888,7 +877,7 @@ def test_main_guard_path_default_repo(monkeypatch, tmp_path):
             return 0
 
         def cleanup(self):
-            pass
+            return None
 
     import gate.cli as gate_cli
     monkeypatch.setattr(ieg, "Guard", _StubGuard)
@@ -908,17 +897,4 @@ def test_module_entrypoint_runs_under_dunder_main(monkeypatch, capsys):
 
 def test_module_level_sys_path_bootstrap():
     """模块级 ``if _HERE not in sys.path: insert`` 的 True 分支。"""
-    here = ieg._HERE
-    path = os.path.join(here, "install_export_guard.py")
-    saved = sys.path[:]
-    sys.path[:] = [p for p in sys.path
-                   if os.path.abspath(p or ".") != here]
-    try:
-        with open(path, encoding="utf-8") as fh:
-            src = fh.read()
-        namespace = {"__name__": "install_export_guard_bootstrap",
-                     "__file__": path}
-        exec(compile(src, path, "exec"), namespace)
-        assert here in sys.path
-    finally:
-        sys.path[:] = saved
+    reload_for_path_bootstrap(ieg)

@@ -6,7 +6,6 @@
 
 from __future__ import print_function
 
-import importlib.util
 import json
 import os
 import sys
@@ -14,37 +13,8 @@ import types
 
 import pytest
 
-
-def _load_tool(filename, module_name):
-    """按 coverage 的 `--cov=tools/<file>.py` 模块名加载工具源码。
-
-    coverage 7.18 会把非目录的 --cov 值当作模块名；用该模块名加载后，
-    给定覆盖率命令才能匹配并统计到本文件。
-    """
-
-    root = os.path.dirname(os.path.dirname(os.path.dirname(
-        os.path.abspath(__file__))))
-    path = os.path.join(root, filename)
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-def _run_as_main(module, module_name):
-    path = module.__file__
-    with open(path, "r", encoding="utf-8") as handle:
-        source = handle.read()
-    namespace = {
-        "__name__": "__main__",
-        "__file__": path,
-        "__spec__": types.SimpleNamespace(name=module_name),
-    }
-    with pytest.raises(SystemExit) as exc:
-        exec(compile(source, path, "exec"), namespace)
-    return exc.value
-
+from clang_fixture import Cursor as _Cursor, Kind as _Kind, loc as _loc
+from support import load_tool as _load_tool, run_as_main
 
 api_inventory = _load_tool("api_inventory.py", "tools/api_inventory.py")
 
@@ -52,16 +22,6 @@ api_inventory = _load_tool("api_inventory.py", "tools/api_inventory.py")
 # ---------------------------------------------------------------------------
 # 合成 libclang 对象
 # ---------------------------------------------------------------------------
-
-
-class _Kind(object):
-    """模拟 clang.cindex.CursorKind 枚举项（需要 name 属性）。"""
-
-    def __init__(self, name):
-        self.name = name
-
-    def __repr__(self):
-        return "_Kind(%r)" % self.name
 
 
 class _FakeCursorKind(object):
@@ -81,48 +41,6 @@ class _FakeAccess(object):
     INVALID = "INVALID"
     PROTECTED = "PROTECTED"
     PRIVATE = "PRIVATE"
-
-
-def _loc(path, line=1):
-    return types.SimpleNamespace(
-        file=types.SimpleNamespace(name=path) if path is not None else None,
-        line=line)
-
-
-class _Cursor(object):
-    def __init__(self, kind, spelling="", location=None, access_specifier=None,
-                 children=(), args=(), result="", type_spelling=""):
-        self.kind = kind
-        self.spelling = spelling
-        self.location = location if location is not None else _loc(None)
-        self.access_specifier = access_specifier
-        self.semantic_parent = None
-        self._children = []
-        self._args = [
-            types.SimpleNamespace(type=types.SimpleNamespace(spelling=text))
-            for text in args
-        ]
-        self.result_type = types.SimpleNamespace(spelling=result)
-        self.type = types.SimpleNamespace(spelling=type_spelling)
-        for child in children:
-            self.add(child)
-
-    def add(self, child):
-        child.semantic_parent = self
-        self._children.append(child)
-        return child
-
-    def get_children(self):
-        return iter(self._children)
-
-    def get_arguments(self):
-        return iter(self._args)
-
-    def walk_preorder(self):
-        yield self
-        for child in self._children:
-            for node in child.walk_preorder():
-                yield node
 
 
 class _FakeTU(object):
@@ -1351,7 +1269,7 @@ def test_module_main_guard_runs_list_modules(monkeypatch, tmp_path, capsys):
         json.dumps({"modules": {"demo": None}}), encoding="utf-8")
     monkeypatch.setattr(sys, "argv", [
         "api_inventory.py", "--list-modules", "--config", str(cfg_path)])
-    code = _run_as_main(api_inventory, "tools/api_inventory.py").code
+    code = run_as_main(api_inventory).code
     assert code == 0
     out = capsys.readouterr().out
     assert "demo" in out
