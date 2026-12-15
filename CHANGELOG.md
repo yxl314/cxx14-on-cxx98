@@ -1,5 +1,23 @@
 # 变更记录
 
+## 1.0.3（2026-12-15）
+
+API 公开面对齐版本：以 GCC 6.4 C++14 参考面审计并剔除本库多余公开面，完成 A/B/C/D 深度分类与独立复核。
+
+- **公开面差量**：`tools/api_surface_diff.py`；reference 3973 / target 4376 行；diff 4001 行
+  （reference_only 1330、target_only 1733、signature_mismatch 876、kind_mismatch 55、module_mismatch 7）。
+- **多余公开面剔除**：41 项动作执行 39 项（`functional_contract` 2 项留 1.0.4）；target
+  4376 → **4337 行**；target-only 613 → **574 行**；新增公开名 0；无剩余可执行删除项。
+- **A/B/C/D 分类**：**A 1472 / B 1580 / C 297 / D 652 = 4001**；A 实现 102 项
+  （container 23 / error 65 / concurrency 12 / `std::bit_not` 2），无动作 1370。
+- **独立复核**：首轮 FAIL（bit_not 虚假已提供、detail 错标、12 行 C 应为 D），修正后复审 **PASS**；
+  A/B 中 C++17+ 超标准设施 **0 行**；摘要明细 F5 已对齐。
+- **验证**：默认 ctest **237/237**；负向 **260/260**；tools pytest **1264 passed**；
+  tools 行/分支覆盖率 **100%**（7515 statements / 2802 branches）；tools_audit 0 例外；
+  API inventory / contract / purity / layer / platform / layout / includes 门禁全 PASS。
+- **边界**：`target.csv`/`reference.csv`/`diff/`/`classification/` 为 1.0.3 审计基线冻结件；
+  1.0.4 实现 A 后重跑差量刷新。C++14 标准但按 C++17 移除政策不提供的设施登记为 D，不视为标准缺口。
+
 ## 1.0.2（2026-12-15）
 
 工具链补丁版：新增 API 公开面抽取与 tools 质量收口；库公开 API/ABI、C++98 语义与实现不变。
