@@ -130,6 +130,36 @@ def _read(path):
     return read_text(path, default="")
 
 
+def _parse_build_cache(cache):
+    """读取 CMakeCache 的 C/CXX 旗标与覆盖率开关；不可读返回 None。"""
+    flags = {}
+    coverage = False
+    try:
+        with open(cache, "r", encoding="utf-8", errors="replace") as fp:
+            for line in fp:
+                entry = line.strip()
+                if entry == "CXX14_ENABLE_COVERAGE:BOOL=ON":
+                    coverage = True
+                m = re.match(r"^(CMAKE_(?:C|CXX)_FLAGS(?::[A-Z]+)?)=(.*)$",
+                             entry)
+                if m:
+                    flags[m.group(1).split(":")[0]] = m.group(2).strip()
+    except OSError:
+        return None
+    return flags, coverage
+
+
+def _with_msvc_required_flags(cxx, cxx_flags):
+    """MSVC 消费者补齐 /EHsc /utf-8（幂等；非 MSVC 原样返回）。"""
+    if not cxx or "cl.exe" not in cxx.lower():
+        return cxx_flags
+    low = cxx_flags.lower()
+    for req in ("/EHsc", "/utf-8"):
+        if req.lower() not in low:
+            cxx_flags = (cxx_flags + " " + req).strip()
+    return cxx_flags
+
+
 class Guard(Checker):
     def __init__(self, repo, build_dir=None, cxx="g++", do_build=True):
         Checker.__init__(self)
@@ -172,29 +202,21 @@ class Guard(Checker):
         cache = os.path.join(self.build_dir, "CMakeCache.txt")
         if not os.path.isfile(cache):
             return []
-        flags = {}
-        try:
-            with open(cache, "r", encoding="utf-8", errors="replace") as fp:
-                for line in fp:
-                    m = re.match(r"^(CMAKE_(?:C|CXX)_FLAGS(?::[A-Z]+)?)=(.*)$",
-                                 line.strip())
-                    if m:
-                        flags[m.group(1).split(":")[0]] = m.group(2).strip()
-        except OSError:
+        parsed = _parse_build_cache(cache)
+        if parsed is None:
             return []
-        args = []
+        flags, coverage = parsed
         cxx_flags = flags.get("CMAKE_CXX_FLAGS", "")
         c_flags = flags.get("CMAKE_C_FLAGS", "")
+        # 覆盖率构建的 --coverage 由顶层 CMake 直接拼进（非 cache）CXX 旗标，
+        # 下游消费者不会自动继承；安装的静态库带 gcov 插桩，若下游不用
+        # --coverage 链接会缺 __gcov_* 符号（all-gates 实证）。按 cache 开关补上。
+        if coverage and "--coverage" not in cxx_flags:
+            cxx_flags = (cxx_flags + " --coverage").strip()
         # Windows/MSVC 适配（task-48）：外层矩阵用 -DCMAKE_CXX_FLAGS=/O1//O2
-        # 显式覆盖了 CMake 默认的 /DWIN32 /W3 /GR /EHsc，本守卫把该值继承给
-        # 消费者项目时同样覆盖默认值 → 消费者失去 /EHsc（future.hpp 的
-        #   “无可用异常 ABI” #error）与 /utf-8（中文注释头的 C4819 风险）。
-        # 这里在继承值上补齐 MSVC 必需旗标（幂等；非 MSVC 不受影响）。
-        if self.cxx and "cl.exe" in self.cxx.lower():
-            low = cxx_flags.lower()
-            for _req in ("/EHsc", "/utf-8"):
-                if _req.lower() not in low:
-                    cxx_flags = (cxx_flags + " " + _req).strip()
+        # 显式覆盖 CMake 默认 /EHsc；语义见 _with_msvc_required_flags。
+        cxx_flags = _with_msvc_required_flags(self.cxx, cxx_flags)
+        args = []
         if cxx_flags:
             args.append("-DCMAKE_CXX_FLAGS=" + cxx_flags)
         if c_flags:
