@@ -118,6 +118,49 @@ def test_logical_lines_merges_continuations():
 
 
 # ---------------------------------------------------------------------------
+# 拆分后的单规则 helper（scan_header 编排，规则实现逐个可测）
+# ---------------------------------------------------------------------------
+def test_owned_rules_by_zone():
+    f = platform_guard._owned_rules
+    assert f("detect") == frozenset(["raw_macro"])
+    assert f("backend") == frozenset(
+        ["raw_macro", "system_header", "attribute", "inline_asm"])
+    assert f("tt_language") == frozenset(["dialect_if"])
+    assert f("select") == frozenset()
+    assert f("business") == frozenset()
+
+
+def test_line_text_and_violation_record():
+    lines = ["a", "b"]
+    assert platform_guard._line_text(lines, 1) == "a"
+    assert platform_guard._line_text(lines, 5) == ""
+    rec = platform_guard._violation("f.hpp", "raw_macro", 2, "_WIN32",
+                                    "  " + "x" * 200)
+    assert rec["file"] == "f.hpp"
+    assert rec["rule"] == "raw_macro"
+    assert rec["line"] == 2
+    assert rec["token"] == "_WIN32"
+    assert rec["snippet"] == "x" * 160
+    assert platform_guard._violation(
+        "f.hpp", "raw_macro", 2, "_WIN32", None)["snippet"] == ""
+
+
+def test_unique_tokens():
+    tokens = platform_guard._unique_tokens(
+        platform_guard.MACRO_TOKEN_RE, "CXX14_A CXX14_A CXX14_B")
+    assert tokens == ["CXX14_A", "CXX14_B"]
+
+
+def test_identity_branch_body():
+    f = platform_guard._identity_branch_body
+    assert f("#if CXX14_COMPILER_MSVC") == " CXX14_COMPILER_MSVC"
+    assert f("#define A CXX14_ARCH_X86") == "#define A CXX14_ARCH_X86"
+    assert f("#undef CXX14_PLATFORM_ID") == "#undef CXX14_PLATFORM_ID"
+    assert f("#endif") is None
+    assert f("int x;") is None
+
+
+# ---------------------------------------------------------------------------
 # scan_header：R1–R5
 # ---------------------------------------------------------------------------
 BUSINESS_BAD = """\
@@ -415,6 +458,28 @@ def test_generated_family():
     assert f("CXX14_GEN_1", single, {"x": "CXX14_GEN_ ## y"})
     assert not f("CXX14_GEN_1", single, {})
     assert not f("CXX14_GEN_1", single, {"x": "no paste here"})
+
+
+def test_header_define_index_and_referenced_names():
+    headers = {"cxx14/a.hpp": "#define CXX14_A 1\n#define FOO 2\n"}
+    index = platform_guard._header_define_index(headers)
+    assert index == {"CXX14_A": [("cxx14/a.hpp", 1)]}
+    repo = {"cxx14/a.hpp": "#define CXX14_A 1\n",
+            "tests/t.cpp": "int x = CXX14_A;\n",
+            "src/s.c": "#define CXX14_A 1\n"}
+    assert platform_guard._referenced_names(repo, index) == {"CXX14_A"}
+
+
+def test_undef_names_and_dead_macro_predicate():
+    assert platform_guard._undef_names(
+        {"x": "#undef A\n#undef B\n", "y": "#undef C\n"}) \
+        == {"A", "B", "C"}
+    index = {"CXX14_DEAD": [("a.hpp", 1)]}
+    f = platform_guard._is_dead_macro
+    assert f("CXX14_DEAD", set(), set(), {}, index, {})
+    assert not f("CXX14_DEAD", {"CXX14_DEAD"}, set(), {}, index, {})
+    assert not f("CXX14_DEAD", set(), {"CXX14_DEAD"}, {}, index, {})
+    assert not f("CXX14_DEAD", set(), set(), {"CXX14_DEAD": "契约"}, index, {})
 
 
 def test_scan_dead_macros_cases():
