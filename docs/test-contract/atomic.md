@@ -253,3 +253,13 @@
 - 闭合：atomic B `98 = 43 + 18 + 37`。
 - 1.0.5 未新增实现（原子语义 A 面已在 1.0.4 完成）；`CXX14_ATOMIC_BASE`/`FLAG_BASE` 是否彻底
   detail 化待 lead 裁决（`classification-summary.md` §7-13），本组按 B 保留。
+
+## 1.0.7 A 类复审（runtime 组，task-33）
+
+- 复审范围：`classification/runtime.csv` atomic 模块 A 行 106 条；逐条核对命名/用法/参数/返回/运行时效果/原子语义与 C++14 std 一致（C++98 forwarded/表示差异只核对转发与等价性）。
+- 结论：106 条全部 **PASS**；未发现实现 bug。
+- 对拍证据（探针 `/home/wpx/桌面/tmp/107a-probes/p_atomic.cpp`、`p_atomic2.cpp`，C++98 严格档编译运行）：
+  - 构造/默认零初始化/`load`/`store`/`exchange`/CAS 成功与失败回写、`fetch_add/sub/and/or/xor` 返回旧值、`++/--`/复合赋值返回语义、`operator T()`/`operator=` 返回值、bool/指针特化；
+  - 有符号整型 `INT_MAX/INT_MIN/LLONG_MAX` 回绕返回定义值、无符号回绕、`atomic<T*>` 元素单位算术（含负数/`const T*`）、`atomic_flag`/自由函数/`atomic_is_lock_free`、43 个别名映射与 8/64 位读写；
+  - 拷贝封印：`atomic<int>`/`atomic_flag` 拷贝构造/拷贝赋值编译期拒绝（与 std `= delete` 同为拒绝）。
+- 既有测试：`tests/unit/atomic/` 8 TU 全绿；负向 16 条全 PASS。

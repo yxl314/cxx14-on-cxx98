@@ -58,7 +58,7 @@
 > **历史记录**：旧 `tests/unit/concurrency/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module concurrency`）。
 
-## 3. 负向测试清单（17 条，全 PASS）
+## 3. 负向测试清单（25 条，全 PASS）
 
 > `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
 > 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
@@ -80,8 +80,19 @@
 | 13 | move-only 可调用体仅私有拷贝、无 cxx14 tag 移动协议构造 → thread 存储拒绝 | `neg_thread_moveonly_requires_tag_ctor.cpp` | `private\|cannot be copied\|deleted\|no matching\|no type` |
 | 14 | thread 的 INVOKE 实参不匹配（PMF 缺对象/int 实参）必须拒绝，不得被万能入口吞掉 | `neg_thread_pmf_wrong_arg.cpp` | `no match\|no matching function\|cannot be used as a function\|invalid conversion\|too few arguments\|wrong number of arguments` |
 | 15 | packaged_task 的 allocator-extended 拷贝构造（标准 `= delete`，C++98 private 未定义声明封印）必须编译期拒绝 | `neg_packaged_task_allocator_copy_ctor.cpp` | `private\|cannot be copied\|deleted\|no matching\|no type` |
+| 16 | B 类边界：async 变参上限（fn + 9 实参）拒绝 | `neg_async_nine_args.cpp` | `no matching\|no type\|too many\|invalid` |
+| 17 | B 类边界：call_once 变参上限（fn + 9 实参）拒绝 | `neg_call_once_nine_args.cpp` | `no matching\|no type\|too many\|invalid` |
+| 18 | B 类边界：packaged_task 9 元签名特化不存在 | `neg_packaged_task_nine_signature_args.cpp` | `no matching\|no type\|incomplete\|invalid` |
+| 19 | B 类边界：thread 变参上限（fn + 9 实参）拒绝 | `neg_thread_nine_args.cpp` | `no matching\|no type\|too many\|invalid` |
+| 20 | 公开面收缩：线程启动例程 execute_native_thread_routine 未导出 | `neg_execute_native_thread_routine_not_exported.cpp` | `no member\|not a member\|no matching\|was not declared` |
+| 21 | 公开面收缩：`__gthread_*` 适配名 native_* 未导出到 cxx14 | `neg_native_names_not_exported.cpp` | `no member\|not a member\|no matching\|was not declared` |
+| 22 | promise 不可拷贝赋值（1.0.7 A 复审修复：此前隐式拷贝赋值可编译并静默共享状态） | `neg_promise_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
+| 23 | packaged_task 不可拷贝赋值（1.0.7 A 复审修复，同上） | `neg_packaged_task_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
+| 24 | unique_lock 不可拷贝赋值（1.0.7 A 复审修复，同上） | `neg_unique_lock_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
+| 25 | shared_lock 不可拷贝赋值（1.0.7 A 复审修复，同上） | `neg_shared_lock_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
 
 > 注：`once_flag` 的拷贝构造/赋值已收口为 private 声明（std 为 deleted），`neg_once_flag_copy.cpp` 在编译期被拒绝，作为第 6 条负向用例锁定（旧「public 未定义 → 仅链接失败」的 found-bugs 登记已过时）。
+> 注：第 22–25 条为 1.0.7 A 复审新发现——`promise`（三形态）/`packaged_task`（0~8 元九特化）/`unique_lock`/`shared_lock` 仅私有封印了拷贝构造，未封印编译器隐式生成的拷贝赋值（`using _Ops::operator=` 不抑制隐式拷贝赋值），导致 `a = b;` 可编译并与 std 的 `= delete` 行为不一致；已补 private 未定义 `operator=(const X&)` 封印并逐条负向锁定。
 
 ## 4. 覆盖率记录（公开接口口径，`--backend gcov`，本机 g++15.2/Ubuntu26）
 
@@ -286,3 +297,21 @@
 
 - 闭合：concurrency B `233 = 131 + 71 + 23 + 7 + 1`。
 - 1.0.5 **无新增实现**；未把 9 元上限/tag 载体/enum 模拟近似冒充 A。
+
+## 10. 1.0.7 A 类复审修复（runtime 组，task-33）
+
+1.0.7 A 复审对 runtime 组 439 条 A 行逐条复核（命名/用法/参数/返回/运行时效果/异常/并发语义 vs C++14 std），
+其中 concurrency 侧发现 4 类「拷贝封印只封了拷贝构造、未封隐式拷贝赋值」的实现缺陷，均已修复：
+
+| 缺陷 | 契约点 | 症状（修复前） | 修复 | 负向证据 |
+|---|---|---|---|---|
+| BUG-CONCURRENCY-003 | #17 promise 三形态 | `promise<int> a, b; a = b;` 可编译（隐式拷贝赋值共享 shared_ptr 状态），std 为 `= delete` | `future.hpp` 三形态补 `promise &operator=(const promise &);` private 未定义 | `negative/concurrency/neg_promise_copy_assign.cpp` |
+| BUG-CONCURRENCY-004 | #18 packaged_task 0~8 元九特化 | `packaged_task<R(...)> a, b; a = b;` 可编译；std `= delete` | 九特化补 `packaged_task &operator=(const packaged_task &);` private 未定义 | `negative/concurrency/neg_packaged_task_copy_assign.cpp` |
+| BUG-CONCURRENCY-005 | #7 unique_lock | `unique_lock<mutex> a(m), b(m); a = b;` 可编译并浅拷贝指针/owns 标志；std `= delete` | `mutex.hpp` 补 `unique_lock &operator=(const unique_lock &);` private 未定义 | `negative/concurrency/neg_unique_lock_copy_assign.cpp` |
+| BUG-CONCURRENCY-006 | #25 shared_lock | 同 unique_lock（`shared_mutex.hpp`） | 补 `shared_lock &operator=(const shared_lock &);` private 未定义 | `negative/concurrency/neg_shared_lock_copy_assign.cpp` |
+
+复核口径与结论：
+
+- **copy 封印类 A 行**（reference `= delete` → 本库 private 未定义）：修复后 9 条 copy ctor/assign 行（thread/mutex/cv/once_flag/promise/packaged_task/locks）全部编译期拒绝，与 std 一致；`future` 的拷贝是**公开 auto_ptr 风格转移**（B 类边界 #15，非缺陷），故 6 条 future copy 行在 a-review 中登记为 B（不得继续标 A）。
+- **tag 移动类行**（`promise` allocator-extended move ctor 3 条、`packaged_task` allocator-extended move ctor 1 条、`packaged_task` 变参类行 1 条、`thread` 变参类行 1 条）按 b-actions「tag 移动 / 变参→0~8 元」既有 B 口径复核并登记为 B，不在 A 计数内继续保留。
+- 其余 A 行（默认构造/析构/noexcept→throw()、get/share/swap/valid/reset、condition_variable wait_until、shared_timed_mutex try_lock_until、launch 位运算、uses_allocator 特化、allocator-aware 构造）通过 std 对拍探针（future/promise/packaged_task/future_status/future_errc 值、wait_for 状态、once_flag、mutex/lock 行为）与既有 59 项 runtime 单测/回归/集成全绿验证为语义等价。

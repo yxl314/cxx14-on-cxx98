@@ -431,6 +431,8 @@ private:
 
   // GCC: shared_lock(const shared_lock&) = delete;（C++98 私有声明）
   shared_lock(const shared_lock &);
+  // GCC: shared_lock& operator=(const shared_lock&) = delete;（C++98 私有声明）
+  shared_lock &operator=(const shared_lock &);
 };
 
 /// Swap overload for shared_lock objects（GCC 原文同形）。

@@ -287,3 +287,13 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 
 - 闭合：chrono B `14 = 4 + 2 + 8`。
 - 1.0.5 **无新增实现**；未把别名身份/浮点 rep 的拒绝形态近似冒充 A。
+
+## 1.0.7 A 类复审（runtime 组，task-33）
+
+- 复审范围：`classification/runtime.csv` chrono 模块 A 行 84 条；逐条核对命名/用法/参数/返回/运行时效果/异常规范与 C++14 std 一致。
+- 结论：83 条 **PASS**（语义等价），1 条 **降 B**：`std::chrono::duration::duration() = default` 行（a-review runtime.csv row 1025）——std 默认构造不初始化 `rep`，本库 `duration() : __r()` 零初始化（更确定但非等价），与本契约 **#11 已登记 B** 口径一致，按「不得近似标 A」降 B。
+- 对拍证据（本次复审探针，位于 `/home/wpx/桌面/tmp/107a-probes/`，不入库）：
+  - `p_chrono_diff.cpp`：同一 TU 内 `std::chrono` vs `cxx14::chrono` 逐值对拍——同 period 加减/标量乘除/`%`/比较/一元负 8 组类型；混合 period 的 `common_type` rep/period 与加法/比较/取模/相除 6 组；`duration_cast` 正负截断 7 组；`ratio` 四则归一化；`time_point` 加减/比较/`time_point_cast`：**全部一致 PASS**。
+  - `p_chrono_tmpl.cpp`（C++98/C++14 双编译，54 行输出 diff 为空）、`p_odr.cpp`（`ratio::num/den` 与 `clock::is_steady` 取地址 ODR 链接）。
+- 既有测试：`tests/unit/chrono/` 8 TU、`tests/integration/chrono_thread_test.cpp` 全绿；负向 18 条全 PASS。
+- **无代码改动**（未发现实现 bug）。
