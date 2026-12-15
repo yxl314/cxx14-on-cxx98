@@ -672,3 +672,24 @@ PY
 | D 政策 | 废弃/移除、C++17+、SD-6 宏、内部名/内部契约、扩展模块/载体名、C++98 可实现但项目不提供；保留源码但不计 std C++14 兼容面，或删除/改名/移 detail |
 | artifact | 因抽取/归一/配对口径产生的伪差异，不代表库实现差异；应修工具而非改源码 |
 | F5 / F5-1 | 复审 §14.5 的文档一致性发现（本版已清零）与残留的 CSV evidence 文本注记（不在本任务范围） |
+
+---
+
+## 附录 C：1.0.5 B 处置后的口径（task-7，2026-12-15）
+
+> 本附录为**追加**内容，不改变正文 §0–§11 的 1.0.3 历史口径与结论；1.0.3 冻结分类 CSV、`diff/differences.csv` 均未改动（sha256 见正文 §1.2）。
+> 详见 `classification-1.0.5.md`（1.0.5 总口径 + 10 行升级依据）与 `b-actions/closure.md`（1580 行处置闭合校验）。
+
+| 项 | 1.0.3（正文口径，冻结） | 1.0.5（B 处置后） | 变化 |
+|---|---:|---:|---:|
+| A 语义等价 | 1472 | **1482** | +10（原 B 行升级） |
+| B 可复现边界 | 1580 | **1570** | −10 |
+| C 不可模拟/不提供 | 297 | **297** | 0 |
+| D 废弃/政策不提供 | 652 | **652** | 0 |
+| 合计 | 4001 | **4001** | 0（口径不变） |
+
+- **处置闭合**：1.0.3 B 1580 行在 `b-actions/{core,runtime,meta-extensions}.csv` 中逐行有 disposition；归一化后 **upgrade-A 10 / keep-B 1570**（core 5/847〔含 fix 37 仍 B〕、runtime 1/502、meta+bitset 4/221）。行级映射 1580/1580、重复 0、遗漏 0 → PASS（复算方法见 `b-actions/closure.md`）。
+- **10 行升级**：algorithm `min`/`max` 两值 4、memory `cxx14::default_delete` 1、error `is_error_condition_enum` 1、bitset `hash<bitset>` 4；均为 1.0.3 reason 已注明语义等价/表示差异/模块归属，或 1.0.5 补等价实现（error trait +12 行）。同族 `minmax` 两值、bitset `to_ullong`/64 位构造等仍保留 B，未把近似并入 A。
+- **1.0.4 A**：A 实现 102（65 C++98 inherited + 37 C++14 delta）未改；1.0.5 不新增 A 实现。
+- **门禁**：tools pytest 1309、覆盖率 100%；全量 ctest 255/255；公开接口覆盖率 17 模块 100%；install/API/契约门禁 PASS（证据见 `docs/1.0.5报告.md`）。
+- B 行边界、测试与契约锚点维持各组 `b-actions/*.md` 的登记；本附录不重述逐行明细。

@@ -37,3 +37,8 @@
 - 逐条测试契约：[`../test-contract/`](../test-contract/README.md)
 - 总体兼容说明：[`../cxx14兼容说明.md`](../cxx14兼容说明.md)
 - 公开面与模块清单：[`../../README.md`](../../README.md)
+
+## 1.0.6 逐模块 API 对照表
+
+- 新的逐模块 A/B/C/D API 对照表见 [`api-comparison/README.md`](api-comparison/README.md)（22 篇：17 公开模块 + 伞头/特殊模块）。
+- 口径：完整 GCC6.4 C++14 公开面差 **A1482 / B1570 / C297 / D652 = 4001**；C++98 已有部分标注 inherited/forwarding。

@@ -382,19 +382,19 @@ TEST(ChronoRatio, IntmaxWidths)
 TEST(ChronoRatio, AliasTemplateIdentityBoundary)
 {
   EXPECT_TRUE((cxx14::is_same<
-               typename cxx14::ratio_add<cxx14::ratio<1, 2>,
+               cxx14::ratio_add<cxx14::ratio<1, 2>,
                                          cxx14::ratio<1, 2> >::type,
                cxx14::ratio<1, 1> >::value));
   EXPECT_TRUE((cxx14::is_same<
-               typename cxx14::ratio_subtract<cxx14::ratio<3, 4>,
+               cxx14::ratio_subtract<cxx14::ratio<3, 4>,
                                               cxx14::ratio<1, 4> >::type,
                cxx14::ratio<1, 2> >::value));
   EXPECT_TRUE((cxx14::is_same<
-               typename cxx14::ratio_multiply<cxx14::ratio<2, 3>,
+               cxx14::ratio_multiply<cxx14::ratio<2, 3>,
                                               cxx14::ratio<3, 2> >::type,
                cxx14::ratio<1, 1> >::value));
   EXPECT_TRUE((cxx14::is_same<
-               typename cxx14::ratio_divide<cxx14::ratio<1, 2>,
+               cxx14::ratio_divide<cxx14::ratio<1, 2>,
                                             cxx14::ratio<1, 4> >::type,
                cxx14::ratio<2, 1> >::value));
 
