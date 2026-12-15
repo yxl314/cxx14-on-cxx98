@@ -41,4 +41,9 @@
 ## 1.0.6 逐模块 API 对照表
 
 - 新的逐模块 A/B/C/D API 对照表见 [`api-comparison/README.md`](api-comparison/README.md)（22 篇：17 公开模块 + 伞头/特殊模块）。
-- 口径：完整 GCC6.4 C++14 公开面差 **A1482 / B1570 / C297 / D652 = 4001**；C++98 已有部分标注 inherited/forwarding。
+- 口径（1.0.6 发布时）：完整 GCC6.4 C++14 公开面差 **A1482 / B1570 / C297 / D652 = 4001**；C++98 已有部分标注 inherited/forwarding。
+
+## 1.0.7 A 类复审口径
+
+- A 类接口逐行复审与 bug 修复后，口径更新为 **A1468 / B1584 / C297 / D652 = 4001**（14 行 A→B 降级登记）。
+- 详见 [`api-surface/classification-1.0.7.md`](api-surface/classification-1.0.7.md) 与 [`../1.0.7报告.md`](../1.0.7报告.md)；1.0.3/1.0.5 历史口径保留在原文件（`classification-summary.md`、`classification-1.0.5.md`）。
