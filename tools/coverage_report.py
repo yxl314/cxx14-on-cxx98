@@ -93,36 +93,46 @@ def detect_platform(arg):
     return arg
 
 
+def _candidates(names, extra_candidates):
+    """按优先级拼接候选可执行路径（PATH 命中的在前，显式候选在后）。"""
+    candidates = []
+    for name in names:
+        path = shutil.which(name)
+        if path:
+            candidates.append(path)
+    candidates.extend(extra_candidates)
+    return candidates
+
+
+def _local_lcov_env(cand):
+    """无 root 本地解包的 lcov：~/.local/lcov/usr/bin/geninfo 需要 PERL5LIB
+    指向同前缀的 lib/lcov 与 share/perl5（含 perl 版本架构目录）。"""
+    prefix = os.path.dirname(os.path.dirname(cand))  # .../usr
+    if not prefix.endswith("/usr"):
+        return {}
+    cand_root = os.path.dirname(prefix)
+    libdir = os.path.join(prefix, "lib", "lcov")
+    if not os.path.isdir(libdir):
+        return {}
+    perl_lib = os.path.join(prefix, "share", "perl5")
+    parts = [libdir, perl_lib]
+    for arch in glob.glob(os.path.join(prefix, "lib", "*", "perl5", "*")):
+        if os.path.isdir(arch):
+            parts.append(arch)
+    env = {}
+    env["PERL5LIB"] = os.pathsep.join(
+        [p for p in parts if p] + [os.environ.get("PERL5LIB", "")])
+    env["PERL5LIB"] = env["PERL5LIB"].rstrip(os.pathsep)
+    env["PATH"] = os.path.join(cand_root, "usr", "bin") + os.pathsep + \
+        os.environ.get("PATH", "")
+    return env
+
+
 def find_tool(names, extra_candidates=()):
     """返回 (可执行路径, 需要的环境变量 dict)。"""
-    candidates = []
-    for n in names:
-        p = shutil.which(n)
-        if p:
-            candidates.append(p)
-    candidates.extend(extra_candidates)
-    for cand in candidates:
-        if not os.path.isfile(cand):
-            continue
-        env = {}
-        # 无 root 本地解包的 lcov：~/.local/lcov/usr/bin/geninfo 需要 PERL5LIB
-        # 指向同前缀的 lib/lcov 与 share/perl5（含 perl 版本架构目录）。
-        prefix = os.path.dirname(os.path.dirname(cand))  # .../usr
-        if prefix.endswith("/usr"):
-            cand_root = os.path.dirname(prefix)
-            libdir = os.path.join(prefix, "lib", "lcov")
-            if os.path.isdir(libdir):
-                perl_lib = os.path.join(prefix, "share", "perl5")
-                parts = [libdir, perl_lib]
-                for arch in glob.glob(os.path.join(prefix, "lib", "*", "perl5", "*")):
-                    if os.path.isdir(arch):
-                        parts.append(arch)
-                env["PERL5LIB"] = os.pathsep.join(
-                    [p for p in parts if p] + [os.environ.get("PERL5LIB", "")])
-                env["PERL5LIB"] = env["PERL5LIB"].rstrip(os.pathsep)
-                env["PATH"] = os.path.join(cand_root, "usr", "bin") + os.pathsep + \
-                    os.environ.get("PATH", "")
-        return cand, env
+    for cand in _candidates(names, extra_candidates):
+        if os.path.isfile(cand):
+            return cand, _local_lcov_env(cand)
     return None, {}
 
 
@@ -143,6 +153,50 @@ def tool_version(path, env):
 # ---------------------------------------------------------------------------
 # 后端 1：lcov / geninfo（info 文件直接解析）
 # ---------------------------------------------------------------------------
+def _lcov_attempts(geninfo, build_dir, info_path, modern, ignore):
+    """geninfo 命令写法（新→旧依次尝试；老版本不认的开关靠下一个兜底）。"""
+    base = [geninfo, build_dir, "--output-filename", info_path,
+            "--ignore-errors", ignore]
+    attempts = []
+    if modern:
+        # lcov 2.x：--filter exception 去掉 gcov 的 throw:true 异常边（BRDA 里
+        # block/branch 以 'e' 开头），这些边只有「标准库分配失败」才可能走到，
+        # 属于结构性不可达，必须排除出分支分母，否则 100% 分支覆盖不可达。
+        attempts.append(base + ["--branch-coverage", "--filter", "exception"])
+        attempts.append(base + ["--branch-coverage"])
+    # lcov 1.16+：同义开关（老版本 geninfo_no_exception_branch）
+    attempts.append(base + ["--rc", "branch_coverage=1",
+                            "--rc", "geninfo_no_exception_branch=1"])
+    attempts.append(base + ["--rc", "branch_coverage=1"])
+    attempts.append(base + ["--branch-coverage", "--rc", "branch_coverage=1"])
+    return attempts
+
+
+def _info_ready(info_path):
+    return os.path.isfile(info_path) and os.path.getsize(info_path) > 0
+
+
+def _retryable_option_error(last):
+    """老版本不认 --branch-coverage 之类参数时，才值得继续尝试下一种写法。"""
+    return ("unknown option" in last or "unrecognized" in last
+            or "--branch-coverage" in last)
+
+
+def _run_lcov_attempts(attempts, env, info_path):
+    """逐个尝试 geninfo 写法；返回 (是否成功, 最后一次 stderr 尾部)。"""
+    last = ""
+    for cmd in attempts:
+        if os.path.exists(info_path):
+            os.remove(info_path)
+        p = run(cmd, env)
+        last = (p.stderr or "")[-1200:]
+        if p.returncode == 0 and _info_ready(info_path):
+            return True, last
+        if not _retryable_option_error(last):
+            break
+    return False, last
+
+
 def capture_lcov(repo, build_dir, info_path, verbose=False):
     """用 geninfo 采集覆盖率到 info_path；返回 True/False（工具不可用/失败）。"""
     geninfo, env = find_tool(
@@ -157,39 +211,44 @@ def capture_lcov(repo, build_dir, info_path, verbose=False):
     ignore = "mismatch,gcov,source,negative"
     if modern:
         ignore += ",inconsistent"
-    base = [geninfo, build_dir, "--output-filename", info_path,
-            "--ignore-errors", ignore]
-    attempts = []
-    if modern:
-        # lcov 2.x：--filter exception 去掉 gcov 的 throw:true 异常边（BRDA 里
-        # block/branch 以 'e' 开头），这些边只有「标准库分配失败」才可能走到，
-    # 属于结构性不可达，必须排除出分支分母，否则 100% 分支覆盖不可达。
-        attempts.append(base + ["--branch-coverage", "--filter", "exception"])
-        attempts.append(base + ["--branch-coverage"])
-    # lcov 1.16+：同义开关（老版本 geninfo_no_exception_branch）
-    attempts.append(base + ["--rc", "branch_coverage=1",
-                            "--rc", "geninfo_no_exception_branch=1"])
-    attempts.append(base + ["--rc", "branch_coverage=1"])
-    attempts.append(base + ["--branch-coverage", "--rc", "branch_coverage=1"])
-    last = ""
-    for cmd in attempts:
-        if os.path.exists(info_path):
-            os.remove(info_path)
-        p = run(cmd, env)
-        last = (p.stderr or "")[-1200:]
-        if p.returncode == 0 and os.path.isfile(info_path) and \
-                os.path.getsize(info_path) > 0:
-            if verbose:
-                print("[coverage] lcov backend: %s (%s)" %
-                      (os.path.basename(geninfo), version or "?"))
-            return True
-        # 老版本不认 --branch-coverage 之类参数时继续尝试下一种写法
-        if "unknown option" not in last and "unrecognized" not in last and \
-                "--branch-coverage" not in last:
-            break
+    attempts = _lcov_attempts(geninfo, build_dir, info_path, modern, ignore)
+    ok, last = _run_lcov_attempts(attempts, env, info_path)
+    if ok:
+        if verbose:
+            print("[coverage] lcov backend: %s (%s)" %
+                  (os.path.basename(geninfo), version or "?"))
+        return True
     if verbose:
         print("[coverage] geninfo 失败，降级 gcov 后端；末尾输出：%s" % last[-400:])
     return False
+
+
+def _parse_da(body, cur):
+    """DA:<line>,<count> 记录；字段不足/非数字一律忽略（不中断解析）。"""
+    if len(body) < 2:
+        return
+    try:
+        cur["lines"][int(body[0])] = int(body[1])
+    except ValueError:
+        pass
+
+
+def _parse_brda(body, cur):
+    """BRDA:<line>,<block>,<branch>,<taken> 记录（taken 取历次最大值）。"""
+    if len(body) < 4:
+        return
+    try:
+        # 异常边（throw:true）：geninfo 用 block/branch 以 'e' 开头
+        # 的 BRDA 表示；只有标准库 bad_alloc 才可能走到 → 结构性
+        # 不可达，排除出分母（--filter exception 未生效时兜底）。
+        if body[1].startswith("e") or body[2].startswith("e"):
+            return
+        key = (int(body[0]), body[1], body[2])
+        taken = 0 if body[3] in ("-", "") else int(body[3])
+        old = cur["branches"].get(key, 0)
+        cur["branches"][key] = max(old, taken)
+    except ValueError:
+        pass
 
 
 def parse_info(info_path):
@@ -199,35 +258,14 @@ def parse_info(info_path):
     cur = None
     for raw in open(info_path, encoding="utf-8", errors="replace"):
         line = raw.strip()
-        if not line:
-            continue
         if line.startswith("SF:"):
             cur = files.setdefault(line[3:], {"lines": {}, "branches": {}})
+        elif not line or cur is None:
             continue
-        if cur is None:
-            continue
-        if line.startswith("DA:"):
-            body = line[3:].split(",")
-            if len(body) >= 2:
-                try:
-                    cur["lines"][int(body[0])] = int(body[1])
-                except ValueError:
-                    pass
+        elif line.startswith("DA:"):
+            _parse_da(line[3:].split(","), cur)
         elif line.startswith("BRDA:"):
-            body = line[5:].split(",")
-            if len(body) >= 4:
-                try:
-                    # 异常边（throw:true）：geninfo 用 block/branch 以 'e' 开头
-                    # 的 BRDA 表示；只有标准库 bad_alloc 才可能走到 → 结构性
-                    # 不可达，排除出分母（--filter exception --filter exception 未生效时兜底）。
-                    if body[1].startswith("e") or body[2].startswith("e"):
-                        continue
-                    key = (int(body[0]), body[1], body[2])
-                    taken = 0 if body[3] in ("-", "") else int(body[3])
-                    old = cur["branches"].get(key, 0)
-                    cur["branches"][key] = max(old, taken)
-                except ValueError:
-                    pass
+            _parse_brda(line[5:].split(","), cur)
     return files
 
 
@@ -356,6 +394,60 @@ EXC_ENTRY_RE = re.compile(
     r"^(\S+?):(\d+)\s+sha=([0-9a-f]{12})(?:\s+\[([^\]]*)\])?(?:\s+(.*))?$")
 
 
+class _SourceCache(object):
+    """按仓库相对路径缓存头文件源码行（同一份例外文件只读一次）。"""
+
+    def __init__(self, repo):
+        self._repo = repo
+        self._cache = {}
+
+    def get(self, rel):
+        if rel not in self._cache:
+            self._cache[rel] = self._read(rel)
+        return self._cache[rel]
+
+    def _read(self, rel):
+        if not self._repo:
+            return None
+        cand = os.path.join(self._repo, "include", rel)
+        if not os.path.isfile(cand):
+            return None
+        return open(cand, encoding="utf-8", errors="replace").read().splitlines()
+
+
+def _exception_rel(raw_rel):
+    """登记路径 → 仓库相对 include 根的路径（兼容 include/ 前缀与反斜杠）。"""
+    rel = raw_rel.replace("\\", "/")
+    for prefix in ("include/", "include/"):
+        if rel.startswith(prefix):
+            return rel[len(prefix):]
+    return rel
+
+
+def _malformed_exception(line):
+    return "格式错误（应为 `<file>:<line> sha=<12hex> [分类] 理由`）：" + line
+
+
+def _anchor_error(rel, lineno, want, lines):
+    """校验登记行锚点；返回 None（通过）或失败原因文本。"""
+    if lines is None:
+        return "例外文件引用的头文件不存在：%s" % rel
+    if lineno < 1 or lineno > len(lines):
+        return "例外行号越界：%s:%d（文件共 %d 行）" % (rel, lineno, len(lines))
+    got = line_anchor(lines[lineno - 1])
+    if got != want:
+        return ("锚点失效：%s:%d 期望 sha=%s 实际 sha=%s（该行源码已变，"
+                "须人工复核后重新登记）源码：%r"
+                % (rel, lineno, want, got, lines[lineno - 1].strip()[:120]))
+    return None
+
+
+def _exception_reason(m):
+    cls = m.group(4) or ""
+    reason = m.group(5) or ""
+    return ("[%s] %s" % (cls, reason)).strip()
+
+
 def load_coverage_exceptions(path, repo=None):
     """-> ({relpath: {lineno: reason}}, 非法/失效行列表, 模块级指令 dict)
 
@@ -367,20 +459,7 @@ def load_coverage_exceptions(path, repo=None):
     out, bad, directives = {}, [], {}
     if not path or not os.path.isfile(path):
         return out, bad, directives
-    src_cache = {}
-
-    def source_lines(rel):
-        if rel not in src_cache:
-            if not repo:
-                src_cache[rel] = None
-            else:
-                cand = os.path.join(repo, "include", rel)
-                if not os.path.isfile(cand):
-                    src_cache[rel] = None
-                else:
-                    src_cache[rel] = open(cand, encoding="utf-8",
-                                          errors="replace").read().splitlines()
-        return src_cache[rel]
+    sources = _SourceCache(repo)
 
     for raw in open(path, encoding="utf-8", errors="replace"):
         line = raw.strip()
@@ -392,37 +471,18 @@ def load_coverage_exceptions(path, repo=None):
             continue
         m = EXC_ENTRY_RE.match(line)
         if not m:
-            bad.append("格式错误（应为 `<file>:<line> sha=<12hex> [分类] 理由`）："
-                       + line)
+            bad.append(_malformed_exception(line))
             continue
-        rel = m.group(1).replace("\\", "/")
-        for prefix in ("include/", "include/"):
-            if rel.startswith(prefix):
-                rel = rel[len(prefix):]
-                break
+        rel = _exception_rel(m.group(1))
         lineno = int(m.group(2))
-        want = m.group(3)
         if not repo:
             bad.append("无 --repo，无法校验锚点：%s" % line)
             continue
-        lines = source_lines(rel)
-        if lines is None:
-            bad.append("例外文件引用的头文件不存在：%s" % rel)
+        err = _anchor_error(rel, lineno, m.group(3), sources.get(rel))
+        if err:
+            bad.append(err)
             continue
-        if lineno < 1 or lineno > len(lines):
-            bad.append("例外行号越界：%s:%d（文件共 %d 行）"
-                       % (rel, lineno, len(lines)))
-            continue
-        got = line_anchor(lines[lineno - 1])
-        if got != want:
-            bad.append("锚点失效：%s:%d 期望 sha=%s 实际 sha=%s（该行源码已变，"
-                       "须人工复核后重新登记）源码：%r"
-                       % (rel, lineno, want, got,
-                          lines[lineno - 1].strip()[:120]))
-            continue
-        cls = m.group(4) or ""
-        reason = m.group(5) or ""
-        out.setdefault(rel, {})[lineno] = ("[%s] %s" % (cls, reason)).strip()
+        out.setdefault(rel, {})[lineno] = _exception_reason(m)
     return out, bad, directives
 
 
@@ -487,100 +547,135 @@ def aggregate(files, repo, module=None):
     return per_module
 
 
+_COUNT_KEYS = ("line_covered", "line_total", "branch_covered", "branch_total",
+               "excepted_lines", "excepted_branches", "eh_bookkeeping_branches",
+               "raw_branch_covered", "raw_branch_total")
+
+
+def _excepted_lines(cov, rel, exceptions):
+    """先剔除文档化不可达行（登记在 <module>.coverage-exceptions）。"""
+    if not exceptions:
+        return set()
+    return set(ln for ln in exceptions.get(rel, ()) if ln in cov["lines"])
+
+
+def _excepted_branch_keys(cov, rel, exc_lines, exceptions):
+    """分支：某行被登记为不可达时，该行全部分支一并剔除。"""
+    if not exceptions:
+        return set()
+    return set(k for k in cov["branches"]
+               if k[0] in exc_lines or is_excepted(exceptions, rel, k[0]))
+
+
+def _arm_sort_key(a):
+    """臂编号排序键：数字臂在前（按数值），非数字臂按字符串稳定排后。"""
+    try:
+        return (0, int(a))
+    except (TypeError, ValueError):
+        return (1, str(a))
+
+
+def _branch_arms(cov, exc_keys, src_lines):
+    """归并模板实例化产生的分支臂。
+
+    v1.3 模板实例化并集归并：同一行上不同 basic block（= 同一条件在
+    不同模板实例化下的副本，或 &&/|| 短路块）的分支臂按 arm 编号归并，
+    「该 arm 在任一 block 被取到」即算覆盖。否则 18 个模板头里同一
+    条件被多实例化会重复计入分母，branch 100% 在数学上不可达。
+    v1.4：按「行 × block × 臂序号」归并。gcov/lcov 的 branch 编号是
+    该 block 内出现的全局序号（不同实例化的 block 编号不连续、不对齐，
+    如 block0={0,2,3}、block1={0,2,4,5}）；v1.3 直接按编号并集会引入
+    「单实例化独有编号」的幽灵臂。这里改为：每个 block 内按臂出现顺序
+    归一化为序号 0..k-1，再跨 block 按序号并集——语义为「该行第 i 个
+    分支方向在任一实例化中被取到即算覆盖」。
+
+    返回 (branch_total, branch_covered, eh_bookkeeping)。
+    """
+    eh_bookkeep = 0
+    per_line_blocks = {}
+    for k, t in cov["branches"].items():
+        if k in exc_keys:
+            continue
+        if not is_decision_point(src_lines, k[0]):
+            # 普通语句上的编译器 EH 记账边（调用点 landing pad）：不进分母
+            eh_bookkeep += 1
+            continue
+        ln, blk, arm = k
+        per_line_blocks.setdefault(ln, {}).setdefault(blk, {})[arm] = t
+    arms = {}
+    for ln, blocks in per_line_blocks.items():
+        positions = {}
+        for _blk, arm_map in blocks.items():
+            ids = sorted(arm_map, key=_arm_sort_key)
+            for pos, aid in enumerate(ids):
+                if pos not in positions:
+                    positions[pos] = False
+                if arm_map[aid] > 0:
+                    positions[pos] = True
+        arms[ln] = positions
+    bt = sum(len(p) for p in arms.values())
+    bc = sum(1 for p in arms.values() for v in p.values() if v)
+    return bt, bc, eh_bookkeep
+
+
+def _file_stats(rel, cov, exceptions, repo):
+    """单个头文件的覆盖率统计（含例外剔除与分支臂归并）。"""
+    exc_lines = _excepted_lines(cov, rel, exceptions)
+    exc_keys = _excepted_branch_keys(cov, rel, exc_lines, exceptions)
+    bt, bc, eh_bookkeep = _branch_arms(cov, exc_keys, read_source(repo, rel))
+    return {
+        "line_covered": sum(1 for ln, c in cov["lines"].items()
+                            if c > 0 and ln not in exc_lines),
+        "line_total": len(cov["lines"]) - len(exc_lines),
+        "branch_covered": bc, "branch_total": bt,
+        "excepted_lines": len(exc_lines), "excepted_branches": len(exc_keys),
+        "eh_bookkeeping_branches": eh_bookkeep,
+        "raw_branch_covered": sum(1 for t in cov["branches"].values() if t > 0),
+        "raw_branch_total": len(cov["branches"]),
+    }
+
+
+def _nodata_row(rel):
+    return {"file": rel, "line_covered": 0, "line_total": 0,
+            "branch_covered": 0, "branch_total": 0, "has_data": False}
+
+
+def _summary_row(rel, stats):
+    return {"file": rel, "line_covered": stats["line_covered"],
+            "line_total": stats["line_total"],
+            "branch_covered": stats["branch_covered"],
+            "branch_total": stats["branch_total"], "has_data": True}
+
+
+def _module_summary(headers, files, repo, exceptions):
+    totals = dict((key, 0) for key in _COUNT_KEYS)
+    file_rows = []
+    nodata = []
+    for rel in headers:
+        cov = files.get(rel)
+        if not cov or not cov["lines"]:
+            nodata.append(rel)
+            file_rows.append(_nodata_row(rel))
+            continue
+        stats = _file_stats(rel, cov, exceptions, repo)
+        for key in _COUNT_KEYS:
+            totals[key] += stats[key]
+        file_rows.append(_summary_row(rel, stats))
+    totals["files"] = file_rows
+    totals["nodata_headers"] = nodata
+    totals["disk_headers"] = len(headers)
+    totals["data_headers"] = len(headers) - len(nodata)
+    return totals
+
+
 def summarize(per_module, repo, platform, exceptions=None):
     """-> {module: {line_covered, line_total, branch_covered, branch_total,
                    files: [...], nodata_headers: [...]}}"""
-    exclude_re = PLATFORM_EXCLUDE_RE.get(platform)
     out = {}
     for mod in PUBLIC_MODULES:
-        headers = disk_module_headers(repo, mod)
-        files = per_module.get(mod, {})
-        line_cov = line_tot = br_cov = br_tot = 0
-        raw_br_cov = raw_br_tot = 0
-        line_exc = br_exc = eh_bookkeep = 0
-        file_rows = []
-        nodata = []
-        for rel in headers:
-            cov = files.get(rel)
-            if not cov or not cov["lines"]:
-                nodata.append(rel)
-                file_rows.append({"file": rel, "line_covered": 0,
-                                  "line_total": 0, "branch_covered": 0,
-                                  "branch_total": 0, "has_data": False})
-                continue
-            # 先剔除文档化不可达项（登记在 <module>.coverage-exceptions）
-            exc_lines = set(
-                ln for ln in exceptions.get(rel, ()) if ln in cov["lines"]) \
-                if exceptions else set()
-            lt = len(cov["lines"]) - len(exc_lines)
-            lc = sum(1 for ln, c in cov["lines"].items()
-                     if c > 0 and ln not in exc_lines)
-            # 分支：某行被登记为不可达时，该行全部分支一并剔除
-            exc_keys = set(k for k in cov["branches"]
-                           if exceptions and (k[0] in exc_lines or
-                                              is_excepted(exceptions, rel, k[0])))
-            # v1.3 模板实例化并集归并：同一行上不同 basic block（= 同一条件在
-            # 不同模板实例化下的副本，或 &&/|| 短路块）的分支臂按 arm 编号归并，
-            # 「该 arm 在任一 block 被取到」即算覆盖。否则 18 个模板头里同一
-            # 条件被多实例化会重复计入分母，branch 100% 在数学上不可达。
-            # v1.4：按「行 × block × 臂序号」归并。gcov/lcov 的 branch 编号是
-            # 该 block 内出现的全局序号（不同实例化的 block 编号不连续、不对齐，
-            # 如 block0={0,2,3}、block1={0,2,4,5}）；v1.3 直接按编号并集会引入
-            # 「单实例化独有编号」的幽灵臂。这里改为：每个 block 内按臂出现顺序
-            # 归一化为序号 0..k-1，再跨 block 按序号并集——语义为「该行第 i 个
-            # 分支方向在任一实例化中被取到即算覆盖」。
-            def _arm_sort_key(a):
-                try:
-                    return (0, int(a))
-                except (TypeError, ValueError):
-                    return (1, str(a))
-
-            src_lines = read_source(repo, rel)
-            per_line_blocks = {}
-            for k, t in cov["branches"].items():
-                if k in exc_keys:
-                    continue
-                if not is_decision_point(src_lines, k[0]):
-                    # 普通语句上的编译器 EH 记账边（调用点 landing pad）：不进分母
-                    eh_bookkeep += 1
-                    continue
-                ln, blk, arm = k
-                per_line_blocks.setdefault(ln, {}).setdefault(blk, {})[arm] = t
-            arms = {}
-            for ln, blocks in per_line_blocks.items():
-                positions = {}
-                for _blk, arm_map in blocks.items():
-                    ids = sorted(arm_map, key=_arm_sort_key)
-                    for pos, aid in enumerate(ids):
-                        if pos not in positions:
-                            positions[pos] = False
-                        if arm_map[aid] > 0:
-                            positions[pos] = True
-                arms[ln] = positions
-            bt = sum(len(p) for p in arms.values())
-            bc = sum(1 for p in arms.values() for v in p.values() if v)
-            line_exc += len(exc_lines)
-            br_exc += len(exc_keys)
-            raw_br = len(cov["branches"])
-            raw_bc = sum(1 for t in cov["branches"].values() if t > 0)
-            line_cov += lc
-            line_tot += lt
-            br_cov += bc
-            br_tot += bt
-            raw_br_cov += raw_bc
-            raw_br_tot += raw_br
-            file_rows.append({"file": rel, "line_covered": lc,
-                              "line_total": lt, "branch_covered": bc,
-                              "branch_total": bt, "has_data": True})
-        out[mod] = {
-            "line_covered": line_cov, "line_total": line_tot,
-            "branch_covered": br_cov, "branch_total": br_tot,
-            "files": file_rows, "nodata_headers": nodata,
-            "disk_headers": len(headers), "data_headers": len(headers) - len(nodata),
-            "excepted_lines": line_exc, "excepted_branches": br_exc,
-            "raw_branch_covered": raw_br_cov, "raw_branch_total": raw_br_tot,
-            "eh_bookkeeping_branches": eh_bookkeep,
-        }
+        out[mod] = _module_summary(
+            disk_module_headers(repo, mod), per_module.get(mod, {}), repo,
+            exceptions)
     return out
 
 
@@ -731,8 +826,7 @@ def uncovered_structured(per_module, summary, repo, module, exceptions=None):
 # ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
-def main():
-    configure_stdio()
+def _build_parser():
     ap = argparse.ArgumentParser(
         description="公开接口覆盖率报表/门禁（Phase 0 测试重写，task-45）")
     ap.add_argument("--repo", default=".", help="源码根（默认 .；新布局仓库根）")
@@ -758,10 +852,11 @@ def main():
     ap.add_argument("--no-exceptions", action="store_true",
                     help="不加载任何例外登记（迁移/审计用：拿原始未覆盖清单）")
     ap.add_argument("--verbose", action="store_true")
-    args = ap.parse_args()
+    return ap
 
-    repo = os.path.abspath(args.repo)
-    build_dir = os.path.abspath(args.build_dir) if args.build_dir else ""
+
+def _validate_args(args, build_dir):
+    """校验参数/环境；返回平台名。"""
     if not args.info and not args.build_dir:
         die("必须给 --build-dir 或 --info")
     if build_dir and not os.path.isdir(build_dir):
@@ -769,181 +864,217 @@ def main():
     platform = detect_platform(args.platform)
     if args.module and args.module not in PUBLIC_MODULES:
         die("--module 必须是 17 个公开模块之一：%s" % " ".join(PUBLIC_MODULES))
+    return platform
 
-    # ---- 采集 ----
+
+def _capture_backend(args, repo, build_dir):
+    """采集覆盖率数据；返回 (files, backend)。"""
     if args.info:
         if not os.path.isfile(args.info):
             die("--info 文件不存在：%s" % args.info)
-        files = parse_info(args.info)
-        backend = "lcov(info)"
-    else:
-        files = None
-        backend = ""
-        if args.backend in ("auto", "lcov"):
-            info_path = args.info or os.path.join(build_dir, "coverage.info")
-            if capture_lcov(repo, build_dir, info_path, args.verbose):
-                files = parse_info(info_path)
-                backend = "lcov"
-            elif args.backend == "lcov":
-                die("lcov 后端不可用（geninfo 未装/采集失败）；可改用 --backend gcov")
-        if files is None and args.backend in ("auto", "gcov"):
-            files = capture_gcov(build_dir, args.verbose)
-            if files is None:
-                die("gcov 未安装，且 lcov 后端不可用")
-            backend = "gcov"
+        return parse_info(args.info), "lcov(info)"
+    files = None
+    backend = ""
+    if args.backend in ("auto", "lcov"):
+        info_path = os.path.join(build_dir, "coverage.info")
+        if capture_lcov(repo, build_dir, info_path, args.verbose):
+            files = parse_info(info_path)
+            backend = "lcov"
+        elif args.backend == "lcov":
+            die("lcov 后端不可用（geninfo 未装/采集失败）；可改用 --backend gcov")
+    if files is None and args.backend in ("auto", "gcov"):
+        files = capture_gcov(build_dir, args.verbose)
         if files is None:
-            die("无法采集覆盖率数据")
+            die("gcov 未安装，且 lcov 后端不可用")
+        backend = "gcov"
+    if files is None:
+        die("无法采集覆盖率数据")
+    return files, backend
 
-    # ---- 覆盖率例外登记 ----
-    # [F5 修复] 全库门禁（无 --module）此前完全不加载任何 .coverage-exceptions，
-    # 导致「已登记例外仍计入分母」→ 13+ 模块假 FAIL。full 模式按 17 个公开模块
-    # 合并加载全部例外文件与 module-zero-executable-lines 指令；--module 保持
-    # 单模块自动加载；--exceptions 显式指定优先。
-    exceptions, directives = {}, {}
 
-    def load_one(cand, quiet=False):
-        """读单份 .coverage-exceptions：有不可解析行即 die；非 quiet 时报告条数。"""
-        exc, bad, d = load_coverage_exceptions(cand, repo)
-        if bad:
-            die("--exceptions 有 %d 行无法解析：%s（%s）" %
-                (len(bad), "；".join(bad[:3]), cand))
-        if args.verbose and not quiet:
-            print("[coverage] 例外登记：%s（%d 条）" %
-                  (cand, sum(len(v) for v in exc.values())))
-        return exc, d
+def _exception_file(repo, module):
+    return os.path.join(repo, PROF.contract("%s.coverage-exceptions" % module))
 
+
+def _load_one_exception_file(cand, repo, verbose, quiet=False):
+    """读单份 .coverage-exceptions：有不可解析行即 die；非 quiet 时报告条数。"""
+    exc, bad, directives = load_coverage_exceptions(cand, repo)
+    if bad:
+        die("--exceptions 有 %d 行无法解析：%s（%s）" %
+            (len(bad), "；".join(bad[:3]), cand))
+    if verbose and not quiet:
+        print("[coverage] 例外登记：%s（%d 条）" %
+              (cand, sum(len(v) for v in exc.values())))
+    return exc, directives
+
+
+def _load_module_exceptions(repo, module, verbose):
+    cand = _exception_file(repo, module)
+    if not os.path.isfile(cand):
+        return {}, {}
+    return _load_one_exception_file(cand, repo, verbose)
+
+
+def _load_full_exceptions(repo, verbose):
+    """[F5 修复] 全库模式按 17 个公开模块合并加载全部例外文件与指令。
+
+    全库门禁（无 --module）此前完全不加载任何 .coverage-exceptions，导致
+    「已登记例外仍计入分母」→ 13+ 模块假 FAIL。
+    """
+    merged = {}
+    directive_modules = set()
+    directives = {}
+    for mod in PUBLIC_MODULES:
+        cand = _exception_file(repo, mod)
+        if not os.path.isfile(cand):
+            continue
+        exc, d = _load_one_exception_file(cand, repo, verbose)
+        merged.update(exc)
+        if d.get("module-zero-executable-lines"):
+            directive_modules.add(mod)
+        directives.update(d)
+    directives["_directive_modules"] = directive_modules
+    return merged, directives
+
+
+def _load_exceptions(args, repo):
+    """按 --exceptions/--module/全库 选择例外登记；返回 (exceptions, directives)。"""
     if args.no_exceptions:
-        pass
-    elif args.exceptions:
-        exceptions, directives = load_one(args.exceptions)
-    elif args.module:
-        cand = os.path.join(repo, PROF.contract(
-            "%s.coverage-exceptions" % args.module))
-        if os.path.isfile(cand):
-            exceptions, directives = load_one(cand)
-    else:
-        merged = {}
-        directive_modules = set()
-        for mod in PUBLIC_MODULES:
-            cand = os.path.join(repo, PROF.contract(
-                "%s.coverage-exceptions" % mod))
-            if not os.path.isfile(cand):
-                continue
-            exc, d = load_one(cand)
-            merged.update(exc)
-            if d.get("module-zero-executable-lines"):
-                directive_modules.add(mod)
-            directives.update(d)
-        exceptions = merged
-        directives["_directive_modules"] = directive_modules
-
-    # 模块级指令：公开头全部为聚合头（仅 include/using，0 可执行行）时，
-    # 覆盖率分母天然为 0。这类模块按「真空 100%」判定，但必须同时满足：
-    #   ① 例外文件里显式登记 module-zero-executable-lines: <原因>
-    #   ② 该模块确实交付了测试（tests/unit/<模块>/*_test.cpp ≥1）
-    # 否则视为"测试未交付"，仍然 FAIL。
-    vacuum_modules = set()
+        return {}, {}
+    if args.exceptions:
+        return _load_one_exception_file(args.exceptions, repo, args.verbose)
     if args.module:
-        _vac_mods = [args.module] if directives.get("module-zero-executable-lines") else []
-    else:
-        _vac_mods = sorted(directives.get("_directive_modules", ())) \
-            if isinstance(directives.get("_directive_modules"), (set, list)) else []
-    for mod in _vac_mods:
-        if check_module_zero_executable(repo, mod):
-            vacuum_modules.add(mod)
+        return _load_module_exceptions(repo, args.module, args.verbose)
+    return _load_full_exceptions(repo, args.verbose)
 
-    # v8.3 收口：全库模式此前把 17 个模块的例外合并成一个 dict 后一次性
-    # summarize，导致「某模块的例外被另一模块的文件覆盖/统计口径漂移」，
-    # 出现同一份 gcov 数据在 --module X 下 PASS、全库模式 FAIL 的不一致。
-    # 改为全库模式逐模块 aggregate + 逐模块例外（与 --module 完全同路径），
-    # 再汇总 totals——保证两种入口判定一致。
+
+def _vacuum_modules(args, directives, repo):
+    """模块级指令：公开头全部为聚合头（仅 include/using，0 可执行行）时，
+    覆盖率分母天然为 0。这类模块按「真空 100%」判定，但必须同时满足：
+      ① 例外文件里显式登记 module-zero-executable-lines: <原因>
+      ② 该模块确实交付了测试（tests/unit/<模块>/*_test.cpp ≥1）
+    否则视为"测试未交付"，仍然 FAIL。
+    """
+    if args.module:
+        candidates = ([args.module]
+                      if directives.get("module-zero-executable-lines") else [])
+    else:
+        registered = directives.get("_directive_modules", ())
+        candidates = (sorted(registered)
+                      if isinstance(registered, (set, list)) else [])
+    return set(mod for mod in candidates
+               if check_module_zero_executable(repo, mod))
+
+
+def _collect_summaries(args, files, repo, platform, exceptions):
+    """v8.3 收口：全库模式逐模块 aggregate + 逐模块例外（与 --module 同路径）。
+
+    全库模式此前把 17 个模块的例外合并成一个 dict 后一次性 summarize，导致
+    「某模块的例外被另一模块的文件覆盖/统计口径漂移」，出现同一份 gcov 数据
+    在 --module X 下 PASS、全库模式 FAIL 的不一致；逐模块汇总保证两种入口
+    判定一致。
+    """
     if args.module:
         per_module = aggregate(files, repo, args.module)
-        summary = summarize(per_module, repo, platform, exceptions)
-    else:
-        per_module = aggregate(files, repo, None)
-        summary = {}
-        for mod in PUBLIC_MODULES:
-            pm = aggregate(files, repo, mod)
-            exc = {}
-            cand2 = os.path.join(repo, PROF.contract(
-                "%s.coverage-exceptions" % mod))
-            if not args.no_exceptions and os.path.isfile(cand2):
-                exc, _d2 = load_one(cand2, quiet=True)
-            _res = summarize(pm, repo, platform, exc)
-            summary[mod] = _res[mod]
-    modules = [args.module] if args.module else list(PUBLIC_MODULES)
+        return per_module, summarize(per_module, repo, platform, exceptions)
+    per_module = aggregate(files, repo, None)
+    summary = {}
+    for mod in PUBLIC_MODULES:
+        pm = aggregate(files, repo, mod)
+        exc = {}
+        cand = _exception_file(repo, mod)
+        if not args.no_exceptions and os.path.isfile(cand):
+            exc, _d = _load_one_exception_file(cand, repo, args.verbose,
+                                               quiet=True)
+        summary[mod] = summarize(pm, repo, platform, exc)[mod]
+    return per_module, summary
 
-    # ---- 输出：JSON ----
-    if args.format == "json":
-        payload = {
-            "platform": platform,
-            "backend": backend,
-            "build_dir": build_dir,
-            "modules": {},
+
+def _json_payload(platform, backend, build_dir, modules, summary, per_module,
+                  repo, exceptions):
+    payload = {
+        "platform": platform,
+        "backend": backend,
+        "build_dir": build_dir,
+        "modules": {},
+    }
+    for mod in modules:
+        s = summary[mod]
+        payload["modules"][mod] = {
+            "line": {"covered": s["line_covered"], "total": s["line_total"],
+                     "percent": round(pct(s["line_covered"],
+                                          s["line_total"]), 2)},
+            "branch": {"covered": s["branch_covered"],
+                       "total": s["branch_total"],
+                       "percent": round(pct(s["branch_covered"],
+                                            s["branch_total"]), 2)},
+            "disk_headers": s["disk_headers"],
+            "data_headers": s["data_headers"],
+            "excepted_lines": s["excepted_lines"],
+            "excepted_branches": s["excepted_branches"],
+            "raw_branch_covered": s["raw_branch_covered"],
+            "raw_branch_total": s["raw_branch_total"],
+            "eh_bookkeeping_branches": s["eh_bookkeeping_branches"],
+            "files": s["files"],
+            "uncovered": uncovered_structured(per_module, summary, repo, mod,
+                                              exceptions),
         }
-        for mod in modules:
-            s = summary[mod]
-            payload["modules"][mod] = {
-                "line": {"covered": s["line_covered"], "total": s["line_total"],
-                         "percent": round(pct(s["line_covered"], s["line_total"]), 2)},
-                "branch": {"covered": s["branch_covered"],
-                           "total": s["branch_total"],
-                           "percent": round(pct(s["branch_covered"], s["branch_total"]), 2)},
-                "disk_headers": s["disk_headers"],
-                "data_headers": s["data_headers"],
-                "excepted_lines": s["excepted_lines"],
-                "excepted_branches": s["excepted_branches"],
-                "raw_branch_covered": s["raw_branch_covered"],
-                "raw_branch_total": s["raw_branch_total"],
-                "eh_bookkeeping_branches": s["eh_bookkeeping_branches"],
-                "files": s["files"],
-                "uncovered": uncovered_structured(per_module, summary, repo,
-                                                  mod, exceptions),
-            }
-        print(json.dumps(payload, ensure_ascii=False, indent=2))
-    else:
-        # ---- 输出：text 表 ----
-        print("== 公开接口覆盖率（platform=%s, backend=%s）" %
-              (platform, backend))
-        print("   build: %s" % build_dir)
-        print("   口径：include/cxx14/<模块>/**（排除 detail/ 与伞头；"
-              "gcov 只统计本平台编译过的行/分支；异常边/文档化不可达已剔除）")
-        if exceptions:
-            total = sum(len(v) for v in exceptions.values())
-            print("   例外登记：%d 条（已从分母剔除）" % total)
-        print("")
-        header = "  %-12s %8s %10s %10s %10s" % (
-            "模块", "line%", "lines", "branch%", "branches")
-        print(header)
-        print("  " + "-" * (len(header) - 2))
-        for mod in modules:
-            s = summary[mod]
-            lp = pct(s["line_covered"], s["line_total"])
-            bp = pct(s["branch_covered"], s["branch_total"])
-            note = ""
-            if s["line_total"] == 0 and mod in vacuum_modules:
-                note = "  <- 聚合头（0 可执行行，已登记；测试已交付）"
-            elif s["line_total"] == 0:
-                note = "  <- 无覆盖率数据"
-            elif s["data_headers"] < s["disk_headers"]:
-                note = "  <- 头文件有数据 %d/%d" % (s["data_headers"],
-                                                    s["disk_headers"])
-            print("  %-12s %7.1f%% %10s %9.1f%% %10s%s" % (
-                mod, lp, "%d/%d" % (s["line_covered"], s["line_total"]),
-                bp, "%d/%d" % (s["branch_covered"], s["branch_total"]), note))
-        if not args.module:
-            lc = sum(summary[m]["line_covered"] for m in modules)
-            lt = sum(summary[m]["line_total"] for m in modules)
-            bc = sum(summary[m]["branch_covered"] for m in modules)
-            bt = sum(summary[m]["branch_total"] for m in modules)
-            print("  " + "-" * (len(header) - 2))
-            print("  %-12s %7.1f%% %10s %9.1f%% %10s" % (
-                "合计", pct(lc, lt), "%d/%d" % (lc, lt),
-                pct(bc, bt), "%d/%d" % (bc, bt)))
-        print("")
+    return payload
 
-    # ---- gate ----
+
+_HEADER_FMT = "  %-12s %8s %10s %10s %10s"
+_ROW_FMT = "  %-12s %7.1f%% %10s %9.1f%% %10s%s"
+_TOTAL_FMT = "  %-12s %7.1f%% %10s %9.1f%% %10s"
+
+
+def _module_note(s, mod, vacuum_modules):
+    """text 报表行尾注记：聚合头/无数据/部分头文件有数据。"""
+    if s["line_total"] == 0 and mod in vacuum_modules:
+        return "  <- 聚合头（0 可执行行，已登记；测试已交付）"
+    if s["line_total"] == 0:
+        return "  <- 无覆盖率数据"
+    if s["data_headers"] < s["disk_headers"]:
+        return "  <- 头文件有数据 %d/%d" % (s["data_headers"],
+                                            s["disk_headers"])
+    return ""
+
+
+def _print_text_report(platform, backend, build_dir, modules, summary,
+                       vacuum_modules, exceptions, single_module):
+    """---- 输出：text 表 ----"""
+    print("== 公开接口覆盖率（platform=%s, backend=%s）" %
+          (platform, backend))
+    print("   build: %s" % build_dir)
+    print("   口径：include/cxx14/<模块>/**（排除 detail/ 与伞头；"
+          "gcov 只统计本平台编译过的行/分支；异常边/文档化不可达已剔除）")
+    if exceptions:
+        total = sum(len(v) for v in exceptions.values())
+        print("   例外登记：%d 条（已从分母剔除）" % total)
+    print("")
+    header = _HEADER_FMT % ("模块", "line%", "lines", "branch%", "branches")
+    print(header)
+    print("  " + "-" * (len(header) - 2))
+    for mod in modules:
+        s = summary[mod]
+        print(_ROW_FMT % (
+            mod, pct(s["line_covered"], s["line_total"]),
+            "%d/%d" % (s["line_covered"], s["line_total"]),
+            pct(s["branch_covered"], s["branch_total"]),
+            "%d/%d" % (s["branch_covered"], s["branch_total"]),
+            _module_note(s, mod, vacuum_modules)))
+    if not single_module:
+        lc = sum(summary[m]["line_covered"] for m in modules)
+        lt = sum(summary[m]["line_total"] for m in modules)
+        bc = sum(summary[m]["branch_covered"] for m in modules)
+        bt = sum(summary[m]["branch_total"] for m in modules)
+        print("  " + "-" * (len(header) - 2))
+        print(_TOTAL_FMT % (
+            "合计", pct(lc, lt), "%d/%d" % (lc, lt),
+            pct(bc, bt), "%d/%d" % (bc, bt)))
+    print("")
+
+
+def _gate_failures(modules, summary, vacuum_modules):
     failed = []
     for mod in modules:
         s = summary[mod]
@@ -959,33 +1090,70 @@ def main():
             failed.append((mod, "branch %.2f%% < 100%%（%d/%d）" % (
                 pct(s["branch_covered"], s["branch_total"]),
                 s["branch_covered"], s["branch_total"])))
-    if failed and args.gate:
-        print("== 未覆盖清单 ==")
-        for mod, why in failed:
-            print("")
-            print("-- %s：%s" % (mod, why))
-            for loc, kind, snip in uncovered_items(
-                    per_module, summary, repo, mod, args.max_items,
-                    exceptions):
-                print("  %-60s [%s] %s" % (loc, kind, snip))
+    return failed
+
+
+def _print_gate_failure(failed, per_module, summary, repo, args, exceptions):
+    print("== 未覆盖清单 ==")
+    for mod, why in failed:
         print("")
-        print("覆盖率门禁 FAIL：%d 个模块未达 100%%（%s）" %
-              (len(failed), "；".join("%s(%s)" % (m, w)
-                                      for m, w in failed[:8])))
-        if len(failed) > 8:
-            print("  ... 其余 %d 个模块同上" % (len(failed) - 8))
+        print("-- %s：%s" % (mod, why))
+        for loc, kind, snip in uncovered_items(
+                per_module, summary, repo, mod, args.max_items,
+                exceptions):
+            print("  %-60s [%s] %s" % (loc, kind, snip))
+    print("")
+    print("覆盖率门禁 FAIL：%d 个模块未达 100%%（%s）" %
+          (len(failed), "；".join("%s(%s)" % (m, w)
+                                  for m, w in failed[:8])))
+    if len(failed) > 8:
+        print("  ... 其余 %d 个模块同上" % (len(failed) - 8))
+
+
+def _print_gate_pass(modules, vacuum_modules):
+    extra = ""
+    if vacuum_modules:
+        extra = "；聚合头模块（0 可执行行，已登记）：%s" % " ".join(
+            sorted(vacuum_modules))
+    print("覆盖率门禁 PASS：%d 个模块 line/branch 均 100%%%s" %
+          (len(modules), extra))
+
+
+def _finish_gate(args, modules, summary, vacuum_modules, per_module, repo,
+                 exceptions):
+    """---- gate ----；返回进程退出码。"""
+    failed = _gate_failures(modules, summary, vacuum_modules)
+    if failed and args.gate:
+        _print_gate_failure(failed, per_module, summary, repo, args, exceptions)
         return 1
     if args.gate:
-        extra = ""
-        if vacuum_modules:
-            extra = "；聚合头模块（0 可执行行，已登记）：%s" % " ".join(
-                sorted(vacuum_modules))
-        print("覆盖率门禁 PASS：%d 个模块 line/branch 均 100%%%s" %
-              (len(modules), extra))
-    elif failed:
-        if args.format != "json":
-            print("（未加 --gate；以上 %d 个模块未达 100%%，仅报表）" % len(failed))
+        _print_gate_pass(modules, vacuum_modules)
+    elif failed and args.format != "json":
+        print("（未加 --gate；以上 %d 个模块未达 100%%，仅报表）" % len(failed))
     return 0
+
+
+def main():
+    configure_stdio()
+    args = _build_parser().parse_args()
+    repo = os.path.abspath(args.repo)
+    build_dir = os.path.abspath(args.build_dir) if args.build_dir else ""
+    platform = _validate_args(args, build_dir)
+    files, backend = _capture_backend(args, repo, build_dir)
+    exceptions, directives = _load_exceptions(args, repo)
+    vacuum_modules = _vacuum_modules(args, directives, repo)
+    per_module, summary = _collect_summaries(args, files, repo, platform,
+                                             exceptions)
+    modules = [args.module] if args.module else list(PUBLIC_MODULES)
+    if args.format == "json":
+        payload = _json_payload(platform, backend, build_dir, modules, summary,
+                                per_module, repo, exceptions)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+    else:
+        _print_text_report(platform, backend, build_dir, modules, summary,
+                           vacuum_modules, exceptions, bool(args.module))
+    return _finish_gate(args, modules, summary, vacuum_modules, per_module,
+                        repo, exceptions)
 
 
 if __name__ == "__main__":
