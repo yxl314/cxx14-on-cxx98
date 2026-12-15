@@ -375,7 +375,8 @@ def test_run_cpd_dispatch(monkeypatch):
                         if names[0] == getattr(tools_audit, "_enabled", None)
                         else None)
     monkeypatch.setattr(tools_audit, "_cpd_jscpd",
-                        lambda path, tools, th: calls.append("jscpd") or ("PASS", "j"))
+                        lambda path, tools, th, **kw: calls.append("jscpd")
+                        or ("PASS", "j"))
     monkeypatch.setattr(tools_audit, "_cpd_pmd",
                         lambda path, tools, th: calls.append("pmd") or ("PASS", "p"))
     monkeypatch.setattr(tools_audit, "_enabled", "jscpd", raising=False)

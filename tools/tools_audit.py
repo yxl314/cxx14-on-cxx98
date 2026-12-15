@@ -332,11 +332,12 @@ def _cpd_pmd(pmd, tools_dir, th):
     return "PASS", "pmd cpd：0 处重复块（minimum-tokens=%d）" % th["cpd_tokens"]
 
 
-def run_cpd(tools_dir, th):
+def run_cpd(tools_dir, th, ignore_tests=True):
     """返回 (state, detail)；state ∈ {PASS, FAIL, SKIP}。"""
     jscpd = _find_external(("jscpd",))
     if jscpd:
-        return _cpd_jscpd(jscpd, tools_dir, th)
+        return _cpd_jscpd(jscpd, tools_dir, th,
+                           ignore_tests=ignore_tests)
     pmd = _find_external(("pmd",))
     if pmd:
         return _cpd_pmd(pmd, tools_dir, th)

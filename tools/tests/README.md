@@ -18,14 +18,15 @@ python3 -m pytest tools/tests -q
 python3 -m pytest tools/tests \
   --cov=tools --cov-branch --cov-report=term-missing \
   --cov-config=tools/tests/coverage.ini --cov-fail-under=100
+python3 tools/tools_audit.py --repo . --profile tests --gate
 ```
 
 覆盖口径：`tools/` 下所有 Python 源（不含 `tools/tests/`）；要求公开接口行覆盖与分支覆盖 100%。
 
-当前基线：**1221 个测试**，`7119` statements / `2698` branches，行/分支均 **100%**。
+当前基线：**1226 个测试**，`7131` statements / `2702` branches，行/分支均 **100%**。
 
-此外测试代码本身与生产工具使用同一套 PMD/CPD 阈值（见下），由后续
-`tools_audit --profile tests` 门禁固化。
+此外测试代码本身与生产工具使用同一套 PMD/CPD 阈值（见下），由
+`tools_audit --profile tests --gate` 门禁固化；CTest 为 `tools_tests_audit_guard`。
 
 ## 约定
 
