@@ -338,6 +338,11 @@ def test_linked_to_negline_all_paths(tmp_path):
                                   near_other_file, ctx) is False
     assert rnt._linked_to_negline(case, [far], [far], "garbage line\n",
                                   ctx) is False
+    # 7) 命中的 error 本身来自其它文件 -> 不关联
+    other_file_err = _diag_match("%s:6: error: elsewhere" % os.path.join(
+        str(root), "other.cpp"))
+    assert rnt._linked_to_negline(case, [other_file_err],
+                                  [other_file_err], "", ctx) is False
     # case_abs 用于保证路径口径一致
     assert case_abs == os.path.abspath(case_path)
 
