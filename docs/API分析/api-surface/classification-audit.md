@@ -461,3 +461,126 @@ grep -n "is_always_equal" include/cxx14/detail/container/allocator.hpp | head
 - 源码检索：`include/**` 156 文件、约 3.2 MB；对 374 个 A reference_only 行做叶子符号存在性检查。
 - 发现并给出具体修正行：**15 行**（F1 5 行含 2 行错类；F2 1 行；F3 12 行）；另 7 项文档/口径注记（F4）。
 - 最终判定：**FAIL（1.0.3 tag 不得打）**，修正后可按 §12 复跑闭合与抽查进行复审。
+
+---
+
+## 14. 复审（修正后，task-16 / 1.0.3 tag 门禁）
+
+> 复审基线：`c4d7c493 docs(api): 1.0.3 修正分类复核 15 行`（工作分支 `feat/103-class-reaudit`，基于 main `c4d7c493`）；原审计 §11.1 判定 FAIL。本节为**修正后的独立复审**：全部计数由一次性脚本 `/home/wpx/桌面/tmp/reaudit_103.py` 从 4 份分类 CSV 与 `diff/differences.csv` 重算（**不转抄 `classification-summary.md` 的任何声称值**）；修正落地用 `git show HEAD~1` 旧版 CSV 做**行级多重集**比对；C++17+ 用独立名称表重扫；另跑 2 个编译探针。**本轮不修改任何分类 CSV/源码/契约，仅追加本文件。**
+
+### 14.1 输入指纹（sha256[:16]，可复现）
+
+| 文件 | sha256[:16] |
+|---|---|
+| `diff/differences.csv` | `10b52abfc3cae722` |
+| `classification/core.csv` | `e48b51cfe6852df5` |
+| `classification/runtime.csv` | `de507e789eba75f5` |
+| `classification/meta-extensions.csv` | `2d2bd3e799fc1f69` |
+| `classification/bitset.csv` | `58b6bbfcb9cde206` |
+| `diff/summary.md` | `19dc4312e7e8585c` |
+| `classification-summary.md` | `a3cd40330fbc385b` |
+
+### 14.2 覆盖闭合复算（独立，4001/4001）
+
+匹配键（独立实现，不假设四份 CSV 列名一致）：meta 用 `row_id`（= differences.csv 中 meta 6 模块子序列 1-based 行号）并额外核对 module/diff_type/kind/qualname 与 **reference/target 声明原文**；core/runtime 用 base5 键 `(diff_type,module,kind,qualname,ref_declaration,tgt_declaration)` + `ref_source`/`tgt_source` 的 `file:line` 精化后在组内做二分图匹配；bitset 用 base5（18 条签名差异键唯一）。
+
+| 分组 | 分类 CSV 行 | diff 应覆盖 | 行级匹配 | 缺失 | 多余 | A | B | C | D | 合计 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| core | 1725 | 1725 | 1725 | 0 | 0 | 696 | 852 | 98 | 79 | 1725 |
+| runtime | 1202 | 1202 | 1202 | 0 | 0 | 438 | 503 | 134 | 127 | 1202 |
+| meta-extensions | 1056 | 1056 | 1056 | 0 | 0 | 326 | 219 | 65 | 446 | 1056 |
+| bitset | 18 | 18 | 18 | 0 | 0 | 12 | 6 | 0 | 0 | 18 |
+| **合计** | **4001** | **4001** | **4001** | **0** | **0** | **1472** | **1580** | **297** | **652** | **4001** |
+
+- 每条 diff 行**恰好匹配 1 条分类行**（missing=0 / extra=0，无双重计数、无凭空行）；无未分类/未知类；四组模块两两不交、并集 = differences.csv 的 21 个 module。
+- **A+B+C+D = 4001**，与修正后期望 **A 1472 / B 1580 / C 297 / D 652 完全一致**（core 696/852/98/79、runtime 438/503/134/127、meta 326/219/65/446、bitset 12/6/0/0）。
+- 模块×diff_type：**105/105 格**与 `diff/summary.md` 逐项相等（分类 CSV 侧与 differences.csv 侧同为该网格）；diff_type 合计 `reference_only 1330 / target_only 1733 / signature_mismatch 876 / kind_mismatch 55 / module_mismatch 7 = 4001`。
+- diff_type×class（独立复算）：reference_only 634/249/242/205；target_only 235/1063/0/435；signature_mismatch 575/240/53/8；kind_mismatch 25/28/2/0；module_mismatch 3/0/0/4。
+- A 实现项核对：action 明确 1.0.4 实现语义的 A 行 = **102**（core 23 = 22 container allocator 构造 + 1 `priority_queue` kind_mismatch；runtime 77 = error 65 + concurrency 12；meta 2 = `std::bit_not` row 4/92；bitset 0），A 无动作 = **1370**（bitset 12 行 action 为“1.0.4 无需改”，属无动作）。
+- 注：原 §3 表“修正后（F1 判 A-impl，其余同改）= 1472/1580/297/**641**/4001”算术不闭合（合计 3990）；本轮复算正确值为 **D 652**（1472+1580+297+652=4001）。
+
+### 14.3 修正落地核验（HEAD~1 → HEAD 逐行内容比对）
+
+方法：`git show HEAD~1:.../classification/{meta-extensions,runtime}.csv` 与当前 CSV 做全行元组多重集比对（c4d7c493 未改 core/bitset）。结果：meta 1056↔1056、runtime 1202↔1202，**仅 19 行内容变化**（meta 11、runtime 8），其余 3982 行逐字段完全一致；其中类字母变化恰为 **13 行 = F3 12 行 + F2 1 行**，另有 6 行仅 reason/action/evidence 文本更新（F1 5 行 + `__cpp_lib_result_of_sfinae` 1 行）。
+
+#### F1（A-impl 口径：row 4/92 保持 A，无“已提供”虚假表述）
+
+| 行 | 位置（diff 文件行号） | class 前→后 | 修正后 reason/action 要点 | 判定 |
+|---|---|---|---|---|
+| meta row_id 4 `std::bit_not` | :748 | A→A | reason“C++14 标准 bit_not<T> 缺实现；1.0.4 A-impl”；action“1.0.4 实现 std::bit_not（非透明形态）” | **PASS** |
+| meta row_id 92 `std::bit_not::operator()` | :836 | A→A | reason“缺实现；1.0.4 A-impl”；action“1.0.4 实现 std::bit_not<T>::operator()” | **PASS** |
+| meta row_id 53 透明 `bit_not<void>::operator()` | :797 | C→C | “非透明 bit_not 按 1.0.4 A-impl 处理，**不声称已提供**” | **PASS** |
+| meta row_id 140 `bit_not<void>` struct | :884 | C→C | 同上（action 已改） | **PASS** |
+| meta row_id 176 `bit_not<bool>::is_transparent` | :920 | C→C | 同上（action 已改） | **PASS** |
+
+- 独立事实核验：`grep -rn "bit_not" include/` = **0 命中**；`g++ -std=c++98 -I include -fsyntax-only` 探针 `cxx14::bit_not<int>` **编译失败**（`error: 'bit_not' is not a member of 'cxx14'`），对照 `cxx14::bit_and<int>` **通过** → “缺实现 / 1.0.4 实现”与源码一致；row 4/92 的 reason/action/evidence 已无“已提供/公开”肯定式表述（53/140/176 为“不声称已提供”否定式）。
+- 残留表述（**F5-1，非阻塞**）：row 4/92 的 `evidence` 仍写 `basis=probe: ... probe_func3.cpp PASS; include/.../functional.hpp:325-345`，但该探针实测只测 `bit_and<int>/greater<void>/logical_and<void>`，该源码段只有 `bit_and/bit_or/bit_xor` 的 using，**不含 bit_not**。建议 1.0.4 实现 bit_not 时把 evidence 改为“include/ grep 0 命中；待实现”并补 bit_not 探针。
+
+#### F2
+
+| 行 | class 前→后 | reason/action | 一致性判定 |
+|---|---|---|---|
+| runtime / concurrency / target_only / `namespace cxx14::detail`（diff :1660） | **B→D** | “内部命名空间，不属公开面” / “D 政策：保留内部名，不计公开面” | 与 `cxx14::container_adaptor_detail`、`cxx14::iterator_detail`、`cxx14::unique_ptr_detail`、`cxx14::move_detail`、`cxx14::variadic::detail` 等内部 detail 命名空间**全部为 D** 一致；**PASS** |
+
+#### F3（12 行 C→D 全部落地）
+
+| 族 | 行数 | 位置（diff 文件行号） | class 前→后 |
+|---|---:|---|---|
+| `std::operator<<(ostream&, thread::id)` | 1 | :340 | C→**D** |
+| `std::bad_array_new_length`（class/ctor/dtor/what） | 4 | :579、:593、:623、:724 | C→**D** |
+| `std::hash<error_code>`（struct/operator()） | 2 | :730、:740 | C→**D** |
+| `__cpp_lib_*`（functional `__cpp_lib_transparent_operators`；type_traits `__cpp_lib_integral_constant_callable`/`is_final`/`is_null_pointer`/`transformation_trait_aliases`） | 5 | :833；:1263、:1264、:1265、:1267 | C→**D** |
+
+- **无同类反例**（独立扫描）：
+  - 宏：全库 219 宏行现为 A59/B45/**D115、C=0**；`__cpp_lib_*` **19/19 全 D**（无 C/A/B）——“宏不定义 = 政策 D”口径已统一。
+  - hash 族：剩余 C 的 hash 相关行均为语言不可模拟（`hash<char16_t/char32_t>` 4 行需 `char16_t` 语法；`type_info::hash_code` 1 行宿主无该成员；unordered 容器 initializer_list 相关 12 行），**无“可自行实现但政策不提供”的 hash C 行**。
+  - error 剩余 C 3 行：`get_new_handler`/`get_terminate`（C++98 宿主无查询接口）、`type_info::hash_code`（宿主成员不存在），均非 policy-only；`bad_array_new_length` 4 行残留 C = 0。
+  - concurrency 剩余 C 8 行：全部为线程退出钩子族（`*_at_thread_exit`，C++98 无退出钩子 = 语言不可模拟）；`std::operator<<` 残留 C = 0。
+  - atomic 97 行 C 维持：理由为单序政策下“提供即语义谎报”（无法诚实提供弱序语义），属“不可诚实模拟”而非纯政策排除（原审计 §5.1 已确认该口径），不属 F3 同类。
+- 提交卫生（不阻塞）：c4d7c493 把 `meta-extensions.csv`/`runtime.csv` 由 **CRLF 归一为 LF**（旧 1057/1203 个 CR → 新 0），`git diff` 因此显示整文件重写；行级解析确认内容变化仅上述 19 行，审阅时勿把行尾归一误读为大规模改动。
+
+### 14.4 C++17+ 超标准独立扫描（A/B 行）
+
+- 扫描对象：**3052 条 A/B 行**（A 1472 + B 1580）的 `qualname` + `reference_declaration` + `target_declaration` + `standard_ref`；另单独扫描 **target_only A/B 1298 行**。名称表覆盖 C++17/20/23 已知设施（optional/variant/any/string_view/filesystem/apply/invoke/not_fn/is_always_equal/try_emplace/insert_or_assign/contains/is_invocable/void_t/bool_constant/as_const/is_aggregate/is_swappable/atomic_ref/jthread/format/span/ranges 等）。
+- 结果：**A/B 行真实 C++17+ 设施 = 0 行**。
+  - qualname 精确名扫描唯一命中 `std::size_t`（core/cstddef A，C++98 名称，假阳性）；无任何 C++17-only qualname。
+  - 声明文本 35 行命中，全部可解释为非判定对象/假阳性：① 14 行 container **类级 A 行**的 reference 正文含 GCC 6.4 头内 C++17 成员文本（`is_always_equal`/`try_emplace`/`insert_or_assign`/`contains`），`mismatch_fields` 为空、非该行判定对象；其中 `is_always_equal` 自身 4 行独立分类为 **D**，`try_emplace`/`insert_or_assign` 无独立“要求实现”行；② `std::make_unique`/`cxx14::make_unique` 为 **C++14** 设施（B）；③ 假阳性：`std::merge`/`list::merge`（C++98 成员）、`std::type_info` 注释词 “byte”、`cxx14::contains`（本库 variadic 扩展名，10 行全 D）。
+  - A/B 行 `standard_ref` 含 “C++17/20/23”：**0 行**；target_only A/B 1298 行 qualname 无 C++17+ std 名。
+- C/D 中的 C++17+ 记录**全部为不提供**：`__cpp_lib_*` 19 D、`is_always_equal` 4 D、atomic `value_type/difference_type` 5 D、`invoke` 1 D、`result_of` 族 4 D、`cxx14::contains` 10 D；无任何“应提供”项。
+- 沿用 §9.4 公开面观测（不变，不改变 PASS）：`cxx14::allocator` 公开成员 typedef `is_always_equal`（`include/cxx14/detail/container/allocator.hpp:313/1410`，经 `include/cxx14/memory/allocator.hpp:36` 的 using 公开）未进入 target.csv，不构成 A/B 行违规；维持原 F4-5“D 政策 + 待清理/登记”跟进。
+- 结论：**PASS**。
+
+### 14.5 文档一致性核验（F5，非分类阻塞项）
+
+`classification-summary.md` 仅把**总计数**更新为 1472/1580/297/652，分组/分模块明细表仍为修正前数值，导致同一文档内自相矛盾（例如 §3.1 合计已是 1472/1580/297/652，同表 runtime 仍写 438/**504/141/119**）。按独立复算列具体行：
+
+| # | 位置 | 现文（陈旧） | 正确值 |
+|---|---|---|---|
+| F5-a | §0 L15 分组类合计 | runtime 438/504/141/119、meta 326/219/70/441 | runtime 438/503/134/127、meta 326/219/65/446 |
+| F5-b | §0 L19、§3.4 L190/L197、§6.2 L326 target_only 构成 | B1064 / D434 | B1063 / D435 |
+| F5-c | §2.1 L61–62 组行 | 438+504+141+119=1202；326+219+70+441=1056 | 438+503+134+127=1202；326+219+65+446=1056 |
+| F5-d | §3.1 L139、§3.2 L153–154 | runtime 438/504/141/119 | runtime 438/503/134/127 |
+| F5-e | §3.3 模块表 L166/L171/L172/L178 | concurrency 114/234/9/9；error 90/87/9/6；functional 200/130/41/64；type_traits 123/77/29/22 | concurrency 114/233/8/11；error 90/87/3/12；functional 200/130/40/65；type_traits 123/77/25/26 |
+| F5-f | §3.4 L189/L197 | reference_only C254/D193；target_only B1064/D434 | C242/D205；B1063/D435 |
+| F5-g | §4.1 L210、§4.3 L239 | meta 326/**0**/326；§4.3 meta 326 | meta 326/**2**/324；§4.3 meta 324 |
+| F5-h | §5.1 L258 | runtime B 504、concurrency 234 | runtime B 503、concurrency 233 |
+| F5-i | §6.1 表（runtime concurrency/error、meta functional/type_traits、合计行和） | 9/9/41/29，行和 309 | 8/3/40/25，行和 297 |
+| F5-j | §6.1 “负向用例缺口 6 行（bad_array_new_length 4…）” | 仍含已转 D 的 bad_array_new_length 4 | 缺口剩 `get_new_handler` 1 + `type_info::hash_code` 1 = 2 |
+| F5-k | §6.2 表 L320–321 | runtime D 119（concurrency 9、error 6）；meta D 441（functional 64、type_traits 22），行和 639 | runtime D 127（concurrency 11、error 12）；meta D 446（functional 65、type_traits 26），行和 652 |
+| F5-l | §7.3 L373（L12 `cxx14::detail`） | “未计 D（按正常内部名处理）” | CSV 已 **D**（内部命名空间不属公开面），与 F2 一致 |
+| F5-m | §8.1 C1 L409（hash 族 error C 3） | error hash 族 C 3 | `hash<error_code>` 2 行已转 D，hash 族 error 剩余 C 1（`type_info::hash_code`）+ D 2 |
+
+- 影响与建议：F5 均为**文档计数/表述同步**，不涉及分类 CSV，故不改变 §14.6 的分类 PASS；但按原审计 §11.2 P1“修正后重跑闭合并重生成 summary §3/§4/§7”的验收口径，该项尚未完成。建议按分组 MD 的相同格式在 `classification-summary.md` 追加“复核修正（2026-12-15）”附录（列新总计与分组表）或按上表就地改正；纯文档操作，不需要改 CSV/源码。分组 MD（runtime.md/meta-extensions.md）已各自追加“复核修正”附录并给出正确总计（438/503/134/127、326/219/65/446），summary 缺少同类附录。
+
+### 14.6 复审判定
+
+| 门禁项 | 结果 |
+|---|---|
+| 覆盖闭合（4001 行、每行恰好一次、module×diff_type 105/105、A+B+C+D=4001） | **PASS** |
+| 修正落地（F1/F2/F3 全部；类变化恰 13 行、文本变化 6 行、无其它内容改动） | **PASS** |
+| 同类反例扫描（宏 C=0、`__cpp_lib_*` 全 D、hash/error/concurrency 剩余 C 均为语言不可模拟、内部 detail 命名空间全 D） | **PASS** |
+| C++17+（A/B 3052 行真实超标准 0；target_only A/B 无 C++17 名；C/D 相关项全为不提供） | **PASS** |
+| 计数（A 1472 / B 1580 / C 297 / D 652 = 4001；A 实现 102 / A 无动作 1370） | **PASS（与期望一致）** |
+| 文档一致性（classification-summary.md 明细表同步） | **F5 未完成（非分类阻塞，建议 tag 前补附录）** |
+
+**结论：1.0.3 分类复审 PASS → tag 分类门禁放行。** 分类数据本身已无阻塞项：F1 采用 A-impl 后 `std::bit_not` 2 行明确为 1.0.4 实现项（A 实现 102），不再存在“已提供”失实陈述；F2/F3 的 13 行类字母修正全部落地且无同类反例；A/B 行 C++17+ 为 0。唯一未完成项为 **F5（summary 明细表同步，纯文档）** 与 **F5-1（bit_not 行 evidence 表述）**：按原审计 §11.2 P1 的验收口径，F5 属 tag 前“重生成 summary”动作的残留，建议 tag 前补 summary 附录（或由 lead 明确接受随 tag 后文档修正）；除此之外分类门禁无阻塞，tag 可放行。
