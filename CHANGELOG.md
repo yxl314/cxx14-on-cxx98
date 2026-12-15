@@ -1,5 +1,25 @@
 # 变更记录
 
+## 1.0.1（2026-12-15）
+
+补丁版本：ARM64 平台补测与修复、八机严格档验收、API/门禁收口。
+
+- **测试规模**：默认 `ctest` 237 项（单元 170、集成 17、回归 41、C++14 标准模式 9）；
+  INFRA 门禁组 249 项（含 API 清单门禁）；负向用例 248 项。
+- **验收矩阵**：macarm（macOS arm64/AppleClang 21）+ pad（aarch64）+ Windows 11 +
+  CentOS 6/7 + Ubuntu 16.04/26.04 + macOS 15 共 **八机**，严格档 **84 配置 /
+  15,024 次测试执行全部通过**，0 告警/错误。
+- **修复**：ARM64 深度测试发现并修复 `type_traits` 引用折叠
+  （`is_copy_constructible<int&&>` 假阳性、`is_copy_assignable<int&&>` 假阴性）；
+  pad aarch64 严格档 PAD-001/002/003（dangling-reference、iterator declval、
+  `__is_*` 关键字降级回退）。
+- **动态检查**：ASan/UBSan/TSan（ubuntu26 clang/gcc）全绿；macarm ASan+UBSan
+  **234/234 PASS**；UBSan/valgrind 在 pad 覆盖。
+- **门禁**：默认 237/237、INFRA 249/249、覆盖率 17 模块 line/branch 100%、
+  API 清单门禁（GCC 6.4 严格 C++14）PASS。
+- **已知边界**：macOS arm64 的 `cxx14::max_align_t` 对齐 16（libc++ 为 8），
+  属已登记 B 类过对齐；Windows ARM64/32 位 ARM 未验证。
+
 ## 1.0.0（2026-12-14）
 
 首个正式版本：用纯 C++98 实现 C++14 标准库的一个可用子集。
