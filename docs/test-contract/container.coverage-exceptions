@@ -62,8 +62,8 @@ cxx14/container/vector.hpp:4144 sha=19fd5c1745d1 [defensive] _M_default_append �
 cxx14/container/vector.hpp:4504 sha=03146d138207 [measurement] tag insert 的 `&& __position == end()` 跨实例化块号合并残臂（其余 6 臂 covered，等价路径已覆盖）
 
 ## cxx14/container/map.hpp
-cxx14/container/map.hpp:506 sha=042b5ff46e38 [measurement] at() 的 `lower_bound` 短路表达式：跨实例化 lcov 块号合并残臂（block 1 全臂 covered，命中/未命中语义已覆盖）
-cxx14/container/map.hpp:515 sha=042b5ff46e38 [measurement] at() 的 `lower_bound` 短路表达式：跨实例化 lcov 块号合并残臂（block 1 全臂 covered，命中/未命中语义已覆盖）
+cxx14/container/map.hpp:516 sha=042b5ff46e38 [measurement] at() 的 `lower_bound` 短路表达式：跨实例化 lcov 块号合并残臂（block 1 全臂 covered，命中/未命中语义已覆盖；1.0.4 A 类范围+分配器构造插入 map.hpp 上方 10 行后按同源码行锚点重登记）
+cxx14/container/map.hpp:525 sha=042b5ff46e38 [measurement] at() 的 `lower_bound` 短路表达式：跨实例化 lcov 块号合并残臂（block 1 全臂 covered，命中/未命中语义已覆盖；同 516 行，1.0.4 插行后按同源码行锚点重登记）
 
 ## cxx14/container/vector.hpp —— R2 覆盖率收口追加（2026-12-11；锚点 sha 已按 7e4b410 后的头校验）
 cxx14/container/vector.hpp:283 sha=c2b7df6201fd [EH] __vector_assign_tag_impl2 的花括号收尾行：可抛拷贝赋值的 -O0 异常记账伪影（调用已抛异常时 gcov 不记该收尾块；函数体 279-282 已覆盖）

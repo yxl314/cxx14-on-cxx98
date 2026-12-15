@@ -47,13 +47,19 @@
 // pop_front，默认容器 cxx14::deque；用 vector 等无 pop_front 的容器会编译
 // 失败（负向用例固化）。
 // 默认构造拆为 queue() + explicit queue(const _Sequence&)（拷贝降级），整体
-// 移动另给 tag 载体承接；allocator 扩展构造/uses_allocator 跳过（C 类）。
+// 移动另给 tag 载体承接。
+// 分配器扩展构造（C++14 [queue.defn]：`(const Alloc&)`、`(const Container&,
+// const Alloc&)`、`(const queue&, const Alloc&)`）按 A 类实现：语义与 C++14
+// 一致（分配器传入底层容器），并用 C++14 `_Uses<_Alloc>` 的等价约束——仅当
+// `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++98 用默认实参
+// SFINAE 表达）。`uses_allocator<queue<_Tp,_Seq>, _Alloc>` 偏特化在本头末尾。
 // 逐 #if 映射见 docs/cxx14差分-02-STL.md。
 
 #include <algorithm>	// C++98 标准头：std::swap
 
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/memory/uses_allocator.hpp>	// uses_allocator / enable_if 约束
 #include <cxx14/container/deque.hpp>
 
 namespace cxx14
@@ -122,6 +128,46 @@ class queue
 
 	queue(const cxx14::tag<queue> &__x)
 		: c(cxx14::move(__x.get().c))
+	{
+	}
+
+	/**
+	 * @brief C++14 `queue(const Alloc&)` 的 C++98 形态。
+	 *
+	 * 分配器传入底层容器（`c(__a)`），与 C++14 [queue.defn] 一致。仅在
+	 * `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++14 的
+	 * `_Uses<_Alloc>` 约束；C++98 用默认实参 SFINAE 等价实现）。
+	 */
+	template <typename _Alloc>
+	explicit
+	queue(const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__a)
+	{
+	}
+
+	/**
+	 * @brief C++14 `queue(const Container&, const Alloc&)` 的 C++98 形态。
+	 * 底层容器按传入分配器构造副本（`c(__c, __a)`）。
+	 */
+	template <typename _Alloc>
+	queue(const _Sequence &__c, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__c, __a)
+	{
+	}
+
+	/**
+	 * @brief C++14 `queue(const queue&, const Alloc&)` 的 C++98 形态。
+	 * 用传入分配器复制底层容器（`c(__q.c, __a)`）。
+	 */
+	template <typename _Alloc>
+	queue(const queue &__q, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__q.c, __a)
 	{
 	}
 
@@ -364,6 +410,25 @@ swap(queue<_Tp, _Seq> &__x, queue<_Tp, _Seq> &__y)
 {
 	__x.swap(__y);
 }
+
+namespace detail
+{
+namespace memory
+{
+
+/// [queue] 23.6.3.1 / [allocator.uses.trait]：queue 的 allocator-aware 构造
+/// 由底层容器决定。C++14 原文
+/// `struct uses_allocator<queue<_Tp,_Seq>, _Alloc>
+///    : public uses_allocator<_Seq, _Alloc>::type { };`
+/// （`::type` 即 integral_constant<bool, value>，C++98 下沿用同一形态）。
+template <typename _Tp, typename _Seq, typename _Alloc>
+struct uses_allocator<queue<_Tp, _Seq>, _Alloc>
+	: uses_allocator<_Seq, _Alloc>::type
+{
+};
+
+} // namespace memory
+} // namespace detail
 
 } // namespace cxx14
 

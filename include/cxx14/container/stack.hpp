@@ -48,12 +48,18 @@
 // swap 保留 `using std::swap` 的 ADL 写法。
 // C++14 口径：默认构造由 `explicit stack(_Sequence&& = _Sequence())` 拆为
 // `stack()` + `explicit stack(const _Sequence&)`（拷贝降级），另给 tag 载体
-// 承接整体移动；allocator 扩展构造与 uses_allocator 特化按全库 C++98 约定跳过。
+// 承接整体移动。分配器扩展构造（C++14 [stack.defn]：`(const Alloc&)`、
+// `(const Container&, const Alloc&)`、`(const stack&, const Alloc&)`）按 A 类
+// 实现：语义与 C++14 一致（分配器传入底层容器），并用 C++14 `_Uses<_Alloc>`
+// 的等价约束——仅当 `uses_allocator<_Sequence, _Alloc>::value` 为真时参与
+// 重载（C++98 用默认实参 SFINAE 表达）。`uses_allocator<stack<_Tp,_Seq>,
+// _Alloc>` 偏特化在本头末尾。
 
 #include <algorithm>	// C++98 标准头：std::swap（成员 swap 的兜底/转发）
 
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/memory/uses_allocator.hpp>	// uses_allocator / enable_if 约束
 #include <cxx14/container/deque.hpp>
 
 namespace cxx14
@@ -128,6 +134,46 @@ class stack
 	/** C++14 移动构造的载体形态（C++98 无右值引用）。 */
 	stack(const cxx14::tag<stack> &__x)
 		: c(cxx14::move(__x.get().c))
+	{
+	}
+
+	/**
+	 * @brief C++14 `stack(const Alloc&)` 的 C++98 形态。
+	 *
+	 * 分配器传入底层容器（`c(__a)`），与 C++14 [stack.defn] 一致。仅在
+	 * `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++14 的
+	 * `_Uses<_Alloc>` 约束；C++98 用默认实参 SFINAE 等价实现）。
+	 */
+	template <typename _Alloc>
+	explicit
+	stack(const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__a)
+	{
+	}
+
+	/**
+	 * @brief C++14 `stack(const Container&, const Alloc&)` 的 C++98 形态。
+	 * 底层容器按传入分配器构造副本（`c(__c, __a)`）。
+	 */
+	template <typename _Alloc>
+	stack(const _Sequence &__c, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__c, __a)
+	{
+	}
+
+	/**
+	 * @brief C++14 `stack(const stack&, const Alloc&)` 的 C++98 形态。
+	 * 用传入分配器复制底层容器（`c(__q.c, __a)`）。
+	 */
+	template <typename _Alloc>
+	stack(const stack &__q, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__q.c, __a)
 	{
 	}
 
@@ -359,6 +405,25 @@ swap(stack<_Tp, _Seq> &__x, stack<_Tp, _Seq> &__y)
 {
 	__x.swap(__y);
 }
+
+namespace detail
+{
+namespace memory
+{
+
+/// [stack] 23.6.5.1 / [allocator.uses.trait]：stack 的 allocator-aware 构造
+/// 由底层容器决定。C++14 原文
+/// `struct uses_allocator<stack<_Tp,_Seq>, _Alloc>
+///    : public uses_allocator<_Seq, _Alloc>::type { };`
+/// （`::type` 即 integral_constant<bool, value>，C++98 下沿用同一形态）。
+template <typename _Tp, typename _Seq, typename _Alloc>
+struct uses_allocator<stack<_Tp, _Seq>, _Alloc>
+	: uses_allocator<_Seq, _Alloc>::type
+{
+};
+
+} // namespace memory
+} // namespace detail
 
 } // namespace cxx14
 

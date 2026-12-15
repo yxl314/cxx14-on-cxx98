@@ -229,6 +229,17 @@ namespace cxx14
 	  }
       }
 
+      /// C++14 [unord.set.cons] 分配器扩展桶数构造：仅指定桶数与分配器。
+      unordered_set(size_type __n, const allocator_type& __a)
+      : _M_h(__n, hasher(), key_equal(), __a)
+      { }
+
+      /// C++14 [unord.set.cons] 分配器扩展桶数+哈希器构造。
+      unordered_set(size_type __n, const hasher& __hf,
+		    const allocator_type& __a)
+      : _M_h(__n, __hf, key_equal(), __a)
+      { }
+
       template<typename _InputIterator>
 	unordered_set(_InputIterator __first, _InputIterator __last,
 		      const allocator_type& __a)

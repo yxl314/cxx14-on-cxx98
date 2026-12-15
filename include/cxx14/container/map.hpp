@@ -229,6 +229,16 @@ template<typename _Key, typename _Tp,
     }
 
     /**
+     *  @brief C++14 [map.cons] 分配器扩展范围构造：用 __a 分配节点，
+     *  比较器取默认值。
+     */
+    template<typename _InputIterator>
+      map(_InputIterator __first, _InputIterator __last,
+	  const allocator_type& __a)
+      : _M_t(_Compare(), _Pair_alloc_type(__a))
+      { _M_t._M_insert_unique(__first, __last); }
+
+    /**
      *  @brief  Builds a %map from a range.
      *  @param  __first  An input iterator.
      *  @param  __last  An input iterator.

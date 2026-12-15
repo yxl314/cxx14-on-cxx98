@@ -179,6 +179,16 @@ template<typename _Key, typename _Tp,
     }
 
     /**
+     *  @brief C++14 [multimap.cons] 分配器扩展范围构造：用 __a 分配节点，
+     *  比较器取默认值。
+     */
+    template<typename _InputIterator>
+      multimap(_InputIterator __first, _InputIterator __last,
+	       const allocator_type& __a)
+      : _M_t(_Compare(), _Pair_alloc_type(__a))
+      { _M_t._M_insert_equal(__first, __last); }
+
+    /**
      *  @brief 从 [__first,__last) 构造；范围已排序时 O(N)，否则 O(NlogN)。
      */
     template<typename _InputIterator>
