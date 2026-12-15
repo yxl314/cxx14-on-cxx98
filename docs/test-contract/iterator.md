@@ -220,3 +220,18 @@
 | `iterator-tag-carrier` | 3 | keep-B | `back/front/insert_insert_iterator::operator=(value_type&&)` 以 `operator=(const tag<value_type>&)` 载体提供（C++98 无右值引用）：语义等价、语法不同；宿主 std 容器不接受 `tag<T>` 载体（互操作边界，负向不绑定内部名） | #18/#19/#20（tag 载体 B 备注）；`unit/iterator/insert_iterators_test.cpp:TEST(InsertIterators, BackInserterWrites)/(FrontInserterWrites)/(InsertInserterWrites)` |
 
 > 不破坏声明：未改 `include/` 源码与既有 A/C/D 行；3 条 B 行已由既有插入迭代器用例覆盖，1.0.5 无新增测试（边界可复现）。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本组 **3** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `iterator-tag-carrier` | 3 | keep-B 3 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。插入迭代器 tag 载体与宿主 std 容器互操作边界 均为 C++98 语言/载体/元数限制，1.0.5 已把纯抽取 artifact（同族 `min`/`max` 两值、`default_delete`）升级，本组剩余项无诚实升级依据。
+- **修复（fix）：0 行**；B 类 bug 复核：本组未发现实现缺陷，边界描述/证据与1.0.5 登记一致（`插入迭代器 tag 载体与宿主 std 容器互操作边界`）。
+- **边界可复现**：插入迭代器 tag 载体与宿主 std 容器互操作边界；对应正向探针 key：`iterator:tag_carrier`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

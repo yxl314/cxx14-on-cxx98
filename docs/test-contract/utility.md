@@ -154,3 +154,22 @@
 | `utility-intseq-carrier-b` | 5 | keep-B | `make_*/index_sequence*`：C++14 alias template → C++98 struct 载体（`type`/`__type`），越界/负长度硬错；类型语义等价、语法/成员载体不同 | #33-#37；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)/(Boundaries)/(SeqAtValues)`；负向 `index_sequence_out_of_range.cpp`、`make_integer_sequence_negative_length.cpp`、`make_integer_sequence_out_of_range.cpp` |
 
 > 不破坏声明：未改 `include/` 源码；14 条 B 行均由既有正向/负向用例覆盖，1.0.5 只做边界与锚点固化。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本组 **14** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `utility-intseq-carrier-b` | 5 | keep-B 5 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `utility-exchange-b` | 1 | keep-B 1 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `utility-forward-b` | 4 | keep-B 4 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `utility-get-tag-b` | 3 | keep-B 3 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `utility-intseq-b` | 1 | keep-B 1 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。exchange/forward/get 的 tag 载体与 integer_sequence 惰性区间编码 均为 C++98 语言/载体/元数限制，1.0.5 已把纯抽取 artifact（同族 `min`/`max` 两值、`default_delete`）升级，本组剩余项无诚实升级依据。
+- **修复（fix）：0 行**；B 类 bug 复核：本组未发现实现缺陷，边界描述/证据与1.0.5 登记一致（`exchange/forward/get 的 tag 载体与 integer_sequence 惰性区间编码`）。
+- **边界可复现**：exchange/forward/get 的 tag 载体与 integer_sequence 惰性区间编码；对应正向探针 key：`utility:exchange`、`utility:forward`、`utility:get_tag`、`utility:intseq`、`utility:intseq_carrier`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

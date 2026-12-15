@@ -214,3 +214,26 @@ K7 **转换构造/赋值/转发构造的 SFINAE 参与约束（已修复）与�
 | `tuple-size-arity-b` | 1 | keep-B | `tuple_size` 变参偏特化 → 0~8 元定长特化；9+ 元硬错 | #12/#33；`unit/tuple/tuple_get_traits_test.cpp:TEST(TupleGet, TupleSizeAndElementTraits)` |
 
 > 不破坏声明：未改 `include/` 源码；193 条 B 行均由既有正向/负向用例覆盖（1 个契约族聚合多差异行）；1.0.5 只做逐组边界与锚点固化。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本组 **193** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `tuple-arity-b` | 75 | keep-B 75 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-tag-move-b` | 17 | keep-B 17 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-element-arity-b` | 2 | keep-B 2 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-pair-rvalue-b` | 12 | keep-B 12 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-swap-arity-b` | 2 | keep-B 2 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-cat-arity-b` | 55 | keep-B 55 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-creation-arity-b` | 27 | keep-B 27 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-get-rvalue-b` | 2 | keep-B 2 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `tuple-size-arity-b` | 1 | keep-B 1 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。0~8 元定长、tuple_cat 源数/总元数、forward_as_tuple 仅左值、右值 get tag 载体 均为 C++98 语言/载体/元数限制，1.0.5 已把纯抽取 artifact（同族 `min`/`max` 两值、`default_delete`）升级，本组剩余项无诚实升级依据。
+- **修复（fix）：0 行**；B 类 bug 复核：本组未发现实现缺陷，边界描述/证据与1.0.5 登记一致（`0~8 元定长、tuple_cat 源数/总元数、forward_as_tuple 仅左值、右值 get tag 载体`）。
+- **边界可复现**：0~8 元定长、tuple_cat 源数/总元数、forward_as_tuple 仅左值、右值 get tag 载体；对应正向探针 key：`tuple:arity`、`tuple:tag_move`、`tuple:cat_arity`、`tuple:creation_arity`、`tuple:element`、`tuple:get_tag`、`tuple:pair_rvalue`、`tuple:size`、`tuple:swap`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

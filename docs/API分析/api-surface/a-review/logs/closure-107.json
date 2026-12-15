@@ -1,0 +1,194 @@
+{
+  "result": "PASS",
+  "failures": [],
+  "frozen": {
+    "core": {
+      "D": 79,
+      "C": 98,
+      "B": 852,
+      "A": 696
+    },
+    "runtime": {
+      "A": 438,
+      "D": 127,
+      "C": 134,
+      "B": 503
+    },
+    "meta-extensions": {
+      "A": 326,
+      "D": 446,
+      "B": 219,
+      "C": 65
+    },
+    "bitset": {
+      "B": 6,
+      "A": 12
+    }
+  },
+  "upgrade_a": {
+    "core": [
+      7,
+      8,
+      9,
+      10,
+      1323
+    ],
+    "runtime": [
+      1126
+    ],
+    "meta-extensions": [
+      1,
+      16,
+      17,
+      18
+    ]
+  },
+  "per_group": {
+    "core": {
+      "rows": 701,
+      "pass": 697,
+      "fixed": 4,
+      "downgraded": 0,
+      "expected_rows": 701
+    },
+    "runtime": {
+      "rows": 439,
+      "pass": 419,
+      "fixed": 6,
+      "downgraded": 14,
+      "expected_rows": 439
+    },
+    "meta-extensions": {
+      "rows": 342,
+      "pass": 338,
+      "fixed": 4,
+      "downgraded": 0,
+      "expected_rows": 342
+    }
+  },
+  "totals": {
+    "a_rows": 1482,
+    "pass": 1454,
+    "fixed": 14,
+    "downgraded": 14,
+    "a_after": 1468,
+    "b_after_delta": 14,
+    "a_107": 1468,
+    "b_107": 1584,
+    "c_107": 297,
+    "d_107": 652,
+    "total": 4001
+  },
+  "downgraded_rows": [
+    {
+      "group": "runtime",
+      "row_id": 249,
+      "module": "concurrency",
+      "qualname": "std::future::future"
+    },
+    {
+      "group": "runtime",
+      "row_id": 252,
+      "module": "concurrency",
+      "qualname": "std::future::future<type-parameter-0-0 &>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 294,
+      "module": "concurrency",
+      "qualname": "std::packaged_task::packaged_task<type-parameter-0-0 (type-parameter-0-1...)>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 298,
+      "module": "concurrency",
+      "qualname": "std::promise::promise"
+    },
+    {
+      "group": "runtime",
+      "row_id": 300,
+      "module": "concurrency",
+      "qualname": "std::promise::promise<_Res>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 302,
+      "module": "concurrency",
+      "qualname": "std::promise::promise<type-parameter-0-0 &>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 311,
+      "module": "concurrency",
+      "qualname": "std::future::operator="
+    },
+    {
+      "group": "runtime",
+      "row_id": 312,
+      "module": "concurrency",
+      "qualname": "std::future::operator="
+    },
+    {
+      "group": "runtime",
+      "row_id": 888,
+      "module": "concurrency",
+      "qualname": "cxx14::future::swap"
+    },
+    {
+      "group": "runtime",
+      "row_id": 897,
+      "module": "concurrency",
+      "qualname": "cxx14::shared_future::swap"
+    },
+    {
+      "group": "runtime",
+      "row_id": 1025,
+      "module": "chrono",
+      "qualname": "std::chrono::duration::duration<_Rep, _Period>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 1061,
+      "module": "concurrency",
+      "qualname": "std::packaged_task"
+    },
+    {
+      "group": "runtime",
+      "row_id": 1065,
+      "module": "concurrency",
+      "qualname": "std::future::future<_Res>"
+    },
+    {
+      "group": "runtime",
+      "row_id": 1103,
+      "module": "concurrency",
+      "qualname": "std::future::operator="
+    }
+  ],
+  "per_group_modules": {
+    "core": {
+      "algorithm": 116,
+      "container": 264,
+      "iterator": 72,
+      "memory": 100,
+      "tuple": 28,
+      "utility": 21,
+      "cstddef": 6,
+      "cstdint": 85,
+      "typeindex": 9
+    },
+    "runtime": {
+      "atomic": 106,
+      "chrono": 84,
+      "concurrency": 114,
+      "error": 91,
+      "smart_ptr": 44
+    },
+    "meta-extensions": {
+      "functional": 200,
+      "type_traits": 123,
+      "move": 3,
+      "bitset": 16
+    }
+  }
+}

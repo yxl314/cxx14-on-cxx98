@@ -158,6 +158,16 @@ __aligned_free(void* __p)
       throw()
       { }
 
+      // cxx14 适配（非 GCC 原文）：显式给出同型拷贝赋值。GCC 6.4 原文只有
+      // 用户声明拷贝构造、没有拷贝赋值；C++14 消费方（-std=c++14 -Werror）
+      // 对 tag 移动赋值路径做 `allocator = allocator` 时触发
+      // -Werror=deprecated-copy（无状态分配器，语义与隐式逐成员赋值一致）。
+      // 见 1.0.8 BUG-108-B-CORE-01。
+      new_allocator&
+      operator=(const new_allocator&)
+      throw()
+      { return *this; }
+
       template<typename _Tp1>
         new_allocator(const new_allocator<_Tp1>&)
 	throw()
@@ -277,6 +287,13 @@ template<typename _Tp>
     throw()
     : new_allocator<_Tp>(__a)
     { }
+
+    // cxx14 适配（非 GCC 原文）：同型拷贝赋值（语义同隐式逐成员赋值；
+    // 见下面 new_allocator::operator= 的 -Wdeprecated-copy 说明）。
+    __allocator_base&
+    operator=(const __allocator_base&)
+    throw()
+    { return *this; }
   };
 
 // allocator（GCC: bits/allocator.h 的 C++98 分支，逐字保留）
@@ -316,6 +333,14 @@ template<typename _Tp>
 
       allocator(const allocator& __a) throw()
       : __allocator_base<_Tp>(__a) { }
+
+      // cxx14 适配（非 GCC 原文）：显式同型拷贝赋值。GCC 6.4 原文只有用户
+      // 声明拷贝构造，C++14 消费方在 tag 移动赋值路径（allocator 相等搬家）
+      // 中以 `__one = __two` 触发 -Werror=deprecated-copy —— 无状态分配器，
+      // 语义与隐式逐成员赋值等价。见 1.0.8 BUG-108-B-CORE-01。
+      allocator&
+      operator=(const allocator&) throw()
+      { return *this; }
 
       template<typename _Tp1>
         allocator(const allocator<_Tp1>&) throw() { }

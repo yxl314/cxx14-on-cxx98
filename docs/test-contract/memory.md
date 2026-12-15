@@ -216,3 +216,18 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 | `memory-smartptr-forward` | 2 | upgrade-A 1（`default_delete`）+ keep-B 1（`make_unique`） | `default_delete`：唯一实体 owner=smart_ptr，`memory.hpp:31,44` 只做同一实体 using 转发，语义等价、无调用点差异（原 B 只反映模块归属/抽取口径，不是语义近似）→ **升 A**；`make_unique`：工厂语义在 smart_ptr 判 B（0~8 元定长、非 wrapper 实参 `const&` 转发、tag 载体透传），memory 侧同名公开面**继承该边界**，聚合头可达性等价但工厂元数/转发不升级 → 保留 B | #41（1.0.5 改 A/B 拆分）+ smart_ptr U15/U16/U17；`unit/memory/memory_smoke_test.cpp:TEST(MemorySmoke, DefaultDeleteAndMakeUniqueReachable)`；`unit/smart_ptr/unique_ptr_array_test.cpp`；`unit/smart_ptr/unique_ptr_make_test.cpp` |
 
 > 不破坏声明：未改 `include/` 源码；`memory.hpp` 的转发形态不变，1.0.5 只订正分类/契约。#41 的 `default_delete` 升级与 runtime.csv 对同实体（smart_ptr 侧 default_delete 行）的 A 判定一致。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本组 **1** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `memory-smartptr-forward` | 1 | keep-B 1 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。make_unique 工厂元数/转发（owner=smart_ptr 判 B） 均为 C++98 语言/载体/元数限制，1.0.5 已把纯抽取 artifact（同族 `min`/`max` 两值、`default_delete`）升级，本组剩余项无诚实升级依据。
+- **修复（fix）：0 行**；B 类 bug 复核：本组未发现实现缺陷，边界描述/证据与1.0.5 登记一致（`make_unique 工厂元数/转发（owner=smart_ptr 判 B）`）。
+- **边界可复现**：make_unique 工厂元数/转发（owner=smart_ptr 判 B）；对应正向探针 key：`memory:make_unique_forward`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

@@ -1,0 +1,195 @@
+{
+  "rows": 847,
+  "disposition": {
+    "keep": 831,
+    "fix": 16
+  },
+  "modules": {
+    "algorithm": {
+      "rows": 5,
+      "disposition": {
+        "keep": 5
+      }
+    },
+    "container": {
+      "rows": 631,
+      "disposition": {
+        "keep": 615,
+        "fix": 16
+      }
+    },
+    "iterator": {
+      "rows": 3,
+      "disposition": {
+        "keep": 3
+      }
+    },
+    "memory": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    },
+    "tuple": {
+      "rows": 193,
+      "disposition": {
+        "keep": 193
+      }
+    },
+    "utility": {
+      "rows": 14,
+      "disposition": {
+        "keep": 14
+      }
+    }
+  },
+  "groups": {
+    "algorithm/algorithm-minmax-value": {
+      "rows": 2,
+      "disposition": {
+        "keep": 2
+      }
+    },
+    "algorithm/algorithm-move-tag": {
+      "rows": 2,
+      "disposition": {
+        "keep": 2
+      }
+    },
+    "algorithm/algorithm-shuffle": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    },
+    "container/container-kindmix-tag": {
+      "rows": 6,
+      "disposition": {
+        "keep": 6
+      }
+    },
+    "container/container-tag-rvalue": {
+      "rows": 90,
+      "disposition": {
+        "keep": 74,
+        "fix": 16
+      }
+    },
+    "container/container-emplace": {
+      "rows": 499,
+      "disposition": {
+        "keep": 499
+      }
+    },
+    "container/container-transparent": {
+      "rows": 36,
+      "disposition": {
+        "keep": 36
+      }
+    },
+    "iterator/iterator-tag-carrier": {
+      "rows": 3,
+      "disposition": {
+        "keep": 3
+      }
+    },
+    "memory/memory-smartptr-forward": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    },
+    "tuple/tuple-arity-b": {
+      "rows": 75,
+      "disposition": {
+        "keep": 75
+      }
+    },
+    "tuple/tuple-tag-move-b": {
+      "rows": 17,
+      "disposition": {
+        "keep": 17
+      }
+    },
+    "tuple/tuple-element-arity-b": {
+      "rows": 2,
+      "disposition": {
+        "keep": 2
+      }
+    },
+    "tuple/tuple-pair-rvalue-b": {
+      "rows": 12,
+      "disposition": {
+        "keep": 12
+      }
+    },
+    "tuple/tuple-swap-arity-b": {
+      "rows": 2,
+      "disposition": {
+        "keep": 2
+      }
+    },
+    "tuple/tuple-cat-arity-b": {
+      "rows": 55,
+      "disposition": {
+        "keep": 55
+      }
+    },
+    "tuple/tuple-creation-arity-b": {
+      "rows": 27,
+      "disposition": {
+        "keep": 27
+      }
+    },
+    "tuple/tuple-get-rvalue-b": {
+      "rows": 2,
+      "disposition": {
+        "keep": 2
+      }
+    },
+    "tuple/tuple-size-arity-b": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    },
+    "utility/utility-intseq-carrier-b": {
+      "rows": 5,
+      "disposition": {
+        "keep": 5
+      }
+    },
+    "utility/utility-exchange-b": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    },
+    "utility/utility-forward-b": {
+      "rows": 4,
+      "disposition": {
+        "keep": 4
+      }
+    },
+    "utility/utility-get-tag-b": {
+      "rows": 3,
+      "disposition": {
+        "keep": 3
+      }
+    },
+    "utility/utility-intseq-b": {
+      "rows": 1,
+      "disposition": {
+        "keep": 1
+      }
+    }
+  },
+  "probe_keys": 25,
+  "probe_fail": [],
+  "negative_probes": 12,
+  "negative_fail": [],
+  "consumer_cxx14_strict": "PASS",
+  "stale_test_rows": 0,
+  "bad_anchor_rows": 0,
+  "closure": true
+}

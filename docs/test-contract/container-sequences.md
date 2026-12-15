@@ -311,3 +311,19 @@
 |（继承边界）| — | keep-B | `emplace* >8 元`、move-only 经拷贝入口、`forward_list::splice_after` 空区间、`deque::shrink_to_fit` move-only、`max_size` 基线口径按既有 #121-#125 保留 | #121-#125；`unit/container/seq_boundaries_test.cpp` 对应 TEST；负向 `neg_sequence_*` 族 |
 
 > 不破坏声明：未改 `include/` 源码；1.0.5 只新增 9 元负向用例把「0~8 定长上限」从文档承诺变成可复现门禁，既有正向/负向断言未改。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本契约范围 **534** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `container-emplace` | 499 | keep-B 499 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `container-tag-rvalue(序列容器)` | 35 | keep-B 30 / fix 5 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。B 边界均为 C++98 语言/载体/元数限制；1.0.5 已把纯抽取 artifact（min/max 两值、default_delete）升级，本契约范围剩余项无诚实升级依据。
+- **修复（fix）：本契约范围 5 行（全仓 16 行，其余 11 行见 `container-associative.md` §10）** tag 移动赋值入口——`BUG-108-B-CORE-01`：`include/cxx14/detail/container/allocator.hpp` 三个分配器类补同型拷贝赋值，消除 C++14 消费方严格档 `-Werror=deprecated-copy`（tag 移动赋值路径）；B 边界（tag 载体 + allocator 运行期相等性分派）不变。回归：`b-review/probes/consumer_cxx14_strict.cpp` 修前 FAIL（5 处错误）/ 修后 PASS；永久 C++98 可编译性锚点 `tests/unit/container/allocator_copy_assign_test.cpp`。
+- **边界可复现**：`container:emplace_seq`、`container:emplace_assoc`、`container:emplace_forwarding`、`container:kindmix_tag`、`container:tag_move`、`container:transparent`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

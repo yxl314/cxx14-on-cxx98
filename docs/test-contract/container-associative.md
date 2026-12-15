@@ -235,3 +235,20 @@
 | `container-transparent` | 36 | fix（1.0.5 补证据） | C++14 透明比较器异构查找以成员模板 + `is_transparent` SFINAE 表达；仅有序容器提供，无序容器异构查找（C++20）不提供。原用例用可隐式转 `int` 的 `long`，**无法区分「透明成员模板」与「先转 key_type」**；1.0.5 补不可隐式转换的异构键用例后边界可复现；诊断面仍依赖编译器成员模板能力，保留 B | #7；`unit/container/assoc_transparent_lookup_test.cpp` 4 族 + **1.0.5 新增** `TEST(AssocTransparent, HeterogeneousLookupWithoutConversion)`（`TaggedKey` 不可转换）；负向 `neg_unordered_no_hetero_lookup.cpp` |
 
 > 不破坏声明：未改 `include/` 源码与既有 A/C/D 行；1.0.5 只补透明查找不可转换异构键证据与关联容器 emplace 9 元负向用例。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本契约范围 **97** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `container-tag-rvalue(关联/适配器)` | 55 | keep-B 44 / fix 11 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `container-kindmix-tag` | 6 | keep-B 6 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `container-transparent` | 36 | keep-B 36 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。B 边界均为 C++98 语言/载体/元数限制；1.0.5 已把纯抽取 artifact（min/max 两值、default_delete）升级，本契约范围剩余项无诚实升级依据。
+- **修复（fix）：本契约范围 11 行（全仓 16 行，另 5 行见 `container-sequences.md` §10）** tag 移动赋值入口——`BUG-108-B-CORE-01`：`include/cxx14/detail/container/allocator.hpp` 三个分配器类补同型拷贝赋值，消除 C++14 消费方严格档 `-Werror=deprecated-copy`（tag 移动赋值路径）；B 边界（tag 载体 + allocator 运行期相等性分派）不变。回归：`b-review/probes/consumer_cxx14_strict.cpp` 修前 FAIL（5 处错误）/ 修后 PASS；永久 C++98 可编译性锚点 `tests/unit/container/allocator_copy_assign_test.cpp`。
+- **边界可复现**：`container:emplace_seq`、`container:emplace_assoc`、`container:emplace_forwarding`、`container:kindmix_tag`、`container:tag_move`、`container:transparent`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

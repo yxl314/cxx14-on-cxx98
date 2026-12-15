@@ -254,3 +254,20 @@
 | `algorithm-shuffle` | 1 | fix（1.0.5 补证据） | 引擎接口 = `gen(n)` 返回 `[0,n)`（C++14 URBG 的 C++98 载体，非 URBG）；形参为非 const 左值引用（无转发引用）→ 临时/const 引擎不可绑定。原用例未锁定不可绑定边界 | #46；`unit/algorithm/modify_test.cpp:TEST(AlgorithmModify, ShuffleEngineContractAndDeterminism)`；`unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, ShuffleEngineCallsLinear)`；**1.0.5 新增** `negative/algorithm/neg_algorithm_shuffle_temporary_engine.cpp` |
 
 > 不破坏声明：本次未改 `include/` 源码与既有 A/C/D 行；新增负向用例只锁定既有 B 边界；`min`/`max` 升 A 不改实现（仅订正分类与契约）。
+
+## 10. 1.0.8 B 类收口复核（task-35）
+
+> 输入：1.0.3 冻结 `classification/core.csv`（core B=852）－1.0.5 `upgrade-A` 5 = **847 条 core B**；本组 **5** 条。逐行处置（keep/upgrade/fix + evidence）见 `docs/API分析/api-surface/b-review/core.csv`，汇总见 `b-review/core.md`。
+> 复核证据：`b-review/probes/probe_b_boundaries.cpp`（C++98 严格档正向边界探针）+ `b-review/probes/negative/*.cpp`（边界编译失败锁定）+ `b-review/probes/consumer_cxx14_strict.cpp`（C++14 消费方严格档回归）。
+
+| 组 | B 行 | 1.0.8 处置 | 复核结论 |
+|---|---:|---|---|
+| `algorithm-minmax-value` | 2 | keep-B 2 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `algorithm-move-tag` | 2 | keep-B 2 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+| `algorithm-shuffle` | 1 | keep-B 1 | 边界可复现（正向探针 + 负向片段 + 契约/测试锚点齐全）；不升级 A（C++98 语言限制/载体形态，不冒充等价） |
+
+- **升级 A：0 行**。算法版 min/max/minmax/move/shuffle 的 C++98 语言限制（按值返回、tag 载体、引擎接口） 均为 C++98 语言/载体/元数限制，1.0.5 已把纯抽取 artifact（同族 `min`/`max` 两值、`default_delete`）升级，本组剩余项无诚实升级依据。
+- **修复（fix）：0 行**；B 类 bug 复核：本组未发现实现缺陷，边界描述/证据与1.0.5 登记一致（`算法版 min/max/minmax/move/shuffle 的 C++98 语言限制（按值返回、tag 载体、引擎接口）`）。
+- **边界可复现**：算法版 min/max/minmax/move/shuffle 的 C++98 语言限制（按值返回、tag 载体、引擎接口）；对应正向探针 key：`algorithm:minmax_value`、`algorithm:move_tag`、`algorithm:shuffle_engine`。
+
+> 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。

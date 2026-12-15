@@ -31,6 +31,6 @@
 ## 阅读与口径
 
 - 每篇包含：范围/公开头、A/B/C/D 分类表、与 GCC6.4 差异、C++98 inherited vs C++14 delta、契约/测试锚点。
-- 1.0.3 分类冻结件：`../api-surface/classification/` 与 `../api-surface/classification-summary.md`；1.0.5 升级口径：`../api-surface/classification-1.0.5.md`。
+- 1.0.3 分类冻结件：`../api-surface/classification/` 与 `../api-surface/classification-summary.md`；1.0.5 升级口径：`../api-surface/classification-1.0.5.md`；1.0.7 A 复审后口径（A1468 / B1584 / C297 / D652）：`../api-surface/classification-1.0.7.md`。
 - C++98 可直接使用清单：`../api-surface/classification-cxx98-baseline.md`。
 - 逐条契约：`../../test-contract/README.md`。
