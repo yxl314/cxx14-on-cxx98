@@ -272,3 +272,18 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 - 删除 `using ::std::numeric_limits;`：`cxx14::numeric_limits` 不再是公开名（本库没有 `<limits>` 模块）；`duration_values` 等内部实现改 `::std::numeric_limits` 限定，语义/布局不变。
 - 负向锁定：`tests/negative/chrono/neg_numeric_limits_not_exported.cpp`（NEG-LINE：`cxx14::numeric_limits<int>` 必须编译失败）。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 11. 1.0.5 B 类处置（task-27，runtime 组）
+
+> 输入：`docs/API分析/api-surface/classification/runtime.csv` 的 chrono **B 14 行**；逐行 disposition
+> 见 `docs/API分析/api-surface/b-actions/runtime.csv`（`family=chrono-*`），摘要见 `b-actions/runtime.md`
+> §2/§3.2/§4.2。
+
+| 族 | 行数 | 处置 | 可复现边界（C++98 / platform） | 契约/测试锚点 |
+|---|---:|---|---|---|
+| ratio 四则 alias-template | 4 | 保留 B | C++14 `ratio_add/subtract/multiply/divide` 是 **alias template**（类型身份 = 归一化 `ratio`）；C++98 只能类模板 → `::type/num/den` 用法等价，但 `is_same<ratio_add<A,B>, ratio<...>>` 为 **false**（类型身份不可复现） | #4–#7（类列按 1.0.3 分类复核为 B，见 `classification-summary.md` §7.1）；`unit/chrono/ratio_test.cpp:TEST(ChronoRatio, AliasTemplateIdentityBoundary)` |
+| `duration::operator%=(rep/duration)` | 2 | 保留 B（**复核不升级**） | GCC 6.4 用 `template<typename _Rep2 = rep> enable_if<!treat_as_floating_point<_Rep2>::value>` 在浮点 `rep` 时制造 SFINAE 软失败；**C++98 禁止函数模板默认实参**（C++11 起才允许），普通成员在浮点 rep 调用时为函数体硬错误（合法程序行为一致，拒绝形态不同）；改成 `const _Rep2&` 会改变 `duration<int> %= 3.7` 语义、类级策略基类会改公开基类/API——均不采用 | #51；正向后向 `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ModAssignRepBoundary)`（含 `%= 3.7` 隐式转换）；负向 `tests/negative/chrono/neg_duration_mod_float_rep.cpp` |
+| 能力/时钟源宏 `CXX14_CHRONO_HAS_*` / `CXX14_CLOCK_SOURCE_*` | 8 | 保留 B | 非标准公开名；C++98 无平台能力探测设施，能力宏是条件编译唯一通道；值随 OS 后端（POSIX gettimeofday/clock_gettime、win32 QPC、single time()）变化 | #52/#56；`unit/chrono/clock_test.cpp:TEST(ChronoClock, PrecisionAndEpochBoundaries)` |
+
+- 闭合：chrono B `14 = 4 + 2 + 8`。
+- 1.0.5 **无新增实现**；未把别名身份/浮点 rep 的拒绝形态近似冒充 A。

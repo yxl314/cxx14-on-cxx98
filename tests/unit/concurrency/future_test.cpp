@@ -356,3 +356,33 @@ TEST(LaunchPolicy, BitwiseComposition)
   EXPECT_EQ(0, static_cast<int>(a ^ a));
   EXPECT_EQ(static_cast<int>(both), static_cast<int>(a | d));
 }
+
+// CONTRACT: concurrency:21（runtime.csv `concurrency-enum模拟` 23 行；契约
+// #13/#20/#21/#22 模拟机制）—— C++14 的 enum class 在 C++98 用
+// `struct X { enum _enum {...}; X(_enum); operator _enum(); }` 模拟：
+// `X::enumerator` 的静态类型是 `X::_enum`（可隐式转 int），`X` 本身是 struct
+// （不是枚举类型、无 scoped enum 的强类型约束）。该可观察边界在此锁定，
+// 防止把模拟冒充为真 enum class。
+TEST(FutureStatus, ScopedEnumSimulationBoundary)
+{
+  // 枚举值：future_status { ready=0, timeout=1, deferred=2 }
+  EXPECT_EQ(0, static_cast<int>(cxx14::future_status::ready));
+  EXPECT_EQ(1, static_cast<int>(cxx14::future_status::timeout));
+  EXPECT_EQ(2, static_cast<int>(cxx14::future_status::deferred));
+
+  // launch { async=1, deferred=2, any=3 }（按位组合的位模式与 std 一致）
+  EXPECT_EQ(1, static_cast<int>(cxx14::launch::async));
+  EXPECT_EQ(2, static_cast<int>(cxx14::launch::deferred));
+  EXPECT_EQ(3, static_cast<int>(cxx14::launch::any));
+
+  // 模拟类型可隐式接收 `_enum`（保住 `X::enumerator` 拼写）：
+  cxx14::future_status status = cxx14::future_status::timeout;
+  cxx14::launch policy = cxx14::launch::deferred;
+  EXPECT_EQ(1, static_cast<int>(status));
+  EXPECT_EQ(2, static_cast<int>(policy));
+
+  // 边界：模拟进行位运算时须显式转 _enum（operator| 由库提供，语义等价）。
+  const cxx14::launch combined =
+      cxx14::launch::async | cxx14::launch::deferred;
+  EXPECT_EQ(3, static_cast<int>(combined));
+}

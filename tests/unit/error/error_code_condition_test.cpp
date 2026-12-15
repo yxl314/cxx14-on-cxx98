@@ -151,6 +151,12 @@ TEST(ErrorCode, TraitsAndCustomEnumConversion)
 {
   EXPECT_FALSE((cxx14::is_error_code_enum<int>::value));
   EXPECT_FALSE((cxx14::is_error_condition_enum<int>::value));
+  // 1.0.5 B-UP1（task-27）：libstdc++ 只特化 `is_error_condition_enum<errc>`；
+  // 本库 errc 是 scoped enum 模拟（值类型 errc::_enum），双特化使
+  // `is_error_condition_enum<errc>` 取到与 std 相同的 true，同时保留
+  // `error_condition ec = errc::x;` 的可用性。
+  EXPECT_TRUE((cxx14::is_error_condition_enum<cxx14::errc>::value));
+  EXPECT_FALSE((cxx14::is_error_code_enum<cxx14::errc>::value));
   EXPECT_FALSE((cxx14::is_error_code_enum<cxx14::errc::_enum>::value));
   EXPECT_TRUE((cxx14::is_error_condition_enum<cxx14::errc::_enum>::value));
 

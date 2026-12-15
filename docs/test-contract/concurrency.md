@@ -269,3 +269,20 @@
 - 标准公开成员 `thread::native_handle_type` / `native_handle()` 不变。
 - 负向锁定：`tests/negative/concurrency/neg_native_names_not_exported.cpp`、`neg_execute_native_thread_routine_not_exported.cpp`。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 9. 1.0.5 B 类处置（task-27，runtime 组）
+
+> 输入：`docs/API分析/api-surface/classification/runtime.csv` 的 concurrency **B 233 行**；逐行
+> disposition 见 `docs/API分析/api-surface/b-actions/runtime.csv`（`family=concurrency-*`），摘要见
+> `b-actions/runtime.md` §2/§4.3。处置口径：保留 B（无升级 A 行）。
+
+| 族 | 行数 | 处置 | 可复现边界（C++98 / platform） | 契约/测试锚点 |
+|---|---:|---|---|---|
+| arity（变参→0~8 元） | 131 | 保留 B | C++98 无变参模板/转发引用/`decltype`：`async`/`call_once`/`packaged_task`/`thread`/`lock`/`try_lock`/`swap` 等**0~8 元定长重载**；9 元起不提供；2~8 元非 wrapper 实参按 `const&` 转发；`async` 类函数对象需 `result_type` | #9/#10/#18/#19；正向后向 `unit/concurrency/async_test.cpp:TEST(Async, LaunchEnumPolicyZeroToEightArguments)` 等；负向新增 `tests/negative/concurrency/neg_async_nine_args.cpp`、`neg_packaged_task_nine_signature_args.cpp`、`neg_call_once_nine_args.cpp`、`neg_thread_nine_args.cpp` |
+| tag 移动 | 71 | 保留 B | C++98 无右值引用/移动语义：`cxx14::tag<T>` 载体（O(1) 接管共享状态/所有权、源置空），源级需 `cxx14::move`，异常规范 `noexcept`→`throw()`/无规格；`packaged_task` 移动赋值经基类 `using _Ops::operator=` 提供 | #1/#7/#15–#18/#25/#26；`unit/concurrency/{future,promise,packaged_task,shared_future,thread}_test.cpp` 的 tag 移动/交换用例 |
+| enum 模拟（`cv_status`/`future_errc`/`future_status`/`launch`） | 23 | 保留 B | C++11 `enum class` → `struct X { enum _enum; X(_enum); operator _enum(); }`：`X::enumerator` 拼写/值等价、可隐式转 `_enum/int`，但 `X` 是 struct（不可作枚举模板实参/无强类型）；`launch` 位运算与 `is_error_code_enum<future_errc::_enum>` 特化为模拟配套 | #13/#20–#22、§7.1；`unit/concurrency/future_test.cpp:TEST(FutureStatus, ScopedEnumSimulationBoundary)`（新增）、`TEST(FutureStatus, EnumeratorsDistinct)`、`TEST(LaunchPolicy, BitwiseComposition)` |
+| 安全 bool（`unique_lock`/`shared_lock::operator bool`） | 7 | 保留 B | C++98 无 `explicit operator bool` → 成员函数指针安全 bool（可隐式转 `bool`，std 为 explicit） | #7/#25；`unit/concurrency/lock_test.cpp`、`unit/concurrency/mutex_test.cpp` 的安全 bool 用例 |
+| 线程退出钩子 `notify_all_at_thread_exit` | 1 | 保留 B | reference 漏采；本库以线程专有数据（TSS）析构器等价实现，通知发生在线程退出阶段 | #14；`unit/concurrency/condition_variable_test.cpp`（线程退出通知用例） |
+
+- 闭合：concurrency B `233 = 131 + 71 + 23 + 7 + 1`。
+- 1.0.5 **无新增实现**；未把 9 元上限/tag 载体/enum 模拟近似冒充 A。

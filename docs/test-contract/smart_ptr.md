@@ -244,3 +244,18 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 - `unique_ptr_detail` 命名空间（含 `_Ref_tuple`/`_Unique_ptr_ops`/`swap` 等）移入 `detail::smart_ptr`；`get_deleter()` 返回类型拼写随之改为 `detail::smart_ptr::_Const_deleter_ref<...>`（同一实体，语义等价）。
 - 公开 `cxx14::get` 的 `_Ref_tuple` 内部重载仍保留（classification D，2 行），留待 1.0.4 处理；本版未扩大范围。
 - 负向锁定：NEG-21/22；契约对账见 `docs/API分析/api-surface/prune-report.md`。
+
+## §9 1.0.5 B 类处置（task-27，runtime 组）
+
+> 输入：`docs/API分析/api-surface/classification/runtime.csv` 的 smart_ptr **B 71 行**；逐行
+> disposition 见 `docs/API分析/api-surface/b-actions/runtime.csv`（`family=smart_ptr-*`），摘要见
+> `b-actions/runtime.md` §2/§4.5。处置口径：保留 B（无升级 A 行）。
+
+| 族 | 行数 | 处置 | 可复现边界（C++98 / platform） | 契约/测试锚点 |
+|---|---:|---|---|---|
+| 工厂 arity（变参→0~8 元） | 36 | 保留 B | `make_shared`/`allocate_shared`/`make_unique` 变参工厂 → **0~8 元定长重载**（9 元起不提供）；单次分配/`ref`/`cref` 解包；**2~8 元非 wrapper 实参 `const&` 转发**（C++98 无完美转发） | S14/S15/U16；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, arities_one_to_eight)`、`unit/smart_ptr/unique_ptr_make_test.cpp:TEST(UniquePtrMakeUnique, arities_one_to_eight)`；负向新增 `tests/negative/smart_ptr/neg_make_shared_nine_args.cpp`、`neg_make_unique_nine_args.cpp` |
+| tag 移动 | 31 | 保留 B | C++98 无右值引用/移动语义：`cxx14::tag<T>` 载体（`unique_ptr`/`shared_ptr` 移动构造/赋值/转换，O(1) 接管、源置空），源级需 `cxx14::move` | U4/S4；`unit/smart_ptr/{unique_ptr,shared_ptr}_test.cpp` 的 tag 移动/交换用例 |
+| 安全 bool（`unique_ptr::operator bool`） | 4 | 保留 B | C++98 无 `explicit operator bool` → 成员函数指针 `_UnspecifiedBoolType` 安全 bool（可隐式转 `bool`） | U11；`unit/smart_ptr/unique_ptr_test.cpp` 的安全 bool 用例 |
+
+- 闭合：smart_ptr B `71 = 36 + 31 + 4`。
+- 1.0.5 **无新增实现**；未把 9 元上限/`const&` 转发/tag 载体近似冒充 A。

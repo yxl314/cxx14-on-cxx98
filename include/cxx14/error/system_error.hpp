@@ -199,6 +199,18 @@ struct errc
     };
 };
 
+// 1.0.5 B-UP1（task-27）：GCC 6.4 的 `<system_error>` 只对 `errc` 本身特化
+// `is_error_condition_enum`（std 里 errc 是 enum class，特化对象就是 `errc`）。
+// 本库 errc 是 `struct errc { enum _enum {...}; }` 的 scoped enum 模拟，枚举值
+// 的静态类型是 `errc::_enum`；为同时保持 `error_condition ec = errc::x;` 可用
+// （特化 `_enum`）与 libstdc++ 的 trait 可观察值（特化 `errc`），这里**双特化**。
+// 边界：`errc` 是 struct 而非 enum（kind 仍是模拟），`is_error_code_enum<errc>`
+// 仍为 false（与 GCC 6.4 一致）。
+template <>
+struct is_error_condition_enum<errc> : public true_type
+{
+};
+
 template <>
 struct is_error_condition_enum<errc::_enum> : public true_type
 {

@@ -309,3 +309,20 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 - **A 证据（差分对拍）**：`tests/unit/error/error_std_exception_hierarchy_test.cpp` 17 个 TEST 逐条断言「`cxx14::X` 与 `std::X` 类型同一」（`cxx14::is_same`），并覆盖两种标准构造来源（`const char*`/`std::string`）、拷贝构造/赋值、`what()` 文本、`std::exception`/`logic_error`/`runtime_error` 可捕获性；`type_info` 覆盖 `name`/`before`/`==`/`!=` 与 `typeid` 实体同一；`nothrow` 覆盖地址同一；`set_new_handler` 覆盖函数指针同一与往返。
 - **type_info 跨 ABI 结论**：不引入 ABI 风险——`using ::std::type_info` 保证编译器创建的 `typeid` 对象与 `cxx14::type_info` 是同一类型，跨 TU/跨模块比较一致；未重实现 RTTI 布局。C++11 的 `hash_code` 在 C++98 宿主不存在，保持 C 类（#52 负向）；`bad_array_new_length` 保持 D 政策（#53 负向）。
 - **门禁**：`ctest -L cxx14_module_error` 5/5；`contract_refs` PASS（#34–#50 每行均有 `// CONTRACT:` 标记）；`run_negative_tests.py` 16/16 PASS；`test_purity.py`/`check_test_includes.py`/`layout_guard` PASS；`api_inventory_guard` 的生成物 `docs/API分析/api-inventory-report.md` 已按新公开面重新生成（error target 64→81，仅新增 using 别名；顶层 missing 仍为 0）。
+
+## 12. 1.0.5 B 类处置（task-27，runtime 组）
+
+> 输入：`docs/API分析/api-surface/classification/runtime.csv` 的 error **B 87 行**；逐行 disposition
+> 见 `docs/API分析/api-surface/b-actions/runtime.csv`（`family=error-*`），摘要见
+> `b-actions/runtime.md` §2/§3.1/§4.4。处置口径：**保留 B 86 行 / 升级 A 1 行**。
+
+| 族 | 行数 | 处置 | 可复现边界（C++98 / platform） | 契约/测试锚点 |
+|---|---:|---|---|---|
+| errc 枚举值 + `errc` 类型 | 79 | 保留 B | C++11 `enum class errc` → `struct errc { enum _enum {…}; }`：`errc::xxx` 拼写/`errno` 值等价，类型层为模拟（不可作枚举类型用）；`errno` 值随 OS（POSIX/Windows） | #17；`unit/error/error_code_condition_test.cpp:TEST(ErrorCode, ErrcValuesMatchErrno)`；负向 `tests/negative/error/neg_error_errc_scoped_type.cpp` |
+| 安全 bool（`error_code`/`error_condition::operator bool`） | 4 | 保留 B | C++98 无 `explicit operator bool` → 成员函数指针 `_Bool_type`（可隐式转 `bool`） | #22/#23；`unit/error/error_smoke_test.cpp`、`unit/error/error_code_condition_test.cpp` |
+| `exception_ptr` / `make_exception_ptr` | 2 | 保留 B | 整族经平台 ABI 委托宿主（Itanium `__cxxabiv1::__exception_ptr` / MSVC）；不支持 ABI 的后端整族不提供；`make_exception_ptr` 在 g++4.4.7/libstdc++4.4.7 上「拷贝抛出」边界 | #4/#13、§9.1；`unit/error/error_exception_ptr_test.cpp` |
+| `throw_with_nested` | 1 | 保留 B | `_Tp&&`→`const _Tp&`：C++98 无转发引用；数组实参衰变保留元素 cv（catch 类型差异）；非类类型直接 `throw`（不实例化 `_Nested_exception<T>`） | #15；`unit/error/error_nested_test.cpp` |
+| `is_error_condition_enum` | 1 | **升级 A（1.0.5 实现）** | 1.0.5 在既有 `is_error_condition_enum<errc::_enum>` 之外**新增 `is_error_condition_enum<errc>` 特化**（GCC 6.4 只特化 `errc`；本库 errc 为 struct 模拟，双特化同时满足 libstdc++ trait 可观察值与 `error_condition ec = errc::x;` 可用）。trait 语义/可观察值与 C++14 等价；`errc` 仍是 struct（类型层模拟由 errc 族保留 B） | #18；`unit/error/error_code_condition_test.cpp:TEST(ErrorCode, TraitsAndCustomEnumConversion)`（断言 `is_error_condition_enum<errc>`/`<errc::_enum>` 为 true、`is_error_code_enum<errc>` 为 false） |
+
+- 闭合：error B `87 = 79 + 4 + 2 + 1 + 1`；其中 1 行升级 A，其余 86 行保留 B。
+- 1.0.5 不动 1.0.4 A 的 std 异常层级 alias（§11）；新增特化不改变既有 `error_condition` 构造/赋值语义。
