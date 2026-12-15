@@ -1,7 +1,9 @@
 # tests/cxx14/ —— C++14 标准模式测试（标准版本分支）
 
-本目录存放**只在 C++14 标准模式下编译/运行的测试**，当前仅覆盖
-`type_traits` 模块。它与其他四类测试**并列**，不改变它们的语义：
+本目录存放**只在 C++14 标准模式下编译/运行的测试**，当前覆盖 `type_traits`
+（标准版本分支精确性）与 1.0.7 A 复审新增的 `functional`/`bitset`/`move`
+（分类 A 行与 `std` 同类设施的可观察语义对拍）。它与其他四类测试**并列**，
+不改变它们的语义：
 
 ```text
 tests/unit/<module>/<topic>_test.cpp        单元测试（纯 C++98 / gtest）
@@ -9,7 +11,8 @@ tests/integration/<topic>_test.cpp          集成测试（纯 C++98 / gtest）
 tests/regression/<module>/hunt_r*_...       回归测试（纯 C++98 / gtest）
 tests/negative/<module>/*.cpp               「必须编译失败」负向用例
 tests/cxx14/<module>/<topic>_cxx14_<x>_test.cpp
-                                            C++14 标准模式测试（gtest，仅 type_traits）
+                                            C++14 标准模式测试（gtest；type_traits 精确性
+                                            + 1.0.7 A 复审 functional/bitset/move 对拍）
 ```
 
 ## 为什么需要这一类测试
@@ -21,6 +24,11 @@ tests/cxx14/<module>/<topic>_cxx14_<x>_test.cpp
 trait，语义与 `std` 精确对齐——这些能力**只有在 C++14 标准模式下编译时才存在**，
 C++98 单一口径的 unit 测试无法验证它们。
 
+另有一类用途：分类 A 行的**语义等价**需要同一实参下与 `std` 同类设施对拍
+（1.0.7 A 复审的 `functional` 函数对象/`reference_wrapper`/`mem_fn`/`function`/
+`hash`、`bitset` 成员与位运算、`move` 的 trivial move 与 swap）——这些对拍同样
+只在 C++14 标准模式下可写（C++98 的 `std` 没有对应设施）。
+
 因此本目录的测试：
 
 - **编译标准固定为 C++14 标准模式**：`-std=c++14`（MSVC `/std:c++14` 或默认
@@ -29,8 +37,10 @@ C++98 单一口径的 unit 测试无法验证它们。
   `-std=c++98` 之后，实测在 GCC/Clang 上后者被覆盖（同一条编译命令里
   `-std=c++98 ... -std=c++14`，最后者生效）；严格旗标
   （`-pedantic-errors -Wall -Wextra -Werror`）保持不变。
-- **只经公开头使用本库**：`<cxx14/type_traits/type_traits.hpp>` 或伞头
-  `<cxx14/cxx14.hpp>`；禁止 detail/细头（与 unit 同一纪律）。
+- **只经公开头使用本库**：对应模块聚合头（如 `<cxx14/type_traits/type_traits.hpp>`、
+  `<cxx14/functional/functional.hpp>`、`<cxx14/bitset/bitset.hpp>`、
+  `<cxx14/move/move.hpp>`）或伞头 `<cxx14/cxx14.hpp>`；禁止 detail/细头
+  （与 unit 同一纪律）。
 - **与 `std` 对拍**：C++14 标准模式下可直接用 `std::` 同类 trait 做
   `static_assert` 精确对拍（`::cxx14::trait<...>::value == ::std::trait<...>::value`
   或 `::type` 类型身份一致），这是本目录存在的核心目的。

@@ -198,3 +198,27 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 - [x] 三平台 64 位构造表：LP64 实跑 / `-m32` 实跑 / LLP64 交叉编译 + 修复任务实机证据（§6）
 - [x] `test_purity.py --repo . --module bitset --gate` PASS
 - [x] 未改库实现；未 push、未动 main（分支 `feat/test-bitset`，基线 `feat/test-rewrite@1f937a2`）
+
+## 9. 1.0.7 A 复审（meta/extensions 组 · bitset 16 A 行）
+
+> 任务：task-34「1.0.7 A 复审：meta 组（342 行）」；逐行记录见
+> `docs/API分析/api-surface/a-review/meta-extensions.csv`/`meta-extensions.md`。
+> 覆盖 bitset.csv 的 12 个 A 行 + 1.0.5 B→A 的 hash 族 4 行（位宽 N 偏特化、
+> `operator()`、`bitset<0>` 特化）。
+
+### 9.1 方法：C++14 标准模式逐位 std 对拍
+
+`tests/cxx14/bitset/bitset_cxx14_a_review_test.cpp` 对位宽
+**0/1/7/8/31/32/33/63/64/65/100/129** 逐位比较 `cxx14::bitset<N>` 与
+`std::bitset<N>`：`all/any/count/none/size`、`operator[]`→`reference` 的
+`bool`/`~` 语义、`==/!=`、`&|^~`、`<<`/`>>`（0/1/7/8/63/64/65/100 位移）、
+`<<=`/`>>=`/`&=`/`|=`/`^=`、`set/reset/flip`（含带位置与自交换）、`to_string`
+（默认与填充字符）、`test`、流输入输出、string/字面量/部分字符串构造；
+另验证 `hash<bitset<0>>==0`、相等对象同值、跨构造历史同值（且不比较与
+libstdc++ 不同的具体 FNV-1a/Murmur 数值）。
+
+### 9.2 结论
+
+- 16 A 行全部 PASS，未发现语义 bug，无需降级。
+- noexcept 未表达属既有「noexcept→文档化不抛保证」A 口径（§1 各行登记），
+  hash 实现载体差异属表示差异，均不构成 A 面语义差异。

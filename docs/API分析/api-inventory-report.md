@@ -724,7 +724,7 @@
 - `function::swap`（member）：reference=['void(function<_Res (_ArgTypes...)> &)'] target=['void(function<_Res ()> &)', 'void(function<_Res (_A1)> &)', 'void(function<_Res (_A1, _A2)> &)']
 - `function::target`（function）：reference=['_Functor *()', 'const _Functor *()'] target=['_Tp *()', 'const _Tp *()']
 - `function::target_type`（member）：reference=['const type_info &()'] target=['const ::std::type_info &()']
-- `hash::operator()`（member）：reference=['size_t(_Tp *)', 'size_t(bool)', 'size_t(char)'] target=['::std::size_t(_Tp *)', '::std::size_t(_Tp)', '::std::size_t(bool)']
+- `hash::operator()`（member）：reference=['size_t(_Tp *)', 'size_t(bool)', 'size_t(char)'] target=['::std::size_t(_Tp *)', '::std::size_t(bool)', '::std::size_t(char)']
 - `mem_fn`（function）：reference=['_Mem_fn<_Tp _Class::*>()'] target=['detail::functional::_Mem_fn<_Tp _Class::*>()']
 - `ref`（function）：reference=['reference_wrapper<_Tp>()', 'void()'] target=['reference_wrapper<_Tp>()']
 - `reference_wrapper::operator()`（function）：reference=['typename result_of<_Tp &(_Args &&...)>::type()'] target=['typename detail::functional::_Refwrap_result<typename remove_cv<_Tp>::type, _A1>::type()']
@@ -1128,7 +1128,7 @@
 
 ### 签名偏差（3）
 
-- `hash::operator()`（member）：reference=['size_t(const type_index &)'] target=['::std::size_t(_Tp *)', '::std::size_t(_Tp)', '::std::size_t(bool)']
+- `hash::operator()`（member）：reference=['size_t(const type_index &)'] target=['::std::size_t(_Tp *)', '::std::size_t(bool)', '::std::size_t(char)']
 - `type_index::hash_code`（member）：reference=['size_t()'] target=['::std::size_t()']
 - `type_index::type_index`（member）：reference=['void(const type_info &)'] target=['void(const ::std::type_info &)']
 

@@ -48,6 +48,14 @@
 
 #include <cstddef>
 
+/* 主模板可用域判定（枚举/整型）复用 type_traits 的 is_enum/is_integral：
+   本库的 hash 主模板承接“C++14 std 由显式特化提供的整型”（C++98 无法拼写的
+   long long/unsigned long long，以及 C++11 标准档的 char16_t/char32_t 等），
+   并按 std 主模板 `hash : __hash_enum<_Tp>` 的 SFINAE 语义把非枚举/非整型类
+   类型排除在可调用面之外。type_traits 是低层叶子模块（只依赖平台层），
+   detail/container 下多个支撑头复用它是既有模式（memory.hpp/hashtable.hpp 等同）。 */
+#include <cxx14/type_traits/type_traits.hpp>
+
 namespace cxx14
 {
 namespace detail
@@ -120,18 +128,48 @@ _hash_bytes(const void *__ptr, ::std::size_t __clength)
 } // namespace container
 } // namespace detail
 
-// hash 主模板（GCC: primary `hash : __hash_enum<_Tp>` 的 C++98 简化）
-//   支持枚举（直接整型转换）与整型（下面另有显式特化）；
-//   类类型在实例化 operator() 时编译失败，与 std::hash 主模板“不支持类型”
-//   语义一致。
+// hash 主模板（GCC: primary `hash : __hash_enum<_Tp>` 的 C++98 等价）
+//
+// std 语义（GCC 6.4 bits/functional_hash.h:52-76）：主模板对枚举提供
+// operator()（经底层整型哈希），对**非枚举类型 SFINAE-毒化**（无可调用
+// operator()）；整型另由 _Cxx_hashtable_define_trivial_hash 一族显式特化。
+//
+// 本库落地：
+//   - 枚举/整型（含 C++98 下无法拼写的 long long/unsigned long long，构造成
+//     员/参数可写但类型由平台层别名给出）由 __hash_primary<T, true> 提供
+//     operator()，结果 == static_cast<size_t>(值)，与 std 显式特化同值；
+//   - 非枚举且非整型（普通类/构造函数可转换到 size_t 的类等）由
+//     __hash_primary<T, false> 承接、不提供 operator()，与 std 主模板
+//     “不支持类型无 operator()”一致（1.0.7 A 复审修正：此前主模板对任意可
+//     转换到 size_t 的类型均可用，std 会拒绝，属超范围的可调用面）。
+//   - result_type/argument_type 仍由 __hash_base 提供（同 GCC __hash_enum
+//     的非枚举基类形态）。
+namespace detail
+{
+namespace container
+{
+template <typename _Tp,
+          bool = ::cxx14::is_enum<_Tp>::value || ::cxx14::is_integral<_Tp>::value>
+struct __hash_primary
+{
+};
+
 template <typename _Tp>
-struct hash : public detail::container::__hash_base< ::std::size_t, _Tp>
+struct __hash_primary<_Tp, true>
 {
 	::std::size_t
 	operator()(_Tp __val) const
 	{
 		return static_cast< ::std::size_t>(__val);
 	}
+};
+} // namespace container
+} // namespace detail
+
+template <typename _Tp>
+struct hash : public detail::container::__hash_base< ::std::size_t, _Tp>,
+              public detail::container::__hash_primary<_Tp>
+{
 };
 
 // GCC: bits/functional_hash.h 的 `hash<_Tp*>` 偏特化（指针直接取地址值）。
