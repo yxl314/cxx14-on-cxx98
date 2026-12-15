@@ -1,34 +1,8 @@
 {
-  "_doc": "tools_audit.py 的可审计例外（仅 --profile gate 生效）：按「工具文件 + 规则」登记，必须写理由。只允许登记本轮未修订的存量工具；本轮修订/新增的工具必须修到阈值内，不得靠例外掩盖。",
+  "_doc": "tools_audit.py 的可审计例外（仅 --profile gate 生效）：按文件/规则登记并写理由。当前没有例外；新增例外必须同时证明：规则在语义上不可拆分、拆分代价显著高于收益，且不能通过测试/重构消除。",
   "cpd": {
     "missing_tool_exit_code": 77,
     "_doc": "CPD 外部工具（jscpd / pmd cpd）都缺失时的退出码：77 = CTest SKIP 约定（CTest >= 3.9 用 SKIP_RETURN_CODE 77 记 Skipped；无该属性的旧 CTest 由 tests/CMakeLists.txt 传 --cpd-missing-ok 改为 0）。工具存在时 CPD 仍按重复块严格判 FAIL。"
   },
-  "exceptions": [
-    {
-      "path": "api_guard.py",
-      "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY", "PMD-NESTING", "PMD-LONG-LINE"],
-      "reason": "存量工具（task-128 时代，本轮未修订；默认不注册、需 clang-query）：selftest 189 行/多函数高复杂/预留长行。后续按 gate 重构时收口。"
-    },
-    {
-      "path": "coverage_report.py",
-      "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY", "PMD-NESTING"],
-      "reason": "存量覆盖率门禁（lead 另行处理，本轮不改）：summarize/main 长函数与 lcov 解析高复杂。"
-    },
-    {
-      "path": "platform_guard.py",
-      "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY"],
-      "reason": "存量平台层守卫：scan_header 88 行/复杂度 25、selftest 93 行；本轮未修订。"
-    },
-    {
-      "path": "probe_std_deps.py",
-      "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY", "PMD-LONG-LINE"],
-      "reason": "存量标准库依赖总扫（S1–S12）：scan/single_order_check/libcxx_cross_check/selftest 长函数与高复杂；本轮未修订。"
-    },
-    {
-      "path": "run_negative_tests.py",
-      "rules": ["PMD-COMPLEXITY"],
-      "reason": "存量负向运行器：parse_case 复杂度 18、_linked_to_negline 16 等诊断关联逻辑；本轮未修订。"
-    }
-  ]
+  "exceptions": []
 }
