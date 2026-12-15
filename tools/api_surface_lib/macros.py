@@ -22,10 +22,10 @@ def _clang():
     return parts[0] if parts else "clang++"
 
 
-def _base_args(repo, surface, stdlib=None):
+def _base_args(repo, surface, stdlib=None, std=None):
     args = ["-x", "c++-header", "-I" + os.path.join(repo, "include")]
     if surface == "reference":
-        args += ["-std=c++14"]
+        args += ["-std=" + (std or "c++14")]
         for key in ("gcc64_include", "gcc64_arch_include"):
             args += ["-isystem", os.path.join(repo, api_inventory._GCC64[key])]
         args.append("-nostdinc++")
@@ -50,6 +50,49 @@ def _run(clang, args, source, mode):
         raise SystemExit("api_surface: 预处理失败（rc=%d）：%s"
                          % (result.returncode, result.stderr[-800:]))
     return result.stdout
+
+
+# C++98 参考面必须显式补入的 GCC 6.4 头：
+#   * new / stdexcept / typeinfo —— C++98 的 std 异常族（bad_alloc、
+#     logic_error 全族、type_info、nothrow_t/new_handler）。C++14 参考面靠
+#     <future>/<system_error> 等 C++11 头传递包含它们，C++98 模式没有这些头，
+#     必须直接包含，否则 error 模块的 C++98 继承面会被假性判成 delta；
+#   * stdint.h / stddef.h —— C/C++98 可用的 C 头；cstdint 在 libstdc++ 中要求
+#     C++11（<cstdint> 直接 #error），但 stdint.h 的整型宏/全局 typedef 是 C++98
+#     可用的 C99 设施，宏抽取按 C++98 同步时保留它们。
+CXX98_EXTRA_HEADERS = ("new", "stdexcept", "typeinfo", "stdint.h", "stddef.h")
+
+
+def _cxx98_candidate_headers(inventory):
+    headers = set(CXX98_EXTRA_HEADERS)
+    for spec in (inventory.get("modules") or {}).values():
+        if spec and not spec.get("skip"):
+            headers.update(spec.get("std") or [])
+    return sorted(headers)
+
+
+def _header_compiles(clang, args, header):
+    """单个标准头能否在给定标准/头路径下独立通过语法检查。"""
+    command = [clang] + list(args) + ["-fsyntax-only", "-"]
+    try:
+        result = proc_mod.run_input(command, "#include <%s>\n" % header,
+                                    timeout=300)
+    except (OSError, proc_mod.TimeoutExpired):
+        return False
+    return result.returncode == 0
+
+
+def cxx98_header_set(repo, inventory, clang=None, probe=None):
+    """GCC 6.4 头在 ``-std=c++98`` 下可纳入参考面的稳定子集（字典序）。
+
+    动态探测而非硬编码 C++11 黑名单：结果由 vendored 头与编译器共同决定，
+    可重复、可复现；``probe`` 可注入以便单测/自检不依赖真实 clang。
+    """
+    clang = clang or _clang()
+    probe = probe or _header_compiles
+    args = _base_args(repo, "reference", std="c++98")
+    return [header for header in _cxx98_candidate_headers(inventory)
+            if probe(clang, args, header)]
 
 
 def _active_macros(text):
@@ -130,16 +173,20 @@ def _module_headers(inventory, module, surface):
     return spec.get("std") if surface == "reference" else (spec.get("target") or [])
 
 
-def _module_map(repo, surface, inventory, clang):
+def _module_map(repo, surface, inventory, clang, args=None,
+                allowed_headers=None):
     mapping = {}
     if surface == "target":
         return mapping
+    allowed = set(allowed_headers) if allowed_headers is not None else None
     for module, spec in (inventory.get("modules") or {}).items():
         if not spec or not spec.get("std"):
             continue
+        if allowed is not None and not set(spec["std"]) <= allowed:
+            continue
         source = "".join("#include <%s>\n" % h for h in spec["std"])
-        args = _base_args(repo, surface)
-        active = _active_macros(_run(clang, args, source, "-dM"))
+        run_args = args if args is not None else _base_args(repo, surface)
+        active = _active_macros(_run(clang, run_args, source, "-dM"))
         for name in active:
             mapping.setdefault(name, set()).add(module)
     return mapping
@@ -275,18 +322,30 @@ def _macro_modules(name, file_name, surface, repo, inventory, module_map,
     return [module]
 
 
-def extract(repo, surface, inventory, config):
+def extract(repo, surface, inventory, config, include_headers=None):
+    """抽取一个 surface 的宏行；``include_headers`` 非空时按该头集合解析。
+
+    C++98 参考面由调用方传入动态探测出的可编译头集合，宏抽取与声明抽取
+    因此保持同一套 ``-std=c++98`` 口径（模块映射只对有全部头可编译的模块生效）。
+    """
     clang = _clang()
     if surface == "reference":
-        includes = sorted({h for spec in (inventory.get("modules") or {}).values()
-                           if spec and spec.get("std") for h in spec["std"]})
+        if include_headers is not None:
+            includes = list(include_headers)
+            args = _base_args(repo, surface, std="c++98")
+        else:
+            includes = sorted({h for spec in
+                               (inventory.get("modules") or {}).values()
+                               if spec and spec.get("std") for h in spec["std"]})
+            args = _base_args(repo, surface)
         source = "".join("#include <%s>\n" % h for h in includes)
     else:
         source = "#include <cxx14/cxx14.hpp>\n"
-    args = _base_args(repo, surface)
+        args = _base_args(repo, surface)
     active = _active_macros(_run(clang, args, source, "-dM"))
     definitions = _definitions(_run(clang, args, source, "-dD"))
-    module_map = _module_map(repo, surface, inventory, clang) \
+    module_map = _module_map(repo, surface, inventory, clang, args=args,
+                             allowed_headers=include_headers) \
         if surface == "reference" else {}
 
     rows = []

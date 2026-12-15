@@ -477,15 +477,22 @@ def extract(repo, hub):
     _assign_overloads(result)
     return result
 
-def build_hub(repo, surface, inventory=None, config=None):
+def build_hub(repo, surface, inventory=None, config=None, std=None,
+              includes=None):
+    """构建一次抽取的共享配置；``std``/``includes`` 只作用于 reference 面。
+
+    C++98 参考面通过 ``std="c++98"`` 与动态可编译头集合 ``includes`` 复用
+    同一条抽取路径（模块映射/公开性/宏完全一致），target 面行为不变。
+    """
     inventory = inventory or common.load_inventory(repo)
     config = config or common.load_surface_config(repo)
     defs = common.surface_cfg(config, surface)
     if surface == "reference":
-        includes = sorted({h for spec in (inventory.get("modules") or {}).values()
-                           if spec and spec.get("std")
-                           for h in spec["std"]})
-        std = "c++14"
+        if includes is None:
+            includes = sorted({h for spec in
+                               (inventory.get("modules") or {}).values()
+                               if spec and spec.get("std") for h in spec["std"]})
+        std = std or "c++14"
         stdlib = "gcc64"
     else:
         includes = ["cxx14/cxx14.hpp"]
