@@ -137,3 +137,18 @@
 - [x] mutation 证据 9 条（7 断言级 KILLED + 2 构建级 KILLED；含 1 条 SURVIVED→补测→KILLED 闭环）
 - [x] `ctest -L cxx14_module_utility` 7/7 PASS；`test_purity --gate` PASS
 - [x] 报告 `test-rewrite-utility.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
+
+## 9. 1.0.5 B 类边界复核（task-26）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` utility 模块 B 行 **14** 条（exchange 1 / forward 4 / get-tag 3 / intseq 1 / intseq-carrier 5）；逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+> 口径：B = 可复现边界（C++98 语言限制），**不得当 A 等价**；1.0.5 全部保留 B。
+
+| 组 | B 行 | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `utility-exchange-b` | 1 | keep-B | `exchange` 的 C++14 转发形态 `exchange(T&,U&&)` 以 tag/rvalue 载体两入口提供（C++98 无转发引用）；值语义/自交换保护等价、语法不同 | #24/#25；`unit/utility/exchange_test.cpp:TEST(UtilityExchange, ValueSemantics)/(TagCarrierMoveOnly)/(PairTagCarrier)` |
+| `utility-forward-b` | 4 | keep-B | `move`/`forward`/`move_if_noexcept`：C++14 右值引用/引用折叠 → C++98 `tag<T>`/`rvalue<T>` 载体与单跳转发；平凡类型 move 为拷贝、无 `noexcept` 申报 | #26-#28；`unit/utility/exchange_test.cpp:TEST(UtilityExchange, ReachabilityAndForms)` |
+| `utility-get-tag-b` | 3 | keep-B | pair 右值 `get(pair&&)` 以 `get(const tag<pair<...>>&)` 载体提供（C++98 无右值引用）；左值/const 形态 A | #19；`unit/utility/get_test.cpp:TEST(UtilityGet, TagGetTrivialElement)/(TagGetNonTrivialElement)` |
+| `utility-intseq-b` | 1 | keep-B | `integer_sequence`：C++14 值包模板 + `constexpr size()` → C++98 惰性区间编码 struct + `static const size`（O(1) 实例化深度）；类型/长度语义等价、载体与 size 读取形态不同 | #32；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TypeContracts)`；`unit/utility/index_sequence_large_test.cpp`（16384 深度） |
+| `utility-intseq-carrier-b` | 5 | keep-B | `make_*/index_sequence*`：C++14 alias template → C++98 struct 载体（`type`/`__type`），越界/负长度硬错；类型语义等价、语法/成员载体不同 | #33-#37；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)/(Boundaries)/(SeqAtValues)`；负向 `index_sequence_out_of_range.cpp`、`make_integer_sequence_negative_length.cpp`、`make_integer_sequence_out_of_range.cpp` |
+
+> 不破坏声明：未改 `include/` 源码；14 条 B 行均由既有正向/负向用例覆盖，1.0.5 只做边界与锚点固化。

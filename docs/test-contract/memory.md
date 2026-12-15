@@ -12,9 +12,9 @@
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `third_party/gcc-6.4/`） |
 | 测试目录 | `tests/unit/memory/`（8 个主 TU + 1 个辅助 TU / 68 个 TEST）；`tests/negative/memory/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 45 行（A 32 / B 11 / C 1 / D 1）；`tests/unit/memory/` 8 个主 TU + 1 个辅助 TU / 68 TEST；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module memory`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module memory --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核**：契约 45 行（A 33 / B 10 / C 1 / D 1）；`tests/unit/memory/` 8 个主 TU + 1 个辅助 TU / 68 TEST；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module memory`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module memory --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 32 行、B 类 11 行、C 类 1 行、D 类 1 行（共 45 行）。
+**A/B/C/D 计数**：A 类 33 行、B 类 10 行、C 类 1 行、D 类 1 行（共 45 行）；1.0.5 复核把 #41 的 `default_delete` 由 B 升 A（`make_unique` 保持 B，见 §9）。
 
 构建/验证命令（本模块局部优先，不跑全量）：
 
@@ -76,7 +76,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 | 38 | `cxx14::uses_allocator<T, Alloc>` | A | `[allocator.uses.trait]` 20.6.7.1 | T 有嵌套 `allocator_type` 且 `Alloc` 可转换到它 → true；否则 false；cv 限定可用 | 转换方向矩阵实测（allocator<short>→allocator<int> true；new_allocator 不可转换 false） | — | O(1) | `unit/memory/uses_allocator_test.cpp:TEST(MemoryUsesAllocator, UsesAllocatorConversionMatrix)`；`unit/memory/uses_allocator_test.cpp:TEST(MemoryUsesAllocator, UsesAllocatorCvQualified)` | `[x]` |
 | 39 | `cxx14::allocator_arg_t` / `cxx14::allocator_arg` | A | `[allocator.tag]` 20.6.7.2 | 标签类型（explicit 默认构造）与常量对象；可作重载分派标签 | C++98 无 constexpr → 头内 `static const` 对象（每 TU 内部链接，语义等价） | — | O(1) | `unit/memory/uses_allocator_test.cpp:TEST(MemoryUsesAllocator, AllocatorArgTagAndObject)` | `[x]` |
 | 40 | `cxx14::memory::` 命名空间别名（`allocator/new_allocator/__alloc_rebind/__alloc_traits/__alloc_rebind_traits/allocator_traits/allocator_arg_t/allocator_arg/uses_allocator`） | B（模块组织扩展） | —（组织契约） | 聚合头提供 `cxx14::memory::` 规范面别名，与顶层同一实体 | `cxx14::memory::pointer_traits` **不在**别名集（顶层 `cxx14::pointer_traits` 可用；文档化） | — | — | `unit/memory/uses_allocator_test.cpp:TEST(MemoryUsesAllocator, MemoryNamespaceAliases)` | `[x]` |
-| 41 | `cxx14::default_delete<T>` / `cxx14::make_unique<T>(...)`（memory.hpp 转发/提升） | B（owner=smart_ptr；本模块只保证聚合头可达性） | `[unique.ptr.dltr.dflt]`、`[make.unique]`（C++14） | 聚合头 include 后名字可用；语义契约归 smart_ptr 模块 | 仅可达性 + 单次 delete 冒烟；完整语义在 smart_ptr 模块测试 | — | — | `unit/memory/memory_smoke_test.cpp:TEST(MemorySmoke, DefaultDeleteAndMakeUniqueReachable)` | `[x]` |
+| 41 | `cxx14::default_delete<T>` / `cxx14::make_unique<T>(...)`（memory.hpp 转发/提升） | **A（default_delete，1.0.5 B→A）/ B（make_unique）** | `[unique.ptr.dltr.dflt]`、`[make.unique]`（C++14） | `default_delete`：唯一实体 owner=smart_ptr（`detail::memory::default_delete`），memory.hpp 为**同一实体** using 转发，语义与 C++14 等价、无调用点差异（runtime.csv 对同实体判 A）→ A；`make_unique`：工厂语义 owner=smart_ptr 判 B（0~8 元定长、非 wrapper 实参 `const&` 转发、tag 载体透传），memory 侧同名公开面继承该边界 → B | `default_delete` 单对象/数组 delete、转换构造均同 smart_ptr U15；`make_unique` 0~8 元/ref 解包/构造抛出回滚见 smart_ptr U16/U17 | — | — | `unit/memory/memory_smoke_test.cpp:TEST(MemorySmoke, DefaultDeleteAndMakeUniqueReachable)`；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, default_delete_single_and_array)`；`unit/smart_ptr/unique_ptr_make_test.cpp` | `[x]` |
 | 42 | 聚合头 `memory.hpp` 自足性（2 细头 + 依赖模块） | A | —（模块组织） | 只包含聚合头即可使用全部公开面；与 smart_ptr 任一 include 顺序下名字唯一 | 聚合头本身不计覆盖率分母（0 可执行行） | — | — | `unit/memory/memory_smoke_test.cpp:TEST(MemorySmoke, AggregationHeaderWorks)` | `[x]` |
 | 43 | C++17 `destroy_at` / `uninitialized_move` / `uninitialized_default_construct` / `launder` / `align_val_t`、C++20 `to_address` / `uses_allocator_construction_args`、C++23 `allocator_traits::allocate_bytes` 等 | **D** | 各后续标准条款（C++17/20/23） | 显式不提供（memory.hpp 头注释：“C++17 新接口不做”） | — | — | — | 负向 `neg_destroy_at_not_provided.cpp`、`neg_uninitialized_move_not_provided.cpp`、`neg_uninitialized_default_construct_not_provided.cpp`、`neg_launder_not_provided.cpp`、`neg_align_val_t_not_provided.cpp`、`neg_to_address_not_provided.cpp`、`neg_uses_allocator_construction_args_not_provided.cpp`、`neg_allocator_traits_allocate_bytes_not_provided.cpp` | `[x]` |
 | 44 | 被禁止/无效用法：`allocator<void>::allocate`、无 `value_type` 的 allocator_traits、无 rebind 的 pointer_traits、Note A 非类型参无默认 | A（约束） | 20.6.8 / 20.6.3 / Note A | 必须编译失败且原因正确 | — | — | — | `unit/memory/memory_allocator_test.cpp:TEST(MemoryAllocator, InvalidUsageConstraintsAreCompileTimeOnly)` | `[x]` |
@@ -206,3 +206,13 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 - [x] `ctest -L cxx14_module_memory` 全绿（10/10 基线；第四轮 `ctest -R "memory"` 12/12，含新增 `pointer_safety_test.cpp`）；`test_purity`/`check_test_includes` 全绿
 - [x] 报告 `test-rewrite-memory.md`（git 历史归档）说明已覆盖、未覆盖（含理由）、边界、验证证据、已知差异与未解决项；无新增缺陷（`allocator_traits::rebind_alloc` 按 lead 裁决为 C 类语言边界；`-m32` 一致性见报告）
 - [x] **第四轮 A 类修复 A-R4-MEMORY-001**（P2，[util.dynamic.safety] 6 个公开名字）：新增 `detail/memory/pointer_safety.hpp` 实体 + `memory.hpp` using 公开面 + `pointer_safety_test.cpp`（5 用例）+ 红→绿探针（`probe/round4/memory_atomic/A_R4_MEMORY_001_pointer_safety{,_std}.cpp`，两侧 stdout 逐字节一致）+ g++ 4.4.7 C++98 语法验证 PASS；证据见 `r4-fix-memory.md`（git 历史归档）
+
+## 9. 1.0.5 B 类边界复核（task-26）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` memory 模块 B 行 **2** 条（`memory-smartptr-forward`）；逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+
+| 组 | B 行 | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `memory-smartptr-forward` | 2 | upgrade-A 1（`default_delete`）+ keep-B 1（`make_unique`） | `default_delete`：唯一实体 owner=smart_ptr，`memory.hpp:31,44` 只做同一实体 using 转发，语义等价、无调用点差异（原 B 只反映模块归属/抽取口径，不是语义近似）→ **升 A**；`make_unique`：工厂语义在 smart_ptr 判 B（0~8 元定长、非 wrapper 实参 `const&` 转发、tag 载体透传），memory 侧同名公开面**继承该边界**，聚合头可达性等价但工厂元数/转发不升级 → 保留 B | #41（1.0.5 改 A/B 拆分）+ smart_ptr U15/U16/U17；`unit/memory/memory_smoke_test.cpp:TEST(MemorySmoke, DefaultDeleteAndMakeUniqueReachable)`；`unit/smart_ptr/unique_ptr_array_test.cpp`；`unit/smart_ptr/unique_ptr_make_test.cpp` |
+
+> 不破坏声明：未改 `include/` 源码；`memory.hpp` 的转发形态不变，1.0.5 只订正分类/契约。#41 的 `default_delete` 升级与 runtime.csv 对同实体（smart_ptr 侧 default_delete 行）的 A 判定一致。

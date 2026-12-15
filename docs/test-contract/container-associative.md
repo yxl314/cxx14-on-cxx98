@@ -9,9 +9,9 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1252 行）、multimap.hpp（909 行）、set.hpp（1042 行）、multiset.hpp（1088 行）、unordered_map.hpp（995 行）、unordered_multimap.hpp（934 行）、unordered_set.hpp（1006 行）、unordered_multiset.hpp（1043 行）、queue.hpp（435 行）、priority_queue.hpp（416 行）、stack.hpp（430 行）；聚合头 `container.hpp`（69 行）另计 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**30 个 TU / 356 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 91 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**30 个 TU / 357 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（22 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + 1.0.4 A 类补齐**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 30 个 TU / 356 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.4 A 类补齐**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 30 个 TU / 357 TEST；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | A/B/C/D | A 类 30 行、B 类 1 行、C 类 4 行、D 类 4 行（共 39 行） |
 
 ## 1. 接口契约表
@@ -85,7 +85,7 @@
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单（9 条，g++ 15.2 PASS）
+## 3. 负向测试清单（10 条，g++ 15.2 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 结果 |
 |---|---|---|---|---|
@@ -98,9 +98,10 @@
 | 7 | 无序容器无异构查找（C++20） | `neg_unordered_no_hetero_lookup.cpp` | `no matching function\|no viable conversion` | PASS |
 | 8 | priority_queue 无比较运算符（C++14 无） | `neg_adapter_priority_queue_compare.cpp` | `operator==\|no match for` | PASS |
 | 9 | 适配器分配器扩展构造的 `uses_allocator<Sequence, Alloc>` 约束（C++14 `_Uses<_Alloc>`）：无关分配器无匹配构造 | `neg_adapter_allocator_ctor_requires_uses_allocator.cpp` | `no matching function\|no instance of constructor matches\|no viable` | PASS |
+| 10 | 关联容器 emplace 9 元超上限（B 类边界；1.0.5 新增） | `neg_assoc_map_emplace_9_args.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|too many arguments` | PASS |
 
 命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 2`
-（结果：`总计 9 项：PASS 9`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
+（结果：`总计 10 项：PASS 10`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -220,3 +221,17 @@
 - [x] mutation 3 条 KILLED（红→绿闭环）
 - [x] `test_purity --gate` PASS；`git status` 仅本任务域文件
 - [x] 报告 `test-rewrite-container-associative.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
+
+## 9. 1.0.5 B 类边界复核（task-26，关联/无序/适配器半区）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` container 模块 B 行 **631** 条；本文件覆盖关联/无序/适配器半区 **420** 条（`container-emplace` 323 / `container-tag-rvalue` 55 / `container-kindmix-tag` 6 / `container-transparent` 36；序列半区见 `container-sequences.md` §9）。逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+> 计数口径：契约 §1 按**接口族**一行，分类 CSV 按**差异行**一行，二者不是同一计数口径。
+
+| 组 | B 行（本半区） | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `container-emplace` | 323 | keep-B | `emplace`(0~8 元)/`emplace_hint` 的 C++11 变参 → **0~8 元定长展开**（C++98 无变参/转发引用）：9 元起硬错；const 左值/临时量走 `const&` 档；非 const 左值按非 const 引用转发（B8；map/multimap 的 pair 构造边界仍为 `const&`）；1~8 元返回类型按 unique/multi 语义 | #6/#17/#27-29；`unit/container/assoc_emplace_return_type_test.cpp`（8 容器 1~8 元）；`unit/container/assoc_emplace_nonconst_test.cpp`；`unit/container/seq_emplace_nonconst_test.cpp:AdaptersForwardNonConstReferences`；负向 **1.0.5 新增** `neg_assoc_map_emplace_9_args.cpp` |
+| `container-tag-rvalue` | 55 | keep-B | 有序/无序容器与适配器的 C++11 右值入口（tag 移动构造/赋值、`insert(value_type&&)`、`operator[](key_type&&)`、`push(T&&)`、+alloc 变体）以 `cxx14::tag<T>` 载体提供；`+alloc` 按运行期 allocator 相等性分派（相等 O(1) 接管/不等目标 allocator 重建后清源） | #2/#3/#13/#14/#27-29；`unit/container/assoc_allocator_propagation_test.cpp`（8 容器）；`unit/container/adapters_allocator_ctor_test.cpp`；`unit/container/seq_adapters_test.cpp` |
+| `container-kindmix-tag` | 6 | keep-B | kind 差异由 tag 载体表达 C++11 右值形态（适配器 tag 移动构造、`insert(value_type&&)` ↔ `insert(const tag<value_type>&)`）；C++98 无右值引用，语义等价、语法不同 | #2/#6/#13；`unit/container/assoc_map_test.cpp`、`assoc_multi_test.cpp`、`assoc_unordered_test.cpp` 构造/赋值族 |
+| `container-transparent` | 36 | fix（1.0.5 补证据） | C++14 透明比较器异构查找以成员模板 + `is_transparent` SFINAE 表达；仅有序容器提供，无序容器异构查找（C++20）不提供。原用例用可隐式转 `int` 的 `long`，**无法区分「透明成员模板」与「先转 key_type」**；1.0.5 补不可隐式转换的异构键用例后边界可复现；诊断面仍依赖编译器成员模板能力，保留 B | #7；`unit/container/assoc_transparent_lookup_test.cpp` 4 族 + **1.0.5 新增** `TEST(AssocTransparent, HeterogeneousLookupWithoutConversion)`（`TaggedKey` 不可转换）；负向 `neg_unordered_no_hetero_lookup.cpp` |
+
+> 不破坏声明：未改 `include/` 源码与既有 A/C/D 行；1.0.5 只补透明查找不可转换异构键证据与关联容器 emplace 9 元负向用例。

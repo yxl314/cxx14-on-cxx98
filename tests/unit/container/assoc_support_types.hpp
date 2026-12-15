@@ -441,6 +441,29 @@ struct TransparentLess
 };
 
 // ---------------------------------------------------------------------------
+// TaggedKey：与 int 可比较但 **不可隐式转换** 的异构键类型（1.0.5 B 边界补测）。
+//   透明查找的判据是「异构键直接参与比较，不经 key_type 转换」；只用 long
+//   这类可隐式转 int 的类型无法区分「透明成员模板」与「先转 key_type」两条
+//   路径。TaggedKey 的构造函数为 explicit 且无转换 operator，只有透明成员模板
+//   路径可行 —— 据此证明 is_transparent SFINAE 真实启用。
+// ---------------------------------------------------------------------------
+struct TaggedKey
+{
+  explicit TaggedKey(int key_value) : value(key_value) { }
+
+  int value;
+};
+
+inline bool operator<(const TaggedKey& lhs, int rhs) { return lhs.value < rhs; }
+inline bool operator<(int lhs, const TaggedKey& rhs) { return lhs < rhs.value; }
+inline bool operator<(const TaggedKey& lhs, const TaggedKey& rhs)
+{
+  return lhs.value < rhs.value;
+}
+inline bool operator==(const TaggedKey& lhs, int rhs) { return lhs.value == rhs; }
+inline bool operator==(int lhs, const TaggedKey& rhs) { return lhs == rhs.value; }
+
+// ---------------------------------------------------------------------------
 // 计数哈希/相等：无序容器均摊复杂度上界（哈希次数、相等次数）。
 // ---------------------------------------------------------------------------
 struct CountingHash

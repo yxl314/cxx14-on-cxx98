@@ -9,11 +9,11 @@
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
 | 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2724 行）、`include/cxx14/algorithm/numeric.hpp`（155 行）；共 **2** 个公开头（排除 `detail/`；合计 2879 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（18 个 TU / **212 个 TEST**）；`tests/negative/algorithm/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/algorithm/`（18 个 TU / **212 个 TEST**）；`tests/negative/algorithm/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 102 行（A 87 / B 6 / C 8 / D 1）；`tests/unit/algorithm/` 18 个 TU / **212 TEST**；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核**：契约 102 行（A 89 / B 4 / C 8 / D 1）；`tests/unit/algorithm/` 18 个 TU / **212 TEST**；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 87 行、B 类 6 行、C 类 8 行、D 类 1 行（共 102 行）。
+**A/B/C/D 计数**：A 类 89 行、B 类 4 行、C 类 8 行、D 类 1 行（共 102 行）；1.0.5 复核把 #79/#80 `min`/`max` 两值形态由 B 升 A（见 §9）。
 
 ## 1. 接口契约表
 
@@ -101,8 +101,8 @@
 | 76 | `sort_heap(first,last[,comp])` | A | [alg.heap.operations] | 堆排序得升序 | 空/单元素；谓词版 | 同上 | O(n log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, SortHeapSortsInPlace)` | `[x]` |
 | 77 | `is_heap(first,last[,comp])` | A | [alg.heap.operations] | 是否满足堆性质 | 空/单元素=true；破坏点检测 | comp 异常透传 | O(n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, IsHeapDetectsBrokenProperty)` | `[x]` |
 | 78 | `is_heap_until(first,last[,comp])` | A | [alg.heap.operations] | 返回首个破坏堆性质的位置 | 全堆=last；空=last | 同上 | O(n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, IsHeapUntilReturnsBreakPoint)` | `[x]` |
-| 79 | `min(a,b[,comp])` | B | [alg.min.max] | 返回较小者（值返回；两值） | **B 边界**：C++14 `min(initializer_list)` 重载不提供（C 类）；两值版本返回 `const T&`，本库 C++98 返回引用一致 | comp 异常透传 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinTwoValueReferenceSemantics)` | `[x]` |
-| 80 | `max(a,b[,comp])` | B | [alg.min.max] | 返回较大者（值返回；两值） | 同上；initializer_list 不提供（C 类） | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxTwoValueReferenceSemantics)` | `[x]` |
+| 79 | `min(a,b[,comp])` | A | [alg.min.max] | 返回较小者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：两值形态返回 `const T&`，与 C++14 std 语义等价、无调用点差异（1.0.3 的 reference_only 为公开面抽取 artifact：实体在算法支撑头定义）；C++14 `min(initializer_list)` 重载不提供（C 类，不属本行，见 #96-#98 邻域） | comp 异常透传 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinTwoValueReferenceSemantics)` | `[x]` |
+| 80 | `max(a,b[,comp])` | A | [alg.min.max] | 返回较大者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：同 #79（两值 `const T&` 语义等价；initializer_list 形态另为 C 类，不属本行） | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxTwoValueReferenceSemantics)` | `[x]` |
 | 81 | `min_element(first,last[,comp])` | A | [alg.min.max] | 最小元素迭代器（首个） | 空=last；谓词版空=last | comp 异常透传 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinElementFirstOccurrence)` | `[x]` |
 | 82 | `max_element(first,last[,comp])` | A | [alg.min.max] | 最大元素迭代器（首个） | 空=last；谓词版空=last | 同上 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxElementFirstOccurrence)` | `[x]` |
 | 83 | `minmax_element(first,last[,comp])` | A | [alg.min.max] | 返回 (最小,最大) 迭代器对；两两比较策略 | 空={last,last}；n=0..10 全尺寸/奇偶；谓词版；**复杂度契约**：比较次数 ≤ ceil(3(n-1)/2) | 同上 | O(n) 比较（约 3n/2） | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, MinMaxElementThreeHalvesBound)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxElementAllSizesAndComplexity)` | `[x]` |
@@ -133,7 +133,7 @@
 > **历史记录**：旧 `tests/unit/algorithm/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module algorithm`）。
 
-## 3. 负向测试清单（10 条，g++ 15.2 全部 PASS）
+## 3. 负向测试清单（11 条，g++ 15.2 全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -147,8 +147,9 @@
 | 8 | move（B 类边界：无 tag 的类类型被拒绝） | `tests/negative/algorithm/neg_algorithm_move_requires_tag.cpp` | `no matching function\|no match for .operator=\|no viable overloaded` | 编译失败（`NEG-LINE` 定位） |
 | 9 | sort 要求随机访问迭代器（forward 被拒绝） | `tests/negative/algorithm/neg_sort_forward_iterator.cpp` | `no matching function\|no match for .operator-\|invalid operands` | 编译失败（`NEG-LINE` 定位） |
 | 10 | min/max/minmax 的 initializer_list/三值形态（C++11 超出 C++98 可书写范围） | `tests/negative/algorithm/neg_minmax_initializer_list_not_provided.cpp` | `cannot be used as a function\|no matching function\|no match for` | 编译失败（`NEG-LINE` 定位；三值调用被解析到 3 参比较器重载后报实参不可调用） |
+| 11 | shuffle 引擎须非 const 左值（B 类边界，1.0.5 新增） | `tests/negative/algorithm/neg_algorithm_shuffle_temporary_engine.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|cannot bind` | 编译失败（`NEG-LINE` 定位；临时引擎不可绑定 `URNG&`） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 10/10 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 11/11 PASS。
 
 ## 4. 覆盖率记录（公开接口口径，v8.3 实测）
 
@@ -240,3 +241,16 @@
 ---
 
 生成时间：2026-12-03；构建：本 worktree `build-cov`（g++ 15.2.0，`-std=c++98` 被测侧 / `-std=c++14` 参考侧）。
+
+## 9. 1.0.5 B 类边界复核（task-26）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` algorithm 模块 B 行 **9** 条（minmax-value 6 / move-tag 2 / shuffle 1）；逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`（`disposition` 列），摘要见 `b-actions/core.md` §3。
+> 口径：B = 可复现边界（C++98 语言/宿主限制），**不得当 A 等价**；1.0.5 只做边界可复现化与证据固化，除下表升级项外保留 B。
+
+| 组 | B 行 | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `algorithm-minmax-value` | 6 | upgrade-A 4（`min`/`max` 两值）+ keep-B 2（`minmax` 两值） | `min`/`max` 两值：返回 `const T&`、比较顺序与 C++14 std 一致，无调用点差异（1.0.3 的 reference_only 为抽取 artifact）→ 升 A；`minmax` 两值：C++98 `pair` 不能持引用成员 → 按值 `pair<T,T>`（C++14 为 `pair<const T&,const T&>`），元素被拷贝、无引用身份 → 保留 B | #79/#80（1.0.5 改 A）、#84；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinTwoValueReferenceSemantics)/(MaxTwoValueReferenceSemantics)/(MinMaxReturnsValuePair)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；impl `include/cxx14/detail/container/algorithm.hpp:372-397`、`include/cxx14/algorithm/algorithm.hpp:2606-2621` |
+| `algorithm-move-tag` | 2 | keep-B | 算法版 `move`/`move_backward` 经 `cxx14::tag<T>` 载体逐元素搬移（C++98 无右值引用）：类元素须实现 tag 移动赋值；无 tag 移动的类类型经公开 move 入口编译失败（文档化边界） | #25/#26；`unit/algorithm/copy_move_fill_test.cpp:TEST(AlgorithmCopyMoveFill, MoveUsesTagCarrierForClassElements)/(MoveBackwardMovesOverlappingTail)`；负向 `negative/algorithm/neg_algorithm_move_requires_tag.cpp` |
+| `algorithm-shuffle` | 1 | fix（1.0.5 补证据） | 引擎接口 = `gen(n)` 返回 `[0,n)`（C++14 URBG 的 C++98 载体，非 URBG）；形参为非 const 左值引用（无转发引用）→ 临时/const 引擎不可绑定。原用例未锁定不可绑定边界 | #46；`unit/algorithm/modify_test.cpp:TEST(AlgorithmModify, ShuffleEngineContractAndDeterminism)`；`unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, ShuffleEngineCallsLinear)`；**1.0.5 新增** `negative/algorithm/neg_algorithm_shuffle_temporary_engine.cpp` |
+
+> 不破坏声明：本次未改 `include/` 源码与既有 A/C/D 行；新增负向用例只锁定既有 B 边界；`min`/`max` 升 A 不改实现（仅订正分类与契约）。

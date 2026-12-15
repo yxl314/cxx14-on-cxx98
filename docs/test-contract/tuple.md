@@ -195,3 +195,22 @@ K7 **转换构造/赋值/转发构造的 SFINAE 参与约束（已修复）与�
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
 - [x] `ctest -L cxx14_module_tuple` x86-64 **11/11**（task-39 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
 - [x] 报告 `test-rewrite-tuple.md`（git 历史归档）：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项
+
+## 9. 1.0.5 B 类边界复核（task-26）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` tuple 模块 B 行 **193** 条（arity 75 / tag-move 17 / cat 55 / creation 27 / pair-rvalue 12 / element 2 / swap 2 / get-rvalue 2 / size 1）；逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+> 口径：B = 可复现边界（C++98 语言限制），**不得当 A 等价**；1.0.5 全部保留 B（无低风险可升级项），逐组补齐边界与负向锚点。
+
+| 组 | B 行 | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `tuple-arity-b` | 75 | keep-B | tuple 类/构造/赋值/swap/比较的 C++14 变参模板 → **0~8 元定长展开**（C++98 无变参/转发引用）：0~8 内逐元素语义与标准一致，9+ 元硬错 | #2-#9/#33；`unit/tuple/tuple_construct_test.cpp:TEST(TupleConstruct, DefaultAndElementwiseArities)/(ForwardingConstructorBoundary)/(TagMoveConstructors)`；负向 `neg_arity9_tuple.cpp` |
+| `tuple-tag-move-b` | 17 | keep-B | 移动/转发构造/赋值以 `cxx14::tag<tuple>` 载体提供（C++98 无右值引用）：moved-from 源元素被搬空、引用元素须绑定原 referent；语义等价、语法不同 | #7/#8；`unit/tuple/tuple_construct_test.cpp:TEST(TupleConstruct, TagMoveConstructors)/(ConvertingMoveConstructors)`；负向 `neg_reference_element_from_rvalue.cpp` |
+| `tuple-cat-arity-b` | 55 | keep-B | `tuple_cat`：C++14 变参模板 → 0~8 元单/双源 54 组合定长展开；**源数 ≤2、总元数 ≤8**，>2 源或 >8 元硬错；右值源无 tag 载体重载 | #18/#34；`unit/tuple/tuple_cat_test.cpp:TEST(TupleCat, SingleSourceArities)/(EmptyFirstSource)/(NonEmptySourcePairs)/(KeepsReferenceAndConstElementTypes)`；负向 `neg_tuple_cat_three_sources.cpp`、`neg_tuple_cat_total_arity9.cpp`、`neg_tuple_cat_rvalue_source.cpp` |
+| `tuple-creation-arity-b` | 27 | keep-B | `make_tuple`/`tie`/`forward_as_tuple` 0~8 元；`forward_as_tuple` **仅左值**、返回 `tuple<T&>` 而非 C++14 `tuple<T&&>`，右值实参硬错 | #14/#15/#17/#33/#35；`unit/tuple/tuple_make_tie_test.cpp:TEST(TupleMakeTie, MakeTupleArities)/(TieAritiesAndAssignment)/(ForwardAsTuple)`；负向 `neg_forward_as_tuple_rvalue.cpp`、`neg_make_tuple_arity9.cpp` |
+| `tuple-pair-rvalue-b` | 12 | keep-B | pair 的 C++14 右值/转发入口以 tag 转发三段形态覆盖（不伪造 `T&&`）；`make_pair` 按值形参（move-only 走 tag，负向锁定） | #9/#28 + utility #9-#12/#21；`unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, TagMoveCtorAndAssign)`；`unit/utility/make_pair_test.cpp`；负向 `neg_make_pair_move_only_rejected.cpp` |
+| `tuple-element-arity-b` | 2 | keep-B | `tuple_element` 变参偏特化 → 0~8 元定长特化（C++98 无变参模板）：固定索引语义一致，9+ 元硬错 | #13/#33；`unit/tuple/tuple_get_traits_test.cpp:TEST(TupleGet, TupleSizeAndElementTraits)`；负向 `neg_tuple_element_out_of_bounds.cpp` |
+| `tuple-swap-arity-b` | 2 | keep-B | tuple 自由 `swap` 的 C++14 变参形态 → 0~8 元定长（C++98 无变参模板）；ADL/成员 swap 语义一致 | #20/#33；`unit/tuple/tuple_swap_test.cpp:TEST(TupleSwap, FreeSwapArities)/(AdlCustomSwap)` |
+| `tuple-get-rvalue-b` | 2 | keep-B | 右值 `get`（`get<I>(tuple&&)`、`get<T>(tuple&&)`）以 `get(const tag<tuple>&)` 载体返回元素左值；`get<T>(tuple&&)` 形态不提供（用 `get<I>`+move 表达） | #10/#37；`unit/tuple/tuple_get_traits_test.cpp:TEST(TupleGet, GetByIndexLvalueConstAndTag)`；负向 `neg_get_type_on_tag_tuple_not_provided.cpp` |
+| `tuple-size-arity-b` | 1 | keep-B | `tuple_size` 变参偏特化 → 0~8 元定长特化；9+ 元硬错 | #12/#33；`unit/tuple/tuple_get_traits_test.cpp:TEST(TupleGet, TupleSizeAndElementTraits)` |
+
+> 不破坏声明：未改 `include/` 源码；193 条 B 行均由既有正向/负向用例覆盖（1 个契约族聚合多差异行）；1.0.5 只做逐组边界与锚点固化。
