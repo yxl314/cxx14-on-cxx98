@@ -326,3 +326,16 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 
 - 闭合：error B `87 = 79 + 4 + 2 + 1 + 1`；其中 1 行升级 A，其余 86 行保留 B。
 - 1.0.5 不动 1.0.4 A 的 std 异常层级 alias（§11）；新增特化不改变既有 `error_condition` 构造/赋值语义。
+
+## 1.0.7 A 类复审（runtime 组，task-33）
+
+- 复审范围：`classification/runtime.csv` error 模块 A 行 90 条 + 1.0.5 升级行（runtime.csv row 1126 `is_error_condition_enum`）= 91 条；逐条核对命名/用法/参数/返回/异常语义与 C++14 std 一致。
+- 结论：91 条全部 **PASS**（A 等价）；
+  - 65 条 std 异常层级/辅助名：确认为 `using ::std::<name>` 转发的**同一宿主 C++98 实体**（C++98 inherited，无重复实现），`catch`/`typeid`/`what()` 可观察语义与 std 同实体；
+  - row 1126：1.0.5 双特化（`is_error_condition_enum<errc>` + `<errc::_enum>`）复核通过——`is_error_condition_enum<errc>::value=true`、`is_error_code_enum<errc>::value=false` 与 GCC 6.4 一致；
+  - `current_exception`/`rethrow_exception`（target_only，C++11 族 C++98 移植）与 `nested_exception` 族经对拍 PASS。
+- 对拍证据（探针 `/home/wpx/桌面/tmp/107a-probes/`，不入库）：
+  - `p_error_diff.cpp`：同一 TU 内 `std` vs `cxx14` 对拍——78 个 `errc` 枚举值/`make_error_code` 值/`generic_category` 消息串、`default_error_condition`/code↔condition 等价/`operator<` 1..39、`exception_ptr` 布尔与重抛：**全部一致 PASS**；
+  - `p_error_tmpl.cpp`（C++98/C++14 双编译，输出 diff 为空）：catch/what/type_info name-before-==-!=/set_new_handler/nothrow/nested_exception/exception_ptr 往返。
+- 既有测试：`tests/unit/error/` 7 TU、`tests/integration/{error_future,daily_error_chain,xintegration_error_future}_test.cpp` 全绿；负向 15 条全 PASS。
+- **无代码改动**（未发现实现 bug）。

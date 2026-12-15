@@ -259,3 +259,12 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 
 - 闭合：smart_ptr B `71 = 36 + 31 + 4`。
 - 1.0.5 **无新增实现**；未把 9 元上限/`const&` 转发/tag 载体近似冒充 A。
+
+## §7 1.0.7 A 类复审（runtime 组，task-33）
+
+- 复审范围：`classification/runtime.csv` smart_ptr 模块 A 行 44 条；逐条核对命名/用法/参数/返回/运行时效果/异常与 C++14 std 一致。
+- 结论：44 条全部 **PASS**；未发现实现 bug。
+- 对拍证据（探针 `/home/wpx/桌面/tmp/107a-probes/p_sp_tmpl.cpp`，C++98(`cxx14`)/C++14(`std`) 双编译运行，输出 diff 为空）：
+  - `default_delete<T>`/`<T[]>` 删除语义；`unique_ptr` 标量/数组/删除器/`get`/`get_deleter`（非 const 与 const 引用）/`reset`/`release`/派生→基转换；`shared_ptr` 默认/nullptr/裸指针/拷贝/别名构造/`use_count`/`reset`/cast；`weak_ptr` `expired`/`lock`/赋值；`enable_shared_from_this`；`make_shared`/`make_unique`/`allocate_shared`；`hash<shared_ptr>`/`hash<unique_ptr>`；`owner_before` 同/异控制块；
+  - 拷贝封印矩阵：`unique_ptr` 拷贝构造/赋值编译期拒绝（std 亦拒绝）；`shared_ptr`/`weak_ptr` 拷贝可用且共享计数一致。
+- 既有测试：`tests/unit/smart_ptr/` 11 TU + 回归 4 TU 全绿；负向 22 条全 PASS。

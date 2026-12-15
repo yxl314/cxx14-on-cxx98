@@ -617,6 +617,8 @@ class unique_lock
 
   // GCC: unique_lock(const unique_lock&) = delete;（C++98 私有声明）
   unique_lock(const unique_lock &);
+  // GCC: unique_lock& operator=(const unique_lock&) = delete;（C++98 私有声明）
+  unique_lock &operator=(const unique_lock &);
 };
 
 /// Swap overload for unique_lock objects.

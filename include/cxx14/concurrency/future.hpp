@@ -2623,6 +2623,9 @@ public:
 
 private:
   promise(const promise &);
+  // GCC: promise& operator=(const promise&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  promise &operator=(const promise &);
 
 public:
   // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
@@ -2714,6 +2717,9 @@ public:
 
 private:
   promise(const promise &);
+  // GCC: promise& operator=(const promise&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  promise &operator=(const promise &);
 
 public:
   using _Ops::operator=;
@@ -2795,6 +2801,9 @@ public:
 
 private:
   promise(const promise &);
+  // GCC: promise& operator=(const promise&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  promise &operator=(const promise &);
 
 public:
   using _Ops::operator=;
@@ -2981,6 +2990,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3078,6 +3090,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3174,6 +3189,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3270,6 +3288,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3366,6 +3387,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3462,6 +3486,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3558,6 +3585,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3654,6 +3684,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
@@ -3750,6 +3783,9 @@ public:
 
 private:
   packaged_task(const packaged_task &);
+  // GCC: packaged_task& operator=(const packaged_task&) = delete;
+  // C++98：私有未定义声明封印（否则隐式拷贝赋值会静默共享状态）。
+  packaged_task &operator=(const packaged_task &);
 
   // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
   // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
