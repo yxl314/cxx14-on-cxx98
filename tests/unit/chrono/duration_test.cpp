@@ -439,8 +439,10 @@ TEST(ChronoDuration, ModAssignRepBoundary)
 
   // 整型 rep 的 %=(rep) 实参按 rep 做隐式转换（与 GCC 6.4 的
   // `operator%=(const rep&)` 一致）：10 % int(3.7) == 1。
+  // 用 double 变量而非字面量，避免 Clang -Wliteral-conversion 在 -Werror 下误报。
   duration<int> converted(10);
-  converted %= 3.7;
+  double operand = 3.7;
+  converted %= operand;
   EXPECT_EQ(1, converted.count());
 
   // 浮点 rep 的 duration 仍支持其他复合赋值；%=(rep) 的调用是硬错误，
