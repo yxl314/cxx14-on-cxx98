@@ -1,6 +1,6 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.0.1-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
@@ -137,7 +137,8 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/cxx14兼容说明.md](docs/cxx14兼容说明.md) | 原本写法 ↔ 兼容写法对照（语言特性/移动/STL/智能指针/并发/时间/平台） |
 | [docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 17 模块能力与边界总表（A/B/C/D） |
 | [docs/API分析/](docs/API分析/) | 20 模块差分与模拟分析（每模块一篇） |
-| [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、API 遗漏/超出审计、A/B/C/D 复核、发布工程） |
+| [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、门禁稳定、发布工程） |
+| [docs/1.0.2计划书.md](docs/1.0.2计划书.md) | 1.0.2 版本计划（API 公开面抽取、两份表单、tools 测试/质量收口） |
 | [docs/八机验证报告.md](docs/八机验证报告.md) | 八机严格档验证报告（macarm / pad / 六机，含 PAD 修复、负向/时序/探针、ASan/UBSan） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
