@@ -237,3 +237,19 @@
 - **`CXX14_ATOMIC_BASE` / `CXX14_ATOMIC_FLAG_BASE` 本身按契约保留**（A2/A21/A28 等），源码拼写/ABI/布局不变；自由函数形参拼写不变。
 - 负向锁定：`tests/negative/atomic/neg_atomic_flag_data_type_not_exported.cpp`、`neg_atomic_pointer_ops_not_exported.cpp`。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 9. 1.0.5 B 类处置（task-27，runtime 组）
+
+> 输入：`docs/API分析/api-surface/classification/runtime.csv` 的 atomic **B 98 行**；逐行
+> disposition 见 `docs/API分析/api-surface/b-actions/runtime.csv`（`family=atomic-*`），摘要见
+> `b-actions/runtime.md` §2/§4.1。处置口径：**保留 B 502 行 / 升级 A 1 行**（全组）。
+
+| 族 | 行数 | 处置 | 可复现边界（C++98 / platform） | 契约/测试锚点 |
+|---|---:|---|---|---|
+| 公开基类 `CXX14_ATOMIC_BASE<T>` / `CXX14_ATOMIC_FLAG_BASE` | 43 | 保留 B | GCC `std::__atomic_base` 对位；`atomic_fetch_*` 自由函数以基类形参拼写；**非标准公开兼容设施**（A2/A21/A28）。C++98 无 `<atomic>`；三后端（`__atomic_*`/`__sync_*`/锁池）与 MSVC `_Interlocked*` 提供同一公开基类名 | A2/A21/A28、B5；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, PublicBaseClassIsObservable)` |
+| 兼容设施 `spinlock` / `CXX14_ATOMIC_LOCK_GUARD` / `atomic_contract` | 18 | 保留 B | 头注释明确「非 C++14 公开面」；被 `smart_ptr` 等下游依赖；行为级回归、不承诺标准语义（A27–A31） | B5；`unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, SpinlockLockTryLockUnlock)` 等 |
+| 宏白名单 `CXX14_ATOMIC_*` | 37 | 保留 B | 后端/平台/策略宏（raw 内建映射、backend id、seq_cst 策略、`ATOMIC_*_LOCK_FREE`）；C++98 无 `std::atomic`，宏是后端选择唯一通道；值随编译器/后端/`-m32` 变化（B3/B4/B7） | A9/A21/A23；`unit/atomic/atomic_types_test.cpp:TEST(AtomicTypes, SeqCstOnlyFeatureMacro)`、`unit/atomic/atomic_lockfree_test.cpp:TEST(AtomicLockFree, MacrosAreLegalAndConsistentWithIsLockFree)` |
+
+- 闭合：atomic B `98 = 43 + 18 + 37`。
+- 1.0.5 未新增实现（原子语义 A 面已在 1.0.4 完成）；`CXX14_ATOMIC_BASE`/`FLAG_BASE` 是否彻底
+  detail 化待 lead 裁决（`classification-summary.md` §7-13），本组按 B 保留。

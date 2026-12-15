@@ -145,3 +145,24 @@ TEST(AtomicCompatibility, AtomicRefFenceAndCompareExchange)
   cxx14::atomic_contract::atomic_ref_fence_acq_rel();
   EXPECT_EQ(6, cxx14::atomic_contract::atomic_ref_load_relaxed(&counter));
 }
+
+// CONTRACT: atomic:B5 —— 公开基类边界（runtime.csv `atomic-公开基类` 43 行）：
+// `CXX14_ATOMIC_BASE<T>` 是 `atomic<T>` 的**公开**实现基类（GCC
+// `std::__atomic_base` 对位），`atomic_fetch_*` 自由函数以基类形参拼写；
+// 该基类是非标准公开兼容设施（契约 A2/A21），本用例锁定「可观测的公开继承」
+// 与「经基类指针调用原子操作」两条边界，防止被静默 detail 化。
+TEST(AtomicCompatibility, PublicBaseClassIsObservable)
+{
+  EXPECT_TRUE((cxx14::is_base_of<cxx14::CXX14_ATOMIC_BASE<int>,
+                                 cxx14::atomic<int> >::value));
+  EXPECT_TRUE((cxx14::is_base_of<cxx14::CXX14_ATOMIC_BASE<long>,
+                                 cxx14::atomic<long> >::value));
+  EXPECT_TRUE((cxx14::is_base_of<cxx14::CXX14_ATOMIC_BASE<unsigned char>,
+                                 cxx14::atomic<unsigned char> >::value));
+
+  cxx14::atomic<int> value(41);
+  cxx14::CXX14_ATOMIC_BASE<int> *base = &value; // 公开继承：派生到基类隐式转换
+  EXPECT_EQ(41, base->load());
+  EXPECT_EQ(41, base->fetch_add(1));
+  EXPECT_EQ(42, base->load());
+}

@@ -372,3 +372,37 @@ TEST(ChronoRatio, IntmaxWidths)
   EXPECT_TRUE((cxx14::uintmax_t(intmax_max_value) ==
                cxx14::uintmax_t(cxx14::uintmax_t(-1) >> 1)));
 }
+
+// CONTRACT: chrono:4（runtime.csv `chrono-ratio-alias` 4 行；契约 #4–#7 的 B
+// 边界复核）—— C++14 的 `ratio_add/subtract/multiply/divide` 是 **alias
+// template**（`ratio_add<A,B>` 的类型身份就是归一化后的 `ratio<...>`）；
+// C++98 无 alias template，本库只能是类模板，二者 `::type/num/den` 使用等价，
+// 但「直接作类型」的类型身份不可复现：`is_same<ratio_add<...>, ratio<...>>`
+// 为 false。该可观察边界在此锁定（值语义由 #4–#7 覆盖）。
+TEST(ChronoRatio, AliasTemplateIdentityBoundary)
+{
+  EXPECT_TRUE((cxx14::is_same<
+               typename cxx14::ratio_add<cxx14::ratio<1, 2>,
+                                         cxx14::ratio<1, 2> >::type,
+               cxx14::ratio<1, 1> >::value));
+  EXPECT_TRUE((cxx14::is_same<
+               typename cxx14::ratio_subtract<cxx14::ratio<3, 4>,
+                                              cxx14::ratio<1, 4> >::type,
+               cxx14::ratio<1, 2> >::value));
+  EXPECT_TRUE((cxx14::is_same<
+               typename cxx14::ratio_multiply<cxx14::ratio<2, 3>,
+                                              cxx14::ratio<3, 2> >::type,
+               cxx14::ratio<1, 1> >::value));
+  EXPECT_TRUE((cxx14::is_same<
+               typename cxx14::ratio_divide<cxx14::ratio<1, 2>,
+                                            cxx14::ratio<1, 4> >::type,
+               cxx14::ratio<2, 1> >::value));
+
+  // 边界：类模板形态不是 alias，类型身份与归一化 ratio 不同。
+  EXPECT_FALSE((cxx14::is_same<
+                cxx14::ratio_add<cxx14::ratio<1, 2>, cxx14::ratio<1, 2> >,
+                cxx14::ratio<1, 1> >::value));
+  EXPECT_FALSE((cxx14::is_same<
+                cxx14::ratio_multiply<cxx14::ratio<2, 3>, cxx14::ratio<3, 2> >,
+                cxx14::ratio<1, 1> >::value));
+}
