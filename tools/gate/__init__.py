@@ -14,6 +14,12 @@
   gate.cli       Guard 型门禁工具的共享 main 骨架（公共参数/selftest/仓库定位）
   gate.selftest  --selftest 公共断言收集器（SelfChecks：PASS/FAIL + 退出码）
   gate.profile   项目档案（项目专有数据的唯一入口）
+
+公开导出面：只有包版本元数据（``__all__``）。子模块是内部实现细节，由
+使用方按模块名显式导入，本包初始化不做任何 import/re-export；对仓库外部
+的唯一契约是各入口工具的 CLI（见 ``tools/tests/unit/test_package_exposure.py``）。
 """
 
 __version__ = "1.0.0"
+
+__all__ = ["__version__"]
