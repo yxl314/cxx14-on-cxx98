@@ -42,6 +42,7 @@ tools/
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
 | `platform_guard.py` | 平台层 owner/宏/后端矩阵。R5 语言标准版本分支默认全仓零容忍；**政策例外**（用户裁决 A1/A2/A3/A4/B5）只放行 type_traits 的 platform 专属文件 `cxx14/detail/platform/compiler/type_traits_language.hpp`（owner zone `tt_language`，精确到单文件），detect/其它后端轴/业务头仍 FAIL；`--selftest` 含该档正/负例 | `--repo . --gate` |
 | `api_guard.py` | 底层 API 调用层（clang-query AST 规则；查询超时/解析失败硬 FAIL） | `--repo . [--selftest]` |
+| `api_surface.py` | 公开面抽取：reference（GCC 6.4）/ target（cxx14）声明+重载+模板/约束+多态+宏，生成 CSV/JSONL/Markdown | `--repo . [--surface reference|target|all] [--selftest]` |
 | `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头；顶层基础公开头 `top_allowed_files`（version.hpp / cstdint.hpp / cstddef.hpp）与伞头同级；消费者扫描 `consumer_dirs`=tests/src，含 regression） | `--repo .` / `--selftest` |
 | `check_test_includes.py` | 测试只允许包含伞头/顶层基础公开头/模块聚合头（扫描整棵 `tests/**`，含 regression） | `--repo .` |
 | `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov>` |
@@ -74,6 +75,11 @@ tools/
 > （继承/using 展开）仅报告。预期差异用 `tools/config/api_inventory.json` 的
 > `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
 > `.gitignore` 忽略，报告随仓库提交便于复核。
+>
+> `api_surface.py` 是 1.0.2 的离线公开面抽取工具（不注册为强制门禁）：复用
+> libclang 解析 reference/target，宏用 clang 预处理器 `-dM/-dD`；输出
+> `docs/API分析/api-surface/{reference,target}.csv`、分模块 Markdown 和摘要。
+> 用法：`python3 tools/api_surface.py --repo . --surface all --selftest`。
 >
 > 门禁注册：`api_inventory_guard`（INFRA 组）跑 `tools/api_inventory_gate.py`
 > （先刷新清单，校验参考面/目标面非空后再以伞头口径判未登记缺失，并用
