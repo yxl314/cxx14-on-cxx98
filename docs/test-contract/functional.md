@@ -9,11 +9,11 @@
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
 | 公开头文件 | `include/cxx14/functional/functional.hpp`（43 行）、`include/cxx14/functional/bind.hpp`（3872 行）、`include/cxx14/functional/function.hpp`（5388 行）、`include/cxx14/functional/function_objects.hpp`（176 行）、`include/cxx14/functional/invoke.hpp`（1272 行）、`include/cxx14/functional/mem_fn.hpp`（1784 行）、`include/cxx14/functional/reference_wrapper.hpp`（384 行）、`include/cxx14/functional/result_of.hpp`（839 行）；共 **8** 个公开头（排除 `detail/`；合计 13758 行） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]（C++14 公开 trait 仅此两个；**无 `[func.bind.isrefwrap]` 条款**——`is_reference_wrapper` 是实现内部辅助名，见 #27）；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `tests/unit/functional/`（8 个 TU / 66 个 TEST）；`tests/regression/functional/`（4 个 TU / 14 个 TEST，A5 等回归）；`tests/negative/functional/`（15 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/functional/`（8 个 TU / 67 个 TEST）；`tests/regression/functional/`（4 个 TU / 14 个 TEST，A5 等回归）；`tests/negative/functional/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 57 行（A 38 / B 15 / C 2 / D 2；R2 起 #27 由 A 改 B；A5 修复新增 #57）；`tests/unit/functional/` 8 个 TU / 66 TEST；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付 + 1.0.4 A-impl 增补**：契约 58 行（A 39 / B 15 / C 2 / D 2；R2 起 #27 由 A 改 B；A5 修复新增 #57；1.0.4 A-impl 新增 #58 `bit_not<T>`）；`tests/unit/functional/` 8 个 TU / 67 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 38 行、B 类 15 行、C 类 2 行、D 类 2 行（共 57 行）。
+**A/B/C/D 计数**：A 类 39 行、B 类 15 行、C 类 2 行、D 类 2 行（共 58 行）。
 
 ## 1. 接口契约表
 
@@ -79,6 +79,15 @@
 | 55 | `function` 的空 function 指针/空成员指针判空门禁 `_M_not_empty_function` | A | [func.wrap.func.con] p2 + GCC 6.4 | 空指针构造得到空 function，调用抛 `bad_function_call` 而非 SEGV（BUG-FUNCTIONAL-003） | 0~8 元 9 个 `_M_init_functor` 均门禁；覆盖矩阵含空指针 9 档 | — | O(1) | `unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, NullFunctionPointerGivesEmpty)`；`unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, AllAritiesLifecycleMatrix)` | `[x]` |
 | 56 | `function` 构造的 Lvalue-Callable SFINAE 约束 | **B（已修复）** | [func.wrap.func.con] p1-2 | 标准要求不可调用体/不兼容函数指针在重载决议阶段被拒绝（`is_constructible` 为 false） | **TB-FUNCTIONAL-01 已修**（`__is_lvalue_callable` 探针，`a0b226c`）：不可调用体/`void(*)(int)`/`int` 已与 std 一致拒绝，`ConstructorSfinaeConstraint` 绿；**成员指针无对象形态**残缺陷 A-004 由 `r3/fix-functional` `4f1eb2c` 修复（is_constructible 矩阵 0/0/1/1 与 std 一致）；残缺陷（cv/实参类型，A-FUNCTIONAL-W2-002/task-200）由 `r3/fix-functional` `05f428a` 修复，独立复核 PASS（`r3-verify-a004-residual.md`（git 历史归档）） | — | 编译期 | `unit/functional/function_lifecycle_test.cpp:TEST(FunctionalFunction, ConstructorSfinaeConstraint)` | `[x]` |
 | 57 | `cxx14::mem_fn(pmf/pmd)` 的 `operator()` SFINAE 友好性 | A | [func.memfn] + [func.require]（`std::mem_fn` 的 `operator()` 返回类型由 INVOKE 推导） | 实参不匹配（元数/实参类型/对象类型/cv）时 `operator()` 在重载决议阶段被剔除：detection idiom（`decltype(declval<Fn&>()(declval<Args>()...))`）与 `std::mem_fn` 一致判不可调用，非法调用是替换失败而不是硬错误或误判可用 | 探针档边界见 §8-13：`CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE=0`（MSVC / g++ 4.4~4.8）改用纯类型级额外判据（对象 cv 必须包含成员函数指针 cv + 实参可隐式转换），检测面在「元数 / 对象类别 / cv / 实参可转换性」矩阵内与 `std::mem_fn` 一致；更细的隐式转换/重载集与 C++98 值类别（右值对象上的非 const 成员函数、右值智能指针对象）仍是既有边界（§7-8） | 不抛 | 编译期判定 + O(1) 调用 | `unit/functional/mem_fn_test.cpp:TEST(FunctionalMemFn, SfinaeFriendlyCallOperator)`；回归 `regression/functional/hunt_ex_a5_mem_fn_sfinae_test.cpp`（`// REGRESSION: HUNT-EX-A5`） | `[x]` |
+| 58 | `cxx14::bit_not<T>` 非透明形态（`class_template` + `operator()`） | A | [bitwise.operations] p4（C++14 20.9.7） | `~x` 值语义；C++14 公开别名 `argument_type`/`result_type`（GCC 6.4 经 `unary_function<_Tp, _Tp>` 基类提供；C++17 移除该基类，本库按 C++14 面直接给别名，不引入 `unary_function`）；`const` 成员调用 | 透明特化 `bit_not<void>` 属 C 类不提供（C++98 无 `decltype`/完美转发，无法诚实模拟泛化返回类型）；负向用例 `neg_functional_bit_not_transparent_absent.cpp` 固化。**1.0.4 A-impl**（分类 CSV row 4/92 的 A 动作；实现位于容器支撑派生头 `include/cxx14/detail/container/functional.hpp`，经聚合头 `cxx14::bit_not` 可用） | 不抛（用户 `operator~` 决定） | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, NonTransparentBitNot)` | `[x]` |
+
+> **F5-1 证据修正注记（1.0.4 A-impl）**：`classification/meta-extensions.csv` row 4/92 的 evidence 原文
+> `basis=probe: g++ -std=c++98 -I include -fsyntax-only probe_func3.cpp PASS` 属**陈旧探针**——该探针只测了
+> `bit_and`（`grep bit_not include/` 在 1.0.3 为 0 命中），不能作为 `bit_not<T>` 已提供的证据；1.0.3 复审已将其
+> 改判为 A-impl（见 `classification-summary.md` §4.2 A-6 与复审 §14.3 独立探针）。本行 58 与
+> `tests/unit/functional/function_objects_test.cpp` 的 `NonTransparentBitNot` + 负向用例
+> `neg_functional_bit_not_transparent_absent.cpp` 是 1.0.4 的真实实现证据；**分类 CSV 的 evidence 文本修正由
+> lead 在该 CSV 的后续维护中同步（本任务不改 classification CSV）**。
 
 ### 1.1 历史逃逸缺陷覆盖矩阵（`functional.md`（git 历史归档）12 条 + 复合 1 条）
 
@@ -104,7 +113,7 @@
 > **历史记录**：旧 `tests/unit/functional/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module functional`）。
 
-## 3. 负向测试清单（15 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（16 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -123,8 +132,9 @@
 | 13 | move-only binder 不可拷贝（#28；A-R4-COMPOSITE-001 语义面） | `neg_functional_bind_moveonly_copy.cpp` | `(is private\|private within this context\|no matching function\|no match for\|deleted\|implicitly deleted)` | 编译失败 |
 | 14 | C++98 无 `nullptr_t`（#49，C 类） | `neg_functional_nullptr_t_absent.cpp` | `nullptr_t.*(not a member\|has not been declared)\|not declared\|no type named .nullptr_t.` | 编译失败 |
 | 15 | `reference_wrapper<int>` 不能绑定 const 左值（A 类约束违反） | `neg_functional_ref_const_lvalue.cpp` | `(no matching function\|no match for\|invalid initialization\|cannot bind\|is private\|private)` | 编译失败 |
+| 16 | 透明特化 `bit_not<void>` 不提供（#58，C 类；非透明 `bit_not<T>` 为 A 类） | `neg_functional_bit_not_transparent_absent.cpp` | `(forming reference to void\|invalid parameter type\|no matching function\|not declared\|no member)` | 编译失败 |
 
-运行器证据：`python3 tools/run_negative_tests.py --repo . --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 15 项 … 总计 15 项：PASS 15`（全部编译失败且失败原因命中措辞无关正则）。
+运行器证据：`python3 tools/run_negative_tests.py --repo . --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 16 项 … 总计 16 项：PASS 16`（全部编译失败且失败原因命中措辞无关正则）。
 
 ## 4. 覆盖率记录（公开接口口径：`include/cxx14/functional/**`，排除 `detail/` 与伞头）
 
@@ -161,14 +171,14 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 
 ## 7. 完成核对清单
 
-- [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 57 行覆盖（A 38 / B 15 / C 2 / D 2；C/D 共 4 行），无遗漏公开接口
+- [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 58 行覆盖（A 39 / B 15 / C 2 / D 2；C/D 共 4 行），无遗漏公开接口
 - [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 13 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（当前基线：`tests/unit/functional/` **8 个 TU / 66 个 TEST**，另 `tests/regression/functional/` 4 TU / 14 TEST；历史演进：v8 第四轮 A 类修复后曾为 20 TU / 129 TEST，随后测试体系重写、旧 oracle/探针资产移除并整编为现有 8 TU；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] 每契约簇有 gtest 断言（当前基线：`tests/unit/functional/` **8 个 TU / 67 个 TEST**，另 `tests/regression/functional/` 4 TU / 14 TEST；历史演进：v8 第四轮 A 类修复后曾为 20 TU / 129 TEST，随后测试体系重写、旧 oracle/探针资产移除并整编为现有 8 TU；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
-- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（15 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 15/15 PASS）
+- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（16 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 16/16 PASS）
 - [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
-- [x] `ctest -R functional` 结果：**12 个 TU / 80 个 TEST 全绿**（单元 8 TU / 66 TEST + 回归 4 TU / 14 TEST；2026-12-11 于 main `519a21bf` 实测，含此前红测 `ConstructorSfinaeConstraint`）
+- [x] `ctest -R functional` 结果：**12 个 TU / 81 个 TEST 全绿**（单元 8 TU / 67 TEST + 回归 4 TU / 14 TEST；2026-12-11 于 main `519a21bf` 实测，含此前红测 `ConstructorSfinaeConstraint`；1.0.4 A-impl 后于 `feat/104-impl-bitnot` 复测）
 - [x] `test_purity.py --module functional --gate` PASS
 - [x] 报告/PR 说明已覆盖、未覆盖（含理由）、边界、验证证据：`test-rewrite-functional.md`（git 历史归档）
 

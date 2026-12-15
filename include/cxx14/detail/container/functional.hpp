@@ -304,6 +304,23 @@ struct bit_xor
 	}
 };
 
+// 非透明一元位取反（C++14 [bitwise.operations] p4；GCC 6.4 第 644-651 行的
+// `unary_function<_Tp, _Tp>` 基类在 C++17 已移除，这里按 C++14 公开面直接给
+// argument_type/result_type 别名）。透明特化 bit_not<void> 属 C 类不提供
+// （C++98 无 decltype/完美转发，见 docs/test-contract/functional.md #58）。
+template <typename _Tp>
+struct bit_not
+{
+	typedef _Tp argument_type;
+	typedef _Tp result_type;
+
+	_Tp
+	operator()(const _Tp &__x) const
+	{
+		return ~__x;
+	}
+};
+
 // 恒等（GCC 6.4 的 __identity 等价物；C++98 顶层无重名）。
 template <typename _Tp>
 struct identity
@@ -323,6 +340,7 @@ struct identity
 
 // 顶层引入（`less` 除外：顶层 cxx14::less 由 smart_ptr 兼容层提供）
 using detail::container::bit_and;
+using detail::container::bit_not;
 using detail::container::bit_or;
 using detail::container::bit_xor;
 using detail::container::divides;
