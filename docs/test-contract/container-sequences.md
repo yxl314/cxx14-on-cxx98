@@ -9,10 +9,10 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
 | 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（392 行）、vector.hpp（4611 行）、deque.hpp（3894 行）、list.hpp（2380 行）、forward_list.hpp（2555 行）；聚合头 `container.hpp`（69 行）另计 |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**30 个 TU / 356 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 91 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**30 个 TU / 357 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（22 条负向用例）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/API分析/06-container.md`；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 30 个 TU / 356 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 30 个 TU / 357 TEST；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
 **A/B/C/D 计数**：A 类 104 行、B 类 14 行、C 类 7 行、D 类 0 行（共 125 行）。
@@ -263,9 +263,10 @@
 | 8 | forward_list 无 rbegin | `neg_sequence_forward_list_rbegin.cpp` | `has no member named .rbegin.\|no member named .rbegin.\|no matching function` | 编译失败 |
 | 9 | forward_list 无 push_back | `neg_sequence_forward_list_push_back.cpp` | `has no member named .push_back.\|no member named .push_back.\|no matching function` | 编译失败 |
 | 10 | const_iterator 不能反向退化为 iterator | `neg_sequence_cbegin_const_iterator.cpp` | `cannot convert\|no viable conversion\|no matching (function\|constructor)\|conversion from` | 编译失败 |
+| 11 | emplace 9 元超上限（deque 带 position 形态；1.0.5 新增） | `neg_sequence_deque_emplace_9_args.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|too many arguments` | 编译失败 |
 
 运行：`python3 tools/run_negative_tests.py --repo . --module container`
-实际结果：**10/10 PASS（全部编译失败且命中措辞无关正则）**。
+实际结果：**11/11 PASS（全部编译失败且命中措辞无关正则）**。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -297,3 +298,16 @@
 - queue/stack 适配器比较助手命名空间 `container_adaptor_detail` 移入 `detail::container::adaptor`；`queue/stack` 公开成员与比较语义不变。
 - 负向锁定：`tests/negative/container/neg_container_adaptor_detail_not_exported.cpp`。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 9. 1.0.5 B 类边界复核（task-26，序列半区）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` container 模块 B 行 **631** 条；本文件覆盖序列半区 **211** 条（`container-emplace` 176 / `container-tag-rvalue` 35；关联/无序/适配器半区见 `container-associative.md` §9）。逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+> 计数口径：契约 §1 按**接口族**一行，分类 CSV 按**差异行**一行，二者不是同一计数口径（§1 的 B 行数与 852 不可直接比较）。
+
+| 组 | B 行（本半区） | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `container-emplace` | 176 | keep-B | emplace/emplace_back/emplace_front/emplace_after/emplace(pos,...) 的 C++11 变参 `Args&&...` → **0~8 元定长展开**（C++98 无变参/转发引用）：9 元起硬错；实参混入临时量时整组退回 `const&` 档（B8）；非 const 左值实参按非 const 引用转发 | #40/#43/#63/#78/#102/#121；`unit/container/seq_vector_modifiers_test.cpp:TEST(SeqVector, EmplaceArityMatrix)/(EmplaceBackArityAndZeroCopies)`；`unit/container/seq_emplace_nonconst_test.cpp`（0~8 档 + `ConstLvalueAndTemporaryKeepConstSemantics`）；负向 `neg_sequence_vector_emplace_back_9_args.cpp`（既有）+ **1.0.5 新增** `neg_sequence_deque_emplace_9_args.cpp` |
+| `container-tag-rvalue` | 35 | keep-B | 移动构造/赋值、`push_back/push_front(T&&)`、`insert(T&&)`、`merge/splice(T&&)` 等 C++11 右值入口以 `cxx14::tag<T>` 载体提供（调用点须写 `cxx14::move(x)`）；`+alloc` 形态按**运行期 allocator 相等性**分派：相等 O(1) 接管并清空源，不等目标 allocator 逐元素重建后清空源（与 std「有效未指定」可观察状态不同） | #20/#23/#54/#55/#70/#71/#93/#94；`unit/container/seq_allocator_test.cpp:TEST(SeqAllocator, {Vector,Deque,List,ForwardList}TagMovesDispatchOnRuntimeAllocator)`；`unit/container/seq_allocator_propagation_edges_test.cpp`；HUNT-R1-C1-05 |
+|（继承边界）| — | keep-B | `emplace* >8 元`、move-only 经拷贝入口、`forward_list::splice_after` 空区间、`deque::shrink_to_fit` move-only、`max_size` 基线口径按既有 #121-#125 保留 | #121-#125；`unit/container/seq_boundaries_test.cpp` 对应 TEST；负向 `neg_sequence_*` 族 |
+
+> 不破坏声明：未改 `include/` 源码；1.0.5 只新增 9 元负向用例把「0~8 定长上限」从文档承诺变成可复现门禁，既有正向/负向断言未改。

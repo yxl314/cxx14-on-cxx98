@@ -210,3 +210,13 @@
 - 内部命名空间 `iterator_detail` 移入 `detail::iterator`（范围探测、宿主 tag 归一、`__addressof` 薄转发等实现设施）；公开入口 `normalize_iterator_tag` / `iterator_category_t` / `normalize_iterator_category` 不变。
 - 负向锁定：`tests/negative/iterator/neg_iterator_detail_not_exported.cpp`。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 9. 1.0.5 B 类边界复核（task-26）
+
+> 输入：`docs/API分析/api-surface/classification/core.csv` iterator 模块 B 行 **3** 条（`iterator-tag-carrier`）；逐行处置见 `docs/API分析/api-surface/b-actions/core.csv`，摘要见 `b-actions/core.md` §3。
+
+| 组 | B 行 | 处置 | 可复现边界（C++98/平台限制） | 证据（契约行/测试/负向） |
+|---|---:|---|---|---|
+| `iterator-tag-carrier` | 3 | keep-B | `back/front/insert_insert_iterator::operator=(value_type&&)` 以 `operator=(const tag<value_type>&)` 载体提供（C++98 无右值引用）：语义等价、语法不同；宿主 std 容器不接受 `tag<T>` 载体（互操作边界，负向不绑定内部名） | #18/#19/#20（tag 载体 B 备注）；`unit/iterator/insert_iterators_test.cpp:TEST(InsertIterators, BackInserterWrites)/(FrontInserterWrites)/(InsertInserterWrites)` |
+
+> 不破坏声明：未改 `include/` 源码与既有 A/C/D 行；3 条 B 行已由既有插入迭代器用例覆盖，1.0.5 无新增测试（边界可复现）。

@@ -196,3 +196,91 @@ TEST(AssocTransparent, MultiSetHeterogeneousLookup)
       crange = cs.equal_range(key);
   EXPECT_TRUE(crange.first != crange.second);
 }
+
+// CONTRACT: container-associative:7
+// 1.0.5 补缺口（B 边界可复现性）：异构键 TaggedKey 与 int 可比较但**不可隐式
+// 转换**，故只有「透明比较器成员模板直接以异构类型参与比较」一条路径可行；
+// 原有用例的 long 可隐式转 int，即使没有透明重载也能通过 key_type 转换编译，
+// 无法区分两条路径。本用例覆盖 find/count/lower_bound/upper_bound/equal_range
+// 与 const 形态（map/set 及 multi 同族）。
+TEST(AssocTransparent, HeterogeneousLookupWithoutConversion)
+{
+  typedef assoc_support::TaggedKey TaggedKey;
+
+  TransparentMap m;
+  m.insert(cxx14::make_pair(10, 100));
+  m.insert(cxx14::make_pair(20, 200));
+  m.insert(cxx14::make_pair(30, 300));
+
+  const TaggedKey key(20);
+  EXPECT_EQ(20, m.find(key)->first);
+  EXPECT_TRUE(m.find(TaggedKey(25)) == m.end());
+  EXPECT_EQ(static_cast<std::size_t>(1), m.count(key));
+  EXPECT_EQ(static_cast<std::size_t>(0), m.count(TaggedKey(25)));
+  EXPECT_EQ(20, m.lower_bound(key)->first);
+  EXPECT_EQ(30, m.upper_bound(key)->first);
+  EXPECT_TRUE(m.lower_bound(TaggedKey(35)) == m.end());
+  cxx14::pair<TransparentMap::iterator, TransparentMap::iterator> range =
+      m.equal_range(key);
+  EXPECT_EQ(20, range.first->first);
+  EXPECT_EQ(30, range.second->first);
+
+  const TransparentMap& cm = m;
+  EXPECT_EQ(20, cm.find(key)->first);
+  EXPECT_TRUE(cm.find(TaggedKey(25)) == cm.end());
+  EXPECT_EQ(static_cast<std::size_t>(1), cm.count(key));
+  EXPECT_EQ(20, cm.lower_bound(key)->first);
+  EXPECT_EQ(30, cm.upper_bound(key)->first);
+  cxx14::pair<TransparentMap::const_iterator, TransparentMap::const_iterator>
+      crange = cm.equal_range(key);
+  EXPECT_EQ(20, crange.first->first);
+  EXPECT_EQ(30, crange.second->first);
+
+  TransparentSet s;
+  s.insert(10);
+  s.insert(20);
+  s.insert(30);
+
+  EXPECT_EQ(20, *s.find(key));
+  EXPECT_TRUE(s.find(TaggedKey(25)) == s.end());
+  EXPECT_EQ(static_cast<std::size_t>(1), s.count(key));
+  EXPECT_EQ(20, *s.lower_bound(key));
+  EXPECT_EQ(30, *s.upper_bound(key));
+  EXPECT_TRUE(s.upper_bound(TaggedKey(30)) == s.end());
+  cxx14::pair<TransparentSet::iterator, TransparentSet::iterator> srange =
+      s.equal_range(key);
+  EXPECT_EQ(20, *srange.first);
+  EXPECT_EQ(30, *srange.second);
+
+  const TransparentSet& cs = s;
+  EXPECT_EQ(20, *cs.find(key));
+  EXPECT_TRUE(cs.find(TaggedKey(25)) == cs.end());
+  EXPECT_EQ(static_cast<std::size_t>(1), cs.count(key));
+  EXPECT_EQ(20, *cs.lower_bound(key));
+  EXPECT_EQ(30, *cs.upper_bound(key));
+  cxx14::pair<TransparentSet::const_iterator, TransparentSet::const_iterator>
+      csrange = cs.equal_range(key);
+  EXPECT_EQ(20, *csrange.first);
+  EXPECT_EQ(30, *csrange.second);
+
+  // multi 容器同族：等价键组按多重性参与异构查找。
+  TransparentMultiMap mm;
+  mm.insert(cxx14::make_pair(20, 200));
+  mm.insert(cxx14::make_pair(20, 201));
+  EXPECT_EQ(static_cast<std::size_t>(2), mm.count(key));
+  cxx14::pair<TransparentMultiMap::iterator, TransparentMultiMap::iterator>
+      mmrange = mm.equal_range(key);
+  EXPECT_EQ(20, mmrange.first->first);
+  EXPECT_TRUE(mmrange.second == mm.end());
+  TransparentMultiMap::iterator second = mmrange.first;
+  ++second;
+  EXPECT_EQ(201, second->second);
+
+  TransparentMultiSet ms;
+  ms.insert(20);
+  ms.insert(20);
+  EXPECT_EQ(static_cast<std::size_t>(2), ms.count(key));
+  EXPECT_EQ(20, *ms.find(key));
+  EXPECT_EQ(20, *ms.lower_bound(key));
+  EXPECT_TRUE(ms.upper_bound(key) == ms.end());
+}
