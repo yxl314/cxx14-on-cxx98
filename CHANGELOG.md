@@ -1,5 +1,22 @@
 # 变更记录
 
+## 1.0.2（2026-12-15）
+
+工具链补丁版：新增 API 公开面抽取与 tools 质量收口；库公开 API/ABI、C++98 语义与实现不变。
+
+- **API 公开面抽取**：新增 `tools/api_surface.py` + `api_surface_lib`，从 vendored GCC 6.4
+  与 `cxx14` 公开头抽取类/结构体/枚举/别名/函数/重载/模板/`enable_if` 约束/虚函数/宏，
+  生成 `docs/API分析/api-surface/reference.csv`（3973 行）与 `target.csv`（4376 行）
+  及分模块 Markdown、summary。
+- **测试**：新增 `tools/tests` pytest 套件，单元 + 集成共 **1226** 个用例；`tools/`
+  生产代码行/分支覆盖率 **100%**（7131 statements / 2702 branches）。
+- **工具质量**：`tools_audit --gate` PMD-lite 0 违规、CPD 0 重复块、**例外 0 条**；
+  测试代码自身经 `--profile tests` 同阈值审计并注册 CTest `tools_tests_audit_guard`。
+- **底层与暴露边界**：外部进程执行统一收敛到 `gate.proc`（生产工具不再直接 import
+  subprocess）；`gate`/`api_surface_lib` 通过 `__all__` 与暴露边界测试锁定最小导出。
+- **门禁**：INFRA 门禁组 250 项；tools 审计、api_guard、api_inventory、layer/platform、
+  contract、probe、install 等门禁回归通过。
+
 ## 1.0.1（2026-12-15）
 
 补丁版本：ARM64 平台补测与修复、八机严格档验收、API/门禁收口。
