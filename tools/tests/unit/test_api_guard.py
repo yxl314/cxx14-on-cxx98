@@ -410,6 +410,47 @@ def test_run_query_error_returncode(monkeypatch):
     assert "rc=2" in error
 
 
+def test_parse_root_binding_and_expansion_variants():
+    assert api_guard._parse_root_binding(
+        'x.hpp:12:3: note: "root" binds here') == ("x.hpp", 12, 3)
+    assert api_guard._parse_root_binding("no note here") is None
+    assert api_guard._parse_root_binding(
+        'x.hpp:ab:3: note: "root" binds here') is None
+    assert api_guard._parse_root_binding(
+        'justname: note: "root" binds here') is None
+
+    assert api_guard._parse_expansion(
+        "y.hpp:1:2: note: expanded from macro 'M'") == ("y.hpp", 1, 2, "M")
+    assert api_guard._parse_expansion(
+        "y.hpp:1:2: note: expanded from macro 'M") == ("y.hpp", 1, 2, "")
+    assert api_guard._parse_expansion("plain") is None
+    assert api_guard._parse_expansion(
+        "justname: note: expanded from macro 'M'") is None
+    assert api_guard._parse_expansion(
+        "y.hpp:x:2: note: expanded from macro 'M'") is None
+
+
+def test_parse_query_output_consecutive_roots():
+    """连续两条 root 行（无 Match 分隔）各自独立成命中。"""
+    text = "\n".join([
+        'a.cpp:1:2: note: "root" binds here',
+        'b.cpp:3:4: note: "root" binds here',
+        "b.cpp:5:6: note: expanded from macro 'M'",
+        "c.cpp:7:8: note: expanded from macro 'N'",
+    ])
+    assert api_guard._parse_query_output(text) == [
+        ("a.cpp", 1, 2, []),
+        ("b.cpp", 3, 4, [("b.cpp", 5, 6, "M"), ("c.cpp", 7, 8, "N")]),
+    ]
+
+
+def test_timeout_error_kills_proc():
+    proc = _FakeProc(output=b"partial output")
+    text = api_guard._timeout_error(proc)
+    assert proc.killed is True
+    assert "超时" in text and "partial output" in text
+
+
 # ---------------------------------------------------------------------------
 # probes / hit normalisation
 # ---------------------------------------------------------------------------
@@ -564,6 +605,21 @@ def test_scan_propagates_system_exit(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         api_guard.scan(str(tmp_path), include, "/fake/cq", [("p", probe)],
                        rules)
+
+
+def test_scan_compile_config_defaults_and_extra():
+    assert api_guard._scan_compile_config({}, ["-DX"]) == ("c++98", ["-DX"])
+    assert api_guard._scan_compile_config(
+        {"compile": {"std": "c++17", "extra_args": ["-DA"]}},
+        ["-DB"]) == ("c++17", ["-DA", "-DB"])
+    assert api_guard._scan_compile_config(
+        {"compile": None}, None) == ("c++98", [])
+
+
+def test_dedup_hits_keeps_first_occurrence():
+    first = {"rule": "r", "probe": "p", "file": "f", "line": 1, "col": 2}
+    duplicate = dict(first, expansions=[{"macro": "M"}])
+    assert api_guard._dedup_hits([first, duplicate]) == [first]
 
 
 def test_classify_hits():
@@ -721,6 +777,29 @@ def test_selftest_runs_all_cases(monkeypatch, capsys):
 # ---------------------------------------------------------------------------
 def _main_argv(monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["api_guard.py"] + list(argv))
+
+
+def test_default_repo_and_covered_platforms(monkeypatch):
+    assert api_guard._default_repo("explicit") == "explicit"
+    assert api_guard._default_repo(None) == os.path.join(api_guard._HERE, "..")
+
+    monkeypatch.setattr(api_guard, "host_platform", lambda: "posix")
+    assert api_guard._covered_platforms("posix") == {"posix"}
+    assert api_guard._covered_platforms("windows") == {"windows"}
+
+
+def test_prepare_extra_args_variants(monkeypatch):
+    args = types.SimpleNamespace(compile_db=None)
+    assert api_guard._prepare_extra_args(args, "posix", "/fake/cq") == []
+
+    args.compile_db = "cc.json"
+    assert api_guard._prepare_extra_args(args, "posix", "/fake/cq") is None
+
+    args.compile_db = None
+    monkeypatch.setattr(api_guard, "parse_compile_db", lambda path: (["-D_X"], ""))
+    monkeypatch.setattr(api_guard, "windows_preflight",
+                        lambda cq, extra: True)
+    assert api_guard._prepare_extra_args(args, "windows", "/fake/cq") == ["-D_X"]
 
 
 def test_main_selftest_missing_tool(monkeypatch, capsys):
