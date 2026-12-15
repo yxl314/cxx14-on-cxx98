@@ -1,5 +1,15 @@
 # 变更记录
 
+## 1.0.7（2026-12-15）
+
+A 类接口复审与 bug 修复版本。
+
+- 复审 A 1482 行：core 697/4/0、runtime 419/6/14、meta 338/4/0（pass/fixed/downgraded）。
+- 修复 7 类 bug：`get<T>(pair)` 缺面、concurrency 拷贝赋值封印、logical_* 默认实参、hash 主模板可调用面等。
+- 14 行 A→B 降级：future 拷贝构造/赋值、promise/packaged_task tag 移动、future swap 扩展、duration 默认构造零初始化。
+- 1.0.7 口径：**A1468/B1584/C297/D652=4001**；C++98 inherited 仍只转发。
+- 三机验证与 1.0.8 合并验证另行记录；不提前 tag。
+
 ## 1.0.5（2026-12-15）
 
 B 类边界处理版本：1.0.3 分类的 1580 行 B 全部处置；复用 1.0.4 三机验证基线。
