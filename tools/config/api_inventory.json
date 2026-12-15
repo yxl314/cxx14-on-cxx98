@@ -253,7 +253,9 @@
     "bits/stl_iterator",
     "bits/stream_iterator"
    ],
-   "exempt_missing": []
+   "exempt_missing": [
+    "iterator"
+   ]
   },
   "memory": {
    "std": [

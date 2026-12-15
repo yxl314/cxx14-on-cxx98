@@ -18,6 +18,7 @@
 | error | `get_unexpected` / `set_unexpected` / `unexpected` / `unexpected_handler` | C++11 废弃 / C++17 移除（D 类） |
 | error | `uncaught_exception` | C++17 废弃（D 类）；`uncaught_exceptions` 属 C++17，超出 C++14 口径 |
 | functional | `first_argument_type` / `second_argument_type` | 随 `unary_function`/`binary_function` 在 C++11 废弃、C++17 移除（D 类） |
+| iterator | `iterator`（`std::iterator` 基类） | C++11 废弃 / C++17 移除（D 类）；本库不提供基类，迭代器直接声明五件套 typedef |
 | memory | `get_temporary_buffer` / `return_temporary_buffer` / `raw_storage_iterator` | C++17 废弃 / 移除（D 类） |
 | smart_ptr | `auto_ptr` | C++11 废弃 / C++17 移除（D 类） |
 | smart_ptr | `*_explicit` | 原子弱序接口（C 类，见 atomic） |

@@ -56,6 +56,7 @@ from __future__ import print_function
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -229,15 +230,44 @@ def windows_preflight(clang_query, extra_args):
 # ---------------------------------------------------------------------------
 # clang-query 执行
 # ---------------------------------------------------------------------------
-def run_query(clang_query, probe, include_dir, matcher,
-              extra_args=None):
-    """执行一条 matcher，返回 [(abs_path, line, col, expansions)]。
+_DIAG_ERROR_RE = re.compile(r":\d+:\d+:\s+(?:fatal\s+)?error:", re.IGNORECASE)
+_ERROR_PREFIXES = ("error:", "fatal error:", "error parsing matcher")
 
+
+def _query_error(text, returncode):
+    """返回 clang-query 执行/解析错误；空串表示本次查询成功。
+
+    注意：clang-query 在源文件有编译错误时仍可能返回 rc=0（AST 不完整），
+    因此不能只看 returncode，必须同时识别诊断行；matcher 语法错误通常 rc!=0。
+    """
+    if returncode != 0:
+        for line in text.splitlines():
+            if line.strip():
+                return "clang-query rc=%d: %s" % (returncode, line.strip())
+        return "clang-query rc=%d（无输出）" % returncode
+    for line in text.splitlines():
+        low = line.strip().lower()
+        if _DIAG_ERROR_RE.search(line):
+            return line.strip()
+        if low.startswith(_ERROR_PREFIXES):
+            return line.strip()
+        if "error parsing matcher" in low:
+            return line.strip()
+    return ""
+
+
+def run_query(clang_query, probe, include_dir, matcher,
+              extra_args=None, std=None):
+    """执行一条 matcher，返回 (hits, error)。
+
+    hits = [(abs_path, line, col, expansions)]；
     expansions = [(abs_path, line, col, macro_name), ...]，来自 clang-query 的
     `note: expanded from macro '...'` 行；用于判断合法平台收口宏的展开归属。
+    error 非空表示 clang-query 执行失败、超时或 probe 解析失败；必须判门禁失败，
+    不能当成“0 命中”静默 PASS。
     """
     cmd = [clang_query, "-c", "match " + matcher, probe, "--",
-           "-std=c++98", "-I", include_dir, "-fsyntax-only"]
+           "-std=" + (std or "c++98"), "-I", include_dir, "-fsyntax-only"]
     if extra_args:
         cmd.extend(extra_args)
     try:
@@ -248,8 +278,15 @@ def run_query(clang_query, probe, include_dir, matcher,
         raise SystemExit("[api_guard] ERROR: 无法执行 clang-query: %s" % exc)
     except subprocess.TimeoutExpired:
         proc.kill()
-        return []
+        try:
+            out, _ = proc.communicate()
+        except Exception:  # noqa: BLE001 - 超时清理失败不覆盖原始超时
+            out = b""
+        text = out.decode("utf-8", "replace")
+        return [], "clang-query 超时（%ss）：%s" % (
+            TIMEOUT_QUERY, text.strip()[:200])
     text = out.decode("utf-8", "replace")
+    error = _query_error(text, proc.returncode)
     hits = []
     cur = None
 
@@ -294,7 +331,7 @@ def run_query(clang_query, probe, include_dir, matcher,
             macro = line[q1 + 1:q2]
         cur[3].append((epath, int(eline), int(ecol), macro))
     flush()
-    return hits
+    return hits, error
 
 
 def write_probes(include_dir, outdir, tu_mode):
@@ -341,16 +378,37 @@ def normalize_hit(path, cwd, include_dir, probe_paths):
 
 
 def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
-    """执行所有规则 matcher；返回命中列表（含规则/query 标签）。"""
+    """执行所有规则 matcher；返回 (命中列表, 查询错误列表)。
+
+    查询错误（clang-query 执行失败、超时、matcher 语法错误、probe 解析失败）
+    必须由调用方判 FAIL；本函数不会把错误吞成“0 命中”。
+    """
     results = []
+    errors = []
+    seen_errors = set()
+    compile_cfg = rules.get("compile") or {}
+    std = compile_cfg.get("std") or "c++98"
+    query_extra = list(compile_cfg.get("extra_args") or [])
+    if extra_args:
+        query_extra.extend(extra_args)
     for rule in rules["rules"]:
         for query in rule["queries"]:
             for probe_name, probe in probes:
                 try:
-                    hits = run_query(clang_query, probe, include_dir,
-                                     query["matcher"], extra_args)
+                    hits, error = run_query(clang_query, probe, include_dir,
+                                            query["matcher"],
+                                            extra_args=query_extra, std=std)
                 except SystemExit:
                     raise
+                if error:
+                    key = (probe_name, error)
+                    if key not in seen_errors:
+                        seen_errors.add(key)
+                        errors.append({"rule": rule["id"],
+                                       "query": query.get("label", ""),
+                                       "probe": probe_name,
+                                       "error": error})
+                    continue
                 owners = rule.get("owner_paths", [])
                 def is_owned(rel):
                     return any(rel.startswith(p) for p in owners)
@@ -390,7 +448,7 @@ def scan(cwd, include_dir, clang_query, probes, rules, extra_args=None):
             continue
         seen.add(key)
         unique.append(hit)
-    return unique
+    return unique, errors
 
 
 def classify_hits(hits):
@@ -437,7 +495,8 @@ def uncovered_rules(rules, platform, covered_platforms=None):
 
 
 def print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path,
-                 tu_mode, verbose=False, platform=None):
+                 tu_mode, verbose=False, platform=None, query_errors=None):
+    query_errors = list(query_errors or [])
     by_rule = {}
     for hit in hits:
         by_rule.setdefault(hit["rule"], []).append(hit)
@@ -447,9 +506,9 @@ def print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path
           "适用平台未覆盖即 FAIL）" % (platform or host_platform()))
     print("   probe TU 模式：%s" % tu_mode)
     print("   规则数：%d，命中总数：%d，路径所有权内：%d，违规：%d，"
-          "未覆盖平台规则：%d，N/A 平台规则：%d"
+          "未覆盖平台规则：%d，N/A 平台规则：%d，查询错误：%d"
           % (len(rules["rules"]), len(hits), len(owned), len(violations),
-             len(uncovered), len(na_rules)))
+             len(uncovered), len(na_rules), len(query_errors)))
     print("\n   规则明细：")
     for rule in rules["rules"]:
         rhits = by_rule.get(rule["id"], [])
@@ -487,14 +546,23 @@ def print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path
             print("     %s（platforms=%s；本次覆盖平台=%s）"
                   % (rule["id"], rule.get("platforms"),
                      platform or host_platform()))
-    fail = bool(violations or uncovered)
-    print("\n小结：%s（违规 %d，未覆盖平台规则 %d）"
-          % ("FAIL" if fail else "PASS", len(violations), len(uncovered)))
+    if query_errors:
+        print("\n   查询/解析错误（clang-query 失败或 probe 无法解析，"
+              "必须判 FAIL；不能当成 0 命中）：")
+        for item in query_errors:
+            print("     [%s/%s/%s] %s"
+                  % (item["rule"], item["query"], item["probe"],
+                     item["error"]))
+    fail = bool(violations or uncovered or query_errors)
+    print("\n小结：%s（违规 %d，未覆盖平台规则 %d，查询错误 %d）"
+          % ("FAIL" if fail else "PASS", len(violations), len(uncovered),
+             len(query_errors)))
     return 1 if fail else 0
 
 
 def result_json(hits, owned, violations, uncovered, na_rules, rules, rules_path,
-                tu_mode, platform=None, compile_db=""):
+                tu_mode, platform=None, compile_db="", query_errors=None):
+    query_errors = list(query_errors or [])
     return {
         "version": 1,
         "generated_by": "api_guard",
@@ -510,9 +578,11 @@ def result_json(hits, owned, violations, uncovered, na_rules, rules, rules_path,
         "owned": len(owned),
         "violations": len(violations),
         "uncovered_platform_rules": [r["id"] for r in uncovered],
+        "query_errors": query_errors,
+        "query_error_count": len(query_errors),
         "details": hits,
         "violation_details": violations,
-        "status": "FAIL" if (violations or uncovered) else "PASS",
+        "status": "FAIL" if (violations or uncovered or query_errors) else "PASS",
     }
 
 
@@ -566,7 +636,7 @@ def selftest(clang_query, verbose=False):
         "compile": {"std": "c++98", "extra_args": []},
     }
     probes = [("selftest", probe)]
-    hits = scan(tmp, inc, clang_query, probes, rules)
+    hits, query_errors = scan(tmp, inc, clang_query, probes, rules)
     owned, violations = classify_hits(hits)
     # 正常 POSIX 运行：本次运行证明覆盖 posix；win32 规则 N/A（不计未覆盖）。
     uncovered = uncovered_rules(rules, "posix", {"posix"})
@@ -647,8 +717,8 @@ def selftest(clang_query, verbose=False):
         ],
         "compile": {"std": "c++98", "extra_args": []},
     }
-    win_hits = scan(tmp, win_inc, clang_query,
-                    [("win32-positive", win_probe)], win_rules)
+    win_hits, win_query_errors = scan(tmp, win_inc, clang_query,
+                                      [("win32-positive", win_probe)], win_rules)
     win_owned, win_violations = classify_hits(win_hits)
     win_ok = [h for h in win_owned
               if h["file"].endswith("detail/platform/os/win32/fake_win32.hpp")]
@@ -665,6 +735,12 @@ def selftest(clang_query, verbose=False):
          "--clang-query", os.path.join(tmp, "no-such-clang-query")],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     missing_text = missing_tool.stdout.decode("utf-8", "replace")
+
+    # probe 解析失败必须产生查询错误（不能因为 clang-query rc=0 就当成 0 命中）。
+    bad_probe = os.path.join(tmp, "probe_bad.cpp")
+    _write(bad_probe, "#error api_guard_selftest_bad_probe\n")
+    _bad_hits, bad_errors = scan(tmp, inc, clang_query,
+                                 [("bad-probe", bad_probe)], rules)
 
     macro_owned = [h for h in hits
                    if h["owned"] and h.get("expansions")]
@@ -708,10 +784,15 @@ def selftest(clang_query, verbose=False):
         ("缺 clang-query：环境失败 rc2（不是 PASS）",
          missing_tool.returncode == 2 and
          "未找到 clang-query" in missing_text),
+        ("正常 probe 查询无错误", query_errors == []),
+        ("Win32 正向 fixture 查询无错误", win_query_errors == []),
+        ("probe 解析失败必须报查询错误（不能静默 0 命中）",
+         len(bad_errors) >= 1 and "error" in bad_errors[0]["error"].lower()),
     ]
     # 违规 → FAIL
     _ = print_report(hits, owned, violations, uncovered, na_posix, rules,
-                     "<selftest>", "selftest", verbose=False)
+                     "<selftest>", "selftest", verbose=False,
+                     query_errors=query_errors)
     bad = [name for name, ok in cases if not ok]
     for name, ok in cases:
         print("  %-52s %s" % (name, "PASS" if ok else "FAIL"))
@@ -795,8 +876,8 @@ def main():
     tmp = tempfile.mkdtemp(prefix="api-guard-")
     try:
         probes = write_probes(include_dir, tmp, args.tu)
-        hits = scan(os.getcwd(), include_dir, clang_query, probes, rules,
-                    extra_args=extra_args)
+        hits, query_errors = scan(os.getcwd(), include_dir, clang_query,
+                                  probes, rules, extra_args=extra_args)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -811,15 +892,17 @@ def main():
     uncovered = uncovered_rules(rules, platform, covered_platforms)
     na_rules = partition_rules(rules, platform)[1]
     print_report(hits, owned, violations, uncovered, na_rules, rules, rules_path,
-                 args.tu, args.verbose, platform=platform)
+                 args.tu, args.verbose, platform=platform,
+                 query_errors=query_errors)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(result_json(hits, owned, violations, uncovered, na_rules,
                                   rules, rules_path, args.tu, platform=platform,
-                                  compile_db=args.compile_db or ""), fh,
+                                  compile_db=args.compile_db or "",
+                                  query_errors=query_errors), fh,
                       ensure_ascii=False, indent=1)
         print("   JSON：%s" % args.json)
-    return 1 if (violations or uncovered) else 0
+    return 1 if (violations or uncovered or query_errors) else 0
 
 
 if __name__ == "__main__":

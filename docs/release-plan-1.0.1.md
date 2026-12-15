@@ -17,12 +17,12 @@
    - “不该模拟却模拟了”（超出标准/错误近似）逐条移除或降级；
    - 每条 A/B 有正向+行为证据，每条 C 有不可实现理由与最接近替代，每条 D 有标准条款。
 5. **门禁稳定**：API 清单门禁、覆盖率门禁、默认/INFRA 全绿；修复已知口径差异与 flake。
-6. **发布工程**：版本宏/CHANGELOG/README/发布说明/源码包/tag `1.0.1`。
+6. **发布工程**：版本宏/README/发布说明/源码包/tag `1.0.1`。
 
 ### 1.2 应当完成（Should）
 - ARM64 上 ASan/UBSan 验证；
 - 示例项目（cpp-sort / ConcurrentQueue / range-v3）ARM64 编译+冒烟；
-- 修复文档中的过期计数（CHANGELOG 161/248、当前 170/249 等）；
+- 修复文档中的过期计数（旧文档 161/248、当前 170/249 等）；
 - API 门禁 `--selftest`、可选依赖 SKIP 语义、报告可复算；
 - 覆盖率门禁连续 5 次稳定通过。
 
@@ -116,14 +116,14 @@
 1. **API 清单门禁**：`api_inventory_guard` 已注册；1.0.1 增加成员/宏/签名级与 `--strict-extra`，`--selftest`，可选依赖缺失退出 77；
 2. **覆盖率门禁口径修复**：全库 `concurrency` 272/277 vs 单模块 267/267 差异（当前已知），定位 `coverage_report.py` 全库聚合/例外加载路径，连续 5 次 `--gate` 稳定 PASS；
 3. **时序 flake 治理**：`cxx14_timing` 用例在 ARM64/高负载下的丢唤醒复核（确定性握手已有），CI 用 `-j1 -L cxx14_timing` 兜底；
-4. **文档计数同步**：默认 237（unit170/int17/reg41/std9）、INFRA 249（+12 gates）、负向 248、centos6 228；CHANGELOG 旧计数（161/248）修正；
+4. **文档计数同步**：默认 237（unit170/int17/reg41/std9）、INFRA 249（+12 gates）、负向 248、centos6 228；旧文档计数（161/248）同步修正；
 5. **消毒器矩阵**：x86_64 + ARM64 各跑 ASan/UBSan（并发/原子/异常路径）；TSan 可选；
 6. **示例项目**：三项目 ARM64 编译+冒烟，报告更新 `example/reports/*/PORTING.md`（如受影响）。
 
 ### WP5 发布工程（P0）
 1. 版本宏：`include/cxx14/version.hpp` → `1.0.1`（`CXX14_VERSION_*`/字符串/`ATLEAST` 回归）；
-2. `CHANGELOG.md` 增加 1.0.1 条目（修复/审计/ARM64 矩阵/门禁）；
-3. README 徽章与文档索引、`docs/handover` 更新；
+2. `RELEASE-NOTES-1.0.1.md` 记录 1.0.1 变更（修复/审计/ARM64 矩阵/门禁）；
+3. README 徽章与文档索引更新；
 4. 发布说明 `RELEASE-NOTES-1.0.1.md` + 源码包 `cxx14-on-cxx98-1.0.1.tar.gz` + `SHA256SUMS`；
 5. 打 tag `1.0.1`（附注标签），GitHub Release（需 token；无认证时提供发布脚本/产物）；
 6. `docs/githistory` 计划本地更新到 1.0.1 基线（该目录不入 git 历史）。
@@ -167,7 +167,7 @@
 | D2–D3 | ARM64 Linux / Apple Silicon 机器准备与首轮严格档 | 依赖代码冻结前 | 首轮报告/问题清单 |
 | D3–D4 | 修复真实缺失/误入/覆盖率口径；补测试 | 依赖 D1/D2 | 代码 + 测试 |
 | D5 | 全量回归：x86 六机 + ARM64 + 消毒器 | 串行收口 | 全绿证据 |
-| D6 | 版本/CHANGELOG/README/发布说明/包 | 依赖 D5 | 发布产物 |
+| D6 | 版本/README/发布说明/包 | 依赖 D5 | 发布产物 |
 | D7 | tag `1.0.1` + GitHub Release + 交接 | 依赖 D6 | tag/Release/报告 |
 
 **并行约束**：每机器 ≤3 核、命令串行、禁系统 tmp；worktree 写域分离；Lead 汇总问题后派任务，机器只跑构建/测试。
@@ -201,7 +201,7 @@
 2. API 清单门禁：未登记缺失/超出 = 0，分类审计全覆盖；
 3. 默认 237、INFRA 249、负向 248、覆盖率 17 模块 100%（稳定 5 次）；
 4. 所有真实缺陷有回归测试；C/D 有理由与最接近替代；B 有边界测试；
-5. 文档/CHANGELOG/README/发布说明/包/tag 一致；
+5. 文档/README/发布说明/包/tag 一致；
 6. `origin/main` 与 `1.0.1` tag 指向同一提交，工作区干净。
 
 ---
@@ -209,4 +209,4 @@
 ## 8. 回滚与发布流程
 - 分支策略：`main` 上按 WP 分提交；**每个 main 提交立即 push**；发布前冻结 SHA；
 - 若 1.0.1 验证失败：回退到 `1.0.0` tag，不移动已发布 tag；缺陷修复进入 1.0.2 计划；
-- 发布后：更新 `docs/handover`、归档报告、清理临时 worktree/构建目录（保留证据）。
+- 发布后：更新文档索引与验证报告、归档报告、清理临时 worktree/构建目录（保留证据）。

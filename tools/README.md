@@ -41,35 +41,45 @@ tools/
 | `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
 | `platform_guard.py` | 平台层 owner/宏/后端矩阵。R5 语言标准版本分支默认全仓零容忍；**政策例外**（用户裁决 A1/A2/A3/A4/B5）只放行 type_traits 的 platform 专属文件 `cxx14/detail/platform/compiler/type_traits_language.hpp`（owner zone `tt_language`，精确到单文件），detect/其它后端轴/业务头仍 FAIL；`--selftest` 含该档正/负例 | `--repo . --gate` |
-| `api_guard.py` | 底层 API 调用层（clang-query AST 规则） | `--repo .` |
+| `api_guard.py` | 底层 API 调用层（clang-query AST 规则；查询超时/解析失败硬 FAIL） | `--repo . [--selftest]` |
 | `check_layout.py` | 公开面两级布局（伞头→模块聚合头→细头；顶层基础公开头 `top_allowed_files`（version.hpp / cstdint.hpp / cstddef.hpp）与伞头同级；消费者扫描 `consumer_dirs`=tests/src，含 regression） | `--repo .` / `--selftest` |
 | `check_test_includes.py` | 测试只允许包含伞头/顶层基础公开头/模块聚合头（扫描整棵 `tests/**`，含 regression） | `--repo .` |
 | `coverage_report.py` | 公开接口行/分支覆盖率报表与 100% 门禁 | `--repo . --build-dir <cov>` |
 | `install_export_guard.py` | install/export 包端到端（下游 find_package 真编译） | `--repo . --gate` |
 | `gate_skip.py` | 显式 SKIP 占位（固定退出 77 = CTest SKIP） | `--reason ... --gate <id>` |
 
-> `api_guard.py`（以及 clang-query 依赖的 AST 规则）**默认不注册**到 CTest：
-> 需要本机安装 `clang-query` 才能运行，属可选手工审计工具。
-> `api_inventory.py` + `api_diff.py`（API 清单对账）同样**默认不注册**到 CTest：
-> 需要本机 `clang` 与 `libclang` Python 绑定（`pip install --user libclang`），
-> 属可选手工审计工具。用法：
+> `api_guard.py` **默认不注册**到 CTest；显式
+> `-DCXX14_ENABLE_API_GUARD=ON` 会注册为 INFRA 测试 `api_guard`。开启后
+> `clang-query` 是硬依赖：缺工具、查询超时、matcher/probe 解析失败均 FAIL
+> （exit 1/2），**不静默 SKIP**；因此只应在确认装有 `clang-query` 的环境开启。
+> 手工用法：`python3 tools/api_guard.py --repo . [--selftest]`。
+>
+> `api_inventory.py` + `api_diff.py`（API 清单对账）本身是手工工具：
+> 需要本机 `clang` 与 `libclang` Python 绑定（`pip install --user libclang`）。
+> 用法：
 >
 > ```bash
 > python3 tools/api_inventory.py --repo .            # 提取全部模块的 reference/target 符号 JSON
 > python3 tools/api_inventory.py --repo . --module atomic
 > python3 tools/api_diff.py --repo .                 # 表格摘要 + 生成 docs/API分析/api-inventory-report.md
 > python3 tools/api_diff.py --repo . --module atomic --json
-> python3 tools/api_diff.py --repo . --gate          # 门禁模式（未登记顶层差异 FAIL）
+> python3 tools/api_diff.py --repo . --gate          # 门禁模式（未登记顶层 missing FAIL）
+> python3 tools/api_diff.py --repo . --gate --strict-extra --strict-mismatch
+> python3 tools/api_diff.py --repo . --check-report  # 校验已提交报告不陈旧
 > ```
 >
 > 口径：reference = 仓库内 vendored GCC 6.4 头（C++14 严格面；按模块标准头/文件正则过滤，libstdc++ 扩展名剔除），
-> target = `cxx14` 公开头；v1 门禁只判**顶层**符号，类成员级（继承/using 展开）
-> 仅报告；预期 C/D 缺失用 `tools/config/api_inventory.json` 的
+> target = `cxx14` 公开头；v1 门禁默认只判**顶层 missing**；`--strict-extra` /
+> `--strict-mismatch` 可把顶层 extra / 签名 mismatch 也纳入 FAIL；类成员级
+> （继承/using 展开）仅报告。预期差异用 `tools/config/api_inventory.json` 的
 > `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
 > `.gitignore` 忽略，报告随仓库提交便于复核。
 >
 > 门禁注册：`api_inventory_guard`（INFRA 组）跑 `tools/api_inventory_gate.py`
-> （先刷新清单再以伞头口径判未登记缺失）；依赖缺失时退出 77 → CTest Skipped。
+> （先刷新清单，校验参考面/目标面非空后再以伞头口径判未登记缺失，并用
+> `--check-report` 校验 `docs/API分析/api-inventory-report.md` 不陈旧）；环境
+> 依赖缺失时退出 77 → CTest Skipped，但工具逻辑/数据错误或报告过期按 FAIL
+> （exit 2/1）处理。
 
 >
 > 旧的 `conformance_guard.py` 已删除：它依赖的 `tests/api_probe/conformance.hpp`、
