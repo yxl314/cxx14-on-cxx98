@@ -139,6 +139,11 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/API分析/](docs/API分析/) | 20 模块差分与模拟分析（每模块一篇） |
 | [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、门禁稳定、发布工程） |
 | [docs/1.0.2计划书.md](docs/1.0.2计划书.md) | 1.0.2 版本计划（API 公开面抽取、两份表单、tools 测试/质量收口） |
+| [docs/1.0.3-1.0.6路线图.md](docs/1.0.3-1.0.6路线图.md) | 1.0.3–1.0.6 路线图（API 对齐、A/B 实现、模块对照表；1.0.7 暂不排期） |
+| [docs/1.0.3计划书.md](docs/1.0.3计划书.md) | 1.0.3 API 公开面对齐 GCC6.4、差量/剔除/A-B-C-D 分类 |
+| [docs/1.0.4计划书.md](docs/1.0.4计划书.md) | 1.0.4 实现 A 类 + 三机验证 |
+| [docs/1.0.5计划书.md](docs/1.0.5计划书.md) | 1.0.5 处理 B 类边界 |
+| [docs/1.0.6计划书.md](docs/1.0.6计划书.md) | 1.0.6 每模块 API 对照表 |
 | [docs/九机验证报告.md](docs/九机验证报告.md) | 九机严格档验证报告（macarm / pad / aarch64 Kylin / 六机，含 PAD 修复、负向/时序/探针、ASan/UBSan） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
