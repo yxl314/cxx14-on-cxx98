@@ -56,19 +56,25 @@
 //     smart_ptr 兼容层提供（含伞头时可见），容器聚合头单独使用时不可见，
 //     故默认参数用 cxx14::detail::container::less<value_type>（明确依赖，
 //     不依赖 include 顺序，文档 §2 写明）；
-//   - C++14 的 allocator 扩展构造（uses_allocator 转发）不实现（C++98 无
-//     分配器传播约定，文档 §3 记录）。
+//   - 分配器扩展构造（C++14 [priority.queue]：`(const Alloc&)`、
+//     `(const Compare&, const Alloc&)`、`(const Compare&, const Container&,
+//     const Alloc&)`、`(const priority_queue&, const Alloc&)`）按 A 类实现：
+//     C++14 `_Uses<_Alloc>` 约束由默认实参 SFINAE 等价表达；`(Compare,
+//     Container, Alloc)` 按 LWG 2537 调 make_heap（GCC 6.4 原文漏调，语义
+//     以修正后的 C++14 标准口径为准）。
 //
 // C++14 口径：GCC 的 `_Sequence&&` 容器移动构造（含默认实参）在 C++98 无对应
 // 形态；本头用「默认构造 + (const _Compare&) + (const _Compare&, const
 // _Sequence&)」覆盖其调用面（临时容器按拷贝降级，语义可观察等价），整体移动
-// 由 tag 载体承担，见容器矩阵文档 §2 风险表。
+// 由 tag 载体承担，见容器矩阵文档 §2 风险表。`uses_allocator<priority_queue<
+// _Tp,_Sequence,_Compare>, _Alloc>` 偏特化在本头末尾。
 
 #include <algorithm>	// C++98 标准头：std::swap
 
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/detail/container/functional.hpp>
+#include <cxx14/detail/memory/uses_allocator.hpp>	// uses_allocator / enable_if 约束
 #include <cxx14/container/vector.hpp>
 
 namespace cxx14
@@ -139,6 +145,52 @@ class priority_queue
 		c = cxx14::move(__x.get().c);
 		comp = __x.get().comp;
 		return *this;
+	}
+
+	/**
+	 * @brief C++14 `priority_queue(const Alloc&)` 的 C++98 形态。
+	 *
+	 * 分配器传入底层容器、比较器默认构造；仅在
+	 * `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++14 的
+	 * `_Uses<_Alloc>` 约束；C++98 用默认实参 SFINAE 等价实现）。
+	 */
+	template <typename _Alloc>
+	explicit
+	priority_queue(const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__a), comp()
+	{
+	}
+
+	/// C++14 `priority_queue(const Compare&, const Alloc&)` 的 C++98 形态。
+	template <typename _Alloc>
+	priority_queue(const _Compare &__x, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__a), comp(__x)
+	{
+	}
+
+	/// C++14 `priority_queue(const Compare&, const Container&, const Alloc&)`
+	/// 的 C++98 形态；按 LWG 2537 用传入比较器建堆。
+	template <typename _Alloc>
+	priority_queue(const _Compare &__x, const _Sequence &__s,
+		  const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__s, __a), comp(__x)
+	{
+		cxx14::make_heap(c.begin(), c.end(), comp);
+	}
+
+	/// C++14 `priority_queue(const priority_queue&, const Alloc&)` 的 C++98 形态。
+	template <typename _Alloc>
+	priority_queue(const priority_queue &__q, const _Alloc &__a,
+		  typename ::cxx14::enable_if<
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+		: c(__q.c, __a), comp(__q.comp)
+	{
 	}
 
 	bool
@@ -339,6 +391,25 @@ swap(priority_queue<_Tp, _Seq, _Cmp> &__x,
 {
 	__x.swap(__y);
 }
+
+namespace detail
+{
+namespace memory
+{
+
+/// [priority.queue] 23.6.4.1 / [allocator.uses.trait]：priority_queue 的
+/// allocator-aware 构造由底层容器决定。C++14 原文
+/// `struct uses_allocator<priority_queue<_Tp,_Sequence,_Compare>, _Alloc>
+///    : public uses_allocator<_Sequence, _Alloc>::type { };`
+/// （`::type` 即 integral_constant<bool, value>，C++98 下沿用同一形态）。
+template <typename _Tp, typename _Sequence, typename _Compare, typename _Alloc>
+struct uses_allocator<priority_queue<_Tp, _Sequence, _Compare>, _Alloc>
+	: uses_allocator<_Sequence, _Alloc>::type
+{
+};
+
+} // namespace memory
+} // namespace detail
 
 } // namespace cxx14
 
