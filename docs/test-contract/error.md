@@ -7,14 +7,14 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `error`（聚合头 `#include <cxx14/error/error.hpp>`） |
-| 公开头文件 | `include/cxx14/error/error.hpp`（14 行）、`include/cxx14/error/exception.hpp`（532 行）、`include/cxx14/error/system_error.hpp`（620 行）；共 **3** 个公开头（排除 `detail/`；合计 1166 行） |
-| 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[depr.exception]`（C++11/17 废弃项） |
-| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`） |
-| 测试目录 | `tests/unit/error/`（6 个 TU / **54 个 TEST**）；`tests/negative/error/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
+| 公开头文件 | `include/cxx14/error/error.hpp`（14 行）、`include/cxx14/error/exception.hpp`（567 行）、`include/cxx14/error/system_error.hpp`（621 行）；共 **3** 个公开头（排除 `detail/`；合计 1202 行） |
+| 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[new]`/`[stdexcept]`/`[type.info]`（标准异常层级与辅助名，**C++98 inherited / forwarding**：`using` 别名直接转发宿主 C++98 实体，不是重实现）、`[depr.exception]`（C++11/17 废弃项） |
+| 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`）；标准异常层级 `using` 名单对应 `<stdexcept>`/`<new>`/`<typeinfo>` 的 C++98 宿主实体 |
+| 测试目录 | `tests/unit/error/`（7 个 TU / **71 个 TEST**）；`tests/negative/error/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 33 行（A 22 / B 6 / C 2 / D 3）；`tests/unit/error/` 6 个 TU / **54 TEST**；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
+| 完成状态 | **C++98 inherited / forwarding 交付（using 别名，非重实现）**：契约 53 行（A 39 / B 6 / C 4 / D 4）；`tests/unit/error/` 7 个 TU / **71 TEST**；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 22 行、B 类 6 行、C 类 2 行、D 类 3 行（共 33 行）。
+**A/B/C/D 计数**：A 类 39 行、B 类 6 行、C 类 4 行、D 类 4 行（共 53 行）。其中 17 行 A 类为 **C++98 inherited / forwarding**：标准异常层级/辅助名是 C++98 宿主既有实体（`using` 别名，直接转发、不重实现）。**1.0.4 A 合计 = 102（65 inherited-forward + 37 C++14 delta：container 23 + concurrency 12 + bit_not 2）**；C 类 2 行（`get_new_handler`、`type_info::hash_code`）、D 类 1 行（`bad_array_new_length`）。
 
 构建/验证命令（均在本 worktree 内，独立构建目录 `build-cov`）：
 
@@ -67,6 +67,26 @@ python3 tools/test_purity.py --repo .
 | 31 | `cxx14::get_terminate()` | C | `[exception]` 18.8.1（C++11 新增） | 不提供：C++98 的 `set_terminate` 返回值即可实现常规用例，`get_terminate` 无 C++98 宿主等价物（GCC 6.4 的 C++14 分支 `using` 名单同样没有它） | — | — | — | 负向 `neg_exception_get_terminate.cpp` | `[x]` |
 | 32 | `hash<error_code>` 特化 | C | `[unord.hash]`/`[syserr]`（C++11 新增，System_error 模块内承诺） | 不提供：C++11 `std::hash<error_code>` 特化跳过（`system_error.hpp` 头注释口径）；`cxx14::hash` 对 error_code 无特化，实例化会因无可用转换而编译失败 | — | — | — | 负向 `neg_hash_error_code.cpp`（`invalid .*static_cast\|static_cast.*size_t`） | `[x]` |
 | 33 | 聚合头 `error.hpp` 自足性（两个细头 + `detail/error/throw_helpers.hpp`） | A | —（模块组织） | 只包含聚合头即可使用全部公开面；无宏/ODR 哨兵 | 聚合头本身不计覆盖率分母 | — | — | `unit/error/error_smoke_test.cpp:TEST(ErrorSmoke, AggregationHeaderWorks)` | `[x]` |
+| 34 | `cxx14::bad_alloc`（class + `bad_alloc()` + `virtual ~bad_alloc()` + `what()`；using `::std::bad_alloc`） | A | `[new]`/`[bad.alloc]` 18.4.2.1 | 内存分配失败异常；`what()` 描述实现定义 | **A = 同一宿主实体（C++98 inherited / forwarding）**（直接 using；与 `exception`/`bad_exception` 同口径，不重复定义）；可被 `std::bad_alloc`/`std::exception` 捕获 | `what() throw()`（宿主） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, BadAllocAliasIsHostEntity)` | `[x]` |
+| 35 | `cxx14::bad_cast`（class + 构造 + 析构 + `what()`；using） | A | `[type.info]`/`[bad.cast]`（C++11 语义，C++98 宿主已提供） | `dynamic_cast` 引用失败异常 | 同一宿主实体；`what()` 文本实现定义（只断言非空） | `what() throw()`（宿主） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, BadCastAliasIsHostEntity)` | `[x]` |
+| 36 | `cxx14::bad_typeid`（class + 构造 + 析构 + `what()`；using） | A | `[type.info]`/`[bad.typeid]` | 对空指针解引用 `typeid` 抛出的异常 | 同一宿主实体；`what()` 文本实现定义（只断言非空） | `what() throw()`（宿主） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, BadTypeidAliasIsHostEntity)` | `[x]` |
+| 37 | `cxx14::logic_error`（class + `(const ::std::string&)`/`(const char*)`/拷贝构造 + 析构 + `operator=` + `what()`；using） | A | `[stdexcept]`/`[logic.error]` 19.2 | 逻辑错误基类；`what()` 返回构造实参 | 同一宿主实体；拷贝构造/赋值 `throw()` | `what()` 不抛（宿主 `noexcept`） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, LogicErrorAliasIsHostEntity)` | `[x]` |
+| 38 | `cxx14::domain_error`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[domain.error]` 19.2 | 定义域错误；派生 `logic_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, DomainErrorAliasIsHostEntity)` | `[x]` |
+| 39 | `cxx14::invalid_argument`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[invalid.argument]` 19.2 | 非法实参；派生 `logic_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, InvalidArgumentAliasIsHostEntity)` | `[x]` |
+| 40 | `cxx14::length_error`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[length.error]` 19.2 | 超出可表示长度；派生 `logic_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, LengthErrorAliasIsHostEntity)` | `[x]` |
+| 41 | `cxx14::out_of_range`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[out.of.range]` 19.2 | 越界访问；派生 `logic_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, OutOfRangeAliasIsHostEntity)` | `[x]` |
+| 42 | `cxx14::overflow_error`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[overflow.error]` 19.2 | 算术上溢；派生 `runtime_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, OverflowErrorAliasIsHostEntity)` | `[x]` |
+| 43 | `cxx14::range_error`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[range.error]` 19.2 | 区间错误；派生 `runtime_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, RangeErrorAliasIsHostEntity)` | `[x]` |
+| 44 | `cxx14::runtime_error`（class + `(const ::std::string&)`/`(const char*)`/拷贝构造 + 析构 + `operator=` + `what()`；using） | A | `[stdexcept]`/`[runtime.error]` 19.2 | 运行时错误基类；`what()` 返回构造实参 | 同一宿主实体；拷贝构造/赋值 `throw()` | `what()` 不抛（宿主 `noexcept`） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, RuntimeErrorAliasIsHostEntity)` | `[x]` |
+| 45 | `cxx14::underflow_error`（class + 2 构造 + 析构；using） | A | `[stdexcept]`/`[underflow.error]` 19.2 | 算术下溢；派生 `runtime_error` | 同一宿主实体；两构造 `explicit` | `what()` 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, UnderflowErrorAliasIsHostEntity)` | `[x]` |
+| 46 | `cxx14::type_info`（class + `virtual ~type_info()` + `name()` + `before()` + `operator==` + `operator!=`；using `::std::type_info`） | A | `[type.info]` 18.7.1 | RTTI 类型描述：`name()` 实现定义 NTBS；`before()` 实现定义 collation；`==`/`!=` 按类型身份 | 同一宿主实体（编译器创建的 `typeid` 对象即 `std::type_info`，保证跨 TU/跨模块 `typeid` 比较一致）；C++11 `hash_code` 不提供（#52） | 全部成员 `noexcept`（宿主） | O(1)/O(len)（宿主实现定义） | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, TypeInfoAliasIsHostEntity)` | `[x]` |
+| 47 | `cxx14::nothrow_t`（struct + `explicit nothrow_t()`；using） | A | `[new]`/`[new.delete]` 18.4.1 | `nothrow` 分配重载的标签类型 | 同一宿主实体；默认构造 | 不抛 | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, NothrowTAliasIsHostEntity)` | `[x]` |
+| 48 | `cxx14::nothrow`（variable；using `::std::nothrow`） | A | `[new]`/`[new.delete]` 18.4.1 | `nothrow_t` 全局常量 | 同一宿主实体（地址相同） | — | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, NothrowVariableIsHostEntity)` | `[x]` |
+| 49 | `cxx14::new_handler`（type_alias `void (*)()`；using） | A | `[new.handler]` 18.6.1 | 分配失败处理器函数指针类型 | 同一宿主实体 | — | — | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, NewHandlerAliasIsHostEntity)` | `[x]` |
+| 50 | `cxx14::set_new_handler(new_handler) throw()`（function；using） | A | `[new.handler]` 18.6.1 | 安装分配失败处理器，返回旧处理器 | 同一宿主函数（函数指针同一性） | `throw()`（宿主） | O(1) | `unit/error/error_std_exception_hierarchy_test.cpp:TEST(ErrorStdExceptionHierarchy, SetNewHandlerAliasIsHostEntity)` | `[x]` |
+| 51 | `cxx14::get_new_handler()` | C | `[new.handler]` 18.6.1（C++11 新增） | 不提供：C++98 宿主 `<new>` 无查询接口（C++98 可用 `set_new_handler(0)` 往返，但无标准查询入口） | — | — | — | 负向 `neg_error_get_new_handler.cpp` | `[x]` |
+| 52 | `cxx14::type_info::hash_code()` | C | `[type.info]` 18.7.1（C++11 新增） | 不提供：C++98 宿主 `std::type_info` 无 `hash_code` 成员（cxx14 是宿主实体 using 别名，故同样没有） | — | — | — | 负向 `neg_error_type_info_hash_code.cpp` | `[x]` |
+| 53 | `cxx14::bad_array_new_length` | D | `[new]`/`[bad.array.new.length]`（C++11 新增；政策 D） | 不提供：C++98 可实现但本库按 1.0.3 分类 F3 作为政策 D 项不提供（`error` 模块只 using 宿主 C++98 `<new>` 公开面） | — | — | — | 负向 `neg_error_bad_array_new_length.cpp` | `[x]` |
 
 ## 2. oracle 双标准差分清单
 
@@ -89,8 +109,11 @@ python3 tools/test_purity.py --repo .
 | 10 | `error_category` 不可拷贝（A 约束） | `neg_error_category_copy.cpp` | `is private\|within this context\|cannot be copied` | 编译失败 |
 | 11 | `error_category` 抽象不可实例化（A 约束） | `neg_error_category_abstract.cpp` | `abstract type\|cannot declare variable` | 编译失败 |
 | 12 | `errc` 是 struct 模拟、非枚举类型（B 边界） | `neg_error_errc_scoped_type.cpp` | `conversion from\|non-scalar type\|cannot convert` | 编译失败 |
+| 13 | `get_new_handler` 不提供（C） | `neg_error_get_new_handler.cpp` | `is not a member of\|has not been declared\|no member named` | 编译失败 |
+| 14 | `type_info::hash_code` 不提供（C） | `neg_error_type_info_hash_code.cpp` | `no member named\|has no member\|is not a member of` | 编译失败 |
+| 15 | `bad_array_new_length` 不提供（D 政策） | `neg_error_bad_array_new_length.cpp` | `is not a member of\|has not been declared\|no member named\|no type named` | 编译失败 |
 
-运行结果：`python3 tools/run_negative_tests.py --repo .` → `总计 12 项：PASS 12`。
+运行结果：`python3 tools/run_negative_tests.py --repo .` → 全仓 263 项 PASS（其中 `tests/negative/error/` **16 条**：PASS 16）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -104,14 +127,14 @@ python3 tools/test_purity.py --repo .
 
 ## 6. 完成核对清单
 
-- [x] 公开头文件逐个列尽（exception.hpp 24 行 / system_error.hpp 10 行 / error.hpp 聚合行，共 33 行无遗漏 A/B/C/D）
-- [x] A 类全部等价验证；B 类边界与已知差异已登记并测试；C/D 类有负向用例（5 条 D/C + 7 条 A/B 约束）
+- [x] 公开头文件逐个列尽（exception.hpp 24 行 / system_error.hpp 10 行 / error.hpp 聚合行 + C++98 inherited-forwarding 的 17 行标准异常层级，共 53 行无遗漏 A/B/C/D）
+- [x] A 类全部等价验证；B 类边界与已知差异已登记并测试；C/D 类有负向用例（9 条 D/C + 7 条 A/B 约束）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；`test_purity.py` PASS）
 - [x] oracle 双标准差分 2 组（13 + 134 用例）；BUG-ERROR-009 修复后独立回归用例已绿（§7）
-- [x] `tests/negative/error/` 12 条，NEG-EXPECT 措辞无关（`run_negative_tests.py` 12/12 PASS）
-- [x] `coverage_report.py --module error --gate` PASS（line 218/218、branch 76/76，100%）
+- [x] `tests/negative/error/` 16 条，NEG-EXPECT 措辞无关（`run_negative_tests.py` 16/16 PASS）
+- [x] `coverage_report.py --module error --gate` PASS（using 别名不引入可执行行，覆盖率分母不变）
 - [x] 3 条 mutation KILLED 证据（§5），头文件均还原（`git status` 无残留）
-- [x] `ctest -L cxx14_module_error`：4 个目标 **4/4 绿**（BUG-ERROR-009 修复后，见 §7）
+- [x] `ctest -L cxx14_module_error`：5 个目标 **5/5 绿**（含 C++98 inherited-forwarding 新 TU，见 §11）
 - [x] 报告：`test-rewrite-error.md`（git 历史归档）；新缺陷登记：`test-found-bugs.md`（git 历史归档；BUG-ERROR-009）
 
 ## 7. 已知缺陷与边界（本模块测试暴露）
@@ -276,3 +299,13 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 - 删除 `using ::std::string;`：`cxx14::string` 不再是公开名（本库没有 `<string>` 模块）；`error_category::message` / `system_error` 构造与 `future` 的类别签名改为 `::std::string`（同一宿主类型，ABI 不变）。
 - 负向锁定：`tests/negative/error/neg_string_not_exported.cpp`；既有 `neg_error_category_copy.cpp` 的签名拼写同步为 `::std::string`（仍按私有拷贝构造拒绝）。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+---
+
+## 11. C++98 inherited / forwarding：标准异常层级 / 辅助名（task-18；using 别名转发，非重实现）
+
+- **范围与口径（lead 裁决）**：1.0.3 分类 `classification-summary.md` §4.2「A-4 runtime / error 65 行」——`runtime.csv` 中 `module=error`、`class=A`、`action` 以「1.0.4 补 using 别名」开头的 **65 行**。用户/lead 裁决：本仓是 C++98 基线 + C++14 补丁（不是完整 C++14），C++98 已有部分直接转发、无需重复实现；这 65 行归 **C++98 inherited / forwarding**（`using` 别名，不是重实现），保留实现与测试。**1.0.4 A 合计 = 102（65 inherited-forward + 37 C++14 delta：container 23 + concurrency 12 + bit_not 2）**。（13 class + 24 构造 + 13 析构 + 11 成员函数 + 1 function + 1 struct + 1 type_alias + 1 variable）。
+- **实现口径**：A = 语义等价，即**同一宿主实体**；按既有 `exception`/`bad_exception` 同款直接 `using` 宿主 C++98 标准库，不重复定义。落点 `include/cxx14/error/exception.hpp` 的 `using` 名单（`<stdexcept>` 全族、`<new>` 的 `bad_alloc`/`nothrow_t`/`nothrow`/`new_handler`/`set_new_handler`、`<typeinfo>` 的 `bad_cast`/`bad_typeid`/`type_info`），经模块聚合头 `<cxx14/error/error.hpp>` 与伞头可达。
+- **A 证据（差分对拍）**：`tests/unit/error/error_std_exception_hierarchy_test.cpp` 17 个 TEST 逐条断言「`cxx14::X` 与 `std::X` 类型同一」（`cxx14::is_same`），并覆盖两种标准构造来源（`const char*`/`std::string`）、拷贝构造/赋值、`what()` 文本、`std::exception`/`logic_error`/`runtime_error` 可捕获性；`type_info` 覆盖 `name`/`before`/`==`/`!=` 与 `typeid` 实体同一；`nothrow` 覆盖地址同一；`set_new_handler` 覆盖函数指针同一与往返。
+- **type_info 跨 ABI 结论**：不引入 ABI 风险——`using ::std::type_info` 保证编译器创建的 `typeid` 对象与 `cxx14::type_info` 是同一类型，跨 TU/跨模块比较一致；未重实现 RTTI 布局。C++11 的 `hash_code` 在 C++98 宿主不存在，保持 C 类（#52 负向）；`bad_array_new_length` 保持 D 政策（#53 负向）。
+- **门禁**：`ctest -L cxx14_module_error` 5/5；`contract_refs` PASS（#34–#50 每行均有 `// CONTRACT:` 标记）；`run_negative_tests.py` 16/16 PASS；`test_purity.py`/`check_test_includes.py`/`layout_guard` PASS；`api_inventory_guard` 的生成物 `docs/API分析/api-inventory-report.md` 已按新公开面重新生成（error target 64→81，仅新增 using 别名；顶层 missing 仍为 0）。

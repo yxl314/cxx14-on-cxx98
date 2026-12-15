@@ -14,7 +14,7 @@
 | container | 643 | 792 | 0 | 2 | 52 | 103 | 6 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 59 | 64 | 0 | 16 | 12 | 16 | 3 |
+| error | 59 | 81 | 0 | 16 | 29 | 16 | 3 |
 | functional | 32 | 115 | 0 | 2 | 59 | 26 | 4 |
 | iterator | 104 | 169 | 0 | 5 | 16 | 55 | 1 |
 | memory | 81 | 98 | 0 | 45 | 48 | 23 | 3 |
@@ -574,20 +574,37 @@
 
 （无）
 
-### 未登记多余（顶层）（12）
+### 未登记多余（顶层）（29）
 
 - `addressof`（function）
+- `bad_alloc`（alias）
+- `bad_cast`（alias）
+- `bad_typeid`（alias）
 - `current_exception`（function）
+- `domain_error`（alias）
 - `errc`（class）
 - `error_category`（class）
 - `exception_ptr`（alias）
 - `generic_category`（function）
+- `invalid_argument`（alias）
+- `length_error`（alias）
+- `logic_error`（alias）
 - `make_exception_ptr`（function）
 - `nested_exception`（class）
+- `new_handler`（alias）
+- `nothrow`（alias）
+- `nothrow_t`（alias）
+- `out_of_range`（alias）
+- `overflow_error`（alias）
+- `range_error`（alias）
 - `rethrow_exception`（function）
 - `rethrow_if_nested`（function）
+- `runtime_error`（alias）
+- `set_new_handler`（alias）
 - `system_category`（function）
 - `throw_with_nested`（function）
+- `type_info`（alias）
+- `underflow_error`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 

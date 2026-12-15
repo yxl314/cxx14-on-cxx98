@@ -1,0 +1,12 @@
+/* D 类（政策不提供）：bad_array_new_length 是 C++11 新增的 <new> 类型；C++98
+ * 可实现但本库按 1.0.3 分类（F3 裁决）作为 D 政策项不提供——error 模块只
+ * using 宿主 C++98 的 <new> 公开面（bad_alloc / nothrow_t / nothrow /
+ * new_handler / set_new_handler）。 */
+#include <cxx14/error/error.hpp>
+
+int main()
+{
+	cxx14::bad_array_new_length error;  // NEG-LINE
+	return error.what() == 0 ? 0 : 1;
+}
+// NEG-EXPECT: is not a member of|has not been declared|no member named|no type named

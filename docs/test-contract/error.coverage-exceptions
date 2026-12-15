@@ -11,9 +11,9 @@
 # 本文件共 4 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/error/exception.hpp
-cxx14/error/exception.hpp:352 sha=3c52d87f9c35 [defensive] rethrow_exception 尾部 CXX14_BUILTIN_ABORT 防御行：重抛原语不返回（标准不可达）
-cxx14/error/exception.hpp:367 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
-cxx14/error/exception.hpp:461 sha=c08e21e30604 [defensive] throw_with_nested 尾部 terminate 防御行（CXX14_NORETURN，正常路径不可达）
+cxx14/error/exception.hpp:387 sha=3c52d87f9c35 [defensive] rethrow_exception 尾部 CXX14_BUILTIN_ABORT 防御行：重抛原语不返回（标准不可达）
+cxx14/error/exception.hpp:402 sha=f9db5dc9bac1 [EH] make_exception_ptr 函数签名行：函数体已覆盖，gcov 把可抛函数入口/返回临时 exception_ptr 的 EH landing-pad 记到签名行
+cxx14/error/exception.hpp:496 sha=c08e21e30604 [defensive] throw_with_nested 尾部 terminate 防御行（CXX14_NORETURN，正常路径不可达）
 
 ## cxx14/error/system_error.hpp
-cxx14/error/system_error.hpp:502 sha=c2b7df6201fd [EH] __errno_message 收尾行：返回 string 的 EH landing-pad（函数体已覆盖）
+cxx14/error/system_error.hpp:503 sha=c2b7df6201fd [EH] __errno_message 收尾行：返回 string 的 EH landing-pad（函数体已覆盖）

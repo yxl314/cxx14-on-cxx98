@@ -26,5 +26,5 @@ cxx14/smart_ptr/shared_ptr_base.hpp:708 sha=7a7b9fc07b6b [platform] -fno-rtti �
 cxx14/smart_ptr/shared_ptr_base.hpp:2038 sha=b968d0bfde78 [defensive] __weak_ptr::_M_assign 的 else 臂：合式程序 enable_shared_from_this 只绑定一次；重复绑定属双所有权/UB
 
 ## cxx14/smart_ptr/unique_ptr.hpp
-cxx14/smart_ptr/unique_ptr.hpp:640 sha=2997b359333a [defensive] C++98 安全布尔占位成员（只取地址、无调用点；函数体永不执行）
-cxx14/smart_ptr/unique_ptr.hpp:961 sha=2997b359333a [defensive] C++98 安全布尔占位成员（同上）
+cxx14/smart_ptr/unique_ptr.hpp:644 sha=2997b359333a [defensive] C++98 安全布尔占位成员（只取地址、无调用点；函数体永不执行）
+cxx14/smart_ptr/unique_ptr.hpp:965 sha=2997b359333a [defensive] C++98 安全布尔占位成员（同上）
