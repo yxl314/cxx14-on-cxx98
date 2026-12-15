@@ -149,61 +149,85 @@ def lint_expect(expect):
     return None
 
 
+def _expect_problems(text):
+    """NEG-EXPECT 声明数量问题；返回 (首个正则或 None, 问题列表)。"""
+    matches = EXPECT_RE.findall(text)
+    problems = []
+    if not matches:
+        problems.append("缺少 // NEG-EXPECT: <正则> 声明")
+    elif len(matches) > 1:
+        problems.append("声明了 %d 条 // NEG-EXPECT（只允许一条）"
+                        % len(matches))
+    return (matches[0] if matches else None), problems
+
+
+def _lint_problems(expect):
+    """NEG-EXPECT 的措辞/正则合法性问题（仅在声明存在时调用）。"""
+    problems = []
+    wording = lint_expect(expect)
+    if wording:
+        problems.append(wording)
+    try:
+        re.compile(expect)
+    except re.error as exc:
+        problems.append("NEG-EXPECT 不是合法正则：%s" % exc)
+    return problems
+
+
+def _negline_problems(text):
+    """NEG-LINE 标记问题；返回 (首个标记行号或 None, 问题列表)。"""
+    markers = list(NEGLINE_RE.finditer(text))
+    if not markers:
+        return None, ["缺少 // NEG-LINE 标记（需指出出错语句行）"]
+    negline = line_of(text, markers[0].start())
+    if len(markers) > 1:
+        return negline, ["声明了 %d 处 // NEG-LINE 标记（只允许一处）"
+                         % len(markers)]
+    total_lines = text.count("\n") + 1
+    if negline < 1 or negline > total_lines:
+        return negline, ["NEG-LINE 行号 %d 越界（文件共 %d 行）"
+                         % (negline, total_lines)]
+    return negline, []
+
+
+def _allow_problems(text):
+    """NEG-ALLOW-LINE 问题；返回 (行号列表, 问题列表)。"""
+    allow_matches = ALLOWLINE_RE.findall(text)
+    if len(allow_matches) > 1:
+        return [], ["声明了多条 // NEG-ALLOW-LINE（只允许一条）"]
+    if not allow_matches:
+        return [], []
+    try:
+        allow = [int(x.strip()) for x in allow_matches[0].split(",")
+                 if x.strip()]
+    except ValueError:
+        return [], ["NEG-ALLOW-LINE 不是合法行号列表"]
+    total_lines = text.count("\n") + 1
+    if allow and (len(allow) > MAX_ALLOW_LINES or
+                  any(a < 1 or a > total_lines for a in allow)):
+        return allow, ["NEG-ALLOW-LINE 行号越界或超过 %d 条（%r）"
+                       % (MAX_ALLOW_LINES, allow)]
+    return allow, []
+
+
 def parse_case(path, rel):
     """读取并校验一个用例，返回 case dict（problem 非 None 即配置错误）。
 
     case = {path, rel, expect, negline, allow, problem}
     """
-    problems = []
     try:
         text = read_text(path)
     except OSError as exc:
         return {"path": path, "rel": rel, "expect": None, "negline": None,
                 "allow": [], "problem": "用例文件不可读：%s" % exc}
 
-    total_lines = text.count("\n") + 1
-    expect_matches = EXPECT_RE.findall(text)
-    expect = expect_matches[0] if expect_matches else None
-    if not expect_matches:
-        problems.append("缺少 // NEG-EXPECT: <正则> 声明")
-    elif len(expect_matches) > 1:
-        problems.append("声明了 %d 条 // NEG-EXPECT（只允许一条）"
-                        % len(expect_matches))
-
-    markers = list(NEGLINE_RE.finditer(text))
-    negline = line_of(text, markers[0].start()) if markers else None
-    if not markers:
-        problems.append("缺少 // NEG-LINE 标记（需指出出错语句行）")
-    elif len(markers) > 1:
-        problems.append("声明了 %d 处 // NEG-LINE 标记（只允许一处）"
-                        % len(markers))
-    elif negline < 1 or negline > total_lines:
-        problems.append("NEG-LINE 行号 %d 越界（文件共 %d 行）"
-                        % (negline, total_lines))
-
+    expect, problems = _expect_problems(text)
+    negline, neg_problems = _negline_problems(text)
+    problems.extend(neg_problems)
     if expect is not None:
-        wording = lint_expect(expect)
-        if wording:
-            problems.append(wording)
-        try:
-            re.compile(expect)
-        except re.error as exc:
-            problems.append("NEG-EXPECT 不是合法正则：%s" % exc)
-
-    allow = []
-    allow_matches = ALLOWLINE_RE.findall(text)
-    if len(allow_matches) > 1:
-        problems.append("声明了多条 // NEG-ALLOW-LINE（只允许一条）")
-    elif allow_matches:
-        try:
-            allow = [int(x.strip()) for x in allow_matches[0].split(",")
-                     if x.strip()]
-        except ValueError:
-            problems.append("NEG-ALLOW-LINE 不是合法行号列表")
-        if allow and (len(allow) > MAX_ALLOW_LINES or
-                      any(a < 1 or a > total_lines for a in allow)):
-            problems.append("NEG-ALLOW-LINE 行号越界或超过 %d 条（%r）"
-                            % (MAX_ALLOW_LINES, allow))
+        problems.extend(_lint_problems(expect))
+    allow, allow_problems = _allow_problems(text)
+    problems.extend(allow_problems)
     return {"path": path, "rel": rel, "expect": expect, "negline": negline,
             "allow": allow, "problem": "；".join(problems) if problems else None}
 
@@ -279,37 +303,53 @@ def _matches_expect(match, expect):
                 re.search(expect, match.group(0), re.IGNORECASE))
 
 
+def _near_negline(line, negline):
+    return abs(int(line) - negline) <= LINE_WINDOW
+
+
+def _window_errs(all_errs, case_abs, negline, ctx):
+    """NEG-LINE 窗口内同文件 error 行（证明命中错误有同源级联）。"""
+    return [m for m in all_errs
+            if _resolve_diag_file(m, ctx["root"]) == case_abs
+            and _near_negline(m.group("line"), negline)]
+
+
+def _window_ctx(diag, case_abs, negline, ctx):
+    """NEG-LINE 窗口内同源上下文帧（老 GCC 的实例化/required from 回溯）。"""
+    out = []
+    for raw in (diag or "").splitlines():
+        m = CTX_RE.match(raw.strip())
+        if (m and _resolve_diag_file(m, ctx["root"]) == case_abs
+                and _near_negline(m.group("line"), negline)):
+            out.append(m)
+    return out
+
+
+def _diag_linked(match, ctx, case_abs, inc_abs, negline, allow,
+                 window_errs, window_ctx):
+    """单条命中诊断是否与 NEG-LINE 同源（库头/窗口/回溯/ALLOW-LINE）。"""
+    path = _resolve_diag_file(match, ctx["root"])
+    if path.startswith(inc_abs + os.sep):
+        return True                       # 诊断落在库头内部
+    if path != case_abs:
+        return False
+    if _near_negline(match.group("line"), negline):
+        return True                       # 命中行就在 NEG-LINE 窗口
+    if int(match.group("line")) in allow:
+        return True                       # 用例显式声明的同源声明行
+    return bool(window_errs or window_ctx)  # 窗口内有同源 error/回溯
+
+
 def _linked_to_negline(case, matched, all_errs, diag, ctx):
     """命中的 error 是否与 NEG-LINE 同源（含库头 / ALLOW-LINE / 上下文帧）。"""
     case_abs = os.path.abspath(case["path"])
     inc_abs = os.path.abspath(ctx["include"])
     negline = case["negline"]
     allow = set(case["allow"])
-
-    def near(line):
-        return abs(int(line) - negline) <= LINE_WINDOW
-
-    window_errs = [m for m in all_errs
-                   if _resolve_diag_file(m, ctx["root"]) == case_abs
-                   and near(m.group("line"))]
-    window_ctx = []
-    for raw in (diag or "").splitlines():
-        m = CTX_RE.match(raw.strip())
-        if (m and _resolve_diag_file(m, ctx["root"]) == case_abs
-                and near(m.group("line"))):
-            window_ctx.append(m)
-    for m in matched:
-        path = _resolve_diag_file(m, ctx["root"])
-        line = int(m.group("line"))
-        if path.startswith(inc_abs + os.sep):
-            return True                      # 诊断落在库头内部
-        if path == case_abs and near(line):
-            return True                      # 命中行就在 NEG-LINE 窗口
-        if path == case_abs and (window_errs or window_ctx):
-            return True                      # 同文件 NEG-LINE 处有同源 error/回溯
-        if path == case_abs and line in allow:
-            return True                      # 用例显式声明的同源声明行
-    return False
+    window_errs = _window_errs(all_errs, case_abs, negline, ctx)
+    window_ctx = _window_ctx(diag, case_abs, negline, ctx)
+    return any(_diag_linked(m, ctx, case_abs, inc_abs, negline, allow,
+                            window_errs, window_ctx) for m in matched)
 
 
 def run_case(case, ctx):
@@ -492,6 +532,69 @@ def _fixture_sources(pkg):
     ]
 
 
+def _selftest_tree(base):
+    """在临时根下铺合成仓库；返回 (layout, fixtures)。"""
+    root = os.path.join(base, "repo")
+    pkg = PROF.package
+    write_text(os.path.join(root, "include", pkg, pkg + ".hpp"),
+               "// synthetic umbrella header (selftest)\n")
+    os.makedirs(os.path.join(root, "cmake"))   # 供 resolve_repo 识别仓库根
+    neg_dir = os.path.join(root, negative_rel())
+    fixtures = _fixture_sources(pkg)
+    for rel, text, _want, _label in fixtures:
+        write_text(os.path.join(neg_dir, rel), text)
+    layout = resolve_repo(root, pkg, tool="run_negative_tests")
+    return layout, fixtures
+
+
+def _selftest_rows(args):
+    """建立合成树并跑完整判定路径；返回 (fixtures, rows)。"""
+    base = tempfile.mkdtemp(prefix="neg_selftest_")
+    try:
+        layout, fixtures = _selftest_tree(base)
+        cases, _ = collect_cases(layout)
+        ctx = make_context(layout, args)
+        rows = run_cases(cases, ctx, min(max(1, args.jobs), 4))
+    finally:
+        shutil.rmtree(base, ignore_errors=True)
+    return fixtures, rows
+
+
+def _fixture_failures(fixtures, got):
+    """逐条核对合成用例的实际状态并打印；返回不符合预期的说明。"""
+    failures = []
+    for rel, _text, want, label in fixtures:
+        row = got.get(rel)
+        status = row["status"] if row else "<缺失>"
+        ok = row is not None and status == want
+        print("  [%s] %-28s → %-13s（期望 %s）%s"
+              % ("PASS" if ok else "FAIL", rel, status, want,
+                 "" if ok else "  " + label))
+        if not ok:
+            failures.append("%s：期望 %s，实际 %s%s"
+                            % (rel, want, status,
+                               "" if not row else "（%s）" % row["detail"]))
+    return failures
+
+
+def _selftest_exit_failures(rows, got):
+    """核对「非全绿必红、全 PASS 子集必绿」的退出码口径。"""
+    failures = []
+    # 合成树必须整体非全绿：证明失败用例确实会传染为门禁失败。
+    if all(r["status"] == PASS for r in rows):
+        failures.append("合成树全部 PASS，未证明失败路径生效（假绿）")
+    # 退出码口径：含失败项 → 1；全 PASS 子集 → 0（证明不误红）。
+    good_row = got.get("demo/good.cpp")
+    with contextlib.redirect_stdout(io.StringIO()):
+        bad_code = report(list(got.values()))
+        good_code = report([good_row] if good_row else [])
+    if bad_code != EXIT_FAIL:
+        failures.append("含失败项时 gate 退出码应为 1，实际 %r" % bad_code)
+    if good_row is None or good_code != EXIT_OK:
+        failures.append("全 PASS 子集退出码应为 0，实际 %r" % good_code)
+    return failures
+
+
 def run_selftest(args):
     """合成树自证：真实调用同一套 parse/collect/run_case 判定逻辑。"""
     version, err = compiler_version(args.cxx)
@@ -502,49 +605,10 @@ def run_selftest(args):
     print("编译器: %s" % version)
     print("档案: %s" % (PROF.path or PROF.name))
 
-    base = tempfile.mkdtemp(prefix="neg_selftest_")
-    root = os.path.join(base, "repo")
-    try:
-        pkg = PROF.package
-        write_text(os.path.join(root, "include", pkg, pkg + ".hpp"),
-                   "// synthetic umbrella header (selftest)\n")
-        os.makedirs(os.path.join(root, "cmake"))   # 供 resolve_repo 识别仓库根
-        neg_dir = os.path.join(root, negative_rel())
-        fixtures = _fixture_sources(pkg)
-        for rel, text, _want, _label in fixtures:
-            write_text(os.path.join(neg_dir, rel), text)
-        layout = resolve_repo(root, pkg, tool="run_negative_tests")
-        cases, _ = collect_cases(layout)
-        ctx = make_context(layout, args)
-        rows = run_cases(cases, ctx, min(max(1, args.jobs), 4))
-        got = dict((row["rel"], row) for row in rows)
-
-        failures = []
-        for rel, _text, want, label in fixtures:
-            row = got.get(rel)
-            status = row["status"] if row else "<缺失>"
-            ok = row is not None and status == want
-            print("  [%s] %-28s → %-13s（期望 %s）%s"
-                  % ("PASS" if ok else "FAIL", rel, status, want,
-                     "" if ok else "  " + label))
-            if not ok:
-                failures.append("%s：期望 %s，实际 %s%s"
-                                % (rel, want, status,
-                                   "" if not row else "（%s）" % row["detail"]))
-        # 合成树必须整体非全绿：证明失败用例确实会传染为门禁失败。
-        if all(r["status"] == PASS for r in rows):
-            failures.append("合成树全部 PASS，未证明失败路径生效（假绿）")
-        # 退出码口径：含失败项 → 1；全 PASS 子集 → 0（证明不误红）。
-        good_row = got.get("demo/good.cpp")
-        with contextlib.redirect_stdout(io.StringIO()):
-            bad_code = report(list(got.values()))
-            good_code = report([good_row] if good_row else [])
-        if bad_code != EXIT_FAIL:
-            failures.append("含失败项时 gate 退出码应为 1，实际 %r" % bad_code)
-        if good_row is None or good_code != EXIT_OK:
-            failures.append("全 PASS 子集退出码应为 0，实际 %r" % good_code)
-    finally:
-        shutil.rmtree(base, ignore_errors=True)
+    fixtures, rows = _selftest_rows(args)
+    got = dict((row["rel"], row) for row in rows)
+    failures = _fixture_failures(fixtures, got)
+    failures.extend(_selftest_exit_failures(rows, got))
 
     if failures:
         print("\nSELFTEST FAIL（%d 项不符合预期）" % len(failures))
@@ -586,16 +650,32 @@ def build_parser():
     return parser
 
 
+def _parse_cxxflags(args):
+    """--cxxflags → 参数列表；返回 (flags 或 None, 错误消息或 None)。"""
+    try:
+        return shlex.split(args.cxxflags or ""), None
+    except ValueError as exc:
+        return None, "--cxxflags 无法解析：%s" % exc
+
+
+def _resolve_layout(args):
+    """按 --repo/默认值定位仓库；返回 (layout 或 None, SystemExit 或 None)。"""
+    try:
+        return resolve_repo(args.repo or default_repo(), PROF.package,
+                            tool="run_negative_tests"), None
+    except SystemExit as exc:
+        return None, exc
+
+
 def main(argv=None):
     configure_stdio()
     args = build_parser().parse_args(argv)
     if args.selftest:
         return run_selftest(args)
 
-    try:
-        flags = shlex.split(args.cxxflags or "")
-    except ValueError as exc:
-        print("[run_negative_tests] ERROR: --cxxflags 无法解析：%s" % exc)
+    flags, flag_err = _parse_cxxflags(args)
+    if flags is None:
+        print("[run_negative_tests] ERROR: %s" % flag_err)
         return EXIT_USAGE
 
     version, err = compiler_version(args.cxx)
@@ -605,11 +685,9 @@ def main(argv=None):
     if args.out:
         print("提示：--out 为兼容保留参数；-c -o <devnull> 不产生中间产物。")
 
-    try:
-        layout = resolve_repo(args.repo or default_repo(), PROF.package,
-                              tool="run_negative_tests")
-    except SystemExit as exc:
-        print(exc)
+    layout, layout_err = _resolve_layout(args)
+    if layout is None:
+        print(layout_err)
         return EXIT_USAGE
 
     cases, neg_dir = collect_cases(layout, args.filter or None,
