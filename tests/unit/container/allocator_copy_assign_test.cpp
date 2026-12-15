@@ -30,8 +30,9 @@ TEST(ContainerAllocatorCopyAssign, PublicAllocatorSameTypeCopyAssignment)
   EXPECT_EQ(3, p[3]);
   target.deallocate(p, 4);
 
-  // 链式/自赋值安全。
-  target = target;
+  // 链式/自赋值安全（用别名避免 clang -Wself-assign-overloaded）。
+  cxx14::allocator<int>& target_alias = target;
+  target = target_alias;
   EXPECT_TRUE(target == source);
 }
 

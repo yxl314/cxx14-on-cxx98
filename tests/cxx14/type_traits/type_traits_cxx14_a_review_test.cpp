@@ -80,8 +80,6 @@ struct Derived2 : Derived
 };
 class PrivateBase
 {
-private:
-  int hidden;
 };
 struct DerivedPrivate : private PrivateBase
 {
