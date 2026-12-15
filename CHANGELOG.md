@@ -1,5 +1,19 @@
 # 变更记录
 
+## 1.0.4（2026-12-15）
+
+A 类接口补全：实现 1.0.3 分类出的全部 A（102 行），并补测试/契约/门禁。
+
+- **A 实现 102** = C++98 inherited/forwarding **65**（error std 异常层级 `using` 转发）+ C++14 delta **37**：
+  - container allocator-extended/uses_allocator **23**；
+  - concurrency promise/packaged_task allocator-aware + uses_allocator **12**；
+  - functional `std::bit_not<T>` **2**。
+- **测试**：tools pytest **1309**；tools 行/分支覆盖率 **100%**（7894/2938）；负向新增 allocator/bit_not/error 等用例。
+- **本地门禁**：`-DCXX14_ENABLE_INFRA_TESTS=ON -DCXX14_ENABLE_COVERAGE=ON` ctest **255/255 PASS**
+  （含 coverage_gate 17 模块 100%、api_inventory_guard）。
+- **验证**：1.0.4 与 1.0.5 采用合并三机验证（ubuntu26/win11/macarm）；结果见 1.0.5 验证记录。
+- C++98 已有设施只转发不重实现；不改变 C++98 基线语义。
+
 ## 1.0.3（2026-12-15）
 
 API 公开面对齐版本：以 GCC 6.4 C++14 参考面审计并剔除本库多余公开面，完成 A/B/C/D 深度分类与独立复核。

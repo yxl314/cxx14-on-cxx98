@@ -6,24 +6,24 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 86 | 136 | 0 | 0 | 43 | 12 | 8 |
+| algorithm | 86 | 140 | 0 | 0 | 47 | 12 | 8 |
 | atomic | 123 | 129 | 0 | 6 | 27 | 13 | 2 |
-| bitset | 40 | 112 | 0 | 0 | 60 | 12 | 2 |
+| bitset | 40 | 116 | 0 | 0 | 64 | 12 | 2 |
 | chrono | 102 | 118 | 0 | 9 | 4 | 21 | 0 |
-| concurrency | 219 | 274 | 0 | 37 | 55 | 38 | 11 |
-| container | 643 | 792 | 0 | 2 | 52 | 103 | 6 |
+| concurrency | 219 | 279 | 0 | 36 | 59 | 38 | 11 |
+| container | 643 | 798 | 0 | 0 | 56 | 103 | 6 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
 | error | 59 | 81 | 0 | 16 | 29 | 16 | 3 |
-| functional | 32 | 115 | 0 | 2 | 59 | 26 | 4 |
+| functional | 32 | 119 | 0 | 2 | 63 | 26 | 4 |
 | iterator | 104 | 169 | 0 | 5 | 16 | 55 | 1 |
-| memory | 81 | 98 | 0 | 45 | 48 | 23 | 3 |
+| memory | 81 | 99 | 0 | 45 | 49 | 23 | 3 |
 | move（扩展） | - | 106 | - | - | - | - | - |
-| smart_ptr | 92 | 152 | 0 | 18 | 60 | 25 | 3 |
-| tuple | 34 | 88 | 0 | 0 | 51 | 3 | 12 |
+| smart_ptr | 92 | 156 | 0 | 18 | 64 | 25 | 3 |
+| tuple | 34 | 92 | 0 | 0 | 55 | 3 | 12 |
 | type_traits | 186 | 192 | 0 | 24 | 1 | 62 | 1 |
-| typeindex | 14 | 81 | 0 | 0 | 58 | 9 | 0 |
-| utility | 39 | 91 | 0 | 1 | 51 | 10 | 3 |
+| typeindex | 14 | 85 | 0 | 0 | 62 | 9 | 0 |
+| utility | 39 | 95 | 0 | 1 | 55 | 10 | 3 |
 | variadic（扩展） | - | 58 | - | - | - | - | - |
 
 ## algorithm
@@ -32,10 +32,13 @@
 
 （无）
 
-### 未登记多余（顶层）（43）
+### 未登记多余（顶层）（47）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `destroy`（function）
@@ -77,6 +80,7 @@
 - `uninitialized_default_n`（function）
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -160,11 +164,14 @@
 
 （无）
 
-### 未登记多余（顶层）（60）
+### 未登记多余（顶层）（64）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -222,6 +229,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -268,12 +276,15 @@
 
 （无）
 
-### 未登记多余（顶层）（55）
+### 未登记多余（顶层）（59）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `allocator_traits`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `condition_variable_any`（class）
@@ -325,10 +336,11 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 37、多余 38、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
+- 缺失 36、多余 38、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（38）
 
@@ -377,11 +389,14 @@
 
 （无）
 
-### 未登记多余（顶层）（52）
+### 未登记多余（顶层）（56）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy_n`（function）
@@ -431,10 +446,11 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 2、多余 103、签名偏差 94（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 103、签名偏差 94（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（100）
 
@@ -627,11 +643,14 @@
 
 （无）
 
-### 未登记多余（顶层）（59）
+### 未登记多余（顶层）（63）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -688,6 +707,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -751,13 +771,14 @@
 
 （无）
 
-### 未登记多余（顶层）（48）
+### 未登记多余（顶层）（49）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
 - `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy_n`（function）
@@ -832,14 +853,17 @@
 
 （无）
 
-### 未登记多余（顶层）（60）
+### 未登记多余（顶层）（64）
 
 - `addressof`（function）
 - `allocator`（alias）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `allocator_traits`（alias）
 - `binary_function`（class）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -894,6 +918,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -924,11 +949,14 @@
 
 （无）
 
-### 未登记多余（顶层）（51）
+### 未登记多余（顶层）（55）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -977,6 +1005,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -1028,11 +1057,14 @@
 
 （无）
 
-### 未登记多余（顶层）（58）
+### 未登记多余（顶层）（62）
 
 - `addressof`（function）
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -1088,6 +1120,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
@@ -1105,10 +1138,13 @@
 
 （无）
 
-### 未登记多余（顶层）（51）
+### 未登记多余（顶层）（55）
 
+- `allocator_arg`（alias）
+- `allocator_arg_t`（alias）
 - `binary_search`（function）
 - `bit_and`（alias）
+- `bit_not`（alias）
 - `bit_or`（alias）
 - `bit_xor`（alias）
 - `copy`（function）
@@ -1158,6 +1194,7 @@
 - `uninitialized_fill`（function）
 - `uninitialized_fill_n`（function）
 - `upper_bound`（function）
+- `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
