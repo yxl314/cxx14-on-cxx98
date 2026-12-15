@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1251 行）、`include/cxx14/chrono/ratio.hpp`（723 行）；共 **2** 个公开头（排除 `detail/`；合计 1974 行） |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/04-chrono.md`（57 项：A43/B12/C2/D0）、`docs/cxx14兼容说明.md` §10 |
-| 测试目录 | `tests/unit/chrono/`（8 个主 TU + 2 个辅助 TU / 53 个 TEST）；`tests/negative/chrono/`（18 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/chrono/`（8 个主 TU + 2 个辅助 TU / 53 个 TEST）；`tests/negative/chrono/`（19 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 56 行（A 40 / B 6 / C 9 / D 1）；`tests/unit/chrono/` 8 个主 TU + 2 个辅助 TU / 53 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 56 行（A 40 / B 6 / C 9 / D 1）；`tests/unit/chrono/` 8 个主 TU + 2 个辅助 TU / 53 TEST；负向 19 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 40 行、B 类 6 行、C 类 9 行、D 类 1 行（共 56 行）。
 
@@ -230,7 +230,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 - [ ] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例
 - [ ] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include）
 - [ ] oracle 双标准差分至少 1 组（本任务 1 组覆盖 8 个契约簇，含窄 rep 与 3+ 元 common_type）
-- [ ] 负向用例 16 条编译失败且 NEG-EXPECT 命中
+- [ ] 负向用例 19 条编译失败且 NEG-EXPECT 命中
 - [ ] `coverage_report.py --module chrono --gate` PASS（line/branch 100% + 例外登记）
 - [ ] mutation KILLED 证据（§5.2）
 - [ ] 六机 ≥4 机编译+运行全绿（§9）
@@ -264,3 +264,11 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 > centos6 的 LLP64/32 位数据模型未触发告警或失败。
 > 环境限制登记：centos6 无 C++14 编译器（参考侧借 g++-9，与 type_traits 模块同口径）；
 > MSVC/MinGW 不在本任务 ≥4 机验收范围内（已交付 6 机）。
+
+---
+
+## 10. 1.0.3 公开面收缩（task-4）
+
+- 删除 `using ::std::numeric_limits;`：`cxx14::numeric_limits` 不再是公开名（本库没有 `<limits>` 模块）；`duration_values` 等内部实现改 `::std::numeric_limits` 限定，语义/布局不变。
+- 负向锁定：`tests/negative/chrono/neg_numeric_limits_not_exported.cpp`（NEG-LINE：`cxx14::numeric_limits<int>` 必须编译失败）。
+- 对账：`docs/API分析/api-surface/prune-report.md`。

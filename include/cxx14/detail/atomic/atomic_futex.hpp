@@ -40,6 +40,8 @@
 // 纳秒整数，chrono 接线后在前缀适配；GCC 8+ 的 _M_wait/_M_wait_until/_M_notify_one/
 // _M_notify_all 提供兼容别名，_M_futex_wait_until 落为 inline 转发。
 
+#include <limits>
+
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/detail/atomic/atomic_futex_platform.hpp>
 
@@ -159,7 +161,7 @@ private:
 				    / (__cxx14_futex_ll)1000000000;
 				const __cxx14_futex_ll __max_sec
 				    = (__cxx14_futex_ll)
-					(::cxx14::numeric_limits<long>::max) ();
+					(::std::numeric_limits<long>::max) ();
 				/* 后端等待原语的秒字段是 long；32 位 long 装不下
 				 * 远上限绝对时刻，截断成负数会得到 EINVAL/立即
 				 * 返回。钳到 long 可表示范围（无平台宏判断）。 */
@@ -221,7 +223,7 @@ private:
 	__cxx14_max_room_ns()
 	{
 		const __cxx14_futex_ll __max
-		    = (::cxx14::numeric_limits<__cxx14_futex_ll>::max) ();
+		    = (::std::numeric_limits<__cxx14_futex_ll>::max) ();
 		return __max / 2;
 	}
 

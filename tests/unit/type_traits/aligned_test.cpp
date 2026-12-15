@@ -62,11 +62,10 @@ TEST(TypeTraitsAligned, AlignedUnionSizeAndAlignment)
   ttfix::static_check<(sizeof(union_double) >= sizeof(double))>();
   ttfix::static_check<(sizeof(union_at_least_16) >= 16)>();
   ttfix::static_check<(sizeof(union_eight) >= sizeof(double))>();
-  ttfix::static_check<(cxx14::aligned_union<0, int>::size_value
-                       >= sizeof(int))>();
+  // 1.0.3 公开面收缩：size_value 降为内部成员；尺寸语义已由上面
+  // sizeof(aligned_union<...>::type) 断言覆盖（契约 B32 只登记 type）。
   ttfix::static_check<(cxx14::aligned_union<0, char, double>::alignment_value
                        >= cxx14::alignment_of<double>::value)>();
-  ttfix::static_check<(cxx14::aligned_union<16, char>::size_value >= 16)>();
 
   union_double value;
   const ::std::size_t align = cxx14::aligned_union<0, char, double>::

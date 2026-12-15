@@ -366,7 +366,12 @@ struct tuple_size<cxx14::array<_Tp, _Nm> >
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 struct tuple_element<_Int, cxx14::array<_Tp, _Nm> >
 {
-	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, tuple_element_index_out_of_bounds);
+	/* 1.0.3 公开面收缩（extra-audit L11）：编译期诊断类域 typedef 是内部
+	 * 实现细节，放 private；标准公开成员 type 仍在 public。 */
+private:
+	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm,
+					_tuple_element_index_out_of_bounds);
+public:
 	typedef _Tp type;
 };
 

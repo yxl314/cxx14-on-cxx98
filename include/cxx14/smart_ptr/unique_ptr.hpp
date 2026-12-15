@@ -62,6 +62,7 @@
 #include <cxx14/detail/smart_ptr/hash_include.hpp>
 #include <cxx14/detail/smart_ptr/compare_ops.hpp>
 #include <cxx14/detail/smart_ptr/unwrap_ref.hpp>
+#include <cxx14/detail/smart_ptr/nullptr_marker.hpp>
 #include <cxx14/smart_ptr/detail/pre47_compat_include.hpp>
 #include <cassert>
 #include <algorithm>	// C++98 标准头：std::swap
@@ -79,15 +80,12 @@
 // C++11 名字用 cxx14 自身实现（tuple/get/add_lvalue_reference；common_type 由类型
 // 萃取模块统一提供；hash 唯一实体在 detail/container/functional_hash.hpp），GCC
 // 原文对应行的前缀改为 cxx14::；nullptr token 改写为空指针常量 0，nullptr_t 取
-// _Sp_nullptr_t* 标记类型。unique_ptr(nullptr_t) 即 unique_ptr(空指针常量)；主模板
+// _Sp_nullptr_t* 标记类型（收在 detail::smart_ptr）。unique_ptr(nullptr_t) 即
+// unique_ptr(空指针常量)；主模板
 // 不提供该构造（否则与 Base* 间二义），数组形态保留。
-namespace cxx14
-{
-  // shared_ptr_base.hpp 声明同一类型别名：两处同型 typedef/前向声明可重复，
-  // 允许 unique_ptr.hpp 与 shared_ptr 系列头以任意顺序出现在同一 TU。
-  struct _Sp_nullptr_t;
-  typedef _Sp_nullptr_t* nullptr_t;
-} // namespace cxx14
+// 1.0.3 公开面收缩（L10）：空指针标记类型只在
+// <cxx14/detail/smart_ptr/nullptr_marker.hpp> 的 detail::smart_ptr 内定义；
+// cxx14::nullptr_t 不提供（cstddef 契约 #20）。
 
 // GCC 原文 9 处 static_assert 的条件行改为本文件私有宏（不定义 static_assert
 // 宏）。第三个实参是 GCC 的消息字符串，不参与展开，只为让消息行保持原文；
@@ -106,7 +104,9 @@ namespace cxx14
 namespace cxx14
 {
 
-namespace unique_ptr_detail
+namespace detail
+{
+namespace smart_ptr
 {
 
 // GCC 的 __and_ / __or_ / __not_ 是变参模板（C++11）；C++98 用定元数版本。
@@ -253,24 +253,25 @@ template<typename _Dp>
   struct _Const_deleter_ref<_Dp, true>
   { typedef _Dp type; };
 
-} // namespace unique_ptr_detail
+} // namespace smart_ptr
+} // namespace detail
 
 // 让 GCC 原文里的 __and_ / __or_ / __not_ 不用加限定名。
-using unique_ptr_detail::__and_;
-using unique_ptr_detail::__or_;
-using unique_ptr_detail::__not_;
-using unique_ptr_detail::_Is_null_pointer_const;
+using detail::smart_ptr::__and_;
+using detail::smart_ptr::__or_;
+using detail::smart_ptr::__not_;
+using detail::smart_ptr::_Is_null_pointer_const;
 
 // GCC 的 std::get 改前缀为 cxx14::get；引用存储（_Ref_tuple）的重载在这里补。
 template<int _I, typename _T1, typename _T2>
-  inline typename unique_ptr_detail::_Ref_tuple_ref<_I, _T1, _T2>::type
-  get(unique_ptr_detail::_Ref_tuple<_T1, _T2>& __t)
-  { return unique_ptr_detail::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
+  inline typename detail::smart_ptr::_Ref_tuple_ref<_I, _T1, _T2>::type
+  get(detail::smart_ptr::_Ref_tuple<_T1, _T2>& __t)
+  { return detail::smart_ptr::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
 
 template<int _I, typename _T1, typename _T2>
-  inline typename unique_ptr_detail::_Ref_tuple_cref<_I, _T1, _T2>::type
-  get(const unique_ptr_detail::_Ref_tuple<_T1, _T2>& __t)
-  { return unique_ptr_detail::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
+  inline typename detail::smart_ptr::_Ref_tuple_cref<_I, _T1, _T2>::type
+  get(const detail::smart_ptr::_Ref_tuple<_T1, _T2>& __t)
+  { return detail::smart_ptr::_Ref_tuple_get<_I, _T1, _T2>::get(__t); }
 
 using std::size_t;
 
@@ -285,7 +286,9 @@ using std::size_t;
   // <cxx14/smart_ptr/detail/default_delete.hpp>（唯一实现源），
   // 本头只沿用其 cxx14 顶层 using 实体，保证与 <memory> 任意顺序。
 
-  namespace unique_ptr_detail
+  namespace detail
+  {
+  namespace smart_ptr
   {
   // 主模板/数组特化共用的存储操作 helper。
   //
@@ -388,7 +391,8 @@ using std::size_t;
       is_nonnull(const __tuple_type& __t)
       { return cxx14::get<0>(__t) == pointer() ? false : true; }
     };
-  } // namespace unique_ptr_detail
+  } // namespace smart_ptr
+  } // namespace detail
 
   /// 20.7.1.2 unique_ptr for single objects.
   template <typename _Tp, typename _Dp = default_delete<_Tp> >
@@ -406,13 +410,13 @@ using std::size_t;
 	typedef typename remove_reference<_Dp>::type _Del;
 
       public:
-	typedef typename unique_ptr_detail::_PointerOf<_Del, _Tp>::type type;
+	typedef typename detail::smart_ptr::_PointerOf<_Del, _Tp>::type type;
       };
 
-      typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
+      typedef typename detail::smart_ptr::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
       // 主/数组特化共用的存储操作 helper（无数据成员）。
-      typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
+      typedef detail::smart_ptr::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
     public:
       typedef typename _Pointer::type   pointer;
@@ -466,7 +470,7 @@ using std::size_t;
        * The deleter will be initialized with @p __d
        */
       unique_ptr(pointer __p,
-	  typename unique_ptr_detail::_Deleter_arg<_Dp>::type __d)
+	  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d)
       : _M_t(__p, __d) { }
 
       /** Takes ownership of a pointer.
@@ -483,7 +487,7 @@ using std::size_t;
 		      "rvalue deleter bound to reference"); }
 
       /// Creates a unique_ptr that owns nothing.
-      // C++98 侧 nullptr_t 是 void*：unique_ptr(nullptr_t) 即 unique_ptr(void*)，
+      // C++98 侧空指针 marker 是 _Sp_nullptr_t*：unique_ptr(nullptr_t) 即 unique_ptr(空指针常量)，
       // 与 unique_ptr(pointer) 对 unique_ptr<Base>(new Derived) 会二义，故主模板
       // 不提供该构造函数；空指针构造走 unique_ptr(pointer)（0/NULL 是空指针常量）。
 
@@ -563,7 +567,7 @@ using std::size_t;
 
       /// Reset the %unique_ptr to empty, invoking the deleter if necessary.
       unique_ptr&
-      operator=(nullptr_t)
+      operator=(detail::smart_ptr::nullptr_t)
       {
 	reset();
 	return *this;
@@ -597,7 +601,7 @@ using std::size_t;
       { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
-      typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
+      typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
       { return _Ops::get_deleter(_M_t); }
 
@@ -663,13 +667,13 @@ using std::size_t;
 	typedef typename remove_reference<_Dp>::type _Del;
 
       public:
-	typedef typename unique_ptr_detail::_PointerOf<_Del, _Tp>::type type;
+	typedef typename detail::smart_ptr::_PointerOf<_Del, _Tp>::type type;
       };
 
-      typedef typename unique_ptr_detail::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
+      typedef typename detail::smart_ptr::_Tuple_equiv<typename _Pointer::type, _Dp>::type __tuple_type;
       __tuple_type                                      _M_t;
       // 主/数组特化共用的存储操作 helper（无数据成员）。
-      typedef unique_ptr_detail::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
+      typedef detail::smart_ptr::_Unique_ptr_ops<typename _Pointer::type, _Dp> _Ops;
 
       template<typename _Up>
 	struct __rm_cv
@@ -781,7 +785,7 @@ using std::size_t;
        */
       template<typename _Up>
       unique_ptr(_Up __p,
-                 typename unique_ptr_detail::_Deleter_arg<_Dp>::type __d,
+                 typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d,
 		 typename _Raw_enable<_Up>::type* = 0)
       : _M_t(_S_to_pointer(__p), __d) { }
 
@@ -812,7 +816,7 @@ using std::size_t;
       }
 
       /// Creates a unique_ptr that owns nothing.
-      // C++98 侧 nullptr_t 是 void*，若保留 unique_ptr(void*) 构造，任意 T*
+      // C++98 侧空指针 marker 是 _Sp_nullptr_t*，若保留 unique_ptr(void*) 构造，任意 T*
       // 都会经 void* 转换被误当成空指针（绕过数组裸指针构造的 SFINAE），故不提供；
       // 空指针构造统一走模板构造（0/NULL 由 _Is_null_pointer_const 放行）。
 
@@ -868,7 +872,7 @@ using std::size_t;
 
       /// Reset the %unique_ptr to empty, invoking the deleter if necessary.
       unique_ptr&
-      operator=(nullptr_t)
+      operator=(detail::smart_ptr::nullptr_t)
       {
 	reset();
 	return *this;
@@ -895,7 +899,7 @@ using std::size_t;
       { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
-      typename unique_ptr_detail::_Const_deleter_ref<deleter_type>::type
+      typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
       get_deleter() const
       { return _Ops::get_deleter(_M_t); }
 
@@ -941,7 +945,7 @@ using std::size_t;
       reset(_Up __p, typename _Reset_enable<_Up>::type* = 0)
       { _Ops::reset(_M_t, pointer(__p)); }
 
-      void reset(nullptr_t = 0)
+      void reset(detail::smart_ptr::nullptr_t = 0)
       {
         reset(pointer());
       }
@@ -980,12 +984,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator==(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator==(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -997,12 +1001,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator!=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator!=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1014,12 +1018,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator<(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator<(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::lt_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator<(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator<(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::lt_null_ptr_rev(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1031,12 +1035,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator<=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator<=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::le_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator<=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator<=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::le_null_ptr_rev(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1048,12 +1052,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator>(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator>(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::gt_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator>(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator>(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::gt_null_ptr_rev(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1065,12 +1069,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator>=(const unique_ptr<_Tp, _Dp>& __x, nullptr_t)
+    operator>=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::ge_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator>=(nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator>=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
     { return detail::smart_ptr_compare::ge_null_ptr_rev(__x.get(), 0); }
 
   /// std::hash specialization for unique_ptr.

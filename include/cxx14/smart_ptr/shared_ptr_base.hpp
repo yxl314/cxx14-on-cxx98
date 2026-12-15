@@ -94,6 +94,7 @@
 #include <cxx14/detail/smart_ptr/hash_include.hpp>
 #include <cxx14/smart_ptr/detail/allocator_include.hpp>
 #include <cxx14/smart_ptr/detail/variadic_pp_include.hpp>
+#include <cxx14/detail/smart_ptr/nullptr_marker.hpp>
 /* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
  * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
  * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
@@ -233,7 +234,7 @@ namespace cxx14
 
 /* 控制块所需设施的库内等价物（GCC 原文内部名，非公开 API；定义在唯一边界，
  * 不再经任何兼容层转发）：锁策略、分配器/分配器 traits、已分配指针守卫、
- * hash 基类、nullptr_t 标记类型。 */
+ * hash 基类、detail::smart_ptr::nullptr_t 标记类型。 */
 enum _Lock_policy { _S_single, _S_mutex, _S_atomic };
 
 static const _Lock_policy __default_lock_policy = _S_atomic;
@@ -281,11 +282,10 @@ template<typename _Alloc, typename _Up>
     _Sp_alloc_rebind(const _Other& __a) : _Base(__a) { }
   };
 
-/* C++98 的 nullptr_t 替身：专用标记类型的指针，只有空指针常量 0/NULL 能转换
- * 过去（任意对象指针不能），语义与 C++11 std::nullptr_t 在重载决议中一致。
- * unique_ptr.hpp 声明同一类型别名，两处可任意顺序共存。 */
-struct _Sp_nullptr_t;
-typedef _Sp_nullptr_t* nullptr_t;
+/* C++98 的 nullptr_t 替身（1.0.3 收进 detail::smart_ptr，公开面不提供该名）：
+ * 专用标记类型的指针，只有空指针常量 0/NULL 能转换过去（任意对象指针不能），
+ * 语义与 C++11 std::nullptr_t 在重载决议中一致。实现见
+ * <cxx14/detail/smart_ptr/nullptr_marker.hpp>。 */
 
   template<typename _Tp, typename _Del>
     class unique_ptr;
@@ -609,15 +609,15 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<>
     inline void
-    _Sp_counted_ptr<nullptr_t, _S_single>::_M_dispose() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_single>::_M_dispose() { }
 
   template<>
     inline void
-    _Sp_counted_ptr<nullptr_t, _S_mutex>::_M_dispose() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_mutex>::_M_dispose() { }
 
   template<>
     inline void
-    _Sp_counted_ptr<nullptr_t, _S_atomic>::_M_dispose() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_atomic>::_M_dispose() { }
 
   template<int _Nm, typename _Tp,
 	   bool __use_ebo = !__is_final(_Tp) && __is_empty(_Tp)>
@@ -1302,18 +1302,18 @@ typedef _Sp_nullptr_t* nullptr_t;
 	  __enable_shared_from_this_helper(_M_refcount, __p, __p);
 	}
 
-      // C++98 的 nullptr_t 是 _Sp_nullptr_t*（不是 std::nullptr_t），若把 __p
+      // C++98 的 nullptr_t 替身是 _Sp_nullptr_t*（不是 std::nullptr_t），若把 __p
       // 直接交给控制块，_Ptr 会被推导成 _Sp_nullptr_t*，删除器按错误指针类型
       // 实例化（编译期硬错误）。改以 element_type* 的
       // 空指针建控制块，可观察语义与 std 一致（get()==0、use_count()==1、
       // 析构调用 d(element_type*(0))）。
       template<typename _Deleter>
-	__shared_ptr(nullptr_t __p, _Deleter __d)
+	__shared_ptr(detail::smart_ptr::nullptr_t __p, _Deleter __d)
 	: _M_ptr(0), _M_refcount(static_cast<element_type*>(0), __d)
 	{ (void)__p; }
 
       template<typename _Deleter, typename _Alloc>
-        __shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
+        __shared_ptr(detail::smart_ptr::nullptr_t __p, _Deleter __d, _Alloc __a)
 	: _M_ptr(0), _M_refcount(static_cast<element_type*>(0), __d,
 				 __a)
 	{ (void)__p; }
@@ -1372,7 +1372,7 @@ typedef _Sp_nullptr_t* nullptr_t;
 
 
       // GCC: __shared_ptr(nullptr_t) : __shared_ptr() { }
-      __shared_ptr(nullptr_t) : _M_ptr(0), _M_refcount() { }
+      __shared_ptr(detail::smart_ptr::nullptr_t) : _M_ptr(0), _M_refcount() { }
 
       template<typename _Tp1>
 	__shared_ptr&
@@ -1762,12 +1762,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator==(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator==(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator==(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator==(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
@@ -1778,12 +1778,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator!=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator!=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator!=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator!=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
@@ -1794,12 +1794,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator<(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::lt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator<(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::lt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
@@ -1810,12 +1810,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator<=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::le_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator<=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::le_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
@@ -1826,12 +1826,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator>(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::gt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator>(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::gt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
@@ -1842,12 +1842,12 @@ typedef _Sp_nullptr_t* nullptr_t;
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>=(const __shared_ptr<_Tp, _Lp>& __a, nullptr_t) 
+    operator>=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t)
     { return detail::smart_ptr_compare::ge_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>=(nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) 
+    operator>=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a)
     { return detail::smart_ptr_compare::ge_null_rev(__a.get(), 0); }
 
   template<typename _Sp>

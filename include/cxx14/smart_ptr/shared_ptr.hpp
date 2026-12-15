@@ -253,7 +253,7 @@ namespace cxx14
        *  The last owner will call __d(__p)
        */
       template<typename _Deleter>
-	shared_ptr(nullptr_t __p, _Deleter __d)
+	shared_ptr(detail::smart_ptr::nullptr_t __p, _Deleter __d)
         : __shared_ptr<_Tp>(__p, __d) { }
 
       /**
@@ -291,7 +291,7 @@ namespace cxx14
        *  The last owner will call __d(__p)
        */
       template<typename _Deleter, typename _Alloc>
-	shared_ptr(nullptr_t __p, _Deleter __d, _Alloc __a)
+	shared_ptr(detail::smart_ptr::nullptr_t __p, _Deleter __d, _Alloc __a)
 	: __shared_ptr<_Tp>(__p, __d, (__a)) { }
 
       // Aliasing constructor
@@ -365,7 +365,7 @@ namespace cxx14
        *  @post   use_count() == 0 && get() == nullptr
        */
       // GCC: shared_ptr(nullptr_t) : shared_ptr() { }
-      shared_ptr(nullptr_t) : __shared_ptr<_Tp>(nullptr_t()) { }
+      shared_ptr(detail::smart_ptr::nullptr_t) : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
 
       // GCC: shared_ptr& operator=(const shared_ptr&) = default;
       // C++98：隐式拷贝赋值调用基类拷贝赋值。
@@ -480,12 +480,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator==(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator==(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return !__a; }
 
   template<typename _Tp>
     inline bool
-    operator==(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator==(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return !__a; }
 
   template<typename _Tp1, typename _Tp2>
@@ -496,12 +496,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator!=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator!=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return (bool)__a; }
 
   template<typename _Tp>
     inline bool
-    operator!=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator!=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return (bool)__a; }
 
   template<typename _Tp1, typename _Tp2>
@@ -524,12 +524,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator<(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator<(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
-    operator<(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator<(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
@@ -540,12 +540,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator<=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator<=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return !(0 < __a); }
 
   template<typename _Tp>
     inline bool
-    operator<=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator<=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return !(__a < 0); }
 
   template<typename _Tp1, typename _Tp2>
@@ -556,12 +556,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator>(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator>(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
-    operator>(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator>(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
@@ -572,12 +572,12 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator>=(const shared_ptr<_Tp>& __a, nullptr_t) 
+    operator>=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
     { return !(__a < 0); }
 
   template<typename _Tp>
     inline bool
-    operator>=(nullptr_t, const shared_ptr<_Tp>& __a) 
+    operator>=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
     { return !(0 < __a); }
 
   template<typename _Tp>

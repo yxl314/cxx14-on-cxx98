@@ -60,7 +60,9 @@ using ::std::ptrdiff_t;
 // （如 vector<bool>::iterator 的 base_ref = _Bit_reference，非引用类型）
 // 在 C++14 原样按值返回代理，本移植同样原样返回（否则退化成 value_type，
 // 丢失写穿透与 operator[]）。
-namespace iterator_detail
+namespace detail
+{
+namespace iterator
 {
 template <typename _Tp, bool = is_class<_Tp>::value>
 struct __move_iterator_ref
@@ -99,7 +101,8 @@ __addressof(_Tp &__r)
 {
 	return ::cxx14::addressof(__r);
 }
-} // namespace iterator_detail
+} // namespace iterator
+} // namespace detail
 
 // 1. 迭代器标签 + iterator_traits（GCC: bits/stl_iterator_base_types.h）
 //
@@ -174,7 +177,9 @@ __addressof(_Tp &__r)
       typedef const _Tp&                  reference;
     };
 
-  namespace iterator_detail
+  namespace detail
+  {
+  namespace iterator
   {
 // 正向互操作（统一修法）：
   // 宿主 std 迭代器（std::vector/list/deque/istream_iterator 等）的
@@ -263,7 +268,8 @@ __addressof(_Tp &__r)
   { typedef ::cxx14::bidirectional_iterator_tag type; };
   template<> struct __host_iterator_tag< ::std::random_access_iterator_tag>
   { typedef ::cxx14::random_access_iterator_tag type; };
-  } // namespace iterator_detail
+  } // namespace iterator
+  } // namespace detail
 
   /** 迭代器类别（宿主 tag 归一后）：
       算法/容器的 tag 分派请使用本 trait，不要直接写
@@ -271,7 +277,7 @@ __addressof(_Tp &__r)
   template<typename _Iter>
     struct __iterator_category_of
     {
-      typedef typename iterator_detail::__host_iterator_tag<
+      typedef typename detail::iterator::__host_iterator_tag<
 	typename iterator_traits<_Iter>::iterator_category>::type type;
     };
 
@@ -293,7 +299,7 @@ __addressof(_Tp &__r)
   // （如 std::string / std::vector 的迭代器）按 std [iterator.traits] 原样转发
   // 五件套，iterator_category 是宿主 ::std::*_iterator_tag；而本库 algorithm /
   // 容器 / distance 的 tag 分派只认 cxx14::*_iterator_tag。库内分派入口已用
-  // iterator_detail::__host_iterator_tag 归一（HUNT-EX/R2 修复面），但**消费方
+  // detail::iterator::__host_iterator_tag 归一（HUNT-EX/R2 修复面），但**消费方
   // 自身**按 tag 分派时没有公开入口，只能各自手写 normalize_iterator_tag 绕行
   // （cpp-sort detail/iterator_traits.h 即此形态）。本节把同一套归一口径做成
   // 公开 API，语义与 distance/advance、algorithm 入口**完全一致**（同一个
@@ -315,7 +321,7 @@ __addressof(_Tp &__r)
   // ---------------------------------------------------------------------------
   /// 宿主 std 迭代器类别 tag → 本库类别 tag 的公开归一 trait（tag 层入口）。
   template<typename _Tag>
-    struct normalize_iterator_tag : iterator_detail::__host_iterator_tag<_Tag>
+    struct normalize_iterator_tag : detail::iterator::__host_iterator_tag<_Tag>
     { };
 
   /** 迭代器类型的归一类别 tag（迭代器层入口）。C++98 无 alias template，
@@ -604,7 +610,7 @@ __addressof(_Tp &__r)
       // DR 2188 / LWG 1052：取地址必须绕过用户重载的 operator&
       // （GCC 7.5 起为 std::__addressof(operator*())；裸 & 会返回代理地址/
 //  空指针/const 指针）。
-      { return iterator_detail::__addressof(operator*()); }
+      { return detail::iterator::__addressof(operator*()); }
 
       /**
        *  @return  @c *this
@@ -861,7 +867,7 @@ __addressof(_Tp &__r)
       /// The only way to create this %iterator is with a container.
       explicit
       back_insert_iterator(_Container& __x)
-      : container(iterator_detail::__addressof(__x)) { }
+      : container(detail::iterator::__addressof(__x)) { }
 
       /**
        *  @param  __value  An instance of whatever type
@@ -962,7 +968,7 @@ __addressof(_Tp &__r)
 
       /// The only way to create this %iterator is with a container.
       explicit front_insert_iterator(_Container& __x)
-      : container(iterator_detail::__addressof(__x)) { }
+      : container(detail::iterator::__addressof(__x)) { }
 
       /**
        *  @param  __value  An instance of whatever type
@@ -1058,7 +1064,7 @@ __addressof(_Tp &__r)
        *  initial position (a normal %iterator into the container).
       */
       insert_iterator(_Container& __x, typename _Container::iterator __i)
-      : container(iterator_detail::__addressof(__x)), iter(__i) {}
+      : container(detail::iterator::__addressof(__x)), iter(__i) {}
 
       /**
        *  @param  __value  An instance of whatever type
@@ -1157,9 +1163,9 @@ __addressof(_Tp &__r)
       // C++14 的 reference 以**底层迭代器 reference** 为判据：
       //   conditional<is_reference<__base_ref>,
       //               remove_reference<__base_ref>::type&&, __base_ref>
-      // C++98 词汇替换见 iterator_detail::__move_iterator_ref_of（类类型 →
+      // C++98 词汇替换见 detail::iterator::__move_iterator_ref_of（类类型 →
       // tag<value_type>；非类类型 → value_type；代理引用 → 代理原样）。
-      typedef typename iterator_detail::__move_iterator_ref_of<__base_ref>::type
+      typedef typename detail::iterator::__move_iterator_ref_of<__base_ref>::type
 							reference;
 
       move_iterator()
@@ -1392,7 +1398,7 @@ __addressof(_Tp &__r)
 
       const _Tp*
       // DR 2188：同 reverse_iterator::operator->，绕过用户重载的 operator&。
-      operator->() const { return iterator_detail::__addressof(operator*()); }
+      operator->() const { return detail::iterator::__addressof(operator*()); }
 
       istream_iterator&
       operator++()
@@ -1768,7 +1774,9 @@ __addressof(_Tp &__r)
   // __typeof__ 按 C 语义剥掉引用（MSVC decltype 保留），第 2 档按值返回该迭代器
   // 值类型 —— 成员返回迭代器引用的形态极罕见，且值返回不改变可观察遍历语义；
   // 需要精确引用时用提供嵌套 typedef 的 range。
-  namespace iterator_detail
+  namespace detail
+  {
+  namespace iterator
   {
   struct __range_probe_yes { char _M_pad[2]; };
   struct __range_probe_no { char _M_pad; };
@@ -1888,7 +1896,8 @@ __addressof(_Tp &__r)
                               __range_declval<const _U>().rend());
 
 #undef CXX14_ITERATOR_RANGE_RESULT
-  } // namespace iterator_detail
+  } // namespace iterator
+  } // namespace detail
 
   /**
    *  @brief  Return an iterator pointing to the first element of
@@ -1896,7 +1905,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_begin_result<_Container>::type
+    inline typename detail::iterator::__range_begin_result<_Container>::type
     begin(_Container& __cont)
     { return __cont.begin(); }
 
@@ -1906,7 +1915,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_const_begin_result<_Container>::
+    inline typename detail::iterator::__range_const_begin_result<_Container>::
       type
     begin(const _Container& __cont)
     { return __cont.begin(); }
@@ -1926,7 +1935,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_end_result<_Container>::type
+    inline typename detail::iterator::__range_end_result<_Container>::type
     end(_Container& __cont)
     { return __cont.end(); }
 
@@ -1936,7 +1945,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_const_end_result<_Container>::type
+    inline typename detail::iterator::__range_const_end_result<_Container>::type
     end(const _Container& __cont)
     { return __cont.end(); }
 
@@ -1956,7 +1965,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_const_begin_result<_Container>::
+    inline typename detail::iterator::__range_const_begin_result<_Container>::
       type
     cbegin(const _Container& __cont)
     { return __cont.begin(); }
@@ -1972,7 +1981,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_const_end_result<_Container>::type
+    inline typename detail::iterator::__range_const_end_result<_Container>::type
     cend(const _Container& __cont)
     { return __cont.end(); }
 
@@ -2027,7 +2036,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_rbegin_result<_Container>::type
+    inline typename detail::iterator::__range_rbegin_result<_Container>::type
     rbegin(_Container& __cont)
     { return __cont.rbegin(); }
 
@@ -2037,7 +2046,7 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_const_rbegin_result<_Container>::
+    inline typename detail::iterator::__range_const_rbegin_result<_Container>::
       type
     rbegin(const _Container& __cont)
     { return __cont.rbegin(); }
@@ -2058,12 +2067,12 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename iterator_detail::__range_rend_result<_Container>::type
+    inline typename detail::iterator::__range_rend_result<_Container>::type
     rend(_Container& __cont)
     { return __cont.rend(); }
 
   template<typename _Container>
-    inline typename iterator_detail::__range_const_rend_result<_Container>::
+    inline typename detail::iterator::__range_const_rend_result<_Container>::
       type
     rend(const _Container& __cont)
     { return __cont.rend(); }
@@ -2079,7 +2088,7 @@ __addressof(_Tp &__r)
     { return reverse_iterator<_Tp*>(__arr); }
 
   template<typename _Container>
-    inline typename iterator_detail::__range_const_rbegin_result<_Container>::
+    inline typename detail::iterator::__range_const_rbegin_result<_Container>::
       type
     crbegin(const _Container& __cont)
     { return __cont.rbegin(); }
@@ -2090,7 +2099,7 @@ __addressof(_Tp &__r)
     { return reverse_iterator<const _Tp*>(__arr + _Nm); }
 
   template<typename _Container>
-    inline typename iterator_detail::__range_const_rend_result<_Container>::
+    inline typename detail::iterator::__range_const_rend_result<_Container>::
       type
     crend(const _Container& __cont)
     { return __cont.rend(); }

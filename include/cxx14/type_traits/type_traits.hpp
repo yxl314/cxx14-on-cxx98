@@ -2175,6 +2175,12 @@ struct common_type<detail::none, detail::none, detail::none, detail::none,
  * constructible1_same_source<To, From>：From 退化后是否为 To 或其派生类。
  * constructible_ref_probe：用引用绑定代替按值形参，避免目标拷贝构造不可访问
  *   时的硬错误。 */
+namespace detail
+{
+namespace type_traits
+{
+/* 1.0.3 公开面收缩（extra-audit L8）：构造/转换近似所需的 SFINAE 探针
+ * 只在 detail::type_traits 内可见，公开 trait 名不变。 */
 template <typename T>
 struct constructible1_expr_id
 {
@@ -2271,6 +2277,8 @@ struct constructible_ref_probe
 
 template <typename From, typename To>
 const bool constructible_ref_probe<From, To>::value;
+} // namespace type_traits
+} // namespace detail
 
 namespace detail
 {
@@ -2443,15 +2451,15 @@ struct is_convertible_class_impl : is_convertible_probe_select<From, To>
 };
 
 template <typename From, typename To,
-          bool = constructible1_same_source<To, From>::value>
+          bool = detail::type_traits::constructible1_same_source<To, From>::value>
 struct is_convertible_class_same_source_impl
-	: constructible_ref_probe<From, typename remove_cv<To>::type>
+	: detail::type_traits::constructible_ref_probe<From, typename remove_cv<To>::type>
 {
 };
 
 template <typename From, typename To>
 struct is_convertible_class_same_source_impl<From, To, true>
-	: copy_construct_probe<typename remove_cv<To>::type>
+	: detail::type_traits::copy_construct_probe<typename remove_cv<To>::type>
 {
 };
 
@@ -3086,15 +3094,15 @@ struct default_constructible_approx<T, true> : false_type
        源同型/派生 → 拷贝构造判定：CXX14_TT_CONSTRUCT_EXPR_SFINAE（GCC 5.x）
        用表达式 SFINAE 精确判定，其它编译器乐观判真（B 类近似，假阳性优先）。 */
 template <typename T, typename A1,
-          bool = constructible1_same_source<T, A1>::value>
+          bool = detail::type_traits::constructible1_same_source<T, A1>::value>
 struct constructible1_class_approx
-	: constructible_ref_probe<A1, typename remove_cv<T>::type>
+	: detail::type_traits::constructible_ref_probe<A1, typename remove_cv<T>::type>
 {
 };
 
 template <typename T, typename A1>
 struct constructible1_class_approx<T, A1, true>
-	: copy_construct_probe<typename remove_cv<T>::type>
+	: detail::type_traits::copy_construct_probe<typename remove_cv<T>::type>
 {
 };
 
@@ -3534,7 +3542,7 @@ struct assign_probe
 #if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
 {
 	template <typename T2, typename U2>
-	static char test(typename constructible1_expr_id<
+	static char test(typename detail::type_traits::constructible1_expr_id<
 	                     __typeof__(*(T2 *)0
 	                                = *(typename assign_probe_source<U2>::type *)0)>::type *);
 
@@ -3558,9 +3566,9 @@ const bool assign_probe<T, U>::value;
 /* 类/联合 referent 的赋值近似：源同型/派生 → 拷贝赋值形态。 */
 template <typename R, typename U,
           bool = is_class<R>::value || is_union<R>::value,
-          bool = constructible1_same_source<R, U>::value>
+          bool = detail::type_traits::constructible1_same_source<R, U>::value>
 struct assign_class_approx
-	: constructible_ref_probe<U, typename remove_cv<R>::type>
+	: detail::type_traits::constructible_ref_probe<U, typename remove_cv<R>::type>
 {
 };
 
@@ -4712,7 +4720,7 @@ struct aligned_storage : detail::aligned_storage_impl<Len, Align>
  *
  * C++11 起为变参模板；C++98 用「哨兵 + 定长」模拟 1~8 元（与全库 0~8 变参上限
  * 一致；超过 8 元编译失败 = 诚实失败）。std 语义：
- *   size_value      = max(Len, sizeof(Ts)...)
+ *   _M_size_value   = max(Len, sizeof(Ts)...)
  *   alignment_value = max(alignof(Ts)...)
  *   type            = 大小/对齐足够的 POD 存储（aligned_storage 的 1/2/4/8/16/
  *                     32/64/128/256 对齐桶限制同样适用）。
@@ -4768,7 +4776,10 @@ template < ::std::size_t Len, typename T1 = detail::none,
           typename T8 = detail::none>
 struct aligned_union
 {
-	static const ::std::size_t size_value =
+ private:
+	/* 1.0.3 公开面收缩（extra-audit L9）：内部尺寸成员非标准面，降为
+	 * private 并改用 _M_ 内部名；std 公开成员只有 type 与 alignment_value。 */
+	static const ::std::size_t _M_size_value =
 		detail::max_size<
 			detail::max8<Len, detail::union_size_of<T1>::value,
 			             detail::union_size_of<T2>::value,
@@ -4778,6 +4789,7 @@ struct aligned_union
 			             detail::union_size_of<T6>::value,
 			             detail::union_size_of<T7>::value>::value,
 			detail::union_size_of<T8>::value>::value;
+ public:
 	static const ::std::size_t alignment_value =
 		detail::max8<detail::union_align_of<T1>::value,
 		             detail::union_align_of<T2>::value,
@@ -4787,7 +4799,7 @@ struct aligned_union
 		             detail::union_align_of<T6>::value,
 		             detail::union_align_of<T7>::value,
 		             detail::union_align_of<T8>::value>::value;
-	typedef typename aligned_storage<size_value, alignment_value>::type type;
+	typedef typename aligned_storage<_M_size_value, alignment_value>::type type;
 };
 
 /* 0 元形态（std 要求至少 1 个类型）：只声明不定义，实例化 ::type 是诚实失败。 */

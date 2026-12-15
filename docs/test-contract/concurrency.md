@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（28 行）、`include/cxx14/concurrency/condition_variable.hpp`（525 行）、`include/cxx14/concurrency/future.hpp`（3981 行）、`include/cxx14/concurrency/mutex.hpp`（1463 行）、`include/cxx14/concurrency/shared_mutex.hpp`（444 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7126 行） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `tests/unit/concurrency/`（12 个 TU / 169 个 TEST）；`tests/negative/concurrency/`（14 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/concurrency/`（12 个 TU / 169 个 TEST）；`tests/negative/concurrency/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 26 行（A 13 / B 11 / C 2 / D 0）；`tests/unit/concurrency/` 12 个 TU / 169 TEST；负向 14 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
+| 完成状态 | **本轮测试重写交付**：契约 26 行（A 13 / B 11 / C 2 / D 0）；`tests/unit/concurrency/` 12 个 TU / 169 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 13 行、B 类 11 行、C 类 2 行、D 类 0 行（共 26 行）。
 
@@ -55,7 +55,7 @@
 > **历史记录**：旧 `tests/unit/concurrency/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module concurrency`）。
 
-## 3. 负向测试清单（14 条，全 PASS）
+## 3. 负向测试清单（16 条，全 PASS）
 
 > `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
 > 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
@@ -92,7 +92,7 @@
 ## 6. 完成核对清单
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
-- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（14 条 PASS）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（16 条 PASS）
 - [x] 每契约簇有 gtest 断言（**12 TU / 169 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
@@ -220,3 +220,13 @@
   `wait_for(0)==timeout` + 重试成功断言）为补充证据。消费方不要把“拷贝抛”当成
   已满足或可重入 set 的 promise；需要在拷贝失败时尽快通知等待方的协议应改为
   `set_exception(exception_ptr)` 或自行在调用点先完成拷贝。
+
+---
+
+## 8. 1.0.3 公开面收缩（task-4）
+
+- 删除 `native_t/native_create/native_join/native_detach/native_self/native_yield/native_time_t` 的 cxx14 顶层 using；实现只用 `detail::concurrency::native_*`（`__gthread_*` 是宿主内部名，不冒充公开面）。
+- `execute_native_thread_routine` 移入 `detail::concurrency`（仍 `static`，无外部 ABI）。
+- 标准公开成员 `thread::native_handle_type` / `native_handle()` 不变。
+- 负向锁定：`tests/negative/concurrency/neg_native_names_not_exported.cpp`、`neg_execute_native_thread_routine_not_exported.cpp`。
+- 对账：`docs/API分析/api-surface/prune-report.md`。

@@ -42,7 +42,8 @@
 namespace cxx14
 {
 
-using ::std::string;  // 宿主 std（本库不在 cxx14 内注入 std 名字）
+/* 1.0.3 公开面收缩（extra-audit A2）：本库没有 <string> 模块，不把宿主
+ * std::string 注入 cxx14；公开签名一律写 ::std::string（同类型，ABI 不变）。 */
 
 struct error_code;
 struct error_condition;
@@ -213,7 +214,7 @@ class error_category
   virtual const char *
   name() const throw() = 0;
 
-  virtual string
+  virtual ::std::string
   message(int) const = 0;
 
   virtual error_condition
@@ -291,7 +292,7 @@ struct error_code
   error_condition
   default_error_condition() const throw();
 
-  string
+  ::std::string
   message() const
   { return category().message(value()); }
 
@@ -366,7 +367,7 @@ struct error_condition
   const error_category &
   category() const throw() { return *_M_cat; }
 
-  string
+  ::std::string
   message() const
   { return category().message(value()); }
 
@@ -454,7 +455,7 @@ class system_error : public ::std::runtime_error
   system_error(error_code __ec = error_code())
     : runtime_error(__ec.message()), _M_code(__ec) { }
 
-  system_error(error_code __ec, const string &__what)
+  system_error(error_code __ec, const ::std::string &__what)
     : runtime_error(__what + ": " + __ec.message()), _M_code(__ec) { }
 
   system_error(error_code __ec, const char *__what)
@@ -468,7 +469,7 @@ class system_error : public ::std::runtime_error
     : runtime_error(error_code(__v, __ecat).message()),
       _M_code(__v, __ecat) { }
 
-  system_error(int __v, const error_category &__ecat, const string &__what)
+  system_error(int __v, const error_category &__ecat, const ::std::string &__what)
     : runtime_error(__what + ": " + error_code(__v, __ecat).message()),
       _M_code(__v, __ecat) { }
 
@@ -488,14 +489,14 @@ namespace __detail_system_error
  * cxx14 适配：MSVC CRT 把 ::std::strerror 标记为 deprecated
  * （C4996，/W3 起告警）且业务头不写 pragma；MSVC 下改用 UCRT 推荐的
  * strerror_s（同一错误文本表，语义等价），非 MSVC 平台保持 std::strerror。 */
-inline string
+inline ::std::string
 __errno_message(int __i)
 {
 #if CXX14_COMPILER_HAS_STRERROR_S
   char __buf[128];
   if (::strerror_s(__buf, sizeof(__buf), __i) == 0)
-    return string(__buf);
-  return string("Unknown error");
+    return ::std::string(__buf);
+  return ::std::string("Unknown error");
 #else
   return ::std::strerror(__i);
 #endif
@@ -508,7 +509,7 @@ class _Generic_error_category : public error_category
   name() const throw()
   { return "generic"; }
 
-  virtual string
+  virtual ::std::string
   message(int __i) const
   { return __errno_message(__i); }
 
@@ -524,7 +525,7 @@ class _System_error_category : public error_category
   name() const throw()
   { return "system"; }
 
-  virtual string
+  virtual ::std::string
   message(int __i) const
   { return __errno_message(__i); }
 

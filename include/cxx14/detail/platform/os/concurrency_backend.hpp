@@ -396,7 +396,7 @@ private:
     if (sizeof(::std::time_t) < sizeof(__rep))
       {
 	const __rep __tmax = static_cast<__rep>(
-	    (::cxx14::numeric_limits< ::std::time_t>::max) ());
+	    (::std::numeric_limits< ::std::time_t>::max) ());
 	if (__sec > __tmax)
 	  {
 	    __sec = __tmax;
