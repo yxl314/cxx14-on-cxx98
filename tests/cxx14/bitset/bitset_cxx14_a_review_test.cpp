@@ -133,7 +133,7 @@ TEST(BitsetCxx14AReview, MembersAndBitwiseMatchStd)
 // 具体数值（标准不规定，且实现载体 FNV-1a 与 libstdc++ Murmur 表示差异）。
 TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
 {
-  const cxx14::hash< cxx14::bitset<65> > hash_65;
+  const cxx14::hash< cxx14::bitset<65> > hash_65 = cxx14::hash< cxx14::bitset<65> >();
   const cxx14::bitset<65> bits_65(0x123456789ABCDEF0ULL);
   EXPECT_EQ(hash_65(bits_65), hash_65(bits_65));
   EXPECT_EQ(hash_65(bits_65),
@@ -141,11 +141,11 @@ TEST(BitsetCxx14AReview, HashPortableSemanticsMatchStd)
   EXPECT_EQ(hash_65(bits_65), hash_65(cxx14::bitset<65>(bits_65)));
 
   // 与 std 一致的位宽 0 特化语义：恒 0。
-  const cxx14::hash< cxx14::bitset<0> > hash_0;
+  const cxx14::hash< cxx14::bitset<0> > hash_0 = cxx14::hash< cxx14::bitset<0> >();
   EXPECT_EQ(static_cast<std::size_t>(0), hash_0(cxx14::bitset<0>()));
 
   // 与 std::hash<bitset<N>> 的“相等→同值”等价性（不比较具体数值）。
-  const std::hash< std::bitset<65> > std_hash_65;
+  const std::hash< std::bitset<65> > std_hash_65 = std::hash< std::bitset<65> >();
   const std::bitset<65> std_bits_65(0x123456789ABCDEF0ULL);
   EXPECT_EQ(hash_65(bits_65) == hash_65(bits_65),
             std_hash_65(std_bits_65) == std_hash_65(std_bits_65));

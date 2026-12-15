@@ -70,7 +70,7 @@ TEST(FunctionalHash, PrimaryTemplateUsabilityDomainMatchesStd)
   EXPECT_TRUE((hash_is_callable<cxx14::hash<wchar_t>, wchar_t>::value));
 
   // 枚举哈希 == 底层整型静态转型（与 GCC 6.4 __hash_enum 的底层整型哈希一致）。
-  const cxx14::hash<ScopedLikeEnum> enum_hash;
+  const cxx14::hash<ScopedLikeEnum> enum_hash = cxx14::hash<ScopedLikeEnum>();
   EXPECT_EQ(static_cast< ::std::size_t>(enum_value_b),
             enum_hash(enum_value_b));
 }
@@ -80,19 +80,19 @@ TEST(FunctionalHash, PrimaryTemplateUsabilityDomainMatchesStd)
 TEST(FunctionalHash, IntegralFloatPointerSpecializations)
 {
   // 整型特化：static_cast<size_t>(值)，同值同哈希。
-  const cxx14::hash<int> int_hash;
+  const cxx14::hash<int> int_hash = cxx14::hash<int>();
   EXPECT_EQ(static_cast< ::std::size_t>(42), int_hash(42));
   EXPECT_EQ(int_hash(42), int_hash(42));
   EXPECT_EQ(static_cast< ::std::size_t>(0), int_hash(0));
 
-  const cxx14::hash<unsigned long> ulong_hash;
+  const cxx14::hash<unsigned long> ulong_hash = cxx14::hash<unsigned long>();
   EXPECT_EQ(static_cast< ::std::size_t>(123UL), ulong_hash(123UL));
 
-  const cxx14::hash<bool> bool_hash;
+  const cxx14::hash<bool> bool_hash = cxx14::hash<bool>();
   EXPECT_EQ(static_cast< ::std::size_t>(1), bool_hash(true));
   EXPECT_EQ(static_cast< ::std::size_t>(0), bool_hash(false));
 
-  const cxx14::hash<char> char_hash;
+  const cxx14::hash<char> char_hash = cxx14::hash<char>();
   EXPECT_EQ(static_cast< ::std::size_t>('a'), char_hash('a'));
 
   // C++14 公开别名（GCC 6.4 经 __hash_base 提供）。
@@ -104,9 +104,9 @@ TEST(FunctionalHash, IntegralFloatPointerSpecializations)
                cxx14::hash<float>::result_type>::value));
 
   // 浮点特化：0 与 -0 同值（[unord.hash] 相等对象同值）。
-  const cxx14::hash<float> float_hash;
-  const cxx14::hash<double> double_hash;
-  const cxx14::hash<long double> long_double_hash;
+  const cxx14::hash<float> float_hash = cxx14::hash<float>();
+  const cxx14::hash<double> double_hash = cxx14::hash<double>();
+  const cxx14::hash<long double> long_double_hash = cxx14::hash<long double>();
   EXPECT_EQ(float_hash(0.0f), float_hash(-0.0f));
   EXPECT_EQ(double_hash(0.0), double_hash(-0.0));
   EXPECT_EQ(long_double_hash(0.0L), long_double_hash(-0.0L));
@@ -114,9 +114,9 @@ TEST(FunctionalHash, IntegralFloatPointerSpecializations)
   // 指针偏特化：同一指针稳定同值；不同对象允许碰撞但不要求。
   int target = 0;
   int other = 0;
-  const cxx14::hash<int*> pointer_hash;
+  const cxx14::hash<int*> pointer_hash = cxx14::hash<int*>();
   EXPECT_EQ(pointer_hash(&target), pointer_hash(&target));
-  const cxx14::hash<const int*> const_pointer_hash;
+  const cxx14::hash<const int*> const_pointer_hash = cxx14::hash<const int*>();
   EXPECT_EQ(const_pointer_hash(&target), const_pointer_hash(&target));
   (void)other;
 
@@ -132,7 +132,7 @@ TEST(FunctionalHash, IntegralFloatPointerSpecializations)
 // hash<std::string> 由容器支撑层 string_hash.hpp 提供（此处只验证可调用）。
 TEST(FunctionalHash, StringSpecializationReachable)
 {
-  const cxx14::hash< ::std::string> string_hash;
+  const cxx14::hash< ::std::string> string_hash = cxx14::hash< ::std::string>();
   const ::std::string a("abc");
   const ::std::string b("abc");
   EXPECT_EQ(string_hash(a), string_hash(b));

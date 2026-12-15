@@ -236,18 +236,33 @@ CXX14_CHECK_VALUE(extent, Type39, 0);
 CXX14_CHECK_VALUE(extent, Type39, 1);
 
 // make_signed/make_unsigned（标准合法域；bool 为 B 类拒绝边界，不入矩阵）。
+// wchar_t/char16_t/char32_t 六项按 GCC 6.4+ 基线（契约 §8 #15：char16_t→
+// short/unsigned short、char32_t→int/unsigned int、wchar_t→int/unsigned int）。
+// 旧 libstdc++ 5.4 的旧 std 映射与基线不同（make_signed<wchar_t>=wchar_t 等），
+// 故这六项按基线显式断言（在现代 std/libc++/MSVC 上与 std 逐值相同）；其余
+// 整型项与 std 直接对拍。
 #define CXX14_CHECK_SIGN(trait, index) \
   CXX14_CHECK_TYPE(trait, Type##index);
 #define CXX14_APPLY_SIGN_TYPES(trait, check)                           \
   check(trait, 3) check(trait, 4) check(trait, 5) check(trait, 6)      \
   check(trait, 7) check(trait, 8) check(trait, 9) check(trait, 10)     \
-  check(trait, 11) check(trait, 12) check(trait, 13) check(trait, 17)  \
-  check(trait, 18) check(trait, 19) check(trait, 27) check(trait, 28)  \
-  check(trait, 29)
+  check(trait, 11) check(trait, 12) check(trait, 13)                   \
+  check(trait, 27) check(trait, 28) check(trait, 29)
 #define CXX14_EMIT_SIGN_TRAIT(trait) \
   CXX14_APPLY_SIGN_TYPES(trait, CXX14_CHECK_SIGN)
 CXX14_EMIT_SIGN_TRAIT(make_signed)
 CXX14_EMIT_SIGN_TRAIT(make_unsigned)
+
+#define CXX14_CHECK_SIGN_BASELINE(trait, T, Expected)                  \
+  static_assert(::cxx14::is_same<::cxx14::trait<T>::type,              \
+                                 Expected>::value,                     \
+                #trait "<" #T "> 与 GCC 6.4 基线映射不一致");
+CXX14_CHECK_SIGN_BASELINE(make_signed, wchar_t, int)
+CXX14_CHECK_SIGN_BASELINE(make_unsigned, wchar_t, unsigned int)
+CXX14_CHECK_SIGN_BASELINE(make_signed, char16_t, short)
+CXX14_CHECK_SIGN_BASELINE(make_unsigned, char16_t, unsigned short)
+CXX14_CHECK_SIGN_BASELINE(make_signed, char32_t, int)
+CXX14_CHECK_SIGN_BASELINE(make_unsigned, char32_t, unsigned int)
 
 // is_same / is_base_of 对（含私有/歧义基类：标准语义忽略访问）。
 #define CXX14_CHECK_PAIR(A, B)                                         \

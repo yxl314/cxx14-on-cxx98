@@ -163,7 +163,7 @@ TEST(AdaptersAllocatorCtor, StackAllocatorExtendedCtors)
 TEST(AdaptersAllocatorCtor, PriorityQueueAllocatorExtendedCtors)
 {
   seq_support::AllocStats::reset();
-  const cxx14::container::less<int> less;
+  const cxx14::container::less<int> less = cxx14::container::less<int>();
 
   // (const Alloc&)
   {

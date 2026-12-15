@@ -210,7 +210,7 @@ TEST(ErrorStdExceptionHierarchy, NothrowTAliasIsHostEntity)
 {
   EXPECT_TRUE((cxx14::is_same<cxx14::nothrow_t, std::nothrow_t>::value));
 
-  const cxx14::nothrow_t value;
+  const cxx14::nothrow_t value = cxx14::nothrow_t();
   (void)value;
 }
 

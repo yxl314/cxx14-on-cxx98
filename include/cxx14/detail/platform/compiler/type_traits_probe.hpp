@@ -118,6 +118,13 @@
 #endif
 #if __has_builtin(__underlying_type)
 #define CXX14_TT_UNDERLYING_TYPE 1
+#elif defined(__clang__) && CXX14_TT_CXX11 && \
+    (__clang_major__ > 3 || (__clang_major__ == 3 && __clang_minor__ >= 8))
+/* 旧 clang（3.8 实测）的 __has_builtin 对类型 trait 关键字（含 __underlying_type）
+   一律返回 0，但关键字本身可用（clang 3.8 C++14 标准模式实测可编译）。仅在标准
+   模式启用：C++98 档保持既有保守行为（无 __underlying_type → 枚举 make_signed/
+   make_unsigned 诚实不可用，与契约 §8 #7 一致），不改变老档既定边界（F2）。 */
+#define CXX14_TT_UNDERLYING_TYPE 1
 #endif
 #if defined(__GNUC__) && !defined(__clang__)
 #define CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE 1

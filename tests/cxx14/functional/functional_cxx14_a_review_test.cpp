@@ -305,8 +305,15 @@ TEST(FunctionalCxx14AReview, HashUsabilityAndSemanticsMatchStd)
 {
   EXPECT_EQ((is_callable<cxx14::hash<int>, int>::value),
             (is_callable<std::hash<int>, int>::value));
-  EXPECT_EQ((is_callable<cxx14::hash<PlainEnum>, PlainEnum>::value),
-            (is_callable<std::hash<PlainEnum>, PlainEnum>::value));
+  // C++14 基线（LWG 2148）要求 std::hash 支持枚举；旧 libstdc++ 5.4 未实现，
+  // 其 std::hash<PlainEnum> 不可调用。cxx14 一律支持枚举 hash；仅当宿主 std
+  // 支持时才做等值对拍（现代 libstdc++/libc++/MSVC 均支持）。
+  EXPECT_TRUE((is_callable<cxx14::hash<PlainEnum>, PlainEnum>::value));
+  if (is_callable<std::hash<PlainEnum>, PlainEnum>::value)
+    {
+      EXPECT_EQ((is_callable<cxx14::hash<PlainEnum>, PlainEnum>::value),
+                (is_callable<std::hash<PlainEnum>, PlainEnum>::value));
+    }
   EXPECT_EQ((is_callable<cxx14::hash<ConvertibleToSizeT>,
                          ConvertibleToSizeT>::value),
             (is_callable<std::hash<ConvertibleToSizeT>,

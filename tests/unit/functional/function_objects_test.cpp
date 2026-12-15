@@ -192,7 +192,7 @@ TEST(FunctionalFunctionObjects, NonTransparentBitNot)
             cxx14::bit_not<unsigned char>()(0x0F));
 
   // 具名函数对象可 const 调用（与主模板一致的 const operator()）。
-  const cxx14::bit_not<int> bit_not_functor;
+  const cxx14::bit_not<int> bit_not_functor = cxx14::bit_not<int>();
   EXPECT_EQ(~42, bit_not_functor(42));
 
   // C++14 公开面：一元函数对象别名 argument_type / result_type（GCC 6.4 经
