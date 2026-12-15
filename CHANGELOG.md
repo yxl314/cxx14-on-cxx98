@@ -16,6 +16,8 @@
   subprocess）；`gate`/`api_surface_lib` 通过 `__all__` 与暴露边界测试锁定最小导出。
 - **门禁**：INFRA 门禁组 250 项；tools 审计、api_guard、api_inventory、layer/platform、
   contract、probe、install 等门禁回归通过。
+- **九机验证**：新增 aarch64 Kylin V10 补测（GCC 5.4 × O0/O1/O2/O3，4 配置
+  948 次测试全通过）；九机报告合计 88 配置 / 15,972 次测试全 PASS。
 
 ## 1.0.1（2026-12-15）
 
