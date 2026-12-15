@@ -339,3 +339,18 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
   - `p_error_tmpl.cpp`（C++98/C++14 双编译，输出 diff 为空）：catch/what/type_info name-before-==-!=/set_new_handler/nothrow/nested_exception/exception_ptr 往返。
 - 既有测试：`tests/unit/error/` 7 TU、`tests/integration/{error_future,daily_error_chain,xintegration_error_future}_test.cpp` 全绿；负向 15 条全 PASS。
 - **无代码改动**（未发现实现 bug）。
+
+## 13. 1.0.8 B 类收口（runtime 组，task-36）
+
+> 输入：1.0.5 `b-actions/runtime.csv` error B 87 行（含 1.0.5 升级 A 的 row 1126 之外的 86 行）；
+> 逐行处置见 `docs/API分析/api-surface/b-review/runtime.csv`（runtime 组 516 行）与 `b-review/runtime.md`。
+
+| 族 | 行数 | 1.0.8 处置 | 可复现边界 / 证据 |
+|---|---:|---|---|
+| `error-errc-枚举值`（78）+ `error-errc-类型`（1） | 79 | **保留 B** | `enum class errc` → `struct errc { enum _enum }` 模拟：拼写/errno 值等价，类型层为模拟（不可作枚举模板实参/无强类型）；platform：值取 `<cerrno>`（POSIX/Windows 不同）；`unit/error/error_code_condition_test.cpp` + 负向 `neg_error_errc_scoped_type.cpp` |
+| `error-安全bool` | 4 | **保留 B** | `explicit operator bool` → 成员函数指针 `_Bool_type`（可隐式转 bool） |
+| `error-exception_ptr-ABI` | 2 | **保留 B** | 整族经平台 ABI 委托宿主（Itanium `__cxxabiv1::__exception_ptr` / MSVC） |
+| `error-throw_with_nested` | 1 | **保留 B** | `_Tp&&` → `const _Tp&`（C++98 无转发引用）；数组实参衰变保留元素 cv |
+
+- 闭合：error B（1.0.7 口径）= **87 − 1（1.0.5 已升级 A 的 row 1126 `is_error_condition_enum`）= 86 = 0 升级 + 86 保留 B**。
+- 1.0.8 无 error 代码/测试改动（逐行复核无新 bug）；1.0.5 升级 A 的 trait 语义未动（`error.md` §11）。

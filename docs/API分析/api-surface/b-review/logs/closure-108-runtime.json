@@ -1,0 +1,60 @@
+{
+  "by_module": {
+    "atomic": {
+      "B": 98,
+      "fix-b": 0,
+      "keep-b": 98,
+      "upgrade-a": 0
+    },
+    "chrono": {
+      "B": 15,
+      "fix-b": 0,
+      "keep-b": 15,
+      "upgrade-a": 0
+    },
+    "concurrency": {
+      "B": 246,
+      "fix-b": 3,
+      "keep-b": 240,
+      "upgrade-a": 3
+    },
+    "error": {
+      "B": 86,
+      "fix-b": 0,
+      "keep-b": 86,
+      "upgrade-a": 0
+    },
+    "smart_ptr": {
+      "B": 71,
+      "fix-b": 0,
+      "keep-b": 71,
+      "upgrade-a": 0
+    }
+  },
+  "closure": "PASS",
+  "disposition": {
+    "fix-b": 3,
+    "keep-b": 510,
+    "upgrade-a": 3
+  },
+  "final_class": {
+    "A": 3,
+    "B": 513
+  },
+  "fix_rows": [
+    260,
+    261,
+    262
+  ],
+  "sources": {
+    "b_actions_rows_excluded_upgrade_a": 1,
+    "downgrade_b_1_0_7": 14,
+    "keep_b_1_0_5": 502
+  },
+  "total_b_rows": 516,
+  "upgrade_rows": [
+    311,
+    312,
+    1103
+  ]
+}

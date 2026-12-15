@@ -113,7 +113,8 @@ TEST(Promise, DestructedBreaksFutureValue)
   cxx14::future<int> f;
   {
     cxx14::promise<int> p;
-    f = p.get_future();
+    cxx14::future<int> temp = p.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
   }
   try
     {
@@ -133,7 +134,8 @@ TEST(Promise, DestructedBreaksFutureReference)
   cxx14::future<int &> f;
   {
     cxx14::promise<int &> p;
-    f = p.get_future();
+    cxx14::future<int &> temp = p.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
   }
   try
     {
@@ -153,13 +155,15 @@ TEST(Promise, DestructedBreaksFutureVoid)
   cxx14::future<void> f;
   {
     cxx14::promise<void> p;
-    f = p.get_future();
+    cxx14::future<void> temp = p.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
   }
   EXPECT_THROW(f.get(), cxx14::future_error);
   cxx14::future<void> f2;
   {
     cxx14::promise<void> p;
-    f2 = p.get_future();
+    cxx14::future<void> temp = p.get_future();
+    f2 = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
   }
   try
     {
@@ -261,7 +265,8 @@ TEST(Promise, MovedFromDestructorKeepsStateAlive)
   cxx14::future<int> f;
   {
     cxx14::promise<int> p;
-    f = p.get_future();
+    cxx14::future<int> temp = p.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
     cxx14::promise<int> moved(cxx14::move(p));
     // p（moved-from）先于 moved 析构：不得把仍有效的共享状态标记为 broken。
     (void) p;

@@ -146,6 +146,7 @@ TEST(SharedFuture, VoidForm)
 
 // CONTRACT: concurrency:16
 // CONTRACT: concurrency:26
+// CONTRACT: concurrency:30
 // tag 移动构造 / 移动赋值 / 成员 swap / 自由 swap。
 TEST(SharedFuture, TagMoveAndSwapForms)
 {

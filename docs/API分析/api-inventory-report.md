@@ -348,7 +348,7 @@
 - `condition_variable::condition_variable`（member）：reference=['void()', 'void(const condition_variable &)'] target=['void()']
 - `future::future`（member）：reference=['void()', 'void(const future<_Res &> &)', 'void(const future<_Res> &)'] target=['void()', 'void(const __state_type &)', 'void(const future<_Res> &)']
 - `future::get`（member）：reference=['_Res &()', '_Res()', 'void()'] target=['typename detail::_Future_get_result<_Res>::type()']
-- `future::operator=`（member）：reference=['__basic_future<_Res> &(const __basic_future<_Res> &)', 'future<_Res &> &(const future<_Res &> &)', 'future<_Res &> &(future<_Res &> &&)'] target=['future<_Res> &(const future<_Res> &)', 'future<_Res> &(const tag<future<_Res> > &)']
+- `future::operator=`（member）：reference=['__basic_future<_Res> &(const __basic_future<_Res> &)', 'future<_Res &> &(const future<_Res &> &)', 'future<_Res &> &(future<_Res &> &&)'] target=['future<_Res> &(const tag<future<_Res> > &)']
 - `future::share`（member）：reference=['shared_future<_Res &>()', 'shared_future<_Res>()', 'shared_future<void>()'] target=['shared_future<_Res>()']
 - `lock_guard::lock_guard`（member）：reference=['void(const lock_guard<_Mutex> &)', 'void(mutex_type &)', 'void(mutex_type &,adopt_lock_t)'] target=['void(mutex_type &)', 'void(mutex_type &,adopt_lock_t)']
 - `mutex::mutex`（member）：reference=['void()', 'void(const mutex &)'] target=['void()']

@@ -263,3 +263,17 @@
   - 有符号整型 `INT_MAX/INT_MIN/LLONG_MAX` 回绕返回定义值、无符号回绕、`atomic<T*>` 元素单位算术（含负数/`const T*`）、`atomic_flag`/自由函数/`atomic_is_lock_free`、43 个别名映射与 8/64 位读写；
   - 拷贝封印：`atomic<int>`/`atomic_flag` 拷贝构造/拷贝赋值编译期拒绝（与 std `= delete` 同为拒绝）。
 - 既有测试：`tests/unit/atomic/` 8 TU 全绿；负向 16 条全 PASS。
+
+## 1.0.8 B 类收口（runtime 组，task-36）
+
+> 输入：1.0.5 `b-actions/runtime.csv` atomic B 98 行（1.0.3 冻结 B 全量，无 1.0.7 降 B）；
+> 逐行处置见 `docs/API分析/api-surface/b-review/runtime.csv`（runtime 组 516 行）与 `b-review/runtime.md`。
+
+| 族 | 行数 | 1.0.8 处置 | 可复现边界 / 证据 |
+|---|---:|---|---|
+| `atomic-公开基类`（`CXX14_ATOMIC_BASE`/`CXX14_ATOMIC_FLAG_BASE`） | 43 | **保留 B** | 非标准公开实现基类（GCC `std::__atomic_base` 对位），`atomic_fetch_*` 自由函数以其为形参；C++98 无 `<atomic>`，后端宏/内建是唯一通道；测试 `unit/atomic/atomic_compatibility_test.cpp:TEST(AtomicCompatibility, PublicBaseClassIsObservable)` |
+| `atomic-宏白名单`（`CXX14_ATOMIC_*`） | 37 | **保留 B** | 后端/平台/策略宏，值随编译器/后端/`-m32` 变化；`unit/atomic/atomic_lockfree_test.cpp:TEST(AtomicLockFree, MacrosAreLegalAndConsistentWithIsLockFree)` |
+| `atomic-兼容设施`（spinlock/LOCK_GUARD/atomic_contract） | 18 | **保留 B** | 头注释登记“非 C++14 公开面”，被 smart_ptr 等下游依赖；`unit/atomic/atomic_compatibility_test.cpp` 相应用例 |
+
+- 闭合：atomic B = **98 = 0 升级 + 98 保留 B**；1.0.8 无 atomic 代码/测试改动（逐行复核无新 bug，边界可复现）。
+- **不冒充 A**：以上均为非标准公开名/后端通道，不满足“与 reference 语义等价”，保留 B。

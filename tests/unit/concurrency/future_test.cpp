@@ -254,6 +254,7 @@ TEST(Future, ShareTransfersState)
 
 // CONTRACT: concurrency:15
 // CONTRACT: concurrency:26
+// CONTRACT: concurrency:30
 // tag 移动构造 / 移动赋值 / 成员 swap / 自由 swap。
 TEST(Future, TagMoveSwapForms)
 {
@@ -284,10 +285,12 @@ TEST(Future, TagMoveSwapForms)
 }
 
 // CONTRACT: concurrency:15
-// B 类边界（头注释文档化）：C++98 无法依赖 return-by-value 移动构造，拷贝构造/赋值
-// 按 auto_ptr 风格“转移共享状态”（源变 invalid）。
+// B 类边界（头注释文档化）：C++98 无法依赖 return-by-value 移动构造，**拷贝构造**
+// 按 auto_ptr 风格“转移共享状态”（源变 invalid）；**拷贝赋值**自 1.0.8 起为
+// private 封印（等价 std `= delete`），转移改用 tag 赋值（见下）。
 TEST(Future, CopyTransfersStateForCxx98Return)
 {
+  // C++98 return-by-value 需要可访问拷贝构造：B 边界为“公开转移”（源变 invalid）。
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
   cxx14::future<int> g(f);
@@ -296,10 +299,13 @@ TEST(Future, CopyTransfersStateForCxx98Return)
   p.set_value(19);
   EXPECT_EQ(19, g.get());
 
+  // 1.0.8 B 收口：拷贝赋值改为 private 未定义封印（与 std `= delete` 同为
+  // 编译期拒绝，负向用例 neg_future_copy_assign.cpp 锁定）；转移语义由 tag
+  // 赋值提供，与 C++11 future 的移动赋值效果一致。
   cxx14::promise<int> p2;
   cxx14::future<int> f2 = p2.get_future();
   cxx14::future<int> g2;
-  g2 = f2;
+  g2 = cxx14::move(f2);
   EXPECT_FALSE(f2.valid());
   EXPECT_TRUE(g2.valid());
   p2.set_value(23);
@@ -314,7 +320,8 @@ TEST(Future, ThrowingResultCopyKeepsStateUnready)
   cxx14::future<ThrowOnCopy> f;
   {
     cxx14::promise<ThrowOnCopy> p;
-    f = p.get_future();
+    cxx14::future<ThrowOnCopy> temp = p.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
     ThrowOnCopy value(5);
     EXPECT_THROW(p.set_value(value), int);
   }

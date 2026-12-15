@@ -268,3 +268,17 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
   - `default_delete<T>`/`<T[]>` 删除语义；`unique_ptr` 标量/数组/删除器/`get`/`get_deleter`（非 const 与 const 引用）/`reset`/`release`/派生→基转换；`shared_ptr` 默认/nullptr/裸指针/拷贝/别名构造/`use_count`/`reset`/cast；`weak_ptr` `expired`/`lock`/赋值；`enable_shared_from_this`；`make_shared`/`make_unique`/`allocate_shared`；`hash<shared_ptr>`/`hash<unique_ptr>`；`owner_before` 同/异控制块；
   - 拷贝封印矩阵：`unique_ptr` 拷贝构造/赋值编译期拒绝（std 亦拒绝）；`shared_ptr`/`weak_ptr` 拷贝可用且共享计数一致。
 - 既有测试：`tests/unit/smart_ptr/` 11 TU + 回归 4 TU 全绿；负向 22 条全 PASS。
+
+## §10 1.0.8 B 类收口（runtime 组，task-36）
+
+> 输入：1.0.5 `b-actions/runtime.csv` smart_ptr B 71 行（无 1.0.7 降 B）；
+> 逐行处置见 `docs/API分析/api-surface/b-review/runtime.csv`（runtime 组 516 行）与 `b-review/runtime.md`。
+
+| 族 | 行数 | 1.0.8 处置 | 可复现边界 / 证据 |
+|---|---:|---|---|
+| `smart_ptr-工厂arity`（`make_shared`/`allocate_shared`/`make_unique` 0~8 元） | 36 | **保留 B** | 变参工厂 → 0~8 元定长重载（C++98 无变参模板），9 元起不提供；负向 `neg_make_shared_nine_args.cpp`/`neg_make_unique_nine_args.cpp`；`unit/smart_ptr/shared_ptr_make_test.cpp:TEST(SharedPtrMake, arities_one_to_eight)` |
+| `smart_ptr-tag移动` | 31 | **保留 B** | C++98 无右值引用 → `cxx14::tag<T>` 载体；源级需 `cxx14::move`，异常规范 `noexcept`→`throw()`；契约 U4/S4 |
+| `smart_ptr-安全bool` | 4 | **保留 B** | `explicit operator bool` → 成员函数指针 `_UnspecifiedBoolType`（可隐式转 bool） |
+
+- 闭合：smart_ptr B = **71 = 0 升级 + 71 保留 B**；1.0.8 无 smart_ptr 代码/测试改动。
+- **不冒充 A**：arity 上限/tag 载体/安全 bool 均有可复现边界，保留 B。

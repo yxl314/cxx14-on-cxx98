@@ -59,7 +59,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
 | 10 | `duration<Rep, Period=ratio<1>>`：`rep`/`period` | A | [time.duration] 20.11.5/1 | `rep` 为算术类型（非 duration）；`period` 为正的 `ratio`；类型别名精确 | 非法 `Rep`/`Period` 编译期拒绝（负向） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, RepPeriodTypes)` | `[x]` |
-| 11 | `duration()` 默认构造 | B | [time.duration.cons] 20.11.5.1 | 值初始化语义在标准里是 `= default`（`rep` 默认初始化、内建类型值不确定） | 本库对 `rep` 做**零初始化**（更确定的近似；合法程序不依赖未初始化值，不判缺陷，登记于此） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, DefaultConstructZeroInitializes)` | `[x]` |
+| 11 | `duration()` 默认构造 | B | [time.duration.cons] 20.11.5.1 | `= default`（内建 rep 默认初始化=值不确定） | **1.0.8 复核保留 B（含 value-init 语义）**：`= default` 在 C++14 使 `duration<int>` 为**平凡默认构造**——`duration<int> d;` 默认初始化不写值（不确定），而 `duration<int> d{};`/`duration<int>()` 值初始化先零初始化（`count()==0`）。C++98 无法写 `= default` 且 converting 构造模板会抑制隐式默认构造（g++ `-std=c++98` 实测），任何用户构造只能二选一：本库零初始化 → value-init 与 std 一致、default-init 比 std 更确定（本 B 边界）；若删零初始化则 default-init 一致但 value-init 不再保证 0。**不得以任一近似冒充 A**，故保留 B | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, DefaultConstructZeroInitializes)` | `[x]` |
 | 12 | `explicit duration(const Rep2&)` | A | 同上 | `is_convertible<Rep2,rep>` 且 `treat_as_floating_point<rep>` 或 `!treat_as_floating_point<Rep2>` 才参与；否则编译错误（负向） | 浮点 rep 有损转换约束 | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ExplicitRepConstruction)` | `[x]` |
 | 13 | 转换构造 `duration(const duration<Rep2,Period2>&)` | A | 同上 | `treat_as_floating_point<rep>` 或 `ratio_divide<Period2,period>::den==1`；且非浮点→整形的截断必须显式 | 有损方向只能 `duration_cast`（负向） | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ConversionConstruction)` | `[x]` |
 | 14 | `count()` | A | [time.duration.observer] 20.11.5.2 | 返回 `rep` 计数值 | — | — | O(1) | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, CountObserver)` | `[x]` |
@@ -297,3 +297,19 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
   - `p_chrono_tmpl.cpp`（C++98/C++14 双编译，54 行输出 diff 为空）、`p_odr.cpp`（`ratio::num/den` 与 `clock::is_steady` 取地址 ODR 链接）。
 - 既有测试：`tests/unit/chrono/` 8 TU、`tests/integration/chrono_thread_test.cpp` 全绿；负向 18 条全 PASS。
 - **无代码改动**（未发现实现 bug）。
+
+## 1.0.8 B 类收口（runtime 组，task-36）
+
+> 输入：1.0.5 `b-actions/runtime.csv` 的 chrono B 14 行 + 1.0.7 降 B 1 行（row 1025 `duration()`）；
+> 逐行处置见 `docs/API分析/api-surface/b-review/runtime.csv`（runtime 组 516 行）与 `b-review/runtime.md`。
+
+| 项 | 行数 | 1.0.8 处置 | 证据 |
+|---|---:|---|---|
+| `duration()` 默认构造（row 1025，1.0.7 降 B） | 1 | **保留 B（复核不升级；原 a-review 建议的“删零初始化”经复核不可升级）** | 1.0.8 探针 `b-review/probes/probe_runtime_boundary.cpp` 双编译（`-DPROBE_CXX14` / `-DPROBE_STD`）实测：std `duration<int>` default-init 不写存储（`writes=0`）而 value-init 写零（`count()==0`）；本库零初始化 ctor 使两者均得 0。C++98 不能写 `= default`，且 converting 构造模板抑制隐式默认构造（`struct D { template<class T> explicit D(const T&, int* = 0); int r; }; D d;` 在 g++ `-std=c++98 -pedantic-errors` 下 `no matching function for call to D::D()`）→ 保留零初始化（value-init 等价），default-init 差异登记 B |
+| ratio 四则 alias-template（4 行） | 4 | **保留 B** | C++98 无 alias template → 类型身份不可复现；`unit/chrono/ratio_test.cpp:TEST(ChronoRatio, AliasTemplateIdentityBoundary)`；探针 `ratio.add.type-usable` 两侧 PASS（`::type` 可用） |
+| `duration::operator%=(rep/duration)`（2 行） | 2 | **保留 B（原因复述修正）** | GCC 6.4 成员模板 `template<typename _Rep2 = rep> enable_if<!treat_as_floating_point<_Rep2>::value>` 只为**类级 SFINAE**（浮点 rep 时该成员整体不存在）；C++98 禁止函数模板默认实参。本库普通成员在内建侧接受集合/语义与 std 一致（探针 `duration.mod-assign.int-rep-float-rhs`：`duration<int> d; d %= 3.7` 两侧均得 1）；唯一差异是浮点 rep 调用的**拒绝形态**（std=无匹配软失败 / 本库=函数体硬错误）；负向 `neg_duration_mod_float_rep.cpp` |
+| 能力/时钟源宏（8 行） | 8 | **保留 B** | 非标准公开名；平台后端值随 OS 变化（契约 #52/#56） |
+
+- 闭合：chrono B（1.0.7 口径）= **15 = 0 升级 + 15 保留 B**（14 行 1.0.5 keep-B + 1 行 1.0.7 降 B）。
+- **不冒充 A**：`duration()` 的 value-init/default-init 二选一约束不可在 C++98 同时消除 → 保留 B；ratio 类型身份/`%=` 拒绝形态同理。
+- 1.0.8 chrono **无代码改动**（原拟改 `duration() { }` 经复核撤回：会破坏 value-init 等价）。

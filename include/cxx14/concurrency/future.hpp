@@ -2419,19 +2419,20 @@ public:
 
   // GCC: future(const future&) = delete;
   // C++98：return-by-value 需要可访问拷贝构造；按 auto_ptr 风格“转移共享
-  // 状态”（源自 C++11 future 的移动语义），文档化差异。
+  // 状态”（源自 C++11 future 的移动语义），文档化差异（B 类边界）。
   future(const future &__uf) throw() : _Base_type(__uf)
   {
     const_cast<future &>(__uf)._M_clear_state();
   }
 
-  future &operator=(const future &__uf) throw()
-  {
-    future __tmp(__uf);
-    this->swap(__tmp);
-    return *this;
-  }
+private:
+  // GCC: future& operator=(const future&) = delete;
+  // C++98：private 未定义声明封印 —— 与 std 的 deleted 同为编译期拒绝
+  // （1.0.8 B 收口：原公开“转移赋值”改为封印；转移请用
+  // `f = cxx14::move(g)` 的 tag 赋值，见上）。
+  future &operator=(const future &);
 
+public:
   typename detail::_Future_get_result<_Res>::type get()
   {
     typename _Base_type::_Reset __reset(*this);
@@ -2596,7 +2597,7 @@ class promise
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs)
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2690,7 +2691,7 @@ class promise<_Res &>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs)
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2774,7 +2775,7 @@ class promise<void>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs)
+  promise(const tag<promise> &__rhs) throw()
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {

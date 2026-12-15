@@ -295,7 +295,8 @@ TEST(PackagedTask, DestructWithoutInvokeBreaksFuture)
     BumpTask bump;
     bump.p = &unused;
     cxx14::packaged_task<void()> task(bump);
-    f = task.get_future();
+    cxx14::future<void> temp = task.get_future();
+    f = cxx14::move(temp); // 1.0.8：拷贝赋值已封印，转移用 tag 赋值
   }
   try
     {
