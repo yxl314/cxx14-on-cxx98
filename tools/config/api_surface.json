@@ -1,0 +1,137 @@
+{
+  "schema": "cxx14-api-surface/1",
+  "_doc": [
+    "API 公开面抽取策略：只描述公开性/宏范围，不描述具体模块（模块映射复用 api_inventory.json）。",
+    "allow_qualified_names：合法但带下划线前缀的公开名（如 std::placeholders::_1）。",
+    "global_file_patterns：reference 中来自 C 头、但属于 cstdint/cstddef 公开面的全局名字。",
+    "macro_allow：宏公开白名单；macro_exclude 优先于 allow。"
+  ],
+  "reference": {
+    "root": "std",
+    "allow_qualified_names": [
+      "std::placeholders::_*"
+    ],
+    "global_file_patterns": [
+      "/stdint.h$",
+      "/stddef.h$",
+      "/bits/stdint-.*",
+      "/__stddef_"
+    ],
+    "macro_allow": [
+      "__cpp_*",
+      "ATOMIC_*_LOCK_FREE",
+      "INT*_MIN",
+      "INT*_MAX",
+      "UINT*_MAX",
+      "SIZE_MAX",
+      "PTRDIFF_*",
+      "WCHAR_*",
+      "WINT_*",
+      "NULL",
+      "offsetof",
+      "ATOMIC_FLAG_INIT",
+      "ATOMIC_VAR_INIT"
+    ],
+    "macro_exclude": [
+      "^_GLIBCXX_",
+      "^__GLIBCXX",
+      "^_M_",
+      "^_S_",
+      "^_IO",
+      "^_STD",
+      "^_SIZE",
+      "^_PTRDIFF",
+      "^_WCHAR",
+      "^_WINT"
+    ],
+    "macro_system_files": [
+      "stdint.h",
+      "stddef.h",
+      "__stddef_null.h",
+      "__stddef_offsetof.h"
+    ],
+    "inline_namespaces": [
+      "_V2",
+      "__cxx11"
+    ],
+    "macro_system_allow": [
+      "^INT.*_(MIN|MAX|C)$",
+      "^UINT.*_(MAX|C)$",
+      "^SIZE_MAX$",
+      "^PTRDIFF_(MIN|MAX)$",
+      "^WCHAR_(MIN|MAX)$",
+      "^WINT_(MIN|MAX)$",
+      "^NULL$",
+      "^offsetof$"
+    ],
+    "module_files_extra": {
+      "algorithm": [
+        "bits/algorithmfwd.h"
+      ],
+      "functional": [
+        "bits/stl_function.h",
+        "bits/binders.h"
+      ],
+      "error": [
+        "bits/error_constants.h",
+        "new$",
+        "stdexcept$",
+        "typeinfo$",
+        "bits/nested_exception.h"
+      ],
+      "iterator": [
+        "bits/range_access.h",
+        "bits/streambuf_iterator.h"
+      ],
+      "smart_ptr": [
+        "backward/auto_ptr.h"
+      ],
+      "cstdint": [
+        "bits/stdint"
+      ],
+      "cstddef": [
+        "__stddef"
+      ]
+    }
+  },
+  "target": {
+    "root": "cxx14",
+    "allow_qualified_names": [],
+    "macro_allow": [
+      "CXX14_VERSION*",
+      "ATOMIC_*_LOCK_FREE",
+      "CXX14_ARCH_*",
+      "CXX14_COMPILER_*",
+      "CXX14_PLATFORM_*",
+      "CXX14_ABI_*",
+      "CXX14_*_HAS_*",
+      "CXX14_TYPELIST*",
+      "CXX14_TT_*"
+    ],
+    "macro_exclude": [
+      "^CXX14_.*_HPP$",
+      "^CXX14_DETAIL_",
+      "^CXX14_BUILTIN_",
+      "^CXX14_ATTRIBUTE_",
+      "^CXX14_ALIGNAS$",
+      "^CXX14_ALIGNOF$",
+      "^CXX14_.*_H$",
+      "^CXX14_FUNCTIONAL_REFWRAP_OP$",
+      "^CXX14_PIECEWISE_CONSTRUCT_DEFINED$",
+      "^CXX14_FUNCTIONAL_",
+      "^CXX14_TT_",
+      "^CXX14_DIAGNOSTIC_",
+      "^CXX14_ALIGNED_TYPE$"
+    ],
+    "inline_namespaces": [],
+    "macro_module_prefixes": {
+      "ATOMIC_": "atomic",
+      "CXX14_ATOMIC_": "atomic",
+      "CXX14_CHRONO_": "chrono",
+      "CXX14_CLOCK_SOURCE_": "chrono",
+      "CXX14_TYPELIST": "variadic",
+      "CXX14_STATIC_ASSERT": "type_traits",
+      "CXX14_VERSION": "version"
+    }
+  }
+}
