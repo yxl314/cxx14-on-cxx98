@@ -6,7 +6,8 @@ from __future__ import print_function
 import os
 import re
 import shlex
-import subprocess
+
+from gate import proc as proc_mod
 
 import api_inventory
 from . import common, decl
@@ -42,15 +43,13 @@ def _base_args(repo, surface, stdlib=None):
 def _run(clang, args, source, mode):
     cmd = [clang] + args + ["-E", mode, "-"]
     try:
-        proc = subprocess.run(cmd, input=source, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                              timeout=600)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+        result = proc_mod.run_input(cmd, source, timeout=600)
+    except (OSError, proc_mod.TimeoutExpired) as exc:
         raise SystemExit("api_surface: 预处理失败（%s）" % exc)
-    if proc.returncode != 0:
+    if result.returncode != 0:
         raise SystemExit("api_surface: 预处理失败（rc=%d）：%s"
-                         % (proc.returncode, proc.stderr[-800:]))
-    return proc.stdout
+                         % (result.returncode, result.stderr[-800:]))
+    return result.stdout
 
 
 def _active_macros(text):

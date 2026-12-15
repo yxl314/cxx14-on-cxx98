@@ -32,8 +32,9 @@ import argparse
 import json
 import os
 import re
-import subprocess
 import sys
+
+from gate import proc as proc_mod
 
 try:
     import clang.cindex as _ci
@@ -121,10 +122,9 @@ def _system_includes(stdlib=None):
     if stdlib:
         cmd.append("-stdlib=" + stdlib)
     cmd += ["-E", "-x", "c++", "-", "-v"]
-    proc = subprocess.run(cmd, input="", text=True, stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, check=False)
+    result = proc_mod.run_capture(cmd, timeout=None, input_text="")
     paths, started = [], False
-    for line in proc.stderr.splitlines():
+    for line in result.stderr.splitlines():
         if "search starts here:" in line:
             started = True
             continue

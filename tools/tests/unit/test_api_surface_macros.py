@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
 """tools/api_surface_lib/macros.py 单元测试。
 
-用 fake 预处理器输出（monkeypatch subprocess）覆盖宏激活/来源解析、
+用 fake 预处理器输出（monkeypatch gate.proc 封装）覆盖宏激活/来源解析、
 路径反转义、模块归属、公开性过滤与 extract 主循环。
 """
 
 from __future__ import print_function
 
 import os
-import subprocess
 
 import pytest
 
@@ -81,21 +80,23 @@ class _Proc(object):
 def test_run_success(monkeypatch):
     captured = {}
 
-    def fake_run(cmd, **kwargs):
+    def fake_run_input(cmd, text, **kwargs):
         captured["cmd"] = cmd
+        captured["text"] = text
         captured["kwargs"] = kwargs
         return _Proc(stdout="output")
 
-    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setattr(macros.proc_mod, "run_input", fake_run_input)
     assert macros._run("clang++", ["-x", "c++-header"], "src", "-dM") == \
         "output"
     assert captured["cmd"] == ["clang++", "-x", "c++-header", "-E", "-dM",
                                "-"]
-    assert captured["kwargs"]["input"] == "src"
+    assert captured["text"] == "src"
+    assert captured["kwargs"] == {"timeout": 600}
 
 
 def test_run_nonzero_raises(monkeypatch):
-    monkeypatch.setattr(subprocess, "run",
+    monkeypatch.setattr(macros.proc_mod, "run_input",
                         lambda *a, **k: _Proc(returncode=1, stderr="bad"))
     with pytest.raises(SystemExit) as excinfo:
         macros._run("clang++", [], "src", "-dM")
@@ -106,7 +107,7 @@ def test_run_oserror_raises(monkeypatch):
     def boom(*args, **kwargs):
         raise OSError("missing")
 
-    monkeypatch.setattr(subprocess, "run", boom)
+    monkeypatch.setattr(macros.proc_mod, "run_input", boom)
     with pytest.raises(SystemExit) as excinfo:
         macros._run("clang++", [], "src", "-dM")
     assert "预处理失败" in str(excinfo.value)
@@ -114,9 +115,9 @@ def test_run_oserror_raises(monkeypatch):
 
 def test_run_timeout_raises(monkeypatch):
     def boom(*args, **kwargs):
-        raise subprocess.TimeoutExpired("clang++", 600)
+        raise macros.proc_mod.TimeoutExpired("clang++", 600)
 
-    monkeypatch.setattr(subprocess, "run", boom)
+    monkeypatch.setattr(macros.proc_mod, "run_input", boom)
     with pytest.raises(SystemExit):
         macros._run("clang++", [], "src", "-dM")
 

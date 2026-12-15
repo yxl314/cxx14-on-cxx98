@@ -45,13 +45,13 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
+from gate import proc as proc_mod            # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
 from gate import profile                    # noqa: E402
 
@@ -139,9 +139,7 @@ def find_tool(names, extra_candidates=()):
 def run(cmd, env_extra=None, cwd=None):
     env = dict(os.environ)
     env.update(env_extra or {})
-    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                          universal_newlines=True, encoding="utf-8",
-                          errors="replace", env=env, cwd=cwd)
+    return proc_mod.run_capture(cmd, timeout=None, cwd=cwd, env=env)
 
 
 def tool_version(path, env):

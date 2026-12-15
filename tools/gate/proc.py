@@ -1,10 +1,13 @@
 # -*- coding: utf-8 -*-
-"""子进程执行与可执行文件查找。"""
+"""子进程执行与可执行文件查找（外部进程访问的唯一底层封装）。"""
 from __future__ import print_function
 
 import re
 import shutil
 import subprocess
+
+# 子进程超时异常（业务工具从本模块引用，禁止直接 import subprocess）。
+TimeoutExpired = subprocess.TimeoutExpired
 
 
 def find_tool(names):
@@ -51,3 +54,51 @@ def run(cmd, timeout=300, cwd=None, env=None):
         return 124, "超时（%ss）：%s" % (timeout, " ".join(cmd))
     return proc.returncode, proc.stdout.decode("utf-8", "replace")
 
+
+class Proc(object):
+    """Popen 风格句柄：communicate 支持超时；kill 后可再 communicate 取回输出。"""
+
+    def __init__(self, popen):
+        self._popen = popen
+        self.returncode = None
+
+    def communicate(self, timeout=None):
+        out, err = self._popen.communicate(timeout=timeout)
+        self.returncode = self._popen.returncode
+        return out, err
+
+    def kill(self):
+        self._popen.kill()
+
+
+def start(cmd, cwd=None, env=None, stdin=None, merge_stderr=True):
+    """Popen 风格启动外部进程，返回 :class:`Proc` 句柄（stdout 始终捕获）。
+
+    merge_stderr=True 时 stderr 并入输出；False 时分离。OSError 原样抛出，
+    超时由 ``communicate(timeout=...)`` 抛 :class:`TimeoutExpired`。
+    """
+    stderr = subprocess.STDOUT if merge_stderr else subprocess.PIPE
+    popen = subprocess.Popen(cmd, stdin=stdin, stdout=subprocess.PIPE,
+                             stderr=stderr, cwd=cwd, env=env)
+    return Proc(popen)
+
+
+def run_capture(cmd, timeout=300, cwd=None, env=None, input_text=None,
+                merge_stderr=False):
+    """执行命令并捕获输出，返回文本 CompletedProcess（默认 stderr 分离）。
+
+    OSError / :class:`TimeoutExpired` 原样抛出，由调用方按门禁语义映射
+    （:func:`run` 即其合并输出 + 退出码降级封装）。input_text 非 None 时
+    作为 stdin 的 UTF-8 文本输入。
+    """
+    stderr = subprocess.STDOUT if merge_stderr else subprocess.PIPE
+    return subprocess.run(cmd, cwd=cwd, env=env, timeout=timeout,
+                          input=input_text, stdout=subprocess.PIPE,
+                          stderr=stderr, universal_newlines=True,
+                          encoding="utf-8", errors="replace")
+
+
+def run_input(cmd, text, timeout=300, cwd=None, env=None):
+    """把 text 写入 stdin 后执行命令（stderr 分离），返回文本 CompletedProcess。"""
+    return run_capture(cmd, timeout=timeout, cwd=cwd, env=env,
+                       input_text=text)
