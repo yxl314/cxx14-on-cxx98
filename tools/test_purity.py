@@ -72,10 +72,8 @@ from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_USAGE,    # noqa: E402
                          resolve_repo)
 from gate.results import Results                            # noqa: E402
 from gate.selftest import SelfChecks                        # noqa: E402
-from gate.source import (INCLUDE_ANY_RE, iter_files,        # noqa: E402
-                         line_of, parse_includes,           # noqa: E402
-                         read_text, rel_posix,              # noqa: E402
-                         strip_code, write_text)
+from gate.source import (iter_files, line_of, parse_includes,  # noqa: E402
+                         read_text, rel_posix, strip_code, write_text)
 
 PROF = profile.load()
 

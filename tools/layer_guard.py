@@ -24,7 +24,6 @@ import argparse
 import json
 import os
 import posixpath
-import re
 import sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -38,7 +37,6 @@ from gate.source import (iter_headers as source_iter_headers,  # noqa: E402
 from gate.source import parse_includes as _source_parse_includes  # noqa: E402
 from gate.source import strip_code              # noqa: E402
 
-INCLUDE_RE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"]([^">]+)[">]', re.M)
 DEFAULT_RULES = "tools/config/layer_rules.json"
 PROF = profile.load()
 
@@ -360,7 +358,6 @@ def selftest(verbose=False):
 # ---------------------------------------------------------------------------
 def main():
     configure_stdio()
-    import argparse
     ap = argparse.ArgumentParser(
         description=__doc__.split("\n")[0],
         formatter_class=argparse.RawDescriptionHelpFormatter)

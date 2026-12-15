@@ -38,7 +38,6 @@ from __future__ import print_function
 
 import argparse
 import os
-import re
 import shutil
 import sys
 import tempfile
@@ -48,7 +47,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                          # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
-from gate.source import (include_re, parse_includes, read_text,  # noqa: E402
+from gate.source import (parse_includes, read_text,  # noqa: E402
                          rel_posix, write_text)
 
 _write = write_text
@@ -63,8 +62,6 @@ TOP_ALLOWED_FILES = PROF.top_allowed_files
 MODULES = PROF.modules
 DETAIL_DIR = PROF.detail_dir
 UMBRELLA = os.path.basename(PROF.umbrella)
-
-INCLUDE_RE = include_re(PROF.package)
 
 # 顶层公开头（伞头 + version.hpp + cstdint.hpp/cstddef.hpp 等基础公开头）：
 # L1 只允许这些文件平铺在 include/<pkg>/ 根下；L3 允许（并要求）伞头聚合

@@ -62,7 +62,6 @@ PUBLIC_MODULES = PROF.modules
 UMBRELLA_EXCLUDED = PROF.top_allowed_files
 INLINE_DETAIL_MARK = "/" + PROF.detail_dir + "/"
 PUBLIC_HEADER_EXTS = (".hpp", ".h")
-MODULE_DIR_RE = re.compile(r"(?:^|/)%s/([^/]+)/" % re.escape(PROF.package))
 
 # 其它平台专属路径：Linux 分母排除 Windows 后端文件（当前公开模块目录下没有
 # 平台专属文件，保留此表给未来平台后端；--platform 只影响排除，不解析 #if）。

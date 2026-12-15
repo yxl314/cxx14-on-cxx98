@@ -55,10 +55,8 @@ from gate.layout import resolve_repo                        # noqa: E402
 from gate.proc import run as _run                           # noqa: E402
 from gate.results import CLASS_LABEL                        # noqa: E402
 from gate.results import Results as Result                  # noqa: E402
-from gate.source import (COMMENT_RE, INCLUDE_ANY_RE, STRING_RE,  # noqa: E402
-                         parse_includes,                        # noqa: E402
-                         iter_files, read_text, rel_posix,
-                         strip_code)
+from gate.source import (COMMENT_RE, STRING_RE, parse_includes,  # noqa: E402
+                         iter_files, read_text, rel_posix, strip_code)
 
 PROF = profile.load()
 
@@ -135,7 +133,6 @@ PLATFORM_MACRO_OWNER = "cxx14/detail/platform/"
 # 保留空元组，规则形态仍为「无 owner → 任何命中都是真实违规（A）」；将来若确需
 # 平台隔离层 owner，必须逐条登记并配可审计理由（不得使用目录级通配）。
 GNU_STYLE_OWNERS = ()
-GNU_STYLE_OWNER = None
 OS_HEADER_RE = re.compile(
     r"^(?:sys/|linux/|windows\.h$|pthread\.h$|sched\.h$|unistd\.h$|semaphore\.h$|"
     r"dlfcn\.h$|fcntl\.h$|dirent\.h$|mach/|IOKit/|Carbon/)")
@@ -158,16 +155,7 @@ BUILTIN = re.compile(
     r"\b__builtin_[A-Za-z0-9_]+|\b__sync_[A-Za-z0-9_]+|"
     r"\b__atomic_[A-Za-z0-9_]+|__attribute__|__extension__|__asm__|__typeof__|"
     r"__has_builtin|__has_include|__has_feature|__PRETTY_FUNCTION__")
-# 编译器/平台宏
-COMPILER_MACRO = re.compile(
-    r"\b__GNUC__|\b__GNUC_MINOR__|\b__GNUC_PATCHLEVEL__|\b__clang__|"
-    r"__clang_major__|_MSC_VER|_MSVC_LANG|__MINGW32__|__MINGW64__|_WIN32|"
-    r"__linux__|__APPLE__|__unix__|__FreeBSD__|__CYGWIN__|__cplusplus|"
-    r"__CHAR_BIT__|__SIZEOF_[A-Z0-9_]+__|__BYTE_ORDER__|__ORDER_[A-Z_]+__|"
-    r"__LP64__|__x86_64__|__i386__|__aarch64__|__EXCEPTIONS|__GXX_ABI_VERSION|"
-    r"__INT[0-9]+_TYPE__|__UINT[0-9]+_TYPE__|__INTPTR_TYPE__|__UINTPTR_TYPE__")
 
-INCLUDE_RE = INCLUDE_ANY_RE
 DEFINE_RE = re.compile(
     r'^[ \t]*#[ \t]*define[ \t]+([A-Za-z_][A-Za-z0-9_]*)(.*)$', re.M)
 # COMMENT_RE / STRING_RE / strip_code：统一取自 gate.source（单一实现口径）。

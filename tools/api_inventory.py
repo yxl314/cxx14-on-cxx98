@@ -403,15 +403,6 @@ def _assert_gcc64_reference(symbols, repo, module):
         raise SystemExit(2)
 
 
-def _strip_inline(symbol, root_ns, inline):
-    parts = symbol["qualname"].split("::")
-    if len(parts) > 1 and parts[0] == root_ns and parts[1] in inline:
-        parts = [parts[0]] + parts[2:]
-        symbol = dict(symbol)
-        symbol["qualname"] = "::".join(parts)
-    return symbol
-
-
 def _surface(cfg, module, repo, surface):
     spec = cfg["modules"][module]
     stdlib = None

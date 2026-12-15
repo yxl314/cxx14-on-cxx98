@@ -9,19 +9,6 @@ import re
 COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 STRING_RE = re.compile(r'"(\\.|[^"\\])*"')
 
-# 通用 include 行：捕获 (尖/引号, 目标)。
-INCLUDE_ANY_RE = re.compile(
-    r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]', re.M)
-# 仅 angle 形式 <...>，单行 match 用。
-INCLUDE_ANGLE_RE = re.compile(r"^\s*#\s*include\s*<([^>]+)>")
-
-
-def include_re(pkg):
-    """返回只匹配 ``<pkg/...>`` 形式 include 的正则（捕获组 = 路径）。"""
-    return re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"](%s/[^">]+)[">]' %
-                      re.escape(pkg), re.M)
-
-
 # 单行 include 形态（配合 logical_lines 使用；合并反斜杠续行后不会漏检）。
 INCLUDE_LINE_ANY_RE = re.compile(
     r'^[ \t]*#[ \t]*include[ \t]*([<"])([^>"]+)[>"]')
