@@ -24,6 +24,18 @@
 `unit/move/*` 与负向 `tests/negative/move/` 锁定；1.0.5 独立探针复现见
 `docs/API分析/api-surface/b-actions/meta-extensions.md` §6。
 
+**1.0.8 B 收口（meta-extensions B 组，move 12 行）**：逐行处置见
+`docs/API分析/api-surface/b-review/meta-extensions.md` §2/§3。12 行
+**保留 B 12 + fix 0 + upgrade 0**。复核证据：
+（a）C++98 档 `b-actions/probes/p_move_boundaries.cpp` 与 1.0.5 记录逐行一致
+（`move(非平凡左值)` 源未被搬、数组/cv/函数左值引用形态、`exchange` copy/tag
+两入口、`move_if_noexcept` 申报分支）；
+（b）与 `std::exchange`/`std::swap` 的可观察语义对拍（同实参：旧值返回、
+新值落位、自交换 no-op、数组逐元素、copy-only 类型回退）：结果/对象状态 0 差异
+（副本计数差异属交付形态边界，非语义差异）；
+（c）12 行边界仍全部存在：无 `T&&`/无 `noexcept` 运算符/无引用折叠，
+**无可升级 A 项**。
+
 **4 条历史缺陷（修复 commit `8977cff`）的回归覆盖**：
 
 | 历史缺陷 | 类型 | 回归用例 |

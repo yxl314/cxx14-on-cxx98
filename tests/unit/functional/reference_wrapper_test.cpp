@@ -242,3 +242,53 @@ TEST(FunctionalReferenceWrapper, FunctionAndContainerInterop)
   int right = 4;
   EXPECT_EQ(34, callables[0](left, right));
 }
+
+// ---------------------------------------------------------------------------
+// 1.0.8 B 收口 BUG-108-META-01（弱结果类型）：无 result_type 的类函数对象
+// 经 reference_wrapper::operator() 调用时按契约返回 void（弱结果边界）——
+// 调用真正执行、返回值丢弃。此前 invoke 模板体的 “return 非 void 调用” 在
+// void 返回函数里是硬错误，refwrap 0~8 元全档随之编译失败。
+// CONTRACT: functional:17
+TEST(FunctionalReferenceWrapper, WeakResultVoidTargetOperatorCall)
+{
+  int calls = 0;
+  int a1 = 1;
+  int a2 = 2;
+  int a3 = 3;
+  int a4 = 4;
+  int a5 = 5;
+  int a6 = 6;
+  int a7 = 7;
+  int a8 = 8;
+
+  functional_test::NoResultCounter0 n0(&calls);
+  functional_test::NoResultCounter1 n1(&calls);
+  functional_test::NoResultCounter2 n2(&calls);
+  functional_test::NoResultCounter3 n3(&calls);
+  functional_test::NoResultCounter4 n4(&calls);
+  functional_test::NoResultCounter5 n5(&calls);
+  functional_test::NoResultCounter6 n6(&calls);
+  functional_test::NoResultCounter7 n7(&calls);
+  functional_test::NoResultCounter8 n8(&calls);
+
+  cxx14::reference_wrapper<functional_test::NoResultCounter0> w0(n0);
+  cxx14::reference_wrapper<functional_test::NoResultCounter1> w1(n1);
+  cxx14::reference_wrapper<functional_test::NoResultCounter2> w2(n2);
+  cxx14::reference_wrapper<functional_test::NoResultCounter3> w3(n3);
+  cxx14::reference_wrapper<functional_test::NoResultCounter4> w4(n4);
+  cxx14::reference_wrapper<functional_test::NoResultCounter5> w5(n5);
+  cxx14::reference_wrapper<functional_test::NoResultCounter6> w6(n6);
+  cxx14::reference_wrapper<functional_test::NoResultCounter7> w7(n7);
+  cxx14::reference_wrapper<functional_test::NoResultCounter8> w8(n8);
+
+  w0();
+  w1(a1);
+  w2(a1, a2);
+  w3(a1, a2, a3);
+  w4(a1, a2, a3, a4);
+  w5(a1, a2, a3, a4, a5);
+  w6(a1, a2, a3, a4, a5, a6);
+  w7(a1, a2, a3, a4, a5, a6, a7);
+  w8(a1, a2, a3, a4, a5, a6, a7, a8);
+  EXPECT_EQ(9, calls);
+}

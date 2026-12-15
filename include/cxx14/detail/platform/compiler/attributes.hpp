@@ -10,7 +10,7 @@
 // struct/class/union 关键字之后、名字之前；CXX14_ALIGNED_TYPE(T, n) 是
 // 「typedef 定义里的类型说明」；CXX14_NORETURN / CXX14_FORCE_INLINE
 // 是声明说明符前缀；CXX14_PURE / CXX14_ATTRIBUTE_UNUSED /
-// CXX14_ATTRIBUTE_MAY_ALIAS 是声明尾部；CXX14_ALIGNOF 是表达式、
+// CXX14_ATTRIBUTE_MAY_ALIAS 是声明尾部；CXX14_ALIGNOF / CXX14_ALIGNOF_DIRECT 是表达式、
 // CXX14_TYPEOF 是类型/表达式推导；CXX14_SYSTEM_HEADER 独占文件顶部一行。
 // 只保留有消费点的设施（死宏由 platform_guard R8 拦截）。
 //
@@ -26,6 +26,10 @@
 
 # define CXX14_ALIGNAS(n) __declspec(align(n))
 # define CXX14_ALIGNOF(T) __alignof(T)
+/* 直接对齐：不经 i386 ABI 探针（见 GNU 分支注释）。MSVC 的 __alignof 已是
+   ABI 对齐，与 CXX14_ALIGNOF 同形；抽象类等不能作数据成员的类型（B33
+   1.0.8 收口）由 type_traits 的 alignment_of 分派到此。 */
+# define CXX14_ALIGNOF_DIRECT(T) __alignof(T)
 # define CXX14_NORETURN __declspec(noreturn)
 # define CXX14_FORCE_INLINE __forceinline
 # define CXX14_ATTRIBUTE_UNUSED
@@ -79,6 +83,13 @@ struct alignof_abi
 #else
 # define CXX14_ALIGNOF(T) __alignof__(T)
 #endif
+
+/* 直接对齐（不经 i386 ABI 探针）：i386 的 alignof_abi 探针需要一个 T 数据
+   成员，抽象类不能作数据成员（探针实例化硬错误），而 B33 alignment_of 对
+   抽象类必须可用（std 合法）。仅对齐“类类型且抽象”的形态由 type_traits 的
+   alignment_of 分派到本宏：类类型的 __alignof__ 即 ABI 对齐（-m32 实测与
+   std 同值，含 over-aligned 类）。 */
+# define CXX14_ALIGNOF_DIRECT(T) __alignof__(T)
 
 # define CXX14_NORETURN __attribute__((noreturn))
 # define CXX14_FORCE_INLINE inline __attribute__((always_inline))

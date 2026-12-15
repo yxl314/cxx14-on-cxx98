@@ -24,6 +24,6 @@ cxx14/functional/function.hpp:2683 sha=db2eeaf2f910 [defensive] default break �
 cxx14/functional/function.hpp:2834 sha=3b8ec559dc13 [defensive] _M_not_empty_function 门禁 false 臂：0 元 function 的空实体由专用 function(_Res(*)()) 构造拦截，空成员指针 INVOKE 需对象实参 → 本通用路径结构性不可达
 
 ## cxx14/functional/invoke.hpp
-cxx14/functional/invoke.hpp:248 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
+cxx14/functional/invoke.hpp:358 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖；1.0.8 插入 _Invoke_weak_return 后行号 248→358 重新登记，sha 不变）
 cxx14/functional/function.hpp:2803 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）
 cxx14/functional/function.hpp:2936 sha=c2b7df6201fd [EH] gcov 行映射伪影：EK 收尾行未进入 DA 记录（同函数体其余行已覆盖；-O0 异常落板记账）

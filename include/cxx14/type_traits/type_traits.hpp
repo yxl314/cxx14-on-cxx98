@@ -4623,8 +4623,42 @@ struct underlying_type
  * 实参须为完整对象类型。
  */
 
+namespace detail
+{
+/* i386 的 ABI 对齐探针 CXX14_ALIGNOF 需要一个 T 数据成员（GCC/Clang 的
+   __alignof__ 在 C++98/i386 返回“首选对齐”而非 ABI 对齐，见
+   detail/platform/compiler/attributes.hpp）；抽象类不能作数据成员，探针
+   实例化即硬错误，而 std 的 alignment_of<抽象类> 合法。抽象类改用编译器
+   直接 __alignof__（类类型上即 ABI 对齐；-m32 实测与 std 同值）。
+   1.0.8 B 收口 BUG-108-META-02（B33 平台边界）。 */
+template <typename T, bool /*_Abstract*/>
+struct alignment_of_abstract
+	: integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
+{
+};
+
 template <typename T>
-struct alignment_of : integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
+struct alignment_of_abstract<T, true>
+	: integral_constant< ::std::size_t, CXX14_ALIGNOF_DIRECT(T)>
+{
+};
+
+/* is_abstract 只对类类型实例化；非类（标量/指针/数组/联合）仍走 ABI 探针
+   （联合/数组成员可以作成员，探针有效）。 */
+template <typename T, bool = is_class<T>::value>
+struct alignment_of_impl : integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
+{
+};
+
+template <typename T>
+struct alignment_of_impl<T, true>
+	: alignment_of_abstract<T, is_abstract<T>::value>
+{
+};
+} // namespace detail
+
+template <typename T>
+struct alignment_of : detail::alignment_of_impl<T>
 {
 };
 
@@ -4741,7 +4775,7 @@ struct union_size_of<none> : integral_constant< ::std::size_t, 0>
 };
 
 template <typename T>
-struct union_align_of : integral_constant< ::std::size_t, CXX14_ALIGNOF(T)>
+struct union_align_of : alignment_of_impl<T>
 {
 };
 

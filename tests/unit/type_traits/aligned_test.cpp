@@ -110,3 +110,30 @@ TEST(TypeTraitsAligned, AlignmentOf)
   EXPECT_LE(static_cast<unsigned long>(cxx14::alignment_of<long double>::value),
             static_cast<unsigned long>(sizeof(long double)));
 }
+
+// CONTRACT: type_traits:B33
+// 1.0.8 B 收口 BUG-108-META-02：i386 的 ABI 对齐探针需要一个 T 数据成员，
+// 抽象类不能作数据成员（探针实例化硬错误），而 std 的 alignment_of<抽象类>
+// 合法。修复后抽象类走直接 __alignof__（类类型上即 ABI 对齐）；本断言在
+// -m32 构建下是回归锁（修复前该 TU 编译失败），-m64 下与修复前同值。
+TEST(TypeTraitsAligned, AlignmentOfAbstractClass)
+{
+  // 抽象类与同为“含 vptr 的多态类”的具体类对齐一致（同 ABI 布局族）。
+  ttfix::static_check<
+      (cxx14::alignment_of<ttfix::Abstract>::value
+       == cxx14::alignment_of<ttfix::Poly>::value)>();
+  EXPECT_EQ(static_cast<unsigned long>(cxx14::alignment_of<ttfix::Poly>::value),
+            static_cast<unsigned long>(
+                cxx14::alignment_of<ttfix::Abstract>::value));
+
+  // aligned_union 的 alignment_value / type 走同一分派，抽象类实参合法。
+  ttfix::static_check<
+      (cxx14::aligned_union<0, ttfix::Abstract>::alignment_value
+       == cxx14::alignment_of<ttfix::Abstract>::value)>();
+  EXPECT_TRUE(sizeof(cxx14::aligned_union<0, ttfix::Abstract>::type)
+              >= sizeof(ttfix::Abstract));
+  EXPECT_EQ(0UL,
+            static_cast<unsigned long>(
+                sizeof(cxx14::aligned_union<0, ttfix::Abstract>::type)
+                % cxx14::aligned_union<0, ttfix::Abstract>::alignment_value));
+}

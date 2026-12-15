@@ -96,6 +96,99 @@ struct NoResultIncrement
   void operator()(int& __value) const { ++__value; }
 };
 
+// 无 result_type 且返回非 void、带可观察副作用的 0~8 元可调用体：1.0.8 B
+// 收口 BUG-108-META-01 的弱结果类型（void）调用执行性证据 —— invoke /
+// reference_wrapper::operator() 对这类目标按契约“调用并丢弃返回值”，不得是
+// 模板体内 “return 非 void 值” 的硬错误。
+struct NoResultCounter0
+{
+  int* calls;
+  explicit NoResultCounter0(int* __calls) : calls(__calls) {}
+  int operator()() const { ++*calls; return 1; }
+};
+
+struct NoResultCounter1
+{
+  int* calls;
+  explicit NoResultCounter1(int* __calls) : calls(__calls) {}
+  int operator()(int __a1) const { ++*calls; return __a1 + 1; }
+};
+
+struct NoResultCounter2
+{
+  int* calls;
+  explicit NoResultCounter2(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2) const { ++*calls; return __a1 + __a2; }
+};
+
+struct NoResultCounter3
+{
+  int* calls;
+  explicit NoResultCounter3(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3;
+  }
+};
+
+struct NoResultCounter4
+{
+  int* calls;
+  explicit NoResultCounter4(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3, int __a4) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3 + __a4;
+  }
+};
+
+struct NoResultCounter5
+{
+  int* calls;
+  explicit NoResultCounter5(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3, int __a4, int __a5) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3 + __a4 + __a5;
+  }
+};
+
+struct NoResultCounter6
+{
+  int* calls;
+  explicit NoResultCounter6(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3 + __a4 + __a5 + __a6;
+  }
+};
+
+struct NoResultCounter7
+{
+  int* calls;
+  explicit NoResultCounter7(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6,
+                 int __a7) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7;
+  }
+};
+
+struct NoResultCounter8
+{
+  int* calls;
+  explicit NoResultCounter8(int* __calls) : calls(__calls) {}
+  int operator()(int __a1, int __a2, int __a3, int __a4, int __a5, int __a6,
+                 int __a7, int __a8) const
+  {
+    ++*calls;
+    return __a1 + __a2 + __a3 + __a4 + __a5 + __a6 + __a7 + __a8;
+  }
+};
+
 // 非 const operator()（Lvalue-Callable 的“可调用”侧）。
 // 以左值引用接收实参并写回：invoke 的实参转发可观察量（B 边界 §7-4）。
 struct InOutUnary

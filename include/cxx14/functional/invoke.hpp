@@ -237,6 +237,115 @@ struct _Invoke_is_refwrap<reference_wrapper<_Tp> > : public true_type
 {
 };
 
+/* 弱结果返回适配（1.0.8 B 收口）：_Res 为 void 时只调用、丢弃结果（契约
+   functional.md #13/#17 的弱结果边界）；否则原样返回。C++98 无 decltype /
+   if constexpr，“return 非 void 调用”在 void 返回函数里是硬错误，故按 _Res
+   做类模板分派。方法模板的 _Fn 形参以 _Fn& 推导：const 可调用体由
+   invoke(const _Fn&) 传入时推导为 _Fn = const F，故 const / non-const 两组
+   invoke 重载共用同一组辅助函数。 */
+template <bool _Void, typename _Res>
+struct _Invoke_weak_return;
+
+template <typename _Res>
+struct _Invoke_weak_return<false, _Res>
+{
+  template <typename _Fn>
+  static _Res call0(_Fn& __f)
+  {
+    return __f();
+  }
+  template <typename _Fn, typename _A1>
+  static _Res call1(_Fn& __f, _A1& __a1)
+  {
+    return __f(__a1);
+  }
+  template <typename _Fn, typename _A1, typename _A2>
+  static _Res call2(_Fn& __f, _A1& __a1, _A2& __a2)
+  {
+    return __f(__a1, __a2);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3>
+  static _Res call3(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
+  {
+    return __f(__a1, __a2, __a3);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
+  static _Res call4(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+  {
+    return __f(__a1, __a2, __a3, __a4);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  static _Res call5(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+  {
+    return __f(__a1, __a2, __a3, __a4, __a5);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  static _Res call6(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+  {
+    return __f(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  static _Res call7(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+  {
+    return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  static _Res call8(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+  {
+    return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+};
+
+template <typename _Res>
+struct _Invoke_weak_return<true, _Res>
+{
+  template <typename _Fn>
+  static void call0(_Fn& __f)
+  {
+    (void)__f();
+  }
+  template <typename _Fn, typename _A1>
+  static void call1(_Fn& __f, _A1& __a1)
+  {
+    (void)__f(__a1);
+  }
+  template <typename _Fn, typename _A1, typename _A2>
+  static void call2(_Fn& __f, _A1& __a1, _A2& __a2)
+  {
+    (void)__f(__a1, __a2);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3>
+  static void call3(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
+  {
+    (void)__f(__a1, __a2, __a3);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
+  static void call4(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
+  {
+    (void)__f(__a1, __a2, __a3, __a4);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  static void call5(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
+  {
+    (void)__f(__a1, __a2, __a3, __a4, __a5);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  static void call6(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
+  {
+    (void)__f(__a1, __a2, __a3, __a4, __a5, __a6);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  static void call7(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
+  {
+    (void)__f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  }
+  template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  static void call8(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
+  {
+    (void)__f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  }
+};
+
 /// Invoke a callable object.
 template <typename _Fn>
 typename enable_if<
@@ -244,7 +353,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f)
 {
-  return __f();
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call0(__f);
 }
 
 template <typename _Fn, typename _A1>
@@ -253,7 +363,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1)
 {
-  return __f(__a1);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call1(__f, __a1);
 }
 
 template <typename _Fn, typename _A1, typename _A2>
@@ -262,7 +373,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2)
 {
-  return __f(__a1, __a2);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call2(__f, __a1, __a2);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3>
@@ -271,7 +383,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return __f(__a1, __a2, __a3);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call3(__f, __a1, __a2, __a3);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -280,7 +393,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return __f(__a1, __a2, __a3, __a4);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call4(__f, __a1, __a2, __a3, __a4);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -289,7 +403,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call5(__f, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -298,7 +413,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call6(__f, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -307,7 +423,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call7(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -316,7 +433,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(_Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call8(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _Fn>
@@ -325,7 +443,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f)
 {
-  return __f();
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call0(__f);
 }
 
 template <typename _Fn, typename _A1>
@@ -334,7 +453,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1)
 {
-  return __f(__a1);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call1(__f, __a1);
 }
 
 template <typename _Fn, typename _A1, typename _A2>
@@ -343,7 +463,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2)
 {
-  return __f(__a1, __a2);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call2(__f, __a1, __a2);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3>
@@ -352,7 +473,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3)
 {
-  return __f(__a1, __a2, __a3);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call3(__f, __a1, __a2, __a3);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -361,7 +483,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4)
 {
-  return __f(__a1, __a2, __a3, __a4);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call4(__f, __a1, __a2, __a3, __a4);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -370,7 +493,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call5(__f, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -379,7 +503,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call6(__f, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -388,7 +513,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call7(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 template <typename _Fn, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
@@ -397,7 +523,8 @@ typename enable_if<
     typename _Weak_result_type_or_void<_Fn>::type>::type
 invoke(const _Fn& __f, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 {
-  return __f(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
+  typedef typename _Weak_result_type_or_void<_Fn>::type _Res;
+  return _Invoke_weak_return<is_void<_Res>::value, _Res>::call8(__f, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
 }
 
 template <typename _R, typename _C, typename _Obj>

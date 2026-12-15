@@ -377,3 +377,49 @@ TEST(FunctionalInvoke, MemberFunctionPointerObjectZeroAndConstThree)
   EXPECT_EQ(6, cxx14::invoke(&functional_test::Widget::sum3, pointer,
                              a1, a2, a3));
 }
+
+// ---------------------------------------------------------------------------
+// 1.0.8 B 收口 BUG-108-META-01（弱结果类型）：无 result_type 的类函数对象经
+// cxx14::invoke 调用时按契约返回 void —— 调用真正执行、返回值丢弃。此前
+// invoke 模板体“return 非 void 调用”在 void 返回函数里是硬错误（调用点
+// 编译失败）。0~8 元全档 + const 可调用体 + 临时可调用体。
+// CONTRACT: functional:13
+TEST(FunctionalInvoke, WeakResultVoidTargetInvokesAndDiscards)
+{
+  int calls = 0;
+  int a1 = 1;
+  int a2 = 2;
+  int a3 = 3;
+  int a4 = 4;
+  int a5 = 5;
+  int a6 = 6;
+  int a7 = 7;
+  int a8 = 8;
+
+  functional_test::NoResultCounter0 n0(&calls);
+  functional_test::NoResultCounter1 n1(&calls);
+  functional_test::NoResultCounter2 n2(&calls);
+  functional_test::NoResultCounter3 n3(&calls);
+  functional_test::NoResultCounter4 n4(&calls);
+  functional_test::NoResultCounter5 n5(&calls);
+  functional_test::NoResultCounter6 n6(&calls);
+  functional_test::NoResultCounter7 n7(&calls);
+  functional_test::NoResultCounter8 n8(&calls);
+
+  cxx14::invoke(n0);
+  cxx14::invoke(n1, a1);
+  cxx14::invoke(n2, a1, a2);
+  cxx14::invoke(n3, a1, a2, a3);
+  cxx14::invoke(n4, a1, a2, a3, a4);
+  cxx14::invoke(n5, a1, a2, a3, a4, a5);
+  cxx14::invoke(n6, a1, a2, a3, a4, a5, a6);
+  cxx14::invoke(n7, a1, a2, a3, a4, a5, a6, a7);
+  cxx14::invoke(n8, a1, a2, a3, a4, a5, a6, a7, a8);
+  EXPECT_EQ(9, calls);
+
+  // const 可调用体（const _Fn& 重载族）与临时可调用体（const _Fn& 绑定）同路径。
+  const functional_test::NoResultCounter1 const_unary(&calls);
+  cxx14::invoke(const_unary, a1);
+  cxx14::invoke(functional_test::NoResultCounter0(&calls));
+  EXPECT_EQ(11, calls);
+}

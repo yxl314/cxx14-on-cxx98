@@ -86,6 +86,20 @@ struct StatefulFunctor
   int operator()(int value) const { return base + value; }
 };
 
+// 无 result_type、返回非 void 的类可调用体：1.0.8 B 收口 BUG-108-META-01
+// 的弱结果类型边界（cxx14 侧返回 void；std 侧返回真实结果——B 类近似，
+// 不做值对拍，只锁 cxx14 侧“可调用 + void”契约）。
+struct WeakResultFunctor
+{
+  int* calls;
+  explicit WeakResultFunctor(int* c) : calls(c) {}
+  int operator()(int value) const
+  {
+    ++*calls;
+    return value * 2;
+  }
+};
+
 } // namespace
 
 // A 复审：非透明算术/位/比较/逻辑函数对象——值语义与公开 typedef 与 std 一致。
@@ -310,4 +324,31 @@ TEST(FunctionalCxx14AReview, HashUsabilityAndSemanticsMatchStd)
             (std::hash<double>()(0.0) == std::hash<double>()(-0.0)));
   int target = 0;
   EXPECT_TRUE(cxx14::hash<int*>()(&target) == cxx14::hash<int*>()(&target));
+}
+
+// 1.0.8 B 收口 BUG-108-META-01（弱结果类型）：无 result_type 的类可调用体经
+// cxx14::invoke / reference_wrapper::operator() 调用时返回 void（调用执行、
+// 结果丢弃），与 std 的返回真实结果不同属已登记 B 类边界；此前是模板体内
+// “return 非 void 值” 的硬错误（0~8 元全档不可用）。
+TEST(FunctionalCxx14BReview, WeakResultTargetIsCallableWithVoidResult)
+{
+  int calls = 0;
+  WeakResultFunctor functor(&calls);
+  int argument = 3;
+
+  static_assert(::std::is_same<decltype(cxx14::invoke(functor, argument)),
+                               void>::value,
+                "weak-result invoke must return void per B contract");
+  static_assert(
+      ::std::is_same<decltype(cxx14::ref(functor)(argument)), void>::value,
+      "weak-result reference_wrapper call must return void per B contract");
+
+  cxx14::invoke(functor, argument);
+  cxx14::ref(functor)(argument);
+  EXPECT_EQ(2, calls);
+
+  // 对照：std 的同形态返回真实结果（只记录差异，不做等价断言）。
+  static_assert(
+      !::std::is_same<decltype(::std::ref(functor)(argument)), void>::value,
+      "std reference_wrapper returns the real weak result");
 }

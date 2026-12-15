@@ -29,6 +29,18 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 `all()`/`to_ullong()`/`to_string` 重载族/hash）本移植版**全部提供**，不存在
 "未诚实的接口"；负向用例改用于锁定 A 类的前置约束（explicit 构造等）。
 
+**1.0.8 B 收口（meta-extensions B 组，bitset 剩余 2 行）**：逐行处置见
+`docs/API分析/api-surface/b-review/meta-extensions.md` §2/§3。B 类 2 行
+（`bitset(unsigned long long)` 构造 #3、`to_ullong()` #29）
+**保留 B 2 + fix 0 + upgrade 0**（另 4 行 `hash<bitset<N/0>>` 已在 1.0.5 升级 A，
+不属本轮 B 面）。复核证据：
+（a）C++98 LP64 `probes/p_bitset_uint64.cpp` 与 `-m32` ILP32 两档实跑，
+输出与 1.0.5 记录（`probe-output.txt`/`probe-output-m32.txt`）逐行一致：
+64 位低 N 位截断、N>64 高位清零、`to_ullong` 64 位往返、N=65 置 bit64 抛
+`overflow_error`、`bitset<0>` 为 0、返回载体 `sizeof*8==64`；
+（b）边界仍为 **C++98 无 `unsigned long long` 词法**（形参/返回载体类型拼写
+与 std 不同型），无 `-m32`/LP64 行为差异，**不可升级 A**。
+
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界已写并测）；C = 不可诚实模拟（未提供，负向证明）；D = 现代标准已废弃/移除（未提供）。
