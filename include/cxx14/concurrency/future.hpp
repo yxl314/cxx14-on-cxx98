@@ -66,6 +66,9 @@
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
+// promise/packaged_task 的 allocator-aware 构造：allocator_arg/uses_allocator/
+// allocator_traits 的模块私有转发点（跨模块 detail 依赖集中处）。
+#include <cxx14/concurrency/detail/allocator_include.hpp>
 /* R18：MSVC /W4 的「模板实例化点 / 异常规范」专有告警面（C4702 不可达
  * 代码、C4244 同型转换、C4121 联合体成员对齐、C4290 忽略异常规范）。
  * 这些站点在 GCC/Clang 下无对应告警，且是 MSVC 的模板实例化产物而非库代码
@@ -1277,6 +1280,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run() = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1302,6 +1314,24 @@ public:
   // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run()
@@ -1337,6 +1367,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1356,6 +1395,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0)
@@ -1391,6 +1448,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1410,6 +1476,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1)
@@ -1445,6 +1529,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1464,6 +1557,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
@@ -1499,6 +1610,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1518,6 +1638,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
@@ -1553,6 +1691,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1572,6 +1719,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
@@ -1607,6 +1772,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1626,6 +1800,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
@@ -1661,6 +1853,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1680,6 +1881,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
@@ -1715,6 +1934,15 @@ public:
 
   explicit _Task_state_base() : _M_result(new _Result<_Res>()) { }
 
+  // [futures.task]（LWG 2095）：allocator-aware 构造——结果存储用 __a 分配
+  // （allocate_shared 经 allocator_traits 的 rebind/construct）；与 _Task_state
+  // 的 allocator 载体构造配套，语义同 GCC 6.4 的 _Result_alloc 分配路径。
+  template <typename _Allocator>
+  explicit _Task_state_base(allocator_arg_t, const _Allocator &__a)
+      : _M_result(cxx14::allocate_shared<_Result<_Res> >(__a))
+  {
+  }
+
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7) = 0;
 
   virtual shared_ptr<_Task_state_base> _M_reset() = 0;
@@ -1734,6 +1962,24 @@ public:
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
       : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+
+  // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
+  // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
+  // 签名 + tag 载体替代变参/转发引用；_Alloc=void 的非 allocator 路径不实例化。
+  template <typename _Allocator>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const cxx14::tag<_Fn> &__t)
+      : _Base(allocator_arg, __a),
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+  {
+  }
+
+  template <typename _Allocator, typename _Fn2>
+  explicit _Task_state(allocator_arg_t, const _Allocator &__a,
+		       const _Fn2 &__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn)
+  {
+  }
 
 private:
   virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
@@ -2356,6 +2602,25 @@ public:
   {
   }
 
+  // [futures.promise]（C++14 + LWG 2095）：allocator-extended 构造——用 __a 分配
+  // 共享状态与结果存储（allocate_shared 经 allocator_traits 的 rebind/construct；
+  // C++98 下与 GCC 6.4 的 allocate_shared/_S_allocate_result 同义）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &__a)
+      : _M_future(cxx14::allocate_shared<_State>(__a)),
+	_M_storage(cxx14::allocate_shared<_Res_type>(__a))
+  {
+  }
+
+  // allocator-extended 移动构造：转移 __rhs 的共享状态与存储；__a 不参与
+  // （标准/DR 注记 “a is not used”，与 GCC 6.4 同形）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &, const tag<promise> &__rhs)
+      : _M_future(cxx14::move(__rhs.get()._M_future)),
+	_M_storage(cxx14::move(__rhs.get()._M_storage))
+  {
+  }
+
 private:
   promise(const promise &);
 
@@ -2428,6 +2693,25 @@ public:
   {
   }
 
+  // [futures.promise]（C++14 + LWG 2095）：allocator-extended 构造——用 __a 分配
+  // 共享状态与结果存储（allocate_shared 经 allocator_traits 的 rebind/construct；
+  // C++98 下与 GCC 6.4 的 allocate_shared/_S_allocate_result 同义）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &__a)
+      : _M_future(cxx14::allocate_shared<_State>(__a)),
+	_M_storage(cxx14::allocate_shared<_Res_type>(__a))
+  {
+  }
+
+  // allocator-extended 移动构造：转移 __rhs 的共享状态与存储；__a 不参与
+  // （标准/DR 注记 “a is not used”，与 GCC 6.4 同形）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &, const tag<promise> &__rhs)
+      : _M_future(cxx14::move(__rhs.get()._M_future)),
+	_M_storage(cxx14::move(__rhs.get()._M_storage))
+  {
+  }
+
 private:
   promise(const promise &);
 
@@ -2485,6 +2769,25 @@ public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
   promise(const tag<promise> &__rhs)
+      : _M_future(cxx14::move(__rhs.get()._M_future)),
+	_M_storage(cxx14::move(__rhs.get()._M_storage))
+  {
+  }
+
+  // [futures.promise]（C++14 + LWG 2095）：allocator-extended 构造——用 __a 分配
+  // 共享状态与结果存储（allocate_shared 经 allocator_traits 的 rebind/construct；
+  // C++98 下与 GCC 6.4 的 allocate_shared/_S_allocate_result 同义）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &__a)
+      : _M_future(cxx14::allocate_shared<_State>(__a)),
+	_M_storage(cxx14::allocate_shared<_Res_type>(__a))
+  {
+  }
+
+  // allocator-extended 移动构造：转移 __rhs 的共享状态与存储；__a 不参与
+  // （标准/DR 注记 “a is not used”，与 GCC 6.4 同形）。
+  template <typename _Allocator>
+  promise(allocator_arg_t, const _Allocator &, const tag<promise> &__rhs)
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2584,6 +2887,28 @@ public:
     _M_self()._M_state = _M_self()._M_state->_M_reset();
   }
 };
+
+// [futures.task]（LWG 2095 / [futures.task]/[allocator.uses]）：allocator-extended
+// 构造的共享状态工厂。用 __a 经 allocate_shared 分配状态对象，并把 __a 传给
+// _Task_state → _Task_state_base 用同一分配器分配结果存储（GCC 6.4
+// __create_task_state 同义）。C++98 无转发引用：可调用体按 const 左值或 tag
+// 载体重载；实参按 const& 透传（allocate_shared 的 0~4 元逐字保留档）。
+template <typename _Signature, typename _Fn, typename _Alloc>
+inline shared_ptr<__future_base::_Task_state_base<_Signature> >
+__create_task_state(const _Fn &__fn, const _Alloc &__a)
+{
+  typedef typename decay<_Fn>::type _Fn2;
+  typedef __future_base::_Task_state<_Fn2, _Alloc, _Signature> _State;
+  return cxx14::allocate_shared<_State>(__a, allocator_arg, __a, __fn);
+}
+
+template <typename _Signature, typename _Fn, typename _Alloc>
+inline shared_ptr<__future_base::_Task_state_base<_Signature> >
+__create_task_state(const cxx14::tag<_Fn> &__t, const _Alloc &__a)
+{
+  typedef __future_base::_Task_state<_Fn, _Alloc, _Signature> _State;
+  return cxx14::allocate_shared<_State>(__a, allocator_arg, __a, __t);
+}
 } // namespace detail
 
 template <typename _Res>
@@ -2618,11 +2943,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res()>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res()>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   // 基类的 tag 赋值会被隐式拷贝赋值遮蔽，显式引入（公开 API 不变）。
@@ -2675,11 +3040,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -2731,11 +3136,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -2787,11 +3232,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -2843,11 +3328,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -2899,11 +3424,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -2955,11 +3520,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -3011,11 +3616,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -3067,11 +3712,51 @@ public:
   {
   }
 
+  // [futures.task]（LWG 2095 / DR）：allocator-extended 构造。无函数形态不持有
+  // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
+  // 是 = delete（见下方 private 封印，不属于公开可用构造）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &) throw()
+      : _M_state()
+  {
+  }
+
+  // 用 __a 分配共享状态/结果存储与存储任务（[futures.task]/[allocator.uses]）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a, const _Fn &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(__fn, __a))
+  {
+  }
+
+  // move-only 可调用体经 tag 载体就地移动（C++98 无转发引用；与既有构造同形）。
+  template <typename _Fn, typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const cxx14::tag<_Fn> &__fn)
+      : _M_state(detail::__create_task_state<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(__fn, __a))
+  {
+  }
+
+  // [futures.task]（LWG 2095）：allocator-extended 移动构造——转移 __t 的共享
+  // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &,
+		const tag<packaged_task> &__t) throw()
+      : _M_state(cxx14::move(__t.get()._M_state))
+  {
+  }
+
   packaged_task(const tag<packaged_task> &__t) throw()
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
   packaged_task(const packaged_task &);
+
+  // [futures.task]（LWG 2095）：allocator-extended 拷贝构造在标准中是
+  // `= delete`；C++98 以 private 未定义声明封印（与 promise/future 的拷贝封印
+  // 同口径：编译期拒绝，错误诊断形式不同）。
+  template <typename _Allocator>
+  packaged_task(allocator_arg_t, const _Allocator &__a,
+		const packaged_task &);
 
 public:
   using _Ops::operator=;
@@ -3969,6 +4654,30 @@ async(const cxx14::tag<_Fn> &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &
 {
   return async<_Fn, _A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(launch(static_cast<launch::_enum>(static_cast<int>(launch::async) | static_cast<int>(launch::deferred))), __fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
+
+// [futures.promise]/[futures.task]/[allocator.uses]：promise 与 packaged_task
+// 是 allocator-aware 类型（GCC 6.4 future:1135/1582 同形）。偏特化必须定义在主
+// 模板（detail::memory::uses_allocator）所在命名空间；cxx14::uses_allocator 是
+// 同一实体的 using 转发，故特化对 cxx14::uses_allocator 同样生效。
+namespace detail
+{
+namespace memory
+{
+
+template <typename _Res, typename _Alloc>
+struct uses_allocator< ::cxx14::promise<_Res>, _Alloc>
+  : ::cxx14::true_type
+{
+};
+
+template <typename _Res, typename _Alloc>
+struct uses_allocator< ::cxx14::packaged_task<_Res>, _Alloc>
+  : ::cxx14::true_type
+{
+};
+
+} // namespace memory
+} // namespace detail
 
 inline void __throw_future_error(int __err)
 {

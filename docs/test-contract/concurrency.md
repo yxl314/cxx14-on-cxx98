@@ -7,14 +7,14 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
-| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（28 行）、`include/cxx14/concurrency/condition_variable.hpp`（525 行）、`include/cxx14/concurrency/future.hpp`（3981 行）、`include/cxx14/concurrency/mutex.hpp`（1463 行）、`include/cxx14/concurrency/shared_mutex.hpp`（444 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7126 行） |
+| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（28 行）、`include/cxx14/concurrency/condition_variable.hpp`（525 行）、`include/cxx14/concurrency/future.hpp`（4690 行）、`include/cxx14/concurrency/mutex.hpp`（1463 行）、`include/cxx14/concurrency/shared_mutex.hpp`（444 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7835 行）；模块私有 detail 新增 `detail/allocator_include.hpp`（19 行，allocator/uses_allocator 设施唯一转发点） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `tests/unit/concurrency/`（12 个 TU / 169 个 TEST）；`tests/negative/concurrency/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/concurrency/`（13 个 TU / 183 个 TEST）；`tests/negative/concurrency/`（17 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 26 行（A 13 / B 11 / C 2 / D 0）；`tests/unit/concurrency/` 12 个 TU / 169 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
+| 完成状态 | **1.0.4 A-3（task-20）交付**：契约 29 行（A 16 / B 11 / C 2 / D 0；新增 #27/#28/#29 为 allocator-aware 构造与 `uses_allocator` 偏特化）；`tests/unit/concurrency/` 13 个 TU / 183 TEST；负向 17 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 13 行、B 类 11 行、C 类 2 行、D 类 0 行（共 26 行）。
+**A/B/C/D 计数**：A 类 16 行、B 类 11 行、C 类 2 行、D 类 0 行（共 29 行）。
 
 ## 1. 接口契约表
 
@@ -49,13 +49,16 @@
 | 24 | `shared_timed_mutex`：lock/try_lock/unlock/try_lock_for/try_lock_until/lock_shared/try_lock_shared/try_lock_shared_for/try_lock_shared_until/unlock_shared | B | [thread.sharedtimedmutex.class] | pthread_rwlock 实现；读写互斥/读读并发实测；B：无 timed 平台退化（本机 POSIX 正常） | `unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, ExclusiveLockAndTryLock)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, SharedLockAndTryLockShared)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, ConcurrentReadersAreAllowed)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, WriterExcludesReaders)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, ReaderExcludesWriter)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, TimedExclusiveLockMatrix)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedTimedMutex, TimedSharedLockMatrix)` | `[x]` |
 | 25 | `shared_lock`：默认/mutex/defer/try_to_lock/adopt/timed 构造、tag 移动构造/赋值、lock/try_lock/try_lock_for/try_lock_until/unlock/release/owns_lock/swap/mutex()/安全 bool | A | [thread.lock.shared] 30.4.3.1 | 与 unique_lock 对称语义；共享锁不阻塞读读 | `unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, DefaultMutexAndDeferConstructors)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TryToLockConstructor)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, AdoptLockConstructor)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TimedConstructors)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TryLockMembers)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TagMoveAndSwapForms)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, ReleaseDoesNotUnlock)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, MisuseThrowsSystemError)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, ConcurrentSharedOwnersAreAllowed)` | `[x]` |
 | 26 | `swap` 自由函数（thread/promise/future/shared_future/packaged_task/unique_lock/shared_lock） | A | 各 [*.swap] | 交换语义/源状态 | `unit/concurrency/future_test.cpp:TEST(Future, TagMoveSwapForms)`；`unit/concurrency/lock_test.cpp:TEST(UniqueLock, TagMoveConstructionAndAssignment)`；`unit/concurrency/lock_test.cpp:TEST(UniqueLock, SwapAndFreeSwap)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, TagMoveSwapAndReset)`；`unit/concurrency/promise_test.cpp:TEST(Promise, TagMoveAndSwapForms)`；`unit/concurrency/promise_test.cpp:TEST(Promise, ReferenceAndVoidMoveForms)`；`unit/concurrency/shared_future_test.cpp:TEST(SharedFuture, TagMoveAndSwapForms)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TagMoveAndSwapForms)`；`unit/concurrency/thread_test.cpp:TEST(Thread, TagMoveAndSwapTransferOwnership)` | `[x]` |
+| 27 | `promise<T>`/`<T&>`/`<void>`：`promise(allocator_arg_t, const Alloc&)` 与 allocator-extended 移动构造 `promise(allocator_arg_t, const Alloc&, promise&&)`（C++98 载体：`cxx14::move(p)`） | A | [futures.promise] 30.6.5 + LWG 2095 + [allocator.uses]/[allocator.tag] | 前置 allocator 构造用该分配器分配共享状态与结果存储（`allocate_shared` 经 `allocator_traits` 的 rebind/construct，GCC 6.4 `_S_allocate_result` 同义）；allocator 移动构造仅转移共享状态/存储，allocator 不参与（标准/DR 注记 “a is not used”，GCC 同形）；三形态同形 | `unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, UsesAllocatorForSharedStateAndStorage)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, ReferenceAndVoidForms)` | `[x]` |
+| 28 | `packaged_task<R(Args...)>`：allocator-extended 构造 4 形式（`(allocator_arg, a)` 无状态、`(allocator_arg, a, F)` 分配共享状态/结果存储/存储任务、`(allocator_arg, a, packaged_task&&)` 转移、`(allocator_arg, a, const packaged_task&)` = delete）+ tag 载体 move-only 形态，0..8 元 | A | [futures.task] 30.6.9 + LWG 2095 + [allocator.uses] | 用 __a 经 `allocate_shared` 分配状态对象与结果存储；`(allocator_arg, a)` 无共享状态（a 不参与）；allocator 移动构造只转移（“a is not used”）；allocator 拷贝构造标准为 `= delete`，C++98 以 private 未定义声明封印（编译期拒绝）；`reset()` 按标准 “as if *this = packaged_task(std::move(f))” 走默认分配重建状态（见 §7.4） | `unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ZeroToEightArities)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ResetRebuildsState)`；`negative/concurrency/neg_packaged_task_allocator_copy_ctor.cpp`（=delete 封印） | `[x]` |
+| 29 | `uses_allocator<promise<_Res>, Alloc>` / `uses_allocator<packaged_task<_Res>, Alloc>` 偏特化（`true_type`） | A | [allocator.uses] 20.7.6 + GCC 6.4 `future:1135/1582` | 对任意 `Alloc` 值均为 true（值不依赖 Alloc，标准只要求 `Alloc` 是 Allocator）；非 allocator-aware 类型保持 false；偏特化定义在主模板命名空间，`cxx14::uses_allocator` 同一实体生效 | `unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PromiseIsAllocatorAware)`；`unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PackagedTaskIsAllocatorAware)` | `[x]` |
 
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/concurrency/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module concurrency`）。
 
-## 3. 负向测试清单（16 条，全 PASS）
+## 3. 负向测试清单（17 条，全 PASS）
 
 > `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
 > 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
@@ -76,6 +79,7 @@
 | 12 | C 类：thread::id 的 ostream 输出不提供 | `neg_thread_id_ostream.cpp` | `no match\|no operator\|invalid operands` |
 | 13 | move-only 可调用体仅私有拷贝、无 cxx14 tag 移动协议构造 → thread 存储拒绝 | `neg_thread_moveonly_requires_tag_ctor.cpp` | `private\|cannot be copied\|deleted\|no matching\|no type` |
 | 14 | thread 的 INVOKE 实参不匹配（PMF 缺对象/int 实参）必须拒绝，不得被万能入口吞掉 | `neg_thread_pmf_wrong_arg.cpp` | `no match\|no matching function\|cannot be used as a function\|invalid conversion\|too few arguments\|wrong number of arguments` |
+| 15 | packaged_task 的 allocator-extended 拷贝构造（标准 `= delete`，C++98 private 未定义声明封印）必须编译期拒绝 | `neg_packaged_task_allocator_copy_ctor.cpp` | `private\|cannot be copied\|deleted\|no matching\|no type` |
 
 > 注：`once_flag` 的拷贝构造/赋值已收口为 private 声明（std 为 deleted），`neg_once_flag_copy.cpp` 在编译期被拒绝，作为第 6 条负向用例锁定（旧「public 未定义 → 仅链接失败」的 found-bugs 登记已过时）。
 
@@ -92,8 +96,8 @@
 ## 6. 完成核对清单
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
-- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（16 条 PASS）
-- [x] 每契约簇有 gtest 断言（**12 TU / 169 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（17 条 PASS）
+- [x] 每契约簇有 gtest 断言（**13 TU / 183 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
 - [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）
@@ -220,6 +224,41 @@
   `wait_for(0)==timeout` + 重试成功断言）为补充证据。消费方不要把“拷贝抛”当成
   已满足或可重入 set 的 promise；需要在拷贝失败时尽快通知等待方的协议应改为
   `set_exception(exception_ptr)` 或自行在调用点先完成拷贝。
+
+### 7.4 1.0.4 A-3：allocator-aware 构造与 `uses_allocator` 偏特化（task-20）
+
+> 标准依据：C++14 [futures.promise]/[futures.task]/[allocator.uses]/[allocator.tag]
+> 与 LWG 2095（promise/packaged_task 的 uses-allocator 构造；GCC 6.4 参考面已应用
+> 该 DR）。分类：`docs/API分析/api-surface/classification/runtime.csv` A-5 共 12 行
+> （6 promise + 4 packaged_task + 2 uses_allocator）。
+
+- **实现面（C++98 诚实等价，非变参/非转发引用）**：
+  - `promise<T>/<T&>/<void>`：`promise(allocator_arg_t, const Alloc&)` 用该分配器
+    `allocate_shared` 分配共享状态与结果存储；allocator-extended 移动构造以
+    `const tag<promise>&`（`cxx14::move(p)` 的载体）接收，只转移成员（allocator 不参与）。
+  - `packaged_task<R(Args...)>`（0..8 元固定签名）：`(allocator_arg, a)` 无共享状态；
+    `(allocator_arg, a, F)` 用 a 经 `allocate_shared` 分配 `_Task_state`（含存储任务）
+    且 `_Task_state_base` 用同一 a 分配结果存储；`(allocator_arg, a, packaged_task&&)`
+    以 `tag<packaged_task>` 载体转移；`(allocator_arg, a, const packaged_task&)` 为标准
+    `= delete`，C++98 以 private 未定义声明封印（负向用例锁定）。move-only 可调用体
+    走 `tag<_Fn>` 载体重载，不拷贝。
+  - `uses_allocator<promise<_Res>, Alloc>` / `<packaged_task<_Res>, Alloc>`：偏特化
+    `true_type`（必须定义在主模板 `detail::memory` 命名空间；`cxx14::uses_allocator`
+    是同一实体的 using 转发）。
+- **可观察 allocator 语义（计数分配器实测）**：`promise`/`packaged_task` 的 allocator
+  前置构造各产生 2 次分配（共享状态 + 结果存储，GCC 6.4 同为 2 次）且析构后
+  allocate/deallocate 配平；allocator-extended 移动构造与 `(allocator_arg, a)` 空任务
+  产生 **0** 次分配（“a is not used”）。测试见 §1 #27/#28。
+- **`reset()` 口径**：标准 [futures.task.members]/22 为 “as if
+  *this = packaged_task(std::move(f))”——新状态经**非 allocator** 构造路径生成，
+  本库照此用默认分配重建；旧状态（含结果存储）仍由原分配器回收。GCC 6.4 在内部把
+  存储分配器保留给后续 reset 使用属实现细节，C++14 标准未要求，不构成 A 差异。
+- **LWG 2095 构造清单**：`(allocator_arg_t, const Allocator&)` 与
+  `(allocator_arg_t, const Allocator&, promise&&/packaged_task&&)` 是该 DR 新增的
+  uses-allocator 构造；`(allocator_arg_t, const Allocator&, const packaged_task&) = delete`
+  同批新增，用于让 `uses_allocator` 构造协议在拷贝场景编译期失败。
+- **门禁证据**：契约对账 `check_contract_refs --module concurrency`、负向
+  `run_negative_tests.py`、`test_purity`/`check_test_includes`/`check_layout` 见任务回报。
 
 ---
 
