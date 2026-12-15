@@ -30,8 +30,11 @@ struct hash_is_callable
   static char probe(char (*)[sizeof(::cxx14::declval<U>()(::cxx14::declval<T>()))]);
   template <typename U>
   static long probe(...);
-  enum { value = sizeof(probe<H>(0)) == 1 };
+  static const bool value = sizeof(probe<H>(0)) == 1;
 };
+
+template <typename H, typename T>
+const bool hash_is_callable<H, T>::value;
 
 // 非枚举且非整型、但可转换到 size_t 的类：std::hash 主模板无 operator()
 // （GCC 6.4 用 __hash_enum 私有成员 SFINAE 毒化），本库必须同样不可调用。
