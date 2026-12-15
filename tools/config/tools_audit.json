@@ -11,11 +11,6 @@
       "reason": "存量工具（task-128 时代，本轮未修订；默认不注册、需 clang-query）：selftest 189 行/多函数高复杂/预留长行。后续按 gate 重构时收口。"
     },
     {
-      "path": "check_layout.py",
-      "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY"],
-      "reason": "存量布局守卫：scan() 132 行、复杂度 41（L1–L7 规则集中在一处便于对照文档）；本轮未修订。"
-    },
-    {
       "path": "coverage_report.py",
       "rules": ["PMD-FUNC-LEN", "PMD-COMPLEXITY", "PMD-NESTING"],
       "reason": "存量覆盖率门禁（lead 另行处理，本轮不改）：summarize/main 长函数与 lcov 解析高复杂。"

@@ -47,6 +47,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                          # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
+from gate.selftest import SelfChecks      # noqa: E402
 from gate.source import (parse_includes, read_text,  # noqa: E402
                          rel_posix, write_text)
 
@@ -72,80 +73,85 @@ TOP_PUBLIC_HEADERS = {PROF.package + "/" + f for f in TOP_ALLOWED_FILES}
 CONSUMER_DIRS = PROF.consumer_dirs
 
 
-def scan(repo):
-    """返回 (违规列表, 检查统计)。"""
-    pkg = PROF.package
-    inc = os.path.join(repo, "include", pkg)
-    errors = []
-    stats = {}
-
-    if not os.path.isdir(inc):
-        return ["找不到头文件根目录：%s" % inc], stats
-
-    # ---------- L1 顶层布局 ----------
-    entries = os.listdir(inc)
-    top_files = sorted(f for f in entries if os.path.isfile(os.path.join(inc, f)))
-    top_dirs = sorted(f for f in entries if os.path.isdir(os.path.join(inc, f)))
-    bad_files = [f for f in top_files if f not in TOP_ALLOWED_FILES]
-    for f in bad_files:
-        errors.append("L1 include/%s/ 根下不允许平铺文件：%s" % (pkg, f))
-    allowed_dirs = set(MODULES) | {DETAIL_DIR}
-    for d in top_dirs:
-        if d not in allowed_dirs:
-            errors.append("L1 include/%s/ 根下出现未登记目录：%s/" % (pkg, d))
-    stats["L1"] = "%d 个顶层文件 / %d 个目录" % (len(top_files), len(top_dirs))
-
-    # ---------- L2 模块聚合头 ----------
-    for m in MODULES:
-        p = os.path.join(inc, AGGREGATE.format(m=m))
-        if not os.path.isfile(p):
-            errors.append("L2 缺少模块聚合头：%s/%s"
-                          % (pkg, AGGREGATE.format(m=m)))
-    stats["L2"] = "%d 个模块聚合头" % len(MODULES)
-
-    # 收集所有头文件（相对路径，用 / 分隔）
+def _iter_headers(inc):
+    """收集 inc 下全部头文件的相对路径（POSIX 风格，排序）。"""
     headers = []
-    for root, dirs, files in os.walk(inc):
+    for root, _dirs, files in os.walk(inc):
         for fn in files:
             if fn.endswith((".hpp", ".h")):
-                rel = os.path.relpath(os.path.join(root, fn), inc).replace(os.sep, "/")
-                headers.append(rel)
+                rel = os.path.relpath(os.path.join(root, fn), inc)
+                headers.append(rel.replace(os.sep, "/"))
     headers.sort()
+    return headers
 
-    def includes_of(rel):
-        with open(os.path.join(inc, rel), "r", encoding="utf-8", errors="replace") as f:
-            # HUNT-R3：续行合并后再解析，防止 `#include \\` + 头名绕过。
-            return [h for _ln, h, _quote in parse_includes(f.read())
-                    if h.startswith(PROF.package + "/")]
 
-    # ---------- L3 伞头 ----------
+def _includes_of(inc, rel):
+    """读 inc/rel，返回其中 ``<pkg/...>`` 形式的 include 目标（保持文件内顺序）。"""
+    with open(os.path.join(inc, rel), "r", encoding="utf-8",
+              errors="replace") as fh:
+        # HUNT-R3：续行合并后再解析，防止 `#include \\` + 头名绕过。
+        return [header for _ln, header, _quote in parse_includes(fh.read())
+                if header.startswith(PROF.package + "/")]
+
+
+def _check_top_layout(inc, pkg):
+    """L1：include/<pkg>/ 根下只允许登记的基础公开头、模块目录与 detail/。"""
+    entries = os.listdir(inc)
+    top_files = sorted(f for f in entries
+                       if os.path.isfile(os.path.join(inc, f)))
+    top_dirs = sorted(f for f in entries
+                      if os.path.isdir(os.path.join(inc, f)))
+    errors = ["L1 include/%s/ 根下不允许平铺文件：%s" % (pkg, f)
+              for f in top_files if f not in TOP_ALLOWED_FILES]
+    allowed_dirs = set(MODULES) | {DETAIL_DIR}
+    errors += ["L1 include/%s/ 根下出现未登记目录：%s/" % (pkg, d)
+               for d in top_dirs if d not in allowed_dirs]
+    return errors, "%d 个顶层文件 / %d 个目录" % (len(top_files), len(top_dirs))
+
+
+def _check_module_aggregates(inc, pkg):
+    """L2：每个模块目录下必须有 <module>/<module>.hpp。"""
+    errors = []
+    for module in MODULES:
+        path = os.path.join(inc, AGGREGATE.format(m=module))
+        if not os.path.isfile(path):
+            errors.append("L2 缺少模块聚合头：%s/%s"
+                          % (pkg, AGGREGATE.format(m=module)))
+    return errors
+
+
+def _check_umbrella(inc, pkg, headers):
+    """L3：伞头只聚合模块聚合头 + 顶层公开头，且不得漏掉必需入口。
+
+    返回 (errors, 统计串)；伞头缺失时统计串为 None（与原报告口径一致）。
+    """
     if UMBRELLA not in headers:
-        errors.append("L3 缺少伞头 %s/%s" % (pkg, UMBRELLA))
-    else:
-        uinc = includes_of(UMBRELLA)
-        allowed = (TOP_PUBLIC_HEADERS - {pkg + "/" + UMBRELLA}) | {
-            pkg + "/" + AGGREGATE.format(m=m) for m in MODULES}
-        for i in uinc:
-            if i not in allowed:
-                errors.append("L3 伞头不允许包含（应只聚合模块聚合头）：<%s>" % i)
-        for want in allowed:
-            if want not in uinc:
-                errors.append("L3 伞头漏掉必需入口：<%s>" % want)
-        stats["L3"] = "%d 个聚合入口" % len(uinc)
+        return ["L3 缺少伞头 %s/%s" % (pkg, UMBRELLA)], None
+    includes = _includes_of(inc, UMBRELLA)
+    allowed = (TOP_PUBLIC_HEADERS - {pkg + "/" + UMBRELLA}) | {
+        pkg + "/" + AGGREGATE.format(m=m) for m in MODULES}
+    errors = ["L3 伞头不允许包含（应只聚合模块聚合头）：<%s>" % header
+              for header in includes if header not in allowed]
+    errors += ["L3 伞头漏掉必需入口：<%s>" % header
+               for header in sorted(allowed) if header not in includes]
+    return errors, "%d 个聚合入口" % len(includes)
 
-    # ---------- L4 细头只被同模块聚合头包含 ----------
+
+def _check_fine_headers(inc, pkg, headers):
+    """L4：细头只允许同模块聚合头/同模块细头包含（跨模块包含判违规）。"""
     fine = {}
-    for m in MODULES:
-        prefix = m + "/"
-        for h in headers:
-            if h.startswith(prefix) and h != AGGREGATE.format(m=m):
-                fine[h] = m
+    for module in MODULES:
+        prefix = module + "/"
+        for header in headers:
+            if header.startswith(prefix) and header != AGGREGATE.format(m=module):
+                fine[header] = module
     fine_includers = {}
-    for h in headers:
-        for i in includes_of(h):
-            rel = i[len(pkg) + 1:]
+    for header in headers:
+        for include in _includes_of(inc, header):
+            rel = include[len(pkg) + 1:]
             if rel in fine:
-                fine_includers.setdefault(rel, []).append(h)
+                fine_includers.setdefault(rel, []).append(header)
+    errors = []
     for rel, module in sorted(fine.items()):
         allowed_includers = {AGGREGATE.format(m=module)}
         # 任意模块：**同模块内**公共细头允许互相 include（invoke/result_of/
@@ -157,54 +163,89 @@ def scan(repo):
                 errors.append(
                     "L4 细头 %s 被 %s 包含（只允许同模块聚合头 %s 包含）"
                     % (rel, inc_by, AGGREGATE.format(m=module)))
-    stats["L4"] = "%d 个细头" % len(fine)
+    return errors, len(fine)
 
-    # ---------- L5 detail 只允许库头包含 ----------
-    detail_headers = [h for h in headers if h.startswith(DETAIL_DIR + "/")]
-    stats["L5"] = "%d 个 detail 实现头" % len(detail_headers)
 
-    # ---------- L6/L7 消费者包含面 ----------
-    consumer_files = []
+def _iter_consumer_texts(repo):
+    """消费者目录（档案 consumer_dirs：tests/、src/ 等）下的源码文本。"""
+    files = []
     for base in CONSUMER_DIRS:
         root0 = os.path.join(repo, base)
         if not os.path.isdir(root0):
             continue
-        for root, dirs, files in os.walk(root0):
-            for fn in files:
+        for root, _dirs, filenames in os.walk(root0):
+            for fn in filenames:
                 if fn.endswith((".cpp", ".cc", ".cxx", ".h", ".hpp")):
-                    consumer_files.append(os.path.join(root, fn))
-    # 公开包含面 = 伞头 + 17 个模块聚合头 + 顶层公开头（version.hpp 版本入口、
-    # cstdint.hpp/cstddef.hpp 基础类型入口；它们与伞头同级，不属于 detail/ 细头，
-    # 不破坏“消费者只允许包含公开头”的严格性）。
+                    files.append(os.path.join(root, fn))
+    # 消费者文件只读一遍，L6/L7 两查共用。
+    return [(rel_posix(path, repo), read_text(path, default=""))
+            for path in files]
+
+
+def _check_consumer_includes(pkg, consumer_texts):
+    """L6：消费者只允许包含伞头/模块聚合头/顶层公开头。"""
     public_ok = (TOP_PUBLIC_HEADERS
                  | {pkg + "/" + AGGREGATE.format(m=m) for m in MODULES})
-    c_checked = 0
-    # 消费者文件只读一遍，L6/L7 两查共用。
-    consumer_texts = [(rel_posix(p, repo), read_text(p, default=""))
-                      for p in consumer_files]
+    errors = []
     for rel, text in consumer_texts:
-        c_checked += 1
-        for _ln, i, _quote in parse_includes(text):
-            if i not in public_ok and i.startswith(pkg + "/"):
-                errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>" % (rel, i))
-    stats["L6"] = "%d 个消费者文件" % c_checked
+        for _ln, include, _quote in parse_includes(text):
+            if include not in public_ok and include.startswith(pkg + "/"):
+                errors.append("L6 消费者只允许包含伞头/模块聚合头：%s <- <%s>"
+                              % (rel, include))
+    return errors, len(consumer_texts)
 
-    # L7 所有库内 <pkg/...> include 都要能解析
-    for h in headers:
-        for i in includes_of(h):
-            target = os.path.join(inc, i[len(pkg) + 1:])
+
+def _check_missing_targets(inc, pkg, headers, consumer_texts):
+    """L7：库内与消费者里的 ``<pkg/...>`` include 目标必须真实存在。"""
+    errors = []
+    for rel in headers:
+        for include in _includes_of(inc, rel):
+            target = os.path.join(inc, include[len(pkg) + 1:])
             if not os.path.isfile(target):
-                errors.append("L7 %s 里 <include %s> 指向不存在的文件" % (h, i))
-    # 消费者里的 include 也要能解析
+                errors.append("L7 %s 里 <include %s> 指向不存在的文件"
+                              % (rel, include))
     for rel, text in consumer_texts:
-        for _ln, i, _quote in parse_includes(text):
-            if not i.startswith(pkg + "/"):
+        for _ln, include, _quote in parse_includes(text):
+            if not include.startswith(pkg + "/"):
                 continue
-            if not os.path.isfile(os.path.join(inc, i[len(pkg) + 1:])):
-                errors.append("L7 %s 里 <%s> 指向不存在的文件" % (rel, i))
+            if not os.path.isfile(os.path.join(inc, include[len(pkg) + 1:])):
+                errors.append("L7 %s 里 <%s> 指向不存在的文件"
+                              % (rel, include))
+    return errors
+
+
+def scan(repo):
+    """返回 (违规列表, 检查统计)；规则 L1–L7 见模块 docstring。"""
+    pkg = PROF.package
+    inc = os.path.join(repo, "include", pkg)
+    if not os.path.isdir(inc):
+        return ["找不到头文件根目录：%s" % inc], {}
+    headers = _iter_headers(inc)
+    errors, stats = [], {}
+
+    errors_l1, stats["L1"] = _check_top_layout(inc, pkg)
+    errors += errors_l1
+    errors += _check_module_aggregates(inc, pkg)
+    stats["L2"] = "%d 个模块聚合头" % len(MODULES)
+
+    errors_l3, l3_stat = _check_umbrella(inc, pkg, headers)
+    errors += errors_l3
+    if l3_stat is not None:
+        stats["L3"] = l3_stat
+
+    errors_l4, fine_count = _check_fine_headers(inc, pkg, headers)
+    errors += errors_l4
+    stats["L4"] = "%d 个细头" % fine_count
+    stats["L5"] = "%d 个 detail 实现头" % len(
+        [h for h in headers if h.startswith(DETAIL_DIR + "/")])
+
+    consumer_texts = _iter_consumer_texts(repo)
+    errors_l6, consumer_count = _check_consumer_includes(pkg, consumer_texts)
+    errors += errors_l6
+    stats["L6"] = "%d 个消费者文件" % consumer_count
+    errors += _check_missing_targets(inc, pkg, headers, consumer_texts)
     stats["L7"] = "%d 个头文件" % len(headers)
     return errors, stats
-
 
 def _build_valid_tree(root):
     inc = os.path.join(root, "include", PROF.package)
@@ -228,16 +269,16 @@ def _build_valid_tree(root):
 def selftest():
     """合成树正例/反例：合法两级公开面 PASS，非法平铺头必须 FAIL。"""
     tmp = tempfile.mkdtemp(prefix="layout-guard-selftest-")
-    checks = []
+    checks = SelfChecks()
     try:
         _build_valid_tree(tmp)
         errs, _stats = scan(tmp)
-        checks.append(("合法两级公开面", errs == []))
+        checks.expect("合法两级公开面", errs == [])
         bad = os.path.join(tmp, "include", PROF.package, "bad_toplevel.hpp")
         _write(bad, "#ifndef _BAD_HPP\n#define _BAD_HPP\n#endif\n")
         errs, _stats = scan(tmp)
-        checks.append(("顶层平铺头违规检出", any(
-            "L1" in e and "bad_toplevel.hpp" in e for e in errs)))
+        checks.expect("顶层平铺头违规检出", any(
+            "L1" in e and "bad_toplevel.hpp" in e for e in errs))
         # HUNT-R3 回归：续行 include 不得绕过 L3 伞头 / L6 消费者包含面。
         inc = os.path.join(tmp, "include", PROF.package)
         fine_mod = MODULES[0]
@@ -248,26 +289,21 @@ def selftest():
                open(os.path.join(inc, UMBRELLA), encoding="utf-8").read()
                + "#include \\\n<%s>\n" % fine_rel)
         errs, _stats = scan(tmp)
-        checks.append(("伞头续行 include 细头违规检出", any(
-            "L3" in e and "_fine.hpp" in e for e in errs)))
+        checks.expect("伞头续行 include 细头违规检出", any(
+            "L3" in e and "_fine.hpp" in e for e in errs))
         cons_root = os.path.join(tmp, "tests")
         _write(os.path.join(cons_root, "cont_consumer.cpp"),
                "#include \\\n<%s>\n" % fine_rel)
         _write(os.path.join(cons_root, "macro_consumer.cpp"),
                "#define CONT_HDR <%s>\n#include CONT_HDR\n" % fine_rel)
         errs, _stats = scan(tmp)
-        checks.append(("消费者续行 include 细头违规检出", any(
-            "L6" in e and "_fine.hpp" in e for e in errs)))
-        checks.append(("消费者宏间接 include 细头违规检出", any(
-            "L6" in e and "_fine.hpp" in e for e in errs)))
+        checks.expect("消费者续行 include 细头违规检出", any(
+            "L6" in e and "_fine.hpp" in e for e in errs))
+        checks.expect("消费者宏间接 include 细头违规检出", any(
+            "L6" in e and "_fine.hpp" in e for e in errs))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    failed = [c for c in checks if not c[1]]
-    if failed:
-        print("SELFTEST FAIL: %d/%d 失败" % (len(failed), len(checks)))
-        return 1
-    print("SELFTEST PASS: %d/%d 用例通过（正例 + 反例）" % (len(checks), len(checks)))
-    return 0
+    return checks.report("正例 + 反例")
 
 
 def main():
