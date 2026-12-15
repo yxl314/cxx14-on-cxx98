@@ -1,6 +1,6 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.0.2-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.0.3-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
@@ -140,6 +140,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、门禁稳定、发布工程） |
 | [docs/1.0.2计划书.md](docs/1.0.2计划书.md) | 1.0.2 版本计划（API 公开面抽取、两份表单、tools 测试/质量收口） |
 | [docs/1.0.3-1.0.8路线图.md](docs/1.0.3-1.0.8路线图.md) | 1.0.3–1.0.8 路线图（API 对齐、A/B 实现、模块对照表、A 接口准确性与运行时审核） |
+| [docs/1.0.3计划书.md](docs/1.0.3计划书.md) | 1.0.3 API 公开面对齐 GCC6.4、差量/剔除/A-B-C-D 分类 |
 | [docs/1.0.3计划书.md](docs/1.0.3计划书.md) | 1.0.3 API 公开面对齐 GCC6.4、差量/剔除/A-B-C-D 分类 |
 | [docs/1.0.4计划书.md](docs/1.0.4计划书.md) | 1.0.4 实现 A 类 + 三机验证 |
 | [docs/1.0.5计划书.md](docs/1.0.5计划书.md) | 1.0.5 处理 B 类边界 |
