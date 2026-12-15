@@ -280,7 +280,7 @@ def scan(repo_root, results):
             if quote == '"':
                 continue  # 同目录相对包含 = 本库
             kind, ok, hint = classify_header(rel, name)
-            if kind == "C99" and ok:
+            if kind == "C99":
                 c99_hits.append((rel, name))
             if kind == "MSVC_STD":
                 registered_inc.append((rel, name))
@@ -943,7 +943,11 @@ def _msvc_native_check(repo_root, results, tmpdir):
         if not item:
             missing.append(rel)
             continue
-        cur = _sha256_file(os.path.join(repo_root, "include", rel))
+        try:
+            cur = _sha256_file(os.path.join(repo_root, "include", rel))
+        except OSError:
+            missing.append(rel)
+            continue
         if item.get("sha256") != cur:
             stale.append(rel)
         elif item.get("result") != "pass":

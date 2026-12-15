@@ -111,9 +111,9 @@ def _definitions(text):
                 idx += 1
                 raw += "\n" + lines[idx]
             body = line[8:]
-            name = body.split("(", 1)[0].split()[0]
-            if name:
-                definitions[name] = {
+            parts = body.split("(", 1)[0].split()
+            if parts:
+                definitions[parts[0]] = {
                     "file": current_file,
                     "line": start_line,
                     "raw": raw,

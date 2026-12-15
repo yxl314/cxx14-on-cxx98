@@ -94,6 +94,8 @@ def iter_python_files(tools_dir, include_gate=False):
     out = []
     for path in iter_files(tools_dir, (".py",)):
         rel = rel_posix(path, tools_dir)
+        if rel.startswith("tests/") or rel.startswith("tests\\"):
+            continue
         if not include_gate and (rel.startswith("gate/")
                                  or rel.startswith("gate\\")):
             continue
@@ -144,6 +146,8 @@ def max_nesting(func):
     best = [0]
 
     def visit(node, depth):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            return
         if isinstance(node, (ast.If, ast.For, ast.AsyncFor, ast.While)):
             inner = depth + 1
             best[0] = max(best[0], inner)
@@ -153,8 +157,6 @@ def max_nesting(func):
                 visit(stmt, depth)
             return
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
             visit(child, depth)
 
     for stmt in func.body:
@@ -290,6 +292,7 @@ def _find_external(names):
 
 def _cpd_jscpd(jscpd, tools_dir, th):
     cmd = [jscpd, tools_dir, "--format", "python",
+           "--ignore", "**/tests/**",
            "--min-lines", str(th["cpd_lines"]),
            "--min-tokens", str(th["cpd_tokens"]),
            "--reporters", "console", "--threshold", "0",

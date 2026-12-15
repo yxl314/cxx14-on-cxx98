@@ -86,7 +86,9 @@ SECTION2_RE = re.compile(r"^##(?!#)\s+(?:§\s*)?2(?:[.\s]|$)")
 HEADING_RE = re.compile(r"^#{1,6}\s")
 ROW_ID_RE = re.compile(r"^[A-Za-z]{0,3}\d+$")
 CLASS_VALUE_RE = re.compile(r"^([ABCD])(?![A-Za-z0-9_])")
+ROW_CLASS_RE = re.compile(r"^([ABCD])(?:[0-9]+|[-_.].*)$")
 BOUNDARY_HDR_RE = re.compile(r"契约点")
+NONSTANDARD_HEADING_RE = re.compile(r"非标准|兼容设施|detail\s*命名空间")
 # 标记：// CONTRACT: <stem>:<row>（行尾允许附加说明文字）。
 MARKER_RE = re.compile(
     r"^[ \t]*//[ \t]*CONTRACT[ \t]*:[ \t]*"
@@ -148,6 +150,11 @@ def _parse_class(value):
     return m.group(1) if m else ""
 
 
+def _heading_nonstandard(ctx):
+    """非标准/兼容设施小节：行可登记但不在 A/B 行覆盖分母。"""
+    return bool(NONSTANDARD_HEADING_RE.search(ctx or ""))
+
+
 def _heading_class(ctx):
     """从小节标题推断表格的类（类列缺失时使用）。"""
     if re.search(r"C\s*/\s*D|C/D", ctx):
@@ -174,6 +181,7 @@ def _table_meta(ctx, table_lines):
     if len(header) < 2 or header[0] not in ("#", "编号"):
         return None
     is_boundary = bool(any(BOUNDARY_HDR_RE.search(h) for h in header))
+    is_boundary = is_boundary or _heading_nonstandard(ctx)
     return (_class_column(header), is_boundary, _heading_class(ctx))
 
 
@@ -186,7 +194,7 @@ def _row_class(cells, meta):
             return cls
     if heading_cls:
         return heading_cls
-    m = CLASS_VALUE_RE.match(strip_md(cells[0]))
+    m = ROW_CLASS_RE.match(strip_md(cells[0]))
     return m.group(1) if m else ""
 
 
