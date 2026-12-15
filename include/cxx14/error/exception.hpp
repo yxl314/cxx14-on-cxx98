@@ -30,6 +30,8 @@
 #include <cstddef>
 #include <cstdlib>
 #include <exception>
+#include <new>
+#include <stdexcept>
 #include <typeinfo>
 
 // 编译器/平台归一化设施：CXX14_NORETURN / CXX14_PURE / CXX14_BUILTIN_ABORT
@@ -72,6 +74,39 @@ using ::std::bad_exception;
 using ::std::terminate;
 using ::std::terminate_handler;
 using ::std::set_terminate;
+
+// 1.0.4 A-4（classification-summary §4.2 / runtime.csv error 的 A 实现 65 行）：
+// 标准异常层级与辅助名的唯一实现口径——直接 using 宿主 C++98 标准库实体，与上面
+// exception/bad_exception 同口径（A = 语义等价，即**同一实体**，不重复定义；
+// 保证 `cxx14::bad_alloc`/`std::bad_alloc` 的 catch/typeid 跨模块一致）：
+//   * <stdexcept>：logic_error / runtime_error 全族（logic_error、runtime_error、
+//     domain_error、invalid_argument、length_error、out_of_range、
+//     overflow_error、range_error、underflow_error）；
+//   * <new>：bad_alloc、nothrow_t、nothrow、new_handler、set_new_handler；
+//   * <typeinfo>：bad_cast、bad_typeid、type_info。
+// 宿主 C++98 的 type_info 成员即 [type.info] 的 name/before/operator==/
+// operator!=/~type_info；C++11 的 hash_code 不在 C++98 宿主面（C 类，负向
+// neg_error_type_info_hash_code.cpp 锁定）。不提供（C/D 类，见契约 #51–#53）：
+// get_new_handler（C++11 <new> 查询接口）、bad_array_new_length（C++11 新增，
+// 政策 D）。负向 neg_error_get_new_handler.cpp / neg_error_bad_array_new_length.cpp
+// 锁定不暴露。
+using ::std::bad_alloc;
+using ::std::bad_cast;
+using ::std::bad_typeid;
+using ::std::domain_error;
+using ::std::invalid_argument;
+using ::std::length_error;
+using ::std::logic_error;
+using ::std::out_of_range;
+using ::std::overflow_error;
+using ::std::range_error;
+using ::std::runtime_error;
+using ::std::type_info;
+using ::std::underflow_error;
+using ::std::nothrow_t;
+using ::std::nothrow;
+using ::std::new_handler;
+using ::std::set_new_handler;
 
 #if CXX14_HAS_ITANIUM_EH || CXX14_HAS_MSVC_EH
 

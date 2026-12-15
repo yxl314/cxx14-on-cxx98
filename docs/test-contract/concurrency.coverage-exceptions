@@ -190,19 +190,19 @@ cxx14/concurrency/shared_mutex.hpp:309 sha=f0cbb5f1a03c [EH] shared_lock tag 赋
 cxx14/concurrency/shared_mutex.hpp:411 sha=15abc53e09ae [defensive] C++98 安全 bool 占位成员（只取地址、无调用点）
 
 ## cxx14/concurrency/thread.hpp
-cxx14/concurrency/thread.hpp:345 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
-cxx14/concurrency/thread.hpp:346 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
-cxx14/concurrency/thread.hpp:351 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
-cxx14/concurrency/thread.hpp:352 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
-cxx14/concurrency/thread.hpp:507 sha=ce9acbc4dbe6 [EH] hash<thread::id>::operator() 签名行 EH 记账（函数体行已覆盖）
-cxx14/concurrency/thread.hpp:608 sha=31b7ed0d4ade [platform] pthread_create 返回错误码才进入（OS/资源耗尽路径）
-cxx14/concurrency/thread.hpp:610 sha=afddc695566e [platform] pthread_create 失败时清理 state（OS 资源耗尽路径）
-cxx14/concurrency/thread.hpp:611 sha=81f3fe48a6a7 [platform] pthread_create 失败才可达（__throw_system_error）
+cxx14/concurrency/thread.hpp:336 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
+cxx14/concurrency/thread.hpp:337 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
+cxx14/concurrency/thread.hpp:342 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
+cxx14/concurrency/thread.hpp:343 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
+cxx14/concurrency/thread.hpp:498 sha=ce9acbc4dbe6 [EH] hash<thread::id>::operator() 签名行 EH 记账（函数体行已覆盖）
+cxx14/concurrency/thread.hpp:607 sha=31b7ed0d4ade [platform] pthread_create 返回错误码才进入（OS/资源耗尽路径）
+cxx14/concurrency/thread.hpp:609 sha=afddc695566e [platform] pthread_create 失败时清理 state（OS 资源耗尽路径）
+cxx14/concurrency/thread.hpp:610 sha=81f3fe48a6a7 [platform] pthread_create 失败才可达（__throw_system_error）
 
-cxx14/concurrency/thread.hpp:592 sha=510c0c063a47 [measurement] catch(...) 内的 delete __t：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
-cxx14/concurrency/thread.hpp:594 sha=c2b7df6201fd [measurement] catch(...) 块收尾 }：同上，死亡测试子进程不写 gcda
-cxx14/concurrency/thread.hpp:593 sha=3ecb25793fbb [measurement] catch(...) 内 ::std::terminate()：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
-cxx14/concurrency/thread.hpp:588 sha=8e8a5933ec53 [measurement] catch(...) 行：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
+cxx14/concurrency/thread.hpp:589 sha=510c0c063a47 [measurement] catch(...) 内的 delete __t：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
+cxx14/concurrency/thread.hpp:591 sha=c2b7df6201fd [measurement] catch(...) 块收尾 }：同上，死亡测试子进程不写 gcda
+cxx14/concurrency/thread.hpp:590 sha=3ecb25793fbb [measurement] catch(...) 内 ::std::terminate()：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
+cxx14/concurrency/thread.hpp:585 sha=8e8a5933ec53 [measurement] catch(...) 行：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
 
 # 2026-12 多机严格档修复后补登（R23 告警抑制守卫 / libc++ sentry / EH 落板）
 cxx14/concurrency/shared_mutex.hpp:336 sha=97bed7cb1f52 [defensive] R23 告警抑制的判空守卫：_M_lockable() 已对默认构造（_M_pm==0）先抛，公开路径不可达
