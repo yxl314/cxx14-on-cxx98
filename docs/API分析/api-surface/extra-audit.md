@@ -193,6 +193,8 @@
 | `memory` 模块顶层 `allocator_arg`/`allocator_arg_t` | 2 | 标准名，定义在 `bits/uses_allocator.h`，reference memory 模块未映射该头 |
 | `once_flag::~once_flag` | 1 | 标准隐式析构；reference 无显式行，target C++98 实现显式声明 |
 
+> **1.0.8 更正（追加注释，不覆写 1.0.3 原判定）**：上表 `future::swap`/`shared_future::swap` 行「标准成员（libc++ 明确声明）」的判定经 1.0.7/1.0.8 两轮实测**有误**——C++14 `[futures.unique_future]`/`[futures.shared_future]` 均不存在成员 `swap`（GCC 6.4 `future` 类只有私有 `_M_swap`；本机 libstdc++ 15 实测 `std::future<int> a, b; a.swap(b);` 编译失败）。二者应判为**非标准扩展**并保留 B（见 `classification-1.0.7.md` §3、`b-review/runtime.md` §3.3、`classification-1.0.8.md` §4.1）。1.0.3 原结论保留在此以便追溯，不回写历史。
+
 ### 4.6 重点模块覆盖说明（任务要求逐项）
 
 - **`detail` 模块（68 行）**：`target.csv` 中 detail 模块 **100% 是宏**，无类/函数/别名；全部来自 `include/cxx14/detail/**` 且落在 `docs/test-contract/cxx14.md` §7 的宏白名单族（见 4.4.2）。结论：**不是“误暴露的公开类/API”，而是宏无法命名空间隔离导致的“内部宏残留面”**；建议在公开面报告中按来源路径标内部、不计 std 兼容面，不在 1.0.3 删除（删除会破坏平台适配与白名单门禁）。

@@ -1,5 +1,24 @@
 # 变更记录
 
+## 1.0.7（2026-12-15）
+
+A 类接口复审与 bug 修复。
+
+- 复审 A 1482 行：core 697/4/0、runtime 419/6/14、meta 338/4/0。
+- 修复 get<T>(pair)、concurrency 拷贝赋值封印、logical_* 默认实参、hash 主模板可调用面等 7 类 bug。
+- 14 行 A→B：future 拷贝构造/赋值、tag 移动、future swap 扩展、duration 零初始化。
+- 口径 A1468/B1584/C297/D652=4001；C++98 inherited 只转发。
+
+## 1.0.8（2026-12-15）
+
+B 类边界收口与 1.0.7/1.0.8 合并三机验证。
+
+- B 1584 行全部处置：core 831 keep/16 fix、runtime 510 keep/3 fix/3 upgrade-A、meta 205 keep/16 fix。
+- 修复 5 类 B bug：allocator 拷贝赋值、future 拷贝赋值封印、promise tag throw()、invoke 弱结果 void、i386 抽象类对齐。
+- 口径 **A1471/B1581/C297/D652=4001**；A 类 1468 + 1.0.8 upgrade 3。
+- tools pytest 1309/100%；本地 ctest/覆盖率/API/契约/平台/层/安装门禁全 PASS。
+- 1.0.7/1.0.8 合并三机验证（ubuntu26/win11/macarm）；结果见 docs/验证。
+
 ## 1.0.5（2026-12-15）
 
 B 类边界处理版本：1.0.3 分类的 1580 行 B 全部处置；复用 1.0.4 三机验证基线。

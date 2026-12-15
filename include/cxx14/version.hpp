@@ -9,8 +9,8 @@
 // 阶段按版本分支）：
 //   CXX14_VERSION_MAJOR / MINOR / PATCH —— 与发布版本号一致的三元组；
 //   CXX14_VERSION —— 编码整数（major*10000 + minor*100 + patch），
-//     可用于 `#if CXX14_VERSION >= 10005`（单调可比）；
-//   CXX14_VERSION_STRING —— 版本串字面量 "1.0.5"；
+//     可用于 `#if CXX14_VERSION >= 10008`（单调可比）；
+//   CXX14_VERSION_STRING —— 版本串字面量 "1.0.8"；
 //   CXX14_VERSION_ATLEAST(major, minor, patch) —— 版本 >= 指定三元组。
 // 一致性由 tests/unit/cxx14/umbrella_version_test.cpp 与
 // tests/regression/cxx14/hunt_r1_c9_01_test.cpp 锁定（三元组 == 字符串展开 == 编码展开）；
@@ -18,7 +18,7 @@
 
 #define CXX14_VERSION_MAJOR 1
 #define CXX14_VERSION_MINOR 0
-#define CXX14_VERSION_PATCH 5
+#define CXX14_VERSION_PATCH 8
 
 // 编码：三段十进制拼接入同一整数（major 最大 3 位 → *10000）。
 #define CXX14_VERSION_ENCODE(major, minor, patch) \
@@ -28,7 +28,7 @@
   CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR, CXX14_VERSION_MINOR, \
                        CXX14_VERSION_PATCH)
 
-#define CXX14_VERSION_STRING "1.0.5"
+#define CXX14_VERSION_STRING "1.0.8"
 
 // 版本比较：任一段更大即视为更新（按编码单调性等价）。
 #define CXX14_VERSION_ATLEAST(major, minor, patch) \
