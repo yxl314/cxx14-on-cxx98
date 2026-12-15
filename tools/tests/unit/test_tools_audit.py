@@ -445,7 +445,8 @@ def test_evaluate_report_and_gate(tmp_path, monkeypatch):
     _write(tools / "dup_a.py", "def dup(a):\n    return a + 1\n")
     _write(tools / "dup_b.py", "def dup(a):\n    return a + 1\n")
     _write(tools / "broken.py", "def oops(:\n")
-    monkeypatch.setattr(tools_audit, "run_cpd", lambda d, th: ("PASS", "fake"))
+    monkeypatch.setattr(tools_audit, "run_cpd",
+                        lambda d, th, **kw: ("PASS", "fake"))
 
     report = tools_audit.evaluate(str(tmp_path), "report")
     rules = {item[0] for item in report["violations"]}
