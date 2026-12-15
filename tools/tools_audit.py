@@ -62,6 +62,7 @@ from gate.configio import load_json                     # noqa: E402
 from gate.layout import (EXIT_FAIL, EXIT_OK, EXIT_SKIP,  # noqa: E402
                          resolve_repo)
 from gate.proc import run as run_proc                   # noqa: E402
+from gate.selftest import SelfChecks                    # noqa: E402
 from gate.source import iter_files, read_text, rel_posix, write_text  # noqa: E402
 
 PROF = profile.load()
@@ -556,9 +557,9 @@ def _selftest_clean(checks):
         write_text(os.path.join(tools, "dup_a.py"), "x = 1\n")
         write_text(os.path.join(tools, "dup_b.py"), "y = 2\n")
         payload = evaluate(tmp, "report", do_cpd=False)
-        checks.append(("干净合成树 0 违规",
+        checks.expect("干净合成树 0 违规",
                        not payload["violations"],
-                       str(payload["violations"][:3])))
+                       str(payload["violations"][:3]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -573,10 +574,10 @@ def _selftest_rules(checks):
                 "PMD-BARE-EXCEPT", "PMD-EVAL", "PMD-WILDCARD-IMPORT",
                 "PMD-DUP-FUNC", "PMD-LONG-LINE")
         for rule in want:
-            checks.append(("违规合成树命中 %s" % rule, rule in got,
-                           "实际 %s" % sorted(got)))
-        checks.append(("违规合成树覆盖全部 PMD 规则",
-                       set(want).issubset(got), "实际 %s" % sorted(got)))
+            checks.expect("违规合成树命中 %s" % rule, rule in got,
+                           "实际 %s" % sorted(got))
+        checks.expect("违规合成树覆盖全部 PMD 规则",
+                       set(want).issubset(got), "实际 %s" % sorted(got))
 
         # 例外登记：bad.py 的全部 PMD 规则 + dup_a/dup_b 的 DUP 规则放行。
         rules_bad = [r for r, _t in RULES if r != "PMD-DUP-FUNC"]
@@ -589,12 +590,12 @@ def _selftest_rules(checks):
                    '{"exceptions": %s}\n'
                    % json.dumps(entries, ensure_ascii=False))
         gated = evaluate(tmp, "gate", do_cpd=False)
-        checks.append(("例外登记后 gate 口径 0 违规",
+        checks.expect("例外登记后 gate 口径 0 违规",
                        not gated["violations"],
-                       str(gated["violations"][:3])))
-        checks.append(("例外条目被审计输出记录",
+                       str(gated["violations"][:3]))
+        checks.expect("例外条目被审计输出记录",
                        len(gated["excepted"]) >= len(want), "excepted=%d"
-                       % len(gated["excepted"])))
+                       % len(gated["excepted"]))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -611,15 +612,15 @@ def _selftest_cpd_exit(checks):
     with contextlib.redirect_stdout(io.StringIO()):
         default_rc = print_report(payload)
         ok_rc = print_report(payload, skip_exit_code=EXIT_OK)
-    checks.append(("CPD 工具缺失默认 SKIP 退出码 77", default_rc == EXIT_SKIP,
-                   "rc=%d" % default_rc))
-    checks.append(("CPD 工具缺失 --cpd-missing-ok 退出码 0",
-                   ok_rc == EXIT_OK, "rc=%d" % ok_rc))
+    checks.expect("CPD 工具缺失默认 SKIP 退出码 77", default_rc == EXIT_SKIP,
+                   "rc=%d" % default_rc)
+    checks.expect("CPD 工具缺失 --cpd-missing-ok 退出码 0",
+                   ok_rc == EXIT_OK, "rc=%d" % ok_rc)
 
 
 def run_selftest():
     """合成树自证：PMD-lite 每类规则真实命中；例外机制生效；CPD 视环境。"""
-    checks = []
+    checks = SelfChecks()
     _selftest_clean(checks)
     _selftest_rules(checks)
     _selftest_cpd_exit(checks)
@@ -630,21 +631,13 @@ def run_selftest():
         write_text(os.path.join(tmp, "b.py"), _fixture_dup())
         state, detail = run_cpd(tmp, GATE_THRESHOLDS)
         if state == "SKIP":
-            checks.append(("CPD 工具缺失 → SKIP（不算 PASS）", True, detail))
+            checks.expect("CPD 工具缺失 → SKIP（不算 PASS）", True, detail)
         else:
-            checks.append(("CPD 对合成重复块判 FAIL", state == "FAIL", detail))
+            checks.expect("CPD 对合成重复块判 FAIL", state == "FAIL", detail)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    failed = [c for c in checks if not c[1]]
-    if failed:
-        print("SELFTEST FAIL: %d/%d 用例失败" % (len(failed), len(checks)))
-        for label, _ok, detail in failed:
-            print("  - %s%s" % (label, ("（%s）" % detail) if detail else ""))
-        return EXIT_FAIL
-    print("SELFTEST PASS: %d/%d 用例通过（PMD-lite 全规则命中 + 例外生效 + "
-          "CPD 判 FAIL/SKIP）" % (len(checks), len(checks)))
-    return EXIT_OK
+    return checks.report("PMD-lite 全规则命中 + 例外生效 + CPD 判 FAIL/SKIP")
 
 
 # ---------------------------------------------------------------------------

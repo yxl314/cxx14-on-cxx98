@@ -27,6 +27,7 @@ if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 from gate import profile                            # noqa: E402
 from gate.console import configure_stdio  # noqa: E402
+from gate.selftest import SelfChecks      # noqa: E402
 from gate.source import iter_files, parse_includes  # noqa: E402
 
 PROF = profile.load()
@@ -76,7 +77,7 @@ def selftest():
     """合成树自证：聚合头 include 放行；细头 include / 续行绕过必须 FAIL。"""
     from gate.source import write_text
     tmp = tempfile.mkdtemp(prefix="test-includes-selftest-")
-    checks = []
+    checks = SelfChecks()
     try:
         pkg = PROF.package
         mod = "demo"
@@ -95,24 +96,16 @@ def selftest():
                    % (pkg, mod))
         bad, total, _allowed = scan(tmp, os.path.join(tmp, "include"), tests)
         files = [r for r, _l, _h in bad]
-        checks.append(("合规聚合头 include 放行（total=%d）" % total,
-                       not any("ok_test" in r for r in files)))
-        checks.append(("细头 include 检出", any("bad_plain_test" in r for r in files)))
-        checks.append(("续行 include 细头检出（HUNT-R3 回归）",
-                       any("bad_cont_test" in r for r in files)))
-        checks.append(("一级宏间接 include 细头检出（HUNT-R3 回归）",
-                       any("bad_macro_test" in r for r in files)))
+        checks.expect("合规聚合头 include 放行（total=%d）" % total,
+                       not any("ok_test" in r for r in files))
+        checks.expect("细头 include 检出", any("bad_plain_test" in r for r in files))
+        checks.expect("续行 include 细头检出（HUNT-R3 回归）",
+                       any("bad_cont_test" in r for r in files))
+        checks.expect("一级宏间接 include 细头检出（HUNT-R3 回归）",
+                       any("bad_macro_test" in r for r in files))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    failed = [c for c in checks if not c[1]]
-    if failed:
-        print("SELFTEST FAIL: %d/%d 失败" % (len(failed), len(checks)))
-        for name, ok in checks:
-            print("  %s %s" % ("PASS" if ok else "FAIL", name))
-        return 1
-    print("SELFTEST PASS: %d/%d 用例通过（正例 + 反例 + 续行回归）"
-          % (len(checks), len(checks)))
-    return 0
+    return checks.report("正例 + 反例 + 续行回归")
 
 
 def main():
