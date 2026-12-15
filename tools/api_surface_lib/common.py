@@ -248,6 +248,12 @@ def write_csv(path, rows, columns=None):
             writer.writerow({key: csv_cell(row.get(key)) for key in columns})
 
 
+def read_csv(path):
+    """读取 CSV 为 dict 行列表（空文件视为无数据行）。"""
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
 def write_jsonl(path, rows):
     parent = os.path.dirname(path)
     if parent:

@@ -494,7 +494,7 @@ def test_extract_reference(monkeypatch, tmp_path):
         macros, "_run",
         lambda clang, args, source, mode: active_text if mode == "-dM"
         else definitions_text)
-    monkeypatch.setattr(macros, "_module_map", lambda *args: {})
+    monkeypatch.setattr(macros, "_module_map", lambda *a, **k: {})
     rows = macros.extract(repo, "reference", inventory, config)
     assert [row["name"] for row in rows] == ["GOOD"]
     assert rows[0]["module"] == "algorithm"
@@ -511,3 +511,125 @@ def test_extract_skips_unmapped(monkeypatch, tmp_path):
         lambda clang, args, source, mode: active_text if mode == "-dM"
         else definitions_text)
     assert macros.extract(repo, "target", inventory, {}) == []
+
+
+# ---------------------------------------------------------------------------
+# C++98 参考面头集合探测
+# ---------------------------------------------------------------------------
+def test_base_args_reference_cxx98(monkeypatch, tmp_path):
+    monkeypatch.setattr(api_inventory, "_system_includes",
+                        lambda stdlib=None: ["/usr/include"])
+    args = macros._base_args(str(tmp_path), "reference", std="c++98")
+    assert "-std=c++98" in args
+    assert "-std=c++14" not in args
+
+
+def test_cxx98_candidate_headers():
+    inventory = {"modules": {
+        "algorithm": {"std": ["algorithm", "numeric"]},
+        "detail": {"skip": True, "std": ["hidden"]},
+        "empty": None,
+        "nostd": {"std": []},
+    }}
+    headers = macros._cxx98_candidate_headers(inventory)
+    assert headers == sorted(set(macros.CXX98_EXTRA_HEADERS)
+                             | {"algorithm", "numeric"})
+
+
+class _ProcResult(object):
+    def __init__(self, returncode):
+        self.returncode = returncode
+
+
+@pytest.mark.parametrize("returncode,expected", [(0, True), (1, False)])
+def test_header_compiles(monkeypatch, returncode, expected):
+    calls = []
+
+    def fake_run_input(cmd, text, timeout=None):
+        calls.append((cmd, text, timeout))
+        return _ProcResult(returncode)
+
+    monkeypatch.setattr(macros.proc_mod, "run_input", fake_run_input)
+    assert macros._header_compiles("clang++", ["-std=c++98"], "new") is expected
+    assert calls[0][1] == "#include <new>\n"
+    assert calls[0][2] == 300
+
+
+@pytest.mark.parametrize("error", [OSError("missing"), "timeout"])
+def test_header_compiles_errors(monkeypatch, error):
+    def fake_run_input(cmd, text, timeout=None):
+        if error == "timeout":
+            raise macros.proc_mod.TimeoutExpired("clang++", timeout)
+        raise error
+
+    monkeypatch.setattr(macros.proc_mod, "run_input", fake_run_input)
+    assert macros._header_compiles("clang++", [], "new") is False
+
+
+def test_cxx98_header_set_injected(monkeypatch, tmp_path):
+    inventory = {"modules": {"algorithm": {"std": ["algorithm"]}}}
+    captured = {}
+
+    def fake_base_args(repo, surface, stdlib=None, std=None):
+        captured["std"] = std
+        return ["-std=" + std]
+
+    monkeypatch.setattr(macros, "_base_args", fake_base_args)
+    monkeypatch.setattr(macros, "_clang", lambda: "clang++")
+    headers = macros.cxx98_header_set(
+        str(tmp_path), inventory,
+        probe=lambda clang, args, header: header != "algorithm")
+    assert captured["std"] == "c++98"
+    assert "algorithm" not in headers
+    assert "new" in headers
+
+
+def test_module_map_allowed_headers_and_args(monkeypatch, tmp_path):
+    inventory = {"modules": {"algorithm": {"std": ["algorithm"]},
+                             "atomic": {"std": ["atomic"]},
+                             "empty": None}}
+    calls = []
+
+    def fake_run(clang, args, source, mode):
+        calls.append((args, source))
+        return "#define FOO 1\n#define BAR 2\n"
+
+    monkeypatch.setattr(macros, "_run", fake_run)
+    mapping = macros._module_map(str(tmp_path), "reference", inventory,
+                                 "clang++", args=["-std=c++98"],
+                                 allowed_headers={"algorithm"})
+    assert mapping == {"FOO": {"algorithm"}, "BAR": {"algorithm"}}
+    assert calls == [(["-std=c++98"], "#include <algorithm>\n")]
+
+
+def test_extract_reference_cxx98_headers(monkeypatch, tmp_path):
+    repo = str(tmp_path)
+    inventory = {"modules": {"error": {"std": ["exception"],
+                                       "files": ["exception$"]}}}
+    header = os.path.join(repo, "third_party", "gcc-6.4", "include", "c++",
+                          "6", "exception")
+    active_text = "#define GOOD 1\n"
+    definitions_text = '# 1 "%s"\n#define GOOD 1\n' % header
+    seen = []
+
+    def fake_run(clang, args, source, mode):
+        seen.append((tuple(args), source))
+        return active_text if mode == "-dM" else definitions_text
+
+    def fake_base_args(repo_path, surface, stdlib=None, std=None):
+        return ["-std=" + (std or "c++14")]
+
+    def fake_module_map(repo_path, surface, inv, clang, args=None,
+                        allowed_headers=None):
+        assert allowed_headers == ["exception"]
+        assert args == ["-std=c++98"]
+        return {}
+
+    monkeypatch.setattr(macros, "_run", fake_run)
+    monkeypatch.setattr(macros, "_base_args", fake_base_args)
+    monkeypatch.setattr(macros, "_module_map", fake_module_map)
+    rows = macros.extract(repo, "reference", inventory, {},
+                          include_headers=["exception"])
+    assert [row["name"] for row in rows] == ["GOOD"]
+    assert seen[0][1] == "#include <exception>\n"
+    assert "-std=c++98" in seen[0][0]

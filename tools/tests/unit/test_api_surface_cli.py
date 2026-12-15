@@ -58,10 +58,10 @@ def _selftest_rows():
 def _patch_extraction(monkeypatch):
     monkeypatch.setattr(common, "load_inventory", lambda repo: {"modules": {}})
     monkeypatch.setattr(common, "load_surface_config", lambda repo: {})
-    monkeypatch.setattr(decl, "build_hub", lambda *a: {})
+    monkeypatch.setattr(decl, "build_hub", lambda *a, **k: {})
     monkeypatch.setattr(decl, "extract", lambda *a: _selftest_rows())
     monkeypatch.setattr(macros, "_clang", lambda: "clang++")
-    monkeypatch.setattr(macros, "_base_args", lambda *a: [])
+    monkeypatch.setattr(macros, "_base_args", lambda *a, **k: [])
     monkeypatch.setattr(macros, "_run", lambda *a: "#define CXX14_FEATURE 1\n")
 
 
@@ -88,6 +88,7 @@ def test_selftest_returns_zero(monkeypatch, tmp_path):
 
 def test_selftest_returns_one(monkeypatch, tmp_path):
     monkeypatch.setattr(common, "HERE", str(tmp_path / "tools"))
+    monkeypatch.setattr(common, "load_inventory", lambda repo: {"modules": {}})
     monkeypatch.setattr(api_surface, "_extraction_selftest",
                         lambda repo: [("broken", False)])
     assert api_surface._selftest(str(tmp_path)) == 1
@@ -112,9 +113,9 @@ def test_extract_one_filters_and_sorts(monkeypatch, tmp_path):
         {"module": "algorithm", "qualname": "a", "surface": "target",
          "kind": "function", "signature": "", "source_file": "", "line": 0},
     ]
-    monkeypatch.setattr(decl, "build_hub", lambda *a: {})
+    monkeypatch.setattr(decl, "build_hub", lambda *a, **k: {})
     monkeypatch.setattr(decl, "extract", lambda *a: list(decl_rows))
-    monkeypatch.setattr(macros, "extract", lambda *a: [])
+    monkeypatch.setattr(macros, "extract", lambda *a, **k: [])
     rows, unmapped = api_surface._extract_one(str(tmp_path), "target",
                                               inventory, config, [])
     assert unmapped == 1
@@ -133,9 +134,9 @@ def test_extract_one_filters_and_sorts(monkeypatch, tmp_path):
 
 def test_extract_one_merges_macro_rows(monkeypatch, tmp_path):
     inventory, config = _inv_config()
-    monkeypatch.setattr(decl, "build_hub", lambda *a: {})
+    monkeypatch.setattr(decl, "build_hub", lambda *a, **k: {})
     monkeypatch.setattr(decl, "extract", lambda *a: [])
-    monkeypatch.setattr(macros, "extract", lambda *a: [
+    monkeypatch.setattr(macros, "extract", lambda *a, **k: [
         {"module": "algorithm", "qualname": "M", "surface": "target",
          "kind": "macro", "signature": "", "source_file": "", "line": 0}])
     rows, unmapped = api_surface._extract_one(str(tmp_path), "target",
@@ -150,6 +151,7 @@ def test_extract_one_merges_macro_rows(monkeypatch, tmp_path):
 def _args(**overrides):
     base = dict(repo=".", surface="all", module=[], out_dir="out",
                 data_dir="data", formats="csv,jsonl,md",
+                reference_std="c++14", classify_cxx98=False,
                 include_unmapped=False, selftest=False)
     base.update(overrides)
     return type("Args", (), base)
@@ -214,8 +216,10 @@ def _patch_main(monkeypatch, extracted):
     monkeypatch.setattr(common, "load_surface_config", lambda repo: {})
 
     def fake_extract_one(repo, surface, inventory, config, modules,
-                         include_unmapped=False):
+                         include_unmapped=False, reference_std=None,
+                         include_headers=None):
         calls.setdefault("surfaces", []).append(surface)
+        calls.setdefault("reference_std", []).append(reference_std)
         return [dict(row) for row in extracted], 2
 
     monkeypatch.setattr(api_surface, "_extract_one", fake_extract_one)
@@ -271,9 +275,11 @@ def test_main_module_filter_passthrough(monkeypatch, tmp_path):
     monkeypatch.setattr(common, "load_surface_config", lambda repo: {})
 
     def fake_extract_one(repo, surface, inventory, config, modules,
-                         include_unmapped=False):
+                         include_unmapped=False, reference_std=None,
+                         include_headers=None):
         captured["modules"] = modules
         captured["include_unmapped"] = include_unmapped
+        captured["reference_std"] = reference_std
         return [], 0
 
     monkeypatch.setattr(api_surface, "_extract_one", fake_extract_one)
@@ -431,7 +437,8 @@ def _patch_synthetic_repo(monkeypatch, repo):
                os.path.join(repo, "include", "cxx14", "algorithm",
                             "algorithm.hpp"))))
     monkeypatch.setattr(api_surface.macros, "_clang", lambda: "clang++")
-    monkeypatch.setattr(api_surface.macros, "_base_args", lambda *a: [])
+    monkeypatch.setattr(api_surface.macros, "_base_args",
+                        lambda *a, **k: [])
 
 
 def test_integration_cli_all_formats(monkeypatch, tmp_path, capsys):
@@ -542,3 +549,103 @@ def test_args_parser_defaults():
     assert args.formats == "csv,jsonl,md"
     assert args.include_unmapped is False
     assert args.selftest is False
+    assert args.reference_std == "c++14"
+    assert args.classify_cxx98 is False
+
+
+# ---------------------------------------------------------------------------
+# C++98 参考面与 inherited/delta 标注入口
+# ---------------------------------------------------------------------------
+def _plan_args(**overrides):
+    base = dict(repo=".", surface="all", module=[], out_dir="out",
+                data_dir="data", formats="csv,jsonl,md",
+                reference_std="c++14", classify_cxx98=False,
+                include_unmapped=False, selftest=False)
+    base.update(overrides)
+    return type("Args", (), base)
+
+
+def test_surface_plan_default_and_target():
+    assert api_surface._surface_plan(_plan_args()) == [
+        ("reference", "reference", "c++14"), ("target", "target", None)]
+    assert api_surface._surface_plan(_plan_args(surface="target")) == [
+        ("target", "target", None)]
+
+
+def test_surface_plan_cxx98():
+    assert api_surface._surface_plan(_plan_args(reference_std="c++98")) == [
+        ("reference-cxx98", "reference", "c++98"), ("target", "target", None)]
+    assert api_surface._surface_plan(
+        _plan_args(surface="reference",
+                   reference_std="c++98")) == [
+        ("reference-cxx98", "reference", "c++98")]
+
+
+def test_main_classify_cxx98(monkeypatch, tmp_path):
+    monkeypatch.setattr(api_surface.cxx98, "run", lambda repo: 5)
+    assert api_surface.main(["--repo", str(tmp_path),
+                             "--classify-cxx98"]) == 5
+
+
+def test_run_surfaces_cxx98(monkeypatch, tmp_path):
+    calls = []
+
+    monkeypatch.setattr(api_surface, "cxx98_header_set",
+                        lambda repo, inventory: ["algorithm", "new"],
+                        raising=False)
+    monkeypatch.setattr(api_surface.macros, "cxx98_header_set",
+                        lambda repo, inventory: ["algorithm", "new"])
+
+    def fake_extract_one(repo, base_surface, inventory, config, modules,
+                         include_unmapped=False, reference_std=None,
+                         include_headers=None):
+        calls.append((base_surface, reference_std, include_headers))
+        return [], 0
+
+    monkeypatch.setattr(api_surface, "_extract_one", fake_extract_one)
+    args = _plan_args(surface="reference", reference_std="c++98",
+                      formats="csv", out_dir=str(tmp_path / "out"),
+                      data_dir=str(tmp_path / "data"))
+    assert api_surface._run_surfaces(str(tmp_path), args, {}, {}, {"csv"}) == 0
+    assert calls == [("reference", "c++98", ["algorithm", "new"])]
+    assert (tmp_path / "out" / "reference-cxx98.csv").is_file()
+
+
+def test_extract_one_reference_std_overrides(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_build_hub(repo, surface, inventory, config, std=None,
+                       includes=None):
+        captured["hub"] = (surface, std, includes)
+        return {}
+
+    monkeypatch.setattr(decl, "build_hub", fake_build_hub)
+    monkeypatch.setattr(decl, "extract", lambda repo, hub: [])
+    def fake_macros_extract(*args, **kwargs):
+        captured["macro_kwargs"] = kwargs
+        return []
+
+    monkeypatch.setattr(macros, "extract", fake_macros_extract)
+    rows, unmapped = api_surface._extract_one(
+        str(tmp_path), "reference", {}, {}, [], reference_std="c++98",
+        include_headers=["new"])
+    assert captured["hub"] == ("reference", "c++98", ["new"])
+    assert captured["macro_kwargs"]["include_headers"] == ["new"]
+    assert rows == [] and unmapped == 0
+
+
+def test_extract_one_target_ignores_headers(monkeypatch, tmp_path):
+    captured = {}
+
+    def fake_build_hub(repo, surface, inventory, config, std=None,
+                       includes=None):
+        captured["hub"] = (surface, std, includes)
+        return {}
+
+    monkeypatch.setattr(decl, "build_hub", fake_build_hub)
+    monkeypatch.setattr(decl, "extract", lambda repo, hub: [])
+    monkeypatch.setattr(macros, "extract", lambda *a, **k: [])
+    api_surface._extract_one(str(tmp_path), "target", {}, {}, [],
+                             reference_std="c++98",
+                             include_headers=["ignored"])
+    assert captured["hub"] == ("target", "c++98", None)

@@ -842,3 +842,13 @@ def test_build_hub_target_with_loaders(monkeypatch, tmp_path):
     assert hub["stdlib"] is None
     assert hub["surface_config"] == {"root": "cxx14"}
     assert hub["config"] == {"skip_segments": ["detail"]}
+
+
+def test_build_hub_reference_cxx98_overrides():
+    inventory = {"modules": {"error": {"std": ["exception"]},
+                             "skipme": {"skip": True, "std": ["tuple"]}}}
+    hub = decl.build_hub("/repo", "reference", inventory=inventory, config={},
+                         std="c++98", includes=["exception", "new"])
+    assert hub["includes"] == ["exception", "new"]
+    assert hub["std"] == "c++98"
+    assert hub["stdlib"] == "gcc64"
