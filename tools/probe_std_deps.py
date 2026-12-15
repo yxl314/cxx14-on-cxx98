@@ -163,6 +163,64 @@ DIRECTIVE_RE = re.compile(
     r'^[ \t]*#[ \t]*(ifdef|ifndef|if|elif|else|endif)\b[ \t]*(.*)$', re.M)
 
 
+def _apply_directive(kind, rest, entries, stack):
+    """把一条条件指令压入/弹出条件栈；未知指令不影响栈。"""
+    if kind == "ifndef":
+        parts = rest.split()
+        entry = {"name": parts[0] if parts else None, "alive": True}
+        entries.append(entry)
+        stack.append(entry)
+    elif kind in ("ifdef", "if"):
+        stack.append({"name": None, "alive": True})
+    elif kind == "endif":
+        if stack:
+            stack.pop()
+    elif kind in ("else", "elif"):
+        if stack:
+            stack[-1]["alive"] = False
+
+
+def _guarded_entries(code):
+    """收集 #ifndef 守卫条目与 #define 记录（含其条件栈路径）。"""
+    entries = []   # 所有 #ifndef 守卫条目
+    stack = []     # 当前条件栈（每层是 entry dict 或普通占位）
+    records = []   # (define_name, tuple(stack_path))
+    for line in code.splitlines():
+        m = DIRECTIVE_RE.match(line)
+        if m:
+            _apply_directive(m.group(1), m.group(2).strip(), entries, stack)
+            continue
+        md = DEFINE_RE.match(line)
+        if md:
+            records.append((md.group(1), tuple(stack)))
+    return entries, records
+
+
+def _self_defining_guards(entries, records):
+    """返回「在自身 #ifndef 分支内定义了自己」的守卫名集合。"""
+    self_defining = set()
+    for entry in entries:
+        gname = entry.get("name")
+        if not gname:
+            continue
+        for dname, path in records:
+            if dname == gname and entry in path:
+                self_defining.add(gname)
+                break
+    return self_defining
+
+
+def _guarded_allowed(records, self_defining):
+    """返回处于仍存活的自定义守卫分支内的 #define 名字集合。"""
+    allowed = set()
+    for dname, path in records:
+        for entry in path:
+            if entry.get("alive") and entry.get("name") in self_defining:
+                allowed.add(dname)
+                break
+    return allowed
+
+
 def guarded_define_names(code):
     """返回处于“宿主词汇回退块”内的 #define 名字集合。
 
@@ -174,47 +232,8 @@ def guarded_define_names(code):
         __try 一起补）一并视为 B 类宿主词汇回退，而不是宏泄漏。
     `#else`/`#elif` 分支（宿主已定义路径）不享受该规则。
     """
-    entries = []   # 所有 #ifndef 守卫条目
-    stack = []     # 当前条件栈（每层是 entry dict 或普通占位）
-    records = []   # (define_name, tuple(stack_path))
-    for line in code.splitlines():
-        m = DIRECTIVE_RE.match(line)
-        if m:
-            kind, rest = m.group(1), m.group(2).strip()
-            if kind == "ifndef":
-                parts = rest.split()
-                e = {"name": parts[0] if parts else None, "alive": True}
-                entries.append(e)
-                stack.append(e)
-            elif kind in ("ifdef", "if"):
-                e = {"name": None, "alive": True}
-                stack.append(e)
-            elif kind == "endif":
-                if stack:
-                    stack.pop()
-            elif kind in ("else", "elif"):
-                if stack:
-                    stack[-1]["alive"] = False
-            continue
-        md = DEFINE_RE.match(line)
-        if md:
-            records.append((md.group(1), tuple(stack)))
-    self_defining = set()
-    for e in entries:
-        gname = e.get("name")
-        if not gname:
-            continue
-        for dname, path in records:
-            if dname == gname and e in path:
-                self_defining.add(gname)
-                break
-    allowed = set()
-    for dname, path in records:
-        for e in path:
-            if e.get("alive") and e.get("name") in self_defining:
-                allowed.add(dname)
-                break
-    return allowed
+    entries, records = _guarded_entries(code)
+    return _guarded_allowed(records, _self_defining_guards(entries, records))
 
 
 # 零容忍：不存在“允许的未定义符号”名单。任何 libstdc++ 扩展/实现符号
@@ -259,23 +278,29 @@ def classify_header(rel, name):
     return "UNKNOWN", False, "未分类 include（需登记）"
 
 
-def scan(repo_root, results):
+def _locate_scan_root(repo_root):
+    """定位源码根下的 include/cxx14（兼容新/旧布局）。"""
     inc_root = os.path.join(repo_root, "include", "cxx14")
     if not os.path.isdir(inc_root):
         inc_root = os.path.join(repo_root, "src", "include", "cxx14")
-    if not os.path.isdir(inc_root):
-        results.add("S1 头文件扫描", "目录不存在: %s" % inc_root, False)
-        return
+    return inc_root
+
+
+def _load_scan_units(inc_root):
+    """一次读取全部头文件（rel/原文/去注释代码），供 S1/S2/S3/GNU 多轮复用。"""
     base = os.path.dirname(inc_root)  # .../include
-    # 一次读取全部头文件（rel/原文），供 S1/S2/S3/GNU 风格多轮复用。
-    units = [(rel_posix(p, base), read_text(p))
-             for p in iter_files(inc_root, (".hpp",))]
-    bad_inc, bad_tok, bad_mac, platform_files = [], [], [], set()
-    platform_mac, restored_mac, guarded_mac = [], [], []
-    c99_hits, compile_files, registered_inc = [], [], []
-    for rel, raw in units:
-        code = strip_code(raw)
-        # S1 include 分类
+    units = []
+    for path in iter_files(inc_root, (".hpp",)):
+        raw = read_text(path)
+        units.append((rel_posix(path, base), raw, strip_code(raw)))
+    return units
+
+
+def _scan_includes(units):
+    """S1/S5/S6：include 分类与平台/C99 owner 越界收集。"""
+    bad_inc, c99_hits, registered_inc = [], [], []
+    platform_files = set()
+    for rel, raw, _code in units:
         for _ln, name, quote in parse_includes(raw):
             if quote == '"':
                 continue  # 同目录相对包含 = 本库
@@ -288,58 +313,102 @@ def scan(repo_root, results):
                 bad_inc.append((rel, name, hint))
             if kind == "PLATFORM":
                 platform_files.add(rel)
-        # S2 token
-        # 历史兼容层删除后，全仓（含平台层）零宿主词汇宏；无 owner 例外。
-        if rel not in GNU_STYLE_OWNERS:
-            for m in BANNED_TOKEN.finditer(code):
-                line = code.count("\n", 0, m.start()) + 1
-                bad_tok.append((rel, line, m.group(0)))
-        # S3 宏前缀：public 宏必须 CXX14_ 前缀；include guard 允许 _CXX14_。
-        # 零容忍：不存在兼容宏/编译器内建宏/宿主宏白名单。仅两条 owner 规则：
-        #   1) 平台层（detail/platform/**）拥有词汇/兼容/OS 卫生宏 → B；
-        #   2) 同一头文件稍后 #undef 恢复的瞬时词汇桥（noexcept/constexpr…）→ B。
-        # 其它任何非 CXX14_ 宏（公共模块头里定义且不恢复）判真实违规 A。
-        undef_names = set(re.findall(
-            r'^[ \t]*#[ \t]*undef[ \t]+([A-Za-z_][A-Za-z0-9_]*)', code, re.M))
-        guarded_names = guarded_define_names(code)
-        for m in DEFINE_RE.finditer(code):
-            name = m.group(1)
-            line = code.count("\n", 0, m.start()) + 1
-            ok_prefix = (name.startswith("CXX14_")
-                         or re.match(r"^_CXX14_[A-Z0-9_]*$", name) is not None)
-            if ok_prefix:
-                continue
-            if rel.startswith(PLATFORM_MACRO_OWNER):
-                platform_mac.append((rel, line, name))
-                continue
-            if name in undef_names:
-                restored_mac.append((rel, line, name))
-                continue
-            if name in guarded_names:
-                guarded_mac.append((rel, line, name))
-                continue
+    return bad_inc, c99_hits, registered_inc, platform_files
+
+
+def _scan_tokens(units):
+    """S2：libstdc++ 专有宏/名字（历史兼容层删除后全仓零容忍）。"""
+    bad_tok = []
+    for rel, _raw, code in units:
+        if rel in GNU_STYLE_OWNERS:
+            continue
+        for match in BANNED_TOKEN.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            bad_tok.append((rel, line, match.group(0)))
+    return bad_tok
+
+
+def _scan_macros_unit(rel, code, buckets):
+    """S3：单个头文件的 #define 归类（合规/owner/undef 恢复/守卫回退/违规）。"""
+    bad_mac, platform_mac, restored_mac, guarded_mac = buckets
+    undef_names = set(re.findall(
+        r'^[ \t]*#[ \t]*undef[ \t]+([A-Za-z_][A-Za-z0-9_]*)', code, re.M))
+    guarded_names = guarded_define_names(code)
+    for match in DEFINE_RE.finditer(code):
+        name = match.group(1)
+        line = code.count("\n", 0, match.start()) + 1
+        ok_prefix = (name.startswith("CXX14_")
+                     or re.match(r"^_CXX14_[A-Z0-9_]*$", name) is not None)
+        if ok_prefix:
+            continue
+        if rel.startswith(PLATFORM_MACRO_OWNER):
+            platform_mac.append((rel, line, name))
+        elif name in undef_names:
+            restored_mac.append((rel, line, name))
+        elif name in guarded_names:
+            guarded_mac.append((rel, line, name))
+        else:
             bad_mac.append((rel, line, name))
-        # 收集内建/ABI 数量用于报告
+
+
+def _scan_macros(units):
+    """S3：public 头宏前缀/owner/瞬时词汇桥/宿主词汇回退分类。"""
+    buckets = ([], [], [], [])
+    for rel, _raw, code in units:
+        _scan_macros_unit(rel, code, buckets)
+    return buckets
+
+
+def _scan_builtins(units):
+    """收集内建/ABI 数量用于统计报告（不参与通过判定）。"""
+    compile_files = []
+    for rel, _raw, code in units:
         builtins = len(BUILTIN.findall(code))
         abi = len(ABI_RUNTIME.findall(code))
         if builtins or abi:
             compile_files.append((rel, builtins, abi))
+    return compile_files
 
-    s1_detail = "%d 个头文件；违规 %d 处" % (len(units), len(bad_inc))
+
+def _scan_gnu_style(units):
+    """S4：本库 GNU 风格设施命中（owner 内外分列）。"""
+    gn, gn_owner = [], []
+    for rel, _raw, code in units:
+        for match in GNU_STYLE_RE.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            item = (rel, line, match.group(0))
+            if rel in GNU_STYLE_OWNERS:
+                gn_owner.append(item)
+            else:
+                gn.append(item)
+    return gn, gn_owner
+
+
+def _report_s1(results, unit_count, bad_inc, registered_inc):
+    """S1：include 分类结果登记（含 MSVC 专属标准头 B 类登记输出）。"""
+    detail = "%d 个头文件；违规 %d 处" % (unit_count, len(bad_inc))
     if registered_inc:
-        s1_detail += ("；B 类登记（MSVC 专属 C++11 标准头，仅限登记对）%d 处：%s"
-                      % (len(registered_inc),
-                         "；".join("%s -> <%s>" % x for x in registered_inc)))
+        detail += ("；B 类登记（MSVC 专属 C++11 标准头，仅限登记对）%d 处：%s"
+                   % (len(registered_inc),
+                      "；".join("%s -> <%s>" % x for x in registered_inc)))
     results.add("S1 include 分类（UNKNOWN/平台/ABI 头违规）",
-                s1_detail, not bad_inc,
+                detail, not bad_inc,
                 "；".join("%s -> <%s>（%s）" % x for x in bad_inc[:6]),
                 klass=("A" if bad_inc else ("B" if registered_inc else None)))
     if registered_inc:
         print("  [B] 已登记 MSVC 专属 C++11 标准头（仅登记对，不放宽其它文件）：%s"
               % "；".join("%s -> <%s>" % x for x in registered_inc))
+
+
+def _report_s2(results, bad_tok):
+    """S2：libstdc++ 专有宏/名字命中登记。"""
     results.add("S2 libstdc++ 专有宏/名字（应为 0）",
                 "命中 %d 处" % len(bad_tok), not bad_tok,
                 "；".join("%s:%d %s" % x for x in bad_tok[:6]))
+
+
+def _report_s3(results, bad_mac, platform_mac, restored_mac, guarded_mac):
+    """S3：public 头 #define 前缀规则结果登记。"""
     results.add("S3 public 头 #define 一律 CXX14_ 前缀",
                 "公共头未恢复的非 CXX14_ 宏 %d 个（A）；平台 owner 宏 %d 个（B）；"
                 "同文件 #undef 恢复 %d 个（B）；同名 #ifndef 宿主词汇回退 %d 个（B）"
@@ -348,40 +417,64 @@ def scan(repo_root, results):
                 not bad_mac,
                 "；".join("%s:%d %s" % x for x in bad_mac[:12]),
                 klass=("A" if bad_mac else "B"))
-    # 零容忍：本库不存在任何 GNU 风格设施 owner；每一条命中都是真实违规（A），
-    # 输出精确 file:line/token 清单交 owner。
-    gn, gn_owner = [], []
-    for rel, raw in units:
-        code = strip_code(raw)
-        for m in GNU_STYLE_RE.finditer(code):
-            line = code.count("\n", 0, m.start()) + 1
-            item = (rel, line, m.group(0))
-            if rel in GNU_STYLE_OWNERS:
-                gn_owner.append(item)
-            else:
-                gn.append(item)
+
+
+def _report_s4(results, gn, gn_owner):
+    """S4：GNU 风格设施命中登记（零容忍：owner 外一律真实违规）。"""
     results.add("S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）",
                 "owner 隔离层定义/导入 %d 处（B）；owner 外命中 %d 处（A）"
                 % (len(gn_owner), len(gn)), not gn,
                 "；".join("%s:%d %s" % x for x in gn[:10]),
                 klass=("A" if gn else "B"))
+
+
+def _report_s5(results, platform_files):
+    """S5：平台头 owner 目录越界登记。"""
     bad_platform = [rel for rel in platform_files
                     if not rel.startswith(PLATFORM_OWNER_PREFIXES)]
     results.add("S5 平台头只出现在平台 owner 目录",
                 "平台头文件 %d 个；越界 %d 个"
                 % (len(platform_files), len(bad_platform)),
                 not bad_platform, "；".join(bad_platform[:6]))
+
+
+def _report_s6(results, c99_hits):
+    """S6：C99 扩展头 owner 目录越界登记。"""
     bad_c99 = [rel for rel, _name in c99_hits
                if not rel.startswith(C99_OWNER_PREFIXES)]
     results.add("S6 C99 头只在定宽类型头 owner 目录",
                 "C99 命中 %d 处；越界 %d 处"
                 % (len(c99_hits), len(bad_c99)), not bad_c99,
                 "；".join(bad_c99[:6]))
-    # 内建/ABI 使用分布仅作统计打印，不参与通过判定（无放行语义）。
-    top = sorted(compile_files, key=lambda x: -(x[1] + x[2]))[:5]
+
+
+def _print_builtin_stats(compile_files):
+    """内建/ABI 使用分布仅作统计打印，不参与通过判定（无放行语义）。"""
+    top = sorted(compile_files, key=lambda item: -(item[1] + item[2]))[:5]
     print("\n[统计] 内建/ABI 运行时使用 Top5：" +
-          "；".join("%s(builtin=%d,abi=%d)" % t for t in top))
-    return [rel for rel, _raw in units]
+          "；".join("%s(builtin=%d,abi=%d)" % item for item in top))
+
+
+def scan(repo_root, results):
+    """S1–S6：include/token/宏/GNU 风格/平台 owner 静态扫描。"""
+    inc_root = _locate_scan_root(repo_root)
+    if not os.path.isdir(inc_root):
+        results.add("S1 头文件扫描", "目录不存在: %s" % inc_root, False)
+        return
+    units = _load_scan_units(inc_root)
+    bad_inc, c99_hits, registered_inc, platform_files = _scan_includes(units)
+    bad_tok = _scan_tokens(units)
+    bad_mac, platform_mac, restored_mac, guarded_mac = _scan_macros(units)
+    gn, gn_owner = _scan_gnu_style(units)
+    compile_files = _scan_builtins(units)
+    _report_s1(results, len(units), bad_inc, registered_inc)
+    _report_s2(results, bad_tok)
+    _report_s3(results, bad_mac, platform_mac, restored_mac, guarded_mac)
+    _report_s4(results, gn, gn_owner)
+    _report_s5(results, platform_files)
+    _report_s6(results, c99_hits)
+    _print_builtin_stats(compile_files)
+    return [rel for rel, _raw, _code in units]
 
 
 def find_cxx(arg_cxx):
@@ -562,6 +655,132 @@ def degraded_compile_checks(repo_root, cxx, results, tmpdir):
     return
 
 
+S12_VOLATILE_FILES = (
+    "cxx14/atomic/atomic.hpp",
+    "cxx14/detail/atomic/atomic_futex.hpp",
+    "cxx14/smart_ptr/shared_ptr_atomic.hpp",
+    "cxx14/concurrency/future.hpp",
+    "cxx14/concurrency/shared_mutex.hpp",
+    "cxx14/concurrency/mutex.hpp",
+    "cxx14/concurrency/thread.hpp",
+    "cxx14/concurrency/condition_variable.hpp",
+)
+
+S12_NEGATIVES = (
+    ("传 order 实参",
+     '#include <cxx14/atomic/atomic.hpp>\n'
+     'int main() { cxx14::atomic<int> __a; '
+     '(void)__a.load(cxx14::memory_order_seq_cst); return 0; }\n',
+     ("memory_order", "no matching", "too many arguments", "not a member")),
+    ("volatile 原子对象",
+     '#include <cxx14/atomic/atomic.hpp>\n'
+     'int main() { volatile cxx14::atomic<int> __a; '
+     '(void)__a.load(); return 0; }\n',
+     ("volatile", "discards qualifiers", "no matching", "deleted")),
+    ("explicit 函数",
+     '#include <cxx14/atomic/atomic.hpp>\n'
+     'int main() { cxx14::atomic<int> __a; '
+     'cxx14::atomic_load_explicit(&__a, '
+     'cxx14::memory_order_seq_cst); return 0; }\n',
+     ("explicit", "memory_order", "not a member", "was not declared")),
+    ("公开 fence",
+     '#include <cxx14/atomic/atomic.hpp>\n'
+     'int main() { cxx14::atomic_thread_fence(); '
+     'cxx14::atomic_signal_fence(); return 0; }\n',
+     ("fence", "not a member", "was not declared", "no matching")),
+)
+
+S12_POSITIVE_SOURCE = (
+    "#include <cstdio>\n"
+    "#include <cxx14/atomic/atomic.hpp>\n"
+    "int main()\n"
+    "{\n"
+    "  cxx14::atomic<int> __i; __i.store(1);\n"
+    "  if (__i.load() != 1) return 2;\n"
+    "  if (__i.exchange(2) != 1 || __i.load() != 2) return 3;\n"
+    "  int __e = 2; if (!__i.compare_exchange_strong(__e, 3) "
+    "|| __i.load() != 3) return 4;\n"
+    "  __i.fetch_add(2); __i.fetch_sub(1); if (__i.load() != 4) return 5;\n"
+    "  cxx14::atomic_flag __f; if (__f.test_and_set()) return 6; __f.clear();\n"
+    "  int __arr[2] = {0, 0}; cxx14::atomic<int*> __p(&__arr[0]);\n"
+    "  __p.fetch_add(1); if (__p.load() != &__arr[1]) return 7;\n"
+    "  (void)cxx14::atomic_is_lock_free(&__i);\n"
+    "  std::printf(\"SINGLE_ORDER_OK %d\\n\", __i.load());\n"
+    "  return 0;\n"
+    "}\n")
+
+
+def _volatile_hits(inc, rel):
+    """S12a：指定文件里词边界匹配的 volatile 命中（零容忍，无按行放行）。
+
+    词边界匹配保证 ``remove_volatile`` 等标识符不是 volatile 关键字，
+    旧实现用子串 "volatile" 会误报（B 类工具误报）。
+    """
+    path = os.path.join(inc, rel)
+    if not os.path.isfile(path):
+        return []
+    code = strip_code(open(path, encoding="utf-8", errors="replace").read())
+    return ["%s:%d volatile" % (rel, lineno)
+            for lineno, line in enumerate(code.splitlines(), 1)
+            if re.search(r"\bvolatile\b", line)]
+
+
+def _s12_static_scan(inc, inc_root):
+    """S12a：静态扫描 memory_order/explicit/fence 与指定文件 volatile。"""
+    banned_pat = re.compile(
+        r"\bmemory_order[A-Za-z_]*\b|\batomic_[a-z_]+_explicit\b|"
+        r"\batomic_thread_fence\b|\batomic_signal_fence\b")
+    all_headers = iter_files(inc_root, (".hpp",))
+    static_bad = []
+    for path in all_headers:
+        rel = rel_posix(path, inc)
+        code = strip_code(read_text(path))
+        for match in banned_pat.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            static_bad.append("%s:%d %s" % (rel, line, match.group(0)))
+    for rel in S12_VOLATILE_FILES:
+        static_bad.extend(_volatile_hits(inc, rel))
+    return all_headers, static_bad
+
+
+def _s12_negative_reason(name, rc, out, hints):
+    """S12b：单条负向用例判定；None = 按预期失败，否则返回违例说明。"""
+    if rc == 0:
+        return "%s：居然编译通过" % name
+    if any(hint in out for hint in hints):
+        return None
+    return "%s：失败原因不符（%s）" % (name, out.splitlines()[-1][:80])
+
+
+def _s12_negatives(cxx, inc, tmpdir):
+    """S12b：负向编译用例（order/volatile/explicit/fence 必须失败）。"""
+    neg_bad = []
+    for name, body, hints in S12_NEGATIVES:
+        tu = os.path.join(tmpdir, "s12_neg_%d.cpp" % len(neg_bad))
+        open(tu, "w").write(body)
+        rc, out = run([cxx, "-std=c++98", "-fsyntax-only", "-I", inc, tu])
+        reason = _s12_negative_reason(name, rc, out, hints)
+        if reason:
+            neg_bad.append(reason)
+    return neg_bad
+
+
+def _s12_positive(cxx, inc, tmpdir, results):
+    """S12c：新 API 正向冒烟（编译+链接+运行）。"""
+    src = os.path.join(tmpdir, "s12_positive.cpp")
+    open(src, "w").write(S12_POSITIVE_SOURCE)
+    exe = os.path.join(tmpdir, "s12_positive")
+    rc, out = run([cxx, "-std=c++98", "-I", inc, src, "-o", exe, "-pthread"])
+    if rc != 0:
+        results.add("S12c 新 API 正向冒烟", "编译/链接失败 rc=%d" % rc,
+                    False, out[:400])
+        return
+    rc, out = run([exe])
+    ok = rc == 0 and "SINGLE_ORDER_OK 4" in out
+    results.add("S12c 新 API 正向冒烟（原子/flag/指针）",
+                "运行 rc=%d" % rc, ok, (out or "")[:300])
+
+
 def single_order_check(repo_root, cxx, results, tmpdir):
     """S12：原子层「单一内存序 seq_cst + 去 volatile」政策门禁。
 
@@ -581,110 +800,17 @@ def single_order_check(repo_root, cxx, results, tmpdir):
     if not os.path.isdir(inc_root):
         results.add(label, "找不到 %s" % inc_root, False)
         return
-
-    # ---- 1) 静态扫描 ----
-    static_bad = []
-    # 这些名字/接口在全部公开头里都不应出现（注释先剔除）
-    banned_pat = re.compile(
-        r"\bmemory_order[A-Za-z_]*\b|\batomic_[a-z_]+_explicit\b|"
-        r"\batomic_thread_fence\b|\batomic_signal_fence\b")
-    all_headers = iter_files(inc_root, (".hpp",))
-    for p in all_headers:
-        rel = rel_posix(p, inc)
-        code = strip_code(read_text(p))
-        for m in banned_pat.finditer(code):
-            line = code.count("\n", 0, m.start()) + 1
-            static_bad.append("%s:%d %s" % (rel, line, m.group(0)))
-    # 指定文件不得出现 volatile（零容忍，无按行放行）
-    vol_files = [
-        "cxx14/atomic/atomic.hpp",
-        "cxx14/detail/atomic/atomic_futex.hpp",
-        "cxx14/smart_ptr/shared_ptr_atomic.hpp",
-        "cxx14/concurrency/future.hpp",
-        "cxx14/concurrency/shared_mutex.hpp",
-        "cxx14/concurrency/mutex.hpp",
-        "cxx14/concurrency/thread.hpp",
-        "cxx14/concurrency/condition_variable.hpp",
-    ]
-    # 零容忍：volatile 在指定文件出现即违规，无按行/按文件放行。
-    for rel in vol_files:
-        p = os.path.join(inc, rel)
-        if not os.path.isfile(p):
-            continue
-        code = strip_code(open(p, encoding="utf-8", errors="replace").read())
-        for lineno, line in enumerate(code.splitlines(), 1):
-            # 词边界匹配：remove_volatile 等标识符不是 volatile 关键字，
-            # 旧实现用子串 "volatile" 会误报（B 类工具误报）。
-            if re.search(r"\bvolatile\b", line):
-                static_bad.append("%s:%d volatile" % (rel, lineno))
+    all_headers, static_bad = _s12_static_scan(inc, inc_root)
     results.add("S12a 静态扫描（memory_order/explicit/fence/volatile=0）",
                 "头文件 %d 个；违例 %d 处（词边界匹配，remove_volatile 等标识符不误报）"
                 % (len(all_headers), len(static_bad)),
                 not static_bad, "；".join(static_bad[:6]),
                 klass=("A" if static_bad else "B"))
-
-    # ---- 2) 负向编译（必须失败） ----
-    negatives = [
-        ("传 order 实参",
-         '#include <cxx14/atomic/atomic.hpp>\n'
-         'int main() { cxx14::atomic<int> __a; (void)__a.load(cxx14::memory_order_seq_cst); return 0; }\n',
-         ("memory_order", "no matching", "too many arguments", "not a member")),
-        ("volatile 原子对象",
-         '#include <cxx14/atomic/atomic.hpp>\n'
-         'int main() { volatile cxx14::atomic<int> __a; (void)__a.load(); return 0; }\n',
-         ("volatile", "discards qualifiers", "no matching", "deleted")),
-        ("explicit 函数",
-         '#include <cxx14/atomic/atomic.hpp>\n'
-         'int main() { cxx14::atomic<int> __a; cxx14::atomic_load_explicit(&__a, cxx14::memory_order_seq_cst); return 0; }\n',
-         ("explicit", "memory_order", "not a member", "was not declared")),
-        ("公开 fence",
-         '#include <cxx14/atomic/atomic.hpp>\n'
-         'int main() { cxx14::atomic_thread_fence(); cxx14::atomic_signal_fence(); return 0; }\n',
-         ("fence", "not a member", "was not declared", "no matching")),
-    ]
-    neg_bad = []
-    for name, body, hints in negatives:
-        tu = os.path.join(tmpdir, "s12_neg_%d.cpp" % len(neg_bad))
-        open(tu, "w").write(body)
-        rc, out = run([cxx, "-std=c++98", "-fsyntax-only",
-                       "-I", inc, tu])
-        if rc == 0:
-            neg_bad.append("%s：居然编译通过" % name)
-        elif not any(h in out for h in hints):
-            neg_bad.append("%s：失败原因不符（%s）" % (name, out.splitlines()[-1][:80]))
+    neg_bad = _s12_negatives(cxx, inc, tmpdir)
     results.add("S12b 负向编译（order/volatile/explicit/fence 必须失败）",
-                "用例 %d 个；违例 %d 个" % (len(negatives), len(neg_bad)),
+                "用例 %d 个；违例 %d 个" % (len(S12_NEGATIVES), len(neg_bad)),
                 not neg_bad, "；".join(neg_bad[:4]))
-
-    # ---- 3) 正向冒烟（编译+链接+运行） ----
-    src = os.path.join(tmpdir, "s12_positive.cpp")
-    open(src, "w").write(
-        "#include <cstdio>\n"
-        "#include <cxx14/atomic/atomic.hpp>\n"
-        "int main()\n"
-        "{\n"
-        "  cxx14::atomic<int> __i; __i.store(1);\n"
-        "  if (__i.load() != 1) return 2;\n"
-        "  if (__i.exchange(2) != 1 || __i.load() != 2) return 3;\n"
-        "  int __e = 2; if (!__i.compare_exchange_strong(__e, 3) || __i.load() != 3) return 4;\n"
-        "  __i.fetch_add(2); __i.fetch_sub(1); if (__i.load() != 4) return 5;\n"
-        "  cxx14::atomic_flag __f; if (__f.test_and_set()) return 6; __f.clear();\n"
-        "  int __arr[2] = {0, 0}; cxx14::atomic<int*> __p(&__arr[0]);\n"
-        "  __p.fetch_add(1); if (__p.load() != &__arr[1]) return 7;\n"
-        "  (void)cxx14::atomic_is_lock_free(&__i);\n"
-        "  std::printf(\"SINGLE_ORDER_OK %d\\n\", __i.load());\n"
-        "  return 0;\n"
-        "}\n")
-    exe = os.path.join(tmpdir, "s12_positive")
-    rc, out = run([cxx, "-std=c++98", "-I", inc, src, "-o", exe, "-pthread"])
-    if rc != 0:
-        results.add("S12c 新 API 正向冒烟", "编译/链接失败 rc=%d" % rc,
-                    False, out[:400])
-        return
-    rc, out = run([exe])
-    ok = rc == 0 and "SINGLE_ORDER_OK 4" in out
-    results.add("S12c 新 API 正向冒烟（原子/flag/指针）",
-                "运行 rc=%d" % rc, ok, (out or "")[:300])
+    _s12_positive(cxx, inc, tmpdir, results)
 
 
 def header_selfcontained_check(repo_root, cxx, results, tmpdir):
@@ -746,6 +872,36 @@ def _find_mingw_cxx():
     return None
 
 
+def _first_error_line(out):
+    """返回编译输出中的首条 error 行；没有则返回空串。"""
+    errors = [line for line in out.splitlines() if "error:" in line][:1]
+    return errors[0] if errors else ""
+
+
+def _cross_row(rel, rc, warns, out):
+    """S11b：单个 Windows 头 mingw 交叉编译结果分类行。"""
+    guard = rc != 0 and not warns and "error: #error" in out
+    if rc == 0 and not warns:
+        state = "PASS"
+    elif guard:
+        state = "UNVERIFIED"
+    elif rc == 0:
+        state = "WARN"
+    else:
+        state = "FAIL"
+    first = warns[0] if warns else _first_error_line(out)
+    return (rel, state, rc, len(warns), first)
+
+
+def _mingw_extra_flags():
+    """解析 CXX14_MINGW_FLAGS 指定的额外交叉编译旗标。"""
+    raw_flags = os.environ.get("CXX14_MINGW_FLAGS", "")
+    if not raw_flags:
+        return []
+    import shlex
+    return shlex.split(raw_flags)
+
+
 def _windows_cross_check(repo_root, results, tmpdir):
     """S11b：用 mingw-w64 目标实际编译 3 个 Windows OS 专属头。
 
@@ -764,38 +920,23 @@ def _windows_cross_check(repo_root, results, tmpdir):
         results.add(label, "未验证（C）：找不到 x86_64-w64-mingw32-g++；"
                     "请安装 mingw-w64 或设 CXX14_MINGW_GXX", False, klass="C")
         return
-    extra = []
-    raw_flags = os.environ.get("CXX14_MINGW_FLAGS", "")
-    if raw_flags:
-        import shlex
-        extra = shlex.split(raw_flags)
+    extra = _mingw_extra_flags()
     inc = os.path.join(repo_root, "include")
     rows = []
     for rel in WINDOWS_OS_HEADERS:
         rc, warns, out = compile_tu(
             cxx, inc, "#include <%s>\nint main() { return 0; }\n" % rel,
             tmpdir, "win_cross.cpp", extra)
-        guard = (rc != 0 and not warns and "error: #error" in out)
-        if rc == 0 and not warns:
-            state = "PASS"
-        elif guard:
-            state = "UNVERIFIED"
-        elif rc == 0:
-            state = "WARN"
-        else:
-            state = "FAIL"
-        rows.append((rel, state, rc, len(warns),
-                     (warns[0] if warns else
-                      ([l for l in out.splitlines() if "error:" in l][:1] or [""])[0])))
-    bad = [r for r in rows if r[1] in ("WARN", "FAIL")]
-    unverified = [r for r in rows if r[1] == "UNVERIFIED"]
+        rows.append(_cross_row(rel, rc, warns, out))
+    bad = [row for row in rows if row[1] in ("WARN", "FAIL")]
+    unverified = [row for row in rows if row[1] == "UNVERIFIED"]
     detail = ("mingw=%s；3 头：PASS %d、告警 %d、未验证 %d、失败 %d"
-              % (cxx, sum(1 for r in rows if r[1] == "PASS"),
-                 sum(1 for r in rows if r[1] == "WARN"),
-                 len(unverified), sum(1 for r in rows if r[1] == "FAIL")))
+              % (cxx, sum(1 for row in rows if row[1] == "PASS"),
+                 sum(1 for row in rows if row[1] == "WARN"),
+                 len(unverified), sum(1 for row in rows if row[1] == "FAIL")))
     hint = "；".join("%s=%s(rc=%d,w=%d)%s" %
-                     (r[0].split("/")[-1], r[1], r[2], r[3],
-                      (" " + r[4][:120]) if r[4] else "") for r in rows)
+                     (row[0].split("/")[-1], row[1], row[2], row[3],
+                      (" " + row[4][:120]) if row[4] else "") for row in rows)
     results.add(label, detail, not bad and not unverified, hint,
                 klass=("C" if unverified and not bad else ("A" if bad else None)))
 
@@ -906,25 +1047,57 @@ def record_msvc_evidence(repo_root):
     return rc_all
 
 
-def _msvc_native_check(repo_root, results, tmpdir):
-    """S11c：MSVC 编译器专属头的真实验证（原生 MSVC，或已录制的原生证据）。"""
-    label = "S11c MSVC 专属头原生编译（cl/clang-cl 或原生证据，未验证=FAIL）"
-    cxx = _find_msvc_cxx()
-    if cxx and not _msvc_toolchain_usable(cxx, tmpdir):
-        cxx = None
-    if cxx:
-        rows = []
-        for rel in WINDOWS_MSVC_HEADERS:
-            rc, nwarn, msg = _compile_msvc_header(cxx, repo_root, rel, tmpdir)
-            rows.append((rel, rc == 0 and nwarn == 0,
-                         "rc=%d,w=%d%s" % (rc, nwarn, (" " + msg) if msg else "")))
-        bad = [r for r in rows if not r[1]]
-        detail = "原生编译器=%s；%d 头：PASS %d、失败 %d" % (
-            os.path.basename(cxx), len(WINDOWS_MSVC_HEADERS),
-            sum(1 for r in rows if r[1]), len(bad))
-        hint = "；".join("%s(%s)" % (r[0].split("/")[-1], r[2]) for r in (bad or rows))
-        results.add(label, detail, not bad, hint, klass=("A" if bad else None))
-        return
+def _msvc_native_result(cxx, repo_root, tmpdir):
+    """S11c 原生路径：编译全部 MSVC 专属头，返回 (detail, hint, ok)。"""
+    rows = []
+    for rel in WINDOWS_MSVC_HEADERS:
+        rc, nwarn, msg = _compile_msvc_header(cxx, repo_root, rel, tmpdir)
+        rows.append((rel, rc == 0 and nwarn == 0,
+                     "rc=%d,w=%d%s" % (rc, nwarn, (" " + msg) if msg else "")))
+    bad = [row for row in rows if not row[1]]
+    detail = "原生编译器=%s；%d 头：PASS %d、失败 %d" % (
+        os.path.basename(cxx), len(WINDOWS_MSVC_HEADERS),
+        sum(1 for row in rows if row[1]), len(bad))
+    hint = "；".join("%s(%s)" % (row[0].split("/")[-1], row[2])
+                    for row in (bad or rows))
+    return detail, hint, not bad
+
+
+def _msvc_evidence_findings(ev, repo_root):
+    """S11c 证据路径：逐头比对 sha256 与录制结果，返回 (stale, missing, fails)。"""
+    stale, missing, fails = [], [], []
+    for rel in WINDOWS_MSVC_HEADERS:
+        item = (ev.get("headers") or {}).get(rel)
+        if not item:
+            missing.append(rel)
+            continue
+        try:
+            current = _sha256_file(os.path.join(repo_root, "include", rel))
+        except OSError:
+            missing.append(rel)
+            continue
+        if item.get("sha256") != current:
+            stale.append(rel)
+        elif item.get("result") != "pass":
+            fails.append(rel)
+    return stale, missing, fails
+
+
+def _msvc_evidence_parts(stale, missing, fails):
+    """S11c 证据路径：把 stale/missing/fails 转成人类可读的明细片段。"""
+    parts = []
+    if stale:
+        parts.append("证据过期（头内容已变，请重新录制）："
+                     + ",".join(os.path.basename(x) for x in stale))
+    if missing:
+        parts.append("证据缺项：" + ",".join(os.path.basename(x) for x in missing))
+    if fails:
+        parts.append("录制结果为失败：" + ",".join(os.path.basename(x) for x in fails))
+    return parts
+
+
+def _msvc_evidence_check(repo_root, results, label):
+    """S11c 证据路径：缺失/损坏/过期/失败分别登记，ok 时放行。"""
     ev_path = _msvc_evidence_path(repo_root)
     if not os.path.isfile(ev_path):
         results.add(label,
@@ -937,105 +1110,90 @@ def _msvc_native_check(repo_root, results, tmpdir):
     except Exception as exc:  # noqa: BLE001 - 证据损坏一律判 C
         results.add(label, "未验证（C）：证据文件无法解析：%s" % exc, False, klass="C")
         return
-    stale, missing, fails = [], [], []
-    for rel in WINDOWS_MSVC_HEADERS:
-        item = (ev.get("headers") or {}).get(rel)
-        if not item:
-            missing.append(rel)
-            continue
-        try:
-            cur = _sha256_file(os.path.join(repo_root, "include", rel))
-        except OSError:
-            missing.append(rel)
-            continue
-        if item.get("sha256") != cur:
-            stale.append(rel)
-        elif item.get("result") != "pass":
-            fails.append(rel)
+    stale, missing, fails = _msvc_evidence_findings(ev, repo_root)
     ok = not (stale or missing or fails)
-    parts = []
-    if stale:
-        parts.append("证据过期（头内容已变，请重新录制）："
-                     + ",".join(os.path.basename(x) for x in stale))
-    if missing:
-        parts.append("证据缺项：" + ",".join(os.path.basename(x) for x in missing))
-    if fails:
-        parts.append("录制结果为失败：" + ",".join(os.path.basename(x) for x in fails))
     detail = "原生 MSVC 证据：%s / %s / %s；sha256 校验 %d/%d" % (
         ev.get("machine", "?"), os.path.basename(str(ev.get("compiler", "?"))),
         ev.get("recorded_at", "?"),
         len(WINDOWS_MSVC_HEADERS) - len(stale) - len(missing),
         len(WINDOWS_MSVC_HEADERS))
-    results.add(label, detail, ok, "；".join(parts), klass=(None if ok else "C"))
+    hint = "；".join(_msvc_evidence_parts(stale, missing, fails))
+    results.add(label, detail, ok, hint, klass=(None if ok else "C"))
 
 
-def libcxx_cross_check(results, tmpdir):
-    """S10：libc++/libc++abi 交叉验证（可选，CXX14_LIBCXX_ROOT 指定前缀）。
+def _msvc_native_check(repo_root, results, tmpdir):
+    """S11c：MSVC 编译器专属头的真实验证（原生 MSVC，或已录制的原生证据）。"""
+    label = "S11c MSVC 专属头原生编译（cl/clang-cl 或原生证据，未验证=FAIL）"
+    cxx = _find_msvc_cxx()
+    if cxx and not _msvc_toolchain_usable(cxx, tmpdir):
+        cxx = None
+    if cxx:
+        detail, hint, ok = _msvc_native_result(cxx, repo_root, tmpdir)
+        results.add(label, detail, ok, hint, klass=("A" if not ok else None))
+        return
+    _msvc_evidence_check(repo_root, results, label)
 
-    libc++ 头/库不是系统安装也能验证：把 libc++-dev / libc++1 的 .deb 用
-    dpkg-deb -x 解包到某前缀后，设置 CXX14_LIBCXX_ROOT=<前缀> 即可。
-    该检查用 clang++（唯一支持 -stdlib=libc++ 的驱动）编译一个冒烟程序并运行。
-    """
+
+LIBCXX_SMOKE_SOURCE = (
+    "#include <cstdio>\n"
+    "#include <string>\n"
+    "#include <cxx14/cxx14.hpp>\n"
+    "int main()\n"
+    "{\n"
+    "  cxx14::shared_ptr<int> p(new int(41));\n"
+    "  cxx14::vector<int> v; v.push_back(1);\n"
+    "  cxx14::bitset<8> b; b.set(2);\n"
+    "  cxx14::mutex m; m.lock(); m.unlock();\n"
+    "  cxx14::exception_ptr ep;\n"
+    "  try { throw std::runtime_error(\"x\"); } catch (...) "
+    "{ ep = cxx14::current_exception(); }\n"
+    "  if (!p || v.size() != 1 || b.count() != 1) return 2;\n"
+    "  if (!ep || ep.CXX14_EXCEPTION_TYPE_CXA() != "
+    "&typeid(std::runtime_error)) return 3;\n"
+    "  std::printf(\"LIBCXX_CROSS_OK %d\\n\", *p);\n"
+    "  return 0;\n"
+    "}\n")
+
+
+def _find_libcxx_root():
+    """定位 libc++ 前缀：优先 CXX14_LIBCXX_ROOT，其次系统安装位置。"""
     root = os.environ.get("CXX14_LIBCXX_ROOT", "")
-    label = "S10 libc++/libc++abi 交叉验证（真实结果，未验证=FAIL）"
-    if not root:
-        # 系统安装的 libc++（/usr/include/c++/v1 + 运行时库）直接可用；否则
-        # 必须显式给 CXX14_LIBCXX_ROOT（解包前缀），不能静默 PASS。
-        for cand in ("/", "/usr", "/usr/local"):
-            if (os.path.isdir(os.path.join(cand, "usr", "include", "c++", "v1"))
-                    or os.path.isdir(os.path.join(cand, "include", "c++", "v1"))):
-                root = cand
-                break
-    if not root or not os.path.isdir(root):
-        results.add(label, "未验证（C）：未设置 CXX14_LIBCXX_ROOT 且系统无 "
-                    "libc++ 头；libc++/libc++abi 交叉编译未执行，保持 FAIL",
-                    False, klass="C")
-        return
-    cxx = None
+    if root:
+        return root
+    # 系统安装的 libc++（/usr/include/c++/v1 + 运行时库）直接可用；否则
+    # 必须显式给 CXX14_LIBCXX_ROOT（解包前缀），不能静默 PASS。
+    for cand in ("/", "/usr", "/usr/local"):
+        if (os.path.isdir(os.path.join(cand, "usr", "include", "c++", "v1"))
+                or os.path.isdir(os.path.join(cand, "include", "c++", "v1"))):
+            return cand
+    return ""
+
+
+def _find_clang_cxx():
+    """在 PATH 中查找 clang++/clang（libc++ 交叉验证的驱动）。"""
     for cand in ("clang++", "clang"):
-        for d in os.environ.get("PATH", "").split(os.pathsep):
-            if d and os.path.exists(os.path.join(d, cand)):
-                cxx = os.path.join(d, cand)
-                break
-        if cxx:
-            break
-    if not cxx:
-        results.add(label, "未验证（C）：找不到 clang++，libc++ 交叉编译未执行，"
-                    "保持 FAIL", False, klass="C")
-        return
-    inc = os.path.join(root, "usr", "include", "c++", "v1")
+        for directory in os.environ.get("PATH", "").split(os.pathsep):
+            if directory and os.path.exists(os.path.join(directory, cand)):
+                return os.path.join(directory, cand)
+    return None
+
+
+def _find_libcxx_libdir(root):
+    """在 libc++ 前缀下查找含 libc++.so* 的库目录；找不到返回 None。"""
     libdirs = []
     for base in ("usr/lib/llvm-*/lib", "usr/lib/x86_64-linux-gnu",
                  "usr/lib64", "usr/lib"):
         libdirs.extend(glob.glob(os.path.join(root, base)))
-    libdir = None
-    for d in libdirs:
-        if glob.glob(os.path.join(d, "libc++.so*")):
-            libdir = d
-            break
-    if not (os.path.isdir(inc) and libdir):
-        results.add(label, "未验证（C）：%s 下找不到 libc++ 头/库，保持 FAIL"
-                    % root, False, "需要 libc++-*-dev 与 libc++1 解包",
-                    klass="C")
-        return
+    for directory in libdirs:
+        if glob.glob(os.path.join(directory, "libc++.so*")):
+            return directory
+    return None
+
+
+def _libcxx_run_smoke(results, label, cxx, inc, libdir, tmpdir):
+    """S10：编译并运行 libc++ 交叉冒烟程序（含 exception_ptr/mutex/vector）。"""
     src = os.path.join(tmpdir, "libcxx_cross.cpp")
-    open(src, "w").write(
-        "#include <cstdio>\n"
-        "#include <string>\n"
-        "#include <cxx14/cxx14.hpp>\n"
-        "int main()\n"
-        "{\n"
-        "  cxx14::shared_ptr<int> p(new int(41));\n"
-        "  cxx14::vector<int> v; v.push_back(1);\n"
-        "  cxx14::bitset<8> b; b.set(2);\n"
-        "  cxx14::mutex m; m.lock(); m.unlock();\n"
-        "  cxx14::exception_ptr ep;\n"
-        "  try { throw std::runtime_error(\"x\"); } catch (...) { ep = cxx14::current_exception(); }\n"
-        "  if (!p || v.size() != 1 || b.count() != 1) return 2;\n"
-        "  if (!ep || ep.CXX14_EXCEPTION_TYPE_CXA() != &typeid(std::runtime_error)) return 3;\n"
-        "  std::printf(\"LIBCXX_CROSS_OK %d\\n\", *p);\n"
-        "  return 0;\n"
-        "}\n")
+    open(src, "w").write(LIBCXX_SMOKE_SOURCE)
     exe = os.path.join(tmpdir, "libcxx_cross")
     repo_inc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
         __file__))), "include")
@@ -1053,111 +1211,150 @@ def libcxx_cross_check(results, tmpdir):
                 ok, (out or "")[:300])
 
 
+def libcxx_cross_check(results, tmpdir):
+    """S10：libc++/libc++abi 交叉验证（可选，CXX14_LIBCXX_ROOT 指定前缀）。
+
+    libc++ 头/库不是系统安装也能验证：把 libc++-dev / libc++1 的 .deb 用
+    dpkg-deb -x 解包到某前缀后，设置 CXX14_LIBCXX_ROOT=<前缀> 即可。
+    该检查用 clang++（唯一支持 -stdlib=libc++ 的驱动）编译一个冒烟程序并运行。
+    """
+    label = "S10 libc++/libc++abi 交叉验证（真实结果，未验证=FAIL）"
+    root = _find_libcxx_root()
+    if not root or not os.path.isdir(root):
+        results.add(label, "未验证（C）：未设置 CXX14_LIBCXX_ROOT 且系统无 "
+                    "libc++ 头；libc++/libc++abi 交叉编译未执行，保持 FAIL",
+                    False, klass="C")
+        return
+    cxx = _find_clang_cxx()
+    if not cxx:
+        results.add(label, "未验证（C）：找不到 clang++，libc++ 交叉编译未执行，"
+                    "保持 FAIL", False, klass="C")
+        return
+    inc = os.path.join(root, "usr", "include", "c++", "v1")
+    libdir = _find_libcxx_libdir(root)
+    if not (os.path.isdir(inc) and libdir):
+        results.add(label, "未验证（C）：%s 下找不到 libc++ 头/库，保持 FAIL"
+                    % root, False, "需要 libc++-*-dev 与 libc++1 解包",
+                    klass="C")
+        return
+    _libcxx_run_smoke(results, label, cxx, inc, libdir, tmpdir)
+
+
+def _selftest_tree(tmp):
+    """构造 selftest 合成树：违规树 + 各类 owner/正例/反例头文件。"""
+    inc = os.path.join(tmp, "include", "cxx14")
+    os.makedirs(os.path.join(inc, "demo"))
+    with open(os.path.join(inc, "demo", "bad.hpp"), "w", encoding="utf-8") as fh:
+        fh.write("#include <pthread.h>\n"
+                 "#include <cxx14/detail/platform/detect.hpp>\n"
+                 "#define nullptr 0\n"
+                 "#define CXX14_OK 1\n"
+                 "static inline void f() { __asm__ __volatile__(\"nop\"); }\n")
+    os.makedirs(os.path.join(inc, "detail", "platform", "compiler"))
+    with open(os.path.join(inc, "detail", "platform", "compiler", "ok.hpp"),
+              "w", encoding="utf-8") as fh:
+        fh.write("#include <pthread.h>\nstatic int x;\n")
+    # 已登记 MSVC 专属头例外（B 类）正/反例：仅放行确切的
+    # (atomic_backend.hpp, <atomic>) 登记对；其它文件的同名 <atomic>
+    # 必须仍是 UNKNOWN/FAIL（证明例外不放宽）。
+    with open(os.path.join(inc, "detail", "platform", "compiler",
+                           "atomic_backend.hpp"), "w",
+              encoding="utf-8") as fh:
+        fh.write("#include <atomic>\nstatic int ab_marker;\n")
+    with open(os.path.join(inc, "demo", "atomic_leak.hpp"), "w",
+              encoding="utf-8") as fh:
+        fh.write("#include <atomic>\n")
+    # 平台层 compat 目录的旧名别名仍按平台 owner 规则放行（与 S4 无关）。
+    os.makedirs(os.path.join(inc, "detail", "platform", "compat"))
+    with open(os.path.join(inc, "detail", "platform", "compat",
+                           "raw_names.hpp"), "w", encoding="utf-8") as fh:
+        fh.write("#define __compat_alias CXX14_OK\n")
+    # S4 反例：任何头（含 detail/）使用 GNU 风格设施都必须判真实违规（A）。
+    with open(os.path.join(inc, "demo", "uses_gnu.hpp"),
+              "w", encoding="utf-8") as fh:
+        fh.write("namespace cxx14 { namespace demo {\n"
+                 "typedef __gnu_cxx::__mutex mutex_alias;\n} }\n")
+    # S3 正例：公共头里的瞬时词汇桥（同文件稍后 #undef 恢复）不算泄漏。
+    with open(os.path.join(inc, "demo", "restored_vocab.hpp"),
+              "w", encoding="utf-8") as fh:
+        fh.write("#define __restored_vocab 1\n"
+                 "static int restored_vocab_marker;\n"
+                 "#undef __restored_vocab\n")
+    # S3 正例：同名 #ifndef 守卫的宿主词汇回退（宿主缺失才补）。
+    with open(os.path.join(inc, "demo", "guarded_vocab.hpp"),
+              "w", encoding="utf-8") as fh:
+        fh.write("#ifndef __host_vocab_fallback\n"
+                 "# define __host_vocab_fallback 1\n"
+                 "#endif\n")
+
+
+def _selftest_cases(results):
+    """selftest 断言矩阵：违规必须 FAIL；owner/登记/恢复规则不得误报。"""
+    rows = {row["item"]: row for row in results.rows}
+    cases = [
+        ("违规树：S1 平台头越界必须 FAIL",
+         rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["ok"] is False),
+        ("违规树：S3 非 CXX14_ 宏必须 FAIL",
+         rows["S3 public 头 #define 一律 CXX14_ 前缀"]["ok"] is False),
+        ("owner 目录平台头不误报",
+         "cxx14/detail/platform/compiler/ok.hpp" not in
+         rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
+        ("已登记 MSVC 专属头仅放行确切登记对、不放宽其它文件",
+         "atomic_backend.hpp" not in
+         rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]
+         and "atomic_leak.hpp" in
+         rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
+        ("S3 compat owner 兼容别名不误报",
+         "__compat_alias" not in
+         rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]
+         and "raw_names.hpp" not in
+         rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
+        ("S3 同文件 #undef 恢复的瞬时词汇桥不误报",
+         "__restored_vocab" not in
+         rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
+        ("S3 同名 #ifndef 宿主词汇回退不误报",
+         "__host_vocab_fallback" not in
+         rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
+        ("S4 任意头使用 GNU 风格设施均 FAIL(A)",
+         rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["ok"]
+         is False
+         and "uses_gnu.hpp" in
+         rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["hint"]),
+        ("无 per-file/存量放行名单",
+         not any(hasattr(sys.modules[__name__], n) for n in
+                 ("PLATFORM_" + "ALLOWED", "COMPAT_" + "MACRO_ALLOW",
+                  "vol_" + "allow", "LINK_" + "ALLOW_SYMS"))),
+        ("无放行参数（" + "--" + "allowlist/" + "--" + "baseline 等）",
+         not any(x in open(__file__, encoding="utf-8").read()
+                 for x in ("--" + "allowlist", "--" + "baseline"))),
+        ("违规总体必须 FAIL", results.summary(strict_c=True) != 0),
+        ("S7 专有扩展符号任何平台判真实违规(A)",
+         classify_link_symbols(["_ZN9__gnu_cxx17__normal_iterator"],
+                               mingw=True)[1] == "A"),
+        ("S7 非 MinGW 的标准实现符号判真实违规(A)",
+         classify_link_symbols(["_ZNSt7__cxx1112basic_stringIcSt11char_"
+                                "traitsIcESaIcEE9_M_createERyy"],
+                               mingw=False)[1] == "A"),
+        ("S7 MinGW 宿主实现差异登记 C 类未验证",
+         classify_link_symbols(["_ZSt19__throw_logic_errorPKc"],
+                               mingw=True)[1] == "C"),
+        ("S7 无符号时 PASS（klass=None）",
+         classify_link_symbols([], mingw=True) == ([], None, "")),
+    ]
+    return cases
+
+
 def selftest():
     """合成树证明：违规必须 FAIL；常量里不存在任何允许名单/放行分支。"""
-    import shutil
     tmp = tempfile.mkdtemp(prefix="std_deps_selftest_")
     try:
-        inc = os.path.join(tmp, "include", "cxx14")
-        os.makedirs(os.path.join(inc, "demo"))
-        with open(os.path.join(inc, "demo", "bad.hpp"), "w", encoding="utf-8") as fh:
-            fh.write("#include <pthread.h>\n"
-                     "#include <cxx14/detail/platform/detect.hpp>\n"
-                     "#define nullptr 0\n"
-                     "#define CXX14_OK 1\n"
-                     "static inline void f() { __asm__ __volatile__(\"nop\"); }\n")
-        os.makedirs(os.path.join(inc, "detail", "platform", "compiler"))
-        with open(os.path.join(inc, "detail", "platform", "compiler", "ok.hpp"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("#include <pthread.h>\nstatic int x;\n")
-        # 已登记 MSVC 专属头例外（B 类）正/反例：仅放行确切的
-        # (atomic_backend.hpp, <atomic>) 登记对；其它文件的同名 <atomic>
-        # 必须仍是 UNKNOWN/FAIL（证明例外不放宽）。
-        with open(os.path.join(inc, "detail", "platform", "compiler",
-                               "atomic_backend.hpp"), "w",
-                  encoding="utf-8") as fh:
-            fh.write("#include <atomic>\nstatic int ab_marker;\n")
-        with open(os.path.join(inc, "demo", "atomic_leak.hpp"), "w",
-                  encoding="utf-8") as fh:
-            fh.write("#include <atomic>\n")
-        # 平台层 compat 目录的旧名别名仍按平台 owner 规则放行（与 S4 无关）。
-        os.makedirs(os.path.join(inc, "detail", "platform", "compat"))
-        with open(os.path.join(inc, "detail", "platform", "compat",
-                               "raw_names.hpp"), "w", encoding="utf-8") as fh:
-            fh.write("#define __compat_alias CXX14_OK\n")
-        # S4 反例：任何头（含 detail/）使用 GNU 风格设施都必须判真实违规（A）。
-        with open(os.path.join(inc, "demo", "uses_gnu.hpp"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("namespace cxx14 { namespace demo {\n"
-                     "typedef __gnu_cxx::__mutex mutex_alias;\n} }\n")
-        # S3 正例：公共头里的瞬时词汇桥（同文件稍后 #undef 恢复）不算泄漏。
-        with open(os.path.join(inc, "demo", "restored_vocab.hpp"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("#define __restored_vocab 1\n"
-                     "static int restored_vocab_marker;\n"
-                     "#undef __restored_vocab\n")
-        # S3 正例：同名 #ifndef 守卫的宿主词汇回退（宿主缺失才补）。
-        with open(os.path.join(inc, "demo", "guarded_vocab.hpp"),
-                  "w", encoding="utf-8") as fh:
-            fh.write("#ifndef __host_vocab_fallback\n"
-                     "# define __host_vocab_fallback 1\n"
-                     "#endif\n")
+        _selftest_tree(tmp)
         results = Result()
         headers = scan(tmp, results)
-        rows = {r["item"]: r for r in results.rows}
-        cases = [
-            ("违规树：S1 平台头越界必须 FAIL",
-             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["ok"] is False),
-            ("违规树：S3 非 CXX14_ 宏必须 FAIL",
-             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["ok"] is False),
-            ("owner 目录平台头不误报",
-             "cxx14/detail/platform/compiler/ok.hpp" not in
-             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
-            ("已登记 MSVC 专属头仅放行确切登记对、不放宽其它文件",
-             "atomic_backend.hpp" not in
-             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]
-             and "atomic_leak.hpp" in
-             rows["S1 include 分类（UNKNOWN/平台/ABI 头违规）"]["hint"]),
-            ("S3 compat owner 兼容别名不误报",
-             "__compat_alias" not in
-             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]
-             and "raw_names.hpp" not in
-             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
-            ("S3 同文件 #undef 恢复的瞬时词汇桥不误报",
-             "__restored_vocab" not in
-             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
-            ("S3 同名 #ifndef 宿主词汇回退不误报",
-             "__host_vocab_fallback" not in
-             rows["S3 public 头 #define 一律 CXX14_ 前缀"]["hint"]),
-            ("S4 任意头使用 GNU 风格设施均 FAIL(A)",
-             rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["ok"]
-             is False
-             and "uses_gnu.hpp" in
-             rows["S4 本库 GNU 风格设施（应为 0，禁止信息项掩盖）"]["hint"]),
-            ("无 per-file/存量放行名单",
-             not any(hasattr(sys.modules[__name__], n) for n in
-                     ("PLATFORM_" + "ALLOWED", "COMPAT_" + "MACRO_ALLOW",
-                      "vol_" + "allow", "LINK_" + "ALLOW_SYMS"))),
-            ("无放行参数（" + "--" + "allowlist/" + "--" + "baseline 等）",
-             not any(x in open(__file__, encoding="utf-8").read()
-                     for x in ("--" + "allowlist", "--" + "baseline"))),
-            ("违规总体必须 FAIL", results.summary(strict_c=True) != 0),
-            ("S7 专有扩展符号任何平台判真实违规(A)",
-             classify_link_symbols(["_ZN9__gnu_cxx17__normal_iterator"],
-                                   mingw=True)[1] == "A"),
-            ("S7 非 MinGW 的标准实现符号判真实违规(A)",
-             classify_link_symbols(["_ZNSt7__cxx1112basic_stringIcSt11char_"
-                                    "traitsIcESaIcEE9_M_createERyy"],
-                                   mingw=False)[1] == "A"),
-            ("S7 MinGW 宿主实现差异登记 C 类未验证",
-             classify_link_symbols(["_ZSt19__throw_logic_errorPKc"],
-                                   mingw=True)[1] == "C"),
-            ("S7 无符号时 PASS（klass=None）",
-             classify_link_symbols([], mingw=True) == ([], None, "")),
-        ]
-        bad = [n for n, ok in cases if not ok]
-        for n, ok in cases:
-            print("  %-58s %s" % (n, "PASS" if ok else "FAIL"))
+        cases = _selftest_cases(results)
+        bad = [name for name, ok in cases if not ok]
+        for name, ok in cases:
+            print("  %-58s %s" % (name, "PASS" if ok else "FAIL"))
         print("\n[probe_std_deps selftest] 头文件 %d；PASS %d/%d"
               % (len(headers), len(cases) - len(bad), len(cases)))
         return 0 if not bad else 1
