@@ -315,110 +315,155 @@ def _logical_lines(lines):
     return out
 
 
+def _violation(rel, rule, lineno, token, snippet):
+    """构造一条违规记录（统一去首尾空白并把 snippet 截断到 160 字符）。"""
+    return {
+        "file": rel,
+        "rule": rule,
+        "line": lineno,
+        "token": token,
+        "snippet": (snippet or "").strip()[:160],
+    }
+
+
+def _line_of(code, pos):
+    return code.count("\n", 0, pos) + 1
+
+
+def _line_text(lines, lineno):
+    """物理行文本；越界返回空串（与历史 snippet 口径一致）。"""
+    return lines[lineno - 1] if lineno <= len(lines) else ""
+
+
+def _scan_code_tokens(rel, rule, regex, code, lines):
+    """R1/R3/R4 共用：在去注释代码上按物理行记 token 违规。"""
+    out = []
+    for m in regex.finditer(code):
+        lineno = _line_of(code, m.start())
+        out.append(_violation(rel, rule, lineno, m.group(0),
+                              _line_text(lines, lineno)))
+    return out
+
+
+def _scan_system_headers(rel, include_lines):
+    """R2：逻辑行上的系统头 include（`#include \\` 续行不得绕过）。"""
+    out = []
+    for lineno, line in _logical_lines(include_lines):
+        m = INCLUDE_LINE_RE.match(line)
+        if m and is_system_header(m.group(1)):
+            out.append(_violation(rel, "system_header", lineno,
+                                  m.group(1).strip(), line))
+    return out
+
+
+def _unique_tokens(regex, text):
+    """按出现顺序返回 text 中 regex 命中的去重 token。"""
+    out, seen = [], set()
+    for m in regex.finditer(text):
+        token = m.group(0)
+        if token in seen:
+            continue
+        seen.add(token)
+        out.append(token)
+    return out
+
+
+def _scan_dialect_directives(rel, logical):
+    """R5：预处理指令（#if/#ifdef/#define/...）上的语言标准版本宏。"""
+    out = []
+    for lineno, text in logical:
+        m = PREPROC_DIRECTIVE_RE.match(text)
+        if not m:
+            continue
+        for token in _unique_tokens(DIALECT_MACRO_RE, m.group("body")):
+            out.append(_violation(rel, "dialect_if", lineno, token, text))
+    return out
+
+
+def _identity_branch_body(line):
+    """R5+ 待判文本：条件行取条件体，`#define/#undef` 行取整行，否则 None。"""
+    m = CONDITIONAL_LINE_RE.match(line)
+    if m:
+        return m.group(1)
+    if DEFINE_LINE_RE.match(line) or UNDEF_LINE_RE.match(line):
+        return line
+    return None
+
+
+def _scan_business_identity(rel, logical):
+    """R5+：公共业务头条件行/宏定义行里的身份与后端选择宏。
+
+    先查能力宏白名单（库内合法能力派发），再查显式例外表 (文件, 宏)；
+    普通代码里的身份宏使用不判（合法的值比较/初始化器）。
+    """
+    out = []
+    for lineno, text in logical:
+        body = _identity_branch_body(text)
+        if body is None:
+            continue
+        for token in _unique_tokens(MACRO_TOKEN_RE, body):
+            if _matches_any(BUSINESS_ALLOWED_CAPABILITY_PATTERNS, token):
+                continue
+            if not _matches_any(BUSINESS_FORBIDDEN_IDENTITY_PATTERNS, token):
+                continue
+            if (rel, token) in _R5_EXCEPTION_MAP:
+                continue
+            out.append(_violation(rel, "identity_branch", lineno, token, text))
+    return out
+
+
+def _scan_capability_branch(rel, logical):
+    """R5+（select/平台核心）：#if CXX14_PLATFORM_*/CXX14_HAS_* 必须 FAIL。"""
+    out = []
+    for lineno, text in logical:
+        m = CONDITIONAL_LINE_RE.match(text)
+        if not m:
+            continue
+        for cm in CAPABILITY_MACRO_RE.finditer(m.group(1)):
+            out.append(_violation(rel, "identity_branch", lineno,
+                                  cm.group(0), text))
+    return out
+
+
+def _owned_rules(zone):
+    """该路径 zone 声明的 owner 规则（不在集合内的规则对该 zone 生效）。"""
+    rules = set()
+    for rule, zones in RULE_OWNER_ZONES.items():
+        if zone in zones:
+            rules.add(rule)
+    return frozenset(rules)
+
+
 def scan_header(rel, raw_text):
     """扫描单个头文件，返回违规列表（R1–R5 + R5+；仓库级规则见 scan_repo）。"""
     code = strip_code(raw_text)
     lines = code.splitlines()
-    include_text = strip_comments(raw_text)
-    include_lines = include_text.splitlines()
+    include_lines = strip_comments(raw_text).splitlines()
     zone = classify_zone(rel)
+    owned = _owned_rules(zone)
     violations = []
 
-    def owned(rule):
-        return zone in RULE_OWNER_ZONES.get(rule, ())
-
-    def add(rule, lineno, token, snippet):
-        violations.append({
-            "file": rel,
-            "rule": rule,
-            "line": lineno,
-            "token": token,
-            "snippet": (snippet or "").strip()[:160],
-        })
-
-    def line_of(pos):
-        return code.count("\n", 0, pos) + 1
-
-    if not owned("raw_macro"):
-        for m in RAW_PLATFORM_MACRO_RE.finditer(code):
-            ln = line_of(m.start())
-            add("raw_macro", ln, m.group(0),
-                lines[ln - 1] if ln <= len(lines) else "")
-
-    if not owned("system_header"):
-        # HUNT-R3：逻辑行解析，`#include \\` + 系统头名不得绕过。
-        for ln, line in _logical_lines(include_lines):
-            m = INCLUDE_LINE_RE.match(line)
-            if m and is_system_header(m.group(1)):
-                add("system_header", ln, m.group(1).strip(), line)
-
-    if not owned("attribute"):
-        for m in ATTRIBUTE_RE.finditer(code):
-            ln = line_of(m.start())
-            add("attribute", ln, m.group(0),
-                lines[ln - 1] if ln <= len(lines) else "")
-
-    if not owned("inline_asm"):
-        for m in INLINE_ASM_RE.finditer(code):
-            ln = line_of(m.start())
-            add("inline_asm", ln, m.group(0),
-                lines[ln - 1] if ln <= len(lines) else "")
+    if "raw_macro" not in owned:
+        violations.extend(_scan_code_tokens(
+            rel, "raw_macro", RAW_PLATFORM_MACRO_RE, code, lines))
+    if "system_header" not in owned:
+        violations.extend(_scan_system_headers(rel, include_lines))
+    if "attribute" not in owned:
+        violations.extend(_scan_code_tokens(
+            rel, "attribute", ATTRIBUTE_RE, code, lines))
+    if "inline_asm" not in owned:
+        violations.extend(_scan_code_tokens(
+            rel, "inline_asm", INLINE_ASM_RE, code, lines))
 
     logical = _logical_lines(lines)
-
-    if not owned("dialect_if"):
-        for ln, text in logical:
-            m = PREPROC_DIRECTIVE_RE.match(text)
-            if not m:
-                continue
-            seen = set()
-            for dm in DIALECT_MACRO_RE.finditer(m.group("body")):
-                token = dm.group(0)
-                if token in seen:
-                    continue
-                seen.add(token)
-                add("dialect_if", ln, token, text)
-
-    # R5+：公共业务头的身份/选择分支。select/ 与平台核心仍按旧 R5 纪律
+    if "dialect_if" not in owned:
+        violations.extend(_scan_dialect_directives(rel, logical))
+    # R5+：公共业务头的身份/选择分支；select/ 与平台核心仍按旧 R5 纪律
     # （不得 #if CXX14_PLATFORM_*/CXX14_HAS_*，能力判断走 platform_traits）。
     if is_public_business(rel):
-        # HUNT-R3：条件行之外，`#define` 宏体（别名隐藏身份宏）与身份宏定义名
-        # 同样构成绕过；普通代码中的使用不判（库内合法用它做能力派发：如
-        # CXX14_PLATFORM_ID 的值比较 / CXX14_GTHREAD_*_INIT 初始化器）。
-        for ln, text in logical:
-            m = CONDITIONAL_LINE_RE.match(text)
-            if m:
-                body = m.group(1)
-            else:
-                dm = DEFINE_LINE_RE.match(text) or UNDEF_LINE_RE.match(text)
-                if not dm:
-                    continue
-                body = text
-            seen = set()
-            for cm in MACRO_TOKEN_RE.finditer(body):
-                token = cm.group(0)
-                if token in seen:
-                    continue
-                seen.add(token)
-                if (m is None and dm and token == dm.group(1)
-                        and token.startswith("CXX14_")):
-                    pass  # 身份宏定义名也判（下方 forbidden 过滤决定）
-                if _matches_any(BUSINESS_ALLOWED_CAPABILITY_PATTERNS, token):
-                    continue
-                if not _matches_any(BUSINESS_FORBIDDEN_IDENTITY_PATTERNS,
-                                    token):
-                    continue
-                if (rel, token) in _R5_EXCEPTION_MAP:
-                    continue
-                add("identity_branch", ln, token, text)
+        violations.extend(_scan_business_identity(rel, logical))
     elif zone in ("select", "platform_core"):
-        for ln, text in logical:
-            m = CONDITIONAL_LINE_RE.match(text)
-            if not m:
-                continue
-            for cm in CAPABILITY_MACRO_RE.finditer(m.group(1)):
-                add("identity_branch", ln, cm.group(0), text)
-
+        violations.extend(_scan_capability_branch(rel, logical))
     return violations
 
 
@@ -529,6 +574,58 @@ def _generated_family(name, all_defs, repo_texts):
     return False
 
 
+def _header_define_index(header_texts):
+    """-> {宏名: [(rel, line)]}：库头里 `#define CXX14_*` 的定义位置。"""
+    defs = {}
+    for rel, text in header_texts.items():
+        for lineno, name in _collect_defines(text):
+            if not name.startswith("CXX14_"):
+                continue
+            defs.setdefault(name, []).append((rel, lineno))
+    return defs
+
+
+def _referenced_names(repo_texts, header_defs):
+    """-> 真正消费宏名的引用集合（`#define` 被定义名位置不算引用）。"""
+    refs = set()
+    for text in repo_texts.values():
+        for m in MACRO_TOKEN_RE.finditer(text):
+            name = m.group(1)
+            if name not in header_defs:
+                continue
+            if _is_define_name_position(text, m.start(), name):
+                continue
+            refs.add(name)
+    return refs
+
+
+def _undef_names(repo_texts):
+    """-> 仓库代码里出现 `#undef` 的宏名集合（窗口宏结构排除）。"""
+    names = set()
+    for text in repo_texts.values():
+        names |= _collect_undefs(text)
+    return names
+
+
+def _is_dead_macro(name, referenced, undef_names, contract, header_defs,
+                   repo_texts):
+    """单宏死宏判定：有引用/窗口/契约例外/生成族 → 不算死宏。"""
+    if name in referenced or name in contract or name in undef_names:
+        return False
+    return not _generated_family(name, header_defs, repo_texts)
+
+
+def _dead_macro_violation(name, sites):
+    return {
+        "file": ", ".join(sorted(set(p for p, _l in sites))),
+        "rule": "dead_macro",
+        "line": sites[0][1],
+        "token": name,
+        "snippet": "定义后零引用（%s）" % ", ".join(
+            "%s:%d" % (p, ln) for p, ln in sites[:3]),
+    }
+
+
 def scan_dead_macros(header_texts, repo_texts):
     """R7：库头定义后全仓（代码）零引用 → FAIL。
 
@@ -536,57 +633,19 @@ def scan_dead_macros(header_texts, repo_texts):
     根；tests/src rel 为仓库相对路径）。排除：窗口宏（定义 + 同仓 #undef）、
     生成族（数字后缀/宏拼接表）、显式契约例外表。
     """
-    header_defs = {}      # name -> [(rel, line)]
-    def_name_positions = set()   # (rel, line) 中作为被定义名的位置不参与引用
     header_texts = {rel: strip_code(text)
                     for rel, text in header_texts.items()}
-    repo_texts = {rel: strip_code(text) for rel, text in repo_texts.items()}
-    for rel, text in header_texts.items():
-        for ln, name in _collect_defines(text):
-            if not name.startswith("CXX14_"):
-                continue
-            header_defs.setdefault(name, []).append((rel, ln))
-            def_name_positions.add((rel, ln, name))
+    header_defs = _header_define_index(header_texts)
     if not header_defs:
         return []
-
-    undef_anywhere = set()
-    for text in repo_texts.values():
-        undef_anywhere |= _collect_undefs(text)
-    # 另：定义文件自身的 #undef 也计入（同一窗口）。
+    repo_texts = {rel: strip_code(text) for rel, text in repo_texts.items()}
+    referenced = _referenced_names(repo_texts, header_defs)
+    undef_names = _undef_names(repo_texts)
     contract = dict(DEAD_MACRO_CONTRACT_EXCEPTIONS)
-
-    refs = {}
-    for rel, text in repo_texts.items():
-        for m in MACRO_TOKEN_RE.finditer(text):
-            name = m.group(1)
-            if name not in header_defs:
-                continue
-            ln = text.count("\n", 0, m.start()) + 1
-            if (rel, ln, name) in def_name_positions or _is_define_name_position(
-                    text, m.start(), name):
-                # 引用的不是某个宏的“被定义名”时仍计数；这里仅跳过被定义名。
-                if _is_define_name_position(text, m.start(), name):
-                    continue
-            refs[name] = refs.get(name, 0) + 1
-
-    violations = []
-    for name, sites in sorted(header_defs.items()):
-        if refs.get(name):
-            continue
-        if name in undef_anywhere or name in contract:
-            continue
-        if _generated_family(name, header_defs, repo_texts):
-            continue
-        violations.append({
-            "file": ", ".join(sorted(set(p for p, _l in sites))),
-            "rule": "dead_macro",
-            "line": sites[0][1],
-            "token": name,
-            "snippet": "定义后零引用（%s）" % ", ".join(
-                "%s:%d" % (p, ln) for p, ln in sites[:3]),
-        })
-    return violations
+    return [_dead_macro_violation(name, sites)
+            for name, sites in sorted(header_defs.items())
+            if _is_dead_macro(name, referenced, undef_names, contract,
+                              header_defs, repo_texts)]
 
 
 def scan_duplicate_conditions(header_texts):
@@ -790,85 +849,99 @@ static inline void demo2(void) { __asm__ volatile("nop"); }
 """
 
 
-def selftest():
-    """合成违规自检：违规必须检出并判 FAIL；无宽白名单/目录级放行分支。"""
-    results = Result()
+def _selftest_case(results, name, rel, text, expect_rules):
+    """登记一条 scan_header 自检：违规规则集合必须与期望完全一致。"""
+    got = sorted({v["rule"] for v in scan_header(rel, text)})
+    exp = sorted(set(expect_rules))
+    results.add("自检：" + name,
+                "检出 %s" % (",".join(got) if got else "无"),
+                got == exp, "期望 %s，实际 %s" % (exp, got))
 
-    def case(name, rel, text, expect_rules):
-        got = sorted({v["rule"] for v in scan_header(rel, text)})
-        exp = sorted(set(expect_rules))
-        results.add("自检：" + name,
-                    "检出 %s" % (",".join(got) if got else "无"),
-                    got == exp, "期望 %s，实际 %s" % (exp, got))
-        return got
 
-    case("公共业务头六类违规全检出（含 R5+ 身份分支）",
-         "cxx14/demo/bad.hpp", SELFTEST_BUSINESS_BAD,
-         ("attribute", "dialect_if", "identity_branch", "inline_asm",
-          "raw_macro", "system_header"))
-    case("公共业务头能力宏零误报", "cxx14/demo/clean.hpp",
-         SELFTEST_BUSINESS_CLEAN, ())
-    case("R5+ 架构身份宏 CXX14_ARCH_* 必须检出（R2 补登记）",
-         "cxx14/demo/arch.hpp",
-         "#if CXX14_ARCH_X86\n#endif\n", ("identity_branch",))
-    case("R5+ CXX14_COMPILER_KNOWN 登记为能力宏（零误报）",
-         "cxx14/demo/known.hpp",
-         "#if CXX14_COMPILER_KNOWN\n#endif\n", ())
-    case("R5+ 例外表允许 atomic 公开头后端分派",
-         "cxx14/atomic/atomic.hpp", SELFTEST_BUSINESS_ATOMIC_EXCEPTION, ())
-    case("detect.hpp 原始宏合法", "cxx14/detail/platform/detect.hpp",
-         SELFTEST_DETECT_OK, ())
-    case("detect.hpp 系统头/裸属性不允许", "cxx14/detail/platform/detect.hpp",
-         SELFTEST_DETECT_BAD, ("system_header", "attribute"))
-    case("os 后端系统头/原始宏/属性/asm/身份分支合法",
-         "cxx14/detail/platform/os/posix/demo.hpp",
-         SELFTEST_BACKEND_OK, ())
-    case("select/ 不允许原始宏/系统头/属性/asm/能力分支",
-         "cxx14/detail/platform/select/demo.hpp",
-         SELFTEST_SELECT_BAD,
-         ("raw_macro", "system_header", "attribute", "inline_asm",
-          "identity_branch"))
-    case("detect.hpp 也不允许语言标准分支",
-         "cxx14/detail/platform/detect.hpp",
-         "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
-    case("平台核心 platform.hpp 不允许语言标准分支",
-         "cxx14/detail/platform/platform.hpp",
-         "#if defined(_MSVC_LANG)\n#endif\n", ("dialect_if",))
-    case("type_traits 语言探测头允许标准版本分支（政策例外唯一 owner）",
-         "cxx14/detail/platform/compiler/type_traits_language.hpp",
-         "#if defined(__cplusplus) && __cplusplus >= 201103L\n"
-         "# define CXX14_TT_CXX11 1\n#else\n"
-         "# define CXX14_TT_CXX11 0\n#endif\n", ())
-    case("同一标准版本分支放在 compiler 其它后端头仍禁止",
-         "cxx14/detail/platform/compiler/type_traits_probe.hpp",
-         "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
-    case("平台核心 platform.hpp 不允许原始宏",
-         "cxx14/detail/platform/platform.hpp",
-         "#if defined(_MSC_VER)\n#endif\n", ("raw_macro",))
-    case("模块私有 detail 不属于 R5+ 范围（只受 R1 约束）",
-         "cxx14/detail/container/demo.hpp",
-         "#if CXX14_COMPILER_MSVC\n#endif\n", ())
-    case("R5+ 普通代码中的身份宏使用不判（库内合法能力派发；边界登记）",
-         "cxx14/demo/plain_use.hpp",
-         "inline int demo_arch() { return CXX14_ARCH_X86; }\n",
-         ())
-    case("R5+ 别名宏定义体内身份宏必须检出（HUNT-R3 回归）",
-         "cxx14/demo/alias.hpp",
-         "#define DEMO_ALIAS CXX14_COMPILER_MSVC\n#if DEMO_ALIAS\n#endif\n",
-         ("identity_branch",))
-    case("R5+ 业务头定义身份宏必须检出（HUNT-R3 回归）",
-         "cxx14/demo/define_identity.hpp",
-         "#define CXX14_ARCH_X86 1\n", ("identity_branch",))
-    case("伞头身份分支必须检出（HUNT-R3 公共面硬化）",
-         "cxx14/cxx14.hpp", "#if CXX14_ARCH_X86\n#endif\n",
-         ("identity_branch",))
-    case("顶层公开头身份分支必须检出（HUNT-R3 公共面硬化）",
-         "cxx14/version.hpp", "#if CXX14_COMPILER_MSVC\n#endif\n",
-         ("identity_branch",))
-    case("业务头续行 include 系统头必须检出（HUNT-R3 回归）",
-         "cxx14/demo/cont_inc.hpp", "#include \\\n<windows.h>\n",
-         ("system_header",))
+def _selftest_rule_cases(results):
+    """公共业务头各规则正/反例（R1–R5 + R5+ 六类违规全检出）。"""
+    _selftest_case(results, "公共业务头六类违规全检出（含 R5+ 身份分支）",
+                   "cxx14/demo/bad.hpp", SELFTEST_BUSINESS_BAD,
+                   ("attribute", "dialect_if", "identity_branch",
+                    "inline_asm", "raw_macro", "system_header"))
+    _selftest_case(results, "公共业务头能力宏零误报", "cxx14/demo/clean.hpp",
+                   SELFTEST_BUSINESS_CLEAN, ())
+    _selftest_case(results, "R5+ 架构身份宏 CXX14_ARCH_* 必须检出（R2 补登记）",
+                   "cxx14/demo/arch.hpp",
+                   "#if CXX14_ARCH_X86\n#endif\n", ("identity_branch",))
+    _selftest_case(results, "R5+ CXX14_COMPILER_KNOWN 登记为能力宏（零误报）",
+                   "cxx14/demo/known.hpp",
+                   "#if CXX14_COMPILER_KNOWN\n#endif\n", ())
+    _selftest_case(results, "R5+ 例外表允许 atomic 公开头后端分派",
+                   "cxx14/atomic/atomic.hpp",
+                   SELFTEST_BUSINESS_ATOMIC_EXCEPTION, ())
 
+
+def _selftest_zone_cases(results):
+    """路径分层 owner zone 正/反例（detect / 后端 / select / 平台核心）。"""
+    _selftest_case(results, "detect.hpp 原始宏合法",
+                   "cxx14/detail/platform/detect.hpp", SELFTEST_DETECT_OK, ())
+    _selftest_case(results, "detect.hpp 系统头/裸属性不允许",
+                   "cxx14/detail/platform/detect.hpp", SELFTEST_DETECT_BAD,
+                   ("system_header", "attribute"))
+    _selftest_case(results, "os 后端系统头/原始宏/属性/asm/身份分支合法",
+                   "cxx14/detail/platform/os/posix/demo.hpp",
+                   SELFTEST_BACKEND_OK, ())
+    _selftest_case(results, "select/ 不允许原始宏/系统头/属性/asm/能力分支",
+                   "cxx14/detail/platform/select/demo.hpp",
+                   SELFTEST_SELECT_BAD,
+                   ("raw_macro", "system_header", "attribute", "inline_asm",
+                    "identity_branch"))
+    _selftest_case(results, "detect.hpp 也不允许语言标准分支",
+                   "cxx14/detail/platform/detect.hpp",
+                   "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
+    _selftest_case(results, "平台核心 platform.hpp 不允许语言标准分支",
+                   "cxx14/detail/platform/platform.hpp",
+                   "#if defined(_MSVC_LANG)\n#endif\n", ("dialect_if",))
+    _selftest_case(results,
+                   "type_traits 语言探测头允许标准版本分支（政策例外唯一 owner）",
+                   "cxx14/detail/platform/compiler/type_traits_language.hpp",
+                   "#if defined(__cplusplus) && __cplusplus >= 201103L\n"
+                   "# define CXX14_TT_CXX11 1\n#else\n"
+                   "# define CXX14_TT_CXX11 0\n#endif\n", ())
+    _selftest_case(results, "同一标准版本分支放在 compiler 其它后端头仍禁止",
+                   "cxx14/detail/platform/compiler/type_traits_probe.hpp",
+                   "#if __cplusplus >= 201103L\n#endif\n", ("dialect_if",))
+    _selftest_case(results, "平台核心 platform.hpp 不允许原始宏",
+                   "cxx14/detail/platform/platform.hpp",
+                   "#if defined(_MSC_VER)\n#endif\n", ("raw_macro",))
+
+
+def _selftest_boundary_cases(results):
+    """R5+ 边界：模块私有 detail / 普通代码 / 定义体别名 / 公共面硬化。"""
+    _selftest_case(results, "模块私有 detail 不属于 R5+ 范围（只受 R1 约束）",
+                   "cxx14/detail/container/demo.hpp",
+                   "#if CXX14_COMPILER_MSVC\n#endif\n", ())
+    _selftest_case(results,
+                   "R5+ 普通代码中的身份宏使用不判（库内合法能力派发；边界登记）",
+                   "cxx14/demo/plain_use.hpp",
+                   "inline int demo_arch() { return CXX14_ARCH_X86; }\n",
+                   ())
+    _selftest_case(results, "R5+ 别名宏定义体内身份宏必须检出（HUNT-R3 回归）",
+                   "cxx14/demo/alias.hpp",
+                   "#define DEMO_ALIAS CXX14_COMPILER_MSVC\n"
+                   "#if DEMO_ALIAS\n#endif\n", ("identity_branch",))
+    _selftest_case(results, "R5+ 业务头定义身份宏必须检出（HUNT-R3 回归）",
+                   "cxx14/demo/define_identity.hpp",
+                   "#define CXX14_ARCH_X86 1\n", ("identity_branch",))
+    _selftest_case(results, "伞头身份分支必须检出（HUNT-R3 公共面硬化）",
+                   "cxx14/cxx14.hpp", "#if CXX14_ARCH_X86\n#endif\n",
+                   ("identity_branch",))
+    _selftest_case(results, "顶层公开头身份分支必须检出（HUNT-R3 公共面硬化）",
+                   "cxx14/version.hpp", "#if CXX14_COMPILER_MSVC\n#endif\n",
+                   ("identity_branch",))
+    _selftest_case(results, "业务头续行 include 系统头必须检出（HUNT-R3 回归）",
+                   "cxx14/demo/cont_inc.hpp", "#include \\\n<windows.h>\n",
+                   ("system_header",))
+
+
+def _selftest_dialect_cases(results):
+    """R5 语言版本宏 token 级聚合判定（#if/#ifdef/#define/#undef）。"""
     got = sorted({v["token"] for v in scan_header(
         "cxx14/demo/dialect.hpp",
         "#if CXX14_LANG_VERSION < 201103L\n#endif\n"
@@ -888,7 +961,9 @@ def selftest():
                 got == sorted(["CXX14_LANG_VERSION", "__cplusplus",
                                "_MSVC_LANG"]), "实际 %s" % got)
 
-    # ---- R5+：身份分支与能力白名单
+
+def _selftest_identity_cases(results):
+    """R5+ 身份/选择宏全识别与能力宏白名单零误报。"""
     got = sorted({v["token"] for v in scan_header(
         "cxx14/demo/identity.hpp",
         "#if CXX14_COMPILER_MSVC || CXX14_GTHREAD_PTHREAD\n#endif\n"
@@ -911,19 +986,20 @@ def selftest():
     results.add("自检：R5+ 能力宏白名单零误报", "违规 %d 处" % len(got),
                 got == [], "实际 %s" % got)
 
-    # ---- R6：单 owner
-    def r6(files):
-        return scan_single_owner(files)
-    two = r6({
+
+def _selftest_single_owner_cases(results):
+    """R6 单 owner：跨文件重复定义选择宏必须 FAIL，单文件/非选择宏放行。"""
+    two = scan_single_owner({
         "cxx14/a/one.hpp": "#define CXX14_ATOMIC_BACKEND_ID 1\n",
         "cxx14/b/two.hpp": "#define CXX14_ATOMIC_BACKEND_ID 2\n",
     })
     results.add("自检：R6 同一选择宏两文件定义必须 FAIL",
                 "违规 %d 处" % len(two), len(two) == 1, "实际 %d" % len(two))
-    one = r6({"cxx14/a/one.hpp": "#define CXX14_CLOCK_SOURCE_ID 1\n"})
+    one = scan_single_owner({"cxx14/a/one.hpp":
+                             "#define CXX14_CLOCK_SOURCE_ID 1\n"})
     results.add("自检：R6 单文件定义 PASS", "违规 %d 处" % len(one),
                 not one, "实际 %d" % len(one))
-    gthread = r6({
+    gthread = scan_single_owner({
         "cxx14/detail/platform/detect.hpp":
             "#define CXX14_GTHREAD_PTHREAD 1\n",
         "cxx14/other.hpp": "#define CXX14_GTHREAD_PTHREAD 1\n",
@@ -932,31 +1008,31 @@ def selftest():
                 "违规 %d 处" % len(gthread), len(gthread) == 1,
                 "实际 %d" % len(gthread))
 
-    # ---- R7：死宏
-    def r7(headers, repo):
-        return scan_dead_macros(headers, repo)
-    dead = r7({"cxx14/demo/dead.hpp":
-               "#define CXX14_DEMO_DEAD 1\n"},
-              {"cxx14/demo/dead.hpp": "#define CXX14_DEMO_DEAD 1\n"})
+
+def _selftest_dead_macro_cases(results):
+    """R7 死宏：零引用 FAIL；引用/窗口/生成族/契约例外均排除。"""
+    dead = scan_dead_macros(
+        {"cxx14/demo/dead.hpp": "#define CXX14_DEMO_DEAD 1\n"},
+        {"cxx14/demo/dead.hpp": "#define CXX14_DEMO_DEAD 1\n"})
     results.add("自检：R7 定义后零引用必须 FAIL",
-                "违规 %d 处" % len(dead), len(dead) == 1, "实际 %d" % len(dead))
-    alive = r7({"cxx14/demo/alive.hpp":
-                "#define CXX14_DEMO_ALIVE 1\n"},
-               {"cxx14/demo/alive.hpp":
-                "#define CXX14_DEMO_ALIVE 1\n",
-                "tests/t.cpp": "int x = CXX14_DEMO_ALIVE;\n"})
+                "违规 %d 处" % len(dead), len(dead) == 1,
+                "实际 %d" % len(dead))
+    alive = scan_dead_macros(
+        {"cxx14/demo/alive.hpp": "#define CXX14_DEMO_ALIVE 1\n"},
+        {"cxx14/demo/alive.hpp": "#define CXX14_DEMO_ALIVE 1\n",
+         "tests/t.cpp": "int x = CXX14_DEMO_ALIVE;\n"})
     results.add("自检：R7 有引用 PASS", "违规 %d 处" % len(alive),
                 not alive, "实际 %d" % len(alive))
-    window = r7({"cxx14/demo/win.hpp":
-                 "#define CXX14_DEMO_WIN 1\n"},
-                {"cxx14/demo/win.hpp":
-                 "#define CXX14_DEMO_WIN 1\n#undef CXX14_DEMO_WIN\n"})
+    window = scan_dead_macros(
+        {"cxx14/demo/win.hpp": "#define CXX14_DEMO_WIN 1\n"},
+        {"cxx14/demo/win.hpp":
+         "#define CXX14_DEMO_WIN 1\n#undef CXX14_DEMO_WIN\n"})
     results.add("自检：R7 窗口宏（define+undef）排除",
                 "违规 %d 处" % len(window), not window,
                 "实际 %d" % len(window))
-    family = r7({
-        "cxx14/demo/gen.hpp":
-            "#define CXX14_DEMO_GEN_1 a\n#define CXX14_DEMO_GEN_2 b\n"},
+    family = scan_dead_macros(
+        {"cxx14/demo/gen.hpp":
+         "#define CXX14_DEMO_GEN_1 a\n#define CXX14_DEMO_GEN_2 b\n"},
         {"cxx14/demo/gen.hpp":
          "#define CXX14_DEMO_GEN_1 a\n#define CXX14_DEMO_GEN_2 b\n",
          "cxx14/demo/use.hpp":
@@ -965,14 +1041,17 @@ def selftest():
     results.add("自检：R7 生成族（数字后缀/宏拼接）排除",
                 "违规 %d 处" % len(family), not family,
                 "实际 %d" % len(family))
-    comment_only = r7({"cxx14/demo/c.hpp": "#define CXX14_DEMO_C 1\n"},
-                      {"cxx14/demo/c.hpp":
-                       "#define CXX14_DEMO_C 1\n// CXX14_DEMO_C\n"})
+    comment_only = scan_dead_macros(
+        {"cxx14/demo/c.hpp": "#define CXX14_DEMO_C 1\n"},
+        {"cxx14/demo/c.hpp":
+         "#define CXX14_DEMO_C 1\n// CXX14_DEMO_C\n"})
     results.add("自检：R7 注释提及不算引用（仍 FAIL）",
                 "违规 %d 处" % len(comment_only), len(comment_only) == 1,
                 "实际 %d" % len(comment_only))
 
-    # ---- R9：建议级（不 FAIL）
+
+def _selftest_r9_cases(results):
+    """R9 建议级：同一复合条件 ≥3 文件重复只出建议（不 FAIL）。"""
     dup_files = {
         "cxx14/a/one.hpp": "#if defined(CXX14_TT_CLASSIC) && 1\n#endif\n",
         "cxx14/a/two.hpp": "#if defined(CXX14_TT_CLASSIC) && 1\n#endif\n",
@@ -984,7 +1063,9 @@ def selftest():
                 len(sugg) == 1 and sugg[0]["count"] == 3,
                 "实际 %r" % [s["count"] for s in sugg])
 
-    # 违规必须 FAIL：存在任何违规时门禁结果不得通过
+
+def _selftest_fail_closed_cases(results):
+    """门禁闭环：存在违规必须 FAIL；不得有宽白名单/放行机制。"""
     bad_scan = Scan(["cxx14/bad.hpp"],
                     scan_header("cxx14/bad.hpp", SELFTEST_BUSINESS_BAD))
     results.add("自检：存在违规必须 FAIL",
@@ -995,6 +1076,20 @@ def selftest():
                 "例外表为显式 (文件,宏,理由) 三元组",
                 ("BASELINE_" + "EXCEPTIONS") not in open(
                     __file__, encoding="utf-8").read())
+
+
+def selftest():
+    """合成违规自检：违规必须检出并判 FAIL；无宽白名单/目录级放行分支。"""
+    results = Result()
+    _selftest_rule_cases(results)
+    _selftest_zone_cases(results)
+    _selftest_boundary_cases(results)
+    _selftest_dialect_cases(results)
+    _selftest_identity_cases(results)
+    _selftest_single_owner_cases(results)
+    _selftest_dead_macro_cases(results)
+    _selftest_r9_cases(results)
+    _selftest_fail_closed_cases(results)
     print("\n[platform_guard] 自检完成：%d 项" % len(results.rows))
     return results.summary()
 
