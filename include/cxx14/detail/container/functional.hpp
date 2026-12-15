@@ -221,7 +221,13 @@ struct less_equal
 };
 
 // 逻辑运算 / 位运算
-template <typename _Tp>
+//
+// C++14 透明逻辑特化（logical_and<void>/logical_or<void>/logical_not<void>）的主
+// 模板带 `= void` 默认实参（[logical.operations] 20.9.7 的 `template<class T = void>`）；
+// 与比较族一致，空实参 `cxx14::logical_and<>` 选择 function_objects.hpp 的 <void>
+// 特化。1.0.7 A 复审修正：此前三个主模板缺默认实参，`logical_and<>` 在 std 合法
+// 的拼写在本库编译失败（仅能写 `<void>`），与 C++14 公开面不一致。
+template <typename _Tp = void>
 struct logical_and
 {
 	typedef _Tp first_argument_type;
@@ -235,7 +241,7 @@ struct logical_and
 	}
 };
 
-template <typename _Tp>
+template <typename _Tp = void>
 struct logical_or
 {
 	typedef _Tp first_argument_type;
@@ -249,7 +255,7 @@ struct logical_or
 	}
 };
 
-template <typename _Tp>
+template <typename _Tp = void>
 struct logical_not
 {
 	typedef _Tp argument_type;

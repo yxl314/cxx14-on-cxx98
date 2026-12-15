@@ -40,7 +40,7 @@ bind/reference_wrapper::operator() 定长重载），>8 元不可用由负向用
 | 1 | `cxx14::less<T>` | A | [comparisons] p2 | `x < y`；含 `first/second_argument_type`、`result_type` | — | 不抛（用户 `operator<` 决定） | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, OrderedLess)` | `[x]` |
 | 2 | `cxx14::less<void>` | A | [comparisons] p2（透明） | 泛化实参 `less<>` 语义；嵌套 `is_transparent` | 其他 5 个透明比较 + 3 个透明逻辑同族；**v8.3.1 C2**：主模板补 `= void` 默认实参，`cxx14::less<>` 在 C++98/11/14 均合法 | — | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, TransparentLess)` | `[x]` |
 | 3 | `cxx14::greater/equal_to/not_equal_to/less_equal/greater_equal<void>` | A | [comparisons] p3 | 透明特化，混合类型可比较 | 由 `function_objects.hpp` 提供；**v8.3.1 C2**：5 个主模板补 `= void` 默认实参（C++98 合法），空实参选择 `<void>` 特化 | — | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, TransparentComparisons)` | `[x]` |
-| 4 | `cxx14::logical_and/logical_or/logical_not<void>` | A | [logical.operations] | 透明逻辑特化，含短路语义 | — | — | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, TransparentLogicalAndShortCircuit)` | `[x]` |
+| 4 | `cxx14::logical_and/logical_or/logical_not<void>` | A | [logical.operations] | 透明逻辑特化，含短路语义；**1.0.7 A 复审修正**：三个主模板补 `= void` 默认实参（C++14 [logical.operations] 的 `template<class T = void>` 形态），使 `cxx14::logical_and<>` 等空实参拼写在 C++98/11/14 全档合法（此前只能写 `<void>`，与 std 公开面不一致） | — | — | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, TransparentLogicalAndShortCircuit)`；`tests/cxx14/functional/functional_cxx14_a_review_test.cpp:TEST(FunctionalCxx14AReview, TransparentSpecializationsMatchStd)` | `[x]` |
 | 5 | 非透明函数对象（`plus/minus/...`、`equal_to<int>`、`bit_and`、`identity` 等） | A | [arithmetic.operations]/[bitwise.operations]/[logical.operations] | 标准定义；`first/second_argument_type` 别名 | 实现位于容器支撑派生头（不在本模块公开头），经聚合头可用；functional 侧只做联动验证 | — | O(1) | `unit/functional/function_objects_test.cpp:TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)` | `[x]` |
 | 6 | `cxx14::invoke(f, a1..a8)` 普通可调用体 0~8 元 | A | [func.invoke]/[func.require] | `f(args...)`；0~8 元定长重载 | 实参按左值引用转发（B 边界 §7-4） | 传播被调异常 | O(1) | `unit/functional/invoke_test.cpp:TEST(FunctionalInvoke, CallableObjectsAndFunctionPointers)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TupleElementsFlowThroughBindAndInvoke)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, InvokeChainOverTupleAndSmartPointers)` | `[x]` |
 | 7 | `invoke(pmf, obj/obj*, a1..a8)` 成员函数指针 | A | [func.invoke] p1(1) | `(obj.*pmf)(args...)` / `((*ptr).*pmf)(args...)` | 0~8 元 × 对象/指针，含 const 对象 | 传播 | O(1) | `unit/functional/invoke_test.cpp:TEST(FunctionalInvoke, MemberFunctionObjectForms)`；`unit/functional/invoke_test.cpp:TEST(FunctionalInvoke, PlainMemberFunctionArities)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TupleElementsFlowThroughBindAndInvoke)`；`integration/xintegration_functional_tuple_test.cpp:TEST(IntegrationFunctionalTuple, InvokeChainOverTupleAndSmartPointers)` | `[x]` |
@@ -255,3 +255,59 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
     会把 cv 不匹配的调用判为可用，并在检测式上下文里实例化非法成员函数体
     （centos6 实测 `invalid conversion from 'const Widget*' to 'Widget*'`）。残余近似：
     更细的隐式转换/重载集与 C++98 值类别边界（§7-8）不因此改变。
+
+
+## 9. 1.0.7 A 复审（meta/extensions 组 · functional 200 A 行）
+
+> 任务：task-34「1.0.7 A 复审：meta 组（342 行）」；A 行逐行记录见
+> `docs/API分析/api-surface/a-review/meta-extensions.csv` 与 `meta-extensions.md`。
+> 口径不变：A = 语义等价；不得把近似继续标 A。
+
+### 9.1 方法与证据
+
+- **C++14 标准模式 std 对拍**（同一实参/表达式下 cxx14 与 std 可观察结果一致）：
+  `tests/cxx14/functional/functional_cxx14_a_review_test.cpp` 覆盖非透明算术/位/
+  比较/逻辑函数对象（值 + `first/second_argument_type`/`result_type`）、透明比较/
+  逻辑特化（`<>` 拼写、混合类型、短路）、`reference_wrapper`/`ref`/`cref`
+  （`get`/转换/解包/函数引用）、`mem_fn`（成员函数/成员数据/指针/ref_wrapper/
+  `shared_ptr`/`unique_ptr`）、`function`（空态/`bad_function_call`/调用/
+  `target`/`target_type`/深拷贝/赋值/成员与非成员 swap/0 与 8 元面）、`hash`
+  （主模板可用域、整型/浮点/指针特化的相等→同值、0/-0 同值）。
+- **纯 C++98 档回归**：`unit/functional/function_objects_test.cpp` 增补
+  `logical_*<>` 空实参拼写/类型同一/`is_transparent` 断言；
+  `unit/functional/function_hash_test.cpp`（新增 TU）锁定 hash 主模板可用域与
+  整型/浮点/指针/字符串特化的可移植语义（相等→同值、`size_t` 返回、别名、
+  可拷贝）。
+- **边界/负向**：既有 18 个负向 TU 继续覆盖 `ref` 右值/const 左值拒绝、
+  transparent `bit_not<void>` 缺失、9 元 bind/function 拒绝、`not_fn`/searcher/
+  `result_of_t` 不提供等 C/D 面。
+
+### 9.2 复审发现与修复（2 个 A 面缺陷，均已修复）
+
+1. **`logical_and<>`/`logical_or<>`/`logical_not<>` 空实参拼写缺默认实参**
+   （分类行 17/18/19 等）。C++14 std 主模板是 `template<class T = void>`，
+   `std::logical_and<>` 合法；本库主模板缺 `= void`，只能写 `<void>`，
+   与 C++14 公开面不一致（比较族已带默认实参，属族内不一致）。
+   修复：`include/cxx14/detail/container/functional.hpp` 三个主模板补 `= void`；
+   空实参选择 `function_objects.hpp` 的 `<void>` 透明特化。证据：
+   `unit/functional/function_objects_test.cpp`（C++98 档）+ std14 对拍 TU。
+2. **`hash` 主模板可调用面过宽**（分类行 15）。GCC 6.4 `std::hash<_Tp>` 主模板
+   经 `__hash_enum` 对**非枚举类型 SFINAE-毒化**（无 `operator()`）；本库主模板
+   对任意可 `static_cast<size_t>` 的类型（如带 `operator size_t()` 的类）可调用，
+   std 会拒绝——超范围的可调用面（原头注释“类类型在实例化 operator() 时编译失败”
+   对可转换类不成立）。修复：`include/cxx14/detail/container/functional_hash.hpp`
+   的主模板按 `is_enum || is_integral` 门控 `operator()`（复用 type_traits；
+   `long long`/`unsigned long long` 等 C++98 无显式特化的整型仍由主模板承接，
+   与 std 显式特化同值），非枚举/非整型类类型不再提供 `operator()`。
+   证据：`unit/functional/function_hash_test.cpp`（C++98 档可调用面探测）+
+   `tests/cxx14/functional/functional_cxx14_a_review_test.cpp`
+   （`is_callable` 与 `std::hash` 逐类型一致）。
+
+### 9.3 未判缺陷的已登记边界（不改变 A 判定）
+
+- `bit_not<bool>` 在 GCC 下触发的 `-Wbool-operation` 来自用户 TU 的模板实例化
+  点（std 因 system-header 不告警）；值语义与 std 相同（`std::bit_not<bool>`），
+  属工具链告警面差异，不构成 A 面语义差异。
+- `bind`/`function` 的 0~8 元定长上限、`function` 无 SBO、`ref` 以 C++98 非
+  const 左值引用拒绝右值等，均为既有 B 行边界（§1/§7 已登记），1.0.7 未升级。
+- `is_reference_wrapper` 为无 std 对应的实现辅助名（§7-12），仍按 B 登记。

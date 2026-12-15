@@ -391,3 +391,37 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - `aligned_union` 非标准内部尺寸成员降为 private 且改用 `_M_size_value`；标准公开面仅 `type` / `alignment_value`（B32 不变）。`tuple_element<array<...>>` / `tuple_element<tuple<...>>` 的编译期诊断 typedef 改 private + `_` 前缀，不再进入公开面。
 - 负向锁定：`tests/negative/type_traits/neg_constructible_probes_not_exported.cpp`、`neg_aligned_union_size_value_not_exported.cpp`。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
+
+## 10. 1.0.7 A 复审（meta/extensions 组 · type_traits 123 A 行）
+
+> 任务：task-34「1.0.7 A 复审：meta 组（342 行）」；逐行记录见
+> `docs/API分析/api-surface/a-review/meta-extensions.csv`/`meta-extensions.md`。
+
+### 10.1 方法：两条独立证据链
+
+1. **C++98 交付档广矩阵 std 对拍**（本库主交付口径）：用两台同编译器程序分别
+   编译 `-std=c++98`（cxx14 头）与 `-std=c++14`（`std::` 参考），对同一类型/
+   trait 矩阵输出逐行比较，要求 **diff = 0**：
+   - 值类 A 行（A01–A28/A50/A51）：`is_void/is_integral/.../has_virtual_destructor/
+     rank/extent` **26 trait × 52 类型**（含 `void`、cv、引用、数组/多维数组、
+     函数/函数指针、成员指针、类/联合/枚举、私有/歧义基类派生等）；
+   - 变换类 A 行（A32–A49）：`remove_*/add_*/make_*/decay` **14 trait × 52 类型**，
+     比较 `::type` 的类型拼写（同编译器 `__PRETTY_FUNCTION__`）一致；
+   - 关系/载体：`is_same/is_base_of`（含私有/歧义基类）、2 元 `common_type`、
+     `conditional`、`enable_if`、`integral_constant`/`true_type`/`false_type`、
+     `extent` 维度、`declval` 近似形态——**108 行输出 diff = 0**。
+2. **C++14 标准模式精对拍**（标准版本分支精确路径）：
+   `tests/cxx14/type_traits/type_traits_cxx14_a_review_test.cpp` 用
+   `static_assert` 对 **26 值类 trait + 14 变换 trait × 52 类型**、`rank/extent`、
+   `make_signed/make_unsigned` 合法域、`is_same/is_base_of` 对、2 元
+   `common_type`、`conditional/enable_if`、`integral_constant` 别名、
+   `add_lvalue_reference<int()>`、`remove_pointer<int* const>` 等逐项与 `std`
+   对拍；与既有 9 个标准模式 TU（A1–A5/B5 主题）互补。
+
+### 10.2 结论
+
+- 123 A 行全部 PASS，**未发现语义 bug**，无需降级。
+- 已知边界仍按 §2/§7 分档（A 行前提是“标准模式精确 / C++98 档语言可拼写范围
+  内等价”）：C++98 档 `is_rvalue_reference` 恒 false、`add_rvalue_reference` 与
+  `add_lvalue_reference` 同值、noexcept 族与 `integral_constant` constexpr 不模拟、
+  `declval` 左值近似——均为既有登记项，1.0.7 未改变。

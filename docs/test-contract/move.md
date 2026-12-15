@@ -153,3 +153,26 @@
 ---
 
 生成时间：2026-12-03；构建：本 worktree `build-cov`（g++ 15.2.0；被测侧 `-std=c++98`、参考侧 `-std=c++14`）。
+
+## 9. 1.0.7 A 复审（meta/extensions 组 · move 3 A 行）
+
+> 任务：task-34「1.0.7 A 复审：meta 组（342 行）」；逐行记录见
+> `docs/API分析/api-surface/a-review/meta-extensions.csv`/`meta-extensions.md`。
+> 覆盖 classification/meta-extensions.csv 数据行 612（平凡类型 `move`）、
+> 636（数组 `swap`）、637（类/联合 `swap`）三个 A 行。
+
+### 9.1 方法：C++14 标准模式行为对拍
+
+`tests/cxx14/move/move_cxx14_a_review_test.cpp`：
+- 平凡类型 `cxx14::move（算术/浮点/指针）` 返回独立副本、源不变，与
+  `std::move` 消费后的可观察行为一致；
+- 数组 `swap`（一维/二维）逐元素结果与 `std::swap(T(&)[N])` 一致；自交换保护；
+- 类 `swap`：结果与 `std::swap` 一致，且**移动次数一致**（1 次移动构造 +
+  2 次移动赋值），move-only 类（仅 tag 移动）可交换、自交换不依赖自移动赋值。
+
+### 9.2 结论
+
+- 3 A 行全部 PASS，未发现语义 bug，无需降级。
+- 既有 B 边界（显式 tag 移动、无引用折叠/完美转发、裸临时量不可作 move
+  实参、`swap` 泛型重载只覆盖类类型等）按 §B/兼容说明 §4 保持登记，不因
+  本轮复审升级。

@@ -104,6 +104,24 @@ TEST(FunctionalFunctionObjects, TransparentLogicalAndShortCircuit)
   EXPECT_TRUE(cxx14::logical_and<void>()(true_probe, true_probe));
   EXPECT_EQ(2, calls);
 
+  // 1.0.7 A 复审修正：主模板带 `= void` 默认实参后，C++14 std 合法的空实参拼写
+  // `cxx14::logical_and<>`（= logical_and<void>）在 C++98 档同样可用；此前只有
+  // 显式 `<void>` 拼写可用，与 C++14 公开面不一致。
+  EXPECT_TRUE(cxx14::logical_and<>()(1, 2));
+  EXPECT_FALSE(cxx14::logical_and<>()(1, 0));
+  EXPECT_TRUE(cxx14::logical_or<>()(0, 2));
+  EXPECT_FALSE(cxx14::logical_or<>()(0, 0));
+  EXPECT_TRUE(cxx14::logical_not<>()(0));
+  EXPECT_FALSE(cxx14::logical_not<>()(5));
+  EXPECT_TRUE((functional_test::same_type<cxx14::logical_and<>,
+               cxx14::logical_and<void> >::value));
+  EXPECT_TRUE((functional_test::same_type<cxx14::logical_or<>,
+               cxx14::logical_or<void> >::value));
+  EXPECT_TRUE((functional_test::same_type<cxx14::logical_not<>,
+               cxx14::logical_not<void> >::value));
+  EXPECT_TRUE((functional_test::has_is_transparent<
+               cxx14::logical_and<> >::value));
+
   EXPECT_TRUE((functional_test::has_is_transparent<
                cxx14::logical_and<void> >::value));
   EXPECT_TRUE((functional_test::has_is_transparent<cxx14::logical_or<void> >::value));

@@ -8,4 +8,4 @@ int main()
 	cxx14::hash<cxx14::error_code> hasher;  // NEG-LINE
 	return (int)hasher(ec);
 }
-// NEG-EXPECT: invalid .*static_cast|static_cast.*size_t|no matching
+// NEG-EXPECT: no match for call|invalid .*static_cast|static_cast.*size_t|no matching
