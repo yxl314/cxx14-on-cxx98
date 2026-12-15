@@ -877,3 +877,9 @@ g++ -std=c++98 -Wall -Wextra -I include -fsyntax-only /tmp/probe_tt.cpp      # t
 | D | 版本宏 CXX14_VERSION_PATCH | 1 | CXX14_VERSION_PATCH |
 | D | 版本宏 CXX14_VERSION_STRING | 1 | CXX14_VERSION_STRING |
 
+
+## 复核修正（2026-12-15，独立审核后）
+
+- F1：`std::bit_not` 不是“已提供”，本库未实现；row_id 4/92 保持 **A（A-impl）**，1.0.4 增加 2 项实现；row_id 53/140/176 的 action 改为“不声称已提供”。
+- F3：5 条 `__cpp_lib_*` 由 C→D（政策不定义，不满足 C++98 不可模拟）。
+- 修正后本组分类：**A 326 / B 219 / C 65 / D 446 = 1056**。

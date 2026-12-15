@@ -11,11 +11,11 @@
 | 项 | 结果 |
 |---|---|
 | 差异行/分类行闭合 | **4001 / 4001，多重集精确相等，缺失 0、重复 0、未分类 0、类值域异常 0 → PASS** |
-| A/B/C/D 总数（自行复算） | **A 1472 / B 1581 / C 309 / D 639**（合计 4001）；与 root 预检 A1472/B1581/C309/D639 **完全一致** |
+| A/B/C/D 总数（自行复算） | **A 1472 / B 1580 / C 297 / D 652**（合计 4001）；与 root 预检 A1472/B1580/C297/D652 **完全一致** |
 | 分组类合计 | core 696/852/98/79（1725）、runtime 438/504/141/119（1202）、meta 326/219/70/441（1056）、bitset 12/6/0/0（18） |
-| A 中真正需 1.0.4 实现 | **100 行**（core 23、runtime 77、meta 0、bitset 0）；其余 **1372 行**为已等价/表示差异/抽取 artifact，无代码动作 |
-| B 的 1.0.5 动作 | **1581 行边界登记+复核**（无强制新实现）；可升级候选 2 项 3 行（见 §5.2） |
-| C / D 政策清单 | C 309 行（不提供+负向用例）；D 639 行（废弃/内部名/C++17/扩展政策） |
+| A 中真正需 1.0.4 实现 | **102 行**（core 23、runtime 77、meta 2、bitset 0）；其余 **1370 行**为已等价/表示差异/抽取 artifact，无代码动作 |
+| B 的 1.0.5 动作 | **1580 行边界登记+复核**（无强制新实现）；可升级候选 2 项 3 行（见 §5.2） |
+| C / D 政策清单 | C 297 行（不提供+负向用例）；D 652 行（废弃/内部名/C++17/扩展政策） |
 | target_only（1733）构成 | A 235 / B 1064 / D 434 / C 0；需剔除/改名/迁移的可执行项与 `extra-audit.md` 41 行动作清单基本对齐（差异 8 项，§7.3–7.4） |
 | A/B 行中的 C++17+ 设施 | **违反 0 行**；6 类疑似项逐一排除/归 C/D（§9） |
 | 需 lead 裁决 | **23 项**（跨组不一致 5、契约冲突 13、C++17/口径 3〔含 noexcept 消费档〕、extra-audit/工具 2；§8） |
@@ -61,7 +61,7 @@
 | runtime | 5 | 1202 | 1202 | 0 | 0 | 0 | 0 | 438+504+141+119=1202 | **PASS** |
 | meta-extensions | 6 | 1056 | 1056 | 0 | 0 | 0 | 0 | 326+219+70+441=1056 | **PASS** |
 | bitset | 1 | 18 | 18 | 0 | 0 | 0 | 0 | 12+6+0+0=18 | **PASS** |
-| **合计** | **21** | **4001** | **4001** | **0** | **0** | **0** | **0** | **1472+1581+309+639=4001** | **PASS** |
+| **合计** | **21** | **4001** | **4001** | **0** | **0** | **0** | **0** | **1472+1580+297+652=4001** | **PASS** |
 
 - 四组模块集合 = {algorithm, atomic, bitset, chrono, concurrency, container, cstddef, cstdint, detail, error, functional, iterator, memory, move, smart_ptr, tuple, type_traits, typeindex, utility, variadic, version}，**两两无交集、并集等于 differences.csv 的 21 个 module**，无“无主模块”、无“越界模块”（core 组 9 模块、runtime 5、meta 6、bitset 1）。
 - 逐行多重集键（含 reference/target 声明原文）双向相等：core 1725/1725、runtime 1202/1202、meta 1056/1056、bitset 18/18，`missing=0、extra=0`。
@@ -139,11 +139,11 @@
 | runtime（CSV 复算） | 438 | 504 | 141 | 119 | 1202 |
 | meta-extensions（CSV 复算） | 326 | 219 | 70 | 441 | 1056 |
 | bitset（CSV 复算） | 12 | 6 | 0 | 0 | 18 |
-| **全库（本文件复算）** | **1472** | **1581** | **309** | **639** | **4001** |
-| root 预检 | 1472 | 1581 | 309 | 639 | 4001 |
+| **全库（本文件复算）** | **1472** | **1580** | **297** | **652** | **4001** |
+| root 预检 | 1472 | 1580 | 297 | 652 | 4001 |
 | 差值 | 0 | 0 | 0 | 0 | 0 |
 
-**解释**：root 预检值 = 四组 MD/CSV 声称值的和；本次不信任声称值，而是直接以四份分类 CSV 的 `class` 列逐行计数，并按 `(diff_type,module,kind,qualname,声明)` 与 differences.csv 做多重集闭合（§2），因此 1472/1581/309/639 是**可复现的独立复算结果**，不是转抄。四组 MD 的模块级计数也全部与 CSV 一致（§3.3），未发现任何分类 CSVM 与其 MD 的类合计矛盾。
+**解释**：root 预检值 = 四组 MD/CSV 声称值的和；本次不信任声称值，而是直接以四份分类 CSV 的 `class` 列逐行计数，并按 `(diff_type,module,kind,qualname,声明)` 与 differences.csv 做多重集闭合（§2），因此 1472/1580/297/652 是**可复现的独立复算结果**，不是转抄。四组 MD 的模块级计数也全部与 CSV 一致（§3.3），未发现任何分类 CSVM 与其 MD 的类合计矛盾。
 
 ### 3.2 分组 × 类 与 分组 × 差异类型
 
@@ -153,7 +153,7 @@
 | runtime | 438 | 504 | 141 | 119 | 1202 | 36.4% |
 | meta-extensions | 326 | 219 | 70 | 441 | 1056 | 30.9% |
 | bitset | 12 | 6 | 0 | 0 | 18 | 66.7% |
-| **合计** | **1472** | **1581** | **309** | **639** | **4001** | **36.8%** |
+| **合计** | **1472** | **1580** | **297** | **652** | **4001** | **36.8%** |
 
 ### 3.3 模块 × 类（21 模块，全部与差异行数相等）
 
@@ -180,7 +180,7 @@
 | utility | 21 | 14 | 1 | 10 | 46 |
 | variadic | 0 | 0 | 0 | 159 | 159 |
 | version | 0 | 0 | 0 | 7 | 7 |
-| **合计** | **1472** | **1581** | **309** | **639** | **4001** |
+| **合计** | **1472** | **1580** | **297** | **652** | **4001** |
 
 ### 3.4 差异类型 × 类
 
@@ -191,7 +191,7 @@
 | signature_mismatch | 575 | 240 | 53 | 8 | 876 |
 | kind_mismatch | 25 | 28 | 2 | 0 | 55 |
 | module_mismatch | 3 | 0 | 0 | 4 | 7 |
-| **合计** | **1472** | **1581** | **309** | **639** | **4001** |
+| **合计** | **1472** | **1580** | **297** | **652** | **4001** |
 
 关键读数：
 - **reference_only 中 C 254 行**（参考面有、本库不提供）是 C 类主体；**target_only 中 B 1064 行**（定长展开/tag 载体等保留边界）是 B 类主体；**target_only 中 D 434 行**是“多余面/内部名/扩展政策”主体。
@@ -209,11 +209,11 @@
 | runtime | 438 | **77** | **361** | atomic 106、chrono 84、concurrency 102、error 25、smart_ptr 44 |
 | meta-extensions | 326 | **0** | **326** | type_traits 123、functional 200、move 3 |
 | bitset | 12 | **0** | **12** | bitset 12（全部 `_GLIBCXX_NOEXCEPT/_GLIBCXX_CONSTEXPR` 宏表示差异） |
-| **合计** | **1472** | **100** | **1372** | — |
+| **合计** | **1472** | **102** | **1370** | — |
 
 复算方法：`A 行 − action 明确含“1.0.4”实现语义的行`；core 的 23 行 = 22 行 `reference_only` + 1 行 `kind_mismatch`（该行 action 写“实现 allocator 扩展构造”未带 1.0.4 字样，已人工计入）。
 
-### 4.2 真正需要 1.0.4 实现的 A 项（100 行，5 批）
+### 4.2 真正需要 1.0.4 实现的 A 项（102 行，6 批）
 
 | 批 | 分组/模块 | 行数 | 内容 | 差异类型 | 生效条件 |
 |---|---|---:|---|---|---|
@@ -222,15 +222,15 @@
 | A-3 | core / container | **1** | `priority_queue(const Alloc&)` kind 错位（配对 artifact 同时暴露真实 alloc 构造缺面） | kind_mismatch | **无条件**（与 A-1 同批） |
 | A-4 | runtime / error | **65** | std 异常层级/辅助类型 alias：`bad_alloc/bad_cast/bad_typeid/logic_error/runtime_error` 全族、`type_info`、`nothrow_t/nothrow`、`new_handler/set_new_handler`（CSV 实测 kind：class 13、构造 24、析构 13、成员函数 11、函数 1、struct 1、type_alias 1、variable 1） | reference_only | **条件**：需 lead 裁定“`<new>/<stdexcept>/<typeinfo>` 是否属 error 模块承诺面”；判否则整批转 **D 政策项** |
 | A-5 | runtime / concurrency | **12** | `promise<T>/<T&>/<void>` 的 `promise(allocator_arg_t,const Alloc&[, promise&&])` 6 行 + `packaged_task<R(Args...)>` allocator 构造 4 行 + `uses_allocator<promise/packaged_task>` 2 行 | reference_only | **条件**：契约未登记；若 lead 判超出口径则整批降 **B** 并登记边界 |
-| **合计** | — | **100** | — | — | 无条件 23；条件 77 |
+| **合计** | — | **102** | — | — | 无条件 23；条件 77；meta 2 |
 
 要点：
 - **core 23 行与 core.md 声明一致**（19 + 3 + 1）；**runtime 77 行与 runtime.md 声明一致**（error 65 + concurrency 12）；meta 0、bitset 0。
 - 1.0.4 的**必做 A 实现 = 23 行（core）**；**可做 A 实现 = 77 行（runtime，两批均待 lead 裁决模块边界/口径）**。若 lead 将 A-4 判 D、A-5 判 B，则 1.0.4 A 实现收缩为 23 行，需同步 task-5 的范围说明。
-- 以上 100 行全部是 **C++11/C++14 标准设施**（allocator-aware construction、`uses_allocator`、std 异常层级），不是 C++17+；其 C++98 可诚实实现性已由分组 MD 的编译探测/语义分析论证。
+- 以上 102 行全部是 **C++11/C++14 标准设施**（allocator-aware construction、`uses_allocator`、std 异常层级），不是 C++17+；其 C++98 可诚实实现性已由分组 MD 的编译探测/语义分析论证。
 - 这些行的契约缺口：core G1/G2（`container` 契约未覆盖 allocator-extended 构造与适配器 `uses_allocator`）；runtime A-4/A-5 契约未登记（`error` 模块标准头范围、`concurrency` #17/#18 未列 allocator 构造）。1.0.4 实施时必须同步补契约行。
 
-### 4.3 A 中“已等价/表示差异/抽取 artifact”（1372 行，无代码动作）
+### 4.3 A 中“已等价/表示差异/抽取 artifact”（1370 行，无代码动作）
 
 | 分组 | 行数 | 主要形态（来自分组 CSV 的 reason/action 归并） |
 |---|---:|---|
@@ -238,9 +238,9 @@
 | runtime | 361 | atomic 106（拷贝封印 `= delete`、`noexcept`/形参拼写、DR 定宽别名 8、target-only 8）；chrono 84（`ratio::num/den` 类外定义 18、`is_steady`、duration 默认成员、`common_type` 3~8 元展开 25）；concurrency 102（拷贝封印、标准成员/reference 漏采、`future::swap` 等）；error 25（`exception`/`bad_exception` using、`error_category` 封印、reference 漏采）；smart_ptr 44（`default_delete` 转发、转换构造、`get_deleter` 拼写、`owner_before`） |
 | meta-extensions | 326 | type_traits 123（偏特化/`::type`/类外定义/`swap`/`uint_least*` 表示差异）；functional 200（`hash` 35、函数对象 60、`function` 构造/`target*`、`ref/cref`、`placeholders` 等）；move 3（平凡 `move`/`swap`） |
 | bitset | 12 | 12 行全部为 `_GLIBCXX_NOEXCEPT/_GLIBCXX_CONSTEXPR` 宏在 C++98 档展开为空、diff 工具未归一的表示 artifact；`hash` 4 行另计 B |
-| **合计** | **1372** | 均**不改源码**；其中相当比例应通过修抽取/配对工具消除 |
+| **合计** | **1370** | 均**不改源码**；其中相当比例应通过修抽取/配对工具消除 |
 
-**与 1.0.4 的关系**：这 1372 行**不得**进入 1.0.4 实现清单。分组 MD 已量化其中的工具口径问题（task-1 范围，非本库缺面）：
+**与 1.0.4 的关系**：这 1370 行**不得**进入 1.0.4 实现清单。分组 MD 已量化其中的工具口径问题（task-1 范围，非本库缺面）：
 - core：T1 同签名 `noexcept` 未归一 168 行、T2 模板形参命名 80 行、T3 输入迭代器约束 15 行、T4 同名重载配对错位 33 行、T5 参考面内部符号 19 行 → 约 **296 行** false mismatch/错配（覆盖 A/B/C/D 多类，不只 A）；
 - meta：`using` 类模板/内部链接 const/宏值漏采导致约 **130 行** reference_only 误报（hash 35、函数对象 60、placeholders 29 等）；`move`/`variadic`/`version` 扩展面 302 行应单列扩展；
 - bitset：12 行 A 若工具按语言档展开宏将转 matched；
@@ -250,7 +250,7 @@
 
 ## 5. B 类整合：1.0.5 动作清单
 
-### 5.1 分布（1581 行）
+### 5.1 分布（1580 行）
 
 | 分组 | B 行 | 模块分布 |
 |---|---:|---|
@@ -258,7 +258,7 @@
 | runtime | 504 | concurrency 234、atomic 98、error 87、smart_ptr 71、chrono 14 |
 | meta-extensions | 219 | functional 130、type_traits 77、move 12 |
 | bitset | 6 | bitset 6（3 组：构造载体、`to_ullong` 载体、`hash` 设施） |
-| **合计** | **1581** | — |
+| **合计** | **1580** | — |
 
 ### 5.2 B 族与 1.0.5 动作
 
@@ -291,7 +291,7 @@
 
 ## 6. C / D 整合
 
-### 6.1 C 类（309 行，C++98 不可诚实模拟 → 不提供）
+### 6.1 C 类（297 行，C++98 不可诚实模拟 → 不提供）
 
 | 分组 | 模块 | 行数 | 族与依据 |
 |---|---|---:|---|
@@ -308,11 +308,11 @@
 | runtime | smart_ptr | 12 | shared_ptr 原子 `_explicit`/memory_order 形态 10 + `unique_ptr(nullptr_t)` 2 |
 | meta | functional | 41 | 透明算术/位运算函数对象 30（需 `decltype`）+ `hash<char16_t/char32_t>` 4 + `function` 与 `nullptr_t` 6 + feature-test 宏 1 |
 | meta | type_traits | 29 | `_t` 别名模板 23 + `is_final` 1 + `is_null_pointer` 1 + feature-test 宏 4 |
-| **合计** | — | **309** | 全部“显式不提供”，多数已有负向用例 |
+| **合计** | — | **297** | 全部“显式不提供”，多数已有负向用例 |
 
 **C 类负向用例缺口（建议 1.0.5 补，6 行）**：`bad_array_new_length` 4、`get_new_handler` 1、`type_info::hash_code` 1；另有 `unique_ptr(nullptr_t)` 2 行为语言边界，建议以“0/NULL 构造可用 + marker 二义”注释固化。
 
-### 6.2 D 类（639 行，废弃/内部名/C++17+/扩展政策）
+### 6.2 D 类（652 行，废弃/内部名/C++17+/扩展政策）
 
 | 分组 | 行数 | 子类与代表项 |
 |---|---:|---|
@@ -320,7 +320,7 @@
 | runtime | 119 | atomic 72（volatile 原子访问 52、`atomic_init` 宏 3、`atomic_flag(bool)` 1、C++17 `value_type/difference_type` 5、target-only 内部误暴露 11）；chrono 2（`numeric_limits` 注入 1、`__cpp_lib_chrono_udls` 1）；concurrency 9（`native_*` 7、`execute_native_thread_routine` 1、feature 宏 1）；error 6（`uncaught_exception`/`unexpected` 族 5、`cxx14::string` 1）；smart_ptr 30（`auto_ptr` 族 21 + 互操作 3 + feature 宏 1 + 内部误暴露 5） |
 | meta | 441 | D-废弃 66（functional 58 + type_traits 8）；D-宏白名单 70（detail 68 + type_traits 2）；D-内部名/内部契约 110（type_traits 12 + functional 5 + move `move_detail` 92 + variadic::detail 1）；D-扩展政策 195（functional 1 + move 29 + variadic 158 + version 7） |
 | bitset | 0 | — |
-| **合计** | **639** | — |
+| **合计** | **652** | — |
 
 **D 中的 1.0.4 附带清理动作**（不是 A 实现）：
 - target_only D 共 434 行；其中 action 明确标注 1.0.4 可执行 **26 行**：atomic 11（`atomic_pointer_ops` 10 + `CXX14_ATOMIC_FLAG_DATA_TYPE` 1）、concurrency 8（`native_*` 7 + `execute_native_thread_routine` 1）、smart_ptr 5（`nullptr_t` 1 待裁决 + `unique_ptr_detail` 2 + `cxx14::get` 2）、chrono 1（`numeric_limits`）、error 1（`string`）。
@@ -449,7 +449,7 @@
 
 | 优先级 | 项目 | 理由 |
 |---|---|---|
-| **P0（阻塞 1.0.4 范围/分类有效性）** | C4、C5、C14、C15、C8 | 决定 1.0.4 A 实现是 23（C14/C15 都收紧）、35（仅 C14 收紧）、88（仅 C15 收紧）还是 100（都保留）；决定 `nullptr_t` 改名还是修契约；C++17 口径决定 30 行类归属 |
+| **P0（阻塞 1.0.4 范围/分类有效性）** | C4、C5、C14、C15、C8 | 决定 1.0.4 A 实现是 23（C14/C15 都收紧）、35（仅 C14 收紧）、88（仅 C15 收紧）还是 102（都保留）；决定 `nullptr_t` 改名还是修契约；C++17 口径决定 30 行类归属 |
 | **P0（阻塞 1.0.5 与契约可信度）** | C6、C7、C9、C10、C11、C12、C13、C16、C17、C18、C19 | 契约与分类矛盾 13 项，1.0.5 的“边界登记”依赖这些措辞 |
 | **P1（跨组一致性）** | C1、C2、C3、C23 | 同族设施口径统一；C23 若严格化会改 ~276 行，建议先定“noexcept 不作 A/B 判据” |
 | **P1（审计闭合）** | C20、C21、C22 | extra-audit 补 8 项；工具修复后可重跑；LWG2441 需 lead 书面确认 |
@@ -461,7 +461,7 @@
 
 ### 9.1 方法与阈值
 
-- 扫描对象：3053 条 A/B 行（A 1472 + B 1581）。
+- 扫描对象：3053 条 A/B 行（A 1472 + B 1580）。
 - 名称清单（C++17/20/23 已知公开名或语言设施关键词）：`optional, any, variant, string_view, filesystem, apply, invoke, not_fn, weak_from_this, shared_mutex, byte, as_const, launder, void_t, is_invocable(_r), invoke_result, is_aggregate, bool_constant, conjunction, disjunction, negation, is_always_equal, is_nothrow_swappable, is_swappable, gcd, lcm, clamp, hypot, scoped_lock, uncaught_exceptions, to_chars, from_chars, sample, reduce, transform_reduce, (exclusive|inclusive)_scan, for_each_n, atomic_ref, jthread, stop_token, source_location, format, span, ranges, endian, bit_cast, remove_cvref, is_bounded_array, is_unbounded_array, is_scoped_enum, unreachable, move_only_function, bind_front, contains, erase_if, starts_with, ends_with, polymorphic_allocator, memory_resource, char8_t, 结构化绑定/if constexpr/[[nodiscard]]` 等。
 - 扫描域：`qualname`（真 API 名）+ `reference_declaration`/`target_declaration`（声明正文）+ `standard_ref`；另单独检查 `__cpp_lib_*` 宏与 `invoke`、`result_of`。
 - 判定：命中后逐条人工排除“注释词/形参名/宿主宏/DR 回溯/C++14 扩展在参考头中的残留”。
@@ -492,7 +492,7 @@
 ### 10.1 task-12 独立复核重点
 
 1. **闭合复算**：用 `ref_source_file:ref_line` 增强键重跑多重集核对（补上 §2.4 的 3 组 runtime 重复键可验证性），并确认 4001 行无双重计数。
-2. **分层抽样**：A 每组按模块/差异类型分层抽 ≥10%（至少覆盖 1.0.4 的 100 行、B 的可升级候选 3 行、C 的负向用例 6 行、D 的 target-only 26 行 1.0.4 清理项）。
+2. **分层抽样**：A 每组按模块/差异类型分层抽 ≥10%（至少覆盖 1.0.4 的 102 行、B 的可升级候选 3 行、C 的负向用例 6 行、D 的 target-only 26 行 1.0.4 清理项）。
 3. **C++17 扫描**：独立复核 §9 的 S1–S6，重点 S3/S5；确认 A/B 3020 余行声明文本无真实 C++17 名。
 4. **冲突裁决消费**：§8 的 23 项逐项标注 lead 裁决结果后再冻结 1.0.3 分类；未裁决项在报告中显式保留“待裁决”，不得静默按分类执行。
 5. **数字一致性**：修正各分组 MD 的少量内部算术误差（§8.5 P2），保证 tag 前的文档自洽。

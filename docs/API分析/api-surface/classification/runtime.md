@@ -316,3 +316,9 @@ PY
 | `atomic_init`/`ATOMIC_VAR_INIT`/`ATOMIC_FLAG_INIT`/volatile 原子访问 | C++20 移除/废弃 | **D**（56 行） | 废弃族，负向已锁 |
 | `uncaught_exception`/`unexpected` 族 | C++17 废弃/移除 | **D**（5 行） | 废弃族，负向已锁 |
 | 其余 A/B 行 | C++14/C++11 及更早 | A/B | 已逐行核对 `standard_ref`：无 C++17+ 条款；`common_type` 3~8 元为 C++14 变参递归（GCC 6.4 参考头已有偏特化），`allocator_arg/uses_allocator` 为 C++11，`owner_before`/`make_unique`/`shared_timed_mutex` 分别为 C++11/C++14 |
+
+## 复核修正（2026-12-15，独立审核后）
+
+- F2：concurrency `cxx14::detail` B→D（内部命名空间，不属公开面）。
+- F3：`std::operator<<`(thread::id) 1、`std::bad_array_new_length` 4、`std::hash<error_code>` 2 由 C→D（政策不提供，非 C++98 不可模拟）。
+- 修正后本组分类：**A 438 / B 503 / C 134 / D 127 = 1202**。
