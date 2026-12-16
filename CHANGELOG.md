@@ -17,7 +17,7 @@ B 类边界收口与 1.0.7/1.0.8 合并三机验证。
 - 修复 5 类 B bug：allocator 拷贝赋值、future 拷贝赋值封印、promise tag throw()、invoke 弱结果 void、i386 抽象类对齐。
 - 口径 **A1471/B1581/C297/D652=4001**；A 类 1468 + 1.0.8 upgrade 3。
 - tools pytest 1309/100%；本地 ctest/覆盖率/API/契约/平台/层/安装门禁全 PASS。
-- 1.0.7/1.0.8 合并三机验证（ubuntu26/win11/macarm）；结果见 docs/验证。
+- 1.0.7/1.0.8 合并三机验证（ubuntu26/win11/macarm）；最新统一验证结果见根目录 `九机验证报告.md`。
 
 ## 1.0.5（2026-12-15）
 

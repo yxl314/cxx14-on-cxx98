@@ -149,7 +149,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 | [docs/1.0.8计划书.md](docs/1.0.8计划书.md) | 1.0.8 B 类边界处理与收口 + 三机验证 |
 | [docs/API分析/api-surface/classification-cxx98-baseline.md](docs/API分析/api-surface/classification-cxx98-baseline.md) | C++98 可直接使用/转发面清单（A/B/C/D 完整口径的补充） |
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 1.0.6 逐模块 API 对照表（A/B/C/D） |
-| [docs/九机验证报告.md](docs/九机验证报告.md) | 九机严格档验证报告（macarm / pad / aarch64 Kylin / 六机，含 PAD 修复、负向/时序/探针、ASan/UBSan） |
+| [九机验证报告.md](九机验证报告.md) | 最新代码版本的唯一机器验证报告（九机 64 位 / 五机 32 位严格档、Ubuntu26 sanitizer、门禁与覆盖率） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
 
