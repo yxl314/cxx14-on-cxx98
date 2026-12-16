@@ -22,24 +22,24 @@ cxx14/algorithm/algorithm.hpp:792 sha=9436d3d534f3 [measurement] search_n 谓词
 cxx14/algorithm/algorithm.hpp:794 sha=dadd8cbc8351 [EH] 谓词调用点 EH 边
 cxx14/algorithm/algorithm.hpp:1279 sha=b3f6f7f8ece6 [EH] 谓词调用点 EH 边
 cxx14/algorithm/algorithm.hpp:1584 sha=b3c1c0780963 [EH] for 循环体调用点的 EH 清理块（block 1）臂；循环判定已覆盖
-cxx14/algorithm/algorithm.hpp:1766 sha=cafb0876e8c1 [measurement] introselect 切分判断分支臂多实例化合并残留
-cxx14/algorithm/algorithm.hpp:1779 sha=66a70450fd44 [defensive] nth_element 空区间/非法 nth 守卫（nth==last 为 UB；first==last 时无操作）
-cxx14/algorithm/algorithm.hpp:1791 sha=66a70450fd44 [defensive] nth_element(comp) 同上：空区间/非法 nth 守卫
-cxx14/algorithm/algorithm.hpp:1812 sha=4fadd1564b56 [measurement] is_sorted_until 遍历循环分支臂多实例化合并残留
-cxx14/algorithm/algorithm.hpp:1854 sha=158db62219ec [EH] 比较调用点 EH 边（多实例化落板臂）
-cxx14/algorithm/algorithm.hpp:1922 sha=950794ff1354 [defensive] __move_merge_backward 空半区守卫：公开 inplace_merge 已对空半区早退，内部自适应路径不会以空 first1 进入
-cxx14/algorithm/algorithm.hpp:2071 sha=cc83baae9f57 [measurement] if(__last-__first<15) 的多实例化块号合并：block 0 出现 4 臂（语义仅 2 臂），block 1 两臂均已 covered
-cxx14/algorithm/algorithm.hpp:2112 sha=34f9ad2a3336 [measurement] inplace_merge 空半区早退分支臂多实例化合并残留
-cxx14/algorithm/algorithm.hpp:2398 sha=3b527638411d [EH] 迭代器比较/谓词调用点 EH 边
-cxx14/algorithm/algorithm.hpp:2643 sha=2444168ab98c [EH] 比较调用点 EH 边（while(!comp(...)) 落板臂）
+cxx14/algorithm/algorithm.hpp:1840 sha=cafb0876e8c1 [measurement] introselect 切分判断分支臂多实例化合并残留
+cxx14/algorithm/algorithm.hpp:1853 sha=66a70450fd44 [defensive] nth_element 空区间/非法 nth 守卫（nth==last 为 UB；first==last 时无操作）
+cxx14/algorithm/algorithm.hpp:1865 sha=66a70450fd44 [defensive] nth_element(comp) 同上：空区间/非法 nth 守卫
+cxx14/algorithm/algorithm.hpp:1886 sha=4fadd1564b56 [measurement] is_sorted_until 遍历循环分支臂多实例化合并残留
+cxx14/algorithm/algorithm.hpp:1928 sha=158db62219ec [EH] 比较调用点 EH 边（多实例化落板臂）
+cxx14/algorithm/algorithm.hpp:1996 sha=950794ff1354 [defensive] __move_merge_backward 空半区守卫：公开 inplace_merge 已对空半区早退，内部自适应路径不会以空 first1 进入
+cxx14/algorithm/algorithm.hpp:2145 sha=cc83baae9f57 [measurement] if(__last-__first<15) 的多实例化块号合并：block 0 出现 4 臂（语义仅 2 臂），block 1 两臂均已 covered
+cxx14/algorithm/algorithm.hpp:2186 sha=34f9ad2a3336 [measurement] inplace_merge 空半区早退分支臂多实例化合并残留
+cxx14/algorithm/algorithm.hpp:2472 sha=3b527638411d [EH] 迭代器比较/谓词调用点 EH 边
+cxx14/algorithm/algorithm.hpp:2717 sha=2444168ab98c [EH] 比较调用点 EH 边（while(!comp(...)) 落板臂）
 cxx14/algorithm/algorithm.hpp:1496 sha=63b4d5909a53 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1499 sha=d55619ccb229 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1500 sha=fbf17a959a00 [measurement] lcov 跨实例化 block×arm 合并伪影：__move_median_to_first 的 else-if 臂在 sort 的多个实例化（默认 less / 自定义 comp / 各元素类型）间块号冲突；逻辑 6 种 median 全序已由 tests/unit/algorithm/sort_pivot_paths_test.cpp 两 TEST 覆盖，行覆盖 100%
-cxx14/algorithm/algorithm.hpp:1660 sha=fc966235cf37 [measurement] lcov 跨实例化 block×arm 合并伪影：__heap_select 的 for 循环臂在 partial_sort/nth_element 的多个实例化（int / shared_ptr / 函数对象 / 函数指针 comp）间块号冲突；对应循环体与替换路径已由 heap_select_paths_test 与 partial_sort/nth_element 用例真实覆盖，行覆盖 100%
+cxx14/algorithm/algorithm.hpp:1734 sha=fc966235cf37 [measurement] lcov 跨实例化 block×arm 合并伪影：__heap_select 的 for 循环臂在 partial_sort/nth_element 的多个实例化（int / shared_ptr / 函数对象 / 函数指针 comp）间块号冲突；对应循环体与替换路径已由 heap_select_paths_test 与 partial_sort/nth_element 用例真实覆盖，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1041 sha=9008fce5db6a [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1059 sha=9008fce5db6a [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1063 sha=c1e162e6d872 [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1327 sha=9008fce5db6a [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1331 sha=27040fa1ed83 [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
-cxx14/algorithm/algorithm.hpp:2577 sha=aba05df37ff6 [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
+cxx14/algorithm/algorithm.hpp:2651 sha=aba05df37ff6 [measurement] lcov 跨实例化 block×arm 合并伪影（C3-01 代理分派新增实例化后块号错位）：对应提前返回/谓词分支已由多实例用例真实执行，行覆盖 100%
 cxx14/algorithm/algorithm.hpp:1447 sha=1cf841dd7776 [measurement] 跨行语句续行记账伪影：`__right_split = cxx14::__find_if_not_n(...)` 语句起于 1446 行，gcov 把续行 1447 记为 0 次；逻辑已由 stable_partition 大区间/递归分裂用例执行（empty_range_edges_test）

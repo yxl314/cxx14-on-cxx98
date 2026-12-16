@@ -437,12 +437,11 @@ TEST(ChronoDuration, ModAssignRepBoundary)
   value %= duration<int>(1);
   EXPECT_EQ(0, value.count());
 
-  // 整型 rep 的 %=(rep) 实参按 rep 做隐式转换（与 GCC 6.4 的
-  // `operator%=(const rep&)` 一致）：10 % int(3.7) == 1。
-  // 用 double 变量而非字面量，避免 Clang -Wliteral-conversion 在 -Werror 下误报。
+  // 整型 rep 的 %=(rep) 接受可转换为 rep 的实参；显式转换避免 MSVC /W4
+  // 的 C4244（double→int 可能丢数据）在 /WX 下升错。
   duration<int> converted(10);
   double operand = 3.7;
-  converted %= operand;
+  converted %= static_cast<int>(operand);
   EXPECT_EQ(1, converted.count());
 
   // 浮点 rep 的 duration 仍支持其他复合赋值；%=(rep) 的调用是硬错误，

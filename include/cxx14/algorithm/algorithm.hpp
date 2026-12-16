@@ -1634,20 +1634,94 @@ __sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
     }
 }
 
+// 代理迭代器（vector<bool>）排序：使用纯 value_type 临时量与直接代理赋值
+// 的堆排序，绕开 __move_* 路径在部分优化器上的代理赋值问题。
+template<typename _RandomAccessIterator>
+void
+__proxy_iter_swap(_RandomAccessIterator __a, _RandomAccessIterator __b)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  _ValueType __x = *__a;
+  _ValueType __y = *__b;
+  *__a = __y;
+  *__b = __x;
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__proxy_sift_down(_RandomAccessIterator __first,
+                  typename iterator_traits<_RandomAccessIterator>::difference_type __start,
+                  typename iterator_traits<_RandomAccessIterator>::difference_type __n,
+                  _Compare __comp)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Diff;
+  _Diff __root = __start;
+  while (true)
+    {
+      _Diff __child = __root * 2 + 1;
+      if (__child >= __n) return;
+      if (__child + 1 < __n
+          && __comp(*(__first + __child), *(__first + __child + 1)))
+        ++__child;
+      if (!__comp(*(__first + __root), *(__first + __child)))
+        return;
+      __proxy_iter_swap(__first + __root, __first + __child);
+      __root = __child;
+    }
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+void
+__proxy_sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
+             _Compare __comp)
+{
+  typedef typename iterator_traits<_RandomAccessIterator>::difference_type _Diff;
+  const _Diff __n = __last - __first;
+  for (_Diff __start = __n / 2; __start > 0; --__start)
+    __proxy_sift_down(__first, __start - 1, __n, __comp);
+  for (_Diff __end = __n; __end > 1; --__end)
+    {
+      __proxy_iter_swap(__first, __first + __end - 1);
+      __proxy_sift_down(__first, 0, __end - 1, __comp);
+    }
+}
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+__sort_dispatch(_RandomAccessIterator __first, _RandomAccessIterator __last,
+                _Compare __comp, cxx14::true_type)
+{ __proxy_sort(__first, __last, __comp); }
+
+template<typename _RandomAccessIterator, typename _Compare>
+inline void
+__sort_dispatch(_RandomAccessIterator __first, _RandomAccessIterator __last,
+                _Compare __comp, cxx14::false_type)
+{ cxx14::__sort(__first, __last, __comp); }
+
 template<typename _RandomAccessIterator>
 inline void
 sort(_RandomAccessIterator __first, _RandomAccessIterator __last)
 {
   typedef typename iterator_traits<_RandomAccessIterator>::value_type _ValueType;
+  typedef cxx14::integral_constant<bool,
+      __is_proxy_reference<
+          typename iterator_traits<_RandomAccessIterator>::reference>::value>
+      _IsProxy;
   ::cxx14::container::less<_ValueType> __comp;
-  cxx14::__sort(__first, __last, __comp);
+  cxx14::__sort_dispatch(__first, __last, __comp, _IsProxy());
 }
 
 template<typename _RandomAccessIterator, typename _Compare>
 inline void
 sort(_RandomAccessIterator __first, _RandomAccessIterator __last,
      _Compare __comp)
-{ cxx14::__sort(__first, __last, __comp); }
+{
+  typedef cxx14::integral_constant<bool,
+      __is_proxy_reference<
+          typename iterator_traits<_RandomAccessIterator>::reference>::value>
+      _IsProxy;
+  cxx14::__sort_dispatch(__first, __last, __comp, _IsProxy());
+}
 
 // GCC: __heap_select（bits/stl_algo.h:1885；partial_sort/nth_element 的
 // 深度限制回退共用）
