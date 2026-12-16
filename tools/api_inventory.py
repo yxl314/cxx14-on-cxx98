@@ -85,11 +85,14 @@ def _load_json(path):
         return json.load(handle)
 
 
+_LIBCLANG_ENV = "CXX14_LIBCLANG"
+# 报告基线固定为 libclang 18.1.1（见 tools/README.md）；优先 18，避免新版
+# clang_getTypeSpelling 的模板参数拼写差异造成 report check 假陈旧。
 _LIBCLANG_CANDIDATES = (
-    "/usr/lib/x86_64-linux-gnu/libclang-22.so.22",
+    "/usr/lib/x86_64-linux-gnu/libclang-18.so.18",
     "/usr/lib/x86_64-linux-gnu/libclang-21.so.21",
     "/usr/lib/llvm-21/lib/libclang-21.so.21",
-    "/usr/lib/x86_64-linux-gnu/libclang-18.so.18",
+    "/usr/lib/x86_64-linux-gnu/libclang-22.so.22",
 )
 
 
@@ -99,7 +102,12 @@ _LIBCLANG_READY = [False]
 def _configure_libclang():
     if _LIBCLANG_READY[0]:
         return ""
-    for path in _LIBCLANG_CANDIDATES:
+    candidates = []
+    override = os.environ.get(_LIBCLANG_ENV, "").strip()
+    if override:
+        candidates.append(override)
+    candidates.extend(_LIBCLANG_CANDIDATES)
+    for path in candidates:
         if os.path.exists(path):
             _ci.Config.set_library_file(path)
             _LIBCLANG_READY[0] = True

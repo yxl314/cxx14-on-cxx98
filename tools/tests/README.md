@@ -23,7 +23,7 @@ python3 tools/tools_audit.py --repo . --profile tests --gate
 
 覆盖口径：`tools/` 下所有 Python 源（不含 `tools/tests/`）；要求公开接口行覆盖与分支覆盖 100%。
 
-当前基线：**1309 个测试**，`7894` statements / `2938` branches，行/分支均 **100%**。
+当前基线：**1316 个测试**，`7940` statements / `2960` branches，行/分支均 **100%**。
 
 此外测试代码本身与生产工具使用同一套 PMD/CPD 阈值（见下），由
 `tools_audit --profile tests --gate` 门禁固化；CTest 为 `tools_tests_audit_guard`。

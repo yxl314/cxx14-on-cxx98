@@ -132,6 +132,21 @@ def test_configure_libclang_uses_first_existing_candidate(monkeypatch, tmp_path)
     assert api_inventory._LIBCLANG_READY == [True]
 
 
+def test_configure_libclang_env_override(monkeypatch, tmp_path):
+    lib = tmp_path / "libclang-env.so"
+    lib.write_text("fake", encoding="utf-8")
+    monkeypatch.setattr(api_inventory, "_LIBCLANG_CANDIDATES",
+                        ("/definitely/not/present/libclang.so",))
+    monkeypatch.setenv("CXX14_LIBCLANG", str(lib))
+    calls = []
+    fake = _FakeCI()
+    fake.Config = types.SimpleNamespace(
+        set_library_file=lambda path: calls.append(path))
+    monkeypatch.setattr(api_inventory, "_ci", fake)
+    assert api_inventory._configure_libclang() == str(lib)
+    assert calls == [str(lib)]
+
+
 def test_configure_libclang_without_candidates_marks_ready(monkeypatch):
     monkeypatch.setattr(api_inventory, "_LIBCLANG_CANDIDATES",
                         ("/definitely/not/present/libclang.so",))

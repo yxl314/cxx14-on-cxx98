@@ -257,8 +257,11 @@ CXX14_EMIT_SIGN_TRAIT(make_unsigned)
   static_assert(::cxx14::is_same<::cxx14::trait<T>::type,              \
                                  Expected>::value,                     \
                 #trait "<" #T "> 与 GCC 6.4 基线映射不一致");
-CXX14_CHECK_SIGN_BASELINE(make_signed, wchar_t, int)
-CXX14_CHECK_SIGN_BASELINE(make_unsigned, wchar_t, unsigned int)
+// wchar_t 的宽度/符号性由平台 ABI 决定（Windows 为 16-bit unsigned short，
+// Linux/macOS/aarch64 为 32-bit int），这里直接以 C++14 std 的映射为基线，
+// 避免平台宏条件编译（test_purity R2 禁止）。
+CXX14_CHECK_SIGN_BASELINE(make_signed, wchar_t, typename ::std::make_signed<wchar_t>::type)
+CXX14_CHECK_SIGN_BASELINE(make_unsigned, wchar_t, typename ::std::make_unsigned<wchar_t>::type)
 CXX14_CHECK_SIGN_BASELINE(make_signed, char16_t, short)
 CXX14_CHECK_SIGN_BASELINE(make_unsigned, char16_t, unsigned short)
 CXX14_CHECK_SIGN_BASELINE(make_signed, char32_t, int)

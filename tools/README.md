@@ -85,6 +85,8 @@ tools/
 > libclang==18.1.1`）生成：`clang_getTypeSpelling` 对模板参数的拼写随 libclang 版本
 > 变化（如 `_Res` vs `type-parameter-0-0`），换版本后 `--check-report` 会因这类
 > 纯拼写差异报陈旧，需用同一 libclang 重生成报告（实质门禁 `--gate` 不受影响）。
+> `tools/api_inventory.py` 默认优先加载 libclang 18；可用环境变量
+> `CXX14_LIBCLANG=<path>` 显式指定绑定库。
 >
 > 口径：reference = 仓库内 vendored GCC 6.4 头（C++14 严格面；按模块标准头/文件正则过滤，libstdc++ 扩展名剔除），
 > target = `cxx14` 公开头；v1 门禁默认只判**顶层 missing**；`--strict-extra` /
