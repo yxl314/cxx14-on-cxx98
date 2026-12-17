@@ -93,9 +93,9 @@ standalone #include "lightweightsemaphore.h"     rc=1 errors=13
 ```
 
 → `lightweightsemaphore.h` 当前**不是单头自足**（使用 `::cxx14::make_signed/atomic` 但无任何 cxx14 include，
-依赖 concurrentqueue.h 先包含伞头）——迁移时应顺带补 include（PORTING §14.3 M5）。
+依赖 concurrentqueue.h 先包含伞头）——迁移时应顺带补 include（PORTING.md §11.3 M5；1.1.0 快照重排后编号，原 §14.3）。
 
 B13 迁移站点统计（剥离注释后）：显式 `std::` 限定点 **108**（concurrentqueue.h 39 / blocking 5 /
 lightweightsemaphore 12 / unittests.cpp 49 / systemtime.h 1 / systemtime.cpp 2），其中 `max_align_t` 2 处
-暂缓（对齐阈值语义，见 PORTING §14.5）；可机械替换 106 处 + 测试脚手架裸定宽 13 处。
-详见 `PORTING.md` §14。
+暂缓（对齐阈值语义，见 PORTING.md §11.5（原 §14.5））；可机械替换 106 处 + 测试脚手架裸定宽 13 处。
+详见 `PORTING.md` §11（B13 迁移；1.1.0 快照重排后编号，原 §14）。

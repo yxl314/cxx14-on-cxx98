@@ -1,13 +1,33 @@
 # 变更记录
 
-## 1.0.7（2026-12-15）
+## 1.1.0（预发布，2026-12-17）
 
-A 类接口复审与 bug 修复。
+1.1.0 是 **1.0.0 之后的里程碑版本**：完成 API 查缺补漏，并把验证范围扩展到 9 台机器、64/32 位、MSVC、Sanitizer 与完整门禁。
 
-- 复审 A 1482 行：core 697/4/0、runtime 419/6/14、meta 338/4/0。
-- 修复 get<T>(pair)、concurrency 拷贝赋值封印、logical_* 默认实参、hash 主模板可调用面等 7 类 bug。
-- 14 行 A→B：future 拷贝构造/赋值、tag 移动、future swap 扩展、duration 零初始化。
-- 口径 A1468/B1584/C297/D652=4001；C++98 inherited 只转发。
+### API 查缺补漏（1.0.3–1.0.8）
+
+- **1.0.3**：以 GCC 6.4 C++14 公开面为基线完成全量差量与 A/B/C/D 分类，剔除本库多余公开面，独立复核通过。
+- **1.0.4**：实现全部 A 类 102 行（C++98 转发 65 + C++14 delta 37），补测试/契约。
+- **1.0.5**：处置全部 B 类 1580 行（upgrade-A 10、keep-B 1570）。
+- **1.0.6**：输出逐模块 A/B/C/D API 对照表（`docs/API分析/api-comparison/`）。
+- **1.0.7**：复审全部 A 类接口，修复 7 类 bug，14 行 A→B。
+- **1.0.8**：B 类边界收口，修复 5 类 B bug，3 行 B→A；最终口径 **A1471/B1581/C297/D652=4001**。
+
+### 算法修复
+
+- `5c2cfafe`：为 `vector<bool>` 代理迭代器增加值临时堆排序分派，规避 MSVC 19.51 x86 `/O2`、`/Ox` 下的代理排序错误与堆损坏；普通排序路径不变。
+
+### 验证范围（相比 1.0 显著扩大）
+
+- **9 台机器**：CentOS 6.10/7.9、Kylin V10、macOS 15.8.3/27.2.1、Ubuntu 16.04.7/24.04.5/26.04.1、Windows 11。
+- **120 个严格档配置、29,224 项次全部 PASS**：64 位 76 配置/18,564 项，32 位 44 配置/10,660 项；Windows 覆盖 MSYS2 GCC/Clang 与 MSVC，64/32 位同等验证。
+- **Sanitizer**：Ubuntu 26.04.1 的 Clang O2 UBSan/ASan/TSan 各 244/244 PASS，0 sanitizer 报告。
+- **门禁与覆盖率**：Ubuntu 26.04.1 INFRA + coverage_gate **261/261 PASS**；C++ 公开面 line/branch **100%**（line 14566/14566、branch 2617/2617）。
+- 文档快照：根 README、LICENSE、COPYING3、COPYING.RUNTIME、CHANGELOG 与 `example/` 的 README、移植报告、reports 统一为 1.1.0 预发布快照。
+
+### 版本常量
+
+- `include/cxx14/version.hpp` 仍为 `1.0.8`；正式发布 1.1.0 时统一 bump。
 
 ## 1.0.8（2026-12-15）
 
@@ -18,6 +38,23 @@ B 类边界收口与 1.0.7/1.0.8 合并三机验证。
 - 口径 **A1471/B1581/C297/D652=4001**；A 类 1468 + 1.0.8 upgrade 3。
 - tools pytest 1309/100%；本地 ctest/覆盖率/API/契约/平台/层/安装门禁全 PASS。
 - 1.0.7/1.0.8 合并三机验证（ubuntu26/win11/macarm）；最新统一验证结果见根目录 `九机验证报告.md`。
+
+## 1.0.7（2026-12-15）
+
+A 类接口复审与 bug 修复。
+
+- 复审 A 1482 行：core 697/4/0、runtime 419/6/14、meta 338/4/0。
+- 修复 get<T>(pair)、concurrency 拷贝赋值封印、logical_* 默认实参、hash 主模板可调用面等 7 类 bug。
+- 14 行 A→B：future 拷贝构造/赋值、tag 移动、future swap 扩展、duration 零初始化。
+- 口径 A1468/B1584/C297/D652=4001；C++98 inherited 只转发。
+
+## 1.0.6（2026-12-15）
+
+逐模块 API 对照表版本。
+
+- 新增 `docs/API分析/api-comparison/` 逐模块 A/B/C/D 对照表（17 个公开模块 + 伞头/特殊模块）。
+- 对照表数字保持 1.0.5 发布口径；不改变库实现。
+- 为 1.0.7 A 类复审、1.0.8 B 类收口提供逐模块基线。
 
 ## 1.0.5（2026-12-15）
 

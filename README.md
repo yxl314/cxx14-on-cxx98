@@ -1,11 +1,13 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.0.8-blue.svg)](include/cxx14/version.hpp)
-[![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/cxx14兼容说明.md)
+[![Version](https://img.shields.io/badge/version-1.1.0--pre-blue.svg)](include/cxx14/version.hpp)
+[![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
+
+> **1.1.0 预发布快照（2026-12-17）**：库代码基线 `5c2cfafe`；`include/cxx14/version.hpp` 的版本常量仍为 `1.0.8`，正式发布时统一 bump。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -16,7 +18,7 @@
 | **C** | 不可诚实模拟 | **不提供**，负向测试固化「不存在」 |
 | **D** | 废弃/移除 | **不提供**（P6 红线） |
 
-A/B/C/D 明细见 [docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md)，
+A/B/C/D 明细见 [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md)，
 逐条证据见 [docs/test-contract/](docs/test-contract/)。
 
 ## 快速开始
@@ -49,10 +51,10 @@ include/cxx14/       伞头 cxx14.hpp、version.hpp、17 个公开模块、detai
 src/                 唯一 TU libs.cpp（库目标 cxx14_smart_ptr，导出名 cxx14::cxx14）
 tests/               全部测试与门禁：unit/<module>/、integration/、negative/、oracle 差分资产
 tools/               Python 门禁/探针（无编译依赖）：layout、层叠、平台、API、覆盖率、反假绿…
-config/              cxx_tools 配置（ci/audit/standardize）与 clang-format/clang-tidy
+example/             三个开源项目的移植验证基线（不参与本仓构建）
 cmake/               模块/安装/包配置助手（兼容 CMake 2.8.12）
 third_party/         vendored：GCC 6.4 基线参考、googletest 1.8.1
-docs/                兼容说明、能力对照表、API 差分/模拟分析、测试规范与逐模块契约
+docs/                API 差分/模拟分析、测试规范与逐模块契约
 ```
 
 ## 包含方式（两级公开面）
@@ -101,11 +103,11 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
-测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 12 项 INFRA 门禁
+测试由 `BUILD_TESTING` 控制（默认开）；`-DCXX14_ENABLE_INFRA_TESTS=ON` 追加 13 项 INFRA 门禁
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
-（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；新编译器参考
-237 公开 + 12 infra = 249），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+（布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
+247 公开 + 13 infra = 260，coverage 门禁追加 1 项 = 261），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
@@ -118,7 +120,7 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 
 32 位 i386 目标使用 8 字节原子需 `-latomic`（CMake 自动探测并给测试目标链接；
 消费者需自行链接）。MSVC 请在自己的 target 上加 `/EHsc /std:c++14`（`/utf-8` 由库目标传播）。
-平台特性宏与编译器开关边界见 [docs/cxx14兼容说明.md](docs/cxx14兼容说明.md) §10。「未实测」= 未确认。
+平台特性宏与编译器开关边界见 [docs/test-contract/cxx14.md](docs/test-contract/cxx14.md) §10。「未实测」= 未确认。
 
 ## 已知边界（摘要）
 
@@ -134,23 +136,11 @@ docs/                兼容说明、能力对照表、API 差分/模拟分析、
 
 | 文档 | 内容 |
 |---|---|
-| [docs/cxx14兼容说明.md](docs/cxx14兼容说明.md) | 原本写法 ↔ 兼容写法对照（语言特性/移动/STL/智能指针/并发/时间/平台） |
-| [docs/cxx14与std的能力对照表.md](docs/cxx14与std的能力对照表.md) | 17 模块能力与边界总表（A/B/C/D） |
-| [docs/API分析/](docs/API分析/) | 20 模块差分与模拟分析（每模块一篇） |
-| [docs/release-plan-1.0.1.md](docs/release-plan-1.0.1.md) | 1.0.1 版本计划（ARM64 补测、门禁稳定、发布工程） |
-| [docs/1.0.2计划书.md](docs/1.0.2计划书.md) | 1.0.2 版本计划（API 公开面抽取、两份表单、tools 测试/质量收口） |
-| [docs/1.0.3-1.0.8路线图.md](docs/1.0.3-1.0.8路线图.md) | 1.0.3–1.0.8 路线图（API 对齐、A/B 实现、模块对照表、A 复审、B 收口） |
-| [docs/1.0.3计划书.md](docs/1.0.3计划书.md) | 1.0.3 API 公开面对齐 GCC6.4、差量/剔除/A-B-C-D 分类 |
-| [docs/1.0.3计划书.md](docs/1.0.3计划书.md) | 1.0.3 API 公开面对齐 GCC6.4、差量/剔除/A-B-C-D 分类 |
-| [docs/1.0.4计划书.md](docs/1.0.4计划书.md) | 1.0.4 实现 A 类 + 三机验证 |
-| [docs/1.0.5计划书.md](docs/1.0.5计划书.md) | 1.0.5 处理 B 类边界 |
-| [docs/1.0.6计划书.md](docs/1.0.6计划书.md) | 1.0.6 每模块 API 对照表 |
-| [docs/1.0.7计划书.md](docs/1.0.7计划书.md) | 1.0.7 A 类复审与 bug 修复 + 三机验证 |
-| [docs/1.0.8计划书.md](docs/1.0.8计划书.md) | 1.0.8 B 类边界处理与收口 + 三机验证 |
-| [docs/API分析/api-surface/classification-cxx98-baseline.md](docs/API分析/api-surface/classification-cxx98-baseline.md) | C++98 可直接使用/转发面清单（A/B/C/D 完整口径的补充） |
-| [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 1.0.6 逐模块 API 对照表（A/B/C/D） |
-| [九机验证报告.md](九机验证报告.md) | 最新代码版本的唯一机器验证报告（九机 64 位 / 五机 32 位严格档、Ubuntu26 sanitizer、门禁与覆盖率） |
+| [docs/API分析/](docs/API分析/) | 逐模块 API 差分、清单与 A/B/C/D 分析 |
+| [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
+| [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照（2026-12-17 当前库重跑） |
+| [九机验证报告.md](九机验证报告.md) | 1.1.0 预发布快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
 
 ## 许可与溯源
