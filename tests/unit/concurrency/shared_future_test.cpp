@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // shared_future 单元测试：与 future 的 shared 来源、默认/失效语义、拷贝共享状态、
 // 多次 get、异常每次重抛、引用/void 形态、tag 移动与 swap、等待族状态。
 //

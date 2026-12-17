@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 负向用例：algorithm-shuffle 是 B 类（1.0.5 B 边界）。
 // C++14 std::shuffle 接受 URBG 右值（转发引用）；本库 C++98 载体把引擎形参写成
 // 非 const 左值引用 `_UniformRandomNumberGenerator&` —— 临时引擎对象不可绑定，

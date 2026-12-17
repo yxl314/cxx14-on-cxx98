@@ -55,6 +55,41 @@ else()
     endif()
   endforeach()
   unset(_cxx14_license)
+  # ---- 逐文件许可声明（缺任一 → configure 失败） ----
+  # 满足 GPLv3 §5a（每个源文件带适当许可声明）。判定口径与 tools/check_license_headers.py
+  # 一致：每个 .hpp 必须带 SPDX 行，且必须要么带 FSF 派生版权段（同时含 GPLv3 + RLE），
+  # 要么带自研署名；两者皆无视为未声明。
+  file(GLOB_RECURSE _cxx14_hdrs
+    "${CXX14_REPO_ROOT}/include/cxx14/*.hpp")
+  set(_cxx14_bad_license "")
+  foreach(_cxx14_h ${_cxx14_hdrs})
+    file(READ "${_cxx14_h}" _cxx14_txt)
+    set(_cxx14_ok FALSE)
+    string(FIND "${_cxx14_txt}" "SPDX-License-Identifier:" _cxx14_spdx)
+    string(FIND "${_cxx14_txt}" "Free Software Foundation" _cxx14_fsf)
+    string(FIND "${_cxx14_txt}" "Copyright (C) 2026 yxl" _cxx14_self)
+    if(NOT _cxx14_spdx EQUAL -1 AND (NOT _cxx14_fsf EQUAL -1 OR NOT _cxx14_self EQUAL -1))
+      set(_cxx14_ok TRUE)
+      if(NOT _cxx14_fsf EQUAL -1)
+        string(FIND "${_cxx14_txt}" "Runtime Library" _cxx14_rle)
+        if(_cxx14_rle EQUAL -1)
+          set(_cxx14_ok FALSE)
+        endif()
+      endif()
+    endif()
+    if(NOT _cxx14_ok)
+      list(APPEND _cxx14_bad_license ${_cxx14_h})
+    endif()
+  endforeach()
+  if(_cxx14_bad_license)
+    list(LENGTH _cxx14_bad_license _cxx14_bad_n)
+    list(GET _cxx14_bad_license 0 _cxx14_bad_first)
+    message(FATAL_ERROR
+      "${_cxx14_bad_n} 个头文件缺逐文件许可声明（首批：${_cxx14_bad_first}）："
+      "按 GPLv3 §5a 必须在每个源文件内署名与声明许可；"
+      "先跑 python3 tools/check_license_headers.py 检查，补齐逐文件声明后再 configure")
+  endif()
+  unset(_cxx14_hdrs)
   install(FILES
     "${CXX14_REPO_ROOT}/COPYING3"
     "${CXX14_REPO_ROOT}/COPYING.RUNTIME"

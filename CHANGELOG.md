@@ -1,6 +1,6 @@
 # 变更记录
 
-## 1.1.0（预发布，2026-12-17）
+## 1.1.0（2026-12-17）
 
 1.1.0 是 **1.0.0 之后的里程碑版本**：完成 API 查缺补漏，并把验证范围扩展到 9 台机器、64/32 位、MSVC、Sanitizer 与完整门禁。
 
@@ -15,7 +15,7 @@
 
 ### 算法修复
 
-- `5c2cfafe`：为 `vector<bool>` 代理迭代器增加值临时堆排序分派，规避 MSVC 19.51 x86 `/O2`、`/Ox` 下的代理排序错误与堆损坏；普通排序路径不变。
+- 为 `vector<bool>` 代理迭代器增加值临时堆排序分派，规避 MSVC 19.51 x86 `/O2`、`/Ox` 下的代理排序错误与堆损坏；普通排序路径不变。
 
 ### 验证范围（相比 1.0 显著扩大）
 
@@ -23,11 +23,8 @@
 - **120 个严格档配置、29,224 项次全部 PASS**：64 位 76 配置/18,564 项，32 位 44 配置/10,660 项；Windows 覆盖 MSYS2 GCC/Clang 与 MSVC，64/32 位同等验证。
 - **Sanitizer**：Ubuntu 26.04.1 的 Clang O2 UBSan/ASan/TSan 各 244/244 PASS，0 sanitizer 报告。
 - **门禁与覆盖率**：Ubuntu 26.04.1 INFRA + coverage_gate **261/261 PASS**；C++ 公开面 line/branch **100%**（line 14566/14566、branch 2617/2617）。
-- 文档快照：根 README、LICENSE、COPYING3、COPYING.RUNTIME、CHANGELOG 与 `example/` 的 README、移植报告、reports 统一为 1.1.0 预发布快照。
+- 文档快照：根 README、LICENSE、COPYING3、COPYING.RUNTIME、CHANGELOG 与 `example/` 的 README、移植报告、reports 统一为 1.1.0 快照。
 
-### 版本常量
-
-- `include/cxx14/version.hpp` 仍为 `1.0.8`；正式发布 1.1.0 时统一 bump。
 
 ## 1.0.8（2026-12-15）
 

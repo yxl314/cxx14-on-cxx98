@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 回归用例：HUNT-R1-C2-05 —— set/multiset（以及 map/multimap）的
 // allocator-extended tag 移动构造必须从源继承比较器（C++14 [set.cons]/
 // [multiset.cons]：比较器从源移动构造），不得默认构造 `_Compare()`。

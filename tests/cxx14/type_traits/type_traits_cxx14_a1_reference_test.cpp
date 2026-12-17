@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // type_traits · C++14 标准模式（标准版本分支）· A1：右值引用形态与 std 精确对拍。
 //
 // 契约：`docs/test-contract/type_traits.md` §1 A07/A13/A17/A18/A20（引用类别、

@@ -11,28 +11,32 @@
 // libcxxabi），本后端只按该单值 ID 分派并提供 ABI 事实与原语；公开
 // exception_ptr/nested_exception 壳在 error/exception.hpp。
 //
-// 版权与许可 —— 本文件内容改造自 GCC 6.4 libstdc++ 的 ABI 相关声明（third_party
-// 只读参考），属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
-// // Copyright (C) 2008-2016 Free Software Foundation, Inc.
+// 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ bits/cxxabi_init_exception.h / cxxabi.h 的 ABI 声明模板；ABI 布局与接口名属 Itanium C++ ABI 规范事实，注释与声明编排改造自 GCC 6.4 ABI 头（third_party 只读参考），
+// 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
+//
+// Copyright (C) 2008-2016 Free Software Foundation, Inc.
+//
 // This file is part of the GNU ISO C++ Library.  This library is free
-// software; you can redistribute it and/or modify it under the
-// terms of the GNU General Public License as published by the
-// Free Software Foundation; either version 3, or (at your option)
-// any later version.
+// software; you can redistribute it and/or modify it under the terms of the
+// GNU General Public License as published by the Free Software Foundation;
+// either version 3, or (at your option) any later version.
 //
 // This library is distributed in the hope that it will be useful,
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 // GNU General Public License for more details.
 //
-// Under Section 7 of GPL version 3, you are granted additional
-// permissions described in the GCC Runtime Library Exception, version
-// 3.1, as published by the Free Software Foundation.
+// Under Section 7 of GPL version 3, you are granted additional permissions
+// described in the GCC Runtime Library Exception, version 3.1, as published
+// by the Free Software Foundation.
 //
 // You should have received a copy of the GNU General Public License and
-// the GCC Runtime Library Exception along with this program; see the
-// files COPYING3 and COPYING.RUNTIME respectively.  If not, see
+// a copy of the GCC Runtime Library Exception along with this program;
+// see the files COPYING3 and COPYING.RUNTIME respectively.  If not, see
 // <http://www.gnu.org/licenses/>.
+//
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+//
 //
 // 该头是 detail 内部实现，不承诺兼容；只允许库头包含（check_layout L5）。
 

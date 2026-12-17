@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 回归用例：HUNT-R2-A-02 —— 序列容器（vector / vector<bool> / deque / list /
 // forward_list）拷贝赋值必须在 propagate_on_container_copy_assignment=true 时
 // 传播分配器实例（C++14 [container.requirements.general]/9）。修复前实现从不

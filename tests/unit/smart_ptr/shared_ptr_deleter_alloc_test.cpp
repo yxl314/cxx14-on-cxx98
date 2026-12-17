@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // smart_ptr 单元测试：shared_ptr 的删除器/分配器构造、get_deleter、allocate_shared 钩子。
 //
 // 契约行：S3、S13、S15（S15 的 0~8 元全档见 shared_ptr_make_test.cpp）。

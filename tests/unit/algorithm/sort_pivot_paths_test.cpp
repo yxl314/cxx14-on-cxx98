@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 契约 algorithm#55（sort）：内省排序的 median-of-3 枢轴选择分支覆盖。
 //
 // 黑盒观测手段：sort 在区间长度 > 阈值时用 __unguarded_partition_pivot 选枢轴，

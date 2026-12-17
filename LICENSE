@@ -1,52 +1,294 @@
 # 许可与来源（Licensing and Provenance）
 
 本仓库（`cxx14_on_cxx98`）是 **GCC 6.4 libstdc++ 的 C++98 移植**：把 GCC 6.4
-（`libstdc++-v3`，`-std=c++14` 口径）的智能指针与容器源码逐条改造为纯 C++98，
-其余模块（`type_traits` / `move` / `variadic` / `atomic` 等，共 17 个公开模块）为自研实现。
+（`libstdc++-v3`，`-std=c++14` 口径）的智能指针与容器源码逐条改造为纯 C++98；
+其余模块（`type_traits` / `move` / `variadic` / `atomic` / 平台后端等）为本仓库自研。
+
+**全库按单一许可单元授权：GNU GPL v3（或更新版本）+ GCC Runtime Library
+Exception v3.1。** 逐文件声明为准（每个头首部均有 `SPDX-License-Identifier:`
+行）；本文件只做索引与说明，不再单独声明任何条款。
 
 ## 1. 派生文件（GCC 6.4 libstdc++ 衍生作品）
 
-以下文件改造自 GCC 6.4 libstdc++ 原文件，**版权归 Free Software Foundation, Inc.**
-所有，按 **GNU GPL v3（或更新版本）+ GCC Runtime Library Exception v3.1** 授权：
+共 68 个（含 §3 的两个混合文件中的 FSF 段），**版权归 Free Software Foundation, Inc.**，按 GPLv3（或更新版本）
++ GCC Runtime Library Exception v3.1 授权。每个文件首部均保留原版权行与
+GPLv3 + RLE 声明，并在「版权与许可」引言中注明改造自的 GCC 源文件。
 
-| 本仓库文件 | 改造自 GCC 6.4 |
-|---|---|
-| `include/cxx14/smart_ptr/unique_ptr.hpp` | `bits/unique_ptr.h` |
-| `include/cxx14/smart_ptr/shared_ptr_base.hpp` | `bits/shared_ptr_base.h` |
-| `include/cxx14/smart_ptr/shared_ptr.hpp` | `bits/shared_ptr.h` |
-| `include/cxx14/smart_ptr/shared_ptr_atomic.hpp` | `bits/shared_ptr_atomic.h` |
-| `include/cxx14/container/{vector,array}.hpp` | `bits/stl_vector.h`、`bits/vector.tcc`、`bits/stl_bvector.h`、`array` |
-| `include/cxx14/container/{list,forward_list}.hpp` | `bits/stl_list.h`、`bits/list.tcc`、`bits/forward_list.h`、`bits/forward_list.tcc` |
-| `include/cxx14/container/deque.hpp` | `bits/stl_deque.h`、`bits/deque.tcc` |
-| `include/cxx14/container/{map,multimap}.hpp` | `bits/stl_map.h`、`bits/stl_multimap.h` |
-| `include/cxx14/container/{set,multiset}.hpp` | `bits/stl_set.h`、`bits/stl_multiset.h` |
-| `include/cxx14/container/{unordered_map,unordered_set}.hpp` | `bits/unordered_map.h`、`bits/unordered_set.h` |
-| `include/cxx14/container/{stack,queue,priority_queue}.hpp` | `bits/stl_stack.h`、`bits/stl_queue.h` |
-| `include/cxx14/detail/container/*.hpp` | `bits/{allocator,alloc_traits,stl_construct,stl_uninitialized,stl_algobase,stl_heap,stl_iterator*,stl_pair,stl_function,functional_hash,stl_tree,hashtable,hashtable_policy}.h`、`ext/new_allocator.h` 等 |
+**类型索引 / 位集 / 其他**
+- `algorithm/algorithm.hpp`
+- `algorithm/numeric.hpp`
 
-每个派生文件头部均保留原文件的版权行与 GPLv3 + Runtime Library Exception 声明。
+**原子**
+- `atomic/atomic.hpp`
+
+**时间 / 比率**
+- `chrono/chrono.hpp`
+- `chrono/ratio.hpp`
+
+**并发**
+- `concurrency/concurrency.hpp`
+- `concurrency/future.hpp`
+- `concurrency/mutex.hpp`
+- `concurrency/shared_mutex.hpp`
+- `concurrency/thread.hpp`
+
+**容器**
+- `container/array.hpp`
+- `container/deque.hpp`
+- `container/forward_list.hpp`
+- `container/list.hpp`
+- `container/map.hpp`
+- `container/multimap.hpp`
+- `container/multiset.hpp`
+- `container/priority_queue.hpp`
+- `container/queue.hpp`
+- `container/set.hpp`
+- `container/stack.hpp`
+- `container/unordered_map.hpp`
+- `container/unordered_multimap.hpp`
+- `container/unordered_multiset.hpp`
+- `container/unordered_set.hpp`
+- `container/vector.hpp`
+
+**原子**
+- `detail/atomic/atomic_futex.hpp`
+
+**容器底层**
+- `detail/container/algorithm.hpp`
+- `detail/container/allocated_ptr.hpp`
+- `detail/container/allocator.hpp`
+- `detail/container/functional.hpp`
+- `detail/container/functional_hash.hpp`
+- `detail/container/hashtable.hpp`
+- `detail/container/hashtable_policy.hpp`
+- `detail/container/iterator.hpp`
+- `detail/container/memory.hpp`
+- `detail/container/pair.hpp`
+- `detail/container/string_hash.hpp`
+- `detail/container/throw_helpers.hpp`
+- `detail/container/tree.hpp`
+
+**内存**
+- `detail/memory/align.hpp`
+- `detail/memory/allocator_traits.hpp`
+- `detail/memory/pointer_traits.hpp`
+- `detail/memory/uses_allocator.hpp`
+
+**平台后端**
+- `detail/platform/abi/itanium.hpp`
+- `detail/platform/os/posix/gthread.hpp`
+- `detail/platform/os/single/gthread.hpp`
+
+**错误 / 异常**
+- `error/error.hpp`
+- `error/system_error.hpp`
+
+**函数对象**
+- `functional/bind.hpp`
+- `functional/function.hpp`
+- `functional/function_objects.hpp`
+- `functional/invoke.hpp`
+- `functional/mem_fn.hpp`
+- `functional/reference_wrapper.hpp`
+- `functional/result_of.hpp`
+
+**迭代器**
+- `iterator/iterator.hpp`
+
+**内存**
+- `memory/allocator.hpp`
+- `memory/memory.hpp`
+
+**智能指针**
+- `smart_ptr/detail/default_delete.hpp`
+- `smart_ptr/shared_ptr.hpp`
+- `smart_ptr/shared_ptr_atomic.hpp`
+- `smart_ptr/shared_ptr_base.hpp`
+- `smart_ptr/unique_ptr.hpp`
+
+**元组 / 工具**
+- `tuple/tuple.hpp`
+
+**类型索引 / 位集 / 其他**
+- `typeindex/typeindex.hpp`
+
+**元组 / 工具**
+- `utility/index_sequence.hpp`
+- `utility/utility.hpp`
+
 原文件参考树随仓库分发于 `third_party/gcc-6.4/`（只读，含 `include/`、
-`src/`、`reference/`、`testsuite/`），另有 `third_party/gcc-6.4/README.md`
-说明各文件的来源、目录、只读约定与许可。
+`src/`、`reference/`、`testsuite/`），其 `README.md` 说明各文件来源与许可；
+该树为 GCC 原文副本，不在本仓库改造范围内。
 
-## 2. 自研模块（本仓库原创）
+## 2. 自研文件（本仓库原创）
 
-`include/cxx14/type_traits/`、`move/`、`variadic/`、`atomic/`，
-以及 `tools/`、`tests/`、`docs/`、`config/`、`scripts/` 下的内容为
-本仓库原创实现（其中 `type_traits` 明确不使用编译器内建 trait，`atomic` 使用
-GCC/Clang 内建后端 + 锁退化），按与派生部分相同的 GPLv3 条款发布，以便整个
-库作为单一许可单元使用。
+共 90 个（88 个纯自研 + §3 两个混合文件中的自研段），版权归 **yxl <yxl3.14@qq.com>**，按与派生部分相同的条款
+（GPLv3 或更新版本 + RLE v3.1）授权，以便整个库作为单一许可单元使用。
+每个文件首部均带 `Copyright (C) 2026 yxl` 与 SPDX 行。
 
-## 3. 许可全文
+**原子**
+- `atomic/detail/pre47_compat_include.hpp`
+- `atomic/detail/traits_minimal_include.hpp`
+
+**类型索引 / 位集 / 其他**
+- `bitset/bitset.hpp`
+
+**并发**
+- `concurrency/condition_variable.hpp`
+- `concurrency/detail/allocator_include.hpp`
+- `concurrency/detail/callable_invoke_include.hpp`
+- `concurrency/detail/callable_store_include.hpp`
+- `concurrency/detail/native_ops_include.hpp`
+
+**容器**
+- `container/container.hpp`
+
+**类型索引 / 位集 / 其他**
+- `cstddef.hpp`
+- `cstdint.hpp`
+- `cxx14.hpp`
+
+**原子**
+- `detail/atomic/atomic_futex_platform.hpp`
+
+**并发**
+- `detail/concurrency/abi_select_include.hpp`
+- `detail/concurrency/gthread.hpp`
+- `detail/concurrency/thread_ops_include.hpp`
+
+**错误 / 异常**
+- `detail/error/abi_eh_include.hpp`
+- `detail/error/throw_helpers.hpp`
+
+**迭代器**
+- `detail/iterator/addressof.hpp`
+
+**内存**
+- `detail/memory/pointer_safety.hpp`
+- `detail/memory/traits_probe.hpp`
+
+**平台后端**
+- `detail/platform/abi/eh.hpp`
+- `detail/platform/abi/msvc.hpp`
+- `detail/platform/abi/select.hpp`
+- `detail/platform/abi/symbols.hpp`
+- `detail/platform/arch/cache_line.hpp`
+- `detail/platform/compiler/atomic_backend.hpp`
+- `detail/platform/compiler/atomic_raw.hpp`
+- `detail/platform/compiler/attributes.hpp`
+- `detail/platform/compiler/builtins.hpp`
+- `detail/platform/compiler/compiler.hpp`
+- `detail/platform/compiler/msvc_atomic.hpp`
+- `detail/platform/compiler/stddef.hpp`
+- `detail/platform/compiler/stdint.hpp`
+- `detail/platform/compiler/stdint_limits.hpp`
+- `detail/platform/compiler/traits.hpp`
+- `detail/platform/compiler/type_traits_language.hpp`
+- `detail/platform/compiler/type_traits_probe.hpp`
+- `detail/platform/compiler/types.hpp`
+- `detail/platform/compiler/version.hpp`
+- `detail/platform/detect.hpp`
+- `detail/platform/os/backend.hpp`
+- `detail/platform/os/clock.hpp`
+- `detail/platform/os/concurrency_backend.hpp`
+- `detail/platform/os/native_ops.hpp`
+- `detail/platform/os/posix/clock.hpp`
+- `detail/platform/os/posix/wait_address.hpp`
+- `detail/platform/os/single/clock.hpp`
+- `detail/platform/os/single/wait_address.hpp`
+- `detail/platform/os/thread_ops.hpp`
+- `detail/platform/os/win32/clock.hpp`
+- `detail/platform/os/win32/gthread.hpp`
+- `detail/platform/os/win32/wait_address.hpp`
+- `detail/platform/platform.hpp`
+- `detail/platform/select/backend.hpp`
+- `detail/platform/select/exception_ops.hpp`
+- `detail/platform/select/platform_id.hpp`
+- `detail/platform/select/traits.hpp`
+- `detail/platform/support/addressof.hpp`
+- `detail/platform/support/aligned_buffer.hpp`
+- `detail/platform/support/callable_invoke.hpp`
+- `detail/platform/support/callable_store.hpp`
+- `detail/platform/support/pair_traits.hpp`
+- `detail/platform/support/pre47_compat.hpp`
+- `detail/platform/support/traits_minimal.hpp`
+- `detail/platform/support/variadic_pp.hpp`
+
+**类型索引 / 位集 / 其他**
+- `detail/smart_ptr/compare_ops.hpp`
+- `detail/smart_ptr/hash_include.hpp`
+- `detail/smart_ptr/nullptr_marker.hpp`
+- `detail/smart_ptr/unwrap_ref.hpp`
+- `detail/type_traits/traits_minimal_include.hpp`
+
+**错误 / 异常**
+- `error/exception.hpp`
+
+**函数对象**
+- `functional/detail/arity_macros.hpp`
+- `functional/detail/callable_store_include.hpp`
+- `functional/functional.hpp`
+
+**类型萃取 / 移动 / 可变参数**
+- `move/detail/addressof_include.hpp`
+- `move/detail/aligned_buffer_include.hpp`
+- `move/detail/traits_minimal_include.hpp`
+- `move/move.hpp`
+
+**智能指针**
+- `smart_ptr/detail/allocator_include.hpp`
+- `smart_ptr/detail/pre47_compat_include.hpp`
+- `smart_ptr/detail/tuple_include.hpp`
+- `smart_ptr/detail/variadic_pp_include.hpp`
+- `smart_ptr/smart_ptr.hpp`
+
+**类型萃取 / 移动 / 可变参数**
+- `type_traits/detail/variadic_pp_include.hpp`
+- `type_traits/type_traits.hpp`
+- `variadic/detail/variadic_pp_include.hpp`
+- `variadic/typelist.hpp`
+- `variadic/variadic.hpp`
+
+**类型索引 / 位集 / 其他**
+- `version.hpp`
+
+`src/libs.cpp` 与 `tests/**` 同属本条（自研，GPLv3 + RLE）。
+
+## 3. 混合文件
+
+以下文件同时含 FSF 派生段、本仓库自研段与上游宽松许可段，三段版权并列、互不替换：
+
+- `smart_ptr/shared_ptr.hpp`、`smart_ptr/shared_ptr_base.hpp`
+  （其中保留 Peter Dimov / Greg Colvin / Beman Dawes 的 Boost 软件许可声明原文，
+  该部分**不**并入 GPLv3，仍按 Boost Software License 1.0 使用）。
+
+## 4. 许可全文
 
 - `COPYING3` —— GNU General Public License, Version 3, 29 June 2007（逐字副本，
   MD5 `d32239bcb673463ab874e80d47fae504`）。
 - `COPYING.RUNTIME` —— GCC Runtime Library Exception, Version 3.1, 31 March 2009
   （逐字副本）。
+- SPDX 写法：`GPL-3.0-or-later WITH GCC-exception-3.1`（不要使用已弃用的
+  `GPL-3.0-with-GCC-exception` 标识符）。
 
-## 4. 说明
+## 5. 下游使用条件（RLE §2）
 
-- 本仓库不包含 GCC 的构建系统或运行时库本体，仅分发其源码文本作为**改造基底**
-  与**审阅对照**（`third_party/`），以及改造后的派生头文件。
-- 若仅需要 GPLv3 之外的许可（例如商业分发），请依据 GCC Runtime Library
-  Exception v3.1 的条款使用；其它情形请联系版权方（FSF）或替换派生实现。
+专有（闭源）使用在同时满足下列条件时被允许：
+
+1. **不修改本库头文件**。修改后再分发即回到纯 GPLv3，结合作品须按 GPLv3
+   提供完整对应源码。
+2. **不基于本库内部信息扩展本库**（RLE §2 第二条件）。仅调用公开 API、
+   正常模板实例化不受限制。
+3. **随发行物交付** `COPYING3`、`COPYING.RUNTIME`、各文件首部声明，以及本库的
+   对应源码；分发对象码时交付头文件源码即可，使用者自身程序不必开源。
+
+边界：RLE 只覆盖编译产物（Code），不覆盖源码形态分发。把 `include/cxx14/**`
+拷入下游源码包一起分发，属 GPLv3 的 covered work，整个结合作品须按 GPLv3 处理；
+消费类设备的对象码分发还须满足 GPLv3 §6（Installation Information）。
+
+## 6. 第三方内容
+
+- `third_party/gcc-6.4/`：GCC 原文只读参考树，原样分发，许可随原文。
+- `example/`、`third_party/example/`：cpp-sort、range-v3、concurrentqueue、
+  googletest 等各自保留其原许可，**不**并入本库许可，也不随本库统一改写。
+

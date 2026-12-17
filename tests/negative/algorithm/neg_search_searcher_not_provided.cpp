@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 /* C 类（C++17 新增 [alg.search] searcher 重载）：Boyer-Moore 等 searcher 形态属
  * C++17，超出 C++14 目标范围，本库不提供三参 search(searcher) 重载。
  * 说明：initializer_list 重载（min/max/minmax）同属 C 类，但 C++98 语法无法

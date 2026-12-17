@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // tuple 单元测试：get 元素访问（下标 / 类型 / tag 右值载体）与
 // tuple_size / tuple_element 编译期查询。
 // 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#10~#13、#23、#24）。

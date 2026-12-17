@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // neg_cpp17_chrono_absent.cpp —— C++17 及以后 <chrono> 扩展不提供（chrono.md #55 D 类）
 //
 // 本库固定 C++14 API 语义 / C++98 语言实现（单一标准）：C++17 的 floor/ceil/round、calendar（year_month_day 等）、

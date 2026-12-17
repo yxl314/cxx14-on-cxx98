@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // bitset 位运算/移位/比较契约（[bitset.members] / [bitset.operators]）：
 //   #25 flip() 全体取反（按 N 截断）；#27 operator~；
 //   #38–#40 复合位运算 &= |= ^=（返回 *this、跨字、N=0）；

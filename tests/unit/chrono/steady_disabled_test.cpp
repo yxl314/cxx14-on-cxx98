@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // chrono 能力宏关闭档单元测试：docs/test-contract/chrono.md 的 A/B 行 #39。
 //
 // 契约 #39：CXX14_CHRONO_HAS_STEADY_CLOCK 是公开特性宏；允许以源码内 #define

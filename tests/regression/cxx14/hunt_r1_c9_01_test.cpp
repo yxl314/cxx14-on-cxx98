@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 回归：HUNT-R1-C9-01 —— 伞头 include 后「库宏残留面白名单」与契约一致。
 //
 // 缺陷原貌（B 类宏纪律契约违约，无运行期功能损坏）：契约 docs/test-contract/cxx14.md

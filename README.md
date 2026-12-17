@@ -1,13 +1,13 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.0--pre-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **1.1.0 预发布快照（2026-12-17）**：库代码基线 `5c2cfafe`；`include/cxx14/version.hpp` 的版本常量仍为 `1.0.8`，正式发布时统一 bump。
+> **1.1.0 快照（2026-12-17）**：API 查缺补漏后的里程碑版本；完整机器验证与门禁结果见根目录 `九机验证报告.md`。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -139,13 +139,15 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/API分析/](docs/API分析/) | 逐模块 API 差分、清单与 A/B/C/D 分析 |
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
-| [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照（2026-12-17 当前库重跑） |
-| [九机验证报告.md](九机验证报告.md) | 1.1.0 预发布快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
+| [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照 |
+| [九机验证报告.md](九机验证报告.md) | 1.1.0 快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |
 
 ## 许可与溯源
 
-`include/cxx14/smart_ptr/*`、`container/*` 等由 GCC 6.4 libstdc++ 逐条改造而来，
-保留 GCC 版权头与 Runtime Library Exception。再分发必须随附
-[COPYING3](COPYING3)（GPLv3 全文）与 [COPYING.RUNTIME](COPYING.RUNTIME)（GCC RLE v3.1）；
-派生清单与来源声明见 [LICENSE](LICENSE)。版本号单一事实源为 `include/cxx14/version.hpp`。
+全库按单一许可单元授权：**GPLv3（或更新版本）+ GCC Runtime Library Exception v3.1**。
+`include/cxx14/**` 的每个头首部都有 `SPDX-License-Identifier:
+GPL-3.0-or-later WITH GCC-exception-3.1` 行；派生文件保留 GCC 版权行与 RLE 声明，
+自研文件署名 `yxl <yxl3.14@qq.com>`。再分发必须随附 [COPYING3](COPYING3)（GPLv3 全文）
+与 [COPYING.RUNTIME](COPYING.RUNTIME)（GCC RLE v3.1）。派生/自研清单与下游使用条件见
+[LICENSE](LICENSE)。逐文件许可声明由 `tools/check_license_headers.py` 校验。版本号单一事实源为 `include/cxx14/version.hpp`。

@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // tuple 回归：HUNT-R1-C8-02 —— tuple::swap 的逐元素交换必须按 C++14
 // [tuple.swap] 调用**无限定 swap**（两阶段查找，ADL 定制 swap 优先）；对「带 tag
 // 移动构造」的元素也不得绕过元素命名空间内的定制 swap（契约 tuple.md #19

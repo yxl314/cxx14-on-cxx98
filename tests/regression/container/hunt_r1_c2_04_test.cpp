@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 回归用例：HUNT-R1-C2-04 —— unordered_* 的 tag 移动赋值（allocator 实例
 // 不等路径）必须把源的 hash_function / key_equal / max_load_factor 搬移/复制
 // 到目标（C++14 [unord.req]/10；libstdc++ 6.4 `_M_move_assign(false_type)`

@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // 负向边界：语言层不允许括号包裹模板实参类型（`typelist<(T), null_type>` 的 T 不是合法
 // type-id），含裸逗号的类型必须用 typedef 中转，不能用括号 workaround。
 #include <cxx14/variadic/variadic.hpp>

@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // thread 可调用体 INVOKE 全形态测试：函数指针、函数对象、bind 结果、
 // reference_wrapper、成员函数指针（PMF）、成员数据指针（PMD）、move-only 可调用体
 // （tag 载体，0~8 元）以及“丢弃返回值、不要求 result_type”语义。

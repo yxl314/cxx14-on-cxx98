@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // move 模块单元测试：tag<T> 调用点标记（契约 docs/test-contract/move.md #1/#2/#3/#9/#28/#30/#31）。
 //
 // 只使用公开接口：<cxx14/move/move.hpp> + 共享辅助类型 "unit/move/support_move_types.hpp"。

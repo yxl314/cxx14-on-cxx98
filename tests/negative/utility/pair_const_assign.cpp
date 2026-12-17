@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // pair<const K,V> 的 const 首元素不可赋值：转换/拷贝赋值必须被约束拒绝
 // （C++14 std::pair 的 is_assignable 语义；C++98 移植用条件形参退化实现）。
 // NEG-EXPECT: no match for .operator=|no viable overloaded|no matching

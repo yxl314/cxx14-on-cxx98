@@ -1,3 +1,9 @@
+// Copyright (C) 2026 yxl <yxl3.14@qq.com>
+// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
+// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
+// 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+
 // packaged_task 单元测试：R(Args...) 构造/operator()/valid/get_future/reset/
 // tag 移动/swap、0~7 元实参、异常经 future 传播、未调用析构 broken_promise、
 // move-only 可调用体（tag 载体 0~8 元）、无 result_type 依赖。
