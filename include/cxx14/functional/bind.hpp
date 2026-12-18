@@ -38,6 +38,12 @@
 // 只按 const `operator()` 调用、普通绑定实参按 const 左值传递、嵌套 bind 走
 // `_bind_mu(const _Bind<_Sig>&, ...)`；修复 const 绑定对象在真 const 对象上
 // 调用非 const 可调用体的 UB，与 C++14 libstdc++ const 档可调用面一致。
+// 1.1.2（ref 限定属性版）：`_Bind` / `_Bind_result` 的 operator() 在既有
+// `_A&` 实参族之外补 `const _A&` 实参族（0~8 元 × 非 const/const 对象档）：
+// 右值实参与显式 const 左值实参按 const& 近似绑定（C++98 无转发引用/移动语义，
+// 登记 B）；非 const 左值实参仍选 `_A&` 族以保持可写引用语义。嵌套 bind 对应
+// 补 `_bind_mu(..., const _A&...)` 重载；返回类型里的调用实参 typelist 写
+// `typelist<const _A1, ...>`，使成员数据指针等弱结果类型的引用 const 性正确。
 // 移动入口：bind() 的 0~8 元 `const tag<_Func>&` 形参重载（std::bind(std::move(f),
 // ...) 的 C++98 等价），_Bind(const tag<_Functor>&) 就地移动存储；该族返回
 // cxx14::rvalue<_Bind<...>> 载体（C++98 无移动构造），调用点 direct-init 消费：
@@ -725,6 +731,166 @@ template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, 
 _R
 _bind_mu(const _Bind_result<_R, _Sig>& __b, _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8)
 { return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+template <typename _Sig, typename _A1>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, null_type > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1)
+{ return __b(__a1); }
+
+template <typename _Sig, typename _A1>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, null_type > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1)
+{ return __b(__a1); }
+
+template <typename _R, typename _Sig, typename _A1>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1)
+{ return __b(__a1); }
+
+template <typename _R, typename _Sig, typename _A1>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1)
+{ return __b(__a1); }
+
+template <typename _Sig, typename _A1, typename _A2>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, null_type > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2)
+{ return __b(__a1, __a2); }
+
+template <typename _Sig, typename _A1, typename _A2>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, null_type > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2)
+{ return __b(__a1, __a2); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2)
+{ return __b(__a1, __a2); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2)
+{ return __b(__a1, __a2); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+{ return __b(__a1, __a2, __a3); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+{ return __b(__a1, __a2, __a3); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+{ return __b(__a1, __a2, __a3); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3)
+{ return __b(__a1, __a2, __a3); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+{ return __b(__a1, __a2, __a3, __a4); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+{ return __b(__a1, __a2, __a3, __a4); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+{ return __b(__a1, __a2, __a3, __a4); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+{ return __b(__a1, __a2, __a3, __a4); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+{ return __b(__a1, __a2, __a3, __a4, __a5); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+{ return __b(__a1, __a2, __a3, __a4, __a5); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+{ return __b(__a1, __a2, __a3, __a4, __a5); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+{ return __b(__a1, __a2, __a3, __a4, __a5); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+_bind_mu(const _Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+template <typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_applied_result<_Bind<_Sig>, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+_bind_mu(_Bind<_Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+_R
+_bind_mu(const _Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
+template <typename _R, typename _Sig, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+_R
+_bind_mu(_Bind_result<_R, _Sig>& __b, const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+{ return __b(__a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8); }
+
 
 template <typename _Functor>
 struct _Bind<_Functor()>
@@ -960,6 +1126,190 @@ public:
     return this->_M_f();
   }
 
+  template <typename _A1>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f();
+  }
+
+  template <typename _A1>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f();
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Weak_result_type_or_void<_Functor>::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f();
+  }
+
 };
 
 template <typename _Functor, typename _B0>
@@ -1172,6 +1522,190 @@ public:
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
   typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
   {
     (void)__a1;
     (void)__a2;
@@ -1409,6 +1943,190 @@ public:
     return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
   }
 
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2>
@@ -1623,6 +2341,190 @@ public:
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
   typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
   {
     (void)__a1;
     (void)__a2;
@@ -1862,6 +2764,190 @@ public:
     return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
   }
 
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
@@ -2078,6 +3164,190 @@ public:
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
   typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
   {
     (void)__a1;
     (void)__a2;
@@ -2319,6 +3589,190 @@ public:
     return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
   }
 
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
 };
 
 template <typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
@@ -2537,6 +3991,190 @@ public:
   template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
   typename _Bind_result_of<_Functor, _B0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, typelist<_A8, null_type > > > > > > > > >::type
   operator()(_A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
   {
     (void)__a1;
     (void)__a2;
@@ -2780,6 +4418,190 @@ public:
     return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
   }
 
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
+  template <typename _A1>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, null_type > >::type
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1));
+  }
+
+  template <typename _A1, typename _A2>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, null_type > > >::type
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, null_type > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, null_type > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, null_type > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, null_type > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, null_type > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  typename _Bind_result_of<_Functor, _B0, typelist<const _A1, typelist<const _A2, typelist<const _A3, typelist<const _A4, typelist<const _A5, typelist<const _A6, typelist<const _A7, typelist<const _A8, null_type > > > > > > > > >::type
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8));
+  }
+
 };
 
 // 显式 bind<R> 的结果转换统一写 `static_cast<_Result>(...)`——R=void 时即
@@ -2999,6 +4821,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f());
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f());
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f());
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0>
@@ -3216,6 +5222,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1>
@@ -3434,6 +5624,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2>
@@ -3653,6 +6027,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3>
@@ -3873,6 +6431,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
@@ -4094,6 +6836,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
@@ -4316,6 +7242,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
@@ -4539,6 +7649,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 template <typename _Result, typename _Functor, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
@@ -4763,6 +8057,190 @@ public:
     (void)__a8;
     return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
   }
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1)
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2)
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8)
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
+  template <typename _A1>
+  _Result
+  operator()(const _A1& __a1) const
+  {
+    (void)__a1;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1), _bind_mu(_M_b1, __a1), _bind_mu(_M_b2, __a1), _bind_mu(_M_b3, __a1), _bind_mu(_M_b4, __a1), _bind_mu(_M_b5, __a1), _bind_mu(_M_b6, __a1), _bind_mu(_M_b7, __a1)));
+  }
+
+  template <typename _A1, typename _A2>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2) const
+  {
+    (void)__a1;
+    (void)__a2;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2), _bind_mu(_M_b1, __a1, __a2), _bind_mu(_M_b2, __a1, __a2), _bind_mu(_M_b3, __a1, __a2), _bind_mu(_M_b4, __a1, __a2), _bind_mu(_M_b5, __a1, __a2), _bind_mu(_M_b6, __a1, __a2), _bind_mu(_M_b7, __a1, __a2)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3), _bind_mu(_M_b1, __a1, __a2, __a3), _bind_mu(_M_b2, __a1, __a2, __a3), _bind_mu(_M_b3, __a1, __a2, __a3), _bind_mu(_M_b4, __a1, __a2, __a3), _bind_mu(_M_b5, __a1, __a2, __a3), _bind_mu(_M_b6, __a1, __a2, __a3), _bind_mu(_M_b7, __a1, __a2, __a3)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4), _bind_mu(_M_b1, __a1, __a2, __a3, __a4), _bind_mu(_M_b2, __a1, __a2, __a3, __a4), _bind_mu(_M_b3, __a1, __a2, __a3, __a4), _bind_mu(_M_b4, __a1, __a2, __a3, __a4), _bind_mu(_M_b5, __a1, __a2, __a3, __a4), _bind_mu(_M_b6, __a1, __a2, __a3, __a4), _bind_mu(_M_b7, __a1, __a2, __a3, __a4)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7)));
+  }
+
+  template <typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8>
+  _Result
+  operator()(const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8) const
+  {
+    (void)__a1;
+    (void)__a2;
+    (void)__a3;
+    (void)__a4;
+    (void)__a5;
+    (void)__a6;
+    (void)__a7;
+    (void)__a8;
+    return static_cast<_Result>(this->_M_f(_bind_mu(_M_b0, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b1, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b2, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b3, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b4, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b5, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b6, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8), _bind_mu(_M_b7, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8)));
+  }
+
 };
 
 
