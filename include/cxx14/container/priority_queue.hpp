@@ -118,7 +118,11 @@ class priority_queue
 		cxx14::make_heap(c.begin(), c.end(), comp);
 	}
 
-	/** @brief C++14 priority_queue(const Compare&, const Container&)。 */
+	/** @brief C++14 priority_queue(const Compare&, const Container&)。
+	 *  GCC 6.4 C++14 分支为 `explicit priority_queue(const _Compare&,
+	 *  const _Sequence&)`（[priority.queue] 同形）；缺 explicit 会使
+	 *  copy-list-init `priority_queue p = {cmp, seq}` 被接受而 C++14 拒绝。 */
+	explicit
 	priority_queue(const _Compare &__x, const _Sequence &__s)
 		: c(__s), comp(__x)
 	{
