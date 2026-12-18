@@ -30,6 +30,11 @@
 // 引用（不窃取）；noexcept/constexpr 不模拟，move_if_noexcept 用公开定制点近似。
 // 已知局限：裸临时量/字面量不能作 move 实参；派生类移动构造需对基类子对象重新打标；
 // swap 泛型重载只覆盖类类型（标量/指针用 std::swap）。
+// 1.1.2 ref 边界修复：tag<T&> 引用归一覆盖**函数引用/函数类型/数组引用**
+// （tag<void(&)()>、tag<void()>、tag<int(&)[N]> 可构造，get() 返回原引用；
+// 对应 C++14 的函数/数组右值引用形态）。函数类型没有对象地址，取址走内置 &；
+// 载体内部存储构造改用 move_detail::tag_storage_tag 首参，从 tag(T&) 的实参
+// 集合分离（否则函数左值实参下 tag(T&) 与 tag(T*) 因函数→指针转换二义）。
 
 #include <cstddef>
 #include <new>
@@ -134,6 +139,31 @@ struct is_function
 #if CXX14_COMPILER_HAS_MSVC_WARNING_PRAGMA
 # pragma warning(pop)
 #endif
+
+// 取「被标记对象」的真实地址（1.1.2 ref 边界修复）：
+//   * 普通对象类型：走 cxx14::addressof（绕过用户重载的一元 operator&，BUG-MOVE-001）；
+//   * 函数类型（tag<T&> 的 T 为函数类型时，如 tag<void(&)()> / tag<void()>）：
+//     函数没有对象地址，addressof 的 “指针→char&” 链对函数左值在 Clang -pedantic
+//     下是「函数指针↔对象指针」扩展且语义不适用；函数也不能重载一元 operator&，
+//     直接 &v 即真实函数指针。C++14 侧对应函数右值引用（std::get<0>(std::move(
+//     std::pair<void(&)(), int>)) 为 void(&&)()），是合法 ref 边界。
+template<typename _Tp, bool _IsFunction = is_function<_Tp>::value>
+struct tag_address_of
+{
+	static _Tp* get(_Tp& __v) { return ::cxx14::addressof(__v); }
+};
+
+template<typename _Tp>
+struct tag_address_of<_Tp, true>
+{
+	static _Tp* get(_Tp& __v) { return &__v; }
+};
+
+// 载体内部存储构造标记：把「指向内部存储」的 tag 构造从 tag(T&) 的实参集合分离。
+// 旧实现的两个单参构造 tag(T&) 与 tag(T*) 在函数左值实参下同时可行（函数引用
+// 绑定 vs 函数→函数指针转换）而二义，导致 tag<void(&)()> 不可构造、utility 层
+// pair<void(&)(), V> 的 tag 版 get 硬错误（1.1.2 ref 边界 P0）。
+struct tag_storage_tag { };
 
 // 平凡移动判据（保守子集，改为“补集”写法）：
 //   * 平凡 = 非类/联合、非数组、非函数 —— 即算术类型、指针、枚举、成员指针、
@@ -389,17 +419,20 @@ private:
 
 public:
 	// 由 move() 显式调用；explicit 保证不会有人靠隐式转换“顺手移动”。
-// 取真实地址：裸 &v 会被用户重载的 operator& 劫持，
-	// 这里统一走 cxx14::addressof。
-	explicit tag(_M_value_type& v) : _M_ptr(::cxx14::addressof(v)) { }
+// 取真实地址：裸 &v 会被用户重载的 operator& 劫持（对象类型走 addressof）；
+	// 函数类型没有对象地址且不可能重载 operator&，由 tag_address_of 走 &v
+	// （1.1.2 ref 边界：函数引用/函数类型标签）。
+	explicit tag(_M_value_type& v)
+		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(v)) { }
 
 	// 注意返回引用（不是 const 引用）：即使拿到的是 const tag<T>&，
 	// 被标记的对象也必须允许被搬空。T 为引用类型时返回同一引用。
 	_M_reference get() const { return *_M_ptr; }
 
 protected:
-	// 供载体（rvalue<T>）指向自己的内部存储。
-	explicit tag(_M_value_type* p) : _M_ptr(p) { }
+	// 供载体（rvalue<T>）指向自己的内部存储；tag_storage_tag 首参把本构造
+	// 从 tag(T&) 的单参重载集分离（函数引用实参下否则二义，1.1.2 P0）。
+	explicit tag(move_detail::tag_storage_tag, _M_value_type* p) : _M_ptr(p) { }
 
 	// mutable：载体的“复制即转移”需要在 const 形参上把源载体置空；
 	// 对普通 tag 而言本字段只读不写。
@@ -428,7 +461,7 @@ public:
 	// 接管一个已经 new 好的对象（兼容旧调用点）：把内容窃取进内部存储，
 	// 然后释放堆壳。注意：这只在调用方已经持有堆对象时使用；make_unique 等
 	// 工厂已改为“先构造局部对象再窃取”，不再产生堆壳。
-	explicit rvalue(T* __p) : tag<T>(0), _M_live(false)
+	explicit rvalue(T* __p) : tag<T>(move_detail::tag_storage_tag(), 0), _M_live(false)
 	{
 		if (__p == 0)
 		{
@@ -457,7 +490,7 @@ public:
 	}
 
 	// 构造即窃取：从可移动/可拷贝的左值取得内容；源对象进入未指定态。
-	explicit rvalue(T& __v) : tag<T>(0), _M_live(false)
+	explicit rvalue(T& __v) : tag<T>(move_detail::tag_storage_tag(), 0), _M_live(false)
 	{
 		move_traits<T>::steal_from(_M_storage(), __v);
 		tag<T>::_M_ptr = _M_storage();
@@ -467,7 +500,7 @@ public:
 	// 从调用点标记窃取：非 explicit，因此
 	//     cxx14::rvalue<T> d = cxx14::move(x);
 	// 这种 copy-init“存包装”形态合法（与参考实现 libs 一致）。
-	rvalue(const tag<T>& __o) : tag<T>(0), _M_live(false)
+	rvalue(const tag<T>& __o) : tag<T>(move_detail::tag_storage_tag(), 0), _M_live(false)
 	{
 		move_traits<T>::steal_from(_M_storage(), __o.get());
 		tag<T>::_M_ptr = _M_storage();
@@ -478,7 +511,7 @@ public:
 // 异常安全：steal 成功后本载体已持有对象；此时源载体的 destroy 若违约抛异常，
 // 异常绝不能从构造函数逸出——构造失败不会调用本载体析构，已窃取对象会永久泄漏。
 // _M_reset 已在内部先置空源载体，故与 ~rvalue 同策略吞下，载体构造正常完成。
-	rvalue(const rvalue& __o) : tag<T>(0), _M_live(false)
+	rvalue(const rvalue& __o) : tag<T>(move_detail::tag_storage_tag(), 0), _M_live(false)
 	{
 		if (__o._M_live)
 		{
