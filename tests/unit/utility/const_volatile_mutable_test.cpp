@@ -252,19 +252,20 @@ TEST(UtilityConst, TagGetConstPropagation)
   EXPECT_EQ(3, const_key_tag.get());
   EXPECT_EQ(0, element_ptr_kind(&const_key_tag.get()));
 
-  // const 引用元素：tag<const int&>，get() 返回 const int&，指向同一 referent。
+  // const 引用元素（1.1.2 ref 轮）：经引用折叠返回 const int&（不再是
+  // tag<const int&>），指向同一 referent 且只读。
   int x = 5;
   cxx14::pair<const int&, int> const_reference_pair(x, 6);
-  cxx14::tag<const int&> const_reference_tag = cxx14::get<0>(
+  const int& const_reference_ref = cxx14::get<0>(
     cxx14::tag<cxx14::pair<const int&, int> >(const_reference_pair));
-  EXPECT_EQ(&x, &const_reference_tag.get());
-  EXPECT_EQ(0, element_ptr_kind(&const_reference_tag.get()));
+  EXPECT_EQ(&x, &const_reference_ref);
+  EXPECT_EQ(0, element_ptr_kind(&const_reference_ref));
 
-  // 非 const 引用元素：tag<int&> 写穿 referent。
+  // 非 const 引用元素：经引用折叠返回 int&，写穿 referent。
   cxx14::pair<int&, int> reference_pair(x, 7);
-  cxx14::tag<int&> reference_tag =
+  int& reference_ref =
     cxx14::get<0>(cxx14::tag<cxx14::pair<int&, int> >(reference_pair));
-  reference_tag.get() = 50;
+  reference_ref = 50;
   EXPECT_EQ(50, x);
 }
 

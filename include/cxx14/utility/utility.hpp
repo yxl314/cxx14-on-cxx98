@@ -140,6 +140,69 @@ struct __pair_get<1>
     }
 };
 
+// C++14 右值 get 的返回类型：tuple_element::type&&。引用元素经引用折叠仍是原
+// 引用（int& && → int&；const T& && → const T&），非引用元素是右值引用（C++98
+// 用 tag<T> 载体承接）。1.1.2 ref 轮修复：引用元素不再套 tag<T&> 载体，否则
+// C++14 合法的 `int& r = get<0>(std::move(pair<int&,U>))` 绑定会失败。
+template <typename _Tp, bool = is_reference<_Tp>::value>
+struct __pair_rvalue_get_result
+{
+    typedef tag<_Tp> type;
+};
+
+template <typename _Tp>
+struct __pair_rvalue_get_result<_Tp, true>
+{
+    typedef _Tp type;
+};
+
+// 索引形态右值 get 分派：引用元素返回 referent 引用（可写穿），非引用元素返回
+// tag 载体（C++14 T&& 的 C++98 等价）。
+template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
+inline typename __pair_rvalue_get_result<
+    typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type)
+{
+    return __pair_get<_Int>::__move_get(__pair);
+}
+
+template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
+inline typename __pair_rvalue_get_result<
+    typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type)
+{
+    return __pair_get<_Int>::__get(__pair);
+}
+
+// 按类型右值 get 分派（first / second 两个位置）。
+template <typename _Tp, typename _Up>
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type)
+{
+    return __pair_get<0>::__move_get(__pair);
+}
+
+template <typename _Tp, typename _Up>
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type)
+{
+    return __pair_get<0>::__get(__pair);
+}
+
+template <typename _Tp, typename _Up>
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type)
+{
+    return __pair_get<1>::__move_get(__pair);
+}
+
+template <typename _Tp, typename _Up>
+inline typename __pair_rvalue_get_result<_Tp>::type
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type)
+{
+    return __pair_get<1>::__get(__pair);
+}
+
 } // namespace detail
 
 // get 的返回类型按引用折叠取（见 __pair_lref/__pair_param）。
@@ -160,16 +223,25 @@ get(const pair<_Tp1, _Tp2> &__pr)
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline tag<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>
+inline typename detail::__pair_rvalue_get_result<
+    typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(const tag<pair<_Tp1, _Tp2> > &__pr)
 {
-    // GCC get(pair&&) 返回元素右值引用；C++98 用 tag 载体承接右值形态。
-    return detail::__pair_get<_Int>::__move_get(__pr.get());
+    // GCC get(pair&&) 返回 tuple_element::type&&：引用元素经引用折叠仍是原引用
+    // （pair<T&,U> 的 get<0>(move(p)) 返回 T& 并可写穿 referent），非引用元素是
+    // 右值引用（C++98 用 tag<T> 载体承接）。
+    return detail::__pair_rvalue_get<_Int>(
+        __pr.get(),
+        integral_constant<
+            bool,
+            is_reference<
+                typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::value>());
 }
 
 // GCC: pair 的按类型 get（C++14 [pair.astuple]/4-7；C++98 无 alias template 与
 // 右值引用，返回类型经 __pair_lref/__pair_param 折叠引用元素——pair<T&,U> 的
-// get<T&> 仍返回 T&；右值形态由 tag 载体承担，见上面的 get<Int>(tag<pair>)）。
+// get<T&> 仍返回 T&；右值形态由 tag 载体承担，见 get<Int>(tag<pair>) 与下面
+// 的按类型右值 get<T>(tag<pair>)）。
 // T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义（编译期错误）。
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_lref<_Tp>::type
@@ -197,6 +269,27 @@ inline typename detail::__pair_param<_Tp>::type
 get(const pair<_Up, _Tp> &__pr)
 {
     return __pr.second;
+}
+
+// GCC: pair 的按类型 get 右值形态（C++14 [pair.astuple] get<T>(pair&&) 的 C++98
+// 载体，1.1.2 ref 轮补齐；引用元素经引用折叠返回原引用 T&，非引用元素返回
+// tag<T>）。T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义。
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_rvalue_get_result<_Tp>::type
+get(const tag<pair<_Tp, _Up> > &__pr)
+{
+    return detail::__pair_bytype_rvalue_get_first(
+        __pr.get(),
+        integral_constant<bool, is_reference<_Tp>::value>());
+}
+
+template <typename _Tp, typename _Up>
+inline typename detail::__pair_rvalue_get_result<_Tp>::type
+get(const tag<pair<_Up, _Tp> > &__pr)
+{
+    return detail::__pair_bytype_rvalue_get_second(
+        __pr.get(),
+        integral_constant<bool, is_reference<_Tp>::value>());
 }
 
 // GCC: free swap(pair<_T1,_T2>&, pair<_T1,_T2>&)（stl_pair.h 的 pair::swap
