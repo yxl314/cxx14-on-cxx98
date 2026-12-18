@@ -1,5 +1,28 @@
 # 变更记录
 
+## 1.1.3（2026-12-18）
+
+接口属性审查第三轮：**特殊成员 / `=delete` / `=default` / 访问控制**，覆盖全部 20 个模块。
+
+### P0 修复
+
+- `container`：`vector<bool>::reference` 恢复平凡拷贝；`allocator` 恢复平凡拷贝赋值。
+- `concurrency`：`future` 禁止非 const 左值拷贝（真正 move-only）；future 状态构造与 `once_flag` 内部状态收紧为 private。
+- `type_traits`：修复 `is_trivially_destructible` 与可析构性矛盾、老编译器回退档访问硬错误、trivial/nothrow 未蕴含可行判定。
+- `smart_ptr`：`_Sp_locker`/`_Sp_counted_ptr` 拷贝声明移入 private，消除“公开可调用、链接期失败”。
+- `functional`：`reference_wrapper` 恢复平凡拷贝；`_Bind`/`_Bind_result` 数据成员私有化；拷贝赋值封印。
+- `chrono`：修复构造函数默认实参越权（`seconds(1,0)` 等多参调用非法可编译）。
+- `atomic`：公开实现基类 `CXX14_ATOMIC_BASE` 补拷贝三连封印。
+- `bitset`：`bitset::reference` 构造收紧为 private，外部不能直接构造。
+- `memory`：`pointer_safety::_M_e` 私有化，禁止外部改写载体状态。
+- `tuple`：修复构造默认实参越权与拷贝赋值参与约束（const/引用/不可赋值元素）。
+
+### 测试与验证
+
+- 20 个模块补齐特殊成员/访问控制测试与验证报告（`docs/验证/1.1.3/`）。
+- 全量 ctest **307/307 PASS**。
+- 三机统一口径：Ubuntu GCC / macOS AppleClang / Windows MSVC。
+
 ## 1.1.2（2026-12-18）
 
 接口属性审查第二轮：**ref 限定（`&` / `&&`）与左右值调用边界**，覆盖全部 20 个模块。
