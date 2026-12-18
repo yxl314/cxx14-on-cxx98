@@ -64,14 +64,15 @@ template<typename _Tp>
 struct __pointer_element<_Tp, true>
 { typedef typename _Tp::element_type type; };
 
-// GCC: __make_not_void
+// GCC: __make_not_void = conditional<is_void<_Tp>::value, __undefined, _Tp>。
+// 1.1.2 ref 轮修复：原实现只特化精确 `void`，而 `is_void` 对 const/volatile/
+// const volatile void 同样成立；cv void 未映射到 __undefined 时，pointer_to 的
+// 形参 `__make_not_void<element_type>::type&` 会形成 `const void&`（引用 void
+// 非法），导致 pointer_traits<const void*>（及 volatile/cv void 指针、element_type
+// 为 cv void 的花式指针）在**类实例化阶段**即硬错误——与 GCC 6.4 参考实现偏离。
 template<typename _Tp>
 struct __make_not_void
-{ typedef _Tp type; };
-
-template<>
-struct __make_not_void<void>
-{ typedef __undefined type; };
+{ typedef typename conditional<is_void<_Tp>::value, __undefined, _Tp>::type type; };
 
 // GCC: __detected_or_t<ptrdiff_t, __difference_type, _Ptr>
 template<typename _Tp, bool = __has_difference_type<_Tp>::value>

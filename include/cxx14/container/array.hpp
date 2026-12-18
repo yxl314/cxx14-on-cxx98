@@ -48,7 +48,8 @@
 //   - 保持聚合语义：array 不能有用户构造函数，`array<int,3> a = {{1,2,3}};` 必须可用。
 //   - constexpr/noexcept/decltype/using 全部改写；__throw_*_fmt → __throw_out_of_range。
 //   - tuple 接口：tuple_size/tuple_element 复用 variadic::typelist 主模板并在本头追加
-//     array 偏特化；get 只提供左值/const 左值重载（C++14 右值重载需右值引用，C++98 不提供）。
+//     array 偏特化；get 提供左值/const 左值重载，C++14 右值重载（get(array&&)）
+//     以 tag<元素> 载体近似（1.1.2 ref 轮次，B：调用点写 cxx14::move(arr)）。
 //   - C++20 to_array 不实现。
 // 复杂度：size/max_size/empty 常量；at 越界抛异常；其余 O(1)（fill/swap 为 O(N)）。
 
@@ -61,6 +62,7 @@
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
 #include <cxx14/variadic/variadic.hpp>
+#include <cxx14/move/move.hpp>   // cxx14::tag（右值 get 的 C++98 载体）
 
 namespace cxx14
 {
@@ -378,7 +380,12 @@ public:
 	typedef _Tp type;
 };
 
-// get<I>（GCC: `array` 头的 std::get）；C++98 无右值引用，右值重载不提供。
+// get<I>（GCC: `array` 头的 std::get）。C++14 的三个重载：
+//   get(array&) / get(const array&) 直接对应；
+//   get(array&&)（右值重载）无 C++98 语言形态，用 tag<元素> 载体近似（1.1.2）：
+//   调用点写 cxx14::get<I>(cxx14::move(__arr))，返回 tag<元素>（元素仍绑定原
+//   数组元素，可经 .get() 写穿/取用，也可直接送入移动入口，不复制元素）。
+//   与 utility 的 get<I>(const tag<pair>&) 同一载体约定（B 类边界）。
 template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
 inline _Tp &
 get(array<_Tp, _Nm> &__arr)
@@ -393,6 +400,19 @@ get(const array<_Tp, _Nm> &__arr)
 {
 	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, get_index_out_of_bounds_const);
 	return __arr[_Int];
+}
+
+// C++14 get(array&&) 的 C++98 载体（1.1.2 ref 限定轮次）。
+// 右值数组的元素在 C++14 是 xvalue（T&&）；C++98 无右值引用，按本库移动载体
+// 约定交付 tag<T>（只是给元素左值打移动标记，不复制元素），与
+// cxx14::get<I>(const tag<pair>&) 语义同构。const 右值数组（const array&&）
+// 在 GCC 6.4 C++14 参考实现中绑定 const& 重载，故无需单独载体。
+template < ::std::size_t _Int, typename _Tp, ::std::size_t _Nm>
+inline tag<_Tp>
+get(const tag<array<_Tp, _Nm> > &__arr)
+{
+	CXX14_STATIC_ASSERT_DEPENDENT(_Int < _Nm, get_index_out_of_bounds);
+	return tag<_Tp>(__arr.get()[_Int]);
 }
 
 } // namespace cxx14

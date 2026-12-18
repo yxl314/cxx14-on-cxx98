@@ -58,4 +58,14 @@
 #define CXX14_FUNCTIONAL_REF_PARAMS_7 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7
 #define CXX14_FUNCTIONAL_REF_PARAMS_8 _A1& __a1, _A2& __a2, _A3& __a3, _A4& __a4, _A5& __a5, _A6& __a6, _A7& __a7, _A8& __a8
 
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_0
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_1 const _A1& __a1
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_2 const _A1& __a1, const _A2& __a2
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_3 const _A1& __a1, const _A2& __a2, const _A3& __a3
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_4 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_5 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_6 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_7 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7
+#define CXX14_FUNCTIONAL_CONSTREF_PARAMS_8 const _A1& __a1, const _A2& __a2, const _A3& __a3, const _A4& __a4, const _A5& __a5, const _A6& __a6, const _A7& __a7, const _A8& __a8
+
 #endif // CXX14_FUNCTIONAL_DETAIL_ARITY_MACROS_HPP

@@ -699,6 +699,31 @@ struct tuple_move_marker
     static tag<_U> make(_U &__x) { return tag<_U>(__x); }
 };
 
+/* 引用元素的移动标记载体：C++98 无引用折叠，引用成员按 referent 原样绑定，
+   **不经过 tag<T> 构造**。原因：tag<T> 对 T 为函数类型（如 `void()`，对应
+   元素 `void(&)()`）时，由函数左值构造 tag 同时可行「函数→函数指针」与
+   「函数引用绑定」两条候选 -> 二义，tag 移动构造硬错；GCC 6.4 <tuple> 的
+   移动/转换构造对函数引用元素是合法形态。载体是**类**（持 referent 指针），
+   可安全穿过 _Tuple_impl 的按值转发构造（数组/函数引用不会退化为指针），
+   由 _Head_base 的引用元素特化的载体构造绑定原 referent。 */
+template <typename _Head>
+struct tuple_ref_carrier
+{
+    explicit tuple_ref_carrier(_Head &__r) : _M_ref(__r) {}
+    _Head &get() const { return _M_ref; }
+    _Head &_M_ref;
+};
+
+template <typename _Head>
+struct tuple_move_marker<_Head &>
+{
+    template <typename _U>
+    static tuple_ref_carrier<_Head> make(_U &__x)
+    {
+        return tuple_ref_carrier<_Head>(__x);
+    }
+};
+
 /* 单元素交换：GCC _M_swap 用 `using std::swap; swap(...)`。C++98 的 std::swap
    只有拷贝三交换、不支持不可拷贝元素，而本库对“有 tag 移动入口”的类型提供了
    等价于 C++11 move 的 tag 三交换。故按元素能力分派：
@@ -779,6 +804,14 @@ struct _Head_base<_Idx, _Head &, false>
 
     template <typename _UHead>
     _Head_base(const tag<_UHead> &__h) : _M_head_impl(__h.get())
+    {
+    }
+
+    /* 引用元素移动标记载体（数组/函数引用元素也走这里，见 tuple_ref_carrier
+       说明）；按 referent 原样绑定，不搬移。 */
+    template <typename _UHead>
+    _Head_base(const detail::tuple_ref_carrier<_UHead> &__h)
+        : _M_head_impl(__h.get())
     {
     }
 

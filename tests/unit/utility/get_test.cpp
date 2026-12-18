@@ -147,13 +147,15 @@ TEST(UtilityGet, TagGetNonTrivialElement)
   second.get() = 7;
   EXPECT_EQ(7, p.second);
 
-  // 引用元素形态：get<0>(tag<pair<int&,int>>) 返回 tag<int&>，写穿 referent。
+  // 引用元素形态（1.1.2 ref 轮）：get<0>(tag<pair<int&,int>>) 经引用折叠返回
+  // int&（C++14 get(pair&&) 的 tuple_element::type&& 对引用元素折叠为原引用），
+  // 直接写穿 referent，不再套 tag<int&> 载体。
   int x = 3;
   cxx14::pair<int&, int> rp(x, 4);
-  cxx14::tag<int&> ref_tag =
+  int& ref =
     cxx14::get<0>(cxx14::tag<cxx14::pair<int&, int> >(rp));
-  EXPECT_EQ(&x, &ref_tag.get());
-  ref_tag.get() = 30;
+  EXPECT_EQ(&x, &ref);
+  ref = 30;
   EXPECT_EQ(30, x);
 
   // 可移动但不可拷贝的元素类型同样可经 tag 写穿。

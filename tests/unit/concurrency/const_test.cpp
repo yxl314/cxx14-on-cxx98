@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 namespace
 {
@@ -217,33 +218,52 @@ TEST(ConstConcurrency, ConstEnumWrappers)
   EXPECT_EQ(err, cxx14::future_errc::no_state);
 }
 
-// 1.1.1 P0 回归：从**真 const** future 拷贝（C++98 return-by-value B 边界的
-// 转移语义）必须定义良好——源状态经 mutable 逻辑状态清空，不再以 const_cast
-// 写 const 对象；源变 invalid、目标有效且 get 语义不变。
-TEST(ConstConcurrency, CopyFromConstFutureIsWellDefinedTransfer)
+// 1.1.2 P0 回归（ref / const& / const&& 边界）：C++14 的 future 不可拷贝，
+// const future 左值与 const 右值都不能转移。1.1.2 把 return-by-value 载体改成
+// auto_ptr_ref 惯用法（非 const operator _Future_ref + future(_Future_ref)），
+// 删除 const& 拷贝构造：const 源在编译期被拒绝（与 std 一致），同时
+// `future<int> f = p.get_future();` 仍成立。
+TEST(ConstConcurrency, ConstFutureTransferIsRejected)
 {
+  // 编译期判定：const future 不能构造 future（C++14 std 同结论），
+  // 因而 is_copy_constructible<future> 也变为 false（1.1.2 由 B 收紧）。
+  EXPECT_FALSE((bool)(cxx14::is_constructible<
+                           cxx14::future<int>,
+                           const cxx14::future<int> &>::value));
+  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<
+                           cxx14::future<int> >::value));
+  // 非 const 左值的 auto_ptr 风格转移仍可用（B 边界，见 Future.* 测试）。
+  EXPECT_TRUE((bool)(cxx14::is_constructible<
+                          cxx14::future<int>,
+                          cxx14::future<int> &>::value));
+
+  // const future 的只读 API 不受影响；转移被拒绝不改变 valid/wait 语义。
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
   const cxx14::future<int> cf(cxx14::move(f));
+  p.set_value(19);
+  cf.wait();
   EXPECT_TRUE(cf.valid());
 
-  cxx14::future<int> g(cf);
-  EXPECT_FALSE(cf.valid());
-  EXPECT_TRUE(g.valid());
-  p.set_value(19);
-  EXPECT_EQ(19, g.get());
+  // 非 const 载体（tag）移动仍可用，源变 invalid、目标可 get。
+  cxx14::promise<int> q;
+  cxx14::future<int> qf = q.get_future();
+  cxx14::future<int> qg(cxx14::move(qf));
+  EXPECT_FALSE(qf.valid());
+  q.set_value(2);
+  EXPECT_EQ(2, qg.get());
 }
 
-// 转移后的 const 源保持 invalid 语义：等待族抛 future_error(no_state)。
-TEST(ConstConcurrency, ClearedConstFutureThrowsNoState)
+// 转移后的源保持 invalid 语义：等待族抛 future_error(no_state)。
+TEST(ConstConcurrency, TransferredFutureThrowsNoState)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  const cxx14::future<int> cf(cxx14::move(f));
-  cxx14::future<int> g(cf);
-  EXPECT_FALSE(cf.valid());
-  EXPECT_THROW(cf.wait(), cxx14::future_error);
-  EXPECT_THROW(cf.wait_for(cxx14::chrono::milliseconds(0)),
+  cxx14::future<int> g(f); /* 非 const 左值转移（B 边界） */
+  EXPECT_FALSE(f.valid());
+  EXPECT_TRUE(g.valid());
+  EXPECT_THROW(f.wait(), cxx14::future_error);
+  EXPECT_THROW(f.wait_for(cxx14::chrono::milliseconds(0)),
                cxx14::future_error);
   p.set_value(1);
   EXPECT_EQ(1, g.get());
