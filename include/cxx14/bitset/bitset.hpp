@@ -771,14 +771,22 @@ struct __shift_position<0>
 	
 	// left undefined
 	reference();
-	
-      public:
+
+	/* 1.1.3 P0 修复（访问控制）：C++14 [bitset.reference] 只规定公开成员
+	 * （析构 / operator= / operator~ / operator bool / flip）；reference 由
+	 * bitset::operator[] 产生，其 (bitset&, size_t) 构造**不是**公开接口：
+	 * host libstdc++ 15 与 libc++ 均声明为非公开（private），GCC 6.4 的 public
+	 * 构造是历史实现扩展。1.1.2 及更早沿用 GCC 6.4 公开构造，使
+	 * is_constructible<reference, bitset&, size_t> 与 C++14 std 不一致
+	 * （std=0 / cxx14=1）→ 收紧为 private（bitset 已是 friend，operator[]
+	 * 仍可构造；reference 可拷贝构造仍为公开）。 */
 	reference(bitset& __b, size_t __pos) 
 	{
 	  _M_wp = &__b._M_getword(__pos);
 	  _M_bpos = _Base::_S_whichbit(__pos);
 	}
 
+      public:
 	~reference() 
 	{ }
 

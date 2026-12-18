@@ -145,6 +145,20 @@ namespace chrono
     struct __chrono_assert_clock_min_check<true>
     { typedef int type; };
 
+  /* C++98 构造函数 SFINAE 的默认实参防护（1.1.3）：
+   * C++14 的约束写在构造函数的**模板默认实参**上（GCC 6.4：
+   * `template<typename _Rep2, typename = enable_if<...>>`），而函数模板默认
+   * 模板实参是 C++11 特性，C++98 不可写；本库改为「normal 形参 + enable_if
+   * 类型指针形参」逐字落地。但 void* 形参同时接受字面量 0，会让 C++14 明确
+   * 禁止的两参/三参调用（如 `duration<int>(1, 0)`）在 C++98 下静默可编译。
+   * 在 enable_if 形参**之前**放一个默认构造的空类形参：合法构造由默认实参
+   * 填充，越权调用里的 0 不能转换成该空类 -> 重载不可行，与 std 同样拒绝；
+   * 约束不满足的形态仍由后面的 enable_if 形参在模板实参替换阶段 SFINAE 掉
+   * （GCC 4.8/15、Clang 的 C++98 档实测，见 docs/验证/1.1.3/chrono.md）。 */
+  struct __chrono_ctor_pass
+  {
+  };
+
   // C++98 没有 decltype/common_type；用 __typeof__ 在未求值表达式上推导 C++14
   // common_type<Rep1, Rep2> 的等价结果（[meta.trans.other]：
   // decay<decltype(false ? declval<T>() : declval<U>())>——**同类型时不做整型提升**
@@ -400,6 +414,7 @@ namespace chrono
 
 	template<typename _Rep2>
 	  explicit duration(const _Rep2& __rep,
+	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<__duration_convert_ok<
 	      is_convertible<_Rep2, rep>::value,
 	      treat_as_floating_point<rep>::value,
@@ -408,6 +423,7 @@ namespace chrono
 
 	template<typename _Rep2, typename _Period2>
 	  duration(const duration<_Rep2, _Period2>& __d,
+	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<__duration_dur_convert_ok<
 	      treat_as_floating_point<rep>::value,
 	      (ratio_divide<_Period2, period>::den == 1),
@@ -697,6 +713,7 @@ namespace chrono
 	// conversions
 	template<typename _Dur2>
 	  time_point(const time_point<clock, _Dur2>& __t,
+	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<is_convertible<_Dur2, _Dur>::value>::type* = 0)
 	  : __d(__t.time_since_epoch())
 	  { }

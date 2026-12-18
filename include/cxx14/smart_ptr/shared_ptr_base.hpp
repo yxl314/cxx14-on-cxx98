@@ -605,10 +605,14 @@ template<typename _Alloc, typename _Up>
       _M_get_deleter(const ::std::type_info&) 
       { return 0; }
 
+    private:
+      // GCC 6.4：`_Sp_counted_ptr(const _Sp_counted_ptr&) = delete;
+      //            _Sp_counted_ptr& operator=(const _Sp_counted_ptr&) = delete;`
+      // C++98 以「private 声明 + 不定义」等价封印（1.1.3 修复：此前误留在 public
+      // 段，拷贝在语法层可调用、失败推迟到链接期，违反 =delete 的编译期拒绝）。
       _Sp_counted_ptr(const _Sp_counted_ptr&);
       _Sp_counted_ptr& operator=(const _Sp_counted_ptr&);
 
-    private:
       _Ptr             _M_ptr;
     };
 

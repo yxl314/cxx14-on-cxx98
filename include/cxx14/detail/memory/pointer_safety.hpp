@@ -41,9 +41,17 @@ struct pointer_safety
     strict = 2
   };
 
-  pointer_safety(_enum __e = relaxed) : _M_e(__e) { }
+  // 1.1.3 特殊成员/访问控制：默认构造补 throw()（GCC 6.4 scoped enum 的默认
+  // 初始化不抛；等价 noexcept(true)，使 is_nothrow_default_constructible 对齐）。
+  pointer_safety(_enum __e = relaxed) throw() : _M_e(__e) { }
   operator _enum() const { return _M_e; }
 
+private:
+  // 1.1.3 访问控制修复：载体状态私有化。C++14 scoped enum 没有公开数据成员，
+  // 外部不得绕过构造/转换直接改写取值域（修前 `p._M_e = ...` 公开可写）。
+  // `operator _enum()` 与枚举常量仍公开，C++14 写法（比较/static_cast<int>/
+  // switch）不受影响；`_enum` 类型保留公开以承载 `pointer_safety::relaxed` 等
+  // 枚举常量（C++98 下私有枚举会使枚举常量不可访问）。
   _enum _M_e;
 };
 

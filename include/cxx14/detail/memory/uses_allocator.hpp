@@ -87,7 +87,11 @@ struct __uses_allocator_helper<_Tp, _Alloc, true>
 // [allocator.tag] allocator_arg_t / allocator_arg（GCC: C++14 原文）
 struct allocator_arg_t
 {
-  explicit allocator_arg_t() { }
+  // 1.1.3 特殊成员：GCC 6.4 为 `explicit allocator_arg_t() = default;`（显式且
+  // 不抛）。C++98 无法写 `= default`，保留显式用户构造（阻断 `allocator_arg_t
+  // x = {};` 的 C++14 禁止写法），补 throw() 使 is_nothrow_default_constructible
+  // 对齐；trivial/POD/literal 差异为 C++98 载体边界（见 docs/验证/1.1.3/memory.md）。
+  explicit allocator_arg_t() throw() { }
 };
 
 // GCC: constexpr allocator_arg_t allocator_arg = allocator_arg_t();

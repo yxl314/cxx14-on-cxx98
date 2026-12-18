@@ -1498,6 +1498,16 @@ using namespace detail::atomic_builtin_shim;
       fetch_xor(__int_type __i) volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_xor(__i); }
 
+    private:
+      /* 1.1.3：C++14 的 __atomic_base 拷贝构造/拷贝赋值/volatile 拷贝赋值均
+       * = delete（GCC 6.4 bits/atomic_base.h `__atomic_base` 三连封印）。
+       * 此前本基类隐式可拷贝（公开类型，用户可复制/赋值 CXX14_ATOMIC_BASE），
+       * 现与参考实现对齐：基类本身 move-only（不可拷贝）；具体 atomic<T>
+       * 的拷贝由各特化各自封印，值赋值由特化显式转发。 */
+      CXX14_ATOMIC_BASE(const CXX14_ATOMIC_BASE &);
+      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &);
+      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &) volatile;
+
     };
 
   // cxx14 适配（T1）：非 volatile 成员 `&_M_p` 直接就是 `__pointer_type*`。
@@ -1685,6 +1695,13 @@ using namespace detail::atomic_builtin_shim;
       CXX14_FORCE_INLINE __pointer_type
       fetch_sub(ptrdiff_t __d) volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_sub(__d); }
+
+    private:
+      /* 1.1.3：同整型基类 —— GCC 6.4 `__atomic_base<_Tp*>` 的拷贝构造/拷贝赋值/
+       * volatile 拷贝赋值均 = delete，本库此前隐式可拷贝，现对齐封印。 */
+      CXX14_ATOMIC_BASE(const CXX14_ATOMIC_BASE &);
+      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &);
+      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &) volatile;
 
     };
 
@@ -1940,7 +1957,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -1959,7 +1988,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -1978,7 +2019,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -1997,7 +2050,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2016,7 +2081,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2035,7 +2112,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2054,7 +2143,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2073,7 +2174,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2092,7 +2205,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2113,7 +2238,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2133,7 +2270,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
@@ -2152,7 +2301,19 @@ using namespace detail::atomic_builtin_shim;
       inline atomic(__integral_type __i) throw() : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
-      using __base_type::operator=;
+
+      /* 1.1.3：基类拷贝封印后不能再写 `using __base_type::operator=;`
+       * （using 声明命名私有成员在 C++98 即非法）；值赋值在此显式转发，
+       * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
+       * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
+      __integral_type
+      operator=(__integral_type __i) throw()
+      { return __base_type::operator=(__i); }
+
+      __integral_type
+      operator=(__integral_type __i) volatile throw()
+      { return __base_type::operator=(__i); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);

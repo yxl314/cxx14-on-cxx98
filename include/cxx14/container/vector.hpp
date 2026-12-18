@@ -2528,13 +2528,17 @@ __vector_shrink_to_fit(_Vector &__v)
 
     _Bit_reference() throw() : _M_p(0), _M_mask(0) { }
 
-    // 显式拷贝构造：本类有用户提供的拷贝赋值（operator=(const _Bit_reference&)），
-    // C++11 起编译器不再隐式生成拷贝构造而是弃用（clang++ -std=c++11 及以后
-    // -Wdeprecated-copy-with-user-provided-copy）。显式给出后语义与隐式成员
-    // 逐个拷贝完全一致（按位代理拷贝的是位指针 + 掩码，不复制被指定位的值），
-    // 同时让库头在新标准模式下 0 警告。
-    _Bit_reference(const _Bit_reference& __x) throw()
-    : _M_p(__x._M_p), _M_mask(__x._M_mask) { }
+    // 拷贝构造：保持**平凡（trivial）**，与 C++14 std::_Bit_reference 一致
+    // （GCC 6.4：隐式拷贝构造，is_trivially_copy_constructible = 1）。
+    //   * C++11+：本类有用户提供的拷贝赋值（operator=(const _Bit_reference&)），
+    //     C++11 起隐式生成拷贝构造被弃用（clang++ -Wdeprecated-copy-with-user-
+    //     provided-copy）；用 = default 显式默认化，既消除告警又保持平凡。
+    //   * C++98：不声明拷贝构造 → 隐式成员逐位拷贝，天然平凡；
+    //     显式写出非平凡定义会破坏 triviality（1.1.1 P1 登记，1.1.3 修复）。
+    // 按位代理只拷贝位指针 + 掩码，不复制被指定位的值 —— 与隐式成员语义一致。
+#if CXX14_TT_CXX11
+    _Bit_reference(const _Bit_reference&) = default;
+#endif
 
     operator bool() const throw()
     { return !!(*_M_p & _M_mask); }
