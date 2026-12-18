@@ -73,6 +73,19 @@
 # define CXX14_TT_EXPR_SFINAE_SAFE 1
 #endif
 
+/* 1.1.5 P0：nothrow 族表达式探针档。
+ * GCC 5–12（回退档 GCC 5–9、中间档 GCC 10–12）的 C++11+ 模式没有
+ * __is_nothrow_constructible/__is_nothrow_assignable 内建，但具备安全的表达式
+ * SFINAE（CXX14_TT_EXPR_SFINAE_SAFE）与 noexcept 运算符 → 用
+ * `noexcept(T(declval<Args>()...))`、`noexcept(declval<T>() = declval<U>())`
+ * 精确判定“不抛”（口径同 libstdc++ GCC 6.4）。C++98 档无 noexcept/decltype
+ * 保持既有近似；GCC 4.4–4.9 无 EXPR_SFINAE_SAFE 保持旧近似。 */
+#if defined(CXX14_TT_EXPR_SFINAE_SAFE) && CXX14_TT_CXX11
+# define CXX14_TT_NOTHROW_EXPR_PROBE 1
+#else
+# define CXX14_TT_NOTHROW_EXPR_PROBE 0
+#endif
+
 /* 1.1.4 真实老编译器修复：GCC 5.4 的 C++98 档 `__is_trivially_constructible(T,
  * const T&)` 在 T 的隐式拷贝构造因“私有/不可访问基类拷贝”而 ill-formed 时
  * 是**硬编译错误**（GCC 4.4/4.8、GCC 7+ 与 GCC 5 的 C++11/14 档均正常；实测
@@ -3605,10 +3618,145 @@ struct trivial_dtor_dispatch<T[], true> : true_type
 {
 };
 
+#if CXX14_TT_NOTHROW_EXPR_PROBE
+/* 1.1.5 P0：不抛构造/赋值的 C++11 表达式探针（GCC 5–12 C++11+ 回退/中间档）。
+ * 口径逐形对齐 libstdc++ GCC 6.4（<type_traits> 1120–1235）：
+ *   - 0 元构造：`noexcept(T())`（值初始化；定界数组按元素递归）；
+ *   - 1 元构造：`noexcept(static_cast<T>(declval<A1>()))`；
+ *   - 2–8 元构造：`noexcept(T(declval<A1>(), ..., declval<AN>()))`；
+ *   - 赋值：`noexcept(declval<T>() = declval<U>())`。
+ * 用函数模板 + decltype 做 SFINAE 包装：不可构造/不可赋值/访问受限/抽象/void/
+ * 函数/数组等形态折叠为 false，不产生硬错误（与既有表达式探针同门槛）。
+ * 公开 trait 仍与 is_constructible/is_assignable 取交，保持“不抛 ⇒ 可用”。
+ *
+ * 实参形态用本地的 std::declval 等价物 nothrow_declval（add_rvalue_reference
+ * 口径：非引用 A → A&&、左值引用 A& → A&），**不能**用公开 cxx14::declval：
+ * 后者按 C++98 单语义恒返回左值引用，会把 `T(NxMover&&)` 误解析为已删除的拷贝
+ * 构造而假阴性（GCC 5–12 回退档 `is_nothrow_move_constructible` 的 P0 根因）。
+ * 1 元用 static_cast（同 GCC 6.4；也避免标量→指针 `T(int)` 功能转换的
+ * -Wint-to-pointer-cast 告警）。 */
+template <typename T>
+struct nothrow_declval_result
+{
+	typedef T &&type;
+};
+
+template <typename T>
+struct nothrow_declval_result<T &>
+{
+	typedef T &type;
+};
+
+template <>
+struct nothrow_declval_result<void>
+{
+	typedef void type;
+};
+
+template <>
+struct nothrow_declval_result<const void>
+{
+	typedef void type;
+};
+
+template <>
+struct nothrow_declval_result<volatile void>
+{
+	typedef void type;
+};
+
+template <>
+struct nothrow_declval_result<const volatile void>
+{
+	typedef void type;
+};
+
+template <typename T>
+typename nothrow_declval_result<T>::type nothrow_declval() throw();
+
+template <typename T>
+auto nothrow_ctor0_expr_test(int) -> decltype(
+	static_cast<void>(T()),
+	integral_constant<bool, noexcept(T())>());
+
+template <typename T>
+false_type nothrow_ctor0_expr_test(...);
+
+template <typename T, typename A1>
+auto nothrow_ctor1_expr_test(int) -> decltype(
+	static_cast<void>(static_cast<T>(nothrow_declval<A1>())),
+	integral_constant<bool, noexcept(static_cast<T>(nothrow_declval<A1>()))>());
+
+template <typename T, typename A1>
+false_type nothrow_ctor1_expr_test(...);
+
+template <typename T, typename A1, typename A2, typename... Rest>
+auto nothrow_ctor_multi_expr_test(int) -> decltype(
+	static_cast<void>(T(nothrow_declval<A1>(), nothrow_declval<A2>(),
+	                    nothrow_declval<Rest>()...)),
+	integral_constant<bool, noexcept(T(nothrow_declval<A1>(),
+	                                   nothrow_declval<A2>(),
+	                                   nothrow_declval<Rest>()...))>());
+
+template <typename T, typename A1, typename A2, typename... Rest>
+false_type nothrow_ctor_multi_expr_test(...);
+
+/* 构造探针：按实参元数分派到 0/1/2–8 元测试。 */
+template <typename T, typename... Args>
+struct nothrow_ctor_expr_probe;
+
+template <typename T>
+struct nothrow_ctor_expr_probe<T> : decltype(nothrow_ctor0_expr_test<T>(0))
+{
+};
+
+template <typename T, typename A1>
+struct nothrow_ctor_expr_probe<T, A1>
+	: decltype(nothrow_ctor1_expr_test<T, A1>(0))
+{
+};
+
+template <typename T, typename A1, typename A2, typename... Rest>
+struct nothrow_ctor_expr_probe<T, A1, A2, Rest...>
+	: decltype(nothrow_ctor_multi_expr_test<T, A1, A2, Rest...>(0))
+{
+};
+
+/* 0 元定界数组按元素递归（std: is_nothrow_constructible<T[N]> ==
+   is_nothrow_constructible<T>）；不定界数组不完整 → 假。 */
+template <typename T, ::std::size_t N>
+struct nothrow_ctor_expr_probe<T[N]> : nothrow_ctor_expr_probe<T>
+{
+};
+
+template <typename T>
+struct nothrow_ctor_expr_probe<T[]> : false_type
+{
+};
+
+template <typename T, typename U>
+auto nothrow_assign_expr_test(int) -> decltype(
+	static_cast<void>(nothrow_declval<T>() = nothrow_declval<U>()),
+	integral_constant<bool, noexcept(nothrow_declval<T>() = nothrow_declval<U>())>());
+
+template <typename T, typename U>
+false_type nothrow_assign_expr_test(...);
+
+template <typename T, typename U>
+struct nothrow_assign_expr_probe : decltype(nothrow_assign_expr_test<T, U>(0))
+{
+};
+#endif /* CXX14_TT_NOTHROW_EXPR_PROBE */
+
 /* 不抛默认构造。 */
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 template <typename T>
 struct nothrow_default_ctor_impl : integral_constant<bool, __is_nothrow_constructible(T)>
+{
+};
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+template <typename T>
+struct nothrow_default_ctor_impl : nothrow_ctor_expr_probe<T>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
@@ -3637,6 +3785,12 @@ struct nothrow_copy_ctor_impl<T, true>
 		  T, typename copy_arg<T>::type)>
 {
 };
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+template <typename T>
+struct nothrow_copy_ctor_impl<T, true>
+	: nothrow_ctor_expr_probe<T, typename copy_arg<T>::type>
+{
+};
 #elif defined(CXX14_TT_CLASSIC)
 template <typename T>
 struct nothrow_copy_ctor_impl<T, true> : integral_constant<bool, __has_nothrow_copy(T)>
@@ -3655,6 +3809,13 @@ template <typename T>
 struct nothrow_copy_assign_impl<T, true>
 	: integral_constant<bool, __is_nothrow_assignable(
 		  typename lref_arg<T>::type, typename copy_arg<T>::type)>
+{
+};
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+template <typename T>
+struct nothrow_copy_assign_impl<T, true>
+	: nothrow_assign_expr_probe<typename lref_arg<T>::type,
+	                            typename copy_arg<T>::type>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
@@ -3859,13 +4020,21 @@ struct trivial_construct1_approx
 #endif /* !CXX14_TT_TRIVIALLY_CONSTRUCTIBLE */
 
 #if !defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
-/* 1 元不抛构造的近似（无内建时）：只认拷贝形态 `const T&`/`T&`。 */
+/* 1 元不抛构造：表达式探针档（GCC 5–12 C++11+）用 `noexcept(T(declval<A1>()))`
+   精确判定；其余无内建档只认拷贝形态 `const T&`/`T&`。 */
+# if CXX14_TT_NOTHROW_EXPR_PROBE
+template <typename T, typename A1>
+struct nothrow_construct1_approx : nothrow_ctor_expr_probe<T, A1>
+{
+};
+# else
 template <typename T, typename A1>
 struct nothrow_construct1_approx
 	: integral_constant<bool, is_same<A1, typename copy_arg_safe<T>::type>::value
 	                && nothrow_copy_ctor_impl<T>::value>
 {
 };
+# endif
 #endif /* !CXX14_TT_NOTHROW_CONSTRUCTIBLE */
 
 /* 可赋值：有 __is_assignable 时用内建；无内建时为"左操作数须为左值引用、
@@ -4124,6 +4293,11 @@ struct trivial_assign_impl : false_type
 #if defined(CXX14_TT_NOTHROW_ASSIGNABLE)
 template <typename T, typename U>
 struct nothrow_assign_impl : integral_constant<bool, __is_nothrow_assignable(T, U)>
+{
+};
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+template <typename T, typename U>
+struct nothrow_assign_impl : nothrow_assign_expr_probe<T, U>
 {
 };
 #else
@@ -4579,6 +4753,8 @@ template <typename T, typename A1, typename A2>
 struct nothrow_construct_impl_2
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2>
 #else
 	: false_type
 #endif
@@ -4589,6 +4765,8 @@ template <typename T, typename A1, typename A2, typename A3>
 struct nothrow_construct_impl_3
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3>
 #else
 	: false_type
 #endif
@@ -4599,6 +4777,8 @@ template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct nothrow_construct_impl_4
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4>
 #else
 	: false_type
 #endif
@@ -4609,6 +4789,8 @@ template <typename T, typename A1, typename A2, typename A3, typename A4, typena
 struct nothrow_construct_impl_5
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5>
 #else
 	: false_type
 #endif
@@ -4619,6 +4801,8 @@ template <typename T, typename A1, typename A2, typename A3, typename A4, typena
 struct nothrow_construct_impl_6
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6>
 #else
 	: false_type
 #endif
@@ -4629,6 +4813,8 @@ template <typename T, typename A1, typename A2, typename A3, typename A4, typena
 struct nothrow_construct_impl_7
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6, A7)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6, A7>
 #else
 	: false_type
 #endif
@@ -4639,6 +4825,8 @@ template <typename T, typename A1, typename A2, typename A3, typename A4, typena
 struct nothrow_construct_impl_8
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
 	: integral_constant<bool, __is_nothrow_constructible(T, A1, A2, A3, A4, A5, A6, A7, A8)>
+#elif CXX14_TT_NOTHROW_EXPR_PROBE
+	: nothrow_ctor_expr_probe<T, A1, A2, A3, A4, A5, A6, A7, A8>
 #else
 	: false_type
 #endif
@@ -4984,9 +5172,14 @@ struct is_standard_layout : detail::standard_layout_impl<T>
 
 /* ────────────────────── nothrow 族（B）────────────────────── */
 
-/* is_nothrow_constructible<T, A...>（0~8 元）：有
-   __is_nothrow_constructible 时精确；否则用经典 __has_nothrow_* 覆盖 0 元与
-   1 元拷贝形态，其余恒假（保守假阴性）。 */
+/* is_nothrow_constructible<T, A...>（0~8 元）：
+   * 有 __is_nothrow_constructible 内建（Clang/MSVC/GCC 13+）时用内建；
+   * 1.1.5 起 GCC 5–12 的 C++11+ 模式（无该内建但有安全表达式 SFINAE）走
+     `noexcept(...)` 表达式探针档（CXX14_TT_NOTHROW_EXPR_PROBE）：0 元 `T()`、
+     1 元 `static_cast<T>(A1)`、2+ 元 `T(A1, ..., AN)`，与 libstdc++ GCC 6.4 口径
+     一致，move-only/显式/多实参构造精确；公开值仍与 is_constructible 取交；
+   * 更老的档（C++98、GCC 4.4–4.9）用经典 __has_nothrow_* 覆盖 0 元与 1 元
+     拷贝形态，其余恒假（保守假阴性，契约 B 类边界）。 */
 template <typename T, typename A1 = detail::none, typename A2 = detail::none, typename A3 = detail::none, typename A4 = detail::none, typename A5 = detail::none, typename A6 = detail::none, typename A7 = detail::none, typename A8 = detail::none> struct is_nothrow_constructible
 	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6, A7, A8>::value && detail::nothrow_construct_impl_8<T, A1, A2, A3, A4, A5, A6, A7, A8>::value>
 {
@@ -5084,9 +5277,11 @@ struct is_nothrow_move_constructible : is_nothrow_copy_constructible<T>
 };
 #endif
 
-/* is_nothrow_assignable<T, U>（B）：有 __is_nothrow_assignable 时精确；
-   无内建时恒假（保守假阴性）。1.1.3：与 is_assignable 取交（不抛赋值必须
-   蕴含可赋值；老编译器 legacy 内建对数组/const 成员等会假阳性）。 */
+/* is_nothrow_assignable<T, U>（B）：有 __is_nothrow_assignable 内建时精确；
+   1.1.5 起 GCC 5–12 的 C++11+ 模式（CXX14_TT_NOTHROW_EXPR_PROBE）用
+   `noexcept(declval<T>() = declval<U>())` 表达式探针精确；更老的档（C++98、
+   GCC 4.4–4.9）恒假（保守假阴性）。1.1.3 起与 is_assignable 取交（不抛赋值
+   必须蕴含可赋值；老编译器 legacy 内建对数组/const 成员等会假阳性）。 */
 template <typename T, typename U>
 struct is_nothrow_assignable
 	: integral_constant<bool,
@@ -5095,8 +5290,9 @@ struct is_nothrow_assignable
 {
 };
 
-/* is_nothrow_copy_assignable（B）：无内建时用 __has_nothrow_assign 近似。
-   1.1.3：与 is_copy_assignable 取交（不可赋值形态判假）。 */
+/* is_nothrow_copy_assignable（B）：有内建/表达式探针档时精确；仅经典档用
+   __has_nothrow_assign 近似。1.1.3 起与 is_copy_assignable 取交（不可赋值
+   形态判假）。 */
 template <typename T>
 struct is_nothrow_copy_assignable
 	: integral_constant<bool,
