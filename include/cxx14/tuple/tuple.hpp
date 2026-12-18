@@ -998,9 +998,9 @@ struct _Head_base<_Idx, _Head, true> : public _Head
     {
     }
 
-    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) { return __b; }
+    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) throw() { return __b; }
 
-    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) { return __b; }
+    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) throw() { return __b; }
 };
 
 template < ::std::size_t _Idx, typename _Head>
@@ -1022,9 +1022,9 @@ struct _Head_base<_Idx, _Head, false>
     {
     }
 
-    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) { return __b._M_head_impl; }
+    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) throw() { return __b._M_head_impl; }
 
-    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b)
+    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) throw()
     {
         return __b._M_head_impl;
     }
@@ -1055,9 +1055,9 @@ struct _Head_base<_Idx, _Head &, false>
     {
     }
 
-    static _Head &_M_head(_Head_base &__b) { return __b._M_head_impl; }
+    static _Head &_M_head(_Head_base &__b) throw() { return __b._M_head_impl; }
 
-    static _Head &_M_head(const _Head_base &__b) { return __b._M_head_impl; }
+    static _Head &_M_head(const _Head_base &__b) throw() { return __b._M_head_impl; }
 
     _Head &_M_head_impl;
 };
@@ -1068,12 +1068,12 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
 {
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
@@ -1155,19 +1155,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, null_type > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1254,19 +1254,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, null_type > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1353,19 +1353,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, null_type > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1452,19 +1452,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, null_type > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1551,19 +1551,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, null_type > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1650,19 +1650,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, null_type > > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1749,19 +1749,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, typelist<_T7, null_type > > > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t)
+    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t)
+    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) throw()
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) { return __t; }
+    static _Inherited &_M_tail(_Tuple_impl &__t) throw() { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t)
+    static const _Inherited &_M_tail(const _Tuple_impl &__t) throw()
     {
         return __t;
     }
@@ -1873,7 +1873,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
+get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw();
 
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
@@ -1881,7 +1881,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_cref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
+get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw();
 
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
@@ -1889,7 +1889,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t);
+get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) throw();
 
 // GCC: get<_Tp>(tuple<_Types...>&)（按类型取元素，C++14）
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
@@ -1899,7 +1899,7 @@ inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_ref<_Tp>::type>::type
-get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
+get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw();
 
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
@@ -1908,7 +1908,7 @@ inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
-get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t);
+get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw();
 
 // GCC 6.4 <tuple> L552-860：tuple 主模板（逐段保留；C++11 变参 -> 8 形参）
 // C++14 的 SFINAE 约束（_TC/_TC2/__and_/is_constructible）在 C++98 只能部分
@@ -3266,7 +3266,7 @@ template <>
 class tuple<>
 {
 public:
-    void swap(tuple &) {}
+    void swap(tuple &) throw() {}
 };
 
 namespace detail
@@ -3349,14 +3349,14 @@ struct __decay_and_strip<reference_wrapper<_Tp> >
 // GCC: __get_helper(__Tuple_impl<__i, _Head, _Tail...>&)
 template < ::std::size_t __i, typename _TL>
 inline typename tuple_ref<typename tuple_element<0, _TL>::type>::type
-__get_helper(_Tuple_impl<__i, _TL> &__t)
+__get_helper(_Tuple_impl<__i, _TL> &__t) throw()
 {
     return _Tuple_impl<__i, _TL>::_M_head(__t);
 }
 
 template < ::std::size_t __i, typename _TL>
 inline typename tuple_cref<typename tuple_element<0, _TL>::type>::type
-__get_helper(const _Tuple_impl<__i, _TL> &__t)
+__get_helper(const _Tuple_impl<__i, _TL> &__t) throw()
 {
     return _Tuple_impl<__i, _TL>::_M_head(__t);
 }
@@ -3444,120 +3444,120 @@ make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3, _M4 __a4, _M5 __a5, _M6 __a6,
 }
 
 // GCC: tie(_Elements&... __args) -> tuple<_Elements&...>
-inline tuple<> tie() { return tuple<>(); }
+inline tuple<> tie() throw() { return tuple<>(); }
 
 template <typename _T0>
 inline tuple<_T0 &>
-tie(_T0 &__a0)
+tie(_T0 &__a0) throw()
 {
     return tuple<_T0 &>(__a0);
 }
 
 template <typename _T0, typename _T1>
 inline tuple<_T0 &, _T1 &>
-tie(_T0 &__a0, _T1 &__a1)
+tie(_T0 &__a0, _T1 &__a1) throw()
 {
     return tuple<_T0 &, _T1 &>(__a0, __a1);
 }
 
 template <typename _T0, typename _T1, typename _T2>
 inline tuple<_T0 &, _T1 &, _T2 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &>(__a0, __a1, __a2);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &>(__a0, __a1, __a2, __a3);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>(__a0, __a1, __a2, __a3, __a4);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>(__a0, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
-tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7)
+tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
 
 // GCC: forward_as_tuple（C++14 返回右值引用；C++98 无右值引用，与 tie 同形，
 // 需要移动时对元素再调用 cxx14::move；文档矩阵记录此差异。）
-inline tuple<> forward_as_tuple() { return tuple<>(); }
+inline tuple<> forward_as_tuple() throw() { return tuple<>(); }
 
 template <typename _T0>
 inline tuple<_T0 &>
-forward_as_tuple(_T0 &__a0)
+forward_as_tuple(_T0 &__a0) throw()
 {
     return tuple<_T0 &>(__a0);
 }
 
 template <typename _T0, typename _T1>
 inline tuple<_T0 &, _T1 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1)
+forward_as_tuple(_T0 &__a0, _T1 &__a1) throw()
 {
     return tuple<_T0 &, _T1 &>(__a0, __a1);
 }
 
 template <typename _T0, typename _T1, typename _T2>
 inline tuple<_T0 &, _T1 &, _T2 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &>(__a0, __a1, __a2);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &>(__a0, __a1, __a2, __a3);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>(__a0, __a1, __a2, __a3, __a4);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>(__a0, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
 inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
-forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7)
+forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) throw()
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
 }
@@ -3569,7 +3569,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
+get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw()
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
                                           _T6, _T7>::type _M_Types;
@@ -3583,7 +3583,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_cref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
+get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw()
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
                                           _T6, _T7>::type _M_Types;
@@ -3597,7 +3597,7 @@ template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
 inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
-get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t)
+get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) throw()
 {
     // GCC: get(tuple<_Elements...>&&) 返回元素右值引用；C++98 以 tag 载体
     // 接受右值形态，返回元素左值，调用点再用 cxx14::move 消费（文档记录）。
@@ -3611,7 +3611,7 @@ inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_ref<_Tp>::type>::type
-get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
+get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw()
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
                                           _T6, _T7>::type _M_Types;
@@ -3625,7 +3625,7 @@ inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
-get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t)
+get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) throw()
 {
     typedef typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5,
                                           _T6, _T7>::type _M_Types;
