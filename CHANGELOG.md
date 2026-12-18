@@ -1,3 +1,35 @@
+## 1.1.5（2026-12-19）
+
+接口属性审查第五轮：**`noexcept` / `throw()` / 动态异常规范**，覆盖全部 20 个模块；另含旧编译器（GCC 4.4.7 / Clang 3.4.2）兼容修复与测试侧类类型 trait 精确性闸门。
+
+### P0 修复
+
+- `bitset`：`bitset()` / `bitset(uint64)` 等 4 类无条件 `noexcept` 缺 `throw()`（39 处声明）。
+- `container`：`array`、`vector`/`vector<bool>`、`deque`、`list`、`forward_list`、有序/无序关联容器与 `allocated_ptr` 共 7 类 / 243 处补 `throw()`；`deque::shrink_to_fit` 异常吞吐修正；`_Hashtable` 补 tag 移动构造（O(1) 窃取）。
+- `concurrency`：`condition_variable_any` 内部 `_Unlock` 析构改条件异常规范，避免重取用户锁抛异常时 terminate；`future_errc`/`launch`/`future_status`/`cv_status` 枚举载体与位运算异常规范补齐。
+- `functional`：`function`/`_Bind`/`_Mem_fn`/`reference_wrapper`/`function_hash` 等 6 类 / 100 处无条件 `noexcept` 补 `throw()`。
+- `iterator`：`istreambuf_iterator`/`ostreambuf_iterator` 构造与数组 range 访问补 `throw()`。
+- `memory`：`align`、`pointer_traits<T*>::pointer_to`、`get_pointer_safety`、`allocator_traits::max_size` 补 `throw()`；`pointer_safety` 载体转换补 `throw()`。
+- `move`：`move`/`move_if_noexcept`/`fwd`/`forward` 18 处与 `tag` 载体构造 3 处共 21 处补 `throw()`（关闭 1.1.4 X-1）。
+- `smart_ptr`：`default_delete`、`unique_ptr` 主模板/数组、`shared_ptr`/`weak_ptr`、`enable_shared_from_this` 与内部计数/控制块 6 类补 `throw()`。
+- `tuple`：5 类 / 67 处无条件 `noexcept` 补 `throw()`；`piecewise_construct_t` 默认构造补 `throw()`（对齐 utility）。
+- `type_traits`：GCC 5–12 C++11+ 档补齐 `is_nothrow_*` 表达式探针（精确判定）。
+- `typeindex`：构造/六比较/`hash_code`/`name`/`hash` 共 10 处补 `throw()`，并修复 3 项派生 nothrow trait 误判。
+- `utility`：`utility.hpp` 22 处（`piecewise_construct_t()`、`__pair_get`、右值辅助与公开 `get`）补 `throw()`。
+- `atomic`：`CXX14_ATOMIC_BASE<T*>` volatile `compare_exchange_weak` 修正委派目标（改为 `compare_exchange_strong`），并为 `pointer_safety` 载体转换补 `throw()`。
+- 其余模块（`algorithm`/`chrono`/`cstddef`/`cstdint`/`error`/`umbrella-version`/`variadic`）P0=0，审计结论已登记。
+
+### 旧编译器与测试侧
+
+- GCC 4.4.7 / Clang 3.4.2 兼容：`type_traits` 访问风险同型判定修正、`pair`/`tuple` 直接初始化探针限定类目标与非同型源、`_Bind` tag 构造判别改用 `has_tag_ctor`、`reference_wrapper` 移除私有 const 构造并改由 `shared_ptr_base` 显式构造引用删除器载体、`stdint_limits` 旧 glibc 回退、`callable_store`/`tuple` 适配；旧 Clang 启用直接初始化表达式探针。
+- 新增 `tests/support/cxx14_trait_exact.hpp` 与 configure 期能力探针 `CXX14_TEST_TT_TRAIT_EXACT`：旧编译器类类型 trait 近似档（0）下跳过 242 条精确断言，现代编译器（1）保持精确断言；旧 GNU（<4.6）测试目标追加 `-fno-strict-aliasing`。
+- `tests/README.md` 增补旧编译器精确性边界说明。
+
+### 测试与验证
+
+- 20 个模块补齐异常规范测试与报告（`docs/验证/1.1.5/`）；ctest **361** 项（旧编译器 329 项，C++14 标准模式 32 项）。
+- 五机严格验证（win11：MSYS2 GCC/Clang、MSVC x64/x86；Ubuntu26：GCC/Clang；macOS：AppleClang/Homebrew GCC；CentOS6：GCC 4.4.7/Clang 3.4.2；pad：GCC 13/Clang 18，共 12 配置）结果见 `docs/验证/1.1.5-five-machine.md`。
+
 # 变更记录
 
 ## 1.1.4（2026-12-18）
