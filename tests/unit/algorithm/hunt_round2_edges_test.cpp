@@ -109,7 +109,8 @@ TEST(AlgorithmHuntRound2, MinMaxElementTieSemantics)
   cxx14::pair<int*, int*> result = cxx14::minmax_element(values, values + 6);
   EXPECT_EQ(values + 1, result.first);
   EXPECT_EQ(values + 5, result.second);
-  // minmax 两值形态：并列时返回 (a, b) 值对（C++98 按值 pair 的文档化差异）
+  // minmax 两值形态（1.1.1 起与 C++14 一致，返回 pair<const T&,const T&>）：
+  // 并列时返回 (a, b)，转成按值 pair 后值相同。
   cxx14::pair<int, int> pair_result = cxx14::minmax(5, 5);
   EXPECT_EQ(5, pair_result.first);
   EXPECT_EQ(5, pair_result.second);

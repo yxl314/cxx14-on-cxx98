@@ -2704,21 +2704,27 @@ minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 { return cxx14::__minmax_element(__first, __last, __comp); }
 
 // GCC: std::minmax(initializer_list) 跳过；保留两值形态（支撑层只有 min/max）。
-// C++98 的 pair 不能承载引用成员，故本库 minmax 返回按值 pair（C++14 语义中
-// 返回类型为 pair<const T&, const T&>；文档化差异，测试改用 .first 的值语义）。
+// 返回类型与 C++14 std::minmax 一致：pair<const _Tp&, const _Tp&>（引用对，
+// 不拷贝、保留实参身份与 const 属性；const 非可拷贝类型也可用）。
+// 1.1.1 修复（P0）：1.1.0 及更早返回按值 pair<_Tp, _Tp>，注释称「C++98 的 pair
+// 不能承载引用成员」——该判断不成立：支撑层 pair 经 detail::__pair_param 折叠
+// “引用的引用”，pair<const T&, const T&> 可持有引用成员并被返回（见
+// detail/container/pair.hpp 顶部差异说明）。按值返回会拷贝实参（C++14 不允许
+// 的额外要求），并使 const 非可拷贝对象无法调用 minmax。
 template<typename _Tp>
-inline pair<_Tp, _Tp>
+inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b)
 {
-  return __b < __a ? pair<_Tp, _Tp>(__b, __a) : pair<_Tp, _Tp>(__a, __b);
+  return __b < __a ? pair<const _Tp&, const _Tp&>(__b, __a)
+		   : pair<const _Tp&, const _Tp&>(__a, __b);
 }
 
 template<typename _Tp, typename _Compare>
-inline pair<_Tp, _Tp>
+inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b, _Compare __comp)
 {
-  return __comp(__b, __a) ? pair<_Tp, _Tp>(__b, __a)
-			  : pair<_Tp, _Tp>(__a, __b);
+  return __comp(__b, __a) ? pair<const _Tp&, const _Tp&>(__b, __a)
+			  : pair<const _Tp&, const _Tp&>(__a, __b);
 }
 
 // 9. 排列（GCC: bits/stl_algo.h）
