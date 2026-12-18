@@ -2283,6 +2283,23 @@ struct constructible_ref_probe
 
 template <typename From, typename To>
 const bool constructible_ref_probe<From, To>::value;
+
+/* 探针安全入口（1.1.2 左右值探针修复）：源为 cv/ref 限定函数类型
+   （abominable）时，declval<From>() 既不能形成“引用限定函数类型的引用”，
+   也不存在任何可构造/可转换的表达式；C++14 std 对这类源的
+   is_constructible / is_convertible 恒为 false。旧探针直接实例化
+   declval<abominable> 会硬错误（老编译器无 __is_convertible/__is_constructible
+   内建、走模板探针时必现），故先按 is_abominable_function 分派为假。 */
+template <typename From, typename To,
+          bool = is_abominable_function<From>::value>
+struct constructible_ref_probe_safe : constructible_ref_probe<From, To>
+{
+};
+
+template <typename From, typename To>
+struct constructible_ref_probe_safe<From, To, true> : false_type
+{
+};
 } // namespace type_traits
 } // namespace detail
 
@@ -2298,6 +2315,20 @@ struct is_convertible_probe
 	static char (&test(...))[2];
 
 	static const bool value = sizeof(test(declval<From>())) == 1;
+};
+
+/* 探针安全入口（1.1.2 左右值探针修复）：abominable（cv/ref 限定函数类型）
+   作为转换源时 std::is_convertible 恒为 false；旧探针的 declval<From>() 对这种
+   类型是硬错误（引用限定函数类型不能形成引用），故分派为假。 */
+template <typename From, typename To,
+          bool = is_abominable_function<From>::value>
+struct is_convertible_probe_safe : is_convertible_probe<From, To>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_probe_safe<From, To, true> : false_type
+{
 };
 
 /* 目标为“非 const 左值引用”（含 volatile）时，C++11 的 declval<From>() 是
@@ -2393,20 +2424,20 @@ struct is_convertible_rvalue_dispatch<From, To, 1>
 
 template <typename From, typename To>
 struct is_convertible_rvalue_dispatch<From, To, 2>
-	: integral_constant<bool, is_convertible_probe<From, To>::value>
+	: integral_constant<bool, is_convertible_probe_safe<From, To>::value>
 {
 };
 
 template <typename From, typename To>
 struct is_convertible_rvalue_dispatch<From, To, 3>
-	: integral_constant<bool, is_convertible_probe<From, To>::value>
+	: integral_constant<bool, is_convertible_probe_safe<From, To>::value>
 {
 };
 #endif
 
 template <typename From, typename To,
           bool = is_convertible_needs_rvalue_probe<From, To>::value>
-struct is_convertible_probe_select : is_convertible_probe<From, To>
+struct is_convertible_probe_select : is_convertible_probe_safe<From, To>
 {
 };
 
@@ -2459,7 +2490,7 @@ struct is_convertible_class_impl : is_convertible_probe_select<From, To>
 template <typename From, typename To,
           bool = detail::type_traits::constructible1_same_source<To, From>::value>
 struct is_convertible_class_same_source_impl
-	: detail::type_traits::constructible_ref_probe<From, typename remove_cv<To>::type>
+	: detail::type_traits::constructible_ref_probe_safe<From, typename remove_cv<To>::type>
 {
 };
 
@@ -3102,7 +3133,7 @@ struct default_constructible_approx<T, true> : false_type
 template <typename T, typename A1,
           bool = detail::type_traits::constructible1_same_source<T, A1>::value>
 struct constructible1_class_approx
-	: detail::type_traits::constructible_ref_probe<A1, typename remove_cv<T>::type>
+	: detail::type_traits::constructible_ref_probe_safe<A1, typename remove_cv<T>::type>
 {
 };
 
@@ -3574,7 +3605,7 @@ template <typename R, typename U,
           bool = is_class<R>::value || is_union<R>::value,
           bool = detail::type_traits::constructible1_same_source<R, U>::value>
 struct assign_class_approx
-	: detail::type_traits::constructible_ref_probe<U, typename remove_cv<R>::type>
+	: detail::type_traits::constructible_ref_probe_safe<U, typename remove_cv<R>::type>
 {
 };
 
