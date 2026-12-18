@@ -1632,15 +1632,15 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct end of input stream iterator.
-       istreambuf_iterator() 
+      istreambuf_iterator() throw()
       : _M_sbuf(0), _M_c(traits_type::eof()) { }
 
       ///  Construct start of input stream iterator.
-      istreambuf_iterator(istream_type& __s) 
+      istreambuf_iterator(istream_type& __s) throw()
       : _M_sbuf(__s.rdbuf()), _M_c(traits_type::eof()) { }
 
       ///  Construct start of streambuf iterator.
-      istreambuf_iterator(streambuf_type* __s) 
+      istreambuf_iterator(streambuf_type* __s) throw()
       : _M_sbuf(__s), _M_c(traits_type::eof()) { }
 
       ///  Return the current character pointed to by iterator.  This returns
@@ -1758,11 +1758,11 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct output iterator from ostream.
-      ostreambuf_iterator(ostream_type& __s) 
+      ostreambuf_iterator(ostream_type& __s) throw()
       : _M_sbuf(__s.rdbuf()), _M_failed(!_M_sbuf) { }
 
       ///  Construct output iterator from streambuf.
-      ostreambuf_iterator(streambuf_type* __s) 
+      ostreambuf_iterator(streambuf_type* __s) throw()
       : _M_sbuf(__s), _M_failed(!_M_sbuf) { }
 
       ///  Write character to streambuf.  Calls streambuf.sputc().
@@ -1792,7 +1792,7 @@ __addressof(_Tp &__r)
 
       /// Return true if previous operator=() failed.
       bool
-      failed() const 
+      failed() const throw()
       { return _M_failed; }
 
       ostreambuf_iterator&
@@ -1996,7 +1996,7 @@ __addressof(_Tp &__r)
    */
   template<typename _Tp, ::std::size_t _Nm>
     inline _Tp*
-    begin(_Tp (&__arr)[_Nm])
+    begin(_Tp (&__arr)[_Nm]) throw()
     { return __arr; }
 
   /**
@@ -2026,7 +2026,7 @@ __addressof(_Tp &__r)
    */
   template<typename _Tp, ::std::size_t _Nm>
     inline _Tp*
-    end(_Tp (&__arr)[_Nm])
+    end(_Tp (&__arr)[_Nm]) throw()
     { return __arr + _Nm; }
 
   /**
@@ -2042,7 +2042,7 @@ __addressof(_Tp &__r)
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
-    cbegin(const _Tp (&__arr)[_Nm])
+    cbegin(const _Tp (&__arr)[_Nm]) throw()
     { return __arr; }
 
   /**
@@ -2057,7 +2057,7 @@ __addressof(_Tp &__r)
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
-    cend(const _Tp (&__arr)[_Nm])
+    cend(const _Tp (&__arr)[_Nm]) throw()
     { return __arr + _Nm; }
 
   // 宿主 std::valarray 的 range access（GCC: bits/range_access.h 的
