@@ -286,6 +286,9 @@ struct construct<T, typelist<A1, null_type> >
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1>
 	struct _M_lvalue_ok
 	{
@@ -294,6 +297,8 @@ struct construct<T, typelist<A1, null_type> >
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1>
 	static typename detail::enable_if<
@@ -340,6 +345,9 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2>
 	struct _M_lvalue_ok
 	{
@@ -348,6 +356,8 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2>
 	static typename detail::enable_if<
@@ -397,6 +407,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3>
 	struct _M_lvalue_ok
 	{
@@ -405,6 +418,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3>
 	static typename detail::enable_if<
@@ -458,6 +473,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4>
 	struct _M_lvalue_ok
 	{
@@ -466,6 +484,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3, typename _P4>
 	static typename detail::enable_if<
@@ -524,6 +544,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
 	struct _M_lvalue_ok
 	{
@@ -532,6 +555,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
 	static typename detail::enable_if<
@@ -592,6 +617,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
 	struct _M_lvalue_ok
 	{
@@ -600,6 +628,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
 	static typename detail::enable_if<
@@ -663,6 +693,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
 	struct _M_lvalue_ok
 	{
@@ -671,6 +704,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
 	static typename detail::enable_if<
@@ -738,6 +773,9 @@ struct construct<
 
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
 	struct _M_lvalue_ok
 	{
@@ -746,6 +784,8 @@ struct construct<
 			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value && detail::same<_P8, typename detail::remove_ref<lparam8>::type>::value
 		};
 	};
+
+public:
 
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
 	static typename detail::enable_if<
