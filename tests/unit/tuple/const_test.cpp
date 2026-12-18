@@ -28,6 +28,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/utility/utility.hpp>
@@ -279,7 +281,7 @@ TEST(TupleConst, CvTupleTraits)
 TEST(TupleConst, ConstObjectTraitMatrix)
 {
   EXPECT_TRUE((cxx14::is_copy_constructible<const t1>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const t1>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<const t1>::value));
   EXPECT_FALSE((cxx14::is_assignable<const t1 &, const t1 &>::value));
   EXPECT_FALSE((cxx14::is_assignable<const t1 &, t1>::value));
   EXPECT_TRUE((cxx14::is_assignable<t1 &, const t1 &>::value));

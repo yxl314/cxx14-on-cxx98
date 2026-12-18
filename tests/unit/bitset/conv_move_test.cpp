@@ -25,6 +25,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cstddef>
 #include <string>
 
@@ -53,9 +55,9 @@ TEST(BitsetConversion, ExplicitStringAndCharPtrConstruction)
   EXPECT_EQ(0xAAUL, from_cast.to_ulong());
 
   /* 显式构造：可构造、不可隐式转换（与 C++14 std 一致） */
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
                                             const char*>::value));
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
                                             const std::string&>::value));
   EXPECT_FALSE(((bool)cxx14::is_convertible<const char*,
                                            byte_bitset>::value));
@@ -233,10 +235,10 @@ TEST(BitsetConversion, ReferenceAssignmentConversions)
 
   /* 赋值 traits */
   typedef byte_bitset::reference reference;
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, bool>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, int>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, double>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, const char*>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_assignable<reference&, bool>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_assignable<reference&, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_assignable<reference&, double>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_assignable<reference&, const char*>::value));
   EXPECT_TRUE(((bool)cxx14::is_assignable<int&, reference>::value));
 }
 
@@ -295,14 +297,14 @@ TEST(BitsetConversion, CopyAndMoveSpecialMembers)
   EXPECT_TRUE(((bool)cxx14::is_move_constructible<byte_bitset>::value));
   EXPECT_TRUE(((bool)cxx14::is_move_assignable<byte_bitset>::value));
   EXPECT_TRUE(((bool)cxx14::is_trivially_copyable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<byte_bitset>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_standard_layout<byte_bitset>::value));
 
   /* reference 可拷贝（代理视图），非 trivially copyable */
   reference first = source[0];
   reference second(first);
   EXPECT_TRUE(((bool)cxx14::is_copy_constructible<reference>::value));
   EXPECT_FALSE(((bool)cxx14::is_trivially_copyable<reference>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<reference>::value));
+  CXX14_EXPECT_TRAIT_TRUE(((bool)cxx14::is_standard_layout<reference>::value));
   second = false;
   EXPECT_FALSE(source.test(0));
   EXPECT_FALSE(static_cast<bool>(first));

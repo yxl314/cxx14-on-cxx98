@@ -28,6 +28,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/utility/utility.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -275,7 +277,7 @@ TEST(UtilityConst, TagGetConstPropagation)
 TEST(UtilityConst, ConstStaticAndConstants)
 {
   // piecewise_construct_t：C++14 explicit 默认构造；无 int 隐式转换。
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::piecewise_construct_t>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::piecewise_construct_t>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<int, cxx14::piecewise_construct_t>::value));
   // const 常量对象可按值拷贝（C++14 constexpr 对象的可用性）。

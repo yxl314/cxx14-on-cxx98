@@ -211,7 +211,10 @@
 # define CXX14_TT_CONSTRUCT_EXPR_SFINAE 1
 #endif
 #if !defined(CXX14_TT_CONSTRUCTIBLE) && defined(__GNUC__) \
-    && !defined(__clang__) && (__GNUC__ >= 4)
+    && (__GNUC__ >= 4)
+/* 旧 Clang（3.4/3.8）同样支持直接初始化表达式 SFINAE；其曾经触发的私有
+   构造硬错误/指针转换告警已在 pair 层用“仅类目标、非同型源、tag 换载体
+   显式构造”限制消除，故与 GCC 4.x 同档启用（1.1.5 旧编译器兼容）。 */
 # define CXX14_TT_DIRECT_INIT_EXPR_SFINAE 1
 #endif
 #if CXX14_COMPILER_MSVC

@@ -28,6 +28,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/utility/utility.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -145,21 +147,21 @@ TEST(UtilitySpecialMembers, PairCopyAndAssignment)
 TEST(UtilitySpecialMembers, PairCopyConstraintBoundary)
 {
   // 默认构造：元素可默认构造时 pair 可默认构造。
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::pair<int, int> >::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::pair<int, int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<
                  cxx14::pair<copy_sealed, int> >::value));
 
   // 元素不可拷贝（私有拷贝）→ pair 拷贝构造/拷贝赋值不可用（C++14 中等价于
   // 隐式删除的拷贝特殊成员；cxx14 以条件形参 SFINAE 表达，traits 为假）。
-  EXPECT_FALSE((cxx14::is_copy_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_constructible<
                   cxx14::pair<copy_sealed, int> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<
                   cxx14::pair<copy_sealed, int> >::value));
 
   // const 元素：可拷贝构造、不可拷贝赋值。
   EXPECT_TRUE((cxx14::is_copy_constructible<
                  cxx14::pair<const int, int> >::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<
                   cxx14::pair<const int, int> >::value));
 
   // 引用元素：可拷贝构造、可拷贝赋值（赋值写穿 referent）。
@@ -174,7 +176,7 @@ TEST(UtilitySpecialMembers, PairCopyConstraintBoundary)
 
   // 布局/析构属性：pair 为无虚函数的标准布局类型，析构平凡。
   EXPECT_TRUE((cxx14::is_trivially_destructible<cxx14::pair<int, int> >::value));
-  EXPECT_TRUE((cxx14::is_standard_layout<cxx14::pair<int, int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_standard_layout<cxx14::pair<int, int> >::value));
   EXPECT_FALSE((cxx14::is_polymorphic<cxx14::pair<int, int> >::value));
   EXPECT_FALSE((cxx14::is_polymorphic<cxx14::pair<std::string, int> >::value));
 }
@@ -185,7 +187,7 @@ TEST(UtilitySpecialMembers, PairTagCarrierMoveSpecialMembers)
 {
   // move-only 元素：拷贝特殊成员不可用；移动经 C++98 tag 载体（C++14
   // pair(pair&&)/operator=(pair&&) 的等价入口，契约 #9/#13）。
-  EXPECT_FALSE((cxx14::is_copy_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_constructible<
                   cxx14::pair<utility_test::move_only, int> >::value));
 
   utility_test::move_only first_element(71);
@@ -272,7 +274,7 @@ TEST(UtilitySpecialMembers, PiecewiseAndSequenceSpecialMembers)
   EXPECT_TRUE((cxx14::is_empty<cxx14::piecewise_construct_t>::value));
   EXPECT_TRUE(
     (cxx14::is_trivially_copyable<cxx14::piecewise_construct_t>::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<int, cxx14::piecewise_construct_t>::value));

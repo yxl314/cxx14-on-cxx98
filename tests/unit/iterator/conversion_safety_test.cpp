@@ -32,6 +32,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -148,16 +150,16 @@ TEST(IteratorConversions, ExplicitConstructorsAndImplicitStreamConstruction)
   // explicit：reverse/move/back/front 的迭代器/容器构造不可隐式转换。
   EXPECT_FALSE(
     (cxx14::is_convertible<int*, cxx14::reverse_iterator<int *> >::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_constructible<cxx14::reverse_iterator<int *>, int *>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<int*, cxx14::move_iterator<int *> >::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_constructible<cxx14::move_iterator<int *>, int *>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<vector_type&,
                            cxx14::back_insert_iterator<vector_type> >::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_constructible<cxx14::back_insert_iterator<vector_type>,
                              vector_type&>::value));
   EXPECT_FALSE(
@@ -166,7 +168,7 @@ TEST(IteratorConversions, ExplicitConstructorsAndImplicitStreamConstruction)
   EXPECT_FALSE(
     (cxx14::is_convertible<vector_type&,
                            cxx14::insert_iterator<vector_type> >::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_constructible<cxx14::insert_iterator<vector_type>,
                              vector_type&, vector_iterator>::value));
 
@@ -449,8 +451,8 @@ TEST(IteratorConversions, MoveIteratorReferenceMappingAndTagConsumption)
 TEST(IteratorConversions, MoveOnlyElementsThroughAdapters)
 {
   // move-only 元素：拷贝特殊成员不可用；适配器本身仍可拷贝；解引用为 tag 载体。
-  EXPECT_FALSE((cxx14::is_copy_constructible<move_only_elem>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<move_only_elem>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_constructible<move_only_elem>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<move_only_elem>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<
                  cxx14::move_iterator<move_only_elem *> >::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<

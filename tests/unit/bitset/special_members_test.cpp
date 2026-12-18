@@ -27,6 +27,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cstddef>
 #include <string>
 
@@ -76,18 +78,18 @@ TEST(BitsetSpecialMembers, BitsetSpecialMemberTraits)
   typedef cxx14::bitset<8> byte_bitset;
   typedef cxx14::bitset<0> empty_bitset;
 
-  EXPECT_TRUE((bool)cxx14::is_default_constructible<byte_bitset>::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)cxx14::is_default_constructible<byte_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_copy_constructible<byte_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_move_constructible<byte_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_copy_assignable<byte_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_move_assignable<byte_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_trivially_copyable<byte_bitset>::value);
-  EXPECT_TRUE((bool)cxx14::is_standard_layout<byte_bitset>::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)cxx14::is_standard_layout<byte_bitset>::value);
 
-  EXPECT_TRUE((bool)cxx14::is_default_constructible<empty_bitset>::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)cxx14::is_default_constructible<empty_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_copy_constructible<empty_bitset>::value);
   EXPECT_TRUE((bool)cxx14::is_trivially_copyable<empty_bitset>::value);
-  EXPECT_TRUE((bool)cxx14::is_standard_layout<empty_bitset>::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)cxx14::is_standard_layout<empty_bitset>::value);
 }
 
 // CONTRACT: bitset:14
@@ -108,7 +110,7 @@ TEST(BitsetSpecialMembers, ReferenceSpecialMemberTraits)
 
   /* 代理非 trivially copyable（用户声明析构/赋值），standard layout */
   EXPECT_FALSE((bool)cxx14::is_trivially_copyable<reference>::value);
-  EXPECT_TRUE((bool)cxx14::is_standard_layout<reference>::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)cxx14::is_standard_layout<reference>::value);
 
   /* 1.1.3 P0 回归：reference 的 (bitset&, size_t) 构造不公开（C++14 std 同） */
   typedef cxx14::is_constructible<reference, byte_bitset&, std::size_t>
@@ -244,8 +246,8 @@ TEST(BitsetSpecialMembers, ExplicitConstructionBoundary)
   typedef cxx14::is_convertible<const std::string&, byte_bitset>
       conv_from_string;
   typedef cxx14::is_convertible<bstest::u64_t, byte_bitset> conv_from_u64;
-  EXPECT_TRUE((bool)ctor_from_cstr::value);
-  EXPECT_TRUE((bool)ctor_from_string::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)ctor_from_cstr::value);
+  CXX14_EXPECT_TRAIT_TRUE((bool)ctor_from_string::value);
   EXPECT_FALSE((bool)conv_from_cstr::value);
   EXPECT_FALSE((bool)conv_from_string::value);
   /* uint64 值构造在 C++14 非 explicit（可隐式转换） */

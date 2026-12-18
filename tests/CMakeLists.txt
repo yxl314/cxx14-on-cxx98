@@ -164,6 +164,11 @@ function(cxx14_add_test_exe src)
   else()
     cxx14_set_cxx_standard(${target} 98)
   endif()
+  # 类类型 trait 精确性档位（configure 期真编译探针结果，见下方「类类型 trait
+  # 精确性能力探针」段）：1=现代精确档；0=旧编译器近似档。测试源码只通过
+  # tests/support/cxx14_trait_exact.hpp 的宏消费该常量，不写 #if 平台分支。
+  cxx14_target_compile_options(${target}
+    "-DCXX14_TEST_TT_TRAIT_EXACT=${CXX14_TEST_TT_TRAIT_EXACT}")
   # MSVC /W4 /WX：C++98 动态异常规范（`operator new(...) throw(std::bad_alloc)`）
   # 在 /std:c++14 下被忽略 → C4290，/WX 升级为 C2220。该规格是 C++98 标准语义，
   # 3 个测试辅助 TU（*_test_allocation.cpp）必须保留（GCC/Clang 严格档零告警），
@@ -171,6 +176,15 @@ function(cxx14_add_test_exe src)
   # 定点关闭 C4290，测试源码保持单一口径、不加平台分支（记录见 tests/README.md）。
   if(MSVC)
     cxx14_target_compile_options(${target} /wd4290)
+  endif()
+  # GCC 4.4/4.5 在 -O2 下把 std::list 节点指针强转与本库算法内联后误判为
+  # strict-aliasing 违规（1.1.4 新增 unit/algorithm/const_cv_test.cpp 的
+  # HostStdConstIteratorInterop 用例，GCC 4.4.7 实测编译失败；GCC 4.9+/
+  # Clang/MSVC 不复现）。仅旧 GNU 的测试目标关闭该优化，不改库源码与其它告警，
+  # 与 MSVC /wd4290、Clang -Wno-c++11-long-long 同级的编译器配置层 B 类边界。
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND
+     CMAKE_CXX_COMPILER_VERSION VERSION_LESS 4.6)
+    cxx14_target_compile_options(${target} -fno-strict-aliasing)
   endif()
   # Clang（含 win11 `--target=x86_64-w64-windows-gnu` 的 LLP64 目标）：
   # C99 定宽 64 位宏（SIZE_MAX / UINTPTR_MAX / INTPTR_* / PTRDIFF_* 等）在
@@ -238,6 +252,61 @@ function(cxx14_add_test_exe src)
     cxx14_append_test_label(${target} cxx14_timing)
   endif()
 endfunction()
+
+# ---------------------------------------------------------------------------
+# 类类型 trait 精确性能力探针（configure 期真编译，CMake 2.8.12 兼容）
+#
+# 背景：C++98 档在缺少 __is_constructible/__is_assignable 等内建、且访问控制
+# 违规不走 SFINAE 的旧编译器（GCC 4.4–4.9、Clang 3.x）上，类类型的构造/赋值/
+# 默认构造/布局等 trait 只能走近似路径（契约 B 类边界，见
+# tests/README.md「类类型 trait 能力探针与旧编译器精确性边界」）。
+#
+# 用当前编译器真实编译一组「已知真值」的类类型 trait 断言（字段可见性、
+# 默认构造、显式/多参构造、标准布局、私有复制/赋值/转换）；全部成立才注入
+# CXX14_TEST_TT_TRAIT_EXACT=1，否则为 0（只影响测试侧断言口径，不改库语义）。
+#   * 1：现代精确档，CXX14_EXPECT_TRAIT_TRUE/FALSE 与普通 EXPECT 等价；
+#   * 0：旧近似档，类类型精确值断言按 B 类边界跳过（不硬编码近似值），近似
+#        行为由 tests/regression/ 的 C++98 回归用例锁定。
+# 不写编译器名/版本号分支；探测失败不阻止构建/ctest。
+# ---------------------------------------------------------------------------
+set(_cxx14_trait_exact_saved_includes "${CMAKE_REQUIRED_INCLUDES}")
+set(_cxx14_trait_exact_saved_flags "${CMAKE_REQUIRED_FLAGS}")
+set(_cxx14_trait_exact_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_INCLUDES "${CXX14_INCLUDE_DIR}")
+set(CMAKE_REQUIRED_QUIET TRUE)
+if(NOT MSVC)
+  # 与单元测试主体同一语言口径：C++98（GCC4.4 不接受 -std=c++11）。
+  set(CMAKE_REQUIRED_FLAGS "-std=c++98")
+endif()
+check_cxx_source_compiles("
+#include <cxx14/type_traits/type_traits.hpp>
+struct priv_copy { private: priv_copy(const priv_copy&); };
+struct priv_assign { private: priv_assign& operator=(const priv_assign&); };
+struct conv_priv { private: conv_priv(int); };
+struct explicit_int { explicit explicit_int(int); };
+struct two_arg { two_arg(int, int); };
+struct non_pod { non_pod() {} };
+struct std_layout { std_layout() {} int x; };
+typedef char exact_1[!cxx14::is_copy_constructible<priv_copy>::value ? 1 : -1];
+typedef char exact_2[!cxx14::is_constructible<priv_copy, const priv_copy&>::value ? 1 : -1];
+typedef char exact_3[!cxx14::is_copy_assignable<priv_assign>::value ? 1 : -1];
+typedef char exact_4[!cxx14::is_convertible<int, conv_priv>::value ? 1 : -1];
+typedef char exact_5[cxx14::is_constructible<explicit_int, int>::value ? 1 : -1];
+typedef char exact_6[cxx14::is_constructible<two_arg, int, int>::value ? 1 : -1];
+typedef char exact_7[cxx14::is_default_constructible<non_pod>::value ? 1 : -1];
+typedef char exact_8[cxx14::is_standard_layout<std_layout>::value ? 1 : -1];
+int main() { return 0; }
+" CXX14_TEST_TT_TRAIT_EXACT_CAP)
+set(CMAKE_REQUIRED_INCLUDES "${_cxx14_trait_exact_saved_includes}")
+set(CMAKE_REQUIRED_FLAGS "${_cxx14_trait_exact_saved_flags}")
+set(CMAKE_REQUIRED_QUIET "${_cxx14_trait_exact_saved_quiet}")
+if(CXX14_TEST_TT_TRAIT_EXACT_CAP)
+  set(CXX14_TEST_TT_TRAIT_EXACT 1)
+else()
+  set(CXX14_TEST_TT_TRAIT_EXACT 0)
+endif()
+message(STATUS "CXX14_TEST_TT_TRAIT_EXACT=${CXX14_TEST_TT_TRAIT_EXACT}（类类型 trait 精确性档位）")
 
 # ---------------------------------------------------------------------------
 # 单元测试（17 个公开模块）与集成测试：GLOB 自动注册

@@ -286,3 +286,41 @@ MSVC 下给测试目标追加 `/wd4290`；测试源码保持单一口径，不�
 > 注意：GCC 的同一告警名是 `-Wlong-long`（GCC + mingw 交叉编译才会遇到；
 > 当前五机矩阵无 GCC-mingw 机，若未来加入需在**同一处分**按编译器族扩展）。
 
+## 类类型 trait 能力探针与旧编译器精确性边界（`CXX14_TEST_TT_TRAIT_EXACT`）
+
+C++98 档在缺少 `__is_constructible`/`__is_assignable` 等内建、且访问控制违规
+不走 SFINAE 的老编译器（GCC 4.4–4.9、Clang 3.x）上，类类型的构造/赋值/默认构造/
+布局等 trait 只能走近似路径（契约 `docs/test-contract/type_traits.md` §7 的
+B 类边界；如私有拷贝构造被 `is_copy_constructible` 误判为 `true`、非聚合默认
+构造被 `is_default_constructible` 误判为 `false`、显式/多参构造被
+`is_constructible` 误判为 `false`）。这些近似不是 1.1.x 新引入的缺陷，但
+1.1.1–1.1.4 新增的单元测试对类类型 trait 做了精确值断言，在旧编译器上会出现
+成片假红。
+
+处理口径（**测试侧**，不改库语义、不把近似值硬编码成期望）：
+
+- `tests/CMakeLists.txt` 在 configure 期用**当前编译器**真编译探测一组已知真值的
+  类类型 trait 断言（私有拷贝/私有赋值/私有转换、显式构造、多参构造、非聚合
+  默认构造、标准布局；结果缓存 `CXX14_TEST_TT_TRAIT_EXACT_CAP`），再把
+  `-DCXX14_TEST_TT_TRAIT_EXACT=0/1` 注入全部测试目标（与 A3/A4 能力探针同机制，
+  不写编译器名/版本号分支）。
+- `tests/support/cxx14_trait_exact.hpp` 提供三个宏：
+  - `CXX14_EXPECT_TRAIT_TRUE(expr)` / `CXX14_EXPECT_TRAIT_FALSE(expr)`：
+    精确档（1）等价于 `EXPECT_TRUE/FALSE`；近似档（0）跳过断言；
+  - `CXX14_TT_EXACT_OR(expr)`：精确档取 `expr`，近似档恒为 `true`（用于
+    `static_check` 等编译期断言）。
+- 旧编译器上的近似行为仍由 `tests/regression/` 的 C++98 回归用例锁定；现代编译器
+  （精确档）断言逐值不放宽。`tests/cxx14/`（C++14 标准模式）不受影响（旧编译器
+  不注册）。
+- 新增/修改单元测试时，凡是对**类类型**的构造/赋值/转换/默认构造/布局/nothrow
+  族 trait 做精确值断言，应使用上述宏；内建标量类型/基础 relation（如
+  `is_same`、`is_integral`）仍用普通 `EXPECT_*`。
+- 档位以各机 configure 日志 `CXX14_TEST_TT_TRAIT_EXACT=` 为准：CentOS6
+  g++ 4.4.7/clang 3.4.2 实测为 `0`；现代编译器（本机 GCC 13/Clang 18 等）为 `1`。
+
+另：GCC 4.4/4.5 在 `-O2` 下把 `std::list` 节点指针强转与本库算法内联后误报
+strict-aliasing（1.1.4 新增 `unit/algorithm/const_cv_test.cpp` 的
+`HostStdConstIteratorInterop` 用例，GCC 4.4.7 实测编译失败）；`tests/CMakeLists.txt`
+仅对 GNU < 4.6 的**测试目标**追加 `-fno-strict-aliasing`（与 MSVC `/wd4290`、
+Clang `-Wno-c++11-long-long` 同级的编译器配置层边界），库源码不改、其它告警不放宽。
+

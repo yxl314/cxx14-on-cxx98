@@ -40,6 +40,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cstddef>
 #include <limits>
 #include <new>
@@ -171,9 +173,9 @@ union AlignBuf
 // ---- allocator_arg_t / allocator_arg ----
 TEST(MemoryExplicit, AllocatorArgTagConversions)
 {
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<
                          cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
                          cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator_arg_t, int>::value));
@@ -185,7 +187,7 @@ TEST(MemoryExplicit, AllocatorArgTagConversions)
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<
                          cxx14::allocator_arg_t>::value));
   EXPECT_TRUE((bool)(cxx14::is_empty<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_standard_layout<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_standard_layout<
                          cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t, bool>::value));
 

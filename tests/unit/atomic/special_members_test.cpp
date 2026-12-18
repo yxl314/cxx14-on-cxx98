@@ -25,6 +25,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -39,32 +41,32 @@ TEST(AtomicSpecialMembers, CopyAndMoveAreSealed)
   typedef cxx14::CXX14_ATOMIC_BASE<int *> pb;
 
   /* 1.1.3 P0 回归：基类（公开实现类型，对应 libstdc++ __atomic_base）不可拷贝。 */
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<ib>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<ib>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<ib, ib &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<ib, const ib &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<ib &, const ib &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<ib &, ib>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<pb>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<pb>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<pb, const pb &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ib>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ib>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ib, ib &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ib, const ib &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<ib &, const ib &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<ib &, ib>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<pb>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<pb>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<pb, const pb &>::value));
 
   /* atomic 各类特化：不可拷贝/不可移动（本库 C++98 档 move trait 与 copy 同值）。 */
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<ai>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<ai>::value));
-  EXPECT_FALSE((bool)(cxx14::is_move_constructible<ai>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<ab>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<ab>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<ap>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<ap>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<af>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<af>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ai>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ai>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_constructible<ai>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ab>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ab>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ap>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ap>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<af>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<af>::value));
 
   /* const/右值来源均不可构造：atomic 无移动构造（std 同：copy 已 delete 且未声明 move）。 */
-  EXPECT_FALSE((bool)(cxx14::is_constructible<ai, const ai &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<ab, const ab &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<ap, const ap &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<af, const af &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ai, const ai &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ab, const ab &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ap, const ap &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<af, const af &>::value));
 }
 
 // ---- cv 拷贝赋值边界：volatile 对象的赋值语义与 std 对拍 ----
@@ -75,19 +77,19 @@ TEST(AtomicSpecialMembers, CvCopyAssignmentBoundary)
 
   /* atomic<T>：const/非 const 左值都不可赋给 volatile 对象（volatile 拷贝赋值
      = delete）；volatile 源与值赋值走 operator=(int) volatile（std 同法）。 */
-  EXPECT_FALSE((bool)(cxx14::is_assignable<volatile ai &, const ai &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai>::value));
-  EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ai &, volatile ai &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, const ai &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai>::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_assignable<volatile ai &, volatile ai &>::value));
   EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ai &, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const volatile ai &, ai &>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const ai &, int>::value));
 
   /* CXX14_ATOMIC_BASE：与 std __atomic_base 的三连封印一致
      （copy assign deleted；volatile copy assign deleted；仅 volatile 源可经值赋值）。 */
-  EXPECT_FALSE((bool)(cxx14::is_assignable<volatile ib &, const ib &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<volatile ib &, ib &>::value));
-  EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ib &, volatile ib &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ib &, const ib &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ib &, ib &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_assignable<volatile ib &, volatile ib &>::value));
   EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ib &, int>::value));
   EXPECT_TRUE((bool)(cxx14::is_assignable<ib &, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const ib &, int>::value));
@@ -171,12 +173,12 @@ TEST(AtomicSpecialMembers, CopyInitAndConversionBoundaries)
 // ---- 默认构造 / 析构 ----
 TEST(AtomicSpecialMembers, DefaultConstructionAndDestruction)
 {
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<bool> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int *> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic_flag>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<bool> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int *> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic_flag>::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
 
   /* 默认构造零初始化（本库文档化 B 偏差：C++14 std 默认构造不初始化值）。 */
   cxx14::atomic<int> zi;

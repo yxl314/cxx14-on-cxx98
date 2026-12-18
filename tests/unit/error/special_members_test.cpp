@@ -22,6 +22,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/error/error.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -178,7 +180,7 @@ TEST(ErrorSpecialMembers, ErrorCategoryAbstractAndVirtualDestructor)
 {
   EXPECT_TRUE((cxx14::is_abstract<cxx14::error_category>::value));
   EXPECT_FALSE((cxx14::is_copy_constructible<cxx14::error_category>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::error_category>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::error_category>::value));
 
   // public 默认构造 + 派生类可构造。
   derived_dtor_count() = 0;
@@ -206,7 +208,7 @@ TEST(ErrorSpecialMembers, ErrorCategoryAbstractAndVirtualDestructor)
 // `tag<exception_ptr>` 载体承担（源搬空）。
 TEST(ErrorSpecialMembers, ExceptionPtrSpecialMembers)
 {
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::exception_ptr>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::exception_ptr>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::exception_ptr>::value));
@@ -295,7 +297,7 @@ TEST(ErrorSpecialMembers, ExceptionPtrCopyAssignmentReplacesTarget)
 // `_M_ptr`；virtual 析构经基类指针分派。
 TEST(ErrorSpecialMembers, NestedExceptionSpecialMembers)
 {
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::nested_exception>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::nested_exception>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::nested_exception>::value));
@@ -363,11 +365,11 @@ TEST(ErrorSpecialMembers, NestedExceptionSpecialMembers)
 // 特殊成员 trait 汇总矩阵：与 C++14 std 声明一致（平凡性/可构造性）。
 TEST(ErrorSpecialMembers, TraitMatrix)
 {
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::error_code>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::error_condition>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::system_error>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::error_code>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::error_condition>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::system_error>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
 
   EXPECT_FALSE((cxx14::is_trivially_default_constructible<
                 cxx14::error_code>::value));

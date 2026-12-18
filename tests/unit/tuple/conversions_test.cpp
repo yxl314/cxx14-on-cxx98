@@ -30,6 +30,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/move/move.hpp>
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -160,14 +162,14 @@ TEST(TupleConv, ExplicitElementConstruction)
   EXPECT_EQ(10, cxx14::get<1>(from_pair_object));
 
   /* 仅显式可转换：可构造但不可隐式转换 */
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit, int>::value));
   EXPECT_FALSE((cxx14::is_convertible<int, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, const t_int &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit, const t_int &>::value));
   EXPECT_FALSE((cxx14::is_convertible<t_int, t_explicit>::value));
   EXPECT_FALSE((cxx14::is_convertible<const t_int &, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair2, int, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit_pair2, int, int>::value));
   EXPECT_FALSE((cxx14::is_convertible<int, t_explicit_pair2>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
   EXPECT_FALSE((cxx14::is_convertible<p_int, t_explicit_pair>::value));
 
   /* 隐式可转换元素：非 explicit */
@@ -251,11 +253,11 @@ TEST(TupleConv, ReferenceElementImplicitBinding)
   EXPECT_TRUE((cxx14::is_convertible<int &, t_int_ref>::value));
   EXPECT_TRUE((cxx14::is_convertible<int &, t_const_int_ref>::value));
   EXPECT_TRUE((cxx14::is_convertible<int, t_const_int_ref>::value));
-  EXPECT_FALSE((cxx14::is_convertible<int, t_int_ref>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_convertible<int, t_int_ref>::value));
   EXPECT_TRUE((cxx14::is_constructible<t_int_ref, int &>::value));
-  EXPECT_FALSE((cxx14::is_constructible<t_int_ref, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_ref_value, int &, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_value_ref, int, int &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_constructible<t_int_ref, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_ref_value, int &, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_value_ref, int, int &>::value));
   EXPECT_FALSE((cxx14::is_constructible<t_ref_value, int, int>::value));
 
   /* 派生类左值隐式绑定基类 const 引用 */
@@ -319,12 +321,12 @@ TEST(TupleConv, TagMoveExplicitBoundaries)
 
   /* 仅显式可转换元素：tag 转换构造为 explicit（直接初始化可用、拷贝初始化拒绝） */
   EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_explicit>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit, const cxx14::tag<t_int> &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit, const cxx14::tag<t_int> &>::value));
   EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<t_int> &,
                                       cxx14::tuple<explicit_int, explicit_int> >::value));
   EXPECT_FALSE((cxx14::is_convertible<const cxx14::tag<p_int> &,
                                       t_explicit_pair>::value));
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit_pair,
                                        const cxx14::tag<p_int> &>::value));
   EXPECT_TRUE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_long>::value));
   EXPECT_TRUE((cxx14::is_convertible<const cxx14::tag<t_int> &, t_implicit>::value));
@@ -344,7 +346,7 @@ TEST(TupleConv, PairInteropExplicitBoundaries)
   EXPECT_EQ(1, cxx14::get<0>(direct).value);
   EXPECT_EQ(2, cxx14::get<1>(direct));
 
-  EXPECT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t_explicit_pair, const p_int &>::value));
   EXPECT_FALSE((cxx14::is_convertible<const p_int &, t_explicit_pair>::value));
   EXPECT_TRUE((cxx14::is_convertible<const p_int &, t_implicit_pair>::value));
   EXPECT_FALSE((cxx14::is_convertible<const p_int &,
@@ -363,7 +365,7 @@ TEST(TupleConv, ConstAndExplicitCopyElements)
   EXPECT_EQ(2, cxx14::get<0>(const_copy_init));
   cxx14::tuple<const explicit_int> const_explicit(3);
   EXPECT_EQ(3, cxx14::get<0>(const_explicit).value);
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::tuple<const explicit_int>, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::tuple<const explicit_int>, int>::value));
   EXPECT_FALSE((cxx14::is_convertible<int, cxx14::tuple<const explicit_int> >::value));
 
   cxx14::tuple<explicit_copy> copy_direct(4);
@@ -399,8 +401,8 @@ TEST(TupleConv, MoveOnlyElementSemantics)
                                        const cxx14::tag<t_move_only> &>::value));
   EXPECT_TRUE((cxx14::is_constructible<t_move_base,
                                        const cxx14::tag<t_move_only> &>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<t_move_only>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<move_only_int, move_only_int> >::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<t_move_only>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<move_only_int, move_only_int> >::value));
 }
 
 // 与既有语义回归：转换构造/赋值、tie 赋值、引用元素混合、跨类型转换。

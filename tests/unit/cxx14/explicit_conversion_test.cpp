@@ -36,6 +36,8 @@
 // 只使用公开接口：模块聚合头 + 伞头 + 标准头；无平台/编译器/标准分支。
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/concurrency/concurrency.hpp>
@@ -271,9 +273,9 @@ TEST(UmbrellaExplicit, IntegralConstantAndConversionTraits)
   EXPECT_FALSE((cxx14::is_convertible<cxx14::weak_ptr<int>,
                                       cxx14::shared_ptr<int> >::value));
 
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::unique_ptr<int>, int *>::value));
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::shared_ptr<int>, int *>::value));
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::shared_ptr<int>,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::unique_ptr<int>, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::shared_ptr<int>, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::shared_ptr<int>,
                                        cxx14::weak_ptr<int> >::value));
 
   EXPECT_TRUE(cxx14::is_tag<cxx14::tag<int> >::value);

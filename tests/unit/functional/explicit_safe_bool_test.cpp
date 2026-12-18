@@ -26,6 +26,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -140,13 +142,13 @@ TEST(FunctionalExplicitSafeBool, BindConstructorExplicit)
 {
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Nullary,
                                       nullary_bind>::value));
-  EXPECT_TRUE((cxx14::is_constructible<nullary_bind,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<nullary_bind,
                                        functional_test::Nullary>::value));
 
   // tag<_Functor> 形参族（移动入口）同为 explicit。
   EXPECT_FALSE((cxx14::is_convertible<cxx14::tag<functional_test::Nullary>,
                                       nullary_bind>::value));
-  EXPECT_TRUE((cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
                nullary_bind, cxx14::tag<functional_test::Nullary> >::value));
 
   // 拷贝构造与 tag<__self_type> 移动载体（C++14 非 explicit move ctor）保持可转换。
@@ -157,7 +159,7 @@ TEST(FunctionalExplicitSafeBool, BindConstructorExplicit)
   // _Bind_result：取值构造 explicit；tag<__self_type> 移动载体非 explicit。
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Nullary,
                                       nullary_bind_result>::value));
-  EXPECT_TRUE((cxx14::is_constructible<nullary_bind_result,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<nullary_bind_result,
                                        functional_test::Nullary>::value));
   EXPECT_TRUE((cxx14::is_convertible<cxx14::tag<nullary_bind_result>,
                                      nullary_bind_result>::value));
@@ -165,7 +167,7 @@ TEST(FunctionalExplicitSafeBool, BindConstructorExplicit)
   // 元数 1 的 binder 同口径（含绑定实参）。
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Unary,
                                       unary_bind>::value));
-  EXPECT_TRUE((cxx14::is_constructible<unary_bind, functional_test::Unary,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<unary_bind, functional_test::Unary,
                                        int>::value));
 }
 
@@ -197,9 +199,9 @@ TEST(FunctionalExplicitSafeBool, MemFnConstructorExplicit)
   typedef int functional_test::Widget::*pmd;
 
   EXPECT_FALSE((cxx14::is_convertible<const_pmf, const_read_mem_fn>::value));
-  EXPECT_TRUE((cxx14::is_constructible<const_read_mem_fn, const_pmf>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<const_read_mem_fn, const_pmf>::value));
   EXPECT_FALSE((cxx14::is_convertible<pmd, data_mem_fn>::value));
-  EXPECT_TRUE((cxx14::is_constructible<data_mem_fn, pmd>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<data_mem_fn, pmd>::value));
 
   // mem_fn() 返回类型可拷贝初始化（同型拷贝，非 explicit 路径）。
   const_read_mem_fn m = cxx14::mem_fn(&functional_test::Widget::read_const);

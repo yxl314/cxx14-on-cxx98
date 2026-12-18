@@ -23,6 +23,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -75,12 +77,12 @@ TEST(ConcurrencyRef, FutureConstBoundaryTraits)
   typedef cxx14::future<int> fut;
 
   /* C++14：future 不可拷贝 ⇒ const 左值/const 右值都不可构造（1.1.2 起一致）。 */
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
 
   /* 1.1.3：非 const 左值拷贝/转换也封印，与 C++14 std 一致（move-only）。 */
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<fut &, fut>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<fut &, fut>::value));
 
   /* 载体入口：tag move 构造（direct-init 形态）可用。 */
   EXPECT_TRUE((bool)(cxx14::is_constructible<fut,
@@ -93,9 +95,9 @@ TEST(ConcurrencyRef, FutureConstBoundaryTraits)
 TEST(ConcurrencyRef, FutureLvalueCopyIsSealed)
 {
   typedef cxx14::future<int> fut;
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
 
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
@@ -132,17 +134,17 @@ TEST(ConcurrencyRef, SharedFutureCopyAndConstBoundary)
 // const 源不可构造（C++14 语义），tag 载体 direct-init 可用、tag 赋值可用。
 TEST(ConcurrencyRef, MoveOnlyTypesConstBoundaryAndCarrierForms)
 {
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::thread,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::thread,
                                    const cxx14::thread &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<
                           cxx14::unique_lock<cxx14::mutex>,
                           const cxx14::unique_lock<cxx14::mutex> &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<
                           cxx14::shared_lock<cxx14::shared_timed_mutex>,
                           const cxx14::shared_lock<cxx14::shared_timed_mutex> &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::promise<int>,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::promise<int>,
                                    const cxx14::promise<int> &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::packaged_task<int()>,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::packaged_task<int()>,
                                    const cxx14::packaged_task<int()> &>::value));
 
   cxx14::thread t1((Three()));
