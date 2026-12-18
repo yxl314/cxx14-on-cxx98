@@ -42,7 +42,8 @@
 //   - 序列读取接口不变：tuple_size/tuple_element/seq_at/cv 转发对惰性区间与
 //     显式 typelist 编码都可用（integer_sequence 第二形参放宽为序列编码）。
 //   - 非类型形参保留 GCC 的 `_Tp _Num`（拒绝越界 N，如
-//     make_integer_sequence<char, 200>）；负长度用 _Seq_check 未定义特化等价于
+//     make_integer_sequence<signed char, 200>；char 在无符号平台不越界）；
+//     负长度用 _Seq_check 未定义特化等价于
 //     static_assert(_Num >= 0)；`static constexpr size_t size()` →
 //     `static const std::size_t size`；index_sequence_for 的变参类型包 →
 //     单类型表形参。
