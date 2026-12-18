@@ -848,6 +848,32 @@ template<typename _Alloc, typename _Up>
       void operator()(_Yp* __p) const { delete[] __p; }
   };
 
+  /* shared_ptr(unique_ptr<T, D&>) 的删除器实参转发（旧编译器兼容）：
+     D 为引用时控制块以 reference_wrapper<remove_reference<D>::type> 持有删除器
+     （见下方 __shared_count 构造）；原实现把 get_deleter() 直接传给
+     variadic::construct，经 reference_wrapper 的 private const 左值构造入口
+     就地构造，但该私有入口会让旧编译器（GCC 4.4.7 / Clang 3.4.2）的
+     is_convertible / is_constructible 探针在 SFINAE 外触发访问硬错误
+     （tuple_make_tie_test 经 pair<reference_wrapper<int>, int> 触发）。
+     改为在此显式构造引用包装（公有 _Up& 构造），再以临时量按 const 引用
+     交给 construct 拷贝；非引用删除器保持原样直传 const D&。 */
+  template<typename _Del, bool = is_reference<_Del>::value>
+    struct __sp_deleter_arg
+    {
+      typedef _Del type;
+      static const _Del&
+      _M_get(const _Del& __d) { return __d; }
+    };
+
+  template<typename _Del>
+    struct __sp_deleter_arg<_Del, true>
+    {
+      typedef reference_wrapper<typename remove_reference<_Del>::type> type;
+      static type
+      _M_get(typename remove_reference<_Del>::type& __d)
+      { return type(__d); }
+    };
+
   template<_Lock_policy _Lp>
     class __shared_count
     {
@@ -998,7 +1024,8 @@ template<typename _Alloc, typename _Up>
 	  _Alloc __a;
 	  _Sp_cd_type* __mem = _Alloc_traits::allocate(__a, 1);
 	  _Alloc_traits::construct(__a, __mem, __r.release(),
-				   __r.get_deleter());  // non-throwing
+				   __sp_deleter_arg<_Del>::_M_get(
+				       __r.get_deleter()));  // non-throwing
 	  _M_pi = __mem;
 	}
 

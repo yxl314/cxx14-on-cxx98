@@ -124,8 +124,10 @@ TEST(CstdintSpecialMembers, PublicNamesAndScalarValueSemantics)
   cxx14::int_fast16_t if16 = 5;
   cxx14::uint_least32_t ul32 = 6;
   {
-    /* 访问控制：公开别名经 using-directive 亦可无歧义使用。 */
-    using namespace cxx14;
+    /* 访问控制：公开别名经 using-declaration 亦可无歧义使用。
+       旧 GCC 4.4 对 using-directive 与宿主同名别名误报歧义，故改用 using-declaration。 */
+    using cxx14::int32_t;
+    using cxx14::uint64_t;
     int32_t ux = 7;
     uint64_t uy = 8;
     EXPECT_EQ(7, static_cast<int>(ux));

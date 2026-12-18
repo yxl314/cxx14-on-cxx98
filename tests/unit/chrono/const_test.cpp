@@ -23,6 +23,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -309,7 +311,7 @@ TEST(ChronoConst, ConstObjectTraitMatrix)
   EXPECT_TRUE((cxx14::is_assignable<seconds &, const seconds &>::value));
   EXPECT_FALSE((cxx14::is_assignable<const seconds &, const seconds &>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<const seconds>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const seconds>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<const seconds>::value));
   EXPECT_TRUE((cxx14::is_convertible<const seconds &, milliseconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<seconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_assignable<seconds>::value));
@@ -321,7 +323,7 @@ TEST(ChronoConst, ConstObjectTraitMatrix)
   EXPECT_FALSE((cxx14::is_assignable<const test_time_point &,
                                      const test_time_point &>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<const test_time_point>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const test_time_point>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<const test_time_point>::value));
 }
 
 // 1.1.1 const 面：const 对象作为 common_type 的转换源（公共类型接受 const）。

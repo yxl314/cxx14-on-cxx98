@@ -13,6 +13,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/error/error.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -304,11 +306,11 @@ TEST(Future, CopyTransfersStateForCxx98Return)
   EXPECT_TRUE(f.valid());
 
   // 左值拷贝（含 auto_ptr 风格）在编译期被拒绝（与 std `= delete` 同向）。
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::future<int>,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::future<int>,
                                    cxx14::future<int> &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<
                            cxx14::future<int> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<
                            cxx14::future<int> >::value));
 
   // 转移语义由 tag 载体提供（C++11 future 移动构造/赋值等价物）。

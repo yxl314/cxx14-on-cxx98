@@ -32,6 +32,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/utility/utility.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -126,12 +128,12 @@ TEST(UtilityConversions, PairConstructorArityGuards)
                   cxx14::pair<int, int>, int, int, int>::value));
 
   // 合法 2 参/1 参构造的 SFINAE 保持可用。
-  EXPECT_TRUE((cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
                  tagged_pair, const movable_tag &, const movable_tag &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
                  cxx14::pair<movable_type, int>, const movable_tag &,
                  int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
                  cxx14::pair<int, movable_type>, int,
                  const movable_tag &>::value));
   EXPECT_TRUE((cxx14::is_constructible<
@@ -195,7 +197,7 @@ TEST(UtilityConversions, PairImplicitAndExplicitConversions)
   EXPECT_TRUE((cxx14::is_convertible< ::std::pair<int, int>,
                                      cxx14::pair<long, long> >::value));
   EXPECT_FALSE((cxx14::is_convertible<int_pair, explicit_pair>::value));
-  EXPECT_TRUE((cxx14::is_constructible<explicit_pair,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<explicit_pair,
                                        const int_pair &>::value));
 
   int_pair source(7, 8);
@@ -258,7 +260,7 @@ TEST(UtilityConversions, PiecewiseAndTupleAccessConversions)
   // piecewise_construct_t：explicit 默认构造（阻断 int 隐式转换与 `= {}`，
   // 允许直接构造与常量拷贝）。
   EXPECT_TRUE((cxx14::is_empty<cxx14::piecewise_construct_t>::value));
-  EXPECT_TRUE(
+  CXX14_EXPECT_TRAIT_TRUE(
     (cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<int, cxx14::piecewise_construct_t>::value));
@@ -356,9 +358,9 @@ TEST(UtilityConversions, PairTagMoveAndMoveOnlyElements)
 
   // move-only 元素 pair：拷贝特殊成员不可用；C++98 移动经显式 tag 载体
   // （is_move_constructible/assignable 为 false，B 载体边界，见报告）。
-  EXPECT_FALSE((cxx14::is_copy_constructible<move_pair>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<move_pair>::value));
-  EXPECT_FALSE((cxx14::is_move_constructible<move_pair>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_constructible<move_pair>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<move_pair>::value));
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_move_constructible<move_pair>::value));
   /* MSVC 的 C++98 兼容 is_move_assignable 对 tag-only move 判真；
      可写性由下方 tag 赋值运行验证。 */
 
@@ -489,7 +491,7 @@ TEST(UtilityConversions, PairMoveOnlyCarrierBoundaries)
   typedef cxx14::pair<tag_movable, int> plain_pair;
   EXPECT_FALSE((cxx14::is_convertible<
                   cxx14::tag<plain_pair>, plain_pair>::value));
-  EXPECT_TRUE((cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
                  plain_pair, const cxx14::tag<plain_pair> &>::value));
 
   tag_movable element;

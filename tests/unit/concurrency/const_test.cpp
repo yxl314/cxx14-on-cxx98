@@ -14,6 +14,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -227,14 +229,14 @@ TEST(ConstConcurrency, ConstFutureTransferIsRejected)
 {
   // 编译期判定：const future 不能构造 future（C++14 std 同结论），
   // 因而 is_copy_constructible<future> 也变为 false（1.1.2 由 B 收紧）。
-  EXPECT_FALSE((bool)(cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<
                            cxx14::future<int>,
                            const cxx14::future<int> &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<
                            cxx14::future<int> >::value));
   // 1.1.3：非 const 左值的 auto_ptr 风格转移也封印（future 与 std 一致 move-only）；
   // 用户侧转移改走 cxx14::move(f) 的 tag 载体。
-  EXPECT_FALSE((bool)(cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<
                            cxx14::future<int>,
                            cxx14::future<int> &>::value));
 

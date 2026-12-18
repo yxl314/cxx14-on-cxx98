@@ -274,8 +274,8 @@ TEST(AlgorithmConstCv, ConstQualifiedIteratorObjects)
 
 TEST(AlgorithmConstCv, ConstComparatorObjects)
 {
-  const const_less less_object;
-  const const_greater greater_object;
+  const const_less less_object = const_less();
+  const const_greater greater_object = const_greater();
   int values[6] = { 4, 1, 6, 3, 2, 5 };
 
   cxx14::sort(values, values + 6, less_object);
@@ -303,7 +303,7 @@ TEST(AlgorithmConstCv, ConstComparatorObjects)
 
 TEST(AlgorithmConstCv, ConstPredicateObjects)
 {
-  const const_is_even is_even;
+  const const_is_even is_even = const_is_even();
   const cxx14::vector<int> values = make_vector();
 
   EXPECT_EQ(3, cxx14::count_if(values.begin(), values.end(), is_even));

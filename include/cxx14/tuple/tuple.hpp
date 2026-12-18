@@ -713,6 +713,45 @@ struct __tuple_hybrid_first_ok<_To, _A, false>
 {
 };
 
+/* 1.1.5（旧编译器兼容）：hybrid 其余元素的形参是 `tuple_param<T>::type`
+   （值元素 `const T&`）。若 T 提供非 explicit 的 `T(const tag<T>&)` 构造，
+   则 `tag<T>` 实参可经该转换绑定到临时量 T，再被 hybrid 的 `const T&` 形参
+   接住；旧编译器上 `is_convertible<const T&, T>` 为乐观真（无法识别私有
+   copy），会让 hybrid 误触 move-only 元素（如 tuple<move_only,move_only>
+   从 tag 实参构造时先造临时量、再私拷 → 硬错误）。这里对“可隐式从 tag<T>
+   绑定的类元素”关闭 hybrid 的其余位置判定，让 all-templated 路径按 tag
+   原样转发（移动入口保留）。现代编译器上该形态本就由 is_convertible 判假，
+   此守卫不改变既有分支。 */
+/* 嵌套 tuple 元素不走 tag 绑定：旧编译器上 `is_convertible<tag<tuple>, tuple>`
+   会实例化 `tuple(typename tuple_param<...>)` 的 hybrid 约束，若元素同型再
+   递归回 pair 的直接初始化探针（对 GCC 4.4.7 曾触发 tuple 派生歧义/私有拷贝
+   链式硬错）。tuple 元素的 hybrid 由 `__tuple_direct_init`（走 is_constructible）
+   与 `__pair_implicitly_convertible_from<tuple,...>`（同型走拷贝探针）判定。 */
+template <typename _T>
+struct __tuple_is_cxx14_tuple : false_type
+{
+};
+
+template <typename _T0, typename _T1, typename _T2, typename _T3,
+          typename _T4, typename _T5, typename _T6, typename _T7>
+struct __tuple_is_cxx14_tuple<
+    tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > : true_type
+{
+};
+
+template <typename _H, bool _IsRef = is_reference<_H>::value,
+          bool _IsTuple =
+              __tuple_is_cxx14_tuple<typename remove_cv<_H>::type>::value>
+struct __tuple_hybrid_tag_bind : false_type
+{
+};
+
+template <typename _H>
+struct __tuple_hybrid_tag_bind<_H, false, false>
+    : is_convertible<tag<_H>, _H>
+{
+};
+
 template <typename _TL>
 struct __tuple_hybrid_rest_ok : false_type
 {
@@ -730,6 +769,7 @@ struct __tuple_hybrid_rest_ok<typelist<_H, _T> >
           __tuple_direct_init<_H, typename tuple_param<_H>::type>::value &&
               __pair_implicitly_convertible_from<
                   _H, typename tuple_param<_H>::type>::value &&
+              !__tuple_hybrid_tag_bind<_H>::value &&
               __tuple_hybrid_rest_ok<_T>::value>
 {
 };

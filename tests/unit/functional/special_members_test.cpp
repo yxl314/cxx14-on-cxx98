@@ -18,6 +18,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -88,11 +90,11 @@ TEST(FunctionalSpecialMembers, BindSpecialMembers)
 {
   EXPECT_TRUE(cxx14::is_copy_constructible<bind_unary_type>::value);
   EXPECT_FALSE(cxx14::is_default_constructible<bind_unary_type>::value);
-  EXPECT_FALSE(cxx14::is_copy_assignable<bind_unary_type>::value);
+  CXX14_EXPECT_TRAIT_FALSE(cxx14::is_copy_assignable<bind_unary_type>::value);
 
   EXPECT_TRUE(cxx14::is_copy_constructible<bind_result_type>::value);
   EXPECT_FALSE(cxx14::is_default_constructible<bind_result_type>::value);
-  EXPECT_FALSE(cxx14::is_copy_assignable<bind_result_type>::value);
+  CXX14_EXPECT_TRAIT_FALSE(cxx14::is_copy_assignable<bind_result_type>::value);
 
   // 拷贝构造语义：有状态可调用体被独立复制（两份 binder 状态互不影响）。
   bind_nullary_type original((StatefulNullary()));
@@ -126,7 +128,7 @@ TEST(FunctionalSpecialMembers, MemFnSpecialMembers)
 TEST(FunctionalSpecialMembers, FunctionSpecialMembers)
 {
   typedef cxx14::function<int(int)> function_type;
-  EXPECT_TRUE((cxx14::is_default_constructible<function_type>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<function_type>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<function_type>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<function_type>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<function_type>::value));
@@ -144,7 +146,7 @@ TEST(FunctionalSpecialMembers, FunctionSpecialMembers)
 // bad_function_call：默认构造/拷贝构造可用，多态（可被 std::exception 捕获）。
 TEST(FunctionalSpecialMembers, BadFunctionCallSpecialMembers)
 {
-  EXPECT_TRUE((cxx14::is_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<
                cxx14::bad_function_call>::value));
   EXPECT_TRUE(
       (cxx14::is_copy_constructible<cxx14::bad_function_call>::value));

@@ -2819,13 +2819,24 @@ using detail::none;
 namespace detail
 {
 #if defined(CXX14_TT_IS_CONVERTIBLE)
-/* 有内建：所有目标形态（值/引用/指针、cv 限定、引用包装）一律走内建。 */
-template <typename From, typename To>
+/* 有内建：所有目标形态（值/引用/指针、cv 限定、引用包装）一律走内建。
+   例外：cv/ref 限定函数类型（abominable function）作为 From 或 To 时标准
+   一律判假；但 GCC 13 的 __is_convertible 对 abominable From 误报真，Clang 18
+   对 abominable 实参直接硬错误，故先按 is_abominable_function 分派为假，不
+   实例化内建（GCC 15 / 新 Clang 已对齐标准，此分派不改变其结论）。 */
+template <typename From, typename To,
+          bool = is_abominable_function<From>::value ||
+                 is_abominable_function<To>::value>
 struct is_convertible_builtin_select
 	/* 必须经 integral_constant 中转：is_convertible_impl 只是 value 载体，
 	   直接继承会让 is_convertible<T,U>::type 消失（C++11 契约要求
 	   integral_constant::type；type_traits 模块测试 unary_test.cpp 当场抓到）。 */
 	: integral_constant<bool, CXX14_TT_IS_CONVERTIBLE(From, To)>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_builtin_select<From, To, true> : false_type
 {
 };
 #else
@@ -2846,14 +2857,21 @@ struct is_convertible_access_risk_shape
 	enum
 	{
 		/* 目标为“类引用”（T& / const T& / volatile T& / const volatile T&）
-		   且源对象为类类型：派生→基类的引用绑定可能触发访问硬错误。 */
+		   且源对象为**不同**类类型：派生→基类的引用绑定可能触发访问硬错误。
+		   同型源（含 const T& → T& 这类 cv 方向）由内建/同型分支判定，不算
+		   访问风险：旧编译器无内建时 __is_base_of<T,T> 为真，若计为风险会
+		   把 ``const T* -> T*`` / ``const T& -> T&`` 误判为 true
+		   （GCC 4.4.7 / Clang 3.4.2 实测 is_convertible<const movable*,
+		   movable*> == true，进而让 tag<const T>→T 的转发构造被启用）。 */
 		ref_class = is_reference<To>::value && is_class<to_object>::value
-		            && is_class<from_object>::value,
+		            && is_class<from_object>::value
+		            && !is_same<from_object, to_object>::value,
 		/* 目标为“指向类的指针”（T* / const T* / T* const / T* const& 等，
-		   含顶层 cv 与引用包装）且源为“类指针”：派生类指针→基类指针。 */
+		   含顶层 cv 与引用包装）且源为“不同类指针”：派生类指针→基类指针。 */
 		ptr_class = is_pointer<to_object>::value && is_class<to_core>::value
 		            && is_pointer<from_object>::value
-		            && is_class<from_core>::value,
+		            && is_class<from_core>::value
+		            && !is_same<from_core, to_core>::value,
 		value = ref_class ? 1 : (ptr_class ? 2 : 0)
 	};
 };

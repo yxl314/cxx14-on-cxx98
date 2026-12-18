@@ -195,11 +195,11 @@ TEST(UmbrellaConst, ConstObjectsAcrossAggregatedModules)
   EXPECT_EQ(4L, cxx14::get<1>(pair_value));
 
   // functional：const 函数对象。
-  const cxx14::less<int> less_function;
+  const cxx14::less<int> less_function = cxx14::less<int>();
   EXPECT_TRUE(less_function(1, 2));
-  const cxx14::plus<int> plus_function;
+  const cxx14::plus<int> plus_function = cxx14::plus<int>();
   EXPECT_EQ(5, plus_function(2, 3));
-  const cxx14::hash<int *> hash_function;
+  const cxx14::hash<int *> hash_function = cxx14::hash<int *>();
   int hash_target = 0;
   EXPECT_EQ(hash_function(&hash_target), hash_function(&hash_target));
 
@@ -255,7 +255,7 @@ TEST(UmbrellaConst, ConstObjectsAcrossAggregatedModules)
   const cxx14::vector<int> &const_search = search_values;
   EXPECT_TRUE(cxx14::find(const_search.begin(), const_search.end(), 2)
               != const_search.end());
-  const cxx14::less<int> algorithm_less;
+  const cxx14::less<int> algorithm_less = cxx14::less<int>();
   EXPECT_TRUE(algorithm_less(const_search[0], const_search[1]));
 }
 

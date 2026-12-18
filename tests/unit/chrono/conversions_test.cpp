@@ -24,6 +24,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -85,10 +87,10 @@ TEST(ChronoConv, ExplicitRepConstruction)
   EXPECT_EQ(2.0, floating.count());
   EXPECT_EQ(2.5, floating_from_double.count());
 
-  EXPECT_TRUE((cxx14::is_constructible<seconds, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<duration<double>, int>::value));
-  EXPECT_TRUE((cxx14::is_constructible<duration<double>, double>::value));
-  EXPECT_TRUE((cxx14::is_constructible<seconds, short>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<seconds, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<duration<double>, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<duration<double>, double>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<seconds, short>::value));
 
   EXPECT_FALSE((cxx14::is_convertible<int, seconds>::value));
   EXPECT_FALSE((cxx14::is_convertible<double, seconds>::value));
@@ -205,8 +207,8 @@ TEST(ChronoConv, ImplicitTimePointConversions)
 // explicit 的 time_point 边界与构造/转换能力 traits。
 TEST(ChronoConv, ExplicitTimePointBoundaries)
 {
-  EXPECT_TRUE((cxx14::is_constructible<tp_ns, seconds>::value));
-  EXPECT_TRUE((cxx14::is_constructible<tp_ns, const tp_ns::duration &>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<tp_ns, seconds>::value));
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<tp_ns, const tp_ns::duration &>::value));
   EXPECT_TRUE((cxx14::is_constructible<tp_ms, const tp_s &>::value));
   EXPECT_TRUE((cxx14::is_constructible<tp_ns, const tp_ms &>::value));
   EXPECT_FALSE((cxx14::is_constructible<tp_s, const tp_ms &>::value));
@@ -293,7 +295,7 @@ TEST(ChronoConv, CopyableNotMoveOnly)
   EXPECT_EQ(1000000000, point_copy.time_since_epoch().count());
   EXPECT_EQ(1000000000, point_assigned.time_since_epoch().count());
 
-  const cxx14::ratio<1, 2> ratio_source;
+  const cxx14::ratio<1, 2> ratio_source = cxx14::ratio<1, 2>();
   cxx14::ratio<1, 2> ratio_copy(ratio_source);
   cxx14::ratio<1, 2> ratio_assigned;
   ratio_assigned = ratio_copy;

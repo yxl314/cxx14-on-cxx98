@@ -30,6 +30,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -59,30 +61,30 @@ TEST(ConcurrencyExplicit, ExplicitSingleArgumentConstructorsAndConversions)
   /* 单参锁构造 explicit：`unique_lock lk = m;` 等必须拒绝。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<mutex_type &,
                                             cxx14::unique_lock<mutex_type> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::unique_lock<mutex_type>,
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<cxx14::unique_lock<mutex_type>,
                                              mutex_type &>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<mutex_type &,
                                             cxx14::lock_guard<mutex_type> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::lock_guard<mutex_type>,
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<cxx14::lock_guard<mutex_type>,
                                              mutex_type &>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<
                           stm_type &,
                           cxx14::shared_lock<stm_type> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::shared_lock<stm_type>,
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<cxx14::shared_lock<stm_type>,
                                              stm_type &>::value));
 
   /* thread / packaged_task 单参可调用体构造 explicit。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<CallableOne, cxx14::thread>::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::thread, CallableOne>::value));
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<cxx14::thread, CallableOne>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<
                           CallableOne, cxx14::packaged_task<int()> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<
                          cxx14::packaged_task<int()>, CallableOne>::value));
 
   /* future_error 显式：error_code / future_errc 均不可隐式转。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::error_code,
                                             cxx14::future_error>::value));
-  EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::future_error,
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_constructible<cxx14::future_error,
                                              cxx14::error_code>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::future_errc,
                                             cxx14::future_error>::value));
@@ -94,23 +96,23 @@ TEST(ConcurrencyExplicit, ExplicitSingleArgumentConstructorsAndConversions)
                           cxx14::thread::id>::value));
 
   /* move-only 左值不可隐式转换（拷贝路径 1.1.2/1.1.3 已封印）。 */
-  EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::thread &,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<cxx14::thread &,
                                             cxx14::thread>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<const cxx14::thread &,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<const cxx14::thread &,
                                             cxx14::thread>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<
                           cxx14::unique_lock<mutex_type> &,
                           cxx14::unique_lock<mutex_type> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<
                           cxx14::shared_lock<stm_type> &,
                           cxx14::shared_lock<stm_type> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::future<int> &,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<cxx14::future<int> &,
                                             cxx14::future<int> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<const cxx14::future<int> &,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<const cxx14::future<int> &,
                                             cxx14::future<int> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::promise<int> &,
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<cxx14::promise<int> &,
                                             cxx14::promise<int> >::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<
+  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<
                           cxx14::packaged_task<int()> &,
                           cxx14::packaged_task<int()> >::value));
 

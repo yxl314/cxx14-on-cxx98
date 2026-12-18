@@ -40,6 +40,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cstddef>
 #include <limits>
 #include <new>
@@ -171,9 +173,9 @@ union AlignBuf
 // ---- allocator_arg_t / allocator_arg ----
 TEST(MemoryExplicit, AllocatorArgTagConversions)
 {
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<
                          cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
                          cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator_arg_t, int>::value));
@@ -185,7 +187,7 @@ TEST(MemoryExplicit, AllocatorArgTagConversions)
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<
                          cxx14::allocator_arg_t>::value));
   EXPECT_TRUE((bool)(cxx14::is_empty<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_standard_layout<
+  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_standard_layout<
                          cxx14::allocator_arg_t>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t, bool>::value));
 
@@ -508,10 +510,12 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   int *(*fp_undecl)(int *) = &cxx14::undeclare_reachable<int>;
   void (*fp_noptr)(char *, std::size_t) = &cxx14::declare_no_pointers;
   EXPECT_TRUE(fp_align == &cxx14::align);
-  EXPECT_TRUE(fp_addr == &cxx14::addressof<int>);
+  EXPECT_TRUE(fp_addr ==
+      static_cast<int *(*)(int &)>(&cxx14::addressof<int>));
   EXPECT_TRUE(fp_ps == &cxx14::get_pointer_safety);
   EXPECT_TRUE(fp_decl == &cxx14::declare_reachable);
-  EXPECT_TRUE(fp_undecl == &cxx14::undeclare_reachable<int>);
+  EXPECT_TRUE(fp_undecl ==
+      static_cast<int *(*)(int *)>(&cxx14::undeclare_reachable<int>));
   EXPECT_TRUE(fp_noptr == &cxx14::declare_no_pointers);
 
   /* addressof：绕过重载 operator&，保持 cv 归属。 */

@@ -129,7 +129,13 @@ struct _Bind_store<_Tp &>
 // cxx14::move(x) 产生 tag<T>（或 rvalue<T> 载体）。有 T(const tag<T>&) 移动
 // 构造函数时（cxx14 移动协议）由该构造就地移动；否则回退到 T 的拷贝构造
 //（仅拷贝对象 → 拷贝，符合 std::thread 的 MoveConstructible 要求）。
-template <typename _Tp, bool = is_constructible<_Tp, const tag<_Tp> &>::value>
+// 旧编译器（GCC 4.4.7 / Clang 3.4.2）没有内建 is_constructible，近似探针
+// 只看隐式转换、不识别 explicit tag 构造，会把可移动可调用体误判为不可
+// tag 构造而回退拷贝（GCC 4.4.7 上直接报私有 copy 硬错误）。这里改用
+// move.hpp 的公开协议探针 has_tag_ctor（表达式 SFINAE；GCC 4.4.7/GCC 5.4
+// 均可识别 explicit 公有 tag 构造）。has_tag_ctor 在 GCC 4.4.7 上对私有
+// tag 构造仍可能硬错误（访问检查折叠差异），此为本轮已知 B 类边界。
+template <typename _Tp, bool = ::cxx14::move_detail::has_tag_ctor<_Tp>::value>
 struct _Bind_tag_init
 {
   static const tag<_Tp> &

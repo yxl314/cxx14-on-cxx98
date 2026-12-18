@@ -407,8 +407,8 @@ TEST(MoveExplicit, TraitsIntegralConstantAndMoveTraitsConversions)
   const int as_int = cxx14::is_tag<cxx14::tag<int> >();
   EXPECT_EQ(1, as_int);
 
-  EXPECT_EQ(1, cxx14::move_traits<movable>::nothrow_move);
-  EXPECT_EQ(0, cxx14::move_traits<int>::nothrow_move);
+  EXPECT_EQ(1, static_cast<int>(cxx14::move_traits<movable>::nothrow_move));
+  EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<int>::nothrow_move));
   const bool nothrow_flag = cxx14::move_traits<movable>::nothrow_move != 0;
   EXPECT_TRUE(nothrow_flag);
 }

@@ -283,9 +283,9 @@ TEST(MoveSpecialMembers, MoveTraitsSpecialMembersAndCustomization)
   cxx14::move_traits<movable> first;
   cxx14::move_traits<movable> copied(first);
   copied = first;
-  EXPECT_EQ(1, cxx14::move_traits<movable>::nothrow_move);
-  EXPECT_EQ(0, cxx14::move_traits<int>::nothrow_move);
-  EXPECT_EQ(0, cxx14::move_traits<custom_traits_resource>::nothrow_move);
+  EXPECT_EQ(1, static_cast<int>(cxx14::move_traits<movable>::nothrow_move));
+  EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<int>::nothrow_move));
+  EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<custom_traits_resource>::nothrow_move));
 
   movable::reset();
   {

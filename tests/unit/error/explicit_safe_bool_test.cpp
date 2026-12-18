@@ -30,6 +30,8 @@
 
 #include <gtest/gtest.h>
 
+#include "support/cxx14_trait_exact.hpp"
+
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -281,7 +283,7 @@ TEST(ErrorExplicitSafeBool, NestedExceptionConversions)
 {
   EXPECT_FALSE((cxx14::is_convertible<Payload,
                                       cxx14::_Nested_exception<Payload> >::value));
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::_Nested_exception<Payload>,
+  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::_Nested_exception<Payload>,
                                        const Payload &>::value));
   EXPECT_TRUE((cxx14::is_convertible<cxx14::nested_exception,
                                      cxx14::nested_exception>::value));

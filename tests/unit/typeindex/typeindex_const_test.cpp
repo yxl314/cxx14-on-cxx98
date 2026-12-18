@@ -136,7 +136,7 @@ TEST(TypeIndexConst, ConstMemberFunctionPointers)
 // CONTRACT: typeindex:B2
 TEST(TypeIndexConst, ConstHashFunctorAndHasherCopy)
 {
-  const cxx_type_index_hash hasher;
+  const cxx_type_index_hash hasher = cxx_type_index_hash();
   const cxx_type_index alpha(typeid(ConstAlpha));
   const cxx_type_index beta(typeid(ConstBeta));
 

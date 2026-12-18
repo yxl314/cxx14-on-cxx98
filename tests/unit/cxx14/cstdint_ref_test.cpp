@@ -55,13 +55,13 @@ namespace
 template <typename A, typename B>
 struct same_type
 {
-	enum { value = 0 };
+	enum result { value = 0 };
 };
 
 template <typename A>
 struct same_type<A, A>
 {
-	enum { value = 1 };
+	enum result { value = 1 };
 };
 
 // 按值传参（纯右值实参必须可用）。
