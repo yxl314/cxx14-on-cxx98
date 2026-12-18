@@ -1043,10 +1043,22 @@ lock(_L1 &__l1, _L2 &__l2, _L3 &__l3, _L4 &__l4, _L5 &__l5, _L6 &__l6,
 }
 
 // once_flag / call_once（GCC <mutex> C++14 分支）
+struct once_flag;
+
+namespace __once_detail
+{
+/* call_once 的三态机实现（定义在本头 call_once 之前）需要访问 once_flag 的
+ * 私有状态；此处前置声明，friend 关系在 once_flag 内声明（1.1.3 访问控制：
+ * std::once_flag 内部数据为 private，本库此前把 _M_mutex/_M_cond/_M_state
+ * 暴露在公开区，属于内部实现泄漏）。 */
+struct _Callable_base;
+inline void _M_run(once_flag &__once, _Callable_base &__callable);
+} // namespace __once_detail
+
 /// once_flag
 struct once_flag
 {
- public:
+ private:
   typedef detail::concurrency::native_mutex_t __native_type;
   // 实现细节：不使用 pthread_once——glibc 2.12 i386 上 callable 抛异常穿过
   // pthread_once 会把 once 控制字留在“进行中”，第二次调用永久死锁；而 C++14
@@ -1056,6 +1068,13 @@ struct once_flag
   detail::concurrency::native_cond_t _M_cond;
   int _M_state;
 
+  // C++14 的 deleted 语义（C++98 无 = delete）：私有声明、不提供定义 →
+  // 拷贝/赋值在**编译期**被访问控制拒绝（而非链接期 undefined reference），
+  // 与 std::once_flag 的可观察语义一致（BUG-TW-CONCURRENCY-001）。
+  once_flag(const once_flag &);
+  once_flag &operator=(const once_flag &);
+
+ public:
   once_flag() throw()
     : _M_state(0)
   {
@@ -1069,14 +1088,10 @@ struct once_flag
     detail::concurrency::native_backend::mutex_destroy(&_M_mutex);
   }
 
- private:
-  // C++14 的 deleted 语义（C++98 无 = delete）：私有声明、不提供定义 →
-  // 拷贝/赋值在**编译期**被访问控制拒绝（而非链接期 undefined reference），
-  // 与 std::once_flag 的可观察语义一致（BUG-TW-CONCURRENCY-001）。
-  once_flag(const once_flag &);
-  once_flag &operator=(const once_flag &);
+  // 三态机实现是 call_once 的共享后端（非公开 API），需要访问私有状态。
+  friend void __once_detail::_M_run(once_flag &__once,
+                                    __once_detail::_Callable_base &__callable);
 
- public:
   template <typename _Callable>
   friend void call_once(once_flag &, _Callable);
   template <typename _Callable, typename _A1>

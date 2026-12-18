@@ -232,10 +232,11 @@ TEST(ConstConcurrency, ConstFutureTransferIsRejected)
                            const cxx14::future<int> &>::value));
   EXPECT_FALSE((bool)(cxx14::is_copy_constructible<
                            cxx14::future<int> >::value));
-  // 非 const 左值的 auto_ptr 风格转移仍可用（B 边界，见 Future.* 测试）。
-  EXPECT_TRUE((bool)(cxx14::is_constructible<
-                          cxx14::future<int>,
-                          cxx14::future<int> &>::value));
+  // 1.1.3：非 const 左值的 auto_ptr 风格转移也封印（future 与 std 一致 move-only）；
+  // 用户侧转移改走 cxx14::move(f) 的 tag 载体。
+  EXPECT_FALSE((bool)(cxx14::is_constructible<
+                           cxx14::future<int>,
+                           cxx14::future<int> &>::value));
 
   // const future 的只读 API 不受影响；转移被拒绝不改变 valid/wait 语义。
   cxx14::promise<int> p;
@@ -259,7 +260,7 @@ TEST(ConstConcurrency, TransferredFutureThrowsNoState)
 {
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  cxx14::future<int> g(f); /* 非 const 左值转移（B 边界） */
+  cxx14::future<int> g(cxx14::move(f)); /* tag 载体转移 */
   EXPECT_FALSE(f.valid());
   EXPECT_TRUE(g.valid());
   EXPECT_THROW(f.wait(), cxx14::future_error);

@@ -2399,34 +2399,46 @@ struct _Shared_future_get_result<void>
 };
 } // namespace detail
 
+/* 1.1.3 访问控制：`future` 的共享状态构造在 std 中是 private
+ * （[futures.unique_future]：仅 promise/packaged_task/async 等标准内部使用）。
+ * C++98 无可变参数模板，无法照抄 libstdc++ 对 async 的变参友元声明；改为
+ * 单一内部工厂 __make_future_from_state（future 的 friend）：promise/
+ * packaged_task 是既有 friend 可直接用状态构造，async 各重载统一经本工厂。 */
+template <typename _Res>
+future<_Res>
+__make_future_from_state(const shared_ptr<__future_base::_State_base> &__state);
+
 template <typename _Res>
 class future : public __basic_future<_Res>
 {
   friend class promise<_Res>;
   template <typename _Signature>
   friend class packaged_task;
-  /* 不设 libstdc++ 式 async 友元：C++98 无可变参数模板，照抄 C++14 的 friend 只能
-     退化成多余 _TL 形参的模板，调用方写显式模板实参时旧 GCC 会把 _A0 当 _TL
-     代入返回类型而硬错。future 状态构造 `future(const __state_type&)` 是 public，
-     async 实现只需该公开构造，友元关系不是可观测行为。 */
+
+  template <typename _R>
+  friend future<_R>
+  __make_future_from_state(const shared_ptr<__future_base::_State_base> &__state);
 
   typedef __basic_future<_Res> _Base_type;
   typedef typename _Base_type::__state_type __state_type;
 
-public:
+private:
+  /* 共享状态构造：1.1.3 起收进 private（此前为 public 扩展入口，暴露内部
+   * 状态类型，且用户可用伪造状态构造 future）。promise/_Res/<packaged_task>
+   * 为 friend；async 实现经 __make_future_from_state 工厂。 */
   explicit future(const __state_type &__state) : _Base_type(__state) { }
+
+public:
 
   /* C++98 的 return-by-value 载体（auto_ptr_ref 惯用法；libstdc++ 老 auto_ptr
    * 同法）。C++14 的 future 不可拷贝：`future(const future&) = delete`。
-   * C++98 要让 `future<int> f = p.get_future();`（函数按值返回）成立，又必须
-   * 拒绝 const future 的转移（C++14 中 const future 既不能拷贝也不能移动）。
-   * 办法：不声明 const& 拷贝构造；只保留
-   *   * 非 const 左值的 auto_ptr 风格转移（future(future&)），
-   *   * 非 const 转换运算符 -> _Future_ref 载体（供 prvalue/返回值构造），
-   *   * future(_Future_ref) 载体构造（转移共享状态）。
-   * const 对象没有可用的转换/构造 ⇒ const 左值、const 右值（cxx14::move(cf)
-   * 走 move 的 const 降级入口）都编译失败，与 C++14 的 const&/const&&
-   * 边界一致（1.1.2 修复；见 docs/验证/1.1.2/concurrency.md）。 */
+   * C++98 要让 `future<int> f = p.get_future();`（函数按值返回）成立。
+   * 1.1.3 起 future 的**所有对象拷贝路径均封死**（与 std 的 move-only 语义
+   * 对齐）：不声明 const& 拷贝构造（1.1.2），且非 const 左值拷贝构造也改为
+   * private 未定义（1.1.3，原先的 auto_ptr 风格公开转移取消）；用户侧转移
+   * 只保留 `cxx14::move(f)` 的 tag 载体构造/赋值。prvalue / return-by-value
+   * 经本载体 _Future_ref 完成（非 const 转换运算符仅在非 const 左值/右值上
+   * 可用，const 对象无转换）。 */
   class _Future_ref
   {
     friend class future;
@@ -2436,11 +2448,6 @@ public:
 
   // 仅供非 const future 提取：const future 左值/右值没有该转换。
   operator _Future_ref() throw() { return _Future_ref(this); }
-
-  // 非 const 左值 -> auto_ptr 风格转移（B 类边界：std 为 = delete；受 C++98
-  // 按值返回约束保留公开可调用）。const future 命中不了本重载。
-  future(future &__uf) throw() : _Base_type(__uf)
-  { __uf._M_clear_state(); }
 
   // 载体构造：return-by-value / copy-init from prvalue 的转移入口。
   future(_Future_ref __ref) throw() : _Base_type(*__ref._M_p)
@@ -2456,13 +2463,18 @@ public:
     return *this;
   }
 
-  /* GCC: future(const future&) = delete;
+  /* GCC: future(const future&) = delete; future(future&) = delete;
    * 1.1.1：清空源状态经 mutable 逻辑状态 + const _M_clear_state()（不再
-   * const_cast 写入 const 对象）；1.1.2：不再声明 const& 拷贝构造，const
-   * future 的转移被彻底拒绝（见上方 _Future_ref 注释），C++14 的 const&/
-   * const&& 边界对齐；非 const 左值转移仍为 B（auto_ptr 风格）。 */
+   * const_cast 写入 const 对象）；1.1.2：不声明 const& 拷贝构造，const
+   * future 的转移被拒绝；1.1.3：非 const 左值拷贝构造也改 private 未定义
+   * 封印 —— future 与 std 一样不可从任何左值拷贝，转移只经 tag 载体。 */
 
 private:
+  // 1.1.3：GCC 的 `future(future&) = delete` → 私有未定义声明（C++98 无
+  // = delete）。原先的公开 auto_ptr 风格转移是 B 类边界；1.1.3 收口为与
+  // std 一致的 move-only（prvalue/return-by-value 改经 _Future_ref 载体）。
+  future(future &__uf);
+
   // GCC: future& operator=(const future&) = delete;
   // C++98：private 未定义声明封印 —— 与 std 的 deleted 同为编译期拒绝
   // （1.0.8 B 收口：原公开“转移赋值”改为封印；转移请用
@@ -2480,6 +2492,15 @@ public:
 
   void swap(future &__other) throw() { this->_M_swap(__other); }
 };
+
+/* 1.1.3：future 状态构造的内部工厂（async 各重载与其它持有共享状态的内部
+ * 实现统一入口；friend 关系在 future 内声明，用户侧不可达）。 */
+template <typename _Res>
+future<_Res>
+__make_future_from_state(const shared_ptr<__future_base::_State_base> &__state)
+{
+  return future<_Res>(__state);
+}
 
 template <typename _Res>
 class shared_future : public __basic_future<_Res>
@@ -2922,7 +2943,7 @@ public:
   future<_Res> get_future()
   {
     _M_check();
-    return future<_Res>(
+    return __make_future_from_state<_Res>(
         shared_ptr<__future_base::_State_base>(_M_self()._M_state));
   }
 
@@ -3965,7 +3986,7 @@ async(launch __policy, const _Fn &__fn)
       __bound_type __bound_fn(__fn);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn>
@@ -4001,7 +4022,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0)
       __bound_type __bound_fn(__fn, __a0);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 #if CXX14_COMPILER_GNU_BEFORE_5000
@@ -4047,7 +4068,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1)
       __bound_type __bound_fn(__fn, __a0, __a1);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1>
@@ -4083,7 +4104,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2>
@@ -4119,7 +4140,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3>
@@ -4155,7 +4176,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -4191,7 +4212,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -4227,7 +4248,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -4263,7 +4284,7 @@ async(launch __policy, const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const 
       __bound_type __bound_fn(__fn, __a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
       __state = __future_base::_S_make_deferred_state(__bound_fn);
     }
-  return future<__res_type>(__state);
+  return __make_future_from_state<__res_type>(__state);
 }
 
 template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -4306,7 +4327,7 @@ __async_run(launch __policy, const _Maker &__maker)
     }
   if (!__state)
     __state = __maker._M_make_deferred();
-  return future<_Res>(__state);
+  return __make_future_from_state<_Res>(__state);
 }
 
 // 0~8 元 tag 载体工厂：就地构造 _Bound_call（tag 移动 callable），再交给

@@ -78,9 +78,9 @@ TEST(ConcurrencyRef, FutureConstBoundaryTraits)
   EXPECT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
   EXPECT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
 
-  /* B：非 const 左值转移（auto_ptr 风格，C++14 std 为 = delete）。 */
-  EXPECT_TRUE((bool)(cxx14::is_constructible<fut, fut &>::value));
-  EXPECT_TRUE((bool)(cxx14::is_convertible<fut &, fut>::value));
+  /* 1.1.3：非 const 左值拷贝/转换也封印，与 C++14 std 一致（move-only）。 */
+  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
+  EXPECT_FALSE((bool)(cxx14::is_convertible<fut &, fut>::value));
 
   /* 载体入口：tag move 构造（direct-init 形态）可用。 */
   EXPECT_TRUE((bool)(cxx14::is_constructible<fut,
@@ -88,13 +88,18 @@ TEST(ConcurrencyRef, FutureConstBoundaryTraits)
 }
 
 // CONTRACT: concurrency:15
-// 非 const 左值拷贝 = 转移（B 边界）：源变 invalid、目标可 get；
-// 转移后源等待族抛 future_error(no_state)。
-TEST(ConcurrencyRef, FutureLvalueTransferIsAutoPtrStyle)
+// 1.1.3：非 const 左值拷贝封印（std move-only 对齐）；转移只经 tag 载体，
+// 源变 invalid、目标可 get，转移后源等待族抛 future_error(no_state)。
+TEST(ConcurrencyRef, FutureLvalueCopyIsSealed)
 {
+  typedef cxx14::future<int> fut;
+  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
+  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
+  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
+
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  cxx14::future<int> g(f); /* 非 const 左值：转移 */
+  cxx14::future<int> g(cxx14::move(f)); /* tag 载体转移 */
   EXPECT_FALSE(f.valid());
   EXPECT_TRUE(g.valid());
   EXPECT_THROW(f.wait(), cxx14::future_error);
