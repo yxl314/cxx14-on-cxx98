@@ -217,7 +217,7 @@ TEST(CstddefSpecialMembers, NoDeletedOrPrivateSpecialMembers)
 	struct DerivedCopy : MaxAlign
 	{
 	};
-	DerivedCopy derived_source;
+	DerivedCopy derived_source = {};
 	DerivedCopy derived_target(derived_source);
 	(void)derived_target;
 }
