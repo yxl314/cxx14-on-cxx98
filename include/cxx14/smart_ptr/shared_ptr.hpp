@@ -358,6 +358,16 @@ namespace cxx14
 	explicit shared_ptr(const weak_ptr<_Tp1>& __r)
 	: __shared_ptr<_Tp>(__r) { }
 
+      // 1.1.4（explicit/隐式转换版）：C++14 `shared_ptr s(std::move(wp))` 由
+      // `explicit shared_ptr(const weak_ptr<Y>&)` 绑定 weak_ptr 右值（不移动
+      // wp；仅按 wp 的控制块加 shared 计数 / 过期抛 bad_weak_ptr）。cxx14 的
+      // move(wp) 产生 tag<weak_ptr>，不能绑定 const weak_ptr& ⇒ 补 tag 形参与
+      // GCC 语义逐项一致：等价 `shared_ptr(wp)`，wp 保持不变；保持 explicit
+      // （copy-init `= move(wp)` 两侧同样拒绝）。约束形态与 weak_ptr 形参版相同。
+      template<typename _Tp1>
+	explicit shared_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	: __shared_ptr<_Tp>(__r.get()) { }
+
 
       // LWG 缺陷
       // 2399. shared_ptr's constructor from unique_ptr should be constrained
@@ -633,6 +643,15 @@ namespace cxx14
 	weak_ptr(const shared_ptr<_Tp1>& __r)
 	: __weak_ptr<_Tp>(__r) { }
 
+      // 1.1.4（explicit/隐式转换版）：C++14 `weak_ptr w = std::move(sp)` /
+      // `weak_ptr w(std::move(sp))` 由 `weak_ptr(const shared_ptr<Y>&)` 绑定
+      // shared_ptr 右值——**不消费 sp**（sp 保持所有权，仅 weak 计数 +1）。
+      // cxx14 的 move(sp) 产生 tag<shared_ptr>，不能绑定 const shared_ptr& ⇒
+      // 补 tag 形参，与 GCC 一样非 explicit、不改变 sp；异型转换同理。
+      template<typename _Tp1>
+	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	: __weak_ptr<_Tp>(__r.get()) { }
+
       // GCC: weak_ptr(const weak_ptr&) = default;
       // C++98：隐式拷贝构造调用基类拷贝构造。
 
@@ -665,6 +684,17 @@ namespace cxx14
 	operator=(const shared_ptr<_Tp1>& __r) 
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r);
+	  return *this;
+	}
+
+      // 1.1.4：C++14 `w = std::move(sp)` 由 `operator=(const shared_ptr<Y>&)`
+      // 绑定 shared_ptr 右值（不消费 sp）；cxx14 补 tag<shared_ptr> 赋值形参，
+      // 语义与 GCC 一致（改指 sp 的控制块，sp 不变）。
+      template<typename _Tp1>
+	weak_ptr&
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	{
+	  this->__weak_ptr<_Tp>::operator=(__r.get());
 	  return *this;
 	}
 
