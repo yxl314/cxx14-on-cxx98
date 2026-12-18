@@ -41,6 +41,11 @@
 // C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；operator() 变参 +
 // forward -> 0~8 元定长重载（实参按值，与 invoke 一致）；std::invoke ->
 // cxx14::invoke。
+// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `throw()` 恢复——
+// 左值构造、包装到包装转换构造、`operator _Tp&()`、`get()`、`ref`/`cref`
+// 四个重载（GCC 6.4 functional:443/454/458/473/479/491/497）。`operator()`
+// 不加异常规范：GCC 6.4 该重载无 noexcept，转发用户可调用体可能抛（加
+// throw() 会 terminate）；隐式拷贝构造/拷贝赋值本已平凡不抛。
 //
 // 本类为全库唯一 reference_wrapper 定义（smart_ptr/functional 共享）。
 //
@@ -307,7 +312,7 @@ public:
       _Up& __indata,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0)
+          int>::type = 0) throw()
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
   {
   }
@@ -324,7 +329,7 @@ public:
       const reference_wrapper<_Up>& __other,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0)
+          int>::type = 0) throw()
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__other.get()))
   {
   }
@@ -337,10 +342,10 @@ public:
   // 一致的平凡拷贝（trivially copyable）属性；语义与手写逐成员拷贝相同。
   // 注意：用户声明模板构造不会抑制隐式拷贝构造/拷贝赋值。
 
-  operator _Tp&() const { return this->get(); }
+  operator _Tp&() const throw() { return this->get(); }
 
   _Tp&
-  get() const
+  get() const throw()
   {
     return *_M_data;
   }
@@ -423,14 +428,14 @@ private:
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(_Tp& __t)
+ref(_Tp& __t) throw()
 {
   return reference_wrapper<_Tp>(__t);
 }
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(const _Tp& __t)
+cref(const _Tp& __t) throw()
 {
   return reference_wrapper<const _Tp>(__t);
 }
@@ -438,7 +443,7 @@ cref(const _Tp& __t)
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(reference_wrapper<_Tp> __t)
+ref(reference_wrapper<_Tp> __t) throw()
 {
   return __t;
 }
@@ -446,7 +451,7 @@ ref(reference_wrapper<_Tp> __t)
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(reference_wrapper<_Tp> __t)
+cref(reference_wrapper<_Tp> __t) throw()
 {
   return cref(__t.get());
 }
