@@ -351,7 +351,7 @@ TEST(VariadicConstVolatile, ConstTableAsTemplateArgument)
   const plain_table table = plain_table();
   EXPECT_EQ(2u, (unsigned)table_size_const_ref(table));
 
-  const cv_elems cv_table;
+  const cv_elems cv_table = cv_elems();
   EXPECT_EQ(2u, (unsigned)table_size_const_ref(cv_table));
 
   // volatile 表通过 volatile 引用传入（不拷贝 volatile 对象）。

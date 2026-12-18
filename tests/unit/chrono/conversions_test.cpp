@@ -293,7 +293,7 @@ TEST(ChronoConv, CopyableNotMoveOnly)
   EXPECT_EQ(1000000000, point_copy.time_since_epoch().count());
   EXPECT_EQ(1000000000, point_assigned.time_since_epoch().count());
 
-  const cxx14::ratio<1, 2> ratio_source;
+  const cxx14::ratio<1, 2> ratio_source = cxx14::ratio<1, 2>();
   cxx14::ratio<1, 2> ratio_copy(ratio_source);
   cxx14::ratio<1, 2> ratio_assigned;
   ratio_assigned = ratio_copy;

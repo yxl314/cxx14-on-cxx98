@@ -194,7 +194,7 @@ TEST(AlgorithmRefBinding, ComparatorValueCategories)
 TEST(AlgorithmRefBinding, PredicateValueCategories)
 {
   int values[5] = { 1, 2, 3, 4, 5 };
-  const even_mutable const_predicate;
+  const even_mutable const_predicate = even_mutable();
   even_mutable mutable_predicate;
 
   EXPECT_EQ(2, cxx14::count_if(values, values + 5, mutable_predicate));

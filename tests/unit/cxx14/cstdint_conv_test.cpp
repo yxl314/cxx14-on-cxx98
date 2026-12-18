@@ -55,19 +55,22 @@ int pick(short) { return 5; }
 int pick(unsigned short) { return 6; }
 int pick(int) { return 7; }
 int pick(unsigned) { return 8; }
-int pick(long) { return 9; }
-int pick(unsigned long) { return 10; }
-int pick(long long) { return 11; }
-int pick(unsigned long long) { return 12; }
+/* 64 位重载：LP64 下即 long/unsigned long，LLP64 下即 long long/unsigned long long；
+   以 cxx14::int64_t/uint64_t 表达，避免 C++98 严格档拒绝 long long 记号。 */
+int pick(cxx14::int64_t) { return 11; }
+int pick(cxx14::uint64_t) { return 12; }
 int pick(float) { return 13; }
 int pick(double) { return 14; }
 int pick(long double) { return 15; }
 
-/* 有/无符号探针：以表达式自身类型计算 -1 是否小于 0（避免 sizeof/平台分支） */
+/* 有/无符号探针：以表达式自身类型比较 -1 与 1（避免 sizeof/平台分支与
+   unsigned 常量比较告警；unsigned char/short 亦不因整型提升误判为有符号） */
 template <typename T>
 bool type_is_signed(T)
 {
-  return (T(0) - T(1)) < T(0);
+  const T minus_one = T(-1);
+  const T one = T(1);
+  return minus_one < one;
 }
 
 enum unscoped_enum { ENUM_A = 1 };
@@ -101,11 +104,11 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   EXPECT_EQ(pick(+cxx14::int_fast16_t(0)), pick(+(::int_fast16_t)0));
   EXPECT_EQ(pick(+cxx14::uint_fast32_t(0)), pick(+(::uint_fast32_t)0));
 
-  /* 探针表自检（覆盖全部 15 个重载，含 bool/char/浮点/64 位） */
+  /* 探针表自检（含 bool/char/浮点与 64 位重载） */
   EXPECT_EQ(1, pick(true));
   EXPECT_EQ(2, pick('a'));
-  EXPECT_EQ(11, pick(1LL));
-  EXPECT_EQ(12, pick(1ULL));
+  EXPECT_EQ(11, pick(cxx14::int64_t(1)));
+  EXPECT_EQ(12, pick(cxx14::uint64_t(1)));
   EXPECT_EQ(13, pick(1.5f));
   EXPECT_EQ(14, pick(1.5));
   EXPECT_EQ(15, pick(1.5L));
@@ -229,8 +232,10 @@ TEST(CstdintConversion, BoolConversionsAreStandardImplicit)
     EXPECT_TRUE(zero || one); \
     EXPECT_EQ(2, zero ? 1 : 2); \
     EXPECT_EQ(1, one ? 1 : 2); \
+    const ::T host_minus_one = ::T(-1); \
+    const ::T host_one = ::T(1); \
     EXPECT_EQ(static_cast<int>(type_is_signed(zero)), \
-              static_cast<int>((::T(0) - ::T(1)) < ::T(0))); \
+              static_cast<int>(host_minus_one < host_one)); \
   } while (0);
   CXX14_FOR_EACH_FIXED_INT(CHECK_BOOL);
 #undef CHECK_BOOL
@@ -280,13 +285,13 @@ TEST(CstdintConversion, ConstantMacroTypesAndValues)
   EXPECT_EQ(1, static_cast<int>(INT8_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT16_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT32_C(1)));
-  EXPECT_EQ(1, static_cast<long long>(INT64_C(1)));
+  EXPECT_EQ(1, static_cast<cxx14::int64_t>(INT64_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT8_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT16_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT32_C(1)));
-  EXPECT_EQ(1ULL, static_cast<unsigned long long>(UINT64_C(1)));
-  EXPECT_EQ(1, static_cast<long long>(INTMAX_C(1)));
-  EXPECT_EQ(1ULL, static_cast<unsigned long long>(UINTMAX_C(1)));
+  EXPECT_EQ(cxx14::uint64_t(1), static_cast<cxx14::uint64_t>(UINT64_C(1)));
+  EXPECT_EQ(1, static_cast<cxx14::int64_t>(INTMAX_C(1)));
+  EXPECT_EQ(cxx14::uint64_t(1), static_cast<cxx14::uint64_t>(UINTMAX_C(1)));
 
   /* 宽度：8/16 常量宿主为 int（≥ 目标宽度）；32/64/max 与目标类型同宽 */
   EXPECT_TRUE(sizeof(INT8_C(1)) >= sizeof(cxx14::int_least8_t));
@@ -316,11 +321,11 @@ TEST(CstdintConversion, ConstantMacroTypesAndValues)
   EXPECT_EQ(65535u, static_cast<unsigned>(UINT16_MAX));
   EXPECT_EQ(2147483647, INT32_MAX);
   EXPECT_EQ(4294967295u, UINT32_MAX);
-  EXPECT_EQ(0x7fffffffffffffffLL, INT64_MAX);
-  EXPECT_EQ(0xffffffffffffffffULL, UINT64_MAX);
-  EXPECT_EQ(static_cast<long long>(INT64_MIN), -INT64_MAX - 1);
-  EXPECT_EQ(static_cast<long long>(INTMAX_MIN), -INTMAX_MAX - 1);
-  EXPECT_EQ(static_cast<unsigned long long>(UINTMAX_MAX), UINT64_MAX);
+  EXPECT_EQ(static_cast<cxx14::int64_t>(cxx14::uint64_t(-1) / 2), INT64_MAX);
+  EXPECT_EQ(cxx14::uint64_t(-1), UINT64_MAX);
+  EXPECT_EQ(static_cast<cxx14::int64_t>(INT64_MIN), -INT64_MAX - 1);
+  EXPECT_EQ(static_cast<cxx14::int64_t>(INTMAX_MIN), -INTMAX_MAX - 1);
+  EXPECT_EQ(static_cast<cxx14::uint64_t>(UINTMAX_MAX), UINT64_MAX);
 }
 
 // CONTRACT: cxx14:18

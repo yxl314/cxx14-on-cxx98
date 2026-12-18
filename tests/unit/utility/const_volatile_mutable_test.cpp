@@ -291,7 +291,8 @@ TEST(UtilityConst, ConstStaticAndConstants)
   EXPECT_EQ(4u, sizeof(constant_bound) / sizeof(constant_bound[0]));
 
   // 静态 const 成员经 const 对象读取（C++14 size() 的载体形态）。
-  const cxx14::integer_sequence<std::size_t, sequence> const_sequence;
+  const cxx14::integer_sequence<std::size_t, sequence> const_sequence =
+      cxx14::integer_sequence<std::size_t, sequence>();
   EXPECT_EQ(static_cast<std::size_t>(4), const_sequence.size);
 
   // seq_at<I>::value 是常量表达式。

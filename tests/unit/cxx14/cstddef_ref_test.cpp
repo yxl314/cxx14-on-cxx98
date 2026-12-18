@@ -166,7 +166,7 @@ TEST(CstddefRef, MaxAlignAggregateAndPointerForms)
 {
   /* C++11 max_align_t 是 POD 聚合；cxx14 同（全 public 标量成员） */
   cxx14::max_align_t zero = cxx14::max_align_t();
-  cxx14::max_align_t aggregate = { };
+  cxx14::max_align_t aggregate = {0, 0, 0, 0};
   EXPECT_EQ(sizeof(cxx14::max_align_t), sizeof(zero));
   EXPECT_EQ(sizeof(cxx14::max_align_t), sizeof(aggregate));
 

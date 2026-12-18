@@ -42,6 +42,10 @@ namespace
 class const_test_category : public cxx14::error_category
 {
  public:
+  // 用户提供默认构造函数：C++98 [dcl.init]/9 要求 const 默认初始化的类有用户声明
+  // 默认构造函数（error_category 不可拷贝，不能用 `= T()` 值初始化）。
+  const_test_category() throw() {}
+
   virtual const char *name() const throw()
   {
     return "const-test";

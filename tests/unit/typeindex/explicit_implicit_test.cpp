@@ -186,7 +186,7 @@ TEST(TypeIndexExplicitImplicit, NoBoolConversionButScalarObserversConvert)
 	int hash_int = ti.hash_code();
 	(void)hash_int;
 
-	const ti_hash hasher;
+	const ti_hash hasher = ti_hash();
 	bool call_bool = hasher(ti);
 	(void)call_bool;
 	EXPECT_TRUE(call_bool || !call_bool);
@@ -198,7 +198,7 @@ TEST(TypeIndexExplicitImplicit, NoBoolConversionButScalarObserversConvert)
 TEST(TypeIndexExplicitImplicit, HashFunctorAndContainerImplicitEntry)
 {
 	// hash<type_index>：type_index 实参与 type_info 隐式转换实参结果一致。
-	const ti_hash hasher;
+	const ti_hash hasher = ti_hash();
 	const cxx14::size_t from_index = hasher(ti_type(typeid(int)));
 	const cxx14::size_t from_type_info = hasher(typeid(int)); // type_info -> type_index
 	EXPECT_EQ(from_index, from_type_info);
@@ -267,7 +267,7 @@ TEST(TypeIndexExplicitImplicit, CopyAndMoveCarrierSemantics)
 	EXPECT_TRUE(from_temp == typeid(double));
 
 	// hash 函子拷贝后行为一致。
-	const ti_hash h1;
+	const ti_hash h1 = ti_hash();
 	ti_hash h2(h1);
 	ti_hash h3;
 	h3 = h1;

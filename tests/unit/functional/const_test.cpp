@@ -24,7 +24,7 @@ namespace
 template <typename _A, typename _B>
 struct same_type
 {
-  enum
+  enum result
   {
     value = 0
   };
@@ -33,7 +33,7 @@ struct same_type
 template <typename _A>
 struct same_type<_A, _A>
 {
-  enum
+  enum result
   {
     value = 1
   };
@@ -44,7 +44,7 @@ struct same_type<_A, _A>
 template <typename _T>
 struct is_const_ref
 {
-  enum
+  enum result
   {
     value = 0
   };
@@ -53,7 +53,7 @@ struct is_const_ref
 template <typename _T>
 struct is_const_ref<const _T&>
 {
-  enum
+  enum result
   {
     value = 1
   };
@@ -537,13 +537,13 @@ TEST(ConstFunctional, ConstBindConstCallOperator)
 // CONTRACT: functional:4
 TEST(ConstFunctional, ConstFunctionObjects)
 {
-  const cxx14::less<int> less_int;
-  const cxx14::less<void> less_void;
-  const cxx14::greater<void> greater_void;
-  const cxx14::equal_to<void> equal_void;
-  const cxx14::logical_and<void> logical_and_void;
-  const cxx14::plus<int> plus_int;
-  const cxx14::hash<int> hash_int;
+  const cxx14::less<int> less_int = cxx14::less<int>();
+  const cxx14::less<void> less_void = cxx14::less<void>();
+  const cxx14::greater<void> greater_void = cxx14::greater<void>();
+  const cxx14::equal_to<void> equal_void = cxx14::equal_to<void>();
+  const cxx14::logical_and<void> logical_and_void = cxx14::logical_and<void>();
+  const cxx14::plus<int> plus_int = cxx14::plus<int>();
+  const cxx14::hash<int> hash_int = cxx14::hash<int>();
 
   EXPECT_TRUE(less_int(1, 2));
   EXPECT_TRUE(less_void(1, 2.5));
@@ -559,7 +559,7 @@ TEST(ConstFunctional, ConstFunctionObjects)
 // CONTRACT: functional:12
 TEST(ConstFunctional, ConstInvoke)
 {
-  const Nullary nullary;
+  const Nullary nullary = Nullary();
   EXPECT_EQ(5, cxx14::invoke(nullary));
 
   Widget widget;

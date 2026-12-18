@@ -508,10 +508,12 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   int *(*fp_undecl)(int *) = &cxx14::undeclare_reachable<int>;
   void (*fp_noptr)(char *, std::size_t) = &cxx14::declare_no_pointers;
   EXPECT_TRUE(fp_align == &cxx14::align);
-  EXPECT_TRUE(fp_addr == &cxx14::addressof<int>);
+  EXPECT_TRUE(fp_addr ==
+      static_cast<int *(*)(int &)>(&cxx14::addressof<int>));
   EXPECT_TRUE(fp_ps == &cxx14::get_pointer_safety);
   EXPECT_TRUE(fp_decl == &cxx14::declare_reachable);
-  EXPECT_TRUE(fp_undecl == &cxx14::undeclare_reachable<int>);
+  EXPECT_TRUE(fp_undecl ==
+      static_cast<int *(*)(int *)>(&cxx14::undeclare_reachable<int>));
   EXPECT_TRUE(fp_noptr == &cxx14::declare_no_pointers);
 
   /* addressof：绕过重载 operator&，保持 cv 归属。 */

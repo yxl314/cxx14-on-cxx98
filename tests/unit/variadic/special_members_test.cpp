@@ -146,8 +146,8 @@ TEST(VariadicSpecialMembers, ConstructCarrierStateless)
   construct2 assigned;
   assigned = copy;
 
-  EXPECT_EQ(2, construct2::arity);
-  EXPECT_EQ(2, copy.arity);
+  EXPECT_EQ(2, static_cast<int>(construct2::arity));
+  EXPECT_EQ(2, static_cast<int>(copy.arity));
   EXPECT_TRUE((cxx14::is_same<construct2::value_type, vtest::Recorder>::value));
   EXPECT_TRUE((cxx14::is_same<construct2::typelist_type, list_ic>::value));
   EXPECT_TRUE((cxx14::is_same<construct2::param1, const int&>::value));
