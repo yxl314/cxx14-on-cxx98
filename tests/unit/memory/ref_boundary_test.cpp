@@ -85,7 +85,6 @@ struct ref_boundary_item
 
 // 数组引用 / 函数引用边界。
 typedef int ref_boundary_row[3];
-void ref_boundary_function() {}
 
 } // namespace
 
