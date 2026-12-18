@@ -8,7 +8,8 @@
 //
 // 保留 _Base_bitset/_WordT/_Sanitize/reference 代理/位运算/移位/比较/
 // to_ulong/to_ullong/to_string 的结构、命名与语句顺序。
-// C++98 词汇替换：namespace std→cxx14；constexpr/noexcept/花括号初始化/`= default` 去除；
+// C++98 词汇替换：namespace std→cxx14；constexpr/花括号初始化/`= default` 去除；
+//   异常规范：GCC 6.4 的**无条件 noexcept** 以 C++98 兼容的 `throw()` 保留（1.1.5 异常规范审计）；
 //   unsigned long long → detail::uint64_t；__throw_* → detail::bitset::__throw_*；
 //   流运算符使用宿主 C++98 iostream（不重写 iostream）；
 //   hash<bitset> 用本库 container::_Hash_impl（FNV-1a）。
@@ -106,14 +107,14 @@ struct __check_position<0>
 template<size_t _Nb>
 struct __shift_position
 {
-  static bool _S_in_range(size_t __position)
+  static bool _S_in_range(size_t __position) throw()
   { return __position < _Nb; }
 };
 
 template<>
 struct __shift_position<0>
 {
-  static bool _S_in_range(size_t) { return false; }
+  static bool _S_in_range(size_t) throw() { return false; }
 };
 
 } // namespace bitset
@@ -130,10 +131,10 @@ struct __shift_position<0>
 
       _WordT 		_M_w[_Nw];
 
-       _Base_bitset() 
+       _Base_bitset() throw()
       : _M_w() { }
 
-      _Base_bitset(detail::uint64_t __val)
+      _Base_bitset(detail::uint64_t __val) throw()
       : _M_w()
       {
 	_M_w[0] = _WordT(__val);
@@ -146,95 +147,95 @@ struct __shift_position<0>
 
       static void
       _S_init_hi_word(_WordT* __w, detail::uint64_t __val,
-		      size_t __shift, bool __dw)
+		      size_t __shift, bool __dw) throw()
       {
 	if (__dw)
 	  __w[1] = _WordT(__val >> __shift);
       }
 
       static  size_t
-      _S_whichword(size_t __pos) 
+      _S_whichword(size_t __pos) throw()
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
-      _S_whichbyte(size_t __pos) 
+      _S_whichbyte(size_t __pos) throw()
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
-      _S_whichbit(size_t __pos) 
+      _S_whichbit(size_t __pos) throw()
       { return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
-      _S_maskbit(size_t __pos) 
+      _S_maskbit(size_t __pos) throw()
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
       _WordT&
-      _M_getword(size_t __pos) 
+      _M_getword(size_t __pos) throw()
       { return _M_w[_S_whichword(__pos)]; }
 
        _WordT
-      _M_getword(size_t __pos) const 
+      _M_getword(size_t __pos) const throw()
       { return _M_w[_S_whichword(__pos)]; }
 
       const _WordT*
-      _M_getdata() const
+      _M_getdata() const throw()
       { return _M_w; }
 
       _WordT&
-      _M_hiword() 
+      _M_hiword() throw()
       { return _M_w[_Nw - 1]; }
 
        _WordT
-      _M_hiword() const 
+      _M_hiword() const throw()
       { return _M_w[_Nw - 1]; }
 
       void
-      _M_do_and(const _Base_bitset<_Nw>& __x) 
+      _M_do_and(const _Base_bitset<_Nw>& __x) throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  _M_w[__i] &= __x._M_w[__i];
       }
 
       void
-      _M_do_or(const _Base_bitset<_Nw>& __x) 
+      _M_do_or(const _Base_bitset<_Nw>& __x) throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  _M_w[__i] |= __x._M_w[__i];
       }
 
       void
-      _M_do_xor(const _Base_bitset<_Nw>& __x) 
+      _M_do_xor(const _Base_bitset<_Nw>& __x) throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  _M_w[__i] ^= __x._M_w[__i];
       }
 
       void
-      _M_do_left_shift(size_t __shift) ;
+      _M_do_left_shift(size_t __shift) throw();
 
       void
-      _M_do_right_shift(size_t __shift) ;
+      _M_do_right_shift(size_t __shift) throw();
 
       void
-      _M_do_flip() 
+      _M_do_flip() throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  _M_w[__i] = ~_M_w[__i];
       }
 
       void
-      _M_do_set() 
+      _M_do_set() throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  _M_w[__i] = ~static_cast<_WordT>(0);
       }
 
       void
-      _M_do_reset() 
+      _M_do_reset() throw()
       { CXX14_BUILTIN_MEMSET(_M_w, 0, _Nw * sizeof(_WordT)); }
 
       bool
-      _M_is_equal(const _Base_bitset<_Nw>& __x) const 
+      _M_is_equal(const _Base_bitset<_Nw>& __x) const throw()
       {
 	for (size_t __i = 0; __i < _Nw; ++__i)
 	  if (_M_w[__i] != __x._M_w[__i])
@@ -244,7 +245,7 @@ struct __shift_position<0>
 
       template<size_t _Nb>
         bool
-        _M_are_all() const 
+        _M_are_all() const throw()
         {
 	  for (size_t __i = 0; __i < _Nw - 1; __i++)
 	    if (_M_w[__i] != ~static_cast<_WordT>(0))
@@ -255,7 +256,7 @@ struct __shift_position<0>
 	}
 
       bool
-      _M_is_any() const 
+      _M_is_any() const throw()
       {
 	for (size_t __i = 0; __i < _Nw; __i++)
 	  if (_M_w[__i] != static_cast<_WordT>(0))
@@ -264,7 +265,7 @@ struct __shift_position<0>
       }
 
       size_t
-      _M_do_count() const 
+      _M_do_count() const throw()
       {
 	size_t __result = 0;
 	for (size_t __i = 0; __i < _Nw; __i++)
@@ -279,16 +280,16 @@ struct __shift_position<0>
       _M_do_to_ullong() const;
 
       size_t
-      _M_do_find_first(size_t) const ;
+      _M_do_find_first(size_t) const throw();
 
       size_t
-      _M_do_find_next(size_t, size_t) const ;
+      _M_do_find_next(size_t, size_t) const throw();
     };
 
   // Definitions of non-inline functions from _Base_bitset.
   template<size_t _Nw>
     void
-    _Base_bitset<_Nw>::_M_do_left_shift(size_t __shift) 
+    _Base_bitset<_Nw>::_M_do_left_shift(size_t __shift) throw()
     {
       if (CXX14_BUILTIN_EXPECT(__shift != 0, 1))
 	{
@@ -315,7 +316,7 @@ struct __shift_position<0>
 
   template<size_t _Nw>
     void
-    _Base_bitset<_Nw>::_M_do_right_shift(size_t __shift) 
+    _Base_bitset<_Nw>::_M_do_right_shift(size_t __shift) throw()
     {
       if (CXX14_BUILTIN_EXPECT(__shift != 0, 1))
 	{
@@ -374,7 +375,7 @@ struct __shift_position<0>
   template<size_t _Nw>
     size_t
     _Base_bitset<_Nw>::
-    _M_do_find_first(size_t __not_found) const 
+    _M_do_find_first(size_t __not_found) const throw()
     {
       for (size_t __i = 0; __i < _Nw; __i++)
 	{
@@ -389,7 +390,7 @@ struct __shift_position<0>
   template<size_t _Nw>
     size_t
     _Base_bitset<_Nw>::
-    _M_do_find_next(size_t __prev, size_t __not_found) const 
+    _M_do_find_next(size_t __prev, size_t __not_found) const throw()
     {
       // make bound inclusive
       ++__prev;
@@ -430,110 +431,110 @@ struct __shift_position<0>
       typedef unsigned long _WordT;
       _WordT _M_w;
 
-       _Base_bitset() 
+       _Base_bitset() throw()
       : _M_w(0)
       { }
 
-      _Base_bitset(detail::uint64_t __val)
+      _Base_bitset(detail::uint64_t __val) throw()
       : _M_w(static_cast<_WordT>(__val))   /* 截断到字宽：_WordT 即本特化字型 */
       { }
 
       static  size_t
-      _S_whichword(size_t __pos) 
+      _S_whichword(size_t __pos) throw()
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
-      _S_whichbyte(size_t __pos) 
+      _S_whichbyte(size_t __pos) throw()
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
-      _S_whichbit(size_t __pos) 
+      _S_whichbit(size_t __pos) throw()
       {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
-      _S_maskbit(size_t __pos) 
+      _S_maskbit(size_t __pos) throw()
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
       _WordT&
-      _M_getword(size_t) 
+      _M_getword(size_t) throw()
       { return _M_w; }
 
        _WordT
-      _M_getword(size_t) const 
+      _M_getword(size_t) const throw()
       { return _M_w; }
 
       const _WordT*
-      _M_getdata() const
+      _M_getdata() const throw()
       { return &_M_w; }
 
       _WordT&
-      _M_hiword() 
+      _M_hiword() throw()
       { return _M_w; }
 
        _WordT
-      _M_hiword() const 
+      _M_hiword() const throw()
       { return _M_w; }
 
       void
-      _M_do_and(const _Base_bitset<1>& __x) 
+      _M_do_and(const _Base_bitset<1>& __x) throw()
       { _M_w &= __x._M_w; }
 
       void
-      _M_do_or(const _Base_bitset<1>& __x) 
+      _M_do_or(const _Base_bitset<1>& __x) throw()
       { _M_w |= __x._M_w; }
 
       void
-      _M_do_xor(const _Base_bitset<1>& __x) 
+      _M_do_xor(const _Base_bitset<1>& __x) throw()
       { _M_w ^= __x._M_w; }
 
       void
-      _M_do_left_shift(size_t __shift) 
+      _M_do_left_shift(size_t __shift) throw()
       { _M_w <<= __shift; }
 
       void
-      _M_do_right_shift(size_t __shift) 
+      _M_do_right_shift(size_t __shift) throw()
       { _M_w >>= __shift; }
 
       void
-      _M_do_flip() 
+      _M_do_flip() throw()
       { _M_w = ~_M_w; }
 
       void
-      _M_do_set() 
+      _M_do_set() throw()
       { _M_w = ~static_cast<_WordT>(0); }
 
       void
-      _M_do_reset() 
+      _M_do_reset() throw()
       { _M_w = 0; }
 
       bool
-      _M_is_equal(const _Base_bitset<1>& __x) const 
+      _M_is_equal(const _Base_bitset<1>& __x) const throw()
       { return _M_w == __x._M_w; }
 
       template<size_t _Nb>
         bool
-        _M_are_all() const 
+        _M_are_all() const throw()
         { return _M_w == (~static_cast<_WordT>(0)
 			  >> (CXX14_BITSET_BITS_PER_WORD - _Nb)); }
 
       bool
-      _M_is_any() const 
+      _M_is_any() const throw()
       { return _M_w != 0; }
 
       size_t
-      _M_do_count() const 
+      _M_do_count() const throw()
       { return CXX14_BUILTIN_POPCOUNTL(_M_w); }
 
       unsigned long
-      _M_do_to_ulong() const 
+      _M_do_to_ulong() const throw()
       { return _M_w; }
 
       detail::uint64_t
-      _M_do_to_ullong() const
+      _M_do_to_ullong() const throw()
       { return _M_w; }
 
       size_t
-      _M_do_find_first(size_t __not_found) const 
+      _M_do_find_first(size_t __not_found) const throw()
       {
         if (_M_w != 0)
           return CXX14_BUILTIN_CTZL(_M_w);
@@ -542,7 +543,7 @@ struct __shift_position<0>
       }
 
       size_t
-      _M_do_find_next(size_t __prev, size_t __not_found) const
+      _M_do_find_next(size_t __prev, size_t __not_found) const throw()
 	
       {
 	++__prev;
@@ -566,26 +567,26 @@ struct __shift_position<0>
     {
       typedef unsigned long _WordT;
 
-       _Base_bitset() 
+       _Base_bitset() throw()
       { }
 
-      _Base_bitset(detail::uint64_t)
+      _Base_bitset(detail::uint64_t) throw()
       { }
 
       static  size_t
-      _S_whichword(size_t __pos) 
+      _S_whichword(size_t __pos) throw()
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
       static  size_t
-      _S_whichbyte(size_t __pos) 
+      _S_whichbyte(size_t __pos) throw()
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
       static  size_t
-      _S_whichbit(size_t __pos) 
+      _S_whichbit(size_t __pos) throw()
       {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
       static  _WordT
-      _S_maskbit(size_t __pos) 
+      _S_maskbit(size_t __pos) throw()
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
       // This would normally give access to the data.  The bounds-checking
@@ -603,78 +604,78 @@ struct __shift_position<0>
       }
 
        _WordT
-      _M_getword(size_t) const 
+      _M_getword(size_t) const throw()
       { return 0; }
 
        _WordT
-      _M_hiword() const 
+      _M_hiword() const throw()
       { return 0; }
 
       void
-      _M_do_and(const _Base_bitset<0>&) 
+      _M_do_and(const _Base_bitset<0>&) throw()
       { }
 
       void
-      _M_do_or(const _Base_bitset<0>&) 
+      _M_do_or(const _Base_bitset<0>&) throw()
       { }
 
       void
-      _M_do_xor(const _Base_bitset<0>&) 
+      _M_do_xor(const _Base_bitset<0>&) throw()
       { }
 
       void
-      _M_do_left_shift(size_t) 
+      _M_do_left_shift(size_t) throw()
       { }
 
       void
-      _M_do_right_shift(size_t) 
+      _M_do_right_shift(size_t) throw()
       { }
 
       void
-      _M_do_flip() 
+      _M_do_flip() throw()
       { }
 
       void
-      _M_do_set() 
+      _M_do_set() throw()
       { }
 
       void
-      _M_do_reset() 
+      _M_do_reset() throw()
       { }
 
       bool
-      _M_is_equal(const _Base_bitset<0>&) const 
+      _M_is_equal(const _Base_bitset<0>&) const throw()
       { return true; }
 
       template<size_t _Nb>
         bool
-        _M_are_all() const 
+        _M_are_all() const throw()
         { return true; }
 
       bool
-      _M_is_any() const 
+      _M_is_any() const throw()
       { return false; }
 
       size_t
-      _M_do_count() const 
+      _M_do_count() const throw()
       { return 0; }
 
       unsigned long
-      _M_do_to_ulong() const 
+      _M_do_to_ulong() const throw()
       { return 0; }
 
       detail::uint64_t
-      _M_do_to_ullong() const
+      _M_do_to_ullong() const throw()
       { return 0; }
 
       // Normally "not found" is the size, but that could also be
       // misinterpreted as an index in this corner case.  Oh well.
       size_t
-      _M_do_find_first(size_t) const 
+      _M_do_find_first(size_t) const throw()
       { return 0; }
 
       size_t
-      _M_do_find_next(size_t, size_t) const 
+      _M_do_find_next(size_t, size_t) const throw()
       { return 0; }
     };
 
@@ -685,7 +686,7 @@ struct __shift_position<0>
       typedef unsigned long _WordT;
 
       static void
-      _S_do_sanitize(_WordT& __val) 
+      _S_do_sanitize(_WordT& __val) throw()
       { __val &= ~((~static_cast<_WordT>(0)) << _Extrabits); }
     };
 
@@ -695,14 +696,14 @@ struct __shift_position<0>
       typedef unsigned long _WordT;
 
       static void
-      _S_do_sanitize(_WordT)  { } 
+      _S_do_sanitize(_WordT) throw() { }
     };
 
   template<size_t _Nb, bool = (_Nb < CXX14_BITSET_BITS_PER_ULL)>
     struct _Sanitize_val
     {
       static detail::uint64_t
-      _S_do_sanitize_val(detail::uint64_t __val)
+      _S_do_sanitize_val(detail::uint64_t __val) throw()
       { return __val; }
     };
 
@@ -710,7 +711,7 @@ struct __shift_position<0>
     struct _Sanitize_val<_Nb, true>
     {
       static detail::uint64_t
-      _S_do_sanitize_val(detail::uint64_t __val)
+      _S_do_sanitize_val(detail::uint64_t __val) throw()
       { return __val & ~((~static_cast<detail::uint64_t>(0)) << _Nb); }
     };
 
@@ -780,18 +781,18 @@ struct __shift_position<0>
 	 * is_constructible<reference, bitset&, size_t> 与 C++14 std 不一致
 	 * （std=0 / cxx14=1）→ 收紧为 private（bitset 已是 friend，operator[]
 	 * 仍可构造；reference 可拷贝构造仍为公开）。 */
-	reference(bitset& __b, size_t __pos) 
+	reference(bitset& __b, size_t __pos) throw()
 	{
 	  _M_wp = &__b._M_getword(__pos);
 	  _M_bpos = _Base::_S_whichbit(__pos);
 	}
 
       public:
-	~reference() 
+	~reference() throw()
 	{ }
 
 	reference&
-	operator=(bool __x) 
+	operator=(bool __x) throw()
 	{
 	  if (__x)
 	    *_M_wp |= _Base::_S_maskbit(_M_bpos);
@@ -801,7 +802,7 @@ struct __shift_position<0>
 	}
 
 	reference&
-	operator=(const reference& __j) 
+	operator=(const reference& __j) throw()
 	{
 	  if ((*(__j._M_wp) & _Base::_S_maskbit(__j._M_bpos)))
 	    *_M_wp |= _Base::_S_maskbit(_M_bpos);
@@ -811,14 +812,14 @@ struct __shift_position<0>
 	}
 
 	bool
-	operator~() const 
+	operator~() const throw()
 	{ return (*(_M_wp) & _Base::_S_maskbit(_M_bpos)) == 0; }
 
-	operator bool() const 
+	operator bool() const throw()
 	{ return (*(_M_wp) & _Base::_S_maskbit(_M_bpos)) != 0; }
 
 	reference&
-	flip() 
+	flip() throw()
 	{
 	  *_M_wp ^= _Base::_S_maskbit(_M_bpos);
 	  return *this;
@@ -827,10 +828,10 @@ struct __shift_position<0>
       friend class reference;
 
       // 23.3.5.1 constructors:
-       bitset() 
+       bitset() throw()
       { }
 
-      bitset(detail::uint64_t __val)
+      bitset(detail::uint64_t __val) throw()
       : _Base(_Sanitize_val<_Nb>::_S_do_sanitize_val(__val)) { }
 
       /**
@@ -915,21 +916,21 @@ struct __shift_position<0>
       // 23.3.5.2 bitset operations:
       //@{
       bitset<_Nb>&
-      operator&=(const bitset<_Nb>& __rhs) 
+      operator&=(const bitset<_Nb>& __rhs) throw()
       {
 	this->_M_do_and(__rhs);
 	return *this;
       }
 
       bitset<_Nb>&
-      operator|=(const bitset<_Nb>& __rhs) 
+      operator|=(const bitset<_Nb>& __rhs) throw()
       {
 	this->_M_do_or(__rhs);
 	return *this;
       }
 
       bitset<_Nb>&
-      operator^=(const bitset<_Nb>& __rhs) 
+      operator^=(const bitset<_Nb>& __rhs) throw()
       {
 	this->_M_do_xor(__rhs);
 	return *this;
@@ -938,7 +939,7 @@ struct __shift_position<0>
       
       //@{
       bitset<_Nb>&
-      operator<<=(size_t __position) 
+      operator<<=(size_t __position) throw()
       {
 	/* _Nb == 0 时 `__position < _Nb` 恒假（GCC 4.4 -Wtype-limits 告警）；
 	   显式短路保持语义（_Nb==0 走 reset）且 0 告警。 */
@@ -954,7 +955,7 @@ struct __shift_position<0>
       }
 
       bitset<_Nb>&
-      operator>>=(size_t __position) 
+      operator>>=(size_t __position) throw()
       {
 	if (CXX14_BUILTIN_EXPECT(
 		detail::bitset::__shift_position<_Nb>::_S_in_range(__position), 1))
@@ -973,14 +974,14 @@ struct __shift_position<0>
        *  SGI 扩展：单 bit 的 set/reset/flip/test，不做 range 检查。
        */
       bitset<_Nb>&
-      _Unchecked_set(size_t __pos) 
+      _Unchecked_set(size_t __pos) throw()
       {
 	this->_M_getword(__pos) |= _Base::_S_maskbit(__pos);
 	return *this;
       }
 
       bitset<_Nb>&
-      _Unchecked_set(size_t __pos, int __val) 
+      _Unchecked_set(size_t __pos, int __val) throw()
       {
 	if (__val)
 	  this->_M_getword(__pos) |= _Base::_S_maskbit(__pos);
@@ -990,28 +991,28 @@ struct __shift_position<0>
       }
 
       bitset<_Nb>&
-      _Unchecked_reset(size_t __pos) 
+      _Unchecked_reset(size_t __pos) throw()
       {
 	this->_M_getword(__pos) &= ~_Base::_S_maskbit(__pos);
 	return *this;
       }
 
       bitset<_Nb>&
-      _Unchecked_flip(size_t __pos) 
+      _Unchecked_flip(size_t __pos) throw()
       {
 	this->_M_getword(__pos) ^= _Base::_S_maskbit(__pos);
 	return *this;
       }
 
        bool
-      _Unchecked_test(size_t __pos) const 
+      _Unchecked_test(size_t __pos) const throw()
       { return ((this->_M_getword(__pos) & _Base::_S_maskbit(__pos))
 		!= static_cast<_WordT>(0)); }
       //@}
       
       // Set, reset, and flip.
       bitset<_Nb>&
-      set() 
+      set() throw()
       {
 	this->_M_do_set();
 	this->_M_do_sanitize();
@@ -1032,7 +1033,7 @@ struct __shift_position<0>
       }
 
       bitset<_Nb>&
-      reset() 
+      reset() throw()
       {
 	this->_M_do_reset();
 	return *this;
@@ -1053,7 +1054,7 @@ struct __shift_position<0>
       }
       
       bitset<_Nb>&
-      flip() 
+      flip() throw()
       {
 	this->_M_do_flip();
 	this->_M_do_sanitize();
@@ -1074,7 +1075,7 @@ struct __shift_position<0>
       
       /// See the no-argument flip().
       bitset<_Nb>
-      operator~() const 
+      operator~() const throw()
       { return bitset<_Nb>(*this).flip(); }
 
       //@{
@@ -1222,20 +1223,20 @@ struct __shift_position<0>
 	{ _M_copy_to_string(__s, _CharT('0'), _CharT('1')); }
 
       size_t
-      count() const 
+      count() const throw()
       { return this->_M_do_count(); }
 
        size_t
-      size() const 
+      size() const throw()
       { return _Nb; }
 
       //@{
       bool
-      operator==(const bitset<_Nb>& __rhs) const 
+      operator==(const bitset<_Nb>& __rhs) const throw()
       { return this->_M_is_equal(__rhs); }
 
       bool
-      operator!=(const bitset<_Nb>& __rhs) const 
+      operator!=(const bitset<_Nb>& __rhs) const throw()
       { return !this->_M_is_equal(__rhs); }
       //@}
       
@@ -1255,24 +1256,24 @@ struct __shift_position<0>
       // LWG 缺陷
       // DR 693. std::bitset::all() missing.
       bool
-      all() const 
+      all() const throw()
       { return this->template _M_are_all<_Nb>(); }
 
       bool
-      any() const 
+      any() const throw()
       { return this->_M_is_any(); }
 
       bool
-      none() const 
+      none() const throw()
       { return !this->_M_is_any(); }
 
       //@{
       bitset<_Nb>
-      operator<<(size_t __position) const 
+      operator<<(size_t __position) const throw()
       { return bitset<_Nb>(*this) <<= __position; }
 
       bitset<_Nb>
-      operator>>(size_t __position) const 
+      operator>>(size_t __position) const throw()
       { return bitset<_Nb>(*this) >>= __position; }
       //@}
       
@@ -1283,7 +1284,7 @@ struct __shift_position<0>
        *  @sa  _Find_next
        */
       size_t
-      _Find_first() const 
+      _Find_first() const throw()
       { return this->_M_do_find_first(_Nb); }
 
       /**
@@ -1294,7 +1295,7 @@ struct __shift_position<0>
        *  @sa  _Find_first
        */
       size_t
-      _Find_next(size_t __prev) const 
+      _Find_next(size_t __prev) const throw()
       { return this->_M_do_find_next(__prev, _Nb); }
     };
 
@@ -1337,7 +1338,7 @@ struct __shift_position<0>
   //@{
   template<size_t _Nb>
     inline bitset<_Nb>
-    operator&(const bitset<_Nb>& __x, const bitset<_Nb>& __y) 
+    operator&(const bitset<_Nb>& __x, const bitset<_Nb>& __y) throw()
     {
       bitset<_Nb> __result(__x);
       __result &= __y;
@@ -1346,7 +1347,7 @@ struct __shift_position<0>
 
   template<size_t _Nb>
     inline bitset<_Nb>
-    operator|(const bitset<_Nb>& __x, const bitset<_Nb>& __y) 
+    operator|(const bitset<_Nb>& __x, const bitset<_Nb>& __y) throw()
     {
       bitset<_Nb> __result(__x);
       __result |= __y;
@@ -1355,7 +1356,7 @@ struct __shift_position<0>
 
   template <size_t _Nb>
     inline bitset<_Nb>
-    operator^(const bitset<_Nb>& __x, const bitset<_Nb>& __y) 
+    operator^(const bitset<_Nb>& __x, const bitset<_Nb>& __y) throw()
     {
       bitset<_Nb> __result(__x);
       __result ^= __y;
@@ -1461,7 +1462,7 @@ template<size_t _Nb>
   : public ::cxx14::container::__hash_base< ::std::size_t, bitset<_Nb> >
   {
     ::std::size_t
-    operator()(const bitset<_Nb>& __b) const
+    operator()(const bitset<_Nb>& __b) const throw()
     {
       const ::std::size_t __clength = (_Nb + CHAR_BIT - 1) / CHAR_BIT;
       return ::cxx14::container::_Hash_impl::hash(__b._M_getdata(), __clength);
@@ -1473,7 +1474,7 @@ template<>
   : public ::cxx14::container::__hash_base< ::std::size_t, bitset<0> >
   {
     ::std::size_t
-    operator()(const bitset<0>&) const
+    operator()(const bitset<0>&) const throw()
     { return 0; }
   };
 
