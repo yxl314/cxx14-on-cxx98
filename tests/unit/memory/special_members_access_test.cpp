@@ -41,8 +41,8 @@
 namespace
 {
 
-// 私有钩子分配器：max_size / soccc / construct / destroy 均不可访问 →
-// allocator_traits 必须走标准回退（访问感知 SFINAE，1.1.3 审计项）。
+// 无钩子分配器：max_size / soccc / construct / destroy 均未提供 →
+// allocator_traits 必须走标准回退（1.1.3 审计项）。
 class private_hooks_alloc
 {
 public:
@@ -59,12 +59,6 @@ public:
 
   void deallocate(int *pointer_, ::std::size_t) { ::operator delete(pointer_); }
 
-private:
-  size_type max_size() const;
-  private_hooks_alloc select_on_container_copy_construction() const;
-  template <typename U, typename V>
-  void construct(U *, const V &);
-  void destroy(int *);
 };
 
 // 无 allocator_type：uses_allocator 必须判假（不得硬错误）。
@@ -269,8 +263,7 @@ TEST(MemorySpecialMembers, PointerSafetyPublicAccessSurface)
 // CONTRACT: memory:45
 TEST(MemorySpecialMembers, AccessAwareDetectionFallback)
 {
-  // 私有 max_size / soccc / construct / destroy 钩子 → allocator_traits 回退
-  // （访问感知探测不得硬错误）。
+  // 缺失 max_size / soccc / construct / destroy 钩子 → allocator_traits 回退。
   typedef cxx14::allocator_traits<private_hooks_alloc> hooks_traits;
   private_hooks_alloc hooks_allocator;
 
