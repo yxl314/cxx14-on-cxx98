@@ -1054,6 +1054,39 @@ generate_n(_OutputIterator __first, _Size __n, _Generator __gen)
   return __first;
 }
 
+// 1.1.4 P0（move-only）：C++14 `generate(first,last,Generator g)` /
+// `generate_n(first,n,Generator g)` 的 Generator 只要求 MoveConstructible，
+// 右值 move-only 生成器合法（[alg.generate]）。C++98 目标档无法按值传递
+// move-only 对象，本库以公开 tag 载体（`cxx14::move(gen)`）作为 C++14 右值
+// 实参的等价调用点；通用按值重载会把实参推导成 `tag<F>` 而无法调用
+// `__gen()`（1.1.3 及更早：编译失败）。下面两个重载在 tag 形参上以
+// `move_if_noexcept(__gen.get())` 就地构造生成器副本：
+//   * F 有 tag 移动构造 → 真正搬移（源对象 moved-from，等价 C++14 rvalue）；
+//   * F 可拷贝（无 tag 移动）→ 拷贝回退（等价 C++14 对可拷贝类型的右值实参）；
+// 循环内联执行，不复制生成器（move-only 不要求 CopyConstructible）。
+// `for_each` 的 C++14 返回值是 Function 本身，C++98 无法按值返回 move-only
+// 对象 → 仍登记 B（可用 cxx14::ref(functor) 近似，见 docs/验证/1.1.4/algorithm.md）。
+template<typename _ForwardIterator, typename _Generator>
+inline void
+generate(_ForwardIterator __first, _ForwardIterator __last,
+	 const cxx14::tag<_Generator>& __gen)
+{
+  _Generator __g(cxx14::move_if_noexcept(__gen.get()));
+  for (; __first != __last; ++__first)
+    *__first = __g();
+}
+
+template<typename _OutputIterator, typename _Size, typename _Generator>
+inline _OutputIterator
+generate_n(_OutputIterator __first, _Size __n,
+	   const cxx14::tag<_Generator>& __gen)
+{
+  _Generator __g(cxx14::move_if_noexcept(__gen.get()));
+  for (; __n > 0; --__n, ++__first)
+    *__first = __g();
+  return __first;
+}
+
 // GCC 6.4: __remove_if（bits/stl_algo.h:857；C++14 用 move 宏搬移）。
 // 搬移方向恒为 __result < __first（被删元素先被 __find_if 跳过，__result
 // 由 __first 之前起步且只在保留元素时前进），不存在身份搬移；经
