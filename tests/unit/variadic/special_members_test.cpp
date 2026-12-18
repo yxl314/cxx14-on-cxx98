@@ -126,8 +126,8 @@ TEST(VariadicSpecialMembers, TypelistCarrierCopyAssign)
   assigned = self; // 自赋值
 
   EXPECT_EQ(2u, cxx14::tuple_size<list_ic>::value);
-  EXPECT_TRUE((cxx14::is_same<typename list_ic::head, int>::value));
-  EXPECT_TRUE((cxx14::is_same<typename list_ic::tail, cxx14::typelist<char> >::value));
+  EXPECT_TRUE((cxx14::is_same<list_ic::head, int>::value));
+  EXPECT_TRUE((cxx14::is_same<list_ic::tail, cxx14::typelist<char> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::typelist<int>, list_i>::value));
   (void)copy;
 }
