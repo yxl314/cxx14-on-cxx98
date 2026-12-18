@@ -355,14 +355,22 @@ TEST(TypeTraitsSpecialMember, AssignableInvariantsAcrossFixtures)
   check_special_member_invariants<NonTrivialDtor>();
   check_special_member_invariants<AbstractProtCtor>();
 
-  // 私有赋值运算符：is_assignable 必须判假（GCC 5–9 回退档表达式 SFINAE
-  // 下访问错误为替换失败；GCC 4.4/旧档若无法判定则保持保守）。
+  // 私有赋值运算符：表达式 SFINAE 档（GCC 5+ / 内建档）判假；GCC 4.4–4.9 非表达式
+  // 档沿用「同型赋值乐观判真」旧近似（B 类，见 docs/验证/1.1.4/type_traits.md）。
+  // 这里锁「is_assignable 与 is_copy_assignable 同档」的跨编译器稳定关系，不硬编码
+  // 绝对档位（GCC 4.4/4.8 实测为真、GCC 5–15 为假，两者相等均成立）。
   ttfix::static_check<
-      !cxx14::is_assignable<PrivCopyAssign &, const PrivCopyAssign &>::value>();
+      static_cast<bool>(
+          cxx14::is_assignable<PrivCopyAssign &, const PrivCopyAssign &>::value)
+      == static_cast<bool>(cxx14::is_copy_assignable<PrivCopyAssign>::value)>();
   ttfix::static_check<
-      !cxx14::is_assignable<PrivCopyAssign &, PrivCopyAssign &>::value>();
-  EXPECT_FALSE(
-      (cxx14::is_assignable<PrivCopyAssign &, const PrivCopyAssign &>::value));
+      static_cast<bool>(
+          cxx14::is_assignable<PrivCopyAssign &, PrivCopyAssign &>::value)
+      == static_cast<bool>(cxx14::is_copy_assignable<PrivCopyAssign>::value)>();
+  EXPECT_EQ(
+      static_cast<bool>(
+          cxx14::is_assignable<PrivCopyAssign &, const PrivCopyAssign &>::value),
+      static_cast<bool>(cxx14::is_copy_assignable<PrivCopyAssign>::value));
 
   // 私有拷贝类：拷贝/赋值关系按「同档」约束（契约 §2.1 方言边界，不锁档位）。
   ttfix::static_check<

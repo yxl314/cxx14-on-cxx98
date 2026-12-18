@@ -45,6 +45,10 @@
 //   - tag 转发构造/赋值：C++14 pair(U1&&,U2&&) 与 pair& operator=(pair&&)
 //     的 C++98 载体（容器节点就地构造 pair<const K,V>、move-only 键/元素）；
 //     另加 pair(const std::pair<U1,U2>&) 互操作构造。
+//   - 1.1.4：构造 SFINAE 形参由 `enable_if<..., int>::type* = 0` 改为类类型
+//     默认实参 `detail::__pair_ctor_pass = detail::__pair_ctor_pass()`，消除
+//     C++14 禁止的多参调用越权（pair(tag,tag,0)/pair(pair,0) 等，见
+//     docs/验证/1.1.4/utility.md）。
 // std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件不引入
 // utility 依赖（避免容器 ↔ utility 循环包含），容器只用 first/second。
 // 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
@@ -96,6 +100,20 @@ class __pair_unusable
 {
   private:
     __pair_unusable();
+};
+
+/* 1.1.4：C++98 模板构造 SFINAE 的默认实参防护（与 tuple 1.1.3 的
+   __tuple_ctor_pass 同因同治）。
+   C++14 的参与约束写在模板默认实参上（C++11 特性，C++98 不可写），本库改用
+   「enable_if 形参」。若该形参为 `enable_if<..., int>::type* = 0`，默认值 0
+   是空指针常量，会让 C++14 明确禁止的多参调用（pair(tag,tag,0)、
+   pair(pair<short,short>,0)、pair(std::pair<...>,int*) 等）静默可编译。
+   改为类类型默认实参后：合法调用由默认实参 __pair_ctor_pass() 填充；越权调用
+   里的 0/指针/整数不能转换为空类 -> 重载不可行（与 std 同样拒绝）；约束不满足
+   时 enable_if<false, ...>::type 仍缺失，在模板实参替换阶段 SFINAE 掉
+   （GCC 4.4/4.8/15、Clang 的 C++98 档实测，见 docs/验证/1.1.4/utility.md）。 */
+struct __pair_ctor_pass
+{
 };
 
 /* 可由“二参构造的形参类型”构造（对应 GCC _PCC 的 _ConstructiblePair）。 */
@@ -532,7 +550,8 @@ struct pair
     pair(const tag<_U1> &__a, const tag<_U2> &__b,
          typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
                                 && detail::__pair_tag_constructible<_T2, _U2>::value,
-                            int>::type * = 0)
+                            detail::__pair_ctor_pass>::type
+             = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
@@ -541,7 +560,8 @@ struct pair
     pair(const tag<_U1> &__a, typename detail::__pair_param<_T2>::type __b,
          typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
                                 && detail::__pair_constructible<_T2>::value,
-                            int>::type * = 0)
+                            detail::__pair_ctor_pass>::type
+             = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
@@ -550,7 +570,8 @@ struct pair
     pair(typename detail::__pair_param<_T1>::type __a, const tag<_U2> &__b,
          typename enable_if<detail::__pair_constructible<_T1>::value
                                 && detail::__pair_tag_constructible<_T2, _U2>::value,
-                            int>::type * = 0)
+                            detail::__pair_ctor_pass>::type
+             = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
@@ -597,7 +618,7 @@ struct pair
              && detail::__pair_implicitly_convertible_from<_T1, _U1>::value
              && detail::__pair_implicitly_convertible_from<_T2, _U2>::value
              && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
-             int>::type * = 0)
+             detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }
@@ -611,7 +632,8 @@ struct pair
                       && !(detail::__pair_implicitly_convertible_from<_T1, _U1>::value
                            && detail::__pair_implicitly_convertible_from<_T2, _U2>::value)
                       && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
-                      int>::type * = 0)
+                      detail::__pair_ctor_pass>::type
+                  = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }
@@ -670,7 +692,7 @@ struct pair
          typename enable_if<
              detail::__pair_constructible_from<_T1, _U1>::value
                  && detail::__pair_constructible_from<_T2, _U2>::value,
-             int>::type * = 0)
+             detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }

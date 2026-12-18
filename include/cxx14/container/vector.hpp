@@ -763,6 +763,11 @@ __vector_shrink_to_fit(_Vector &__v)
       : _Base(__n)
       { _M_default_initialize(__n); }
 
+      // 与 GCC 6.4 C++14 分支一致：`explicit vector(size_type, const allocator_type&
+      // = allocator_type())`（本库把带默认 allocator 的单参形态拆成上面的
+      // `explicit vector(size_type)` 与本重载；两者都必须 explicit —— 否则
+      // copy-list-init `vector<int> v = {3, alloc}` 会隐式选中本重载，而 C++14 拒绝）。
+      explicit
       vector(size_type __n, const allocator_type& __a)
       : _Base(__n, __a)
       { _M_default_initialize(__n); }
@@ -1614,7 +1619,12 @@ __vector_shrink_to_fit(_Vector &__v)
        *
        *  This constructor fills the %vector with @a __n copies of @a __value.
        */
-      explicit
+      // 非 explicit：C++14 标准 [vector.cons] 与 GCC 6.4 C++14 分支的
+      // `vector(size_type, const value_type&, const allocator_type& = ...)`
+      // 均为非 explicit（GCC 仅 C++98 分支标 explicit）。单参 `vector(n)` 的
+      // 拒绝由上面的 `explicit vector(size_type)` 负责；本重载带必需的第二参
+      // value，不会成为单参隐式转换。显式标 explicit 会把 C++14 合法的
+      // `vector<T> v = {n, value, alloc}`（及 vector<bool> 同形）误拒。
       vector(size_type __n, const value_type& __value,
 	     const allocator_type& __a = allocator_type())
       : _Base(__n, __a)
@@ -3009,6 +3019,8 @@ template<typename _Alloc>
 		    this->_M_impl._M_end_addr(), _Bit_type(0));
       }
 
+      // 与 GCC 6.4 C++14 分支一致：n+allocator 形态必须 explicit（见主模板同名说明）。
+      explicit
       vector(size_type __n, const allocator_type& __a)
       : _Base(__a)
       {
@@ -3112,7 +3124,7 @@ template<typename _Alloc>
 	cxx14::copy(__x.begin(), __x.end(), begin());
       }
 
-    explicit
+    // 非 explicit：GCC 6.4 C++14 分支/标准中 fill 构造非 explicit（见主模板说明）。
     vector(size_type __n, const bool& __value,
 	   const allocator_type& __a = allocator_type())
     : _Base(__a)

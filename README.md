@@ -1,13 +1,13 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.3-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.1.4-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **1.1.3 快照（2026-12-18）**：API 查缺补漏后的里程碑版本；完整机器验证与门禁结果见根目录 `九机验证报告.md`。
+> **1.1.4 快照（2026-12-18）**：API 查缺补漏后的里程碑版本；完整机器验证与门禁结果见根目录 `九机验证报告.md`。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 

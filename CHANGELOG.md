@@ -1,5 +1,30 @@
 # 变更记录
 
+## 1.1.4（2026-12-18）
+
+接口属性审查第四轮：**explicit / safe-bool / 隐式转换 / move-only**，覆盖全部 20 个模块。
+
+### P0 修复
+
+- `container`：`vector`/`vector<bool>` size+alloc 构造补 explicit；fill 构造去误标 explicit；`priority_queue(comp,seq)` 补 explicit。
+- `concurrency`：`launch` 补齐枚举实参位运算重载（`~`/`^`/`&`/`|`）。
+- `smart_ptr`：补 `weak_ptr`/`shared_ptr` 右值 tag 跨类型转换入口。
+- `algorithm`：`generate`/`generate_n` 支持 move-only 生成器 tag 调用点。
+- `functional`：`function::operator bool` 改 safe-bool；`_Bind`/`_Mem_fn` 构造 explicit；`reference_wrapper` 包装转换补齐。
+- `atomic`：合并双 cv 转换运算符，修复 Clang C++98 `switch (atomic<T>)`。
+- `memory`：`allocator_traits<allocator<void>>::max_size` 回退改为合法 ill-formed 行为。
+- `move`：`tag<T>` 补派生→基类/cv 隐式转换构造。
+- `tuple`：补齐条件 explicit、引用元素绑定与列表初始化。
+- `variadic`：放宽 construct 左值族绑定门禁，支持派生/cv/用户转换。
+- `utility`：`pair` 构造补默认实参防越权（与 tuple 同模式）。
+- `type_traits`：修复旧编译器 move-only/explicit/值类别判定与 GCC10–12 分派缺口。
+
+### 测试与验证
+
+- 20 个模块补齐 explicit/safe-bool/隐式转换/move-only 测试与报告（`docs/验证/1.1.4/`）。
+- 全量 ctest **308/308 PASS**。
+- 三机统一口径：Ubuntu GCC / macOS AppleClang / Windows MSVC。
+
 ## 1.1.3（2026-12-18）
 
 接口属性审查第三轮：**特殊成员 / `=delete` / `=default` / 访问控制**，覆盖全部 20 个模块。

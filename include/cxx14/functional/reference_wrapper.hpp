@@ -28,6 +28,11 @@
 //
 // 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）的
 // reference_wrapper 类、ref/cref 重载与 _Reference_wrapper_base 的弱结果类型部分。
+// 1.1.4（隐式转换版）：补「包装到包装」转换构造
+// `reference_wrapper(const reference_wrapper<_Up>&)`（门禁同左值构造：同型或
+// 派生 + cv 只增不减）——对齐 C++14 经 `operator _Up&()` 的隐式转换路径：
+// `reference_wrapper<const T> r = ref(x);`、`reference_wrapper<Base> r =
+// ref(derived);`、`reference_wrapper<const Base> r = ref(derived);` 等。
 // 1.1.2（ref 限定属性版）：operator() 在 `_A&` 实参族之外补 `const _A&` 实参族，
 // 右值实参/const 左值实参按 const& 近似绑定（C++98 无转发引用，移动语义不模
 // 拟，登记 B）；非 const 左值实参仍选 `_A&` 族。返回类型按 const 实参传播
@@ -293,7 +298,7 @@ class reference_wrapper
 public:
   typedef _Tp type;
 
-  // C6-01：唯一公开构造入口。`_Up&` 形参只绑定左值（拒绝临时量/右值），
+  // C6-01：左值构造入口。`_Up&` 形参只绑定左值（拒绝临时量/右值），
   // `_Refwrap_ctor_ok` 做“同型或派生 + cv 不增”门禁（拒绝 const 左值造出可写
   // wrapper）。C++14 的 `reference_wrapper(_Tp&)` + `reference_wrapper(_Tp&&) =
   // delete` 语义在此一并表达。
@@ -304,6 +309,23 @@ public:
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
           int>::type = 0)
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
+  {
+  }
+
+  // 1.1.4（隐式转换）：C++14 允许经 `operator _Up&()` 的「包装到包装」隐式
+  // 转换：`reference_wrapper<const T> r = ref(x);`、`reference_wrapper<Base> r =
+  // ref(derived);`、`reference_wrapper<const Base> r = ref(derived);`（一次
+  // 用户定义转换 + 标准绑定/派生转换）。上面的 `_Up&` 模板构造只精确演绎
+  // 实参类型，看不到该用户定义转换路径；此处补转换构造：`_Tp`/`_Up` 满足同一
+  // 门禁（同型或派生 + cv 只增不减；指针/函数/数组按指针形态）时从
+  // `reference_wrapper<_Up>` 构造，指向同一对象。同型时非模板拷贝构造优先。
+  template <typename _Up>
+  reference_wrapper(
+      const reference_wrapper<_Up>& __other,
+      typename enable_if<
+          detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
+          int>::type = 0)
+      : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__other.get()))
   {
   }
 

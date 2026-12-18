@@ -21,8 +21,13 @@
     9 元及以上无特化 → 使用处编译失败，不静默截断、不私扩）；1.1.2（ref 轮）
     起实参按左右值分两族近似转发：非 const 左值走“左值族”（A& / volatile A& /
     A(&)[N] / 成员指针 M&，对齐 C++14 对左值的折叠），右值与 const 左值走
-    `const A&` 族（C++14 对右值为 A&&，C++98 不模拟移动）；混合左右值实参逐位
-    折叠仍不模拟（B）；移动/独占语义把类型表该元写成 cxx14::tag<X> 并在调用点
+    `const A&` 族（C++14 对右值为 A&&，C++98 不模拟移动）；1.1.4（explicit/
+    隐式转换轮）起左值族绑定门禁由「与元素精确同型」放宽为「`_P&` 可隐式
+    绑定 `lparam&`」——派生到基类（含多/虚继承）、cv 只增、用户定义转换到
+    左值引用（如 `operator int&()`）、数组/函数引用均按 C++14 转发左值折叠
+    交由目标构造函数转换；`typelist<A>` 元素仍表示**声明实参类型**（
+    `typelist<int>` + short 左值 + 目标要 `short&` 仍需写 `typelist<short>`，
+    B）；混合左右值实参逐位折叠仍不模拟（B）；移动/独占语义把类型表该元写成 cxx14::tag<X> 并在调用点
     显式 cxx14::move(x)；跨 std 边界只能拷贝；C 类可变参数模板语法/
     initializer_list/参数包展开/引用折叠/完美转发不模拟，D 类废弃接口不提供。
 */
@@ -180,6 +185,22 @@ struct enable_if<true, _T>
 	typedef _T type;
 };
 
+/* 1.1.4（隐式转换）：左值族绑定判定——实参 `_From&` 能否隐式绑定到 `_To&`。
+   覆盖 C++14 转发引用对左值实参折叠为 `_P&` 后由目标构造函数自行转换的全部
+   合法情形：同型、派生到基类（含多继承/虚继承）、cv 只增不减、用户定义转换
+   到左值引用（如 `operator int&()`）、数组/函数引用。
+   旧版（1.1.2）仅做 `same<_P, L>` 精确匹配，会拒绝「typelist<Base> + Derived
+   左值 + 目标 T(Base&)」「typelist<int> + operator int&() 对象 + T(int&)」等
+   C++14 合法构造（见 docs/验证/1.1.4/variadic.md）。 */
+template <typename _From, typename _To>
+struct is_convertible_lvalue_ref
+{
+	static char _S_test(_To&);
+	static char (&_S_test(...))[2];
+	static typename detail::remove_ref<_From>::type& _S_from();
+	static const bool value = sizeof(_S_test(_S_from())) == 1;
+};
+
 /* 左值实参族形参类型（C++14 转发引用对左值的折叠近似）：
      * 值元素 A（非 cv）      → A&（目标按非 const 左值接收）；
      * const / volatile / cv 元素 → 保留元素 cv 的引用（const A& / volatile A& 等）；
@@ -287,14 +308,17 @@ struct construct<T, typelist<A1, null_type> >
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value
 		};
 	};
 
@@ -346,14 +370,17 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value
 		};
 	};
 
@@ -408,14 +435,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value
 		};
 	};
 
@@ -474,14 +504,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::is_convertible_lvalue_ref<_P4, typename detail::remove_ref<lparam4>::type>::value
 		};
 	};
 
@@ -545,14 +578,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::is_convertible_lvalue_ref<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::is_convertible_lvalue_ref<_P5, typename detail::remove_ref<lparam5>::type>::value
 		};
 	};
 
@@ -618,14 +654,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::is_convertible_lvalue_ref<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::is_convertible_lvalue_ref<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::is_convertible_lvalue_ref<_P6, typename detail::remove_ref<lparam6>::type>::value
 		};
 	};
 
@@ -694,14 +733,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::is_convertible_lvalue_ref<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::is_convertible_lvalue_ref<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::is_convertible_lvalue_ref<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::is_convertible_lvalue_ref<_P7, typename detail::remove_ref<lparam7>::type>::value
 		};
 	};
 
@@ -774,14 +816,17 @@ struct construct<
 	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
 	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
 	/* 1.1.3（访问控制）：左值族 SFINAE 判定器是实现细节，移入 private；
-	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。 */
+	   公开面只保留 paramN / lparamN 与 apply/in_place 两族重载。
+	   1.1.4（隐式转换）：判定由「与 lparam 精确同型」放宽为「_P& 可隐式
+	   绑定 lparam&」（派生到基类 / cv 只增 / 用户定义转换到左值引用），
+	   对齐 C++14 转发引用左值折叠后的目标构造函数转换。 */
 private:
 	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
 	struct _M_lvalue_ok
 	{
 		enum
 		{
-			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value && detail::same<_P8, typename detail::remove_ref<lparam8>::type>::value
+			value = detail::is_convertible_lvalue_ref<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::is_convertible_lvalue_ref<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::is_convertible_lvalue_ref<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::is_convertible_lvalue_ref<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::is_convertible_lvalue_ref<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::is_convertible_lvalue_ref<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::is_convertible_lvalue_ref<_P7, typename detail::remove_ref<lparam7>::type>::value && detail::is_convertible_lvalue_ref<_P8, typename detail::remove_ref<lparam8>::type>::value
 		};
 	};
 
