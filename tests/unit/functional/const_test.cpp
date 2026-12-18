@@ -378,6 +378,7 @@ TEST(ConstFunctional, ConstReferenceWrapper)
       cxx14::cref(const_value);
   EXPECT_EQ(9, const_wrapper.get());
   const int &const_ref = const_wrapper;
+  EXPECT_EQ(9, const_ref);
   EXPECT_TRUE(&const_wrapper.get() == &const_value);
   EXPECT_TRUE(ref_probe(const_wrapper.get()).value == 1);
   EXPECT_TRUE(ref_probe(wrapper.get()).value == 0);
