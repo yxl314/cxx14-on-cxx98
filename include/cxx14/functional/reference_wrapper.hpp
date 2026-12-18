@@ -28,6 +28,11 @@
 //
 // 来源：third_party/gcc-6.4/include/c++/6/functional（C++14 分支）的
 // reference_wrapper 类、ref/cref 重载与 _Reference_wrapper_base 的弱结果类型部分。
+// 1.1.2（ref 限定属性版）：operator() 在 `_A&` 实参族之外补 `const _A&` 实参族，
+// 右值实参/const 左值实参按 const& 近似绑定（C++98 无转发引用，移动语义不模
+// 拟，登记 B）；非 const 左值实参仍选 `_A&` 族。返回类型按 const 实参传播
+// （成员数据指针元素对 const 对象返回 const R&）。
+//
 // C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；operator() 变参 +
 // forward -> 0~8 元定长重载（实参按值，与 invoke 一致）；std::invoke ->
 // cxx14::invoke。
@@ -348,6 +353,30 @@ public:
   CXX14_FUNCTIONAL_REFWRAP_OP(7)
   CXX14_FUNCTIONAL_REFWRAP_OP(8)
 
+  // 1.1.2 ref 轮：const 左值引用实参族。C++98 无转发引用，右值实参与显式
+  // const 左值实参改由 `const _A&` 近似绑定（不引入移动语义，登记 B）；
+  // 返回值类型按 const 实参传播（成员数据指针元素对 const 对象返回 const R&）。
+  // 与 `_A&` 族共存：非 const 左值实参选 `_A&` 族（保持可写引用语义），
+  // const 左值/右值实参落 `const _A&` 族。
+#define CXX14_FUNCTIONAL_REFWRAP_OPC(n)                                       \
+  template <CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
+  typename detail::functional::_Refwrap_result<                               \
+      typename remove_cv<_Tp>::type, const _A1>::type                         \
+  operator()(CXX14_FUNCTIONAL_CONSTREF_PARAMS_##n) const                      \
+  {                                                                           \
+    return ::cxx14::invoke(this->get(), CXX14_FUNCTIONAL_ARG_NAMES_##n);      \
+  }
+
+  CXX14_FUNCTIONAL_REFWRAP_OPC(1)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(2)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(3)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(4)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(5)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(6)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(7)
+  CXX14_FUNCTIONAL_REFWRAP_OPC(8)
+
+#undef CXX14_FUNCTIONAL_REFWRAP_OPC
 
 private:
   // C6-01 门禁的受控例外（内部路径专用）：smart_ptr 的
