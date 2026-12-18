@@ -117,8 +117,12 @@ struct pointer_traits<_Tp*>
   struct rebind
   { typedef _Up* other; };
 
+  // 1.1.5 P0：GCC 6.4 `bits/ptr_traits.h:141` 的 `pointer_to` 声明为
+  // noexcept；体内只做 cxx14::addressof（本身 throw()），如实补 throw()
+  // （C++11+ 下等价 noexcept(true)）。主模板 pointer_to 在 GCC 6.4 中
+  // 无 noexcept，保持不标。
   static pointer
-  pointer_to(typename __make_not_void<element_type>::type& __r)
+  pointer_to(typename __make_not_void<element_type>::type& __r) throw()
   { return cxx14::addressof(__r); }
 };
 

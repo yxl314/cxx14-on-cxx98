@@ -44,7 +44,10 @@ struct pointer_safety
   // 1.1.3 特殊成员/访问控制：默认构造补 throw()（GCC 6.4 scoped enum 的默认
   // 初始化不抛；等价 noexcept(true)，使 is_nothrow_default_constructible 对齐）。
   pointer_safety(_enum __e = relaxed) throw() : _M_e(__e) { }
-  operator _enum() const { return _M_e; }
+  // 1.1.5 P2：载体转枚举值的操作只读成员、恒不抛；C++14 scoped enum 的
+  // 值转换/比较本就不抛，如实补 throw() 使 `noexcept(static_cast<int>(ps))`
+  // 与 std 的 pointer_safety 对齐。
+  operator _enum() const throw() { return _M_e; }
 
 private:
   // 1.1.3 访问控制修复：载体状态私有化。C++14 scoped enum 没有公开数据成员，
@@ -82,8 +85,10 @@ undeclare_no_pointers(char*, std::size_t)
 }
 
 /// The type of pointer safety supported by the implementation.
+// 1.1.5 P0：GCC 6.4 `<memory>:147` 声明 `get_pointer_safety() noexcept`；
+// 函数体恒返回 relaxed（构造走 pointer_safety 的 throw() 构造），如实补 throw()。
 inline pointer_safety
-get_pointer_safety()
+get_pointer_safety() throw()
 {
   return pointer_safety::relaxed;
 }
