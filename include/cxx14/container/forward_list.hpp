@@ -951,7 +951,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  @param  __al  An allocator object.
        */
       explicit
-      forward_list(const _Alloc& __al) 
+      forward_list(const _Alloc& __al) throw()
       : _Base(_Node_alloc_type(__al))
       { }
 
@@ -1052,7 +1052,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  @brief  C++98 扩展：GCC move 构造（右值引用）-> tag 重载（O(1) 窃取）。
        *  @param  __list  A %forward_list of identical element and allocator types.
        */
-      forward_list(const cxx14::tag<forward_list>& __list)
+      forward_list(const cxx14::tag<forward_list>& __list) throw()
       : _Base(_Node_alloc_type(__list.get()._M_get_Node_allocator()))
       {
 	this->_M_impl._M_head._M_next = __list.get()._M_impl._M_head._M_next;
@@ -1150,7 +1150,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 
       /// Get a copy of the memory allocation object.
       allocator_type
-      get_allocator() const 
+      get_allocator() const throw()
       { return allocator_type(this->_M_get_Node_allocator()); }
 
       // 23.3.4.3 iterators:
@@ -1160,7 +1160,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  in the %forward_list.  Iteration is done in ordinary element order.
        */
       iterator
-      before_begin() 
+      before_begin() throw()
       { return iterator(&this->_M_impl._M_head); }
 
       /**
@@ -1169,7 +1169,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      before_begin() const 
+      before_begin() const throw()
       { return const_iterator(&this->_M_impl._M_head); }
 
       /**
@@ -1177,7 +1177,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  in the %forward_list.  Iteration is done in ordinary element order.
        */
       iterator
-      begin() 
+      begin() throw()
       { return iterator(this->_M_impl._M_head._M_next); }
 
       /**
@@ -1186,7 +1186,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      begin() const 
+      begin() const throw()
       { return const_iterator(this->_M_impl._M_head._M_next); }
 
       /**
@@ -1195,7 +1195,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       iterator
-      end() 
+      end() throw()
       { return iterator(0); }
 
       /**
@@ -1204,7 +1204,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      end() const 
+      end() const throw()
       { return const_iterator(0); }
 
       /**
@@ -1213,7 +1213,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      cbegin() const 
+      cbegin() const throw()
       { return const_iterator(this->_M_impl._M_head._M_next); }
 
       /**
@@ -1222,7 +1222,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  element order.
        */
       const_iterator
-      cbefore_begin() const 
+      cbefore_begin() const throw()
       { return const_iterator(&this->_M_impl._M_head); }
 
       /**
@@ -1231,7 +1231,7 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  ordinary element order.
        */
       const_iterator
-      cend() const 
+      cend() const throw()
       { return const_iterator(0); }
 
       /**
@@ -1239,14 +1239,14 @@ CXX14_FWD_INSERT_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        *  equal end().)
        */
       bool
-      empty() const 
+      empty() const throw()
       { return this->_M_impl._M_head._M_next == 0; }
 
       /**
        *  Returns the largest possible number of elements of %forward_list.
        */
       size_type
-      max_size() const 
+      max_size() const throw()
       { return _Node_alloc_traits::max_size(this->_M_get_Node_allocator()); }
 
       // 23.3.4.4 element access:
@@ -1651,7 +1651,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        *  function.
        */
       void
-      swap(forward_list& __list) 
+      swap(forward_list& __list) throw()
       {
         _Node_base* __tmp_next = this->_M_impl._M_head._M_next;
         this->_M_impl._M_head._M_next = __list._M_impl._M_head._M_next;
@@ -1698,7 +1698,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        *  Managing the pointer is the user's responsibility.
        */
       void
-      clear() 
+      clear() throw()
       { this->_M_erase_after(&this->_M_impl._M_head, 0); }
 
       // 23.3.4.6 forward_list operations:
@@ -1715,14 +1715,14 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        *  Requires this != @a x.
        */
       void
-      splice_after(const_iterator __pos, forward_list& __list)
+      splice_after(const_iterator __pos, forward_list& __list) throw()
       {
 	if (!__list.empty())
 	  _M_splice_after(__pos, __list.before_begin(), __list.end());
       }
 
       void
-      splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list)
+      splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list) throw()
       { splice_after(__pos, __list.get()); }
 
       /**
@@ -1736,11 +1736,11 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        *  inserts it into the current list after @a pos.
        */
       void
-      splice_after(const_iterator __pos, forward_list&, const_iterator __i);
+      splice_after(const_iterator __pos, forward_list&, const_iterator __i) throw();
 
       void
       splice_after(const_iterator __pos, const cxx14::tag<forward_list>& __list,
-                   const_iterator __i)
+                   const_iterator __i) throw()
       { splice_after(__pos, __list.get(), __i); }
 
       /**
@@ -1759,12 +1759,12 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        */
       void
       splice_after(const_iterator __pos, forward_list&,
-                   const_iterator __before, const_iterator __last)
+                   const_iterator __before, const_iterator __last) throw()
       { _M_splice_after(__pos, __before, __last); }
 
       void
       splice_after(const_iterator __pos, const cxx14::tag<forward_list>&,
-                   const_iterator __before, const_iterator __last)
+                   const_iterator __before, const_iterator __last) throw()
       { _M_splice_after(__pos, __before, __last); }
       // @}
 
@@ -1890,7 +1890,7 @@ CXX14_FWD_EMPLACE_AFTER_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _
        *  Reverse the order of elements in the list in linear time.
        */
       void
-      reverse() 
+      reverse() throw()
       { this->_M_impl._M_head._M_reverse_after(); }
 
     private:
@@ -2311,7 +2311,7 @@ namespace cxx14
   template<typename _Tp, typename _Alloc>
     void
     forward_list<_Tp, _Alloc>::
-    splice_after(const_iterator __pos, forward_list&, const_iterator __i)
+    splice_after(const_iterator __pos, forward_list&, const_iterator __i) throw()
     {
       const_iterator __j = __i;
       ++__j;

@@ -243,71 +243,71 @@ template<typename _Key, typename _Tp,
     }
 
     allocator_type
-    get_allocator() const
+    get_allocator() const throw()
     { return allocator_type(_M_t.get_allocator()); }
 
     // iterators
 
     iterator
-    begin()
+    begin() throw()
     { return _M_t.begin(); }
 
     iterator
-    end()
+    end() throw()
     { return _M_t.end(); }
 
     reverse_iterator
-    rbegin()
+    rbegin() throw()
     { return _M_t.rbegin(); }
 
     reverse_iterator
-    rend()
+    rend() throw()
     { return _M_t.rend(); }
 
     const_iterator
-    begin() const
+    begin() const throw()
     { return _M_t.begin(); }
 
     const_iterator
-    end() const
+    end() const throw()
     { return _M_t.end(); }
 
     const_reverse_iterator
-    rbegin() const
+    rbegin() const throw()
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    rend() const
+    rend() const throw()
     { return _M_t.rend(); }
 
     const_iterator
-    cbegin() const
+    cbegin() const throw()
     { return _M_t.begin(); }
 
     const_iterator
-    cend() const
+    cend() const throw()
     { return _M_t.end(); }
 
     const_reverse_iterator
-    crbegin() const
+    crbegin() const throw()
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    crend() const
+    crend() const throw()
     { return _M_t.rend(); }
 
     // capacity
 
     bool
-    empty() const
+    empty() const throw()
     { return _M_t.empty(); }
 
     size_type
-    size() const
+    size() const throw()
     { return _M_t.size(); }
 
     size_type
-    max_size() const
+    max_size() const throw()
     { return _M_t.max_size(); }
 
     // modifiers
@@ -716,7 +716,7 @@ template<typename _Key, typename _Tp,
      *  @brief Erases all elements in a %multimap.
      */
     void
-    clear()
+    clear() throw()
     { _M_t.clear(); }
 
     // observers

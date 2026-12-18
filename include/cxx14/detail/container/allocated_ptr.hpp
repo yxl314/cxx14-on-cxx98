@@ -77,11 +77,16 @@ class __allocated_ptr
 	typedef typename _Alloc::value_type value_type;
 	typedef value_type *pointer;
 
-	__allocated_ptr(_Alloc &__a, pointer __ptr)
+	// GCC 6.4 bits/allocated_ptr.h:52：接管裸指针的构造为无条件 noexcept
+	// （只存两个指针，不调用分配器/元素操作）。A-CONTAINER-1.1.5-005。
+	__allocated_ptr(_Alloc &__a, pointer __ptr) throw()
 		: _M_alloc(&__a), _M_ptr(__ptr)
 	{
 	}
 
+	// 注：GCC 6.4 的 `_Ptr` 模板 ctor（bits/allocated_ptr.h:59-65）**没有**
+	// noexcept（_M_ptr 转换可能涉及 pointer_traits::pointer_to），故此处不标；
+	// 保持与 GCC 6.4 一致。
 	template <typename _Ptr>
 	__allocated_ptr(_Alloc &__a, _Ptr __ptr)
 		: _M_alloc(&__a), _M_ptr(__ptr)
@@ -90,7 +95,9 @@ class __allocated_ptr
 
 	// cxx14 适配：GCC 的移动构造 → 接管式拷贝构造（非 GCC 原文；源对象置空）。
 	// 只用于 __allocate_guarded 的返回值初始化，等价于 GCC 的移动语义。
-	__allocated_ptr(const __allocated_ptr &__o)
+	// GCC 6.4 bits/allocated_ptr.h:65 的移动构造为无条件 noexcept；本 C++98
+	// 等价物只复制两个指针并把源置空，同样无条件不抛。A-CONTAINER-1.1.5-005。
+	__allocated_ptr(const __allocated_ptr &__o) throw()
 		: _M_alloc(__o._M_alloc), _M_ptr(__o._M_ptr)
 	{
 		const_cast<__allocated_ptr &>(__o)._M_ptr = 0;

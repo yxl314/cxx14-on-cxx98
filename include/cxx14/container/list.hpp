@@ -932,7 +932,7 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       : _Base() { }
 
       explicit
-      list(const allocator_type& __a) 
+      list(const allocator_type& __a) throw()
       : _Base(_Node_alloc_type(__a)) { }
 
       /**
@@ -1011,11 +1011,11 @@ CXX14_LIST_NODE_ARGS_8(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 	}
 
       allocator_type
-      get_allocator() const 
+      get_allocator() const throw()
       { return allocator_type(_Base::_M_get_Node_allocator()); }
 
       // ===== C++98 扩展（公开）：C++14 移动入口（tag 载体） =====
-      list(const cxx14::tag<list>& __x)
+      list(const cxx14::tag<list>& __x) throw()
       : _Base(_Node_alloc_type(__x.get()._M_get_Node_allocator()))
       { _M_steal_nodes(__x.get()); }
 
@@ -1325,14 +1325,14 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
 #undef CXX14_LIST_EMPLACE_8
 
       // ===== C++98 扩展（公开）：C++14 splice(list&&)/merge(list&&) 的 tag 载体 =====
-      void splice(const_iterator __position, const cxx14::tag<list>& __x)
+      void splice(const_iterator __position, const cxx14::tag<list>& __x) throw()
       { splice(__position, __x.get()); }
 
-      void splice(const_iterator __position, const cxx14::tag<list>& __x, const_iterator __i)
+      void splice(const_iterator __position, const cxx14::tag<list>& __x, const_iterator __i) throw()
       { splice(__position, __x.get(), __i); }
 
       void splice(const_iterator __position, const cxx14::tag<list>& __x,
-		  const_iterator __first, const_iterator __last)
+		  const_iterator __first, const_iterator __last) throw()
       { splice(__position, __x.get(), __first, __last); }
 
       void merge(const cxx14::tag<list>& __x)
@@ -1343,63 +1343,63 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { merge(__x.get(), __comp); }
 
       iterator
-      begin() 
+      begin() throw()
       { return iterator(this->_M_impl._M_node._M_next); }
 
       const_iterator
-      begin() const 
+      begin() const throw()
       { return const_iterator(this->_M_impl._M_node._M_next); }
 
       iterator
-      end() 
+      end() throw()
       { return iterator(&this->_M_impl._M_node); }
 
       const_iterator
-      end() const 
+      end() const throw()
       { return const_iterator(&this->_M_impl._M_node); }
 
       reverse_iterator
-      rbegin() 
+      rbegin() throw()
       { return reverse_iterator(end()); }
 
       const_reverse_iterator
-      rbegin() const 
+      rbegin() const throw()
       { return const_reverse_iterator(end()); }
 
       reverse_iterator
-      rend() 
+      rend() throw()
       { return reverse_iterator(begin()); }
 
       const_reverse_iterator
-      rend() const 
+      rend() const throw()
       { return const_reverse_iterator(begin()); }
 
       const_iterator
-      cbegin() const
+      cbegin() const throw()
       { return const_iterator(this->_M_impl._M_node._M_next); }
 
       const_iterator
-      cend() const
+      cend() const throw()
       { return const_iterator(&this->_M_impl._M_node); }
 
       const_reverse_iterator
-      crbegin() const
+      crbegin() const throw()
       { return const_reverse_iterator(end()); }
 
       const_reverse_iterator
-      crend() const
+      crend() const throw()
       { return const_reverse_iterator(begin()); }
 
       bool
-      empty() const 
+      empty() const throw()
       { return this->_M_impl._M_node._M_next == &this->_M_impl._M_node; }
 
       size_type
-      size() const 
+      size() const throw()
       { return this->_M_node_count(); }
 
       size_type
-      max_size() const 
+      max_size() const throw()
       { return _Node_alloc_traits::max_size(_M_get_Node_allocator()); }
 
       // ---- C++14 口径：resize 拆成两个重载 ----
@@ -1413,15 +1413,15 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       resize(size_type __new_size, const value_type& __x);
 
       reference
-      front() 
+      front() throw()
       { return *begin(); }
 
       const_reference
-      front() const 
+      front() const throw()
       { return *begin(); }
 
       reference
-      back() 
+      back() throw()
       { 
 	iterator __tmp = end();
 	--__tmp;
@@ -1429,7 +1429,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       const_reference
-      back() const 
+      back() const throw()
       { 
 	const_iterator __tmp = end();
 	--__tmp;
@@ -1441,7 +1441,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { this->_M_insert(begin(), __x); }
 
       void
-      pop_front() 
+      pop_front() throw()
       { this->_M_erase(begin()); }
 
       void
@@ -1449,7 +1449,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       { this->_M_insert(end(), __x); }
 
       void
-      pop_back() 
+      pop_back() throw()
       { this->_M_erase(iterator(this->_M_impl._M_node._M_prev)); }
 
       iterator
@@ -1475,7 +1475,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      swap(list& __x) 
+      swap(list& __x) throw()
       {
 	__detail::_List_node_base::swap(this->_M_impl._M_node,
 				        __x._M_impl._M_node);
@@ -1489,14 +1489,14 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      clear() 
+      clear() throw()
       {
         _Base::_M_clear();
         _Base::_M_init();
       }
 
       void
-      splice(const_iterator __position, list& __x)
+      splice(const_iterator __position, list& __x) throw()
       {
 	// C++14 允许自 splice：整表自 splice 是 no-op（GCC C++98 分支要求
 	// this != &__x，此处补上边界守卫以对齐 C++14）。
@@ -1515,7 +1515,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
       }
 
       void
-      splice(const_iterator __position, list& __x, const_iterator __i)
+      splice(const_iterator __position, list& __x, const_iterator __i) throw()
       {
 	iterator __j = __i._M_const_cast();
 	++__j;
@@ -1547,7 +1547,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
        */
       void
       splice(const_iterator __position, list& __x, const_iterator __first,
-	     const_iterator __last)
+	     const_iterator __last) throw()
       {
 	if (__first != __last)
 	  {
@@ -1595,7 +1595,7 @@ CXX14_LIST_EMPLACE_8(CXX14_EMPLACE_NC, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)
         merge(list& __x, _StrictWeakOrdering __comp);
 
       void
-      reverse() 
+      reverse() throw()
       { this->_M_impl._M_node._M_reverse(); }
 
       void

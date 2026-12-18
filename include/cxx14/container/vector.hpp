@@ -1812,7 +1812,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  element order.
        */
       const_iterator
-      cbegin() const
+      cbegin() const throw()
       { return const_iterator(this->_M_impl._M_start); }
 
       /**
@@ -1821,7 +1821,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  ordinary element order.
        */
       const_iterator
-      cend() const
+      cend() const throw()
       { return const_iterator(this->_M_impl._M_finish); }
 
       /**
@@ -1830,7 +1830,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  reverse element order.
        */
       const_reverse_iterator
-      crbegin() const
+      crbegin() const throw()
       { return const_reverse_iterator(end()); }
 
       /**
@@ -1839,7 +1839,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  is done in reverse element order.
        */
       const_reverse_iterator
-      crend() const
+      crend() const throw()
       { return const_reverse_iterator(begin()); }
 
       // [23.2.4.2] capacity
@@ -3244,19 +3244,19 @@ template<typename _Alloc>
     { return const_reverse_iterator(begin()); }
 
     const_iterator
-    cbegin() const
+    cbegin() const throw()
     { return this->_M_impl._M_start; }
 
     const_iterator
-    cend() const
+    cend() const throw()
     { return this->_M_impl._M_finish; }
 
     const_reverse_iterator
-    crbegin() const
+    crbegin() const throw()
     { return const_reverse_iterator(end()); }
 
     const_reverse_iterator
-    crend() const
+    crend() const throw()
     { return const_reverse_iterator(begin()); }
 
     size_type
