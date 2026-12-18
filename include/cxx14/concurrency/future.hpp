@@ -2416,7 +2416,36 @@ class future : public __basic_future<_Res>
 public:
   explicit future(const __state_type &__state) : _Base_type(__state) { }
 
-public:
+  /* C++98 的 return-by-value 载体（auto_ptr_ref 惯用法；libstdc++ 老 auto_ptr
+   * 同法）。C++14 的 future 不可拷贝：`future(const future&) = delete`。
+   * C++98 要让 `future<int> f = p.get_future();`（函数按值返回）成立，又必须
+   * 拒绝 const future 的转移（C++14 中 const future 既不能拷贝也不能移动）。
+   * 办法：不声明 const& 拷贝构造；只保留
+   *   * 非 const 左值的 auto_ptr 风格转移（future(future&)），
+   *   * 非 const 转换运算符 -> _Future_ref 载体（供 prvalue/返回值构造），
+   *   * future(_Future_ref) 载体构造（转移共享状态）。
+   * const 对象没有可用的转换/构造 ⇒ const 左值、const 右值（cxx14::move(cf)
+   * 走 move 的 const 降级入口）都编译失败，与 C++14 的 const&/const&&
+   * 边界一致（1.1.2 修复；见 docs/验证/1.1.2/concurrency.md）。 */
+  class _Future_ref
+  {
+    friend class future;
+    explicit _Future_ref(future *__p) throw() : _M_p(__p) { }
+    future *_M_p;
+  };
+
+  // 仅供非 const future 提取：const future 左值/右值没有该转换。
+  operator _Future_ref() throw() { return _Future_ref(this); }
+
+  // 非 const 左值 -> auto_ptr 风格转移（B 类边界：std 为 = delete；受 C++98
+  // 按值返回约束保留公开可调用）。const future 命中不了本重载。
+  future(future &__uf) throw() : _Base_type(__uf)
+  { __uf._M_clear_state(); }
+
+  // 载体构造：return-by-value / copy-init from prvalue 的转移入口。
+  future(_Future_ref __ref) throw() : _Base_type(*__ref._M_p)
+  { __ref._M_p->_M_clear_state(); }
+
   future() throw() : _Base_type() { }
 
   future(const tag<future> &__uf) throw() : _Base_type(__uf) { }
@@ -2427,15 +2456,11 @@ public:
     return *this;
   }
 
-  // GCC: future(const future&) = delete;
-  // C++98：return-by-value 需要可访问拷贝构造；按 auto_ptr 风格“转移共享
-  // 状态”（源自 C++11 future 的移动语义），文档化差异（B 类边界）。
-  // 1.1.1：置空源状态经 mutable 逻辑状态 + const _M_clear_state()，不再
-  // const_cast 写入 const 对象（真 const 源上 UB → 定义良好）。
-  future(const future &__uf) throw() : _Base_type(__uf)
-  {
-    __uf._M_clear_state();
-  }
+  /* GCC: future(const future&) = delete;
+   * 1.1.1：清空源状态经 mutable 逻辑状态 + const _M_clear_state()（不再
+   * const_cast 写入 const 对象）；1.1.2：不再声明 const& 拷贝构造，const
+   * future 的转移被彻底拒绝（见上方 _Future_ref 注释），C++14 的 const&/
+   * const&& 边界对齐；非 const 左值转移仍为 B（auto_ptr 风格）。 */
 
 private:
   // GCC: future& operator=(const future&) = delete;
