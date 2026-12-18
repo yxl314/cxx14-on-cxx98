@@ -118,7 +118,7 @@ TEST(AtomicConstVolatile, VolatileBoolOperations)
 // volatile atomic<T*>：C++14 volatile 重载（含指针算术族）。
 TEST(AtomicConstVolatile, VolatilePointerOperations)
 {
-  int values[4] = {0, 0, 0, 0};
+  int values[8] = {0, 0, 0, 0, 0, 0, 0, 0};
   volatile cxx14::atomic<int *> p(&values[0]);
 
   EXPECT_TRUE(p.load() == &values[0]);
