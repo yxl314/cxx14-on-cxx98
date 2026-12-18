@@ -161,15 +161,16 @@ __aligned_free(void* __p)
       throw()
       { }
 
-      // cxx14 适配（非 GCC 原文）：显式给出同型拷贝赋值。GCC 6.4 原文只有
-      // 用户声明拷贝构造、没有拷贝赋值；C++14 消费方（-std=c++14 -Werror）
-      // 对 tag 移动赋值路径做 `allocator = allocator` 时触发
-      // -Werror=deprecated-copy（无状态分配器，语义与隐式逐成员赋值一致）。
-      // 见 1.0.8 BUG-108-B-CORE-01。
+      // 拷贝赋值：保持**平凡（trivial）**，与 GCC 6.4 std::allocator 一致
+      // （std::allocator 拷贝赋值平凡可赋值）。C++11+ 用 = default 显式默认化：
+      // 既抑制 -Wdeprecated-copy（用户声明拷贝构造后隐式赋值被弃用），又保持
+      // 平凡；C++98 不声明 → 隐式逐成员赋值，天然平凡。
+      // （1.0.8 BUG-108-B-CORE-01 原以用户定义赋值消警；1.1.3 改为 = default
+      //   恢复 triviality —— 无状态分配器，语义与隐式逐成员赋值一致。）
+#if CXX14_TT_CXX11
       new_allocator&
-      operator=(const new_allocator&)
-      throw()
-      { return *this; }
+      operator=(const new_allocator&) = default;
+#endif
 
       template<typename _Tp1>
         new_allocator(const new_allocator<_Tp1>&)
@@ -291,12 +292,11 @@ template<typename _Tp>
     : new_allocator<_Tp>(__a)
     { }
 
-    // cxx14 适配（非 GCC 原文）：同型拷贝赋值（语义同隐式逐成员赋值；
-    // 见下面 new_allocator::operator= 的 -Wdeprecated-copy 说明）。
+    // 拷贝赋值：保持平凡（同 new_allocator::operator= 的说明）。
+#if CXX14_TT_CXX11
     __allocator_base&
-    operator=(const __allocator_base&)
-    throw()
-    { return *this; }
+    operator=(const __allocator_base&) = default;
+#endif
   };
 
 // allocator（GCC: bits/allocator.h 的 C++98 分支，逐字保留）
@@ -337,13 +337,11 @@ template<typename _Tp>
       allocator(const allocator& __a) throw()
       : __allocator_base<_Tp>(__a) { }
 
-      // cxx14 适配（非 GCC 原文）：显式同型拷贝赋值。GCC 6.4 原文只有用户
-      // 声明拷贝构造，C++14 消费方在 tag 移动赋值路径（allocator 相等搬家）
-      // 中以 `__one = __two` 触发 -Werror=deprecated-copy —— 无状态分配器，
-      // 语义与隐式逐成员赋值等价。见 1.0.8 BUG-108-B-CORE-01。
+      // 拷贝赋值：保持平凡（同 new_allocator::operator= 的说明）。
+#if CXX14_TT_CXX11
       allocator&
-      operator=(const allocator&) throw()
-      { return *this; }
+      operator=(const allocator&) = default;
+#endif
 
       template<typename _Tp1>
         allocator(const allocator<_Tp1>&) throw() { }
