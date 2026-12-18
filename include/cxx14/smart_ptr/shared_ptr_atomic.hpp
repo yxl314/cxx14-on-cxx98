@@ -89,15 +89,19 @@ _Sp_lock(unsigned char __key)
 
   struct _Sp_locker
   {
-    _Sp_locker(const _Sp_locker&);
-    _Sp_locker& operator=(const _Sp_locker&);
-
     explicit
     _Sp_locker(const void*) ;
     _Sp_locker(const void*, const void*) ;
     ~_Sp_locker();
 
   private:
+    // GCC 6.4：`_Sp_locker(const _Sp_locker&) = delete;
+    //            _Sp_locker& operator=(const _Sp_locker&) = delete;`
+    // C++98 以「private 声明 + 不定义」等价封印（1.1.3 修复：此前误留在 public
+    // 段，拷贝在语法层可调用、失败推迟到链接期，违反 =delete 的编译期拒绝）。
+    _Sp_locker(const _Sp_locker&);
+    _Sp_locker& operator=(const _Sp_locker&);
+
     unsigned char _M_key1;
     unsigned char _M_key2;
 };
