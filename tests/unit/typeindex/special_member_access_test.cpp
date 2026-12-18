@@ -197,7 +197,7 @@ TEST(TypeIndexSpecialMembers, HashFunctorSpecialMembers)
       cxx14::is_same<ti_hash::argument_type, ti_type>::value>();
 
   // 运行期：默认构造的函子可调用；拷贝后仍可用。
-  const ti_hash hasher;
+  const ti_hash hasher = ti_hash();
   const ti_type value(typeid(ti_alpha));
   EXPECT_EQ(value.hash_code(), hasher(value));
   ti_hash copied(hasher);

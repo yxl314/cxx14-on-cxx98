@@ -598,7 +598,7 @@ TEST(VariadicConversion, PairDerivedAndLvalueConversion)
 
   typedef cxx14::variadic::construct<
       PairTarget, cxx14::typelist<Base, cxx14::typelist<int> > > pair_construct;
-  EXPECT_EQ(2, pair_construct::arity);
+  EXPECT_EQ(2, static_cast<int>(pair_construct::arity));
   EXPECT_TRUE((cxx14::is_same<pair_construct::value_type, PairTarget>::value));
   EXPECT_TRUE((cxx14::is_same<pair_construct::param1, const Base &>::value));
   EXPECT_TRUE((cxx14::is_same<pair_construct::param2, const int &>::value));

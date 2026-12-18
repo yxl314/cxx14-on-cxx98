@@ -162,8 +162,8 @@ TEST(ConstVolatileMove, ConstVolatileArrayBindingForms)
 // （move_traits<const T>::nothrow_move == 0），返回 const T&、不构造 tag。
 TEST(ConstVolatileMove, MoveIfNoexceptConstObjectUsesCopyFallback)
 {
-	EXPECT_EQ(0, cxx14::move_traits<const movable>::nothrow_move);
-	EXPECT_EQ(0, cxx14::move_traits<const copy_only>::nothrow_move);
+	EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<const movable>::nothrow_move));
+	EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<const copy_only>::nothrow_move));
 
 	movable::reset();
 	{

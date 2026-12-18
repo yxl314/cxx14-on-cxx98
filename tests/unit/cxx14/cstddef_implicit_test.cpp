@@ -8,8 +8,9 @@
 //
 // 覆盖维度（对齐 docs/验证/1.1.4/cstddef.md）：
 //   1. **explicit**：cstddef 公开面无构造函数/转换运算符 → 无 explicit 实体；
-//      `max_align_t` 为聚合（无用户构造），只接受聚合初始化（`= {}` / `= {0,0,0,0}`
-//      / 值初始化 / 拷贝初始化），**不接受** `max_align_t m = 0;` 之类的隐式转换
+//      `max_align_t` 为聚合（无用户构造），只接受聚合初始化（`= {0,0,0,0}` / 值初始化
+//      `= MaxAlign()`；空花括号 `= {}` 在旧 GCC 触发 -Wmissing-field-initializers）/
+//      拷贝初始化），**不接受** `max_align_t m = 0;` 之类的隐式转换
 //      （脑内/探针对拍 `is_convertible<int, max_align_t>` 为假；`= 0` 形式为 C++14
 //      与 C++98 一致的编译错误，无负向用例，见报告 §3）；
 //   2. **safe-bool**：cstddef 无 bool 转换运算符（`if (m)` / `bool b = m` /
@@ -125,9 +126,10 @@ TEST(CstddefImplicit, MaxAlignHasNoImplicitConversions)
 // ---------------------------------------------------------------------------
 TEST(CstddefImplicit, MaxAlignAggregateInitializationForms)
 {
-	// 空聚合初始化与全成员聚合初始化（cxx14::max_align_t 固定 4 个公开标量
-	// 成员；成员数属实现定义，见报告 B13）。
-	MaxAlign empty_initialized = {};
+	// 值初始化（`= MaxAlign()`，等价空花括号零初始化；旧 GCC 对空花括号触发
+	// -Wmissing-field-initializers）与全成员聚合初始化（cxx14::max_align_t 固定
+	// 4 个公开标量成员；成员数属实现定义，见报告 B13）。
+	MaxAlign empty_initialized = MaxAlign();
 	MaxAlign full_initialized = {0, 0, 0, 0};
 	(void)empty_initialized;
 	(void)full_initialized;
@@ -182,7 +184,7 @@ TEST(CstddefImplicit, NullAndZeroPointerConversions)
 	EXPECT_TRUE(null_pointer == static_cast<const void *>(0));
 
 	// 显式转换：空指针可赋给任意对象指针。
-	MaxAlign object = {};
+	MaxAlign object = MaxAlign();
 	MaxAlign *pointer = &object;
 	pointer = NULL;
 	EXPECT_TRUE(pointer == 0);

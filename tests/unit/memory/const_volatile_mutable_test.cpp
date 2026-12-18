@@ -157,7 +157,7 @@ TEST(MemoryConst, ConstAllocatorTraitsOperations)
   EXPECT_EQ(10, selected.max_size());
 
   // allocator_traits 全静态：const 对象上也能调用（无 this 依赖）。
-  const const_traits const_traits_object;
+  const const_traits const_traits_object = const_traits();
   EXPECT_EQ(static_cast<std::size_t>(9),
             const_traits_object.max_size(const_alloc));
 
@@ -198,7 +198,7 @@ TEST(MemoryConst, ConstPointerTraitsAndAddressofCv)
   EXPECT_EQ(&const_value, const_pointer_traits::pointer_to(const_value));
 
   // 全静态：const pointer_traits 对象上调用 pointer_to 可用。
-  const const_pointer_traits const_pointer_traits_object;
+  const const_pointer_traits const_pointer_traits_object = const_pointer_traits();
   EXPECT_EQ(&const_value,
             const_pointer_traits_object.pointer_to(const_value));
 

@@ -13,7 +13,7 @@
 //   2. `cxx14::max_align_t` 的**特殊成员**：C++14 [cstddef.syn] 要求 POD
 //      （trivial + standard-layout）→ 隐式（未声明）默认/拷贝/移动构造与赋值、
 //      平凡析构全部可用且平凡；非空、非多态、非抽象；
-//   3. **聚合性 + 公开成员访问**：`max_align_t m = {}` 与 4 元聚合初始化
+//   3. **聚合性 + 公开成员访问**：`max_align_t m = MaxAlign()` 值初始化与 4 元聚合初始化
 //      `= {0, 0, 0, 0}` 可用 —— 聚合初始化要求「无用户构造 + 无 private/protected
 //      非静态数据成员」（C++98 8.5.1 / C++11 [dcl.init.aggr]），以不命名内部
 //      成员的方式同时锁定「聚合」与「成员公开」；且可作基类（非 final）；
@@ -42,13 +42,13 @@ namespace
 template <typename A, typename B>
 struct same_type
 {
-	enum { value = 0 };
+	enum result { value = 0 };
 };
 
 template <typename A>
 struct same_type<A, A>
 {
-	enum { value = 1 };
+	enum result { value = 1 };
 };
 
 typedef cxx14::max_align_t MaxAlign;
@@ -157,9 +157,10 @@ TEST(CstddefSpecialMembers, MaxAlignSpecialMembersAreImplicitAndTrivial)
 TEST(CstddefSpecialMembers, MaxAlignIsAggregateWithPublicMembers)
 {
 	// 聚合初始化：要求「无用户声明构造函数」且「无非 public 非静态数据成员」。
-	// 空花括号 + 与 cxx14::max_align_t 固定成员数（4 个公开标量成员）等长的
+	// 值初始化（`= MaxAlign()`，等价空花括号的零初始化；旧 GCC 对空花括号触发
+	// -Wmissing-field-initializers）+ 与固定成员数（4 个公开标量成员）等长的
 	// 聚合初始化列表：不命名任何内部成员即可同时锁定「聚合性」与「成员公开」。
-	MaxAlign empty_initialized = {};
+	MaxAlign empty_initialized = MaxAlign();
 	MaxAlign full_initialized = {0, 0, 0, 0};
 	(void)empty_initialized;
 	(void)full_initialized;
@@ -168,7 +169,7 @@ TEST(CstddefSpecialMembers, MaxAlignIsAggregateWithPublicMembers)
 	MaxAlign value_initialized = MaxAlign();
 	MaxAlign default_initialized;
 	MaxAlign copied(value_initialized);
-	MaxAlign assigned = {};
+	MaxAlign assigned = MaxAlign();
 	assigned = copied;
 	(void)default_initialized;
 	(void)assigned;
@@ -195,21 +196,21 @@ TEST(CstddefSpecialMembers, MaxAlignIsAggregateWithPublicMembers)
 // ---------------------------------------------------------------------------
 TEST(CstddefSpecialMembers, NoDeletedOrPrivateSpecialMembers)
 {
-	MaxAlign a = {};
+	MaxAlign a = MaxAlign();
 	MaxAlign b(a);      // 拷贝构造（非 deleted/private）
-	MaxAlign c = {};    // 默认构造
+	MaxAlign c = MaxAlign();    // 默认构造（值初始化）
 	c = a;              // 拷贝赋值（非 deleted/private）
 	(void)b;
 	(void)c;
 
 	// 析构可用（作用域结束自动调用；trivial 析构）。
 	{
-		MaxAlign scoped = {};
+		MaxAlign scoped = MaxAlign();
 		(void)scoped;
 	}
 
 	// 常量对象与非常量对象间拷贝（cv 规则：const 源可拷贝到非 const 目标）。
-	const MaxAlign constant_source = {};
+	const MaxAlign constant_source = MaxAlign();
 	MaxAlign target(constant_source);
 	(void)target;
 

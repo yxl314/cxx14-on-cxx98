@@ -179,7 +179,7 @@ TEST(BitsetSpecialMembers, ReferencePublicOperations)
 TEST(BitsetSpecialMembers, HashSpecialMembers)
 {
   cxx14::hash< cxx14::bitset<8> > hasher;
-  const cxx14::hash< cxx14::bitset<8> > const_hasher;
+  const cxx14::hash< cxx14::bitset<8> > const_hasher = cxx14::hash< cxx14::bitset<8> >();
   cxx14::hash< cxx14::bitset<8> > copied(hasher);
   cxx14::hash< cxx14::bitset<8> > assigned;
   assigned = hasher;

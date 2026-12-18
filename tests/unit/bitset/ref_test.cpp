@@ -239,7 +239,7 @@ TEST(BitsetRef, StreamAndHashRvalue)
   EXPECT_EQ(std::string("00001111"), out.str());
 
   cxx14::hash< cxx14::bitset<8> > hasher;
-  const cxx14::hash< cxx14::bitset<8> > const_hasher;
+  const cxx14::hash< cxx14::bitset<8> > const_hasher = cxx14::hash< cxx14::bitset<8> >();
   EXPECT_EQ(hasher(cxx14::bitset<8>(bstest::u64_t(0x0FUL))),
             const_hasher(cxx14::bitset<8>(bstest::u64_t(0x0FUL))));
   EXPECT_EQ(hasher(cxx14::bitset<8>(bstest::u64_t(0x0FUL))),

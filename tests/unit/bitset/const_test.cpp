@@ -189,14 +189,14 @@ TEST(BitsetConst, ConstObjectCopyAndHash)
   EXPECT_EQ(source, assigned);
 
   cxx14::hash< cxx14::bitset<8> > hasher;
-  const cxx14::hash< cxx14::bitset<8> > const_hasher;
+  const cxx14::hash< cxx14::bitset<8> > const_hasher = cxx14::hash< cxx14::bitset<8> >();
   EXPECT_EQ(hasher(source), hasher(copied));
   EXPECT_EQ(const_hasher(source), const_hasher(copied));
   EXPECT_EQ(hasher(source), const_hasher(source));
 
   const cxx14::bitset<0> empty;
   cxx14::hash< cxx14::bitset<0> > empty_hasher;
-  const cxx14::hash< cxx14::bitset<0> > const_empty_hasher;
+  const cxx14::hash< cxx14::bitset<0> > const_empty_hasher = cxx14::hash< cxx14::bitset<0> >();
   EXPECT_EQ(0u, empty_hasher(empty));
   EXPECT_EQ(0u, const_empty_hasher(empty));
 }
