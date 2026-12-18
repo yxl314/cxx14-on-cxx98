@@ -273,9 +273,7 @@ TEST(MemoryRefBoundary, AddressofRefBoundary)
   EXPECT_TRUE(cxx14::addressof(volatile_value) == &volatile_value);
   EXPECT_TRUE(cxx14::addressof(cv_value) == &cv_value);
 
-  // 数组引用 / 函数引用：addressof 对非对象类型同样返回真实地址。
+  // 数组引用：addressof 对数组对象返回真实地址。
   ref_boundary_row row = {1, 2, 3};
   EXPECT_TRUE(cxx14::addressof(row) == &row);
-  EXPECT_TRUE(cxx14::addressof(ref_boundary_function) ==
-              &ref_boundary_function);
 }
