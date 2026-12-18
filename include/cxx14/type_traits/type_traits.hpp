@@ -117,6 +117,12 @@ struct is_enum;
 template <typename B, typename D>
 struct is_base_of;
 
+/* 前向声明（1.1.3 特殊成员/访问控制修复）：is_trivially_destructible 的实现
+   需要与 is_destructible 取交（见 detail::trivial_dtor_impl_base 注释）；定义在
+   文件后部，类模板体内的使用是依赖名，实例化发生在整份头解析完成之后。 */
+template <typename T>
+struct is_destructible;
+
 namespace detail
 {
 /* T* 能否构成：void、引用类型、cv/ref 限定函数类型不能构成指针。 */
@@ -2300,6 +2306,98 @@ template <typename From, typename To>
 struct constructible_ref_probe_safe<From, To, true> : false_type
 {
 };
+
+/* ── 可访问性感知的类目标构造/隐式转换探针（1.1.3 特殊成员/访问控制修复）──
+ *
+ * 背景：旧近似用 `test(const To&)` 引用绑定探针判断"源不同型 → 转换构造函数
+ * 场景"。当转换为 **不可访问（私有/受保护）转换构造函数** 时，重载决议中的
+ * 访问错误在 GCC 4.4–12 等无 __is_constructible 内建档**不参与替换失败**，
+ * 是硬编译错误——与 N1/N2「假阳性优先、绝不硬错误」策略矛盾（1.1.3 实测：
+ * `is_constructible<私有转换构造类, int>` 在模拟回退档直接编译失败）。
+ *
+ * 有表达式 SFINAE 的档（CXX14_TT_CONSTRUCT_EXPR_SFINAE，GCC 5+ 无内建档）：
+ *   * direct-init 探针 `To(declval<From>())`（explicit 构造参与、访问检查在
+ *     __typeof__ 直接上下文中为替换失败）→ is_constructible 语义；
+ *   * implicit 探针 `implicit_conversion_sink<To>(declval<From>())`（实参按值
+ *     传递 = 复制初始化，explicit 构造不参与、访问检查参与）→ is_convertible
+ *     语义。
+ * 无表达式 SFINAE 的档（GCC 4.4–4.9）：保持旧引用绑定探针（残余访问硬错误
+ * 边界，见契约 §2.2 与 docs/验证/1.1.3/type_traits.md 登记）。
+ * abominable（cv/ref 限定函数类型）源不存在构造/转换表达式，分派为假（同
+ * 1.1.2 修复）。 */
+template <typename To>
+void implicit_conversion_sink(To);
+
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+template <typename From, typename To>
+struct constructible1_direct_init_expr_impl
+{
+	template <typename F, typename T2>
+	static char test(typename constructible1_expr_id<
+	                     __typeof__(T2(declval<F>()))>::type *);
+
+	template <typename F, typename T2>
+	static char (&test(...))[2];
+
+	static const bool value = (sizeof(test<From, To>(0)) == 1);
+};
+
+template <typename From, typename To>
+const bool constructible1_direct_init_expr_impl<From, To>::value;
+
+template <typename From, typename To>
+struct is_convertible_implicit_expr_impl
+{
+	template <typename F, typename T2>
+	static char test(typename constructible1_expr_id<
+	                     __typeof__(implicit_conversion_sink<T2>(
+	                         declval<F>()))>::type *);
+
+	template <typename F, typename T2>
+	static char (&test(...))[2];
+
+	static const bool value = (sizeof(test<From, To>(0)) == 1);
+};
+
+template <typename From, typename To>
+const bool is_convertible_implicit_expr_impl<From, To>::value;
+#else
+template <typename From, typename To>
+struct constructible1_direct_init_expr_impl
+	: constructible_ref_probe_safe<From, To>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_implicit_expr_impl
+	: constructible_ref_probe_safe<From, To>
+{
+};
+#endif
+
+template <typename From, typename To,
+          bool = is_abominable_function<From>::value>
+struct constructible1_direct_init_expr
+	: constructible1_direct_init_expr_impl<From, To>
+{
+};
+
+template <typename From, typename To>
+struct constructible1_direct_init_expr<From, To, true> : false_type
+{
+};
+
+template <typename From, typename To,
+          bool = is_abominable_function<From>::value>
+struct is_convertible_implicit_expr
+	: is_convertible_implicit_expr_impl<From, To>
+{
+};
+
+template <typename From, typename To>
+struct is_convertible_implicit_expr<From, To, true> : false_type
+{
+};
 } // namespace type_traits
 } // namespace detail
 
@@ -2435,9 +2533,29 @@ struct is_convertible_rvalue_dispatch<From, To, 3>
 };
 #endif
 
+/* 值目标（非“非 const 左值引用”目标）的隐式转换探针选择（1.1.3 修复）：
+   有表达式 SFINAE（GCC 5+ 无 __is_convertible 内建档）时统一走
+   `implicit_conversion_sink<To>(declval<From>())`（复制初始化语义：explicit
+   转换不参与、访问检查参与且在 __typeof__ 直接上下文中为替换失败）——修复
+   私有/受保护转换运算符（`is_convertible<PrivConvOp, int>` 等）在旧按值探针
+   `test(To)` 中“访问错误 = 硬错误”的形态（1.1.3 实测 GCC5–9 回退档）。
+   无表达式 SFINAE 档（GCC 4.4–4.9）保持旧按值探针。 */
+#if defined(CXX14_TT_CONSTRUCT_EXPR_SFINAE)
+template <typename From, typename To>
+struct is_convertible_value_probe
+	: detail::type_traits::is_convertible_implicit_expr<From, To>
+{
+};
+#else
+template <typename From, typename To>
+struct is_convertible_value_probe : is_convertible_probe_safe<From, To>
+{
+};
+#endif
+
 template <typename From, typename To,
           bool = is_convertible_needs_rvalue_probe<From, To>::value>
-struct is_convertible_probe_select : is_convertible_probe_safe<From, To>
+struct is_convertible_probe_select : is_convertible_value_probe<From, To>
 {
 };
 
@@ -2490,7 +2608,7 @@ struct is_convertible_class_impl : is_convertible_probe_select<From, To>
 template <typename From, typename To,
           bool = detail::type_traits::constructible1_same_source<To, From>::value>
 struct is_convertible_class_same_source_impl
-	: detail::type_traits::constructible_ref_probe_safe<From, typename remove_cv<To>::type>
+	: detail::type_traits::is_convertible_implicit_expr<From, typename remove_cv<To>::type>
 {
 };
 
@@ -3133,7 +3251,7 @@ struct default_constructible_approx<T, true> : false_type
 template <typename T, typename A1,
           bool = detail::type_traits::constructible1_same_source<T, A1>::value>
 struct constructible1_class_approx
-	: detail::type_traits::constructible_ref_probe_safe<A1, typename remove_cv<T>::type>
+	: detail::type_traits::constructible1_direct_init_expr<A1, typename remove_cv<T>::type>
 {
 };
 
@@ -3261,23 +3379,59 @@ struct trivial_copy_assign_impl<T, true>
 };
 #endif
 
-/* 平凡析构。 */
+/* 平凡析构（1.1.3 特殊成员/访问控制修复）：
+   C++14 [meta.unary.prop] 的 is_trivially_destructible<T> 语义是
+   「is_destructible<T> 为真 **且** 析构平凡」；旧实现只看平凡性内建，导致
+   不可析构类型被误判平凡：
+     * GCC 的 legacy `__has_trivial_destructor` 对「析构 = delete / 不可访问的
+       默认化析构」返回**真**（实测 GCC 15：deleted/private-defaulted dtor 均 1，
+       std 为 0）——这是本缺陷在 C++14 标准模式下仍可复现的根因；
+     * `__is_trivially_destructible`（Clang/MSVC 档）对 deleted 析构返回假，
+       但按标准定义与 is_destructible 取交才能同时覆盖「私有/受保护默认析构」。
+   故对类/联合类型与 is_destructible 取交集；非类类型（标量/指针/函数）保持
+   原内建语义。数组在 trivial_dtor_dispatch 中按元素递归（已知界），无界数组
+   属标准 UB 域、按契约 §2.3 保持判真（与旧行为一致）。 */
 #if defined(CXX14_TT_TRIVIALLY_DESTRUCTIBLE)
 template <typename T>
-struct trivial_dtor_impl : integral_constant<bool, __is_trivially_destructible(T)>
+struct trivial_dtor_impl_base
+	: integral_constant<bool,
+	    (!(is_class<T>::value || is_union<T>::value)
+	     || is_destructible<T>::value)
+	    && __is_trivially_destructible(T)>
 {
 };
 #elif defined(CXX14_TT_CLASSIC)
 template <typename T>
-struct trivial_dtor_impl : integral_constant<bool, __has_trivial_destructor(T)>
+struct trivial_dtor_impl_base
+	: integral_constant<bool,
+	    (!(is_class<T>::value || is_union<T>::value)
+	     || is_destructible<T>::value)
+	    && __has_trivial_destructor(T)>
 {
 };
 #else
 template <typename T>
-struct trivial_dtor_impl : false_type
+struct trivial_dtor_impl_base : false_type
 {
 };
 #endif
+
+/* 已知界数组按元素递归（标准语义：数组可平凡析构 ⇔ 元素可平凡析构）；
+   未知界数组是不完整类型、属标准 UB 域，保持契约登记的判真行为。 */
+template <typename T, bool = is_array<T>::value>
+struct trivial_dtor_dispatch : trivial_dtor_impl_base<T>
+{
+};
+
+template <typename T, ::std::size_t N>
+struct trivial_dtor_dispatch<T[N], true> : trivial_dtor_dispatch<T>
+{
+};
+
+template <typename T>
+struct trivial_dtor_dispatch<T[], true> : true_type
+{
+};
 
 /* 不抛默认构造。 */
 #if defined(CXX14_TT_NOTHROW_CONSTRUCTIBLE)
@@ -4355,67 +4509,77 @@ struct is_destructible : detail::destructible_impl<T>
    __is_trivially_constructible 时精确；无内建时只认 0 元（平凡默认构造）与
    1 元拷贝形态（`const T&`/`T&`），其余恒假（保守假阴性）。 */
 template <typename T, typename A1 = detail::none, typename A2 = detail::none, typename A3 = detail::none, typename A4 = detail::none, typename A5 = detail::none, typename A6 = detail::none, typename A7 = detail::none, typename A8 = detail::none> struct is_trivially_constructible
-	: detail::trivial_construct_impl_8<T, A1, A2, A3, A4, A5, A6, A7, A8>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6, A7, A8>::value && detail::trivial_construct_impl_8<T, A1, A2, A3, A4, A5, A6, A7, A8>::value>
 {
 };
 
 template <typename T>
 struct is_trivially_constructible<T, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_0<T>
+	: integral_constant<bool, is_constructible<T>::value && detail::trivial_construct_impl_0<T>::value>
 {
 };
 
 template <typename T, typename A1>
 struct is_trivially_constructible<T, A1, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_1<T, A1>
+	: integral_constant<bool, is_constructible<T, A1>::value && detail::trivial_construct_impl_1<T, A1>::value>
 {
 };
 
 template <typename T, typename A1, typename A2>
 struct is_trivially_constructible<T, A1, A2, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_2<T, A1, A2>
+	: integral_constant<bool, is_constructible<T, A1, A2>::value && detail::trivial_construct_impl_2<T, A1, A2>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3>
 struct is_trivially_constructible<T, A1, A2, A3, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_3<T, A1, A2, A3>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3>::value && detail::trivial_construct_impl_3<T, A1, A2, A3>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct is_trivially_constructible<T, A1, A2, A3, A4, detail::none, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_4<T, A1, A2, A3, A4>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4>::value && detail::trivial_construct_impl_4<T, A1, A2, A3, A4>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 struct is_trivially_constructible<T, A1, A2, A3, A4, A5, detail::none, detail::none, detail::none>
-	: detail::trivial_construct_impl_5<T, A1, A2, A3, A4, A5>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5>::value && detail::trivial_construct_impl_5<T, A1, A2, A3, A4, A5>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
 struct is_trivially_constructible<T, A1, A2, A3, A4, A5, A6, detail::none, detail::none>
-	: detail::trivial_construct_impl_6<T, A1, A2, A3, A4, A5, A6>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6>::value && detail::trivial_construct_impl_6<T, A1, A2, A3, A4, A5, A6>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
 struct is_trivially_constructible<T, A1, A2, A3, A4, A5, A6, A7, detail::none>
-	: detail::trivial_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6, A7>::value && detail::trivial_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>::value>
 {
 };
 
-/* is_trivially_default_constructible（B）= is_trivially_constructible<T>。 */
+/* is_trivially_default_constructible（B）= is_trivially_constructible<T>。
+   1.1.3：与 is_default_constructible 取交（平凡构造必须蕴含可构造；老编译器
+   legacy 内建对不可访问析构/抽象类会假阳性）。 */
 template <typename T>
-struct is_trivially_default_constructible : is_trivially_constructible<T>
+struct is_trivially_default_constructible
+	: integral_constant<bool,
+	    is_default_constructible<T>::value
+	        && is_trivially_constructible<T>::value>
 {
 };
 
-/* is_trivially_copy_constructible（B）：见 trivial_copy_ctor_impl 的近似边界。 */
+/* is_trivially_copy_constructible（B）：见 trivial_copy_ctor_impl 的近似边界。
+   1.1.3：与 is_copy_constructible 取交（std 定义：可构造且构造平凡；老编译器
+   legacy __has_trivial_copy 对私有析构/抽象类等不可构造类型会假阳性）。 */
 template <typename T>
-struct is_trivially_copy_constructible : detail::trivial_copy_ctor_impl<T>
+struct is_trivially_copy_constructible
+	: integral_constant<bool,
+	    is_copy_constructible<T>::value
+	        && detail::trivial_copy_ctor_impl<T>::value>
 {
 };
 
@@ -4426,7 +4590,10 @@ struct is_trivially_copy_constructible : detail::trivial_copy_ctor_impl<T>
 #if CXX14_TT_CXX11
 template <typename T>
 struct is_trivially_move_constructible
-	: is_trivially_constructible<T, typename add_rvalue_reference<T>::type>
+	: integral_constant<bool,
+	    is_move_constructible<T>::value
+	        && is_trivially_constructible<T,
+	               typename add_rvalue_reference<T>::type>::value>
 {
 };
 #else
@@ -4437,16 +4604,25 @@ struct is_trivially_move_constructible : is_trivially_copy_constructible<T>
 #endif
 
 /* is_trivially_assignable<T, U>（B）：有 __is_trivially_assignable 时精确；
-   无内建时恒假（保守假阴性）。 */
+   无内建时恒假（保守假阴性）。1.1.3：与 is_assignable 取交（std 定义：
+   平凡赋值必须蕴含可赋值；老编译器 legacy 内建对不可赋值形态——数组、
+   const/引用成员、私有赋值——会假阳性）。 */
 template <typename T, typename U>
-struct is_trivially_assignable : detail::trivial_assign_impl<T, U>
+struct is_trivially_assignable
+	: integral_constant<bool,
+	    is_assignable<T, U>::value
+	        && detail::trivial_assign_impl<T, U>::value>
 {
 };
 
 /* is_trivially_copy_assignable（B）= is_trivially_assignable<T&, const T&>
-   （引用折叠）；无内建时用 __has_trivial_assign 近似。 */
+   （引用折叠）；无内建时用 __has_trivial_assign 近似。
+   1.1.3：与 is_copy_assignable 取交（不可赋值形态判假）。 */
 template <typename T>
-struct is_trivially_copy_assignable : detail::trivial_copy_assign_impl<T>
+struct is_trivially_copy_assignable
+	: integral_constant<bool,
+	    is_copy_assignable<T>::value
+	        && detail::trivial_copy_assign_impl<T>::value>
 {
 };
 
@@ -4457,8 +4633,10 @@ struct is_trivially_copy_assignable : detail::trivial_copy_assign_impl<T>
 #if CXX14_TT_CXX11
 template <typename T>
 struct is_trivially_move_assignable
-	: is_trivially_assignable<typename add_lvalue_reference<T>::type,
-	                          typename add_rvalue_reference<T>::type>
+	: integral_constant<bool,
+	    is_move_assignable<T>::value
+	        && is_trivially_assignable<typename add_lvalue_reference<T>::type,
+	                                   typename add_rvalue_reference<T>::type>::value>
 {
 };
 #else
@@ -4468,9 +4646,11 @@ struct is_trivially_move_assignable : is_trivially_copy_assignable<T>
 };
 #endif
 
-/* is_trivially_destructible（B）：见 trivial_dtor_impl 的近似边界。 */
+/* is_trivially_destructible（B）：见 trivial_dtor_impl_base 的近似边界。
+   1.1.3 起对类/联合与 is_destructible 取交（deleted/私有默认析构判假），
+   数组按元素递归（已知界）。 */
 template <typename T>
-struct is_trivially_destructible : detail::trivial_dtor_impl<T>
+struct is_trivially_destructible : detail::trivial_dtor_dispatch<T>
 {
 };
 
@@ -4502,67 +4682,77 @@ struct is_standard_layout : detail::standard_layout_impl<T>
    __is_nothrow_constructible 时精确；否则用经典 __has_nothrow_* 覆盖 0 元与
    1 元拷贝形态，其余恒假（保守假阴性）。 */
 template <typename T, typename A1 = detail::none, typename A2 = detail::none, typename A3 = detail::none, typename A4 = detail::none, typename A5 = detail::none, typename A6 = detail::none, typename A7 = detail::none, typename A8 = detail::none> struct is_nothrow_constructible
-	: detail::nothrow_construct_impl_8<T, A1, A2, A3, A4, A5, A6, A7, A8>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6, A7, A8>::value && detail::nothrow_construct_impl_8<T, A1, A2, A3, A4, A5, A6, A7, A8>::value>
 {
 };
 
 template <typename T>
 struct is_nothrow_constructible<T, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_0<T>
+	: integral_constant<bool, is_constructible<T>::value && detail::nothrow_construct_impl_0<T>::value>
 {
 };
 
 template <typename T, typename A1>
 struct is_nothrow_constructible<T, A1, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_1<T, A1>
+	: integral_constant<bool, is_constructible<T, A1>::value && detail::nothrow_construct_impl_1<T, A1>::value>
 {
 };
 
 template <typename T, typename A1, typename A2>
 struct is_nothrow_constructible<T, A1, A2, detail::none, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_2<T, A1, A2>
+	: integral_constant<bool, is_constructible<T, A1, A2>::value && detail::nothrow_construct_impl_2<T, A1, A2>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3>
 struct is_nothrow_constructible<T, A1, A2, A3, detail::none, detail::none, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_3<T, A1, A2, A3>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3>::value && detail::nothrow_construct_impl_3<T, A1, A2, A3>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
 struct is_nothrow_constructible<T, A1, A2, A3, A4, detail::none, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_4<T, A1, A2, A3, A4>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4>::value && detail::nothrow_construct_impl_4<T, A1, A2, A3, A4>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5>
 struct is_nothrow_constructible<T, A1, A2, A3, A4, A5, detail::none, detail::none, detail::none>
-	: detail::nothrow_construct_impl_5<T, A1, A2, A3, A4, A5>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5>::value && detail::nothrow_construct_impl_5<T, A1, A2, A3, A4, A5>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6>
 struct is_nothrow_constructible<T, A1, A2, A3, A4, A5, A6, detail::none, detail::none>
-	: detail::nothrow_construct_impl_6<T, A1, A2, A3, A4, A5, A6>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6>::value && detail::nothrow_construct_impl_6<T, A1, A2, A3, A4, A5, A6>::value>
 {
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4, typename A5, typename A6, typename A7>
 struct is_nothrow_constructible<T, A1, A2, A3, A4, A5, A6, A7, detail::none>
-	: detail::nothrow_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>
+	: integral_constant<bool, is_constructible<T, A1, A2, A3, A4, A5, A6, A7>::value && detail::nothrow_construct_impl_7<T, A1, A2, A3, A4, A5, A6, A7>::value>
 {
 };
 
-/* is_nothrow_default_constructible（B）= is_nothrow_constructible<T>。 */
+/* is_nothrow_default_constructible（B）= is_nothrow_constructible<T>。
+   1.1.3：与 is_default_constructible 取交（不抛构造必须蕴含可构造；老编译器
+   legacy __has_nothrow_constructor 对抽象类/不可访问析构会假阳性）。 */
 template <typename T>
-struct is_nothrow_default_constructible : is_nothrow_constructible<T>
+struct is_nothrow_default_constructible
+	: integral_constant<bool,
+	    is_default_constructible<T>::value
+	        && is_nothrow_constructible<T>::value>
 {
 };
 
-/* is_nothrow_copy_constructible（B）：见 nothrow_copy_ctor_impl 的近似边界。 */
+/* is_nothrow_copy_constructible（B）：见 nothrow_copy_ctor_impl 的近似边界。
+   1.1.3：与 is_copy_constructible 取交（std 定义：可拷贝且不抛；老编译器
+   legacy __has_nothrow_copy 对私有析构/抽象类等不可构造类型会假阳性）。 */
 template <typename T>
-struct is_nothrow_copy_constructible : detail::nothrow_copy_ctor_impl<T>
+struct is_nothrow_copy_constructible
+	: integral_constant<bool,
+	    is_copy_constructible<T>::value
+	        && detail::nothrow_copy_ctor_impl<T>::value>
 {
 };
 
@@ -4575,7 +4765,10 @@ struct is_nothrow_copy_constructible : detail::nothrow_copy_ctor_impl<T>
 #if CXX14_TT_CXX11
 template <typename T>
 struct is_nothrow_move_constructible
-	: is_nothrow_constructible<T, typename add_rvalue_reference<T>::type>
+	: integral_constant<bool,
+	    is_move_constructible<T>::value
+	        && is_nothrow_constructible<T,
+	               typename add_rvalue_reference<T>::type>::value>
 {
 };
 #else
@@ -4586,15 +4779,23 @@ struct is_nothrow_move_constructible : is_nothrow_copy_constructible<T>
 #endif
 
 /* is_nothrow_assignable<T, U>（B）：有 __is_nothrow_assignable 时精确；
-   无内建时恒假（保守假阴性）。 */
+   无内建时恒假（保守假阴性）。1.1.3：与 is_assignable 取交（不抛赋值必须
+   蕴含可赋值；老编译器 legacy 内建对数组/const 成员等会假阳性）。 */
 template <typename T, typename U>
-struct is_nothrow_assignable : detail::nothrow_assign_impl<T, U>
+struct is_nothrow_assignable
+	: integral_constant<bool,
+	    is_assignable<T, U>::value
+	        && detail::nothrow_assign_impl<T, U>::value>
 {
 };
 
-/* is_nothrow_copy_assignable（B）：无内建时用 __has_nothrow_assign 近似。 */
+/* is_nothrow_copy_assignable（B）：无内建时用 __has_nothrow_assign 近似。
+   1.1.3：与 is_copy_assignable 取交（不可赋值形态判假）。 */
 template <typename T>
-struct is_nothrow_copy_assignable : detail::nothrow_copy_assign_impl<T>
+struct is_nothrow_copy_assignable
+	: integral_constant<bool,
+	    is_copy_assignable<T>::value
+	        && detail::nothrow_copy_assign_impl<T>::value>
 {
 };
 
@@ -4605,8 +4806,10 @@ struct is_nothrow_copy_assignable : detail::nothrow_copy_assign_impl<T>
 #if CXX14_TT_CXX11
 template <typename T>
 struct is_nothrow_move_assignable
-	: is_nothrow_assignable<typename add_lvalue_reference<T>::type,
-	                        typename add_rvalue_reference<T>::type>
+	: integral_constant<bool,
+	    is_move_assignable<T>::value
+	        && is_nothrow_assignable<typename add_lvalue_reference<T>::type,
+	                                 typename add_rvalue_reference<T>::type>::value>
 {
 };
 #else
