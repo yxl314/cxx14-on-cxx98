@@ -283,9 +283,8 @@ TEST(FunctionalBind, ExplicitResultType)
   cxx14::bind<void>(&functional_test::free_sum1, 3)();
   cxx14::bind<void>(&functional_test::free_sum8, 1, 2, 3, 4, 5, 6, 7, 8)();
 
-  // B 类边界：本实现的 _Bind_result 只提供非 const operator()（契约 #29/#30
-  // 写「const operator() 同基类」；实测无 const 重载，见交付报告「差异」）。
-  // 因此 bind<R> 结果按非 const 对象调用，由上方用例覆盖。
+  // _Bind_result 的 const operator() 由回归 HUNT-R1-C6-02 补齐（契约 #29/#30）；
+  // const 对象调用见 tests/unit/functional/const_test.cpp（1.1.1 const 属性版）。
 }
 
 // CONTRACT: functional:30
