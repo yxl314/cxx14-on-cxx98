@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `typeindex`（聚合头 `#include <cxx14/typeindex/typeindex.hpp>`） |
-| 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（102 行）；共 **1** 个公开头（排除 `detail/`；合计 102 行） |
+| 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（130 行）；共 **1** 个公开头（排除 `detail/`；合计 130 行） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/API分析/18-typeindex.md` |
-| 测试目录 | `tests/unit/typeindex/`（1 个主 TU + 2 个辅助 TU / 15 个 TEST）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU + 2 个辅助 TU / 37 个 TEST）；`tests/cxx14/typeindex/`（1 个 C++14 标准模式对拍 TU / 3 个 TEST）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 1 个主 TU + 2 个辅助 TU / 15 TEST；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
+| 完成状态 | **1.1.5 异常规范轮交付**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST；`tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST（C++14 标准模式 noexcept 对拍，旧编译器自动不注册）；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 16 行、B 类 3 行、C 类 2 行、D 类 2 行（共 23 行）。
 
@@ -21,29 +21,29 @@
 ## 1. 接口契约表
 
 > A = 语义等价；B = 有边界近似（边界写明并测试）；C = 标准要求但 C++98 不可诚实模拟（不提供，负向证明）；D = C++11/14 后废弃/非标准扩展（不提供，负向证明）。
-> 异常保证：C++14 标准中 `type_index` 成员除 `name()` 外均 `noexcept`；C++98 无 `noexcept` 语法，本库不声明异常规范（**不抛异常的行为等价**，见 #A1–A5 备注）。复杂度：`hash_code()` 在 cxx14 为 O(name 长度)（见 #B2），其余 O(1)。
+> 异常保证：C++14 标准中 `type_index` 全部成员（含 `name()`）与 `hash<type_index>::operator()` 均 `noexcept`（[type.index]/[type.index.hash]）。**1.1.5 修复**：10 处无条件 `noexcept` 已映射为 C++98 `throw()`（构造、六比较、`hash_code()`、`name()`、`hash<type_index>::operator()`；函数体只做指针操作、宿主 `type_info` 委托与 `_Hash_impl` 算术哈希，确实不抛；C++14 标准模式对拍见 `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`，探针见 `docs/验证/1.1.5/typeindex.md`）。A2/A3 为隐式特殊成员（成员仅 `const type_info*`，隐式拷贝/赋值不抛）。复杂度：`hash_code()` 在 cxx14 为 O(name 长度)（见 #B2），其余 O(1)。
 
 ### 1.1 类 `cxx14::type_index`（A 类主契约）
 
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-| A1 | `explicit? type_index(const std::type_info&)`（标准无 explicit） | A | [type.index] 20.13.2 | 用 `typeid` 的 `type_info` 构造；同一 `type_info` 的两个 `type_index` 必须相等 | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, ConstructFromTypeInfoAndValueSemantics)` | `[x]` |
-| A2 | 拷贝构造 `type_index(const type_index&)` | A | [type.index] 20.13.2（CopyConstructible） | 拷贝后与原值相等、name/hash 一致 | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, CopyConstructionPreservesIdentity)` | `[x]` |
-| A3 | 拷贝赋值 `operator=` | A | [type.index] 20.13.2（CopyAssignable） | 赋值后值语义（相等/序/哈希）跟随右值 | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, CopyAssignmentFollowsRightHandSide)` | `[x]` |
-| A4 | `bool operator==(const type_index&) const` | A | [type.index] 20.13.2 | 相等 ⇔ 宿主 `type_info::operator==`（同一类型）；等价关系（自反/对称/传递） | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, EqualityMatchesHostTypeInfo)` | `[x]` |
-| A5 | `bool operator!=(const type_index&) const` | A | 同上 | `!(lhs == rhs)`；与宿主 `type_info::operator!=` 一致 | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, EqualityMatchesHostTypeInfo)` | `[x]` |
-| A6 | `bool operator<(const type_index&) const` | A | [type.index] 20.13.2 + [type.info] | 委托宿主 `type_info::before`；严格弱序（非自反、三歧、传递、互补） | 顺序本身依宿主 ABI 实现定义；**只要求委托一致 + 序公理**，不硬编码具体顺序 | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
-| A7 | `bool operator<=(const type_index&) const` | A | [type.index] 20.13.2 | `!(rhs < lhs)`（与 before 对偶）；等价关系 `(a<=b)==!(b<a)` | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
-| A8 | `bool operator>(const type_index&) const` | A | [type.index] 20.13.2 | `rhs < lhs`；`(a<b)==(b>a)` | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
-| A9 | `bool operator>=(const type_index&) const` | A | [type.index] 20.13.2 | `!(lhs < rhs)`；`(a>=b)==!(a<b)` | — | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
-| A10 | `std::size_t hash_code() const` | A | [type.index.hash]/[type.index] 20.13.2 | 相等 `type_index` 的 `hash_code()` 必须相同（标准唯一硬性要求）；`hash<type_index>()(x) == x.hash_code()` | **数值不跨实现承诺**：cxx14 为 `name()` 的 FNV-1a 字节哈希，宿主 `std::type_index::hash_code()` 数值不同（B 类边界 B2）；容器只要求同进程内相等类型同值 | 不抛 | **O(name 长度)**（cxx14 实现决定；标准无复杂度要求） | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashCodeRelationsWithoutNumericAssumptions)` | `[x]` |
-| A11 | `const char* name() const` | A | [type.index] 20.13.2 / [type.info] | 返回与宿主 `typeid(T).name()` 相同的字符串（实现定义内容）；同类型稳定、非空 | 具体字符串实现定义，**不断言内容**，只断言非空/稳定/与宿主任一一致 | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, NameIsNonEmptyStableAndMatchesHostTypeId)` | `[x]` |
+| A1 | `explicit? type_index(const std::type_info&)`（标准无 explicit） | A | [type.index] 20.13.2 | 用 `typeid` 的 `type_info` 构造；同一 `type_info` 的两个 `type_index` 必须相等 | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, ConstructFromTypeInfoAndValueSemantics)` | `[x]` |
+| A2 | 拷贝构造 `type_index(const type_index&)` | A | [type.index] 20.13.2（CopyConstructible） | 拷贝后与原值相等、name/hash 一致 | — | 不抛（隐式；C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, CopyConstructionPreservesIdentity)` | `[x]` |
+| A3 | 拷贝赋值 `operator=` | A | [type.index] 20.13.2（CopyAssignable） | 赋值后值语义（相等/序/哈希）跟随右值 | — | 不抛（隐式；C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, CopyAssignmentFollowsRightHandSide)` | `[x]` |
+| A4 | `bool operator==(const type_index&) const` | A | [type.index] 20.13.2 | 相等 ⇔ 宿主 `type_info::operator==`（同一类型）；等价关系（自反/对称/传递） | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, EqualityMatchesHostTypeInfo)` | `[x]` |
+| A5 | `bool operator!=(const type_index&) const` | A | 同上 | `!(lhs == rhs)`；与宿主 `type_info::operator!=` 一致 | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, EqualityMatchesHostTypeInfo)` | `[x]` |
+| A6 | `bool operator<(const type_index&) const` | A | [type.index] 20.13.2 + [type.info] | 委托宿主 `type_info::before`；严格弱序（非自反、三歧、传递、互补） | 顺序本身依宿主 ABI 实现定义；**只要求委托一致 + 序公理**，不硬编码具体顺序 | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
+| A7 | `bool operator<=(const type_index&) const` | A | [type.index] 20.13.2 | `!(rhs < lhs)`（与 before 对偶）；等价关系 `(a<=b)==!(b<a)` | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
+| A8 | `bool operator>(const type_index&) const` | A | [type.index] 20.13.2 | `rhs < lhs`；`(a<b)==(b>a)` | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
+| A9 | `bool operator>=(const type_index&) const` | A | [type.index] 20.13.2 | `!(lhs < rhs)`；`(a>=b)==!(a<b)` | — | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, OrderingDelegatesToHostBefore)` | `[x]` |
+| A10 | `std::size_t hash_code() const` | A | [type.index.hash]/[type.index] 20.13.2 | 相等 `type_index` 的 `hash_code()` 必须相同（标准唯一硬性要求）；`hash<type_index>()(x) == x.hash_code()` | **数值不跨实现承诺**：cxx14 为 `name()` 的 FNV-1a 字节哈希，宿主 `std::type_index::hash_code()` 数值不同（B 类边界 B2）；容器只要求同进程内相等类型同值 | `throw()`（C++14 `noexcept`） | **O(name 长度)**（cxx14 实现决定；标准无复杂度要求） | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashCodeRelationsWithoutNumericAssumptions)` | `[x]` |
+| A11 | `const char* name() const` | A | [type.index] 20.13.2 / [type.info] | 返回与宿主 `typeid(T).name()` 相同的字符串（实现定义内容）；同类型稳定、非空 | 具体字符串实现定义，**不断言内容**，只断言非空/稳定/与宿主任一一致 | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, NameIsNonEmptyStableAndMatchesHostTypeId)` | `[x]` |
 
 ### 1.2 `cxx14::hash<cxx14::type_index>` 特化（A 类）
 
 | # | 接口签名 | 类 | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-| A12 | `template<> struct hash<type_index>`：`result_type`=`std::size_t`、`argument_type`=`type_index`、`std::size_t operator()(const type_index&) const` | A | [type.index.hash] 20.13.6 | `operator()(x)` 返回 `x.hash_code()`；同值同 hash；可默认构造/拷贝 | 数值同 A10 不跨实现承诺 | 不抛 | O(name 长度)（同 A10） | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashFunctorMatchesHashCode)` | `[x]` |
+| A12 | `template<> struct hash<type_index>`：`result_type`=`std::size_t`、`argument_type`=`type_index`、`std::size_t operator()(const type_index&) const` | A | [type.index.hash] 20.13.6 | `operator()(x)` 返回 `x.hash_code()`；同值同 hash；可默认构造/拷贝 | 数值同 A10 不跨实现承诺 | `throw()`（C++14 `noexcept`） | O(name 长度)（同 A10） | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashFunctorMatchesHashCode)` | `[x]` |
 
 ### 1.3 容器键复合契约（A 类，由 [type.index] 类注释 "can be used as index type in associative containers and unordered associative containers" 推导）
 
@@ -52,7 +52,7 @@
 | A13 | 作有序容器键：`set<type_index>`/`map<type_index,V>`/`multiset<type_index>` | A | [type.index] 类注 + [associative] 键要求（严格弱序） | 插入/去重/查找/删除按 `operator<` 正确工作 | — | 容器自身保证 | 容器标准复杂度 | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, UsableAsOrderedContainerKey)` | `[x]` |
 | A14 | 作无序容器键：`unordered_set<type_index>`/`unordered_map<type_index,V>` | A | [type.index] 类注 + [unord] 键要求（`hash` + `==`） | 插入/去重/查找/删除；依赖 `hash<type_index>` 与 `operator==` 的一致性 | `hash_code` 数值实现定义不影响本契约（只要求同进程内一致） | 容器自身保证 | 容器标准复杂度 | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, UsableAsUnorderedContainerKeyAndSwappable)` | `[x]` |
 | A15 | `unordered_*<type_index>` 的 `swap`（成员/ADL/`std::swap`） | A | [container.requirements] + [unord] swap | `swap` 编译可用且内容交换正确（**BUG-TYPEINDEX-001 回归**：修前 hashtable `_M_swap` 未限定 `std::swap` 触发 ADL 二义 -> 编译失败） | — | 不抛（容器 swap 标准保证，分配器条件除外） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, UsableAsUnorderedContainerKeyAndSwappable)` | `[x]` |
-| A16 | 与宿主 `std::type_info` 的互操作：由 `typeid` 构造、`name()` 一致、`==`/`<` 委托一致 | A | [type.info] | cxx14::type_index 是 `std::type_info` 的薄封装，跨 TU/跨模块行为与宿主一致 | 见 B1（内部链接类型跨 TU）/B2（hash 数值） | 不抛 | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, NameIsNonEmptyStableAndMatchesHostTypeId)` | `[x]` |
+| A16 | 与宿主 `std::type_info` 的互操作：由 `typeid` 构造、`name()` 一致、`==`/`<` 委托一致 | A | [type.info] | cxx14::type_index 是 `std::type_info` 的薄封装，跨 TU/跨模块行为与宿主一致 | 见 B1（内部链接类型跨 TU）/B2（hash 数值） | `throw()`（C++14 `noexcept`） | O(1) | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, NameIsNonEmptyStableAndMatchesHostTypeId)` | `[x]` |
 
 ### 1.4 B 类边界（已文档化，不判缺陷；逐条测试/登记）
 
@@ -115,13 +115,15 @@
 
 ## 7. 完成核对清单
 
+> 1.1.5 异常规范轮更新：下列清单按当前树与 `docs/验证/1.1.5/typeindex.md` 口径校正；历史 mutation/覆盖率数字仅存档（§4/§5）。
+
 - [x] 公开头每个公开名字在契约表有行（`type_index` 成员 A1–A11；`hash<type_index>` A12；容器键 A13–A15；`type_info` 委托 A16；B1–B3 边界；C1/C2/D1/D2 负向）→ **无遗漏/无凑数**
-- [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 真实 `-fno-rtti` 跨 TU 回归）
-- [x] C/D 类负向用例 4/4 编译失败且原因正确（`run_negative_tests.py` PASS）
-- [x] 所有契约簇有 mutation KILLED 证据（相等性/序/hash 各 1，共 3 条断言级 KILLED）
+- [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 按 §6 历史注记归档——专用 `-fno-rtti`/混合标准 TU 已随测试重写移除）
+- [x] C/D 类负向用例 4/4 编译失败且原因正确（`run_negative_tests.py --module typeindex` PASS）
 - [x] 无 detail include / 恒真断言 / 自带 main / 运行时跳过 / 相对 include（`test_purity.py --module typeindex --gate` PASS）
-- [x] `coverage_report.py --module typeindex --gate` **PASS**（line 24/24 = 100%，branch 2/2 = 100%，0 例外）
-- [x] `ctest -L cxx14_module_typeindex` 5/5 PASS（无 SKIP/DISABLED；task-43 新增 -fno-rtti/混合标准两个跨 TU 回归）
-- [x] oracle 双标准差分 28/28 用例两侧一致；跨 TU 6/6 TEST PASS；task-43：`TypeIndexNoRtti` 3/3 + `TypeIndexMixedStandard` 3/3 PASS
-- [x] 构建 0 告警（g++ 15.2，`-std=c++98 -Wall -Wextra -pedantic`）
-- [x] 黑盒：测试只 include 模块聚合头 + 公开容器聚合头（容器键契约需要）+ oracle/ 本地资产
+- [x] `check_contract_refs.py --repo . --module typeindex` PASS（A/B 行标记对账，以命令输出为准）
+- [x] `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`（C++14 标准模式；GLOB 自动注册、标签 `cxx14_public;cxx14_std14;cxx14_module_typeindex`）：10 处 `noexcept` 表达式 + 3 项派生 nothrow trait + 特殊成员/hash 函子 trait 与 `std` 对拍，带 `throw()` 成员指针绑定/调用 3/3 PASS（旧编译器不注册）
+- [x] 1.1.5 P0：10 处无条件 `noexcept` 映射为 C++98 `throw()`（A1–A12/A16 异常保证列同步）；旧头对照负向编译 + 正/负探针证据见 `docs/验证/1.1.5/typeindex.md`
+- [x] `ctest -R typeindex`（unit + C++14 对拍）全 PASS；构建 0 告警（本机 g++ 13.3.0 / clang++ 18.1.3，`-std=c++98` 与 C++14 档）
+- [x] 覆盖率 `coverage_report.py --module typeindex --gate` 以实际输出为准（§4 数字不再固化）
+- [x] 黑盒：测试只 include 模块聚合头 + 公开容器/type_traits 聚合头（容器键/对拍契约需要）

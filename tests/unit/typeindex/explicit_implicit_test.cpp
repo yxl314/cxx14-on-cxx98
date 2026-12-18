@@ -32,7 +32,9 @@
 //
 // 纯 C++98：不拼写 `T&&`/`noexcept`/`= delete`；C++14 语言模式下的
 // `std::move`/`static_cast<T&&>` 行为由 docs/验证/1.1.4/typeindex.md 的
-// 58 项探针矩阵承担。已知 P1（noexcept 族，继承 1.1.3 登记）不在本测试断言。
+// 58 项探针矩阵承担。1.1.5 已将 10 处无条件 noexcept 映射为 C++98 `throw()`
+// （契约 A1–A12/A16）；C++14 对拍见 tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp，
+// C++98 档 nothrow trait 在旧编译器上仍为近似（B 边界），故本测试不断言其值。
 
 #include <gtest/gtest.h>
 
