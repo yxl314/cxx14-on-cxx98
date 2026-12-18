@@ -44,6 +44,9 @@
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/move/detail/traits_minimal_include.hpp>
 #include <cxx14/move/detail/aligned_buffer_include.hpp>
+/* 1.1.4：tag 的派生→基类/cv 隐式转换谓词复用 type_traits::is_convertible
+   （底层模块，无环；aligned_buffer 已传递引入，这里显式声明依赖）。 */
+#include <cxx14/type_traits/type_traits.hpp>
 
 /* 取真实地址（绕过用户重载的一元 operator&）：tag 必须缓存被标记对象的真实
    地址。用户类型合法重载 operator&（COM/CComPtr 风格代理/句柄）时，裸 &v 会
@@ -207,6 +210,14 @@ struct tag_value<T&>
 {
 	typedef T type;
 	typedef T& reference;
+};
+
+// void 惰性特化：tag<void> 占位不标记对象；tag 转换构造的 SFINAE 谓词在实参为
+// tag<void> 时只取 tag_value<void>::type（不形成 void& 硬错误）。
+template<>
+struct tag_value<void>
+{
+	typedef void type;
 };
 
 // ---------------------------------------------------------------------------
@@ -424,6 +435,24 @@ public:
 	// （1.1.2 ref 边界：函数引用/函数类型标签）。
 	explicit tag(_M_value_type& v)
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(v)) { }
+
+	// 1.1.4（explicit/隐式转换版）：C++14 的 `T&&` 在调用点执行标准的
+	// 「派生→基类 / cv 限定」隐式转换（`Base b(std::move(derived))`、
+	// `Base&& r = std::move(derived)`、`const Base&& r = std::move(x)`）。
+	// tag<T> 是 T&& 的 C++98 载体，补同形转换构造：仅当被标记对象的归一指针
+	// 可隐式转为目标指针（Derived*→Base*、T*→const T* 等）时可用；反向（去 cv、
+	// 向下、不相关类型、私有/二义基类）由 is_convertible 判假，保持编译期拒绝。
+	// 非 explicit：与 std 派生→基类/cv 转换的隐式方向一致；普通左值仍不能隐式
+	// 变 tag（值构造 explicit 不变，契约 #28），故不会放宽「移动必须显式」。
+	// 注：`const Base& r = cxx14::move(derived)` 仍需 tag→Base 的第二重转换
+	// （C++98 copy-init 只允许一次用户定义转换），不在本入口能力内，见 B 边界。
+	template<typename _Up>
+	tag(const tag<_Up>& __o,
+	    typename move_detail::enable_if<
+	      ::cxx14::is_convertible<
+	        typename move_detail::tag_value<_Up>::type*,
+	        _M_value_type*>::value>::type* = 0)
+		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(__o.get())) { }
 
 	// 注意返回引用（不是 const 引用）：即使拿到的是 const tag<T>&，
 	// 被标记的对象也必须允许被搬空。T 为引用类型时返回同一引用。
