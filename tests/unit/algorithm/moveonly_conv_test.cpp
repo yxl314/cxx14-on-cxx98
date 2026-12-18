@@ -153,7 +153,7 @@ struct int_pred_functor
 struct ptr_pred_functor
 {
   const void* operator()(int value) const
-  { return (value % 2 == 0) ? static_cast<const void*>(&value) : 0; }
+  { return (value % 2 == 0) ? reinterpret_cast<const void*>(1) : 0; }
 };
 
 struct int_less
