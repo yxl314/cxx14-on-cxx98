@@ -96,12 +96,12 @@ TEST(FunctionalNoexcept, FunctionUnconditionalNoexcept)
 
   // 默认构造 / tag 移动构造 / tag 移动赋值 / swap / 非成员 swap。
   EXPECT_TRUE(noexcept(nullary_function()));
-  // 注意：表达式 `cxx14::move(f)` 先构造 move 模块的 tag<function> 临时量，
-  // 该 tag 构造未标 noexcept（跨模块边界），故按声明层断言 tag 路径：
+  // 1.1.5 move 模块已为 tag<T>(T&) 与转换 tag 构造补 throw()（跨模块 X-1 采纳），
+  // 故 `cxx14::move(f)` 载体链本身 noexcept，`function(tag)` 移动构造/赋值亦 noexcept。
   EXPECT_TRUE(noexcept(nullary_function(std::declval<cxx14::tag<nullary_function> >())));
   EXPECT_TRUE(noexcept(f = std::declval<cxx14::tag<nullary_function> >()));
-  EXPECT_FALSE(noexcept(nullary_function(cxx14::move(f))));
-  EXPECT_FALSE(noexcept(f = cxx14::move(g)));
+  EXPECT_TRUE(noexcept(nullary_function(cxx14::move(f))));
+  EXPECT_TRUE(noexcept(f = cxx14::move(g)));
   EXPECT_TRUE(noexcept(f.swap(g)));
   EXPECT_TRUE(noexcept(cxx14::swap(f, g)));
 
@@ -288,7 +288,6 @@ TEST(FunctionalNoexcept, MemFnNoexcept)
   // 负向对照：GCC 6.4 __invoke 本身无 noexcept，条件 noexcept 求值为 false；
   // 对成员数据调用在 GCC 6.4 同样 false（GCC 13 起才 true，参考漂移）。
   mem_fn_const mf = cxx14::mem_fn(&C::f);
-  mem_fn_data md = cxx14::mem_fn(&C::data);
   EXPECT_FALSE(noexcept(mf(c)));
   EXPECT_FALSE(noexcept(cxx14::mem_fn(&C::f)(c)));
   EXPECT_FALSE(noexcept(cxx14::mem_fn(&C::data)(c)));
