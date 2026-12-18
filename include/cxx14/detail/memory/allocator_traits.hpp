@@ -290,8 +290,13 @@ struct allocator_traits
   // GCC: max_size 在 a.max_size() 良构时用它，否则回退
   // numeric_limits<size_type>::max() / sizeof(value_type)（LWG2466）；C++98 用
   // sizeof 重载探测 + 双分支分派。
+  // 1.1.5 P0：GCC 6.4 `bits/alloc_traits.h:366`（通用）与 `:495`（allocator
+  // 特化）均声明 `max_size(...) noexcept`，C++14 [allocator.traits.members] 亦
+  // 为无条件 noexcept；如实补 throw()（C++11+ 即 noexcept(true)）。若用户
+  // 分配器的 max_size() 自身可抛，按标准契约 terminate（与 GCC 同，不是条件
+  // noexcept 被误写成无条件）。
   static size_type
-  max_size(const _Alloc& __a)
+  max_size(const _Alloc& __a) throw()
   {
     return _S_max_size(__a,
 	cxx14::integral_constant<bool, __alloc_has_max_size<_Alloc>::value>());
