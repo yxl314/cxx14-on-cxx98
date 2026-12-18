@@ -38,6 +38,12 @@
 // 只按 const `operator()` 调用、普通绑定实参按 const 左值传递、嵌套 bind 走
 // `_bind_mu(const _Bind<_Sig>&, ...)`；修复 const 绑定对象在真 const 对象上
 // 调用非 const 可调用体的 UB，与 C++14 libstdc++ const 档可调用面一致。
+// 1.1.3（特殊成员/访问控制版）：`_Bind` / `_Bind_result` 的数据成员
+// （`_M_f` / `_M_bN`）改为 private —— 对齐 C++14 libstdc++（class 声明、成员
+// 私有；本库为 struct，此前默认公开）。同时二者拷贝赋值改为 **private 未定义
+// 声明**：C++14 参考中 move 构造存在使拷贝赋值被隐式删除，不允许 `b1 = b2`；
+// C++98 档用 private 未定义近似（错误形态为访问错误而非 "deleted function"，
+// 登记 P2）。缓存区成员仅由本类模板自身（含 tag 移动构造）访问。
 // 1.1.2（ref 限定属性版）：`_Bind` / `_Bind_result` 的 operator() 在既有
 // `_A&` 实参族之外补 `const _A&` 实参族（0~8 元 × 非 const/const 对象档）：
 // 右值实参与显式 const 左值实参按 const& 近似绑定（C++98 无转发引用/移动语义，
@@ -898,6 +904,13 @@ struct _Bind<_Functor()>
 {
   typedef _Bind<_Functor()> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
 
 public:
@@ -1318,6 +1331,13 @@ struct _Bind<_Functor(_B0)>
 {
   typedef _Bind<_Functor(_B0)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
 
@@ -1726,6 +1746,13 @@ struct _Bind<_Functor(_B0, _B1)>
 {
   typedef _Bind<_Functor(_B0, _B1)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -2135,6 +2162,13 @@ struct _Bind<_Functor(_B0, _B1, _B2)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -2545,6 +2579,13 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -2956,6 +2997,13 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -3368,6 +3416,13 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -3781,6 +3836,13 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -4195,6 +4257,13 @@ struct _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
 {
   typedef _Bind<_Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -4613,6 +4682,13 @@ struct _Bind_result<_Result, _Functor()>
   typedef _Bind_result<_Result, _Functor()> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
 
 public:
@@ -5013,6 +5089,13 @@ struct _Bind_result<_Result, _Functor(_B0)>
   typedef _Bind_result<_Result, _Functor(_B0)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
 
@@ -5414,6 +5497,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -5816,6 +5906,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -6219,6 +6316,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -6623,6 +6727,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -7028,6 +7139,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -7434,6 +7552,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;
@@ -7841,6 +7966,13 @@ struct _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)>
   typedef _Bind_result<_Result, _Functor(_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7)> __self_type;
   typedef _Result result_type;
 
+private:
+  /* 1.1.3：C++14 libstdc++ 的 _Bind/_Bind_result 以 class 声明，
+     `_M_f`/`_M_bound_args` 为私有；且其 move 构造使拷贝赋值被隐式
+     删除。C++98 档用 private 未定义声明近似（错误形态为访问错误，
+     与 =delete 的「deleted function」诊断不同，登记 P2）。缓存区
+     内部实现只由本类模板自身（含 tag 移动构造）访问。 */
+  __self_type& operator=(const __self_type&);
   _Functor _M_f;
   _B0 _M_b0;
   _B1 _M_b1;

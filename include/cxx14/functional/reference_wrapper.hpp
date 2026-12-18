@@ -307,17 +307,13 @@ public:
   {
   }
 
-  reference_wrapper(const reference_wrapper& __inref)
-      : _M_data(__inref._M_data)
-  {
-  }
-
-  reference_wrapper&
-  operator=(const reference_wrapper& __inref)
-  {
-    _M_data = __inref._M_data;
-    return *this;
-  }
+  // 1.1.3（特殊成员/访问控制轮）：C++14 的
+  //   reference_wrapper(const reference_wrapper&) = default;
+  //   reference_wrapper& operator=(const reference_wrapper&) = default;
+  // 在本类改由**隐式特殊成员**承担（C++98 无 =default 语法）：不写拷贝构造/
+  // 拷贝赋值，保留编译器生成的逐成员拷贝（仅一个指针成员），从而恢复与 C++14
+  // 一致的平凡拷贝（trivially copyable）属性；语义与手写逐成员拷贝相同。
+  // 注意：用户声明模板构造不会抑制隐式拷贝构造/拷贝赋值。
 
   operator _Tp&() const { return this->get(); }
 
