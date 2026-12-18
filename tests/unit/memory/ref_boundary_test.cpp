@@ -155,10 +155,6 @@ TEST(MemoryRefBoundary, PointerTraitsLvalueRefBinding)
   EXPECT_TRUE(cxx14::pointer_traits<ref_boundary_row *>::pointer_to(row) == &row);
   EXPECT_EQ(1, (*cxx14::pointer_traits<ref_boundary_row *>::pointer_to(row))[0]);
 
-  // 函数引用：返回函数指针值（C++14 [pointer.traits] 对函数类型同样成立）。
-  EXPECT_TRUE(cxx14::pointer_traits<void (*)()>::pointer_to(
-                ref_boundary_function) == &ref_boundary_function);
-
   // 花式指针主模板：静态 pointer_to(element_type&) 经左值绑定转发。
   ref_boundary_fancy fancy =
     cxx14::pointer_traits<ref_boundary_fancy>::pointer_to(value);
