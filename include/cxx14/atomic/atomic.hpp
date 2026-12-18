@@ -1300,8 +1300,12 @@ using namespace detail::atomic_builtin_shim;
       // Requires __int_type convertible to _M_i.
       inline CXX14_ATOMIC_BASE(__int_type __i) throw() : _M_i (__i) { }
 
-      operator __int_type() const throw()
-      { return load(); }
+      /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（见 volatile 区）。
+       * C++98 [stmt.switch]/2 要求“恰有一个到整型/枚举的转换函数”；双份
+       * （const 与 const volatile）会使 Clang -std=c++98 下 `switch (atomic<int>)`
+       * 报 multiple conversions（GCC 与 C++11+ 模式接受）。单一 const volatile
+       * 转换对非 volatile / const / volatile / const volatile 对象均可用，
+       * 1.1.1 的 volatile 转换语义保持不变。 */
 
       __int_type
       operator=(__int_type __i) throw()
@@ -1410,7 +1414,9 @@ using namespace detail::atomic_builtin_shim;
 
       /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
        * volatile/const volatile 对象上的完整操作族；去 cv 后复用同一
-       * seq_cst 成员实现（见文件头「C++14 volatile 重载」说明）。 */
+       * seq_cst 成员实现（见文件头「C++14 volatile 重载」说明）。
+       * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态（非 volatile
+       * 对象亦可调用；C++98 单转换函数规则下 switch 等语境可用）。 */
       operator __int_type() const volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
@@ -1555,8 +1561,8 @@ using namespace detail::atomic_builtin_shim;
       // Requires __pointer_type convertible to _M_p.
       inline CXX14_ATOMIC_BASE(__pointer_type __p) throw() : _M_p (__p) { }
 
-      operator __pointer_type() const throw()
-      { return load(); }
+      /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
+       * 规则；非 volatile 对象亦可调用；见整型基类同名说明）。 */
 
       __pointer_type
       operator=(__pointer_type __p) throw()
@@ -1628,7 +1634,8 @@ using namespace detail::atomic_builtin_shim;
       fetch_sub(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
-      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
+      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
+       * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
       operator __pointer_type() const volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
@@ -1725,8 +1732,8 @@ using namespace detail::atomic_builtin_shim;
     operator=(bool __i) throw()
     { return _M_base.operator=(__i); }
 
-    operator bool() const throw()
-    { return _M_base.load(); }
+    /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
+     * 规则；非 volatile 对象亦可调用）。 */
 
     bool
     is_lock_free() const throw() { return _M_base.is_lock_free(); }
@@ -1756,6 +1763,7 @@ using namespace detail::atomic_builtin_shim;
     operator=(bool __i) volatile throw()
     { return const_cast<atomic*>(this)->operator=(__i); }
 
+    /* 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
     operator bool() const volatile throw()
     { return const_cast<atomic*>(this)->load(); }
 
@@ -1810,8 +1818,8 @@ using namespace detail::atomic_builtin_shim;
       typedef _Tp* value_type;
       typedef ::std::ptrdiff_t difference_type;
 
-      operator __pointer_type() const throw()
-      { return __pointer_type(_M_b); }
+      /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
+       * 规则；非 volatile 对象亦可调用）。 */
 
       __pointer_type
       operator=(__pointer_type __p) throw()
@@ -1873,7 +1881,8 @@ using namespace detail::atomic_builtin_shim;
       fetch_sub(ptrdiff_t __d) throw()
       { return _M_b.fetch_sub(__d); }
 
-      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
+      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
+       * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
       operator __pointer_type() const volatile throw()
       { return const_cast<atomic*>(this)->load(); }
 
