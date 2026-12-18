@@ -15,6 +15,7 @@
 
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/error/error.hpp>
+#include <cxx14/type_traits/type_traits.hpp>
 
 #include <stdexcept>
 
@@ -291,23 +292,32 @@ TEST(Future, TagMoveSwapForms)
 }
 
 // CONTRACT: concurrency:15
-// B 类边界（头注释文档化）：C++98 无法依赖 return-by-value 移动构造，**拷贝构造**
-// 按 auto_ptr 风格“转移共享状态”（源变 invalid）；**拷贝赋值**自 1.0.8 起为
-// private 封印（等价 std `= delete`），转移改用 tag 赋值（见下）。
+// 1.1.3：future 的**所有对象拷贝路径**与 std 对齐为 move-only —— 拷贝构造
+// （此前 auto_ptr 风格公开转移，B 类边界）与拷贝赋值均为 private 未定义封印；
+// C++98 return-by-value / prvalue 初始化经 `_Future_ref` 载体完成，用户侧转移
+// 只保留 `cxx14::move(f)` 的 tag 载体构造/赋值。
 TEST(Future, CopyTransfersStateForCxx98Return)
 {
-  // C++98 return-by-value 需要可访问拷贝构造：B 边界为“公开转移”（源变 invalid）。
+  // return-by-value / prvalue 初始化：载体构造可用（不需要可访问拷贝构造）。
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
-  cxx14::future<int> g(f);
+  EXPECT_TRUE(f.valid());
+
+  // 左值拷贝（含 auto_ptr 风格）在编译期被拒绝（与 std `= delete` 同向）。
+  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::future<int>,
+                                   cxx14::future<int> &>::value));
+  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<
+                           cxx14::future<int> >::value));
+  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<
+                           cxx14::future<int> >::value));
+
+  // 转移语义由 tag 载体提供（C++11 future 移动构造/赋值等价物）。
+  cxx14::future<int> g(cxx14::move(f));
   EXPECT_FALSE(f.valid());
   EXPECT_TRUE(g.valid());
   p.set_value(19);
   EXPECT_EQ(19, g.get());
 
-  // 1.0.8 B 收口：拷贝赋值改为 private 未定义封印（与 std `= delete` 同为
-  // 编译期拒绝，负向用例 neg_future_copy_assign.cpp 锁定）；转移语义由 tag
-  // 赋值提供，与 C++11 future 的移动赋值效果一致。
   cxx14::promise<int> p2;
   cxx14::future<int> f2 = p2.get_future();
   cxx14::future<int> g2;
