@@ -46,15 +46,28 @@ TEST(VariadicForward, ValueConstRef)
   EXPECT_EQ(2, q->copies);
   delete q;
 
-  // 值元素按 const A& 转发：目标同时有 int& / const int& 两个构造函数时，
-  // 非 const 重载必须无法胜出（const 引用表达式不能绑定 int&）。
+  // 1.1.2（ref 轮）：值元素按「转发折叠近似」接收 —— 非 const 左值实参走
+  // 左值族（A&），目标同时有 int& / const int& 两个构造函数时选中 int&
+  // （C++14 `new T(lvalue)` 的语义）；右值/const 左值仍走 const A& 族。
   int value = 5;
   typedef cxx14::typelist<int> int_list1;
   vtest::ConstPicky* r =
     cxx14::variadic::construct<vtest::ConstPicky, int_list1>::apply(value);
-  EXPECT_TRUE(r->bound_to_const_reference);
-  EXPECT_EQ(5, value); // const 绑定不修改实参
+  EXPECT_FALSE(r->bound_to_const_reference);
+  EXPECT_EQ(5, value); // 目标仅记录绑定类别，不修改实参
   delete r;
+
+  vtest::ConstPicky* rvalue_binding =
+    cxx14::variadic::construct<vtest::ConstPicky, int_list1>::apply(5);
+  EXPECT_TRUE(rvalue_binding->bound_to_const_reference);
+  delete rvalue_binding;
+
+  const int const_value = 6;
+  vtest::ConstPicky* const_binding =
+    cxx14::variadic::construct<vtest::ConstPicky, int_list1>::apply(
+        const_value);
+  EXPECT_TRUE(const_binding->bound_to_const_reference);
+  delete const_binding;
 }
 
 // CONTRACT: variadic:22
