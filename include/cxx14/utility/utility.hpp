@@ -59,7 +59,7 @@ namespace cxx14
 #define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 struct piecewise_construct_t
 {
-    explicit piecewise_construct_t() {}
+    explicit piecewise_construct_t() throw() {}
 };
 static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
 #endif
@@ -95,20 +95,20 @@ struct __pair_get<0>
     // 返回类型不能写 `_Tp1&`（_Tp1 为引用时形成引用的引用），否则 pair<T&,U&>
     // 的 get 在重载消解阶段被丢弃（no matching function）。
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_lref<_Tp1>::type __get(pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_lref<_Tp1>::type __get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
     static typename __pair_param<_Tp1>::type
-    __const_get(const pair<_Tp1, _Tp2> &__pair)
+    __const_get(const pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static tag<_Tp1> __move_get(pair<_Tp1, _Tp2> &__pair)
+    static tag<_Tp1> __move_get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         // GCC `return std::move(__pair.first);` 的 C++98 等价：tag<T>(T&) 直接
         // 绑定元素左值，平凡/非平凡元素都成立（不能写 cxx14::move(...)：move()
@@ -121,20 +121,20 @@ template <>
 struct __pair_get<1>
 {
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_lref<_Tp2>::type __get(pair<_Tp1, _Tp2> &__pair)
+    static typename __pair_lref<_Tp2>::type __get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
     static typename __pair_param<_Tp2>::type
-    __const_get(const pair<_Tp1, _Tp2> &__pair)
+    __const_get(const pair<_Tp1, _Tp2> &__pair) throw()
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static tag<_Tp2> __move_get(pair<_Tp1, _Tp2> &__pair)
+    static tag<_Tp2> __move_get(pair<_Tp1, _Tp2> &__pair) throw()
     {
         return tag<_Tp2>(__pair.second);
     }
@@ -161,7 +161,7 @@ struct __pair_rvalue_get_result<_Tp, true>
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type)
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type) throw()
 {
     return __pair_get<_Int>::__move_get(__pair);
 }
@@ -169,7 +169,7 @@ __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type)
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type)
+__pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type) throw()
 {
     return __pair_get<_Int>::__get(__pair);
 }
@@ -177,28 +177,28 @@ __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type)
 // 按类型右值 get 分派（first / second 两个位置）。
 template <typename _Tp, typename _Up>
 inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type)
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type) throw()
 {
     return __pair_get<0>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
 inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type)
+__pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type) throw()
 {
     return __pair_get<0>::__get(__pair);
 }
 
 template <typename _Tp, typename _Up>
 inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type)
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type) throw()
 {
     return __pair_get<1>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
 inline typename __pair_rvalue_get_result<_Tp>::type
-__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type)
+__pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) throw()
 {
     return __pair_get<1>::__get(__pair);
 }
@@ -209,7 +209,7 @@ __pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type)
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename detail::__pair_lref<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(pair<_Tp1, _Tp2> &__pr)
+get(pair<_Tp1, _Tp2> &__pr) throw()
 {
     return detail::__pair_get<_Int>::__get(__pr);
 }
@@ -217,7 +217,7 @@ get(pair<_Tp1, _Tp2> &__pr)
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename detail::__pair_param<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(const pair<_Tp1, _Tp2> &__pr)
+get(const pair<_Tp1, _Tp2> &__pr) throw()
 {
     return detail::__pair_get<_Int>::__const_get(__pr);
 }
@@ -225,7 +225,7 @@ get(const pair<_Tp1, _Tp2> &__pr)
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
 inline typename detail::__pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
-get(const tag<pair<_Tp1, _Tp2> > &__pr)
+get(const tag<pair<_Tp1, _Tp2> > &__pr) throw()
 {
     // GCC get(pair&&) 返回 tuple_element::type&&：引用元素经引用折叠仍是原引用
     // （pair<T&,U> 的 get<0>(move(p)) 返回 T& 并可写穿 referent），非引用元素是
@@ -245,28 +245,28 @@ get(const tag<pair<_Tp1, _Tp2> > &__pr)
 // T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义（编译期错误）。
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_lref<_Tp>::type
-get(pair<_Tp, _Up> &__pr)
+get(pair<_Tp, _Up> &__pr) throw()
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_param<_Tp>::type
-get(const pair<_Tp, _Up> &__pr)
+get(const pair<_Tp, _Up> &__pr) throw()
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_lref<_Tp>::type
-get(pair<_Up, _Tp> &__pr)
+get(pair<_Up, _Tp> &__pr) throw()
 {
     return __pr.second;
 }
 
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_param<_Tp>::type
-get(const pair<_Up, _Tp> &__pr)
+get(const pair<_Up, _Tp> &__pr) throw()
 {
     return __pr.second;
 }
@@ -276,7 +276,7 @@ get(const pair<_Up, _Tp> &__pr)
 // tag<T>）。T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义。
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_rvalue_get_result<_Tp>::type
-get(const tag<pair<_Tp, _Up> > &__pr)
+get(const tag<pair<_Tp, _Up> > &__pr) throw()
 {
     return detail::__pair_bytype_rvalue_get_first(
         __pr.get(),
@@ -285,7 +285,7 @@ get(const tag<pair<_Tp, _Up> > &__pr)
 
 template <typename _Tp, typename _Up>
 inline typename detail::__pair_rvalue_get_result<_Tp>::type
-get(const tag<pair<_Up, _Tp> > &__pr)
+get(const tag<pair<_Up, _Tp> > &__pr) throw()
 {
     return detail::__pair_bytype_rvalue_get_second(
         __pr.get(),
