@@ -30,6 +30,12 @@
 // bad_function_call / _Nocopy_types / _Any_data / _Manager_operation /
 // _Function_base（含 _Base_manager/_Ref_manager）/ _Function_handler /
 // function<_Res(_ArgTypes...)> / 比较与 swap。
+// 1.1.4（explicit/safe-bool/隐式转换版）：`function::operator bool` 由普通
+// `operator bool()` 改为**安全 bool（成员函数指针）**惯用法（`_Bool_type` /
+// `_Bool_dummy` / `operator _Bool_type`）——对齐 C++14 `explicit operator bool`
+// 的可表达近似：`if (f)`/`!f`/`static_cast<bool>(f)`/`f == 0`/`f == nullptr`
+// 可用；`int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文转换被拒绝。
+// B 边界：C++98 无 explicit 转换函数，`bool b = f;` 仍可编译（契约 #43 B）。
 // C++98 词汇替换：变参 function -> 0~8 元定长特化；_M_invoker 变参类型 ->
 // 按元数定长函数指针；function(function&&) -> tag<function> 重载（O(1) 接管
 // _M_functor）；noexcept/constexpr/=delete/std::forward 删除或改 tag/rvalue；
@@ -2951,7 +2957,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()() const
@@ -3133,7 +3148,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1) const
@@ -3315,7 +3339,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2) const
@@ -3497,7 +3530,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3) const
@@ -3679,7 +3721,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4) const
@@ -3861,7 +3912,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5) const
@@ -4043,7 +4103,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6) const
@@ -4225,7 +4294,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7) const
@@ -4407,7 +4485,16 @@ public:
     __f._M_invoker = __tmp_invoker;
   }
 
-  operator bool() const { return !this->_M_empty(); }
+  // 1.1.4（explicit/safe-bool）：C++14 `explicit operator bool() const noexcept`
+  // 的 C++98 近似——安全 bool（成员函数指针）惯用法。`if (f)` / `!f` /
+  // `static_cast<bool>(f)` / `f == 0` /（C++14 模式）`f == nullptr` 可用；
+  // `int i = f`、`f + 1`、`f == 1`、`f == true` 等非 bool 上下文隐式转换在
+  // 重载决议期被拒绝。B 边界：C++98 无法表达 explicit 转换函数，`bool b = f;`
+  // 仍可编译（契约 #43 B）。
+  typedef void (function::*_Bool_type)() const;
+  void _Bool_dummy() const { }
+  operator _Bool_type() const
+  { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8) const

@@ -33,6 +33,12 @@
 // （_M_f/_M_bound_args 语义保留，tuple 存储 -> _B0.._B(N-1) 直接成员）；转发
 // 引用/decltype 结果类型 -> _Weak_result_type_or_void；_Mu 的变参 operator() ->
 // 按元数 0~8 的 _bind_mu 自由函数重载。
+// 1.1.4（explicit/safe-bool/隐式转换版）：`_Bind` / `_Bind_result` 的取值构造
+// （`_Functor` 形参族及 `_Bind` 的 `tag<_Functor>` 形参族）补 `explicit` ——
+// 对齐 C++14 libstdc++（`functional:968/973/1144/1149` 的 `explicit _Bind(...)` /
+// `explicit _Bind_result(...)`）：可调用体/绑定实参到 binder 的隐式转换被禁止；
+// `bind()`/`bind<R>()` 内部 direct-init 与拷贝/移动构造（`tag<__self_type>` 载体，
+// 对齐 C++14 非 explicit 的 move ctor）不变。
 // 1.1.1（const/volatile/mutable 属性版）：`_Bind` / `_Bind_result` 的 const
 // operator() 由「const_cast 转发非 const 版本」改为 const 调用路径 —— 可调用体
 // 只按 const `operator()` 调用、普通绑定实参按 const 左值传递、嵌套 bind 走
@@ -914,7 +920,7 @@ private:
   _Functor _M_f;
 
 public:
-  _Bind(_Functor __f)
+  explicit _Bind(_Functor __f)
       : _M_f(__f)
   {
   }
@@ -929,7 +935,7 @@ public:
 
   // 可调用体的 tag 形参入口（std::bind 的 bind(std::move(f), ...) 形态）。
   // 纯拷贝可调用体无 tag 移动构造时由 _Bind_tag_init 退化为拷贝。
-  _Bind(const cxx14::tag<_Functor>& __f)
+  explicit _Bind(const cxx14::tag<_Functor>& __f)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f))
   {
   }
@@ -1342,7 +1348,7 @@ private:
   _B0 _M_b0;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0)
+  explicit _Bind(_Functor __f, const _B0& __b0)
       : _M_f(__f), _M_b0(__b0)
   {
   }
@@ -1353,7 +1359,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0)
   {
   }
@@ -1758,7 +1764,7 @@ private:
   _B1 _M_b1;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1)
   {
   }
@@ -1769,7 +1775,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1)
   {
   }
@@ -2175,7 +2181,7 @@ private:
   _B2 _M_b2;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
   }
@@ -2186,7 +2192,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
   }
@@ -2593,7 +2599,7 @@ private:
   _B3 _M_b3;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
   }
@@ -2604,7 +2610,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
   }
@@ -3012,7 +3018,7 @@ private:
   _B4 _M_b4;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
   }
@@ -3023,7 +3029,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
   }
@@ -3432,7 +3438,7 @@ private:
   _B5 _M_b5;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
   }
@@ -3443,7 +3449,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
   }
@@ -3853,7 +3859,7 @@ private:
   _B6 _M_b6;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
   }
@@ -3864,7 +3870,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
   }
@@ -4275,7 +4281,7 @@ private:
   _B7 _M_b7;
 
 public:
-  _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
+  explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {
   }
@@ -4286,7 +4292,7 @@ public:
   {
   }
 
-  _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
+  explicit _Bind(const cxx14::tag<_Functor>& __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
       : _M_f(detail::callable::_Bind_tag_init<_Functor>::_M_get(__f)), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {
   }
@@ -4692,7 +4698,7 @@ private:
   _Functor _M_f;
 
 public:
-  _Bind_result(_Functor __f)
+  explicit _Bind_result(_Functor __f)
       : _M_f(__f)
   {
   }
@@ -5100,7 +5106,7 @@ private:
   _B0 _M_b0;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0)
+  explicit _Bind_result(_Functor __f, const _B0& __b0)
       : _M_f(__f), _M_b0(__b0)
   {
   }
@@ -5509,7 +5515,7 @@ private:
   _B1 _M_b1;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1)
   {
   }
@@ -5919,7 +5925,7 @@ private:
   _B2 _M_b2;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
   }
@@ -6330,7 +6336,7 @@ private:
   _B3 _M_b3;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
   }
@@ -6742,7 +6748,7 @@ private:
   _B4 _M_b4;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
   }
@@ -7155,7 +7161,7 @@ private:
   _B5 _M_b5;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
   }
@@ -7569,7 +7575,7 @@ private:
   _B6 _M_b6;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
   }
@@ -7984,7 +7990,7 @@ private:
   _B7 _M_b7;
 
 public:
-  _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
+  explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {
   }
