@@ -18,11 +18,13 @@
     <cxx14/cxx14.hpp>，不要直接包含 typelist.hpp / detail 细头。
 
     B 类边界（部分可模拟，不得假装与 C++14 等价）：元数上限 0~8（全库统一，
-    9 元及以上无特化 → 使用处编译失败，不静默截断、不私扩）；实参按 const A&
-    （引用元素按引用）转发，不模拟转发引用/引用折叠，移动语义把类型表该元写成
-    cxx14::tag<X> 并在调用点显式 cxx14::move(x)；跨 std 边界只能拷贝；C 类
-    可变参数模板语法/initializer_list/参数包展开/引用折叠/完美转发不模拟，
-    D 类废弃接口不提供。
+    9 元及以上无特化 → 使用处编译失败，不静默截断、不私扩）；1.1.2（ref 轮）
+    起实参按左右值分两族近似转发：非 const 左值走“左值族”（A& / volatile A& /
+    A(&)[N] / 成员指针 M&，对齐 C++14 对左值的折叠），右值与 const 左值走
+    `const A&` 族（C++14 对右值为 A&&，C++98 不模拟移动）；混合左右值实参逐位
+    折叠仍不模拟（B）；移动/独占语义把类型表该元写成 cxx14::tag<X> 并在调用点
+    显式 cxx14::move(x)；跨 std 边界只能拷贝；C 类可变参数模板语法/
+    initializer_list/参数包展开/引用折叠/完美转发不模拟，D 类废弃接口不提供。
 */
 
 #include <cstddef>
@@ -132,6 +134,90 @@ struct construct_param<R(A1, A2, A3, A4, A5, A6, A7, A8)>
 	typedef R (&type)(A1, A2, A3, A4, A5, A6, A7, A8);
 };
 
+/* ---- 1.1.2 ref 轮：左值实参族（转发引用折叠近似）所需的极简元函数 ----
+   本模块刻意不依赖 type_traits：same / remove_ref / enable_if 只服务
+   construct 的左右值转发。 */
+
+/* 最小同型判定（与 typelist.hpp 的 cxx14::detail::same 语义相同）。 */
+template <typename _A, typename _B>
+struct same
+{
+	enum
+	{
+		value = false
+	};
+};
+
+template <typename _A>
+struct same<_A, _A>
+{
+	enum
+	{
+		value = true
+	};
+};
+
+template <typename _T>
+struct remove_ref
+{
+	typedef _T type;
+};
+
+template <typename _T>
+struct remove_ref<_T&>
+{
+	typedef _T type;
+};
+
+template <bool _B, typename _T = void>
+struct enable_if
+{
+};
+
+template <typename _T>
+struct enable_if<true, _T>
+{
+	typedef _T type;
+};
+
+/* 左值实参族形参类型（C++14 转发引用对左值的折叠近似）：
+     * 值元素 A（非 cv）      → A&（目标按非 const 左值接收）；
+     * const / volatile / cv 元素 → 保留元素 cv 的引用（const A& / volatile A& 等）；
+     * 引用元素 A&             → A&（保持引用语义）；
+     * 数组元素 A[N]           → A(&)[N]（顶层不加 const，对齐转发折叠）；
+     * 函数元素 R(A...)        → R(&)(A...)（函数不能加 cv，主模板即 A&）；
+     * 成员指针 / 其它类类型   → A&。
+   右值与 const 左值仍由 `construct_param` 的 `const A&` 族接收（不模拟移动）。 */
+template <typename A>
+struct construct_param_lvalue
+{
+	typedef A& type;
+};
+
+template <typename A>
+struct construct_param_lvalue<A&>
+{
+	typedef A& type;
+};
+
+template <typename A>
+struct construct_param_lvalue<A const>
+{
+	typedef A const& type;
+};
+
+template <typename A>
+struct construct_param_lvalue<A volatile>
+{
+	typedef A volatile& type;
+};
+
+template <typename A>
+struct construct_param_lvalue<A const volatile>
+{
+	typedef A const volatile& type;
+};
+
 } // namespace detail
 
 /** 构造分派器。
@@ -195,6 +281,35 @@ struct construct<T, typelist<A1, null_type> >
 	{
 		return ::new (storage) T(a1);
 	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value
+		};
+	};
+
+	template <typename _P1>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1>::value, T*>::type
+	apply(_P1& a1)
+	{
+		return new T(a1);
+	}
+
+	template <typename _P1>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1>::value, T*>::type
+	in_place(void* storage, _P1& a1)
+	{
+		return ::new (storage) T(a1);
+	}
 };
 
 template <typename T, typename A1, typename A2>
@@ -216,6 +331,36 @@ struct construct<T, typelist<A1, typelist<A2, null_type> > >
 	}
 
 	static T* in_place(void* storage, param1 a1, param2 a2)
+	{
+		return ::new (storage) T(a1, a2);
+	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2>::value, T*>::type
+	apply(_P1& a1, _P2& a2)
+	{
+		return new T(a1, a2);
+	}
+
+	template <typename _P1, typename _P2>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2)
 	{
 		return ::new (storage) T(a1, a2);
 	}
@@ -245,6 +390,37 @@ struct construct<
 	{
 		return ::new (storage) T(a1, a2, a3);
 	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3)
+	{
+		return new T(a1, a2, a3);
+	}
+
+	template <typename _P1, typename _P2, typename _P3>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3)
+	{
+		return ::new (storage) T(a1, a2, a3);
+	}
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4>
@@ -271,6 +447,38 @@ struct construct<
 
 	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
 					   param4 a4)
+	{
+		return ::new (storage) T(a1, a2, a3, a4);
+	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+	typedef typename detail::construct_param_lvalue<A4>::type lparam4;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3, typename _P4>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3, _P4& a4)
+	{
+		return new T(a1, a2, a3, a4);
+	}
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3, _P4& a4)
 	{
 		return ::new (storage) T(a1, a2, a3, a4);
 	}
@@ -307,6 +515,39 @@ struct construct<
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5);
 	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+	typedef typename detail::construct_param_lvalue<A4>::type lparam4;
+	typedef typename detail::construct_param_lvalue<A5>::type lparam5;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5)
+	{
+		return new T(a1, a2, a3, a4, a5);
+	}
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5)
+	{
+		return ::new (storage) T(a1, a2, a3, a4, a5);
+	}
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4,
@@ -338,6 +579,40 @@ struct construct<
 
 	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
 					   param4 a4, param5 a5, param6 a6)
+	{
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6);
+	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+	typedef typename detail::construct_param_lvalue<A4>::type lparam4;
+	typedef typename detail::construct_param_lvalue<A5>::type lparam5;
+	typedef typename detail::construct_param_lvalue<A6>::type lparam6;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6)
+	{
+		return new T(a1, a2, a3, a4, a5, a6);
+	}
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6);
 	}
@@ -377,6 +652,41 @@ struct construct<
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7);
 	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+	typedef typename detail::construct_param_lvalue<A4>::type lparam4;
+	typedef typename detail::construct_param_lvalue<A5>::type lparam5;
+	typedef typename detail::construct_param_lvalue<A6>::type lparam6;
+	typedef typename detail::construct_param_lvalue<A7>::type lparam7;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6, _P7>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6, _P7& a7)
+	{
+		return new T(a1, a2, a3, a4, a5, a6, a7);
+	}
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6, _P7>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6, _P7& a7)
+	{
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7);
+	}
 };
 
 template <typename T, typename A1, typename A2, typename A3, typename A4,
@@ -413,6 +723,42 @@ struct construct<
 	static T* in_place(void* storage, param1 a1, param2 a2, param3 a3,
 					   param4 a4, param5 a5, param6 a6, param7 a7,
 					   param8 a8)
+	{
+		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7, a8);
+	}
+
+	typedef typename detail::construct_param_lvalue<A1>::type lparam1;
+	typedef typename detail::construct_param_lvalue<A2>::type lparam2;
+	typedef typename detail::construct_param_lvalue<A3>::type lparam3;
+	typedef typename detail::construct_param_lvalue<A4>::type lparam4;
+	typedef typename detail::construct_param_lvalue<A5>::type lparam5;
+	typedef typename detail::construct_param_lvalue<A6>::type lparam6;
+	typedef typename detail::construct_param_lvalue<A7>::type lparam7;
+	typedef typename detail::construct_param_lvalue<A8>::type lparam8;
+
+	/** 左值实参族：C++14 转发引用对左值的折叠近似（`A&`/`volatile A&`/
+	    `A(&)[N]`/`M&`…）；右值与 const 左值仍由 `const&` 族接收。 */
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
+	struct _M_lvalue_ok
+	{
+		enum
+		{
+			value = detail::same<_P1, typename detail::remove_ref<lparam1>::type>::value && detail::same<_P2, typename detail::remove_ref<lparam2>::type>::value && detail::same<_P3, typename detail::remove_ref<lparam3>::type>::value && detail::same<_P4, typename detail::remove_ref<lparam4>::type>::value && detail::same<_P5, typename detail::remove_ref<lparam5>::type>::value && detail::same<_P6, typename detail::remove_ref<lparam6>::type>::value && detail::same<_P7, typename detail::remove_ref<lparam7>::type>::value && detail::same<_P8, typename detail::remove_ref<lparam8>::type>::value
+		};
+	};
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6, _P7, _P8>::value, T*>::type
+	apply(_P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6, _P7& a7, _P8& a8)
+	{
+		return new T(a1, a2, a3, a4, a5, a6, a7, a8);
+	}
+
+	template <typename _P1, typename _P2, typename _P3, typename _P4, typename _P5, typename _P6, typename _P7, typename _P8>
+	static typename detail::enable_if<
+		_M_lvalue_ok<_P1, _P2, _P3, _P4, _P5, _P6, _P7, _P8>::value, T*>::type
+	in_place(void* storage, _P1& a1, _P2& a2, _P3& a3, _P4& a4, _P5& a5, _P6& a6, _P7& a7, _P8& a8)
 	{
 		return ::new (storage) T(a1, a2, a3, a4, a5, a6, a7, a8);
 	}
@@ -456,11 +802,13 @@ struct construct<
 
 /* 1) 元数上限 8：construct 只特化 0~8 元，9 元以上需手写同形特化；类型表本身
       无元数上限（受编译器模板实例化深度限制）。
-   2) 值类型实参按 const Ai& 接收，目标构造参数必须能从 const 左值绑定；移动/
-      独占语义把类型表该元写成 cxx14::tag<X> 并在调用点传 cxx14::move(x)，由 T
-      的 `T(const tag<X>&)` 自行 get()/take()（本模块只透传不解读；tag 仅前向
-      声明，使用 tag 形态时调用方必须包含 move.hpp）。要求非 const 左值引用时
-      把该元写成引用类型（typelist<int&>），避免 C++98 非法“引用的引用”。
+   2) 值类型实参按左右值两族接收：非 const 左值按左值族（A&）传入目标构造
+      函数，右值/const 左值按 const A& 传入（C++14 转发引用的近似；逐位置混合
+      左右值不模拟）。移动/独占语义把类型表该元写成 cxx14::tag<X> 并在调用点
+      传 cxx14::move(x)，由 T 的 `T(const tag<X>&)` 自行 get()/take()（本模块只
+      透传不解读；tag 仅前向声明，使用 tag 形态时调用方必须包含 move.hpp）。
+      显式引用元素写 typelist<int&> 可精确保持引用语义，避免 C++98 非法“引用的
+      引用”。
    3) 类型表必须精确描述实参（去掉引用后）的类型，且不等同于重载决议：construct
       只按类型表选元数，再交给 `new T(...)` 重载解析；多组候选（如
       `const char*` 与 `std::string`）时由调用方保证类型表能唯一命中。
