@@ -42,7 +42,9 @@
 //      make_reverse_iterator/move_iterator/make_move_iterator、iterator_traits
 //      （指针/const 指针两偏特化，GCC 6.4 原文即此两特化）。
 //   B（有边界，头内注明）：move_iterator 解引用返回 tag<T>/T（C++14 为 T&&）；
-//      代理引用迭代器（reference 非引用）按 C++14 原样返回代理；iterator_traits 的
+//      const/volatile 限定的类引用保留原 cv 引用形态（const_iterator 因此可解引用，
+//      消费端按 move() ⑥/⑦ 降级走拷贝）；代理引用迭代器（reference 非引用）按
+//      C++14 原样返回代理；iterator_traits 的
 //      C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98 表达，采用 C++98 转发
 //      结构（行为等价，见 iterator_traits 类注释）。
 //   C（不提供）：非成员 size/empty/data（C++17 范围）、initializer_list 重载（无该语法）。
@@ -101,21 +103,52 @@ struct __move_iterator_ref<_Tp, true>
 	typedef cxx14::tag<_Tp> type;
 };
 
+// cv 限定的类引用判定（remove_reference 之后）：用于选择「保留原引用形态」
+// 还是「tag<T>/T 映射」。非类类型不参与（非类 move 即拷贝，按值返回即可；
+// is_class 对 union 为假，union 同样按值拷贝）。
+template <typename _Tp>
+struct __move_iterator_cv_class
+{
+	typedef typename remove_cv<_Tp>::type _M_value_type;
+	enum
+	{
+		value = (is_const<_Tp>::value || is_volatile<_Tp>::value)
+			&& is_class<_M_value_type>::value
+	};
+};
+
 // 按底层 reference 选择返回形态（C++98 无法写 remove_reference<...>::type&&，
 // 用偏特化表达 conditional）：
-//   * base_ref 是引用：remove_reference 后按 类 → tag<T> / 非类 → T 映射；
-//   * base_ref 不是引用（代理，如 _Bit_reference）：原样保留代理类型。
-template <typename _BaseRef, bool = is_reference<_BaseRef>::value>
-struct __move_iterator_ref_of
+//   * base_ref 不是引用（代理，如 _Bit_reference）：原样保留代理类型；
+//   * base_ref 是 cv 限定的类引用（const_iterator 的 const T&、volatile 迭代器的
+//     volatile T&）：保留原 cv 引用形态。C++14 对应返回 const/volatile T&&，
+//     表达式可正常形成；C++98 若仍映射 tag<T>，tag<T> 构造要求 T& 会在
+//     operator*/operator[] 实例化时硬失败（const_iterator 不可解引用）。
+//     保留 cv 引用后消费端走拷贝，与 move() 的 ⑥/⑦ const/volatile 降级入口一致。
+//   * 其它引用：remove_cv 后按 类 → tag<T> / 非类 → T 映射。
+template <typename _BaseRef, bool = is_reference<_BaseRef>::value,
+          bool = __move_iterator_cv_class<
+              typename remove_reference<_BaseRef>::type>::value>
+struct __move_iterator_ref_of;
+
+template <typename _BaseRef, bool _CvClass>
+struct __move_iterator_ref_of<_BaseRef, false, _CvClass>
+{
+	typedef _BaseRef type;
+};
+
+template <typename _BaseRef>
+struct __move_iterator_ref_of<_BaseRef, true, true>
+{
+	typedef _BaseRef type;
+};
+
+template <typename _BaseRef>
+struct __move_iterator_ref_of<_BaseRef, true, false>
 {
 	typedef typename __move_iterator_ref<
 		typename remove_cv<
 			typename remove_reference<_BaseRef>::type>::type>::type type;
-};
-template <typename _BaseRef>
-struct __move_iterator_ref_of<_BaseRef, false>
-{
-	typedef _BaseRef type;
 };
 
 // GCC 6.4 bits/move.h 的 std::__addressof 等价物：插入迭代器用它避开用户重载

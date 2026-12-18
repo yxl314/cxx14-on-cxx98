@@ -8,7 +8,8 @@
 // docs/test-contract/iterator.md 的 A/B 契约行出发）。
 //
 // 契约行：#21（类型/base/构造/算术/比较 + B 类 reference 载体）、
-//          #22（const 类指针 reference 边界）、#23（make_move_iterator）。
+//          #22（const 类引用保留 const；1.1.1 由“tag<T> 去 cv”修复）、
+//          #23（make_move_iterator）。
 // 只使用公开接口：<cxx14/iterator/iterator.hpp>、<cxx14/move/move.hpp>、
 // <cxx14/type_traits/type_traits.hpp>。
 // 无平台/编译器分支：引用形态用 cxx14::is_same 断言，移动语义用 tag<T> 载体
@@ -196,14 +197,15 @@ TEST(MoveIterator, MakeMoveIteratorAndKnownBoundary)
   EXPECT_EQ(4, consumed.value);
   EXPECT_EQ(-1, values[0].value);
 
-  // #22 B 类边界（类型层锁定）：const 类指针的 reference 判据是去 cv 的
-  // value_type，因此仍是 tag<T>；解引用消费不承诺（不在此处实例化 operator*）。
+  // #22（1.1.1 修复）：const 限定的类引用保留原 cv 引用形态，reference 是
+  // const T&（C++14 对应 const T&&），因此 const_iterator / const 类指针可正常
+  // 解引用；消费端按 move() 的 const 降级入口走拷贝（源对象不被搬空）。
   typedef cxx14::move_iterator<const iterator_test_support::movable*>
     const_move_type;
   EXPECT_TRUE((cxx14::is_same<const_move_type::value_type,
                               iterator_test_support::movable>::value));
   EXPECT_TRUE((cxx14::is_same<const_move_type::reference,
-                              cxx14::tag<iterator_test_support::movable> >::value));
+                              const iterator_test_support::movable&>::value));
 
   // const 非类类型则映射回非 const 的 value_type。
   typedef cxx14::move_iterator<const int*> const_int_move_type;
