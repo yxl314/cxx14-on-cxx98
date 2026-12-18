@@ -153,105 +153,105 @@ struct array
 
 	// Iterators.
 	iterator
-	begin()
+	begin() throw()
 	{
 		return iterator(data());
 	}
 
 	const_iterator
-	begin() const
+	begin() const throw()
 	{
 		return const_iterator(data());
 	}
 
 	iterator
-	end()
+	end() throw()
 	{
 		return iterator(data() + _Nm);
 	}
 
 	const_iterator
-	end() const
+	end() const throw()
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	reverse_iterator
-	rbegin()
+	rbegin() throw()
 	{
 		return reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	rbegin() const
+	rbegin() const throw()
 	{
 		return const_reverse_iterator(end());
 	}
 
 	reverse_iterator
-	rend()
+	rend() throw()
 	{
 		return reverse_iterator(begin());
 	}
 
 	const_reverse_iterator
-	rend() const
+	rend() const throw()
 	{
 		return const_reverse_iterator(begin());
 	}
 
 	const_iterator
-	cbegin() const
+	cbegin() const throw()
 	{
 		return const_iterator(data());
 	}
 
 	const_iterator
-	cend() const
+	cend() const throw()
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	const_reverse_iterator
-	crbegin() const
+	crbegin() const throw()
 	{
 		return const_reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	crend() const
+	crend() const throw()
 	{
 		return const_reverse_iterator(begin());
 	}
 
 	// Capacity.
 	size_type
-	size() const
+	size() const throw()
 	{
 		return _Nm;
 	}
 
 	size_type
-	max_size() const
+	max_size() const throw()
 	{
 		return _Nm;
 	}
 
 	bool
-	empty() const
+	empty() const throw()
 	{
 		return size() == 0;
 	}
 
 	// Element access.
 	reference
-	operator[](size_type __n)
+	operator[](size_type __n) throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
 	const_reference
-	operator[](size_type __n) const
+	operator[](size_type __n) const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
@@ -273,37 +273,37 @@ struct array
 	}
 
 	reference
-	front()
+	front() throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
 	const_reference
-	front() const
+	front() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
 	reference
-	back()
+	back() throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
 	const_reference
-	back() const
+	back() const throw()
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
 	pointer
-	data()
+	data() throw()
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}
 
 	const_pointer
-	data() const
+	data() const throw()
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}

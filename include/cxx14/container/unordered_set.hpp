@@ -190,10 +190,8 @@ namespace cxx14
        *  O(1) 交换 `_M_h`（桶数组/节点链/哈希器/判等器）；不拷贝元素；
        *  源容器变为空的有效容器。
        */
-      unordered_set(const cxx14::tag<unordered_set>& __x)
-      : _M_h(0, __x.get().hash_function(), __x.get().key_eq(),
-	     __x.get().get_allocator())
-      { _M_h.swap(__x.get()._M_h); }
+      unordered_set(const cxx14::tag<unordered_set>& __x) throw()
+      : _M_h(cxx14::move(__x.get()._M_h)) { }
 
       /**
        *  @brief Creates an %unordered_set with no elements.
@@ -276,19 +274,19 @@ namespace cxx14
       }
 
       allocator_type
-      get_allocator() const
+      get_allocator() const throw()
       { return _M_h.get_allocator(); }
 
       bool
-      empty() const
+      empty() const throw()
       { return _M_h.empty(); }
 
       size_type
-      size() const
+      size() const throw()
       { return _M_h.size(); }
 
       size_type
-      max_size() const
+      max_size() const throw()
       { return _M_h.get_allocator().max_size(); }
 
       /**
@@ -296,11 +294,11 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       iterator
-      begin()
+      begin() throw()
       { return _M_h.begin(); }
 
       const_iterator
-      begin() const
+      begin() const throw()
       { return _M_h.begin(); }
 
       /**
@@ -308,11 +306,11 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       iterator
-      end()
+      end() throw()
       { return _M_h.end(); }
 
       const_iterator
-      end() const
+      end() const throw()
       { return _M_h.end(); }
 
       /**
@@ -320,7 +318,7 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       const_iterator
-      cbegin() const
+      cbegin() const throw()
       { return _M_h.begin(); }
 
       /**
@@ -328,7 +326,7 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       const_iterator
-      cend() const
+      cend() const throw()
       { return _M_h.end(); }
 
       /**
@@ -799,7 +797,7 @@ namespace cxx14
        *  is the user's responsibility.
        */
       void
-      clear()
+      clear() throw()
       { _M_h.clear(); }
 
       /**
@@ -870,11 +868,11 @@ namespace cxx14
       { return _M_h.equal_range(__x); }
 
       size_type
-      bucket_count() const
+      bucket_count() const throw()
       { return _M_h.bucket_count(); }
 
       size_type
-      max_bucket_count() const
+      max_bucket_count() const throw()
       { return _M_h.max_bucket_count(); }
 
       /*
@@ -932,11 +930,11 @@ namespace cxx14
       { return _M_h.local_end(__n); }
 
       float
-      load_factor() const
+      load_factor() const throw()
       { return _M_h.load_factor(); }
 
       float
-      max_load_factor() const
+      max_load_factor() const throw()
       { return _M_h.max_load_factor(); }
 
       /**

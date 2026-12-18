@@ -527,12 +527,22 @@ __uninitialized_default_a(_ForwardIterator __first, _ForwardIterator __last,
 template <typename _Deque>
 struct __shrink_to_fit_aux
 {
+  // GCC 6.4 bits/allocator.h:218-250：_S_do_it 为 noexcept 并在内部 try/catch，
+  // 分配/构造失败时保持原容器不变并返回 false；deque::shrink_to_fit() 因此可
+  // 无条件 noexcept（GCC 6.4 stl_deque.h:1341）。A-CONTAINER-1.1.5-001。
   static bool
-  _S_do_it(_Deque& __c)
+  _S_do_it(_Deque& __c) throw()
   {
-    _Deque __tmp(__c);
-    __c.swap(__tmp);
-    return true;
+    try
+      {
+        _Deque __tmp(__c);
+        __c.swap(__tmp);
+        return true;
+      }
+    catch(...)
+      {
+        return false;
+      }
   }
 };
 
@@ -1382,47 +1392,47 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
 
       allocator_type
-      get_allocator() const 
+      get_allocator() const throw()
       { return _Base::get_allocator(); }
 
       iterator
-      begin() 
+      begin() throw()
       { return this->_M_impl._M_start; }
 
       const_iterator
-      begin() const 
+      begin() const throw()
       { return this->_M_impl._M_start; }
 
       iterator
-      end() 
+      end() throw()
       { return this->_M_impl._M_finish; }
 
       const_iterator
-      end() const 
+      end() const throw()
       { return this->_M_impl._M_finish; }
 
       reverse_iterator
-      rbegin() 
+      rbegin() throw()
       { return reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      rbegin() const 
+      rbegin() const throw()
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       reverse_iterator
-      rend() 
+      rend() throw()
       { return reverse_iterator(this->_M_impl._M_start); }
 
       const_reverse_iterator
-      rend() const 
+      rend() const throw()
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       size_type
-      size() const 
+      size() const throw()
       { return this->_M_impl._M_finish - this->_M_impl._M_start; }
 
       size_type
-      max_size() const 
+      max_size() const throw()
       { return _Alloc_traits::max_size(_M_get_Tp_allocator()); }
 
       void
@@ -1448,15 +1458,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       bool
-      empty() const 
+      empty() const throw()
       { return this->_M_impl._M_finish == this->_M_impl._M_start; }
 
       reference
-      operator[](size_type __n) 
+      operator[](size_type __n) throw()
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
       const_reference
-      operator[](size_type __n) const 
+      operator[](size_type __n) const throw()
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
     protected:
@@ -1486,15 +1496,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       reference
-      front() 
+      front() throw()
       { return *begin(); }
 
       const_reference
-      front() const 
+      front() const throw()
       { return *begin(); }
 
       reference
-      back() 
+      back() throw()
       {
 	iterator __tmp = end();
 	--__tmp;
@@ -1502,7 +1512,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_reference
-      back() const 
+      back() const throw()
       {
 	const_iterator __tmp = end();
 	--__tmp;
@@ -1593,24 +1603,24 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_iterator
-      cbegin() const
+      cbegin() const throw()
       { return this->_M_impl._M_start; }
 
       const_iterator
-      cend() const
+      cend() const throw()
       { return this->_M_impl._M_finish; }
 
       const_reverse_iterator
-      crbegin() const
+      crbegin() const throw()
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      crend() const
+      crend() const throw()
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       /** C++11 shrink_to_fit（非绑定请求）的 C++98 等价实现。 */
       void
-      shrink_to_fit()
+      shrink_to_fit() throw()
       { _M_shrink_to_fit(); }
 
       /** C++14 insert(pos, value_type&&) 的载体形态。
@@ -2534,7 +2544,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_front() 
+      pop_front() throw()
       {
 	if (this->_M_impl._M_start._M_cur
 	    != this->_M_impl._M_start._M_last - 1)
@@ -2548,7 +2558,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_back() 
+      pop_back() throw()
       {
 	if (this->_M_impl._M_finish._M_cur
 	    != this->_M_impl._M_finish._M_first)
@@ -2592,7 +2602,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
       void
-      swap(deque& __x) 
+      swap(deque& __x) throw()
       {
 	_M_impl._M_swap_data(__x._M_impl);
 	__deque_detail::__alloc_on_swap(_M_get_Tp_allocator(),
@@ -2600,7 +2610,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      clear() 
+      clear() throw()
       { _M_erase_at_end(begin()); }
 
     protected:

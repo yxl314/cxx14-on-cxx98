@@ -446,6 +446,33 @@ namespace container
 	_M_assign(__ht, __alloc_node_gen(*this));
       }
 
+      // C++14 `_Hashtable(_Hashtable&&) noexcept`（GCC 6.4 hashtable.h:1118）的
+      // C++98 载体形态：O(1) 接管源桶/节点，哈希器/等价谓词/再散列策略从源复制，
+      // 源回到单桶空表。哈希器/谓词/分配器的复制若抛出按 noexcept 语义 terminate。
+      _Hashtable(const cxx14::tag<_Hashtable>& __x) throw()
+      : __hashtable_base(__x.get()),
+	__hashtable_alloc(__x.get()),
+	_M_buckets(__x.get()._M_buckets),
+	_M_bucket_count(__x.get()._M_bucket_count),
+	_M_before_begin(),
+	_M_element_count(__x.get()._M_element_count),
+	_M_rehash_policy(__x.get()._M_rehash_policy),
+	_M_single_bucket(__x.get()._M_single_bucket)
+      {
+	_Hashtable& __ht = __x.get();
+	_M_before_begin._M_nxt = __ht._M_before_begin._M_nxt;
+	// Update, if necessary, buckets if __ht is using its single bucket.
+	if (__ht._M_uses_single_bucket())
+	  _M_buckets = &_M_single_bucket;
+
+	// Update, if necessary, bucket pointing to before begin that hasn't
+	// moved.
+	if (_M_begin())
+	  _M_buckets[_M_bucket_index(_M_begin())] = &_M_before_begin;
+
+	__ht._M_reset();
+      }
+
       // cxx14 适配：GCC 的移动构造/移动赋值/initializer_list 构造与赋值
       // 属 C++11 面，本库 C++98 不提供（按项目边界省略）。
 

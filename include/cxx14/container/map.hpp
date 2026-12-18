@@ -308,7 +308,7 @@ template<typename _Key, typename _Tp,
 
     /// Get a copy of the memory allocation object.
     allocator_type
-    get_allocator() const
+    get_allocator() const throw()
     { return allocator_type(_M_t.get_allocator()); }
 
     // iterators
@@ -318,7 +318,7 @@ template<typename _Key, typename _Tp,
      *  %map.  Iteration is done in ascending order according to the keys.
      */
     iterator
-    begin()
+    begin() throw()
     { return _M_t.begin(); }
 
     /**
@@ -327,7 +327,7 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     iterator
-    end()
+    end() throw()
     { return _M_t.end(); }
 
     /**
@@ -336,7 +336,7 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     reverse_iterator
-    rbegin()
+    rbegin() throw()
     { return _M_t.rbegin(); }
 
     /**
@@ -345,69 +345,69 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     reverse_iterator
-    rend()
+    rend() throw()
     { return _M_t.rend(); }
 
     /// Returns a read-only (constant) iterator that points to the first pair
     /// in the %map.  Iteration is done in ascending order according to the
     /// keys.
     const_iterator
-    begin() const
+    begin() const throw()
     { return _M_t.begin(); }
 
     /// Returns a read-only (constant) iterator that points one past the last
     /// pair in the %map.  Iteration is done in ascending order according to
     /// the keys.
     const_iterator
-    end() const
+    end() const throw()
     { return _M_t.end(); }
 
     /// Returns a read-only (constant) reverse iterator that points to the
     /// last pair in the %map.  Iteration is done in descending order
     /// according to the keys.
     const_reverse_iterator
-    rbegin() const
+    rbegin() const throw()
     { return _M_t.rbegin(); }
 
     /// Returns a read-only (constant) reverse iterator that points to the
     /// last pair in the %map.  Iteration is done in descending order
     /// according to the keys.
     const_reverse_iterator
-    rend() const
+    rend() const throw()
     { return _M_t.rend(); }
 
     // C++14 cbegin/cend/crbegin/crend（C++98 改造：对应 const 重载）。
     const_iterator
-    cbegin() const
+    cbegin() const throw()
     { return _M_t.begin(); }
 
     const_iterator
-    cend() const
+    cend() const throw()
     { return _M_t.end(); }
 
     const_reverse_iterator
-    crbegin() const
+    crbegin() const throw()
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    crend() const
+    crend() const throw()
     { return _M_t.rend(); }
 
     // capacity
 
     /// Returns true if the %map is empty.  (Thus begin() would equal end().)
     bool
-    empty() const
+    empty() const throw()
     { return _M_t.empty(); }
 
     /// Returns the size of the %map.
     size_type
-    size() const
+    size() const throw()
     { return _M_t.size(); }
 
     /// Returns the maximum size of the %map.
     size_type
-    max_size() const
+    max_size() const throw()
     { return _M_t.max_size(); }
 
     // [23.3.1.2] element access
@@ -983,7 +983,7 @@ template<typename _Key, typename _Tp,
      *  is the user's responsibility.
      */
     void
-    clear()
+    clear() throw()
     { _M_t.clear(); }
 
     // observers
