@@ -149,7 +149,7 @@ TEST(ErrorConst, ConstComparisonsAndNullComparison)
   EXPECT_FALSE(code != same);
   EXPECT_FALSE(code == different_value);
   EXPECT_FALSE(code == different_category);
-  EXPECT_FALSE(zero < code);
+  // error_code 的跨类别排序由实现定义，不锁定指针顺序。
   EXPECT_TRUE(zero == cxx14::error_code());
 
   // code ↔ condition 两个方向的 const& 比较均可编译（不要求结果为真）。
