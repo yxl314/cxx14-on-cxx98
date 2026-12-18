@@ -173,7 +173,7 @@ namespace cxx14
   /// 20.7.2.2.10 shared_ptr get_deleter
   template<typename _Del, typename _Tp, _Lock_policy _Lp>
     inline _Del*
-    get_deleter(const __shared_ptr<_Tp, _Lp>& __p) 
+    get_deleter(const __shared_ptr<_Tp, _Lp>& __p) throw()
     {
 #if CXX14_HAS_RTTI
       return static_cast<_Del*>(__p._M_get_deleter(typeid(_Del)));
@@ -200,18 +200,18 @@ namespace cxx14
       // 语义与 GCC 完全相同，也让公开头文件自身可见该接口。
       template<typename _Tp1>
 	bool
-	owner_before(const shared_ptr<_Tp1>& __rhs) const
+	owner_before(const shared_ptr<_Tp1>& __rhs) const throw()
 	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
 
       template<typename _Tp1>
 	bool
-	owner_before(const weak_ptr<_Tp1>& __rhs) const
+	owner_before(const weak_ptr<_Tp1>& __rhs) const throw()
 	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
       /**
        *  @brief  Construct an empty %shared_ptr.
        *  @post   use_count()==0 && get()==0
        */
-      shared_ptr() 
+      shared_ptr() throw()
       : __shared_ptr<_Tp>() { }
 
       // GCC: shared_ptr(const shared_ptr&) = default;
@@ -318,7 +318,7 @@ namespace cxx14
        * @endcode
        */
       template<typename _Tp1>
-	shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p) 
+	shared_ptr(const shared_ptr<_Tp1>& __r, _Tp* __p) throw()
 	: __shared_ptr<_Tp>(__r, __p) { }
 
       /**
@@ -329,7 +329,7 @@ namespace cxx14
        *  @post   get() == __r.get() && use_count() == __r.use_count()
        */
       template<typename _Tp1>
-	shared_ptr(const shared_ptr<_Tp1>& __r)
+	shared_ptr(const shared_ptr<_Tp1>& __r) throw()
         : __shared_ptr<_Tp>(__r) { }
 
       /**
@@ -337,12 +337,12 @@ namespace cxx14
        *  @param  __r  A %shared_ptr rvalue.
        *  @post   *this contains the old value of @a __r, @a __r is empty.
        */
-      shared_ptr(const cxx14::tag<shared_ptr>& __r)
+      shared_ptr(const cxx14::tag<shared_ptr>& __r) throw()
       : __shared_ptr<_Tp>(cxx14::move(
 	    static_cast<__shared_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
-	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	: __shared_ptr<_Tp>(cxx14::move(
 	      static_cast<__shared_ptr<_Tp1>&>(__r.get()))) { }
 
@@ -380,14 +380,14 @@ namespace cxx14
        *  @post   use_count() == 0 && get() == nullptr
        */
       // GCC: shared_ptr(nullptr_t) : shared_ptr() { }
-      shared_ptr(detail::smart_ptr::nullptr_t) : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
+      shared_ptr(detail::smart_ptr::nullptr_t) throw() : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
 
       // GCC: shared_ptr& operator=(const shared_ptr&) = default;
       // C++98：隐式拷贝赋值调用基类拷贝赋值。
 
       template<typename _Tp1>
 	shared_ptr&
-	operator=(const shared_ptr<_Tp1>& __r) 
+	operator=(const shared_ptr<_Tp1>& __r) throw()
 	{
 	  this->__shared_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -396,7 +396,7 @@ namespace cxx14
 
       // C++98：tag 里装的是 shared_ptr（派生类），这里先构造临时对象再 swap。
       shared_ptr&
-      operator=(const cxx14::tag<shared_ptr>& __r)
+      operator=(const cxx14::tag<shared_ptr>& __r) throw()
       {
 	shared_ptr(cxx14::move(__r)).swap(*this);
 	return *this;
@@ -404,12 +404,14 @@ namespace cxx14
 
       template<class _Tp1>
 	shared_ptr&
-	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	{
 	  shared_ptr(cxx14::move(__r)).swap(*this);
 	  return *this;
 	}
 
+      // GCC 6.4 的 `operator=(unique_ptr&&)`（shared_ptr.h:299）无 noexcept；
+      // 构造 shared_ptr 需分配控制块，可抛 bad_alloc，故不标 throw()。
       template<typename _Tp1, typename _Del>
 	shared_ptr&
 	operator=(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
@@ -490,39 +492,39 @@ namespace cxx14
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator==(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) 
+	       const shared_ptr<_Tp2>& __b) throw()
     { return __a.get() == __b.get(); }
 
   template<typename _Tp>
     inline bool
-    operator==(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator==(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !__a; }
 
   template<typename _Tp>
     inline bool
-    operator==(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator==(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !__a; }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator!=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) 
+	       const shared_ptr<_Tp2>& __b) throw()
     { return __a.get() != __b.get(); }
 
   template<typename _Tp>
     inline bool
-    operator!=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator!=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return (bool)__a; }
 
   template<typename _Tp>
     inline bool
-    operator!=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator!=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return (bool)__a; }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator<(const shared_ptr<_Tp1>& __a,
-	      const shared_ptr<_Tp2>& __b) 
+	      const shared_ptr<_Tp2>& __b) throw()
     {
       // 注意：不能用库内 C++98 等价物（common_type）——它对任意异型
       // 指针退化为 const void*，丢失派生→基地址调整，使同一对象在
@@ -539,60 +541,60 @@ namespace cxx14
 
   template<typename _Tp>
     inline bool
-    operator<(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator<(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp>
     inline bool
-    operator<(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator<(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator<=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) 
+	       const shared_ptr<_Tp2>& __b) throw()
     { return !(__b < __a); }
 
   template<typename _Tp>
     inline bool
-    operator<=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator<=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !(0 < __a); }
 
   template<typename _Tp>
     inline bool
-    operator<=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator<=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !(__a < 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator>(const shared_ptr<_Tp1>& __a,
-	      const shared_ptr<_Tp2>& __b) 
+	      const shared_ptr<_Tp2>& __b) throw()
     { return (__b < __a); }
 
   template<typename _Tp>
     inline bool
-    operator>(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator>(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(0, __a.get()); }
 
   template<typename _Tp>
     inline bool
-    operator>(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator>(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return ::std::less<typename shared_ptr<_Tp>::element_type*>()(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2>
     inline bool
     operator>=(const shared_ptr<_Tp1>& __a,
-	       const shared_ptr<_Tp2>& __b) 
+	       const shared_ptr<_Tp2>& __b) throw()
     { return !(__a < __b); }
 
   template<typename _Tp>
     inline bool
-    operator>=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t)
+    operator>=(const shared_ptr<_Tp>& __a, detail::smart_ptr::nullptr_t) throw()
     { return !(__a < 0); }
 
   template<typename _Tp>
     inline bool
-    operator>=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a)
+    operator>=(detail::smart_ptr::nullptr_t, const shared_ptr<_Tp>& __a) throw()
     { return !(0 < __a); }
 
   template<typename _Tp>
@@ -602,23 +604,23 @@ namespace cxx14
   // 20.7.2.2.8 shared_ptr specialized algorithms.
   template<typename _Tp>
     inline void
-    swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b) 
+    swap(shared_ptr<_Tp>& __a, shared_ptr<_Tp>& __b) throw()
     { __a.swap(__b); }
 
   // 20.7.2.2.9 shared_ptr casts.
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    static_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    static_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     { return shared_ptr<_Tp>(__r, static_cast<_Tp*>(__r.get())); }
 
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    const_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    const_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     { return shared_ptr<_Tp>(__r, const_cast<_Tp*>(__r.get())); }
 
   template<typename _Tp, typename _Tp1>
     inline shared_ptr<_Tp>
-    dynamic_pointer_cast(const shared_ptr<_Tp1>& __r) 
+    dynamic_pointer_cast(const shared_ptr<_Tp1>& __r) throw()
     {
       if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
 	return shared_ptr<_Tp>(__r, __p);
@@ -637,10 +639,10 @@ namespace cxx14
 
     public:
       // GCC: weak_ptr() = default;
-      weak_ptr() : __weak_ptr<_Tp>() { }
+      weak_ptr() throw() : __weak_ptr<_Tp>() { }
 
       template<typename _Tp1>
-	weak_ptr(const shared_ptr<_Tp1>& __r)
+	weak_ptr(const shared_ptr<_Tp1>& __r) throw()
 	: __weak_ptr<_Tp>(__r) { }
 
       // 1.1.4（explicit/隐式转换版）：C++14 `weak_ptr w = std::move(sp)` /
@@ -649,22 +651,22 @@ namespace cxx14
       // cxx14 的 move(sp) 产生 tag<shared_ptr>，不能绑定 const shared_ptr& ⇒
       // 补 tag 形参，与 GCC 一样非 explicit、不改变 sp；异型转换同理。
       template<typename _Tp1>
-	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	: __weak_ptr<_Tp>(__r.get()) { }
 
       // GCC: weak_ptr(const weak_ptr&) = default;
       // C++98：隐式拷贝构造调用基类拷贝构造。
 
       template<typename _Tp1>
-	weak_ptr(const weak_ptr<_Tp1>& __r)
+	weak_ptr(const weak_ptr<_Tp1>& __r) throw()
 	: __weak_ptr<_Tp>(__r) { }
 
-      weak_ptr(const cxx14::tag<weak_ptr>& __r)
+      weak_ptr(const cxx14::tag<weak_ptr>& __r) throw()
       : __weak_ptr<_Tp>(cxx14::move(
 	    static_cast<__weak_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
-	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r) throw()
 	: __weak_ptr<_Tp>(cxx14::move(
 	      static_cast<__weak_ptr<_Tp1>&>(__r.get()))) { }
 
@@ -673,7 +675,7 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const weak_ptr<_Tp1>& __r) 
+	operator=(const weak_ptr<_Tp1>& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -681,7 +683,7 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const shared_ptr<_Tp1>& __r) 
+	operator=(const shared_ptr<_Tp1>& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r);
 	  return *this;
@@ -692,14 +694,14 @@ namespace cxx14
       // 语义与 GCC 一致（改指 sp 的控制块，sp 不变）。
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r)
+	operator=(const cxx14::tag<shared_ptr<_Tp1> >& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(__r.get());
 	  return *this;
 	}
 
       weak_ptr&
-      operator=(const cxx14::tag<weak_ptr>& __r)
+      operator=(const cxx14::tag<weak_ptr>& __r) throw()
       {
 	this->__weak_ptr<_Tp>::operator=(cxx14::move(
 	    static_cast<__weak_ptr<_Tp>&>(__r.get())));
@@ -708,7 +710,7 @@ namespace cxx14
 
       template<typename _Tp1>
 	weak_ptr&
-	operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	operator=(const cxx14::tag<weak_ptr<_Tp1> >& __r) throw()
 	{
 	  this->__weak_ptr<_Tp>::operator=(cxx14::move(
 	      static_cast<__weak_ptr<_Tp1>&>(__r.get())));
@@ -716,14 +718,14 @@ namespace cxx14
 	}
 
       shared_ptr<_Tp>
-      lock() const 
+      lock() const throw()
       { return shared_ptr<_Tp>(*this, ::std::nothrow); }
     };
 
   // 20.7.2.3.6 weak_ptr specialized algorithms.
   template<typename _Tp>
     inline void
-    swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b) 
+    swap(weak_ptr<_Tp>& __a, weak_ptr<_Tp>& __b) throw()
     { __a.swap(__b); }
 
 
@@ -750,12 +752,12 @@ namespace cxx14
     class enable_shared_from_this
     {
     protected:
-      enable_shared_from_this() { }
+      enable_shared_from_this() throw() { }
 
-      enable_shared_from_this(const enable_shared_from_this&) { }
+      enable_shared_from_this(const enable_shared_from_this&) throw() { }
 
       enable_shared_from_this&
-      operator=(const enable_shared_from_this&) 
+      operator=(const enable_shared_from_this&) throw()
       { return *this; }
 
       ~enable_shared_from_this() { }
@@ -772,14 +774,14 @@ namespace cxx14
     private:
       template<typename _Tp1>
 	void
-	_M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const 
+	_M_weak_assign(_Tp1* __p, const __shared_count<>& __n) const throw()
 	{ _M_weak_this._M_assign(__p, __n); }
 
       template<typename _Tp1, typename _Tp2>
 	friend void
 	__enable_shared_from_this_helper(const __shared_count<>&,
 					 const enable_shared_from_this<_Tp1>*,
-					 const _Tp2*) ;
+					 const _Tp2*) throw();
 
       mutable weak_ptr<_Tp>  _M_weak_this;
     };
@@ -788,7 +790,7 @@ namespace cxx14
     inline void
     __enable_shared_from_this_helper(const __shared_count<>& __pn,
 				     const enable_shared_from_this<_Tp1>*
-				     __pe, const _Tp2* __px) 
+				     __pe, const _Tp2* __px) throw()
     {
       if (__pe != 0)
 	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
@@ -954,7 +956,7 @@ namespace cxx14
     : public __hash_base<size_t, shared_ptr<_Tp> >
     {
       size_t
-      operator()(const shared_ptr<_Tp>& __s) const 
+      operator()(const shared_ptr<_Tp>& __s) const throw()
       { return ::cxx14::hash<typename shared_ptr<_Tp>::element_type*>()(__s.get()); }
     };
 
