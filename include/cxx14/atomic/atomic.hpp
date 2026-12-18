@@ -51,8 +51,14 @@ CXX14_SYSTEM_HEADER
  * C 类不提供：memory_order/弱序族、全部 *_explicit、atomic_thread_fence /
  *   atomic_signal_fence、kill_dependency、atomic_char16_t/char32_t；
  *   泛型 atomic<T> 只声明不定义（C++98 无法判定 trivially-copyable，泛化会破坏原子性）。
- * D 类不提供：atomic_init、ATOMIC_VAR_INIT、ATOMIC_FLAG_INIT、volatile 原子操作；
+ * D 类不提供：atomic_init、ATOMIC_VAR_INIT、ATOMIC_FLAG_INIT；
  *   C++17+ 的 is_always_lock_free/atomic_ref/wait/notify_* 亦不实现。
+ * C++14 volatile 重载（1.1.1 补齐）：volatile / const volatile 对象上的
+ *   load/store/exchange/compare_exchange/fetch 系列运算符、atomic_flag 的
+ *   test_and_set/clear，以及非成员 atomic_* 的 volatile 指针重载全部提供
+ *   （这些重载在 C++20 移除；本库按 C++14 语义提供。实现复用同一 seq_cst
+ *   原子后端，即在 volatile 成员上去 cv 后调用对应非 volatile 成员——与
+ *   GCC 6.4 volatile 重载把 volatile 指针交给同一原子内建的可观察语义一致）。
  * 后端（detail 层）：__atomic_*（GCC>=4.7/Clang）> __sync_*（GCC>=4.1）> MSVC
  *   _Interlocked* > 锁池；无内建时同名 shim 路由，见「后端原语」「B 边界」注释。
  * C++98 词汇映射：noexcept->throw()、constexpr->inline、alignas(...) 删除；
@@ -1231,10 +1237,25 @@ using namespace detail::atomic_builtin_shim;
       detail::atomic_flag_clear_impl(&_M_i);
     }
 
+    /* C++14 volatile 重载（[atomics.flag]；C++20 移除）：去 cv 后复用同一
+     * seq_cst 实现（原子序/原子性不由 volatile 限定决定，见文件头说明）。 */
+    CXX14_FORCE_INLINE bool
+    test_and_set() volatile throw()
+    {
+      return const_cast<atomic_flag*>(this)->test_and_set();
+    }
+
+    CXX14_FORCE_INLINE void
+    clear() volatile throw()
+    {
+      const_cast<atomic_flag*>(this)->clear();
+    }
+
   private:
     // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
     atomic_flag(const atomic_flag&);
     atomic_flag& operator=(const atomic_flag&);
+    atomic_flag& operator=(const atomic_flag&) volatile;
   };
 
   /* 原子整型基类；typedef 别名族见下方 atomic_<integral>。假设 _ITp 是 1/2/4/8 字节
@@ -1387,10 +1408,101 @@ using namespace detail::atomic_builtin_shim;
       fetch_xor(__int_type __i) throw()
       { return _M_ops::fetch_xor(&_M_i, __i); }
 
+      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
+       * volatile/const volatile 对象上的完整操作族；去 cv 后复用同一
+       * seq_cst 成员实现（见文件头「C++14 volatile 重载」说明）。 */
+      operator __int_type() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
+
+      __int_type
+      operator=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator=(__i); }
+
+      __int_type
+      operator++(int) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(0); }
+
+      __int_type
+      operator--(int) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(0); }
+
+      __int_type
+      operator++() volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(); }
+
+      __int_type
+      operator--() volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(); }
+
+      __int_type
+      operator+=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator+=(__i); }
+
+      __int_type
+      operator-=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator-=(__i); }
+
+      __int_type
+      operator&=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator&=(__i); }
+
+      __int_type
+      operator|=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator|=(__i); }
+
+      __int_type
+      operator^=(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator^=(__i); }
+
+      bool
+      is_lock_free() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->is_lock_free(); }
+
+      CXX14_FORCE_INLINE void
+      store(__int_type __i) volatile throw()
+      { const_cast<CXX14_ATOMIC_BASE*>(this)->store(__i); }
+
+      CXX14_FORCE_INLINE __int_type
+      load() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
+
+      CXX14_FORCE_INLINE __int_type
+      exchange(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->exchange(__i); }
+
+      CXX14_FORCE_INLINE bool
+      compare_exchange_weak(__int_type& __i1, __int_type __i2) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->compare_exchange_weak(__i1, __i2); }
+
+      CXX14_FORCE_INLINE bool
+      compare_exchange_strong(__int_type& __i1, __int_type __i2) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->compare_exchange_strong(__i1, __i2); }
+
+      CXX14_FORCE_INLINE __int_type
+      fetch_add(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_add(__i); }
+
+      CXX14_FORCE_INLINE __int_type
+      fetch_sub(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_sub(__i); }
+
+      CXX14_FORCE_INLINE __int_type
+      fetch_and(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_and(__i); }
+
+      CXX14_FORCE_INLINE __int_type
+      fetch_or(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_or(__i); }
+
+      CXX14_FORCE_INLINE __int_type
+      fetch_xor(__int_type __i) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_xor(__i); }
+
     };
 
-  // cxx14 适配（T1）：不再有 volatile 成员函数，`&_M_p` 直接就是
-  // `__pointer_type*`，GCC 原文的 6 处 const_cast 已不需要（已删）。
+  // cxx14 适配（T1）：非 volatile 成员 `&_M_p` 直接就是 `__pointer_type*`。
+  // 1.1.1：恢复 C++14 volatile/const volatile 重载（C++20 移除）——这些重载
+  // 去 cv 后转调对应非 volatile 成员，实现集中一处（见文件头说明）。
   template<typename _PTp>
     struct CXX14_ATOMIC_BASE<_PTp*>
     {
@@ -1506,6 +1618,74 @@ using namespace detail::atomic_builtin_shim;
       fetch_sub(ptrdiff_t __d) throw()
       { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
+      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
+      operator __pointer_type() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
+
+      __pointer_type
+      operator=(__pointer_type __p) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator=(__p); }
+
+      __pointer_type
+      operator++(int) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(0); }
+
+      __pointer_type
+      operator--(int) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(0); }
+
+      __pointer_type
+      operator++() volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(); }
+
+      __pointer_type
+      operator--() volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(); }
+
+      __pointer_type
+      operator+=(ptrdiff_t __d) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator+=(__d); }
+
+      __pointer_type
+      operator-=(ptrdiff_t __d) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator-=(__d); }
+
+      bool
+      is_lock_free() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->is_lock_free(); }
+
+      CXX14_FORCE_INLINE void
+      store(__pointer_type __p) volatile throw()
+      { const_cast<CXX14_ATOMIC_BASE*>(this)->store(__p); }
+
+      CXX14_FORCE_INLINE __pointer_type
+      load() const volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
+
+      CXX14_FORCE_INLINE __pointer_type
+      exchange(__pointer_type __p) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->exchange(__p); }
+
+      CXX14_FORCE_INLINE bool
+      compare_exchange_weak(__pointer_type& __p1,
+			    __pointer_type __p2) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->
+	  compare_exchange_weak(__p1, __p2); }
+
+      CXX14_FORCE_INLINE bool
+      compare_exchange_strong(__pointer_type& __p1,
+			      __pointer_type __p2) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->
+	  compare_exchange_strong(__p1, __p2); }
+
+      CXX14_FORCE_INLINE __pointer_type
+      fetch_add(ptrdiff_t __d) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_add(__d); }
+
+      CXX14_FORCE_INLINE __pointer_type
+      fetch_sub(ptrdiff_t __d) volatile throw()
+      { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_sub(__d); }
+
     };
 
   // NB: No operators or fetch-operations for this type.
@@ -1554,10 +1734,43 @@ using namespace detail::atomic_builtin_shim;
     compare_exchange_strong(bool& __i1, bool __i2) throw()
     { return _M_base.compare_exchange_strong(__i1, __i2); }
 
+    /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
+    bool
+    operator=(bool __i) volatile throw()
+    { return const_cast<atomic*>(this)->operator=(__i); }
+
+    operator bool() const volatile throw()
+    { return const_cast<atomic*>(this)->load(); }
+
+    bool
+    is_lock_free() const volatile throw()
+    { return const_cast<atomic*>(this)->is_lock_free(); }
+
+    void
+    store(bool __i) volatile throw()
+    { const_cast<atomic*>(this)->store(__i); }
+
+    bool
+    load() const volatile throw()
+    { return const_cast<atomic*>(this)->load(); }
+
+    bool
+    exchange(bool __i) volatile throw()
+    { return const_cast<atomic*>(this)->exchange(__i); }
+
+    bool
+    compare_exchange_weak(bool& __i1, bool __i2) volatile throw()
+    { return const_cast<atomic*>(this)->compare_exchange_weak(__i1, __i2); }
+
+    bool
+    compare_exchange_strong(bool& __i1, bool __i2) volatile throw()
+    { return const_cast<atomic*>(this)->compare_exchange_strong(__i1, __i2); }
+
   private:
     // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
     atomic(const atomic&);
     atomic& operator=(const atomic&);
+    atomic& operator=(const atomic&) volatile;
   };
 
   /* C 类不提供泛型 atomic<T>：主模板只声明不定义；C++98 无法判定 trivially-copyable，
@@ -1643,9 +1856,77 @@ using namespace detail::atomic_builtin_shim;
       fetch_sub(ptrdiff_t __d) throw()
       { return _M_b.fetch_sub(__d); }
 
+      /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
+      operator __pointer_type() const volatile throw()
+      { return const_cast<atomic*>(this)->load(); }
+
+      __pointer_type
+      operator=(__pointer_type __p) volatile throw()
+      { return const_cast<atomic*>(this)->operator=(__p); }
+
+      __pointer_type
+      operator++(int) volatile throw()
+      { return const_cast<atomic*>(this)->operator++(0); }
+
+      __pointer_type
+      operator--(int) volatile throw()
+      { return const_cast<atomic*>(this)->operator--(0); }
+
+      __pointer_type
+      operator++() volatile throw()
+      { return const_cast<atomic*>(this)->operator++(); }
+
+      __pointer_type
+      operator--() volatile throw()
+      { return const_cast<atomic*>(this)->operator--(); }
+
+      __pointer_type
+      operator+=(ptrdiff_t __d) volatile throw()
+      { return const_cast<atomic*>(this)->operator+=(__d); }
+
+      __pointer_type
+      operator-=(ptrdiff_t __d) volatile throw()
+      { return const_cast<atomic*>(this)->operator-=(__d); }
+
+      bool
+      is_lock_free() const volatile throw()
+      { return const_cast<atomic*>(this)->is_lock_free(); }
+
+      void
+      store(__pointer_type __p) volatile throw()
+      { const_cast<atomic*>(this)->store(__p); }
+
+      __pointer_type
+      load() const volatile throw()
+      { return const_cast<atomic*>(this)->load(); }
+
+      __pointer_type
+      exchange(__pointer_type __p) volatile throw()
+      { return const_cast<atomic*>(this)->exchange(__p); }
+
+      bool
+      compare_exchange_weak(__pointer_type& __p1,
+			    __pointer_type __p2) volatile throw()
+      { return const_cast<atomic*>(this)->compare_exchange_weak(__p1, __p2); }
+
+      bool
+      compare_exchange_strong(__pointer_type& __p1,
+			      __pointer_type __p2) volatile throw()
+      { return const_cast<atomic*>(this)->
+	  compare_exchange_strong(__p1, __p2); }
+
+      __pointer_type
+      fetch_add(ptrdiff_t __d) volatile throw()
+      { return const_cast<atomic*>(this)->fetch_add(__d); }
+
+      __pointer_type
+      fetch_sub(ptrdiff_t __d) volatile throw()
+      { return const_cast<atomic*>(this)->fetch_sub(__d); }
+
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -1964,6 +2245,15 @@ using namespace detail::atomic_builtin_shim;
   atomic_flag_clear(atomic_flag* __a) throw()
   { __a->clear(); }
 
+  /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
+  inline bool
+  atomic_flag_test_and_set(volatile atomic_flag* __a) throw()
+  { return __a->test_and_set(); }
+
+  inline void
+  atomic_flag_clear(volatile atomic_flag* __a) throw()
+  { __a->clear(); }
+
   // Function templates generally applicable to atomic types.
   template<typename _ITp>
     inline bool
@@ -1997,6 +2287,39 @@ using namespace detail::atomic_builtin_shim;
 				   _ITp* __i1, _ITp __i2) throw()
     { return __a->compare_exchange_strong(*__i1, __i2); }
 
+  /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
+  template<typename _ITp>
+    inline bool
+    atomic_is_lock_free(const volatile atomic<_ITp>* __a) throw()
+    { return __a->is_lock_free(); }
+
+  template<typename _ITp>
+    inline void
+    atomic_store(volatile atomic<_ITp>* __a, _ITp __i) throw()
+    { __a->store(__i); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_load(const volatile atomic<_ITp>* __a) throw()
+    { return __a->load(); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_exchange(volatile atomic<_ITp>* __a, _ITp __i) throw()
+    { return __a->exchange(__i); }
+
+  template<typename _ITp>
+    inline bool
+    atomic_compare_exchange_weak(volatile atomic<_ITp>* __a,
+				 _ITp* __i1, _ITp __i2) throw()
+    { return __a->compare_exchange_weak(*__i1, __i2); }
+
+  template<typename _ITp>
+    inline bool
+    atomic_compare_exchange_strong(volatile atomic<_ITp>* __a,
+				   _ITp* __i1, _ITp __i2) throw()
+    { return __a->compare_exchange_strong(*__i1, __i2); }
+
   // Function templates for atomic_integral operations only, using
   // CXX14_ATOMIC_BASE. Template argument should be constricted to
   // intergral types as specified in the standard, excluding address
@@ -2027,6 +2350,32 @@ using namespace detail::atomic_builtin_shim;
     atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
     { return __a->fetch_xor(__i); }
 
+  /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
+  template<typename _ITp>
+    inline _ITp
+    atomic_fetch_add(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    { return __a->fetch_add(__i); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_fetch_sub(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    { return __a->fetch_sub(__i); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_fetch_and(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    { return __a->fetch_and(__i); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_fetch_or(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    { return __a->fetch_or(__i); }
+
+  template<typename _ITp>
+    inline _ITp
+    atomic_fetch_xor(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    { return __a->fetch_xor(__i); }
+
   // Partial specializations for pointers.
 
   template<typename _ITp>
@@ -2037,6 +2386,17 @@ using namespace detail::atomic_builtin_shim;
   template<typename _ITp>
     inline _ITp*
     atomic_fetch_sub(atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    { return __a->fetch_sub(__d); }
+
+  /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
+  template<typename _ITp>
+    inline _ITp*
+    atomic_fetch_add(volatile atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    { return __a->fetch_add(__d); }
+
+  template<typename _ITp>
+    inline _ITp*
+    atomic_fetch_sub(volatile atomic<_ITp*>* __a, ptrdiff_t __d) throw()
     { return __a->fetch_sub(__d); }
 
 /* ---- 6. shared_ptr 控制块底层接口（detail；非 GCC 原文，旧版公开面） ----
