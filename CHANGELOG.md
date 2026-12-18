@@ -1,5 +1,29 @@
 # 变更记录
 
+## 1.1.2（2026-12-18）
+
+接口属性审查第二轮：**ref 限定（`&` / `&&`）与左右值调用边界**，覆盖全部 20 个模块。
+
+### P0 修复
+
+- `container`：补 `get<I>(tag<array<T,N>>)` 右值数组取元素载体，保持 array 聚合性。
+- `concurrency`：`future` 禁止从 const 左值/const 右值转移，改用 `_Future_ref` 载体承担 C++98 return-by-value。
+- `type_traits`：修复 abominable 函数类型的左右值探针硬错误（老编译器回退档不再非法实例化）。
+- `iterator`：`move_iterator` 保留数组/函数引用，修复解引用硬错误与 `reverse_iterator` 组合。
+- `functional`：`_Bind`/`_Bind_result`/`reference_wrapper::operator()` 补 `const&` 实参族，支持 C++14 右值实参调用。
+- `utility`：`get<I>`/`get<T>` 右值引用元素按引用折叠返回原引用，补齐按类型右值 get。
+- `move`：修复函数引用/数组引用 `tag` 的构造二义与指针转换扩展告警。
+- `atomic`：为 12 个 integral 特化补 `volatile` 拷贝赋值封印，拒绝 C++14 禁止的 const 源赋值。
+- `tuple`：修复函数引用元素的 tag 移动构造/转换构造/pair→tuple 构造。
+- `memory`：`pointer_traits` 的 cv void 指针不再在实例化阶段形成 `void&` 硬错误。
+- `variadic`：`construct` 值元素补非 const 左值实参族，恢复左值性转发。
+
+### 测试与验证
+
+- 20 个模块补齐 ref/左右值边界测试与验证报告（`docs/验证/1.1.2/`）。
+- 全量 ctest **287/287 PASS**（新增 20 个测试 TU）。
+- 三机严格验证：Ubuntu26 GCC/Clang、Windows11 MSYS2 GCC、macOS AppleClang 均全绿。
+
 ## 1.1.1（2026-12-18）
 
 接口属性审查第一轮：**const / volatile / mutable**，覆盖全部 20 个模块。
