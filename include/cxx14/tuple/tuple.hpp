@@ -135,6 +135,19 @@ class reference_wrapper;
 namespace detail
 {
 
+/* 1.1.3：C++98 模板构造/函数 SFINAE 的默认实参防护。
+ * C++14 的参与约束写在模板默认实参上（C++11 特性，C++98 不可写），本库改用
+ * 「enable_if 形参」。若该形参为 `enable_if<..., int>::type* = 0`，则默认值 0
+ * 是空指针常量，会让 C++14 明确禁止的多参调用（tuple<int>(1, 0)、
+ * tuple_cat(t, 0) 等）静默可编译。改为**类类型默认实参**后：合法调用由默认
+ * 实参 __tuple_ctor_pass() 填充，越权调用里的 0/指针/整数不能转换为空类 ->
+ * 重载不可行（与 std 同样拒绝）；约束不满足时 enable_if<false, ...>::type
+ * 仍缺失，在模板实参替换阶段 SFINAE 掉（GCC 4.8/15、Clang 的 C++98 档实测，
+ * 见 docs/验证/1.1.3/tuple.md）。 */
+struct __tuple_ctor_pass
+{
+};
+
 /* 形参类型：一般元素 const&，引用元素按引用（C++98 无引用折叠）。
    与变参模块 construct_param / 旧 detail/tuple.hpp 同因同治。 */
 template <typename _A>
@@ -1750,7 +1763,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, null_type > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1763,7 +1776,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, null_type > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1))
     {
     }
@@ -1776,7 +1789,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2))
     {
     }
@@ -1789,7 +1802,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3))
     {
     }
@@ -1802,7 +1815,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4))
     {
     }
@@ -1815,7 +1828,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5))
     {
     }
@@ -1828,7 +1841,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6))
     {
     }
@@ -1841,7 +1854,7 @@ public:
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value,
-              int>::type * = 0)
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6), detail::tuple_forward<_A7>::get(__a7))
     {
     }
@@ -1855,7 +1868,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other))
     {
     }
@@ -1869,7 +1882,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get())))
     {
     }
@@ -1883,7 +1896,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other))
     {
     }
@@ -1897,7 +1910,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get())))
     {
     }
@@ -1911,7 +1924,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other))
     {
     }
@@ -1925,7 +1938,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get())))
     {
     }
@@ -1939,7 +1952,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other))
     {
     }
@@ -1953,7 +1966,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get())))
     {
     }
@@ -1967,7 +1980,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other))
     {
     }
@@ -1981,7 +1994,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get())))
     {
     }
@@ -1995,7 +2008,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other))
     {
     }
@@ -2009,7 +2022,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get())))
     {
     }
@@ -2023,7 +2036,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other))
     {
     }
@@ -2037,7 +2050,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get())))
     {
     }
@@ -2051,7 +2064,7 @@ public:
                           detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other))
     {
     }
@@ -2065,7 +2078,7 @@ public:
                           detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                               typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
-                                            int>::type * = 0)
+                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get())))
     {
     }
@@ -2079,7 +2092,7 @@ public:
                            detail::tuple_arity<_U1, _U2>::value == 2 &&
                            detail::__tuple_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U1, _U2>::type>::value, int>::type * = 0)
+                              typename detail::tuple_types<_U1, _U2>::type>::value, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(__pair_in.first, __pair_in.second)
     {
     }
@@ -2091,7 +2104,7 @@ public:
                            detail::tuple_arity<_U1, _U2>::value == 2 &&
                            detail::__tuple_tag_constructible_list<
                               typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U1, _U2>::type>::value, int>::type * = 0)
+                              typename detail::tuple_types<_U1, _U2>::type>::value, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         /* HUNT-R2-E-01：不能直接 cxx14::move(__pair_in.get().first)——对非 const
            引用元素 cxx14::move 命中平凡入口①返回副本，_Head_base<T&> 无法由
            const int& 初始化（硬错误）。与同型/转换 tuple tag ctor 一致，改用
@@ -2109,7 +2122,22 @@ public:
     }
 
     // GCC: tuple& operator=(const tuple& __other) / operator=(tuple&&)
-    tuple &operator=(const tuple &__other)
+    /* 拷贝赋值参与约束（1.1.3）：C++14 tuple 的拷贝赋值 = default，任一元素
+       不可赋值时被删除（const 元素、const 引用元素、私有/删除赋值的类元素、
+       不可赋值的引用目标等；GCC 6.4 由 defaulted operator= 隐式删除）。
+       C++98 无 =delete：元素全部可赋值时形参为 const tuple&（正常拷贝赋值）；
+       否则退化为 volatile tuple&——const/非 const 左值与右值均不能绑定
+       volatile 左值引用，与 std 一样不可赋值（比 pair 的 pair& 回退更严格：
+       非 const 左值源同样不可行）。逐元素判据复用 __tuple_assignable_list
+       （与转换赋值、pair 赋值同源）；同时抑制隐式移动赋值，与 GCC 6.4 的
+       显式 =default 拷贝赋值形态一致。 */
+    tuple &operator=(typename cxx14::conditional<
+        detail::__tuple_assignable_list<
+            typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                         _T7>::type,
+            typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
+                                         _T7>::type>::value,
+        const tuple &, volatile tuple &>::type __other)
     {
         static_cast<_Inherited &>(*this) = __other;
         return *this;
@@ -2818,7 +2846,7 @@ template <typename _A0>
 inline tuple<_A0> tuple_cat(const tuple<_A0> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0>(cxx14::get<0>(__t0));
 }
@@ -2827,7 +2855,7 @@ template <typename _A0, typename _A1>
 inline tuple<_A0, _A1> tuple_cat(const tuple<_A0, _A1> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0));
 }
@@ -2836,7 +2864,7 @@ template <typename _A0, typename _A1, typename _A2>
 inline tuple<_A0, _A1, _A2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0));
 }
@@ -2845,7 +2873,7 @@ template <typename _A0, typename _A1, typename _A2, typename _A3>
 inline tuple<_A0, _A1, _A2, _A3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0));
 }
@@ -2854,7 +2882,7 @@ template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 inline tuple<_A0, _A1, _A2, _A3, _A4> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0));
 }
@@ -2863,7 +2891,7 @@ template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, 
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0));
 }
@@ -2872,7 +2900,7 @@ template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, 
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0));
 }
@@ -2881,7 +2909,7 @@ template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, 
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value == 8,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0), cxx14::get<7>(__t0));
 }
@@ -2891,7 +2919,7 @@ inline tuple<_B0> tuple_cat(const tuple<> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0>(cxx14::get<0>(__t1));
@@ -2902,7 +2930,7 @@ inline tuple<_B0, _B1> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1> &__t
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1>(cxx14::get<0>(__t1), cxx14::get<1>(__t1));
@@ -2913,7 +2941,7 @@ inline tuple<_B0, _B1, _B2> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
@@ -2924,7 +2952,7 @@ inline tuple<_B0, _B1, _B2, _B3> tuple_cat(const tuple<> &__t0, const tuple<_B0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2, _B3>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1));
@@ -2935,7 +2963,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<> &__t0, const tuple
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2, _B3, _B4>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1));
@@ -2946,7 +2974,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<> &__t0, const 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2, _B3, _B4, _B5>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1));
@@ -2957,7 +2985,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<> &__t0, c
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6>::value == 7,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1), cxx14::get<6>(__t1));
@@ -2968,7 +2996,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> tuple_cat(const tuple<> &__
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7>::value == 8,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t0;
     return tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7>(cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1), cxx14::get<6>(__t1), cxx14::get<7>(__t1));
@@ -2979,7 +3007,7 @@ inline tuple<_A0, _B0> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0>(cxx14::get<0>(__t0), cxx14::get<0>(__t1));
 }
@@ -2989,7 +3017,7 @@ inline tuple<_A0, _B0, _B1> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -2999,7 +3027,7 @@ inline tuple<_A0, _B0, _B1, _B2> tuple_cat(const tuple<_A0> &__t0, const tuple<_
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1, _B2>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
 }
@@ -3009,7 +3037,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0> &__t0, const tu
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1, _B2, _B3>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1));
 }
@@ -3019,7 +3047,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0> &__t0, con
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1, _B2, _B3, _B4>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1));
 }
@@ -3029,7 +3057,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0> &__t0
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1));
 }
@@ -3039,7 +3067,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<_A0> 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6>::value == 7,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5, _B6>(cxx14::get<0>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1), cxx14::get<6>(__t1));
 }
@@ -3049,7 +3077,7 @@ inline tuple<_A0, _A1, _B0> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1));
 }
@@ -3059,7 +3087,7 @@ inline tuple<_A0, _A1, _B0, _B1> tuple_cat(const tuple<_A0, _A1> &__t0, const tu
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -3069,7 +3097,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1> &__t0, con
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0, _B1, _B2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
 }
@@ -3079,7 +3107,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1> &__t0
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0, _B1, _B2, _B3>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1));
 }
@@ -3089,7 +3117,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1> 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1));
 }
@@ -3099,7 +3127,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4, _B5>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1), cxx14::get<5>(__t1));
 }
@@ -3109,7 +3137,7 @@ inline tuple<_A0, _A1, _A2, _B0> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, con
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<0>(__t1));
 }
@@ -3119,7 +3147,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2> &__t0
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -3129,7 +3157,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2> 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _B0, _B1, _B2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
 }
@@ -3139,7 +3167,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1));
 }
@@ -3149,7 +3177,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3, _B4>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1), cxx14::get<4>(__t1));
 }
@@ -3159,7 +3187,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3> 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<0>(__t1));
 }
@@ -3169,7 +3197,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -3179,7 +3207,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
 }
@@ -3189,7 +3217,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2, _B3>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1), cxx14::get<3>(__t1));
 }
@@ -3199,7 +3227,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0> tuple_cat(const tuple<_A0, _A1, _A2, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<0>(__t1));
 }
@@ -3209,7 +3237,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1> tuple_cat(const tuple<_A0, _A1, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -3219,7 +3247,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1, _B2> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1, _B2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1), cxx14::get<2>(__t1));
 }
@@ -3229,7 +3257,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0> tuple_cat(const tuple<_A0, _A1, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<0>(__t1));
 }
@@ -3239,7 +3267,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0, _B1> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0, _B1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<0>(__t1), cxx14::get<1>(__t1));
 }
@@ -3249,7 +3277,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0> tuple_cat(const tuple<_A0, 
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7 &&
                                     detail::tuple_arity<_B0>::value == 1,
-                                int>::type * = 0)
+                                detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0), cxx14::get<0>(__t1));
 }
@@ -3274,7 +3302,7 @@ inline tuple<> tuple_cat(const tuple<> &__t0, const tuple<> &__t1)
 template <typename _A0>
 inline tuple<_A0>
 tuple_cat(const tuple<_A0> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0>::value == 1, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0>::value == 1, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0>(cxx14::get<0>(__t0));
@@ -3283,7 +3311,7 @@ tuple_cat(const tuple<_A0> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1>
 inline tuple<_A0, _A1>
 tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1>::value == 2, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1>::value == 2, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1>(cxx14::get<0>(__t0), cxx14::get<1>(__t0));
@@ -3292,7 +3320,7 @@ tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1, typename _A2>
 inline tuple<_A0, _A1, _A2>
 tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2>::value == 3, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2>::value == 3, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0));
@@ -3301,7 +3329,7 @@ tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1, typename _A2, typename _A3>
 inline tuple<_A0, _A1, _A2, _A3>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2, _A3>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0));
@@ -3310,7 +3338,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 inline tuple<_A0, _A1, _A2, _A3, _A4>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2, _A3, _A4>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0));
@@ -3319,7 +3347,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0));
@@ -3328,7 +3356,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<> &__t1,
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0));
@@ -3337,7 +3365,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<> &_
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0, const tuple<> &__t1,
-          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value == 8, int>::type * = 0)
+          typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value == 8, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
     (void)__t1;
     return tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>(cxx14::get<0>(__t0), cxx14::get<1>(__t0), cxx14::get<2>(__t0), cxx14::get<3>(__t0), cxx14::get<4>(__t0), cxx14::get<5>(__t0), cxx14::get<6>(__t0), cxx14::get<7>(__t0));
