@@ -216,8 +216,9 @@ TEST(CstddefSpecialMembers, NoDeletedOrPrivateSpecialMembers)
 	// 基类子对象拷贝（派生类隐式拷贝构造调用基类拷贝构造）。
 	struct DerivedCopy : MaxAlign
 	{
+		DerivedCopy() : MaxAlign() { }
 	};
-	DerivedCopy derived_source = {};
+	DerivedCopy derived_source;
 	DerivedCopy derived_target(derived_source);
 	(void)derived_target;
 }
