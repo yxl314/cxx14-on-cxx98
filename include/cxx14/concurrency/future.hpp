@@ -2276,7 +2276,14 @@ protected:
   typedef __future_base::_Result<_Res> &__result_type;
 
 private:
-  __state_type _M_state;
+  /* 逻辑状态：C++14 future 唯一拥有共享状态，拷贝即转移（源变 invalid）。
+   * C++98 无移动构造/右值引用，return-by-value（`future<T> f = p.get_future();`）
+   * 要求可访问的 const& 拷贝构造，因此“转移”只能在 const 源上清空状态。
+   * 该清空属于**逻辑 const 修改**（句柄交出所有权），按 C++98 语义唯一合法写法
+   * 是把共享状态声明为 mutable，再经 const 成员清空；1.1.1 前用
+   * `const_cast<future&>(__uf)` 写回 const 对象，源对象为真 const 时是 UB。
+   * 显式 mutable 使定义良好，语义仍为 B 类边界（std 为 = delete）。 */
+  mutable __state_type _M_state;
 
 public:
   bool valid() const throw() { return static_cast<bool>(_M_state); }
@@ -2325,7 +2332,7 @@ protected:
   // C++98：future 拷贝构造/赋值用“共享状态 + 源清空”模拟移动（见 future）。
   __basic_future(const __basic_future &__that) throw() : _M_state(__that._M_state) { }
 
-  void _M_clear_state() throw() { _M_state.reset(); }
+  void _M_clear_state() const throw() { _M_state.reset(); }
 
   explicit __basic_future(const shared_future<_Res> &) throw();
 
@@ -2423,9 +2430,11 @@ public:
   // GCC: future(const future&) = delete;
   // C++98：return-by-value 需要可访问拷贝构造；按 auto_ptr 风格“转移共享
   // 状态”（源自 C++11 future 的移动语义），文档化差异（B 类边界）。
+  // 1.1.1：置空源状态经 mutable 逻辑状态 + const _M_clear_state()，不再
+  // const_cast 写入 const 对象（真 const 源上 UB → 定义良好）。
   future(const future &__uf) throw() : _Base_type(__uf)
   {
-    const_cast<future &>(__uf)._M_clear_state();
+    __uf._M_clear_state();
   }
 
 private:
