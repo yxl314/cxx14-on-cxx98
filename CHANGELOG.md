@@ -1,5 +1,23 @@
 # 变更记录
 
+## 1.1.1（2026-12-18）
+
+接口属性审查第一轮：**const / volatile / mutable**，覆盖全部 20 个模块。
+
+### P0 修复
+
+- `algorithm::minmax` 返回值改为 `pair<const T&, const T&>`，恢复 const/引用语义并支持不可拷贝对象。
+- `atomic` 补齐 C++14 `volatile` / `const volatile` 原子操作族（整型、指针、bool、atomic_flag、自由函数），修复原本把 C++14 接口误判为 C++20 移除的问题。
+- `concurrency::future(const future&)` 不再通过 `const_cast` 写 const 源；改为 `mutable` 状态 + const 清理路径，消除 UB。
+- `functional::bind` 的 const `operator()` 不再 `const_cast` 转发到非 const 路径；修复 162 个 const 重载的调用语义。
+- `iterator::move_iterator` 保留 const/volatile 类引用，修复 `const_iterator`/`const T*` 解引用硬错误。
+
+### 测试与验证
+
+- 20 个模块新增 const/volatile/mutable 专项测试与验证报告（`docs/验证/1.1.1/`）。
+- 全量 ctest 267/267 PASS（新增 19 个测试 TU）。
+- 其余模块 P0=0；P1 边界（noexcept/constexpr/ref/trivial 等）已登记，留待后续属性族版本。
+
 ## 1.1.0（2026-12-17）
 
 1.1.0 是 **1.0.0 之后的里程碑版本**：完成 API 查缺补漏，并把验证范围扩展到 9 台机器、64/32 位、MSVC、Sanitizer 与完整门禁。
