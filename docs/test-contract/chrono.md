@@ -313,3 +313,16 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 - 闭合：chrono B（1.0.7 口径）= **15 = 0 升级 + 15 保留 B**（14 行 1.0.5 keep-B + 1 行 1.0.7 降 B）。
 - **不冒充 A**：`duration()` 的 value-init/default-init 二选一约束不可在 C++98 同时消除 → 保留 B；ratio 类型身份/`%=` 拒绝形态同理。
 - 1.0.8 chrono **无代码改动**（原拟改 `duration() { }` 经复核撤回：会破坏 value-init 等价）。
+
+## 12. 1.1.5 noexcept/throw 异常规范审查（task-50）
+
+> 参照：GCC 6.4 `<chrono>`（`third_party/gcc-6.4/include/c++/6/chrono`，890 行；`[time.*]` 对齐 C++14 N4140）；宿主 libstdc++ 13 仅作漂移旁证，不跟随。探针：`/home/honor/桌面/tmp/cxx14-115-probes/chrono/`（不入库）；报告：`docs/验证/1.1.5/chrono.md`。
+
+- **声明面**：`chrono.hpp` 源文本含 6 处 `noexcept`（888/892/899/929 声明、959/968 定义；即 `system_clock::now`、`to_time_t`、`from_time_t` 与 `steady_clock::now`），经 90–95 宏窗口映射为 `throw()`（C++98 等价；C++14 标准模式下 `throw()` 亦等价 `noexcept(true)`，`noexcept(...)` 真实可观察）；`ratio.hpp` 无函数。未新增/删改任何声明。
+- **对照结论**：**P0 = 0**。duration / time_point / ratio 的构造、观察、算术、比较、`swap`/`hash`（本库未定义 chrono 自由 swap/hash）在 GCC 6.4 与 N4140 均无 noexcept，本库不写 `throw()`，与参照一致；coverage 探针 `probe_noexcept.cpp` 126 行、`probe_noexcept2.cpp` 含 clock/custom-rep/swap trait、`probe_traits.cpp`、`probe98.cpp`、`probe98_traits.cpp` 均无「声明误标可抛/漏标」的 P0。
+- **B 项补充**：
+  - **B #11（既有登记：1.0.8 B、1.1.3 P2①）**：`duration()` 用户提供零初始化（C++98 不能 `= default`）→ C++14 模式下 nothrow-default 恒 false；GCC 6.4 `constexpr duration() = default` 对 nothrow-default rep 为 true。保留零初始化不改（契约 #11 口径）；探针 `probe_noexcept.cpp` d01/d02、`probe_noexcept2.cpp` u01/U01/U06；测试 `cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp:TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)`。
+  - **B（1.1.2 P2③ / 1.1.3 P2② 已登记「C++14 模式隐式 move 特殊成员」；本轮补 noexcept/trait 可观察差异与探针/测试）**：GCC 6.4/N4140 `[time.duration]` 类概要要求 `constexpr duration() = default; ~duration() = default; duration(const duration&) = default; duration& operator=(const duration&) = default;`（显式 defaulted 拷贝/析构/赋值抑制隐式 move）。C++98 不能写 `= default`（用户拷贝会破坏 `is_trivially_copyable`，见 §1.2 #10/#11 边界），且全仓禁止 `__cplusplus` 分支 → 本库 C++14 模式下 `duration` 含隐式 move。仅奇异 rep 可观察：nothrow-copy + throwing-move rep 的 `is_nothrow_move_constructible/assignable`（std=1 / 本库=0，运行期 std 拷贝 / 本库搬移）；move-only rep（std 不可移动 / 本库可移动）；`NoMove`（deleted move + nothrow copy）两侧均可拷贝移动。标准算术 rep 与 `time_point`（两方均隐式 move）两侧一致。测试 `cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp:TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)`；探针 `probe_weird.cpp`。
+  - **宿主漂移（不跟）**：libstdc++ 13 给 `duration_values::zero/min/max`、`duration::zero/min/max`、`time_point::min/max` 加了 `noexcept`；GCC 6.4 与 N4140 `[time.duration.special]`/`[time.duration.values]`/`[time.point.special]` 均无 → 本库不标（`probe_noexcept.cpp` d20–d31、t11/t12；测试仅断言本库 false，不断言宿主值，防平台差异）。
+- **clock noexcept**：4 个函数的 `noexcept` 与 N4140/GCC 6.4 一致，经宏窗口在 C++14 模式为 `throw()`→`noexcept(true)`；`system_clock::now`/`to_time_t`/`from_time_t` 与 `steady_clock::now` 均有 `noexcept(...)` 探针与 `static_assert`/`EXPECT_TRUE`；高分辨率时钟恒为 `system_clock` 别名（`static_assert(is_same)`）。
+- **测试**：新增 `tests/unit/chrono/noexcept_throw_test.cpp`（C++98 档：机器生成成员 trait、throwing rep 诚实性、异常传播）与 `tests/cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp`（C++14 标准模式：`noexcept(expr)` 与 trait 对拍、clock matrix、B 边界复现）。
