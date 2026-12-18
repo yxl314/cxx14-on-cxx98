@@ -243,4 +243,197 @@
 
 #endif // 编译器内建定宽 limits 宏齐备
 
+/* 兜底路径 2（旧 GCC 4.4 + 旧 glibc 2.12 的 LP64 平台，如 CentOS 6）：
+ *   GCC 4.4 没有 __INT*_MAX__ 内建集（上方兜底整块跳过）；而旧 glibc 在
+ *   C++98 下用 __STDC_LIMIT_MACROS / __STDC_CONSTANT_MACROS 门控这些宏，且
+ *   门控只在 <stdint.h> **首次** include 时生效。若消费方/测试在
+ *   <cxx14/cstdint.hpp> 之前先直接 include 了宿主 <stdint.h>（无门控），
+ *   glibc 的 include guard 会让 stdint.hpp 的补门控失效，limits / *_C 宏
+ *   全部缺失。此时按 glibc LP64 的真实定义补齐（int64_t = intmax_t =
+ *   intptr_t = ptrdiff_t = long、int_fast16/32/64_t = long、size_t = unsigned
+ *   long、int_fast8_t = signed char），用 <limits.h> 与 L/UL 后缀表达；所有
+ *   宏逐项 `#ifndef` 守卫，宿主或编译器内建已定义项优先、不覆盖。
+ *   仅当宿主 limits 宏整族缺失（INT8_MAX 与 INT64_MAX 均未定义）时进入。 */
+#if !defined(INT8_MAX) && !defined(INT64_MAX) \
+    && (defined(_LP64) || defined(__LP64__) \
+        || (defined(__SIZEOF_LONG__) && __SIZEOF_LONG__ == 8))
+# include <limits.h>
+
+/* exact-width */
+# ifndef INT8_MIN
+#  define INT8_MIN SCHAR_MIN
+# endif
+# ifndef INT8_MAX
+#  define INT8_MAX SCHAR_MAX
+# endif
+# ifndef UINT8_MAX
+#  define UINT8_MAX UCHAR_MAX
+# endif
+# ifndef INT16_MIN
+#  define INT16_MIN SHRT_MIN
+# endif
+# ifndef INT16_MAX
+#  define INT16_MAX SHRT_MAX
+# endif
+# ifndef UINT16_MAX
+#  define UINT16_MAX USHRT_MAX
+# endif
+# ifndef INT32_MIN
+#  define INT32_MIN INT_MIN
+# endif
+# ifndef INT32_MAX
+#  define INT32_MAX INT_MAX
+# endif
+# ifndef UINT32_MAX
+#  define UINT32_MAX UINT_MAX
+# endif
+# ifndef INT64_MIN
+#  define INT64_MIN LONG_MIN
+# endif
+# ifndef INT64_MAX
+#  define INT64_MAX LONG_MAX
+# endif
+# ifndef UINT64_MAX
+#  define UINT64_MAX ULONG_MAX
+# endif
+
+/* least-width（glibc x86_64：least8/16/32/64 = signed char/short/int/long） */
+# ifndef INT_LEAST8_MIN
+#  define INT_LEAST8_MIN SCHAR_MIN
+# endif
+# ifndef INT_LEAST8_MAX
+#  define INT_LEAST8_MAX SCHAR_MAX
+# endif
+# ifndef UINT_LEAST8_MAX
+#  define UINT_LEAST8_MAX UCHAR_MAX
+# endif
+# ifndef INT_LEAST16_MIN
+#  define INT_LEAST16_MIN SHRT_MIN
+# endif
+# ifndef INT_LEAST16_MAX
+#  define INT_LEAST16_MAX SHRT_MAX
+# endif
+# ifndef UINT_LEAST16_MAX
+#  define UINT_LEAST16_MAX USHRT_MAX
+# endif
+# ifndef INT_LEAST32_MIN
+#  define INT_LEAST32_MIN INT_MIN
+# endif
+# ifndef INT_LEAST32_MAX
+#  define INT_LEAST32_MAX INT_MAX
+# endif
+# ifndef UINT_LEAST32_MAX
+#  define UINT_LEAST32_MAX UINT_MAX
+# endif
+# ifndef INT_LEAST64_MIN
+#  define INT_LEAST64_MIN LONG_MIN
+# endif
+# ifndef INT_LEAST64_MAX
+#  define INT_LEAST64_MAX LONG_MAX
+# endif
+# ifndef UINT_LEAST64_MAX
+#  define UINT_LEAST64_MAX ULONG_MAX
+# endif
+
+/* fast-width（glibc x86_64：fast8 = signed char，fast16/32/64 = long） */
+# ifndef INT_FAST8_MIN
+#  define INT_FAST8_MIN SCHAR_MIN
+# endif
+# ifndef INT_FAST8_MAX
+#  define INT_FAST8_MAX SCHAR_MAX
+# endif
+# ifndef UINT_FAST8_MAX
+#  define UINT_FAST8_MAX UCHAR_MAX
+# endif
+# ifndef INT_FAST16_MIN
+#  define INT_FAST16_MIN LONG_MIN
+# endif
+# ifndef INT_FAST16_MAX
+#  define INT_FAST16_MAX LONG_MAX
+# endif
+# ifndef UINT_FAST16_MAX
+#  define UINT_FAST16_MAX ULONG_MAX
+# endif
+# ifndef INT_FAST32_MIN
+#  define INT_FAST32_MIN LONG_MIN
+# endif
+# ifndef INT_FAST32_MAX
+#  define INT_FAST32_MAX LONG_MAX
+# endif
+# ifndef UINT_FAST32_MAX
+#  define UINT_FAST32_MAX ULONG_MAX
+# endif
+# ifndef INT_FAST64_MIN
+#  define INT_FAST64_MIN LONG_MIN
+# endif
+# ifndef INT_FAST64_MAX
+#  define INT_FAST64_MAX LONG_MAX
+# endif
+# ifndef UINT_FAST64_MAX
+#  define UINT_FAST64_MAX ULONG_MAX
+# endif
+
+/* intptr / intmax / ptrdiff / size（LP64：均为 long / unsigned long） */
+# ifndef INTPTR_MIN
+#  define INTPTR_MIN LONG_MIN
+# endif
+# ifndef INTPTR_MAX
+#  define INTPTR_MAX LONG_MAX
+# endif
+# ifndef UINTPTR_MAX
+#  define UINTPTR_MAX ULONG_MAX
+# endif
+# ifndef INTMAX_MIN
+#  define INTMAX_MIN LONG_MIN
+# endif
+# ifndef INTMAX_MAX
+#  define INTMAX_MAX LONG_MAX
+# endif
+# ifndef UINTMAX_MAX
+#  define UINTMAX_MAX ULONG_MAX
+# endif
+# ifndef PTRDIFF_MIN
+#  define PTRDIFF_MIN LONG_MIN
+# endif
+# ifndef PTRDIFF_MAX
+#  define PTRDIFF_MAX LONG_MAX
+# endif
+# ifndef SIZE_MAX
+#  define SIZE_MAX ULONG_MAX
+# endif
+
+/* 常量构造宏（与 glibc LP64 展开同型：int64/intmax 加 L，unsigned 加 U/UL） */
+# ifndef INT8_C
+#  define INT8_C(value) value
+# endif
+# ifndef INT16_C
+#  define INT16_C(value) value
+# endif
+# ifndef INT32_C
+#  define INT32_C(value) value
+# endif
+# ifndef INT64_C
+#  define INT64_C(value) value ## L
+# endif
+# ifndef UINT8_C
+#  define UINT8_C(value) value
+# endif
+# ifndef UINT16_C
+#  define UINT16_C(value) value
+# endif
+# ifndef UINT32_C
+#  define UINT32_C(value) value ## U
+# endif
+# ifndef UINT64_C
+#  define UINT64_C(value) value ## UL
+# endif
+# ifndef INTMAX_C
+#  define INTMAX_C(value) value ## L
+# endif
+# ifndef UINTMAX_C
+#  define UINTMAX_C(value) value ## UL
+# endif
+
+#endif // 旧 GCC 4.4 / 旧 glibc 2.12 LP64 兜底
+
 #endif // CXX14_DETAIL_PLATFORM_COMPILER_STDINT_LIMITS_HPP

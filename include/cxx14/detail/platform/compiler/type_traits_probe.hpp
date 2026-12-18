@@ -185,15 +185,19 @@
  *   的**同型源**拷贝构造近似。
  *
  * CXX14_TT_DIRECT_INIT_EXPR_SFINAE：无 __is_constructible 内建时，能否对
- *   **跨类型源**做直接初始化表达式 SFINAE。跨类型源不触碰目标 T 的拷贝构造，
- *   故 GCC 4.4.7/5.4 与 Clang 3.4/3.8 均可用（公有 explicit 构造 = 真、无匹配
- *   = 假、const 目标 = 真）。用于 pair 层的元素构造判定（__pair_direct_init）；
+ *   **跨类型源**做直接初始化表达式 SFINAE。GCC 4.4.7/5.4 可用（公有 explicit
+ *   构造 = 真、无匹配 = 假、const 目标 = 真；访问错误在 GCC 上按 SFINAE
+ *   折叠）。用于 pair 层的元素构造判定（__pair_direct_init）；
  *   旧引用探针（隐式转换到 const T&）把 explicit 构造判假，会使 pair 的 tag
  *   转发构造 / 跨类型转换构造在无内建老编译器上被 SFINAE 禁掉。
  *   不在 type_traits.hpp 全局 is_constructible 上启用：全局直接初始化探针会
  *   实例化 functional/function.hpp 的 ctor SFINAE 近似，GCC 4.4.7 上硬错误。
- *   访问性错误（私有**转换**构造）在 GCC 4.4.7 / 老 Clang 上仍可能硬错误，
- *   与既有引用探针同类风险，按 B 类近似登记。
+ *   **老 Clang 不启用**：Clang 3.4.2/3.8 对直接初始化表达式探针中的私有访问
+ *   与函数指针/整型常量转换不做可移植的 SFINAE 折叠（实测 3.4.2 在 pair
+ *   探针上产生 pointer-to-function 扩展告警与私有构造/operator= 硬错误），
+ *   故 Clang 统一走 is_constructible 近似（B 类）；pair 层另有同型/非类目标
+ *   保护（__pair_direct_init_ok），GCC 4.4.7 的私有 copy/赋值硬错误由该保护
+ *   与 __pair_has_tag_assign 的旧编译器保守分支消除。
  *
  * CXX14_TT_IS_CONVERTIBLE(From, To)：是否有“访问检查
  *   参与”的 is_convertible 内建（GCC 13+/Clang 的 __is_convertible；MSVC 的
@@ -207,7 +211,7 @@
 # define CXX14_TT_CONSTRUCT_EXPR_SFINAE 1
 #endif
 #if !defined(CXX14_TT_CONSTRUCTIBLE) && defined(__GNUC__) \
-    && (__GNUC__ >= 4)
+    && !defined(__clang__) && (__GNUC__ >= 4)
 # define CXX14_TT_DIRECT_INIT_EXPR_SFINAE 1
 #endif
 #if CXX14_COMPILER_MSVC
