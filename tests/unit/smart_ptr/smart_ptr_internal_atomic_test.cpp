@@ -333,8 +333,8 @@ struct bare_counted_block : cxx14::_Sp_counted_base<cxx14::_S_atomic>
 		return n;
 	}
 
-	virtual void _M_dispose() { ++disposed(); }
-	virtual void* _M_get_deleter(const std::type_info&) { return 0; }
+	virtual void _M_dispose() throw() { ++disposed(); }
+	virtual void* _M_get_deleter(const std::type_info&) throw() { return 0; }
 };
 
 } // namespace

@@ -51,7 +51,7 @@ namespace memory
     struct default_delete
     {
       /// Default constructor
-      default_delete() { }
+      default_delete() throw() { }
 
       /** @brief Converting constructor.
        *
@@ -67,7 +67,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up>&,
-		       typename _Conv_enable<_Up>::type* = 0) { }
+		       typename _Conv_enable<_Up>::type* = 0) throw() { }
 
       /// Calls @c delete @p __ptr
       void
@@ -87,7 +87,7 @@ namespace memory
     {
     public:
       /// Default constructor
-      default_delete() { }
+      default_delete() throw() { }
 
       /** @brief Converting constructor.
        *
@@ -106,7 +106,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up[]>&,
-		       typename _Conv_enable<_Up>::type* = 0) { }
+		       typename _Conv_enable<_Up>::type* = 0) throw() { }
 
       /// Calls @c delete[] @p __ptr
       template<typename _Up>

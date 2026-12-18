@@ -9,9 +9,15 @@
 // 契约行：U1、U2、U3、U4、U5、U6、U7、U8、U9、U10、U11、U12、U13、U18。
 // 只使用公开接口：<cxx14/smart_ptr/smart_ptr.hpp> 与 "unit/smart_ptr/support_smart_ptr_types.hpp"。
 // 无平台/编译器分支；断言对象 = 计数、get() 返回指针、异常是否抛出。
+// 1.1.5：unique_ptr 的移动/析构/reset 等按 C++14 无条件 noexcept 语义标 throw()，
+// 删除器抛异常时不再传播而是 terminate；对应断言改为死亡测试（自定义 terminate
+// 处理器以确定退出码结束子进程）。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
+
+#include <cstdlib>
+#include <exception>
 
 #include "unit/smart_ptr/support_smart_ptr_types.hpp"
 
@@ -29,6 +35,45 @@ using smart_ptr_test_support::tracked;
 
 // 函数指针删除器（U18 的函数指针形态）。
 void delete_int(int* p) { delete p; }
+
+// ---- 1.1.5 throw() 死亡测试辅助（U4/U8）------------------------------------
+// terminate 处理器不得返回：按子进程内可观察状态选择确定退出码，供 EXPECT_EXIT
+// 观测；这样既能证明异常触发 terminate，也能证明终止前删除器已按语义执行。
+
+int g_reset_deleter_calls = 0;
+
+void reset_terminate_handler()
+{
+  // 删除器先 delete 旧值再 throw 42：calls==1 说明旧值已释放后命中 throw()。
+  std::exit(g_reset_deleter_calls == 1 ? 51 : 52);
+}
+
+void reset_throwing_deleter_body()
+{
+  g_reset_deleter_calls = 0;
+  cxx14::unique_ptr<int, throwing_int_deleter> p(
+      new int(1), throwing_int_deleter(&g_reset_deleter_calls));
+  p.reset(new int(2)); // 删除旧值（calls==1）后抛 42 → 命中 reset() 的 throw()
+}
+
+int g_move_deleter_calls = 0;
+
+void move_terminate_handler()
+{
+  // armed 说明已进入移动路径；calls==0 说明未发生删除（无栈展开，源仍持有指针）。
+  std::exit((throwing_copy_deleter::armed() && g_move_deleter_calls == 0) ? 53 : 54);
+}
+
+void move_ctor_throwing_deleter_body()
+{
+  throwing_copy_deleter::reset();
+  g_move_deleter_calls = 0;
+  cxx14::unique_ptr<int, throwing_copy_deleter> src(
+      new int(5), throwing_copy_deleter(&g_move_deleter_calls));
+  throwing_copy_deleter::armed() = true;
+  cxx14::unique_ptr<int, throwing_copy_deleter> target(cxx14::move(src));
+  (void)target;
+}
 
 } // namespace
 
@@ -189,27 +234,13 @@ TEST(UniquePtr, release_reset_swap)
 }
 
 // CONTRACT: smart_ptr:U8
-// 删除器抛异常：旧值已释放、异常向调用方传播（reset 的新指针已就位）。
-TEST(UniquePtr, reset_throwing_deleter_propagates)
+// reset() 为无条件 throw()（C++14 noexcept）语义：旧值先释放；删除器抛异常时
+// 不向调用方传播，而是触发 terminate（C++14 std::unique_ptr 同语义）。
+TEST(UniquePtr, reset_throwing_deleter_terminates)
 {
-  int calls = 0;
-  cxx14::unique_ptr<int, throwing_int_deleter> p(
-      new int(1), throwing_int_deleter(&calls));
-
-  bool threw = false;
-  try
-    {
-      p.reset(new int(2));
-    }
-  catch (int)
-    {
-      threw = true;
-    }
-  EXPECT_TRUE(threw);
-  EXPECT_EQ(1, calls);
-  ASSERT_NE(static_cast<int*>(0), p.get());
-  int* const owned = p.release();
-  delete owned;                 // 异常路径下新指针归调用方，手动回收
+  std::terminate_handler old = std::set_terminate(&reset_terminate_handler);
+  EXPECT_EXIT(reset_throwing_deleter_body(), ::testing::ExitedWithCode(51), "");
+  std::set_terminate(old);
 }
 
 // CONTRACT: smart_ptr:U9
@@ -367,30 +398,11 @@ TEST(UniquePtr, comparisons_across_types)
 }
 
 // CONTRACT: smart_ptr:U4
-// 移动构造异常安全：删除器拷贝抛出时源对象未被改动（不泄漏、源仍可用）。
-TEST(UniquePtr, move_ctor_deleter_throws_leaves_source_intact)
+// 移动构造为无条件 throw()（C++14 noexcept）语义：删除器拷贝抛异常时触发
+// terminate，不发生栈展开（删除器计数 0，源对象未被破坏/删除）。
+TEST(UniquePtr, move_ctor_throwing_deleter_copy_terminates)
 {
-  throwing_copy_deleter::reset();
-  int calls = 0;
-  cxx14::unique_ptr<int, throwing_copy_deleter> src(
-      new int(5), throwing_copy_deleter(&calls));
-  int* const raw = src.get();
-  throwing_copy_deleter::armed() = true;
-
-  bool threw = false;
-  try
-    {
-      cxx14::unique_ptr<int, throwing_copy_deleter> target(cxx14::move(src));
-      (void)target;
-    }
-  catch (int)
-    {
-      threw = true;
-    }
-  EXPECT_TRUE(threw);
-  EXPECT_EQ(raw, src.get());          // 源仍拥有原指针
-  EXPECT_EQ(5, *src);
-  EXPECT_EQ(0, calls);                // 未删除
-  src.release();
-  delete raw;
+  std::terminate_handler old = std::set_terminate(&move_terminate_handler);
+  EXPECT_EXIT(move_ctor_throwing_deleter_body(), ::testing::ExitedWithCode(53), "");
+  std::set_terminate(old);
 }
