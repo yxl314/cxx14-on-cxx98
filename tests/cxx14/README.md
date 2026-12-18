@@ -1,9 +1,10 @@
 # tests/cxx14/ —— C++14 标准模式测试（标准版本分支）
 
 本目录存放**只在 C++14 标准模式下编译/运行的测试**，当前覆盖 `type_traits`
-（标准版本分支精确性）与 1.0.7 A 复审新增的 `functional`/`bitset`/`move`
-（分类 A 行与 `std` 同类设施的可观察语义对拍）。它与其他四类测试**并列**，
-不改变它们的语义：
+（标准版本分支精确性）、1.0.7 A 复审新增的 `functional`/`bitset`/`move`
+（分类 A 行与 `std` 同类设施的可观察语义对拍）与 1.1.5 异常规范轮的
+`typeindex`（无条件 `noexcept` / 映射 `throw()` 与 `std` 对拍）。它与其他四类
+测试**并列**，不改变它们的语义：
 
 ```text
 tests/unit/<module>/<topic>_test.cpp        单元测试（纯 C++98 / gtest）
@@ -12,7 +13,8 @@ tests/regression/<module>/hunt_r*_...       回归测试（纯 C++98 / gtest）
 tests/negative/<module>/*.cpp               「必须编译失败」负向用例
 tests/cxx14/<module>/<topic>_cxx14_<x>_test.cpp
                                             C++14 标准模式测试（gtest；type_traits 精确性
-                                            + 1.0.7 A 复审 functional/bitset/move 对拍）
+                                            + 1.0.7 A 复审 functional/bitset/move 对拍
+                                            + 1.1.5 typeindex 异常规范对拍）
 ```
 
 ## 为什么需要这一类测试
@@ -143,6 +145,8 @@ cmake -S . -B build-off -DCXX14_ENABLE_CXX14_TESTS=OFF  # 模拟旧编译器：�
 | `type_traits/type_traits_cxx14_a3_destructible_test.cpp` | **A3**（契约 §7 #5）：`is_destructible/is_nothrow_destructible` 的非平凡 noexcept 析构、`noexcept(false)` 析构、私有/删除/抽象析构、数组递归/未知界数组、void/函数/引用/标量/cv/右值引用 |
 | `type_traits/type_traits_cxx14_a4_move_test.cpp` | **A4**（契约 §7 #14）：move-only / noexcept move-only / throw move-only / copy-only 的 `is_move_*`、`is_nothrow_move_*`、`is_constructible<T,T&&>`、`is_assignable<T&,T&&>`、`is_nothrow_constructible/_assignable`；另有「定义等价」无条件断言（move 族必须按 std 定义展开） |
 | `type_traits/type_traits_cxx14_b5_integral_constant_test.cpp` | **B5**（契约 A29、§7 #15）：`integral_constant` 转换运算符/`operator()` 的 constexpr 常量表达式（`static_assert`、`constexpr` 变量、数组边界、非类型模板实参）、`true_type/false_type`、返回类型/value_type |
+| `functional/functional_cxx14_a_review_test.cpp`、`bitset/bitset_cxx14_a_review_test.cpp`、`move/move_cxx14_a_review_test.cpp` | 1.0.7 A 复审：`functional`/`reference_wrapper`/`mem_fn`/`function`/`hash`、`bitset` 成员与位运算、`move` 的 trivial move/swap 与 `std` 对拍（详见 `docs/验证/` 对应报告） |
+| `typeindex/typeindex_cxx14_spec_test.cpp` | **1.1.5 P0 异常规范**：`type_index` 10 处无条件 `noexcept`（构造/六比较/`hash_code`/`name` 与 `hash<type_index>::operator()`）映射 `throw()`、3 项派生 nothrow trait、特殊成员/hash 函子 trait 与 `std` 逐值一致；带 `throw()` 成员函数指针绑定并调用（契约 `docs/test-contract/typeindex.md` §1 A1–A12/A16；报告 `docs/验证/1.1.5/typeindex.md`） |
 
 **契约对账**：以上 A1–A4/B5 文件即 `docs/test-contract/type_traits.md` §7 #2/#5/
 #14/#15 中「标准模式由 `tests/cxx14/` 对拍」的落地点；C++98 档非回归面由
@@ -152,12 +156,14 @@ cmake -S . -B build-off -DCXX14_ENABLE_CXX14_TESTS=OFF  # 模拟旧编译器：�
 
 ## 如何新增用例
 
-1. 在 `tests/cxx14/<module>/` 下新增 `<module>_cxx14_<topic>_test.cpp`（当前只有
-   `type_traits`；其它模块若要做标准模式对拍，先按「只经公开聚合头 + std 对拍」
-   同口径评审）。
-2. 包含公开聚合头 + `<gtest/gtest.h>` + `"support/cxx14_std14_checks.hpp"`；
-   用 `CXX14_STD14_TYPE_EQ` / `CXX14_STD14_VALUE_EQ`（无条件精确项）或
-   `CXX14_STD14_VALUE_EQ_IF(<能力宏>, ...)`（能力分档项）写 `static_assert` 矩阵。
+1. 在 `tests/cxx14/<module>/` 下新增 `<module>_cxx14_<topic>_test.cpp`（当前有
+   `type_traits` 与 1.0.7/1.1.5 的 `functional`/`bitset`/`move`/`typeindex`；
+   其它模块若要做标准模式对拍，先按「只经公开聚合头 + std 对拍」同口径评审）。
+2. 包含公开聚合头 + `<gtest/gtest.h>`；需要标准能力/版本精确校验时再包含
+   `"support/cxx14_std14_checks.hpp"`，用 `CXX14_STD14_TYPE_EQ` / `CXX14_STD14_VALUE_EQ`
+   （无条件精确项）或 `CXX14_STD14_VALUE_EQ_IF(<能力宏>, ...)`（能力分档项）写
+   `static_assert` 矩阵；也可像 `typeindex/typeindex_cxx14_spec_test.cpp` 直接用
+   `static_assert(noexcept(表达式) == noexcept(std 表达式))` 与 nothrow trait 对拍。
 3. 每个文件至少 1 个 `TEST()` + 1 条 `EXPECT_*`（与 unit 同一 gtest 纪律）；
    不写 `#if` 标准/平台分支、不自带 `main`、不做运行时跳过。
 4. 重新 `cmake` 即可（GLOB 自动注册）；标签/目标名/编译标准沿用现有约定，无需改

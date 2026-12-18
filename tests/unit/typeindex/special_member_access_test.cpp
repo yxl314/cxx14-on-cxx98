@@ -31,9 +31,11 @@
 // 表达式与 `type_index&&` 构造由 docs/验证/1.1.3/typeindex.md 的标准模式探针
 // （145 项：132 项与 std 一致 + 13 项 noexcept 族 P1 登记）承担。
 //
-// 已知 P1（继承 1.1.1/1.1.2 登记，本轮不锁死）：type_index 的构造/六个比较/
-// hash_code/name 与 hash::operator() 缺 `noexcept`（C++14 std 均 noexcept）；
-// 本单元测试**不**断言这些成员的 nothrow 表达式值，避免把 P1 边界固化成期望。
+// 1.1.5 已修复 noexcept 族 P0：type_index 的构造/六个比较/hash_code/name 与
+// hash::operator() 共 10 处无条件 noexcept 已映射为 C++98 `throw()`（异常保证
+// 见契约 §1 A1–A12/A16）；C++14 标准模式对拍见
+// tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp。本 C++98 测试仍不直接
+// 断言这些成员的 nothrow 表达式值（旧编译器 nothrow trait 近似，B 边界）。
 
 #include <gtest/gtest.h>
 
