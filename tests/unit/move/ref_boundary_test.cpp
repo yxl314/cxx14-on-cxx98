@@ -110,14 +110,14 @@ TEST(MoveRefBoundary, PairFunctionReferenceTagGet)
 {
   invoked_value = 0;
   cxx14::pair<void (&)(), int> owner(function_zero_arg, 11);
-  cxx14::tag<void (&)()> moved = cxx14::get<0>(cxx14::move(owner));
-  moved.get()();
+  void (&moved)() = cxx14::get<0>(cxx14::move(owner));
+  moved();
   EXPECT_EQ(1, invoked_value);
   EXPECT_EQ(11, cxx14::get<1>(owner));
 
   cxx14::pair<void (&)(int), int> with_arg(function_one_arg, 12);
-  cxx14::tag<void (&)(int)> moved_with_arg = cxx14::get<0>(cxx14::move(with_arg));
-  moved_with_arg.get()(43);
+  void (&moved_with_arg)(int) = cxx14::get<0>(cxx14::move(with_arg));
+  moved_with_arg(43);
   EXPECT_EQ(43, invoked_value);
 }
 
@@ -128,8 +128,8 @@ TEST(MoveRefBoundary, PairArrayReferenceTagGet)
   int elements[3] = { 7, 8, 9 };
   int (&reference)[3] = elements;
   cxx14::pair<int (&)[3], int> owner(reference, 13);
-  cxx14::tag<int (&)[3]> moved = cxx14::get<0>(cxx14::move(owner));
-  moved.get()[1] = 80;
+  int (&moved)[3] = cxx14::get<0>(cxx14::move(owner));
+  moved[1] = 80;
   EXPECT_EQ(80, elements[1]);
   EXPECT_EQ(13, cxx14::get<1>(owner));
 }
