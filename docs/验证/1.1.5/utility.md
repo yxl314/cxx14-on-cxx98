@@ -12,14 +12,14 @@
 | --- | --- | --- |
 | P0 | 4 类 / 22 处 / 1 文件 | 已修：`utility.hpp` 22 处补 `throw()`（`piecewise_construct_t()` 1、`__pair_get` 6、C++98 右值辅助 6、公开 `get` 9） |
 | P1 | 0 | — |
-| P2 | 3 项 | 新增专项测试 2 个 TU；契约文本 2 处陈旧/平台口径登记（§7） |
+| P2 | 3 项 | 新增专项测试 2 个 TU；契约文本 2 处陈旧/平台口径（P2-3 已随 task-61 收口，P2-2 登记，§7） |
 | B（边界登记） | 7 组 | 条件 `noexcept`、tag 载体 trait 模型、`pair` 共享边界、`forward` 能力边界等（§5） |
-| C（既有平台前提） | 1 项 | 负向 `make_integer_sequence_out_of_range.cpp` 在 aarch64 不触发（基线同样；非本轮引入，§6） |
+| C（既有平台前提） | 1 项，已收口 | 负向 `make_integer_sequence_out_of_range.cpp` 在 aarch64 不触发（基线同样；非本轮引入）；task-61 已改 `signed char,200` 并同步契约/注释/b-review 探针，负向 **12/12 PASS**（§6） |
 
 - **表达对角拍**（`noexcept(cxx14 表达式)` vs `noexcept(std 同形表达式)`，46 行）：修复前 **41 DIFF** → 修复后 **8 DIFF**；残余 8 行全部为 B 边界或跨模块 `move` 载体（§2.2）。
 - **trait 对拍**：`piecewise_construct_t` 的 `is_nothrow_default_constructible` 由 **0 → 1**（g++/clang++，C++98 与 C++14 档一致；`is_constructible<..., int>` 仍为 0，与 std 一致）；`pair<int,long>` 的 4 项条件 trait 差异属 B（§2.3）。
 - **`throw()` 体内可抛操作逐处核对**：22 处均为纯引用绑定/字段访问/载体转调；唯一非平凡步骤是 `__move_get` 中的 `tag<T>(T&)` 载体构造（仅指针准入 + `addressof`，不调用用户 `T` 的拷贝/移动/析构/分配器；且 `ver115/move` 已为 `tag(T&)` 补 `throw()`，§4/§8）。
-- **测试**：`ctest -R utility` **17/17 PASS**（新增 C++98 单测 8 TEST/49 EXPECT、C++14 对拍 6 TEST/32 static_assert/41 EXPECT）；负向 12 项 **11 PASS + 1 既有平台前提 FAIL[A]**（§10）；门禁全绿（§10）。
+- **测试**：`ctest -R utility` **17/17 PASS**（新增 C++98 单测 8 TEST/49 EXPECT、C++14 对拍 6 TEST/32 static_assert/41 EXPECT）；负向 12 项 **12/12 PASS**（task-61 将平台依赖用例改为 `signed char,200`，§6/§10）；门禁全绿（§10）。
 - **共享边界**：按 lead 指示未改 `pair.hpp`；对照 GCC 6.4 `bits/stl_pair.h`，`pair` 实体**没有任何无条件 `noexcept` 站点**（`piecewise_construct_t` 定义在 `<utility>` 段、已修），故 `pair.hpp` 在本属性族无 P0，仅 B（§8.3）。
 
 ## 1. 审计口径
@@ -166,12 +166,12 @@ TOTAL=46 DIFF=8
 
 - 现象：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility --jobs 2` → **12 项，11 PASS + 1 FAIL[A]**：`utility/make_integer_sequence_out_of_range.cpp` 编译通过（本应失败）。
 - 证据与根因：
-  - 本机为 **aarch64**，`char` 无符号（`__CHAR_UNSIGNED__=1`）；`tests/negative/utility/make_integer_sequence_out_of_range.cpp:12` 的 `make_integer_sequence<char, 200>` 中 `200` 落在 `char`（0..255）范围内，`_Seq_negative` 为假，序列合法（size=200）。
+  - 本机为 **aarch64**，`char` 无符号（`__CHAR_UNSIGNED__=1`）；`tests/negative/utility/make_integer_sequence_out_of_range.cpp（现 :13）` 的 `make_integer_sequence<char, 200>` 中 `200` 落在 `char`（0..255）范围内，`_Seq_negative` 为假，序列合法（size=200）。
   - 基线实现（`probes/utility/base_head/include`）与 `clang++ -std=c++98` 同样**编译通过**（非本轮引入；本轮改动未触及 `index_sequence.hpp`）。
   - ARM 上 std 同样接受 `make_integer_sequence<char,200>`（libstdc++ 以 `char` 无符号求值）；按标准，该实例化在 `char` 无符号平台是良构的。
   - `signed char, 200` 双方均拒：本库 `_Seq_check<true, signed char, 18446744073709551560>` 不完整类型错误；std 报 `narrowing conversion of '200' from 'int' to 'signed char'`。即该负向用例的约束意图在 `signed char` 下跨平台成立。
-- 判定：**C 类（既有平台前提，非本轮引入）**；x86 三机（`char` 有符号）下预期仍 PASS。本轮不改：`docs/test-contract/utility.md:86` 明写 `make_integer_sequence<char,200>`（BUG-008），`index_sequence.hpp:45` 注释与 `docs/API分析/api-surface/b-review/probes/negative/neg_index_sequence_out_of_range.cpp:3` 同口径；改 `char`→`signed char` 涉及 4 处（含契约行与 b-review 探针），属独立后续项，建议由 lead 决定是否纳入 1.1.5 收尾（改动很小、不弱化断言：仍验证越界/负长度拒绝，且覆盖 -128..127 外值）。
-- 风险提示：若 1.1.5 的三机验证或 CI 在 aarch64 上跑负向全集，该项会报同样 FAIL；建议本轮汇总时统一处理（可在 `utility` 或其他模块同步修复该用例与契约行 86）。
+- 判定：**C 类（既有平台前提，非本轮引入）**；x86 三机（`char` 有符号）下预期仍 PASS。
+- **收口（task-61，follow-up 提交）**：按 lead 决定将 `tests/negative/utility/make_integer_sequence_out_of_range.cpp` 的 `char, 200` 改为 `signed char, 200`（不弱化断言：仍验证 `_Tp` 越界 N 编译期拒绝，且覆盖 -128..127 外值；x86/ARM 一致），并同步 `docs/test-contract/utility.md:86`、`include/cxx14/utility/index_sequence.hpp:45` 注释、`docs/API分析/api-surface/b-review/probes/negative/neg_index_sequence_out_of_range.cpp:3`；重跑负向 **12/12 PASS**（g++ 与 clang++，见 §10）。`tests/unit/utility/index_sequence_test.cpp:191` 的 `char, 5` 在范围内，不受影响。
 
 ## 7. P2（本轮处置 / 登记）
 
@@ -179,8 +179,8 @@ TOTAL=46 DIFF=8
 | --- | --- | --- |
 | P2-1 | 新增专项测试：`tests/unit/utility/utility_noexcept_test.cpp`（C++98 严格档，8 TEST / 49 EXPECT / 8 CONTRACT 标记，254 行）；`tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`（C++14 对拍，6 TEST / 32 `static_assert` / 41 EXPECT / 6 CONTRACT 标记，308 行） | 已入库；GLOB 自动注册（`tests/CMakeLists.txt:412-416` 的 `tests/cxx14/*/*_test.cpp` → `cxx14_add_test_exe(... STD14)`；单测由 `tests/unit/<module>/*_test.cpp` 自动注册） |
 | P2-2 | 契约行陈旧：`docs/test-contract/utility.md:41` 写“C++14 右值形态 `get<T>(pair&&)` 的 C++98 载体未提供”，与现行 `get<T>(const tag<pair>&)`（`utility.hpp:279/288`）及 `get_test.cpp` 覆盖不符；建议改为“由 `get<T>(const tag<pair>&)` 承载” | 登记不改（契约/文档归后续同步，避免越出属性族改动范围）；行为已有测试 |
-| P2-3 | 契约行平台口径：`docs/test-contract/utility.md:86` 的 `make_integer_sequence<char,200>` 在 aarch64 不越界；建议改为 `signed char, 200` 并同步 `index_sequence.hpp:45` 注释、b-review 探针与负向用例 | 登记（见 §6，C 类） |
-| P2-4 | 负向用例：本属性族只收紧 `throw()`、不新增错误形态，无需新增负向用例；既有 12 项中 11 PASS + 1 平台前提（§6）。`tests/negative/utility` 未改 | 已核对 |
+| P2-3 | 契约行平台口径：`docs/test-contract/utility.md:86` 的 `make_integer_sequence<char,200>` 在 aarch64 不越界；建议改为 `signed char, 200` 并同步 `index_sequence.hpp:45` 注释、b-review 探针与负向用例 | **已收口（task-61）**：负向用例、契约行 86、`index_sequence.hpp` 注释、b-review 探针均改 `signed char, 200`；负向 12/12 PASS（§6） |
+| P2-4 | 负向用例：本属性族只收紧 `throw()`、不新增错误形态，无需新增负向用例；既有 12 项中 1 项为平台前提，task-61 改为 `signed char,200` 后 12/12 PASS（§6） | 已核对/已收口 |
 | P2-5 | `tests/cxx14/README.md` 用例清单表（行 134）未新增本文件条目；`tuple`/`container` 1.1.5 同例未改 README；README 为示例表非穷举 | 登记不改 |
 | P2-6 | `docs/验证/1.1.4/utility.md` 为历史报告，未改动 | 按例 |
 
@@ -194,10 +194,10 @@ TOTAL=46 DIFF=8
 
 ### 8.2 `utility` ↔ `tuple`：`piecewise_construct_t` 双定义（**需 tuple owner 一行同步**）
 
-- `include/cxx14/cxx14.hpp:35-36` 先包含 `tuple/tuple.hpp` 再 `utility/utility.hpp`；`tuple.hpp:103-113` 与 `utility.hpp:57-65` 均以 `#ifndef CXX14_PIECEWISE_CONSTRUCT_DEFINED` 守卫同名 `struct piecewise_construct_t`。**先定义者生效**：经伞头或“先 tuple 后 utility”包含时，生效的是 tuple 版 `explicit piecewise_construct_t() {}`（无 `throw()`）。
-- 已核对 `ver115/tuple`（`f6c21a17d`）：未触及该段（diff 中 `piecewise` 0 处），故合并后经伞头消费时 `noexcept(cxx14::piecewise_construct_t())` 仍为 0、`is_nothrow_default_constructible` 仍为 0（与 GCC 6.4 不符）。
-- 请求：tuple owner 在 `include/cxx14/tuple/tuple.hpp:108` 将 `explicit piecewise_construct_t() {}` 改为 `explicit piecewise_construct_t() throw() {}`（一行；宏守卫不变）。本分支只改 `utility.hpp` 自己的定义（直接包含 `<cxx14/utility/utility.hpp>` 时已正确）；`tuple.hpp` 归 tuple 模块，本模块未改。
-- 联动探针：合并后建议复跑 `probes/utility/pw_trait.cpp` 的伞头包含变体（`#include <cxx14/cxx14.hpp>`），确认 `nt_def=1`。本模块 C++14 测试仅直接包含 `<cxx14/utility/utility.hpp>`，不依赖伞头顺序。
+- `include/cxx14/cxx14.hpp:35-36` 先包含 `tuple/tuple.hpp` 再 `utility/utility.hpp`；`tuple.hpp:103-113` 与 `utility.hpp:57-65` 均以 `#ifndef CXX14_PIECEWISE_CONSTRUCT_DEFINED` 守卫同名 `struct piecewise_construct_t`。**先定义者生效**：经伞头或“先 tuple 后 utility”包含时，生效的是 tuple 版定义。
+- 原状：`ver115/tuple`（`f6c21a17d`）未触及该段，生效的 tuple 版为 `explicit piecewise_construct_t() {}`（无 `throw()`），故合并前经伞头消费时 `noexcept(cxx14::piecewise_construct_t())` 为 0（与 GCC 6.4 不符）。
+- **已收口（task-61）**：tuple 分支 follow-up 提交 `fdbf76b8e` 将 `include/cxx14/tuple/tuple.hpp:108` 改为 `explicit piecewise_construct_t() throw() {}`（一行；宏守卫不变）。本分支也只在 `utility.hpp` 自己的定义加 `throw()`。
+- 合并后验证（模拟合并树 `probes/tuple/merged_include` = tuple 分支 `include/` + 本分支 `utility.hpp`/`index_sequence.hpp`）：伞头、先 tuple、先 utility 三种包含顺序下 `noexcept(cxx14::piecewise_construct_t())` 与 `is_nothrow_default_constructible` 均为 1（g++/clang++ C++14 `static_assert`，C++98 trait 程序 g++/clang++ RC=0）。单独分支中“先 utility 后 tuple”在 tuple 工作树仍取基线 utility 版（未含本分支修复）属正常，合并后一致。探针：`probes/tuple/tie_break_probe*.cpp`。
 
 ### 8.3 `pair.hpp` 共享边界结论（未改动）
 
@@ -211,20 +211,23 @@ TOTAL=46 DIFF=8
 
 ### 8.5 风险汇总
 
-1. **最大风险**：§8.2 伞头下 `piecewise_construct_t` 取 tuple 版无 `throw()`（跨模块一行未同步前，经伞头场景 P0-4 不生效）。已上报 lead 与 tuple owner 范围。
+1. **已关闭**：§8.2 伞头下 `piecewise_construct_t` 先后依赖已由 tuple 分支 `fdbf76b8e` 同步 `throw()` 消除；模拟合并树三种包含顺序均 `noexcept==1`（§8.2）。
 2. `ver115/move` 未合并前，`move/forward` 残余 2 行 DIFF 会出现在本模块对拍中；合并后应复核归零。
-3. aarch64 负向 `char,200` 既有平台前提（§6）；若 CI 在 ARM 跑负向全集，需按 §6 建议收口。
+3. aarch64 负向 `char,200` 平台前提已按 §6 收口（`signed char,200`，负向 12/12 PASS，g++/clang++）。
 4. 本模块未改 `pair.hpp`，其 `swap`/移动 trait 仍为 B；无 P0 风险。
 
 ## 9. 变更文件与提交
 
-- 分支：`ver115/utility`（基线 `84acc17ae`）；提交：本报告与代码/测试同一提交（见 `git log -1 ver115/utility`）。
-- 代码：`include/cxx14/utility/utility.hpp`（22 行 `throw()`，22+/22-；无函数体改动）。
+- 分支：`ver115/utility`（基线 `84acc17ae`）；提交两笔：
+  - `bc2049994`：审计主提交（`utility.hpp` 22 处 `throw()` + 2 个新测试 TU + 本报告初稿）。
+  - follow-up（task-61，本分支顶端提交）：负向用例/契约行 86/`index_sequence.hpp:45` 注释/b-review 探针 `char,200` → `signed char,200`，并同步本报告 §6/§7/§10。
+- 代码：`include/cxx14/utility/utility.hpp`（22 行 `throw()`，22+/22-；无函数体改动）；`include/cxx14/utility/index_sequence.hpp`（仅注释口径，无代码改动）。
 - 测试：
   - `tests/unit/utility/utility_noexcept_test.cpp`（新增，254 行，8 TEST，49 EXPECT，8 CONTRACT）。
   - `tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`（新增，308 行，6 TEST，32 static_assert，41 EXPECT，6 CONTRACT）。
+  - `tests/negative/utility/make_integer_sequence_out_of_range.cpp`（follow-up：`char,200` → `signed char,200` + 注释，NEG-EXPECT/NEG-LINE 不变）。
 - 报告：`docs/验证/1.1.5/utility.md`（本文件）。
-- 未改：`include/cxx14/detail/container/pair.hpp`、`include/cxx14/tuple/tuple.hpp`、`include/cxx14/move/move.hpp`、`index_sequence.hpp`、负向用例、既有测试、README、历史报告。
+- 未改：`include/cxx14/detail/container/pair.hpp`、`include/cxx14/tuple/tuple.hpp`（由 tuple 分支 `fdbf76b8e` 同步）、`include/cxx14/move/move.hpp`、既有正/负向测试断言、README、历史报告。
 
 ## 10. 验证命令与结果
 
@@ -238,7 +241,7 @@ TOTAL=46 DIFF=8
 | C++14 严格编译 | 同上 `-std=c++14`（g++/clang++ 各一） | 均 RC=0、0 警告 |
 | 表达对角拍 | `g++ -std=c++14 -I include -o probes/utility/noexcept_matrix_new probes/utility/noexcept_matrix.cpp`（旧头 `-I probes/utility/base_head/include` → `noexcept_matrix_old`）并运行 | 旧 **41 DIFF** → 新 **8 DIFF**（46 行；残余 8 行全为 B/跨模块，§2.2） |
 | `piecewise` trait 对拍 | `probes/utility/pw_trait.cpp`（`-std=c++98` g++/clang++；`-std=c++14` g++） | 基线 `nt_def=0` → 修复 `nt_def=1`（C++98 两编译器与 C++14 一致，§2.3） |
-| 负向 | `python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility --jobs 2` | **12 项，11 PASS + 1 既有平台前提 FAIL[A]**（§6；基线同） |
+| 负向 | `python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility --jobs 2`（及 `--filter utility`；clang++ 同） | **12/12 PASS**（follow-up 后；g++ 与 clang++ 均 FAIL 0；此前 `make_integer_sequence_out_of_range.cpp` 为 aarch64 平台前提，§6） |
 | 测试纯净度 | `python3 tools/test_purity.py --repo . --module utility --gate` | 8 项 FAIL 0 |
 | 契约对账 | `python3 tools/check_contract_refs.py --repo . --module utility` | 5 项 FAIL 0 |
 | 测试 include 粒度 | `python3 tools/check_test_includes.py --repo .` | PASS（1052 条 cxx14 include，0 条细粒度/detail） |
@@ -246,7 +249,7 @@ TOTAL=46 DIFF=8
 | include 层叠 | `python3 tools/layer_guard.py --repo . --gate` | PASS（头文件 158，违规 0，悬空 0） |
 | 布局 | `python3 tools/check_layout.py --repo .` | PASS（L7 158 个头文件；两级公开面完整） |
 
-说明：负向运行器的 FAIL[A] 为本轮新发现但属既有平台前提（基线、clang 同样编译通过；非本轮引入），按真实性红线不隐藏、不冒充 PASS；x86 三机预期仍 PASS。
+说明：负向 11/12→12/12 的变更见 §6：原 FAIL[A] 为既有平台前提（基线、clang 同样编译通过；非本轮引入），follow-up 改为 `signed char,200` 后 g++/clang++ 均 12/12 PASS（不弱化断言）；`python3 tools/run_negative_tests.py --repo . --cxx g++ --filter utility --jobs 2` 同结果（12 项 FAIL 0）。另 contract 5/5 FAIL 0、purity 8/8 FAIL 0、includes PASS 在 follow-up 后复跑均通过。
 
 ## 11. 复现（探针清单）
 
@@ -256,4 +259,5 @@ TOTAL=46 DIFF=8
 - `pw_trait.cpp` / `pw_trait` / `pw_trait14` / `pw_trait14b`（`piecewise_construct_t` trait 四档对拍；`std_char_probe.cpp`/`char_probe.cpp` 为 aarch64 §6 证据）。
 - `ptr_probe.cpp`（C++98 `throw()` 函数指针严格性：正/负向形态；GCC 对“放宽”宽松、Clang 严格，故 C++98 档以正向 + 运行期为主，C++14 档以 `static_assert` 对拍为主）。
 - `base_head/`、`base_tree/`（基线头快照）；`logs/`（构建/门禁/负向日志）。
-- 入库测试即正/负探针载体：`tests/unit/utility/utility_noexcept_test.cpp`、`tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`。
+- 入库测试即正/负探针载体：`tests/unit/utility/utility_noexcept_test.cpp`、`tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`；负向 `tests/negative/utility/make_integer_sequence_out_of_range.cpp`（follow-up 后 `signed char,200`）。
+- 合并顺序验证（task-61）：`probes/tuple/tie_break_probe*.cpp`（伞头/先 tuple/先 utility 三顺序 + C++98 trait）与模拟合并树 `probes/tuple/merged_include/`；结果见 §8.2。

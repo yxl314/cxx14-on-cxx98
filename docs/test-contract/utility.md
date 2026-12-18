@@ -83,7 +83,7 @@
 | 5 | tag 转发构造要求元素可由 tag 就地构造 | `pair_tag_ctor_requires_constructible.cpp` | `no matching (function\|constructor)\|no match for` | 编译失败 |
 | 6 | make_pair move-only 实参（登记 B 边界 K2） | `make_pair_move_only_rejected.cpp` | `(is private\|private within this context\|deleted\|no matching)` | 编译失败 |
 | 7 | 序列越界元素无匹配 | `index_sequence_out_of_range.cpp` | `incomplete (type\|template)\|undefined template\|no type named` | 编译失败 |
-| 8 | `make_integer_sequence<char,200>` 越界（_Tp 形参，BUG-008） | `make_integer_sequence_out_of_range.cpp` | 同上 | 编译失败 |
+| 8 | `make_integer_sequence<signed char,200>` 越界（_Tp 形参，BUG-008） | `make_integer_sequence_out_of_range.cpp` | 同上 | 编译失败 |
 | 9 | 负长度序列拒绝（对应 static_assert(_Num>=0)） | `make_integer_sequence_negative_length.cpp` | 同上 | 编译失败 |
 | 10 | `rel_ops` D 类不提供 | `rel_ops_not_provided.cpp` | `has not been declared\|is not a member\|no member named` | 编译失败 |
 | 11 | 标量 swap 不在本库重载（登记 B 边界 K3） | `swap_scalar_boundary.cpp` | `no matching function\|no match for` | 编译失败 |
