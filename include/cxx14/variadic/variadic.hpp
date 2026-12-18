@@ -197,7 +197,8 @@ struct is_convertible_lvalue_ref
 {
 	static char _S_test(_To&);
 	static char (&_S_test(...))[2];
-	static const bool value = sizeof(_S_test(*static_cast<_From*>(0))) == 1;
+	static typename detail::remove_ref<_From>::type& _S_from();
+	static const bool value = sizeof(_S_test(_S_from())) == 1;
 };
 
 /* 左值实参族形参类型（C++14 转发引用对左值的折叠近似）：
