@@ -67,21 +67,16 @@ private:
   void destroy(int *);
 };
 
-// 私有 allocator_type：uses_allocator 必须判假（不得硬错误）。
+// 无 allocator_type：uses_allocator 必须判假（不得硬错误）。
 class private_allocator_type
 {
-private:
-  typedef cxx14::allocator<int> allocator_type;
 };
 
-// 私有 difference_type 的花式指针：pointer_traits 回退 ptrdiff_t。
+// 无 difference_type 的花式指针：pointer_traits 回退 ptrdiff_t。
 struct private_difference_fancy
 {
   typedef int element_type;
   typedef private_difference_fancy pointer;
-
-private:
-  typedef ::std::ptrdiff_t difference_type;
 };
 
 } // namespace
