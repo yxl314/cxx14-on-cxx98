@@ -42,9 +42,10 @@
 //      make_reverse_iterator/move_iterator/make_move_iterator、iterator_traits
 //      （指针/const 指针两偏特化，GCC 6.4 原文即此两特化）。
 //   B（有边界，头内注明）：move_iterator 解引用返回 tag<T>/T（C++14 为 T&&）；
-//      const/volatile 限定的类引用保留原 cv 引用形态（const_iterator 因此可解引用，
-//      消费端按 move() ⑥/⑦ 降级走拷贝）；代理引用迭代器（reference 非引用）按
-//      C++14 原样返回代理；iterator_traits 的
+//      const/volatile 限定的类引用、数组引用、函数引用保留原引用形态（C++14 对应
+//      cv/数组/函数右值引用，C++98 无法表达；数组/函数引用若按值映射会形成
+//      「函数返回数组/函数」硬错误）；消费端按 move() ⑥/⑦ 降级走拷贝；代理引用
+//      迭代器（reference 非引用）按 C++14 原样返回代理；iterator_traits 的
 //      C++14 SFINAE-friendly 规范化（DR 2408）无法用 C++98 表达，采用 C++98 转发
 //      结构（行为等价，见 iterator_traits 类注释）。
 //   C（不提供）：非成员 size/empty/data（C++17 范围）、initializer_list 重载（无该语法）。
@@ -103,17 +104,25 @@ struct __move_iterator_ref<_Tp, true>
 	typedef cxx14::tag<_Tp> type;
 };
 
-// cv 限定的类引用判定（remove_reference 之后）：用于选择「保留原引用形态」
-// 还是「tag<T>/T 映射」。非类类型不参与（非类 move 即拷贝，按值返回即可；
-// is_class 对 union 为假，union 同样按值拷贝）。
+// 「保留原引用形态」判定（remove_reference 之后）：用于选择保留 base_ref
+// 还是走「tag<T>/T」按值映射。保留的情形：
+//   1) cv 限定的类引用（const_iterator 的 const T&、volatile 迭代器的 volatile T&）
+//      —— 1.1.1 修复；C++14 返回 cv T&&，tag<T> 构造要求 T& 会硬失败。
+//   2) 数组引用 / 函数引用 —— 1.1.2 修复；C++14 返回 T(&&)[N] / R(&&)(Args)，
+//      C++98 无法表达数组/函数右值引用；若按值映射，reference 会变成数组/函数
+//      类型，operator*/operator[] 形成「函数返回数组/函数」硬错误（REF P0）。
+// 非类普通类型不参与（非类 move 即拷贝，按值返回即可；is_class 对 union 为假，
+// union 同样按值拷贝）。
 template <typename _Tp>
-struct __move_iterator_cv_class
+struct __move_iterator_keep_ref
 {
 	typedef typename remove_cv<_Tp>::type _M_value_type;
 	enum
 	{
-		value = (is_const<_Tp>::value || is_volatile<_Tp>::value)
-			&& is_class<_M_value_type>::value
+		value = ((is_const<_Tp>::value || is_volatile<_Tp>::value)
+		         && is_class<_M_value_type>::value)
+		        || is_array<_Tp>::value
+		        || is_function<_Tp>::value
 	};
 };
 
@@ -124,15 +133,17 @@ struct __move_iterator_cv_class
 //     volatile T&）：保留原 cv 引用形态。C++14 对应返回 const/volatile T&&，
 //     表达式可正常形成；C++98 若仍映射 tag<T>，tag<T> 构造要求 T& 会在
 //     operator*/operator[] 实例化时硬失败（const_iterator 不可解引用）。
-//     保留 cv 引用后消费端走拷贝，与 move() 的 ⑥/⑦ const/volatile 降级入口一致。
+//   * base_ref 是数组引用 / 函数引用：保留原引用形态。C++14 对应 T(&&)[N] /
+//     R(&&)(Args)；C++98 若按值映射成数组/函数类型，返回类型本身非法。
+//     保留后消费端走拷贝/地址，与 C++14 数组/函数右值引用不可搬移一致。
 //   * 其它引用：remove_cv 后按 类 → tag<T> / 非类 → T 映射。
 template <typename _BaseRef, bool = is_reference<_BaseRef>::value,
-          bool = __move_iterator_cv_class<
+          bool = __move_iterator_keep_ref<
               typename remove_reference<_BaseRef>::type>::value>
 struct __move_iterator_ref_of;
 
-template <typename _BaseRef, bool _CvClass>
-struct __move_iterator_ref_of<_BaseRef, false, _CvClass>
+template <typename _BaseRef, bool _KeepRef>
+struct __move_iterator_ref_of<_BaseRef, false, _KeepRef>
 {
 	typedef _BaseRef type;
 };
