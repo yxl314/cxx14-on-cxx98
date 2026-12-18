@@ -107,7 +107,7 @@ namespace cxx14
 /// piecewise_construct_t
 struct piecewise_construct_t
 {
-    explicit piecewise_construct_t() {}
+    explicit piecewise_construct_t() throw() {}
 };
 /// piecewise_construct
 static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
