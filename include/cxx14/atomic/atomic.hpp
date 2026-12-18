@@ -1683,11 +1683,16 @@ using namespace detail::atomic_builtin_shim;
       exchange(__pointer_type __p) volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->exchange(__p); }
 
+      /* 1.1.5：GCC 6.4 的 `__atomic_base<_Tp*>` 不提供 weak（指针 atomic 的
+       * weak 由 `atomic<T*>` 提供并委托 strong）。1.1.1 补 volatile 重载时本
+       * 函数误委托给基类不存在的非 volatile weak，一经调用即编译失败；现委托
+       * `compare_exchange_strong`（与 `atomic<T*>::compare_exchange_weak` 的
+       * weak-as-strong 口径一致），保留已公开的 volatile 重载形态。 */
       CXX14_FORCE_INLINE bool
       compare_exchange_weak(__pointer_type& __p1,
 			    __pointer_type __p2) volatile throw()
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->
-	  compare_exchange_weak(__p1, __p2); }
+	  compare_exchange_strong(__p1, __p2); }
 
       CXX14_FORCE_INLINE bool
       compare_exchange_strong(__pointer_type& __p1,
