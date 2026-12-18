@@ -105,8 +105,8 @@ struct future_errc
     broken_promise
   };
 
-  future_errc(_enum __e = future_already_retrieved) : _M_e(__e) { }
-  operator _enum() const { return _M_e; }
+  future_errc(_enum __e = future_already_retrieved) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
@@ -203,71 +203,71 @@ struct launch
     any = 3
   };
 
-  launch(_enum __e = async) : _M_e(__e) { }
-  operator _enum() const { return _M_e; }
+  launch(_enum __e = async) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
 
-inline launch operator&(launch __x, launch __y)
+inline launch operator&(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) &
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator|(launch __x, launch __y)
+inline launch operator|(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) |
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator^(launch __x, launch __y)
+inline launch operator^(launch __x, launch __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) ^
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator~(launch __x)
+inline launch operator~(launch __x) throw()
 {
   return launch(static_cast<launch::_enum>(~static_cast<int>(__x._M_e)));
 }
 
-inline launch &operator&=(launch &__x, launch __y)
+inline launch &operator&=(launch &__x, launch __y) throw()
 {
   return __x = __x & __y;
 }
 
-inline launch &operator|=(launch &__x, launch __y)
+inline launch &operator|=(launch &__x, launch __y) throw()
 {
   return __x = __x | __y;
 }
 
-inline launch &operator^=(launch &__x, launch __y)
+inline launch &operator^=(launch &__x, launch __y) throw()
 {
   return __x = __x ^ __y;
 }
 
 // C++98：launch::async 等是 struct 内未命名 enum 值，与内建 int 运算会二义；
 // 追加 _enum 参与的定长重载，保住 `launch::async | launch::deferred` 拼写。
-inline launch operator&(launch __x, launch::_enum __y)
+inline launch operator&(launch __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch __x, launch::_enum __y)
+inline launch operator|(launch __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            | static_cast<int>(__y)));
 }
 
-inline launch operator&(launch::_enum __x, launch::_enum __y)
+inline launch operator&(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch::_enum __x, launch::_enum __y)
+inline launch operator|(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            | static_cast<int>(__y)));
@@ -280,32 +280,32 @@ inline launch operator|(launch::_enum __x, launch::_enum __y)
  * `&`/`|` 的 (_enum,launch) 与 `~(_enum)` 重载，这些拼写会因“用户定义运算 vs
  * 内建 int 位运算”二义或无匹配而编译失败（1.1.1 已登记，本轮修复）。
  * 实现复用既有 (launch,launch)/(launch) 重载，避免重复位运算逻辑。 */
-inline launch operator&(launch::_enum __x, launch __y)
+inline launch operator&(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) & __y;
 }
 
-inline launch operator|(launch::_enum __x, launch __y)
+inline launch operator|(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) | __y;
 }
 
-inline launch operator^(launch __x, launch::_enum __y)
+inline launch operator^(launch __x, launch::_enum __y) throw()
 {
   return __x ^ launch(__y);
 }
 
-inline launch operator^(launch::_enum __x, launch __y)
+inline launch operator^(launch::_enum __x, launch __y) throw()
 {
   return launch(__x) ^ __y;
 }
 
-inline launch operator^(launch::_enum __x, launch::_enum __y)
+inline launch operator^(launch::_enum __x, launch::_enum __y) throw()
 {
   return launch(__x) ^ launch(__y);
 }
 
-inline launch operator~(launch::_enum __x)
+inline launch operator~(launch::_enum __x) throw()
 {
   return ~launch(__x);
 }
@@ -319,8 +319,8 @@ struct future_status
     deferred
   };
 
-  future_status(_enum __e = ready) : _M_e(__e) { }
-  operator _enum() const { return _M_e; }
+  future_status(_enum __e = ready) throw() : _M_e(__e) { }
+  operator _enum() const throw() { return _M_e; }
 
   _enum _M_e;
 };
