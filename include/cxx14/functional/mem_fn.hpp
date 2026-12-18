@@ -28,6 +28,10 @@
 //
 // 来源：GCC 6.4 libstdc++ functional（C++14 分支）_Mem_fn_traits /
 // _Mem_fn_base / _Mem_fn / mem_fn 的逐段改造。
+// 1.1.4（explicit 版）：`_Mem_fn<_Res _Class::*>` 构造补 `explicit` —— 对齐
+// C++14 libstdc++（`_Mem_fn` 继承 `_Mem_fn_base` 的 explicit 构造，
+// `functional:595/620/1368`）：成员指针到 `_Mem_fn` 的隐式转换被禁止；
+// `mem_fn(pm)` 内部 direct-init 与拷贝/移动不变。
 // C++98 词汇替换：变参 _ArgTypes... -> 0~8 元定长特化（>8 元为文档化边界）；
 // _Mem_fn_traits_base 改为 <_Res, _Class, _Arity, _Vararg> 四参形态
 // （result_type/arity/vararg 语义等价；unary/binary_function 继承无 C++98
@@ -1781,7 +1785,10 @@ template <typename _Res, typename _Class>
 class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 {
  public:
-  _Mem_fn(_Res _Class::*__pm) : _Mem_fn_base<_Res _Class::*>(__pm) { }
+  // 1.1.4（explicit）：C++14 `_Mem_fn` 继承 `_Mem_fn_base` 的 explicit 构造
+  // （GCC 6.4 `functional:595/620/1368`），成员指针到 `_Mem_fn` 的隐式转换被
+  // 禁止；`mem_fn(pm)` 内部 direct-init 不受影响。
+  explicit _Mem_fn(_Res _Class::*__pm) : _Mem_fn_base<_Res _Class::*>(__pm) { }
 };
 
 #undef CXX14_MEMFN_CALLABLE_0
