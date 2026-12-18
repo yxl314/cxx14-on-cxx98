@@ -273,6 +273,43 @@ inline launch operator|(launch::_enum __x, launch::_enum __y)
                                            | static_cast<int>(__y)));
 }
 
+/* 1.1.4（explicit / 隐式转换轮）：补齐 launch 位运算的枚举实参重载。
+ * C++14 中 std::launch 是枚举类型，`launch::async ^ launch::deferred`、
+ * `~launch::async`、`launch::async & launch(...)`、`const launch` 与枚举值
+ * 混用等拼写均合法；此前缺少 `^` 的 (launch,_enum)/(_enum,launch)/(_enum,_enum)、
+ * `&`/`|` 的 (_enum,launch) 与 `~(_enum)` 重载，这些拼写会因“用户定义运算 vs
+ * 内建 int 位运算”二义或无匹配而编译失败（1.1.1 已登记，本轮修复）。
+ * 实现复用既有 (launch,launch)/(launch) 重载，避免重复位运算逻辑。 */
+inline launch operator&(launch::_enum __x, launch __y)
+{
+  return launch(__x) & __y;
+}
+
+inline launch operator|(launch::_enum __x, launch __y)
+{
+  return launch(__x) | __y;
+}
+
+inline launch operator^(launch __x, launch::_enum __y)
+{
+  return __x ^ launch(__y);
+}
+
+inline launch operator^(launch::_enum __x, launch __y)
+{
+  return launch(__x) ^ __y;
+}
+
+inline launch operator^(launch::_enum __x, launch::_enum __y)
+{
+  return launch(__x) ^ launch(__y);
+}
+
+inline launch operator~(launch::_enum __x)
+{
+  return ~launch(__x);
+}
+
 struct future_status
 {
   enum _enum
