@@ -221,6 +221,20 @@ struct __alloc_has_max_size
   enum { value = sizeof(_S_test<_Alloc>((const _Alloc*)0, 0)) == 1 };
 };
 
+/* 1.1.4：max_size 回退分支的 sizeof(value_type) 载体。对 void 无 value 成员 →
+ * 实例化即硬错（C++14 中 allocator_traits<allocator<void>>::max_size 本应
+ * ill-formed；GCC 的 sizeof(void) 是 GNU 扩展，默认档仅告警，会静默放行）。 */
+template<typename _Tp, bool = cxx14::is_void<_Tp>::value>
+struct __max_size_value_size
+{
+  static const ::std::size_t value = sizeof(_Tp);
+};
+
+template<typename _Tp>
+struct __max_size_value_size<_Tp, true>
+{
+};
+
 // 前置声明（rebind_traits 需要在类外定义时引用完整类型）
 template<typename _Alloc>
 struct allocator_traits;
@@ -316,7 +330,14 @@ private:
   {
     // LWG 缺陷
     // 2466. allocator_traits::max_size() default behavior is incorrect
-    return (::std::numeric_limits<size_type>::max)() / sizeof(value_type);
+    // 1.1.4（explicit / 隐式转换轮）：C++14 对无 max_size() 成员的分配器回退为
+    // `max()/sizeof(value_type)`；value_type=void（allocator<void>）时 std 为
+    // ill-formed（GCC 6.4/15 均拒绝调用）。C++98 下 GCC 把 sizeof(void) 当 GNU
+    // 扩展（仅 -Wpointer-arith 告警），默认档会静默接受 C++14 禁止的
+    // `allocator_traits<allocator<void>>::max_size`；改用对 void 无成员值的
+    // 辅助体，使该调用硬错（与 std 同向），非 void 回退值不变。
+    return (::std::numeric_limits<size_type>::max)()
+        / __max_size_value_size<value_type>::value;
   }
 };
 
