@@ -82,6 +82,7 @@ struct move_const_probe
 TEST(UmbrellaConst, VersionMacrosUsableInConstContexts)
 {
   EXPECT_EQ(1u, sizeof(version_array_bound));
+  EXPECT_EQ(0, static_cast<int>(version_array_bound[0]));
   EXPECT_EQ(CXX14_VERSION, static_cast<int>(version_enum_value));
   EXPECT_EQ(CXX14_VERSION, version_namespace_const);
   EXPECT_EQ(CXX14_VERSION, version_static_holder::value);
