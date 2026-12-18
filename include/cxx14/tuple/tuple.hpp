@@ -563,6 +563,177 @@ struct __tuple_forward_constructible_list<typelist<_TH, _TT>,
 {
 };
 
+/* 1.1.4：条件 explicit 的“隐式可转换”判据（GCC 6.4 _TC::_ImplicitlyConvertibleTuple /
+   _TC::_ImplicitlyMoveConvertibleTuple 的 C++98 落地）。C++14 [tuple.cnstr] 的转换
+   copy/tag 构造与 pair 构造按逐元素 is_convertible 分为「非 explicit（全部隐式可转
+   换）」与「explicit（可构造但至少一个元素非隐式可转换）」两套重载；本库按同形拆分。
+   * copy 语义（GCC is_convertible<const From&, To>；From 为引用时 const 折叠）：
+     is_convertible<__pair_param<From>::type, To>；
+   * tag 移动语义（GCC is_convertible<From&&, To> 的近似）：
+       - From 为引用：is_convertible<From, To>；
+       - From 为值：is_convertible<const From&, To>（拷贝型隐式转换）或
+         is_convertible<const tag<From>&, To>（tag 载体的隐式移动/转换构造）；
+   * 转发实参（非 tag）：is_convertible<__pair_param<Arg>::type, To>；tag 实参：
+     is_convertible<const X&, To> || is_convertible<const tag<X>&, To>。
+   老编译器档的 is_convertible 近似精度同 type_traits 模块已登记口径。 */
+template <typename _To, typename _From>
+struct __tuple_implicitly_convertible_from
+    : __pair_implicitly_convertible_from<_To, _From>
+{
+};
+
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_implicitly_convertible_list : false_type
+{
+};
+
+template <>
+struct __tuple_implicitly_convertible_list<null_type, null_type> : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_implicitly_convertible_list<typelist<_TH, _TT>,
+                                           typelist<_SH, _ST> >
+    : integral_constant<bool,
+                        __tuple_implicitly_convertible_from<_TH, _SH>::value &&
+                            __tuple_implicitly_convertible_list<_TT, _ST>::value>
+{
+};
+
+template <typename _To, typename _From,
+          bool _IsRef = is_reference<_From>::value>
+struct __tuple_tag_implicitly_convertible_elem
+    : integral_constant<
+          bool,
+          __pair_implicitly_convertible_from<_To, _From>::value ||
+              __pair_tag_constructible<_To, _From>::value>
+{
+};
+
+template <typename _To, typename _From>
+struct __tuple_tag_implicitly_convertible_elem<_To, _From, true>
+    : __pair_implicitly_convertible_from<_To, _From>
+{
+};
+
+template <typename _TargetTL, typename _SourceTL>
+struct __tuple_tag_implicitly_convertible_list : false_type
+{
+};
+
+template <>
+struct __tuple_tag_implicitly_convertible_list<null_type, null_type>
+    : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _SH, typename _ST>
+struct __tuple_tag_implicitly_convertible_list<typelist<_TH, _TT>,
+                                               typelist<_SH, _ST> >
+    : integral_constant<
+          bool,
+          __tuple_tag_implicitly_convertible_elem<_TH, _SH>::value &&
+              __tuple_tag_implicitly_convertible_list<_TT, _ST>::value>
+{
+};
+
+template <typename _To, typename _Arg,
+          bool _IsTagForm = move_detail::is_tag_impl<_Arg>::value>
+struct __tuple_forward_arg_implicitly_convertible
+    : __pair_implicitly_convertible_from<_To, _Arg>
+{
+};
+
+template <typename _To, typename _X>
+struct __tuple_forward_arg_implicitly_convertible<_To, tag<_X>, true>
+    : integral_constant<
+          bool,
+          __pair_implicitly_convertible_from<_To, _X>::value ||
+              __pair_tag_constructible<_To, _X>::value>
+{
+};
+
+template <typename _To, typename _X>
+struct __tuple_forward_arg_implicitly_convertible<_To, rvalue<_X>, true>
+    : integral_constant<
+          bool,
+          __pair_implicitly_convertible_from<_To, _X>::value ||
+              __pair_tag_constructible<_To, _X>::value>
+{
+};
+
+template <typename _TargetTL, typename _ArgTL>
+struct __tuple_forward_implicitly_convertible_list : false_type
+{
+};
+
+template <>
+struct __tuple_forward_implicitly_convertible_list<null_type, null_type>
+    : true_type
+{
+};
+
+template <typename _TH, typename _TT, typename _AH, typename _AT>
+struct __tuple_forward_implicitly_convertible_list<typelist<_TH, _TT>,
+                                                   typelist<_AH, _AT> >
+    : integral_constant<
+          bool,
+          __tuple_forward_arg_implicitly_convertible<_TH, _AH>::value &&
+              __tuple_forward_implicitly_convertible_list<_TT, _AT>::value>
+{
+};
+
+/* 1.1.4：hybrid 逐元素构造的约束（第一实参按 `_A&`/`const _A&` 绑定，其余元素
+   按 tuple_param 绑定）。覆盖 GCC 6.4 元素级构造（const _Elements&...）与转发
+   构造（_UElements&&...）在 C++98 下的可表达交集：
+   - 第一元素：可构造且隐式可转换（左值实参用 _A&，右值/const 实参用 const _A&）；
+   - 其余元素：按 tuple_param<Ti>（值元素 const Ti&、引用元素 Ti&）可构造且隐式
+     可转换；引用元素因而只接受左值（与 std 的非 const 左值引用绑定一致）。
+   all-templated 转发构造在 hybrid 可覆盖时让位（避免二义），只承担 hybrid 无法
+   覆盖的形态：tag 载体（move-only）、其余位置的显式转换（explicit 分支）。 */
+template <typename _To, typename _A, bool _IsLvalue>
+struct __tuple_hybrid_first_ok;
+
+template <typename _To, typename _A>
+struct __tuple_hybrid_first_ok<_To, _A, true>
+    : integral_constant<
+          bool,
+          __tuple_direct_init<_To, _A &>::value &&
+              __pair_implicitly_convertible_from<_To, _A &>::value>
+{
+};
+
+template <typename _To, typename _A>
+struct __tuple_hybrid_first_ok<_To, _A, false>
+    : integral_constant<
+          bool,
+          __tuple_direct_init<_To, const _A &>::value &&
+              __pair_implicitly_convertible_from<_To, _A>::value>
+{
+};
+
+template <typename _TL>
+struct __tuple_hybrid_rest_ok : false_type
+{
+};
+
+template <>
+struct __tuple_hybrid_rest_ok<null_type> : true_type
+{
+};
+
+template <typename _H, typename _T>
+struct __tuple_hybrid_rest_ok<typelist<_H, _T> >
+    : integral_constant<
+          bool,
+          __tuple_direct_init<_H, typename tuple_param<_H>::type>::value &&
+              __pair_implicitly_convertible_from<
+                  _H, typename tuple_param<_H>::type>::value &&
+              __tuple_hybrid_rest_ok<_T>::value>
+{
+};
+
 /* [tuple.elem] 20.4.2.6/4：get<T>(tuple) 要求 T 在元素类型表
    中**恰好出现一次**。GCC 6.4 用 `__find_exactly_one_t` + `static_assert` 在
    返回类型推导阶段硬错；C++98 没有 static_assert，这里用 SFINAE 在 get 的
@@ -698,6 +869,48 @@ struct tuple_forward<tag<_X> >
     static type get(const tag<_X> &__a) { return __a; }
 };
 
+/* 1.1.4：转发构造实参到 `_Tuple_impl` 的归一。
+   - 值元素：原样传递实参（左值/const 引用），由 `_Tuple_impl` 的元素级构造
+     （隐式转换）或转发构造（is_constructible 直接初始化，支持 explicit 元素构造）
+     完成；
+   - 引用元素：显式 `static_cast<tuple_param<To>::type>`，让 `_Tuple_impl` 的
+     元素级引用绑定（而非按值转发）选中——`tuple<int&> t = x` 绑定原 referent，
+     `tuple<const int&> t = x` 不再绑定到按值形参副本（修复悬垂），
+     `tuple<const long&> t = x` 按 std 绑定转换临时量。 */
+template <typename _To, bool _IsRef = is_reference<_To>::value>
+struct __tuple_forward_arg_get
+{
+    template <typename _A>
+    static _A &get(_A &__a) { return __a; }
+
+    template <typename _A>
+    static const _A &get(const _A &__a) { return __a; }
+};
+
+template <typename _To>
+struct __tuple_forward_arg_get<_To, true>
+{
+    template <typename _A>
+    static typename tuple_param<_To>::type get(_A &__a)
+    {
+        return static_cast<typename tuple_param<_To>::type>(__a);
+    }
+
+    template <typename _A>
+    static typename tuple_param<_To>::type get(const _A &__a)
+    {
+        return static_cast<typename tuple_param<_To>::type>(__a);
+    }
+
+    /* tag 载体（如 make_tuple(ref(x)) 的 tag<reference_wrapper<T>>）原样透传给
+       `_Tuple_impl` 的 tag 构造，由引用元素载体/tag 构造绑定 referent。 */
+    template <typename _X>
+    static tag<_X> get(const tag<_X> &__a)
+    {
+        return __a;
+    }
+};
+
 /* 元素“移动标记”归一：GCC `std::forward<_Head>(_M_head(...))` 的 C++98 等价。
    - 值元素：转发 tag<元素类型>，由 _Head_base 的 tag 构造再用 move_if_noexcept
      决定 tag 移动/拷贝回退（与 cxx14::move 的移动入口语义一致）；
@@ -771,6 +984,14 @@ struct _Head_base<_Idx, _Head, true> : public _Head
 
     _Head_base(const _Head &__h) : _Head(__h) {}
 
+    /* 1.1.4：按实参类型直接初始化元素（GCC _Head_base(_UHead&&) 的 C++98 等价）。
+       支持 explicit 构造/转换的元素（is_constructible 语义，如 tuple<E> 从 int
+       直接初始化 E）；非模板的 _Head 构造仍优先。 */
+    template <typename _UHead>
+    _Head_base(const _UHead &__h) : _Head(__h)
+    {
+    }
+
     template <typename _UHead>
     _Head_base(const tag<_UHead> &__h)
         : _Head(cxx14::move_if_noexcept(__h.get()))
@@ -788,6 +1009,12 @@ struct _Head_base<_Idx, _Head, false>
     _Head_base() : _M_head_impl() {}
 
     _Head_base(typename detail::tuple_param<_Head>::type __h) : _M_head_impl(__h) {}
+
+    /* 1.1.4：按实参类型直接初始化元素（见 EBO 特化同名注释）。 */
+    template <typename _UHead>
+    _Head_base(const _UHead &__h) : _M_head_impl(__h)
+    {
+    }
 
     template <typename _UHead>
     _Head_base(const tag<_UHead> &__h)
@@ -1707,409 +1934,1115 @@ public:
     // 与 std 的 0 不一致），契约需登记该 B 边界。
     tuple() : _Inherited() {}
 
-    // GCC: tuple(const _Elements&... __elements)（1 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0)
-        : _Inherited(__a0)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（2 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1)
-        : _Inherited(__a0, __a1)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（3 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2)
-        : _Inherited(__a0, __a1, __a2)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（4 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3)
-        : _Inherited(__a0, __a1, __a2, __a3)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（5 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4)
-        : _Inherited(__a0, __a1, __a2, __a3, __a4)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（6 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5)
-        : _Inherited(__a0, __a1, __a2, __a3, __a4, __a5)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（7 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6)
-        : _Inherited(__a0, __a1, __a2, __a3, __a4, __a5, __a6)
-    {
-    }
-
-    // GCC: tuple(const _Elements&... __elements)（8 元短路构造）
-    explicit tuple(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7)
-        : _Inherited(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7)
-    {
-    }
-
     // GCC: tuple(_UElements&&... __elements)（1 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 __a0,
+    tuple(_A0 &__a0,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0))
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
+    template <typename _A0>
+    tuple(const _A0 &__a0,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, null_type > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, null_type > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0>
+    explicit tuple(const _A0 &__a0,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, null_type > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, null_type > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（2 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1>
-    tuple(_A0 __a0, _A1 __a1,
+    tuple(const _A0 &__a0, const _A1 &__a1,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, null_type > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, null_type > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, null_type > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, null_type > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（3 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, null_type > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（4 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2, typename _A3>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, null_type > > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（5 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, null_type > > > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（6 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, null_type > > > > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（7 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5, __a6)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5, __a6)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5), detail::__tuple_forward_arg_get<_T6>::get(__a6))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type > > > > > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5), detail::__tuple_forward_arg_get<_T6>::get(__a6))
     {
     }
 
     // GCC: tuple(_UElements&&... __elements)（8 元转发构造；C++98 入口）
+    // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
+    template <typename _A0>
+    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+    {
+    }
+
+    // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
+    template <typename _A0>
+    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
+                  detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), __a1, __a2, __a3, __a4, __a5, __a6, __a7)
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
+    // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-    tuple(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7,
+    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
                   detail::__tuple_forward_constructible_list<
                       typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value &&
+                  detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value) &&
+                  !(detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value && detail::__tuple_hybrid_rest_ok<typename detail::tuple_types<_T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value),
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5), detail::__tuple_forward_arg_get<_T6>::get(__a6), detail::__tuple_forward_arg_get<_T7>::get(__a7))
+    {
+    }
+
+    // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
+    template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
+    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_forward_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value &&
+                  !detail::__tuple_forward_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
                       typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::value,
               detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
-        : _Inherited(detail::tuple_forward<_A0>::get(__a0), detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6), detail::tuple_forward<_A7>::get(__a7))
+        : _Inherited(detail::__tuple_forward_arg_get<_T0>::get(__a0), detail::__tuple_forward_arg_get<_T1>::get(__a1), detail::__tuple_forward_arg_get<_T2>::get(__a2), detail::__tuple_forward_arg_get<_T3>::get(__a3), detail::__tuple_forward_arg_get<_T4>::get(__a4), detail::__tuple_forward_arg_get<_T5>::get(__a5), detail::__tuple_forward_arg_get<_T6>::get(__a6), detail::__tuple_forward_arg_get<_T7>::get(__a7))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（1 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0>
     tuple(const tuple<_U0> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other))
+    {
+    }
+
+    // 1.1.4：1 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0>
+    explicit tuple(const tuple<_U0> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, null_type > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（1 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0>
     tuple(const tag<tuple<_U0> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：1 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0>
+    explicit tuple(const tag<tuple<_U0> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, null_type > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（2 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1>
     tuple(const tuple<_U0, _U1> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：2 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1>
+    explicit tuple(const tuple<_U0, _U1> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（2 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1>
     tuple(const tag<tuple<_U0, _U1> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：2 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1>
+    explicit tuple(const tag<tuple<_U0, _U1> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, null_type > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（3 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2>
     tuple(const tuple<_U0, _U1, _U2> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：3 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2>
+    explicit tuple(const tuple<_U0, _U1, _U2> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（3 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2>
     tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：3 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（4 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：4 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3>
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（4 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
     tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：4 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（5 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：5 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（5 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：5 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（6 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：6 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（6 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：6 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（7 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：7 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（7 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：7 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &>(__other.get())))
     {
     }
 
     // GCC: tuple(const tuple<_UElements...>& __other)（8 元转换构造）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
-                          detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other))
+    {
+    }
+
+    // 1.1.4：8 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
+    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(static_cast<const _Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other))
     {
     }
 
     // GCC: tuple(tuple<_UElements...>&& __other)（8 元转换移动；tag 载体）
+    // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
     tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
-                  typename cxx14::enable_if<
-                      detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
-                          detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
-                          detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
-                                            detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get())))
+    {
+    }
+
+    // 1.1.4：8 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
+    template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
+    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
+                  detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(cxx14::move(static_cast<_Tuple_impl<0, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &>(__other.get())))
     {
     }
 
     // GCC tuple<_T1, _T2> 偏特化的 pair 接口并入主模板（用“元数==2”约束）：
-    // pair 两元素构造 / pair 右值（tag 载体）构造。
+    // pair 两元素构造 / pair 右值（tag 载体）构造；1.1.4 按条件 explicit 拆分
+    // （全部元素隐式可转换 → 非 explicit；可构造但至少一个元素非隐式 → explicit）。
     template <typename _U1, typename _U2>
     tuple(const pair<_U1, _U2> &__pair_in,
-                   typename cxx14::enable_if<
-                       detail::tuple_arity<_T0, _T1>::value == 2 &&
-                           detail::tuple_arity<_U1, _U2>::value == 2 &&
-                           detail::__tuple_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U1, _U2>::type>::value, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1>::value == 2 &&
+                  detail::tuple_arity<_U1, _U2>::value == 2 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value &&
+                  detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+        : _Inherited(__pair_in.first, __pair_in.second)
+    {
+    }
+
+    template <typename _U1, typename _U2>
+    explicit tuple(const pair<_U1, _U2> &__pair_in,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1>::value == 2 &&
+                  detail::tuple_arity<_U1, _U2>::value == 2 &&
+                  detail::__tuple_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value &&
+                  !detail::__tuple_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(__pair_in.first, __pair_in.second)
     {
     }
 
     template <typename _U1, typename _U2>
     tuple(const tag<pair<_U1, _U2> > &__pair_in,
-                   typename cxx14::enable_if<
-                       detail::tuple_arity<_T0, _T1>::value == 2 &&
-                           detail::tuple_arity<_U1, _U2>::value == 2 &&
-                           detail::__tuple_tag_constructible_list<
-                              typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
-                              typename detail::tuple_types<_U1, _U2>::type>::value, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1>::value == 2 &&
+                  detail::tuple_arity<_U1, _U2>::value == 2 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value &&
+                  detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         /* HUNT-R2-E-01：不能直接 cxx14::move(__pair_in.get().first)——对非 const
            引用元素 cxx14::move 命中平凡入口①返回副本，_Head_base<T&> 无法由
            const int& 初始化（硬错误）。与同型/转换 tuple tag ctor 一致，改用
            detail::tuple_move_marker（引用元素转发 tag<E>、值元素 move_if_noexcept）：
            tuple<int&,int&> t(cxx14::move(make_pair(ref(x),ref(y)))) 绑定并写穿 referent。 */
+        : _Inherited(detail::tuple_move_marker<_T0>::make(__pair_in.get().first),
+                     detail::tuple_move_marker<_T1>::make(__pair_in.get().second))
+    {
+    }
+
+    template <typename _U1, typename _U2>
+    explicit tuple(const tag<pair<_U1, _U2> > &__pair_in,
+          typename cxx14::enable_if<
+              detail::tuple_arity<_T0, _T1>::value == 2 &&
+                  detail::tuple_arity<_U1, _U2>::value == 2 &&
+                  detail::__tuple_tag_constructible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value &&
+                  !detail::__tuple_tag_implicitly_convertible_list<
+                      typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type,
+                      typename detail::tuple_types<_U1, _U2>::type>::value,
+              detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
         : _Inherited(detail::tuple_move_marker<_T0>::make(__pair_in.get().first),
                      detail::tuple_move_marker<_T1>::make(__pair_in.get().second))
     {
