@@ -1944,6 +1944,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -1962,6 +1963,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -1980,6 +1982,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -1998,6 +2001,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2016,6 +2020,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2034,6 +2039,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2052,6 +2058,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2070,6 +2077,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2088,6 +2096,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   // cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错），
@@ -2108,6 +2117,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2127,6 +2137,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   template<>
@@ -2145,6 +2156,7 @@ using namespace detail::atomic_builtin_shim;
     private:
       atomic(const atomic&);
       atomic& operator=(const atomic&);
+      atomic& operator=(const atomic&) volatile;
     };
 
   typedef atomic<bool>			atomic_bool;
