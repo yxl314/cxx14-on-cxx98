@@ -7,7 +7,8 @@
 // algorithm 单元测试：极值 / 字典序比较 / 排列生成（docs/test-contract/
 // algorithm.md 第 79–87 行）。
 //
-// 契约驱动：返回引用/值语义（B 类边界：min/max 返回引用、minmax 按值返回 pair）、
+// 契约驱动：返回引用语义（min/max 返回 const T&、minmax 返回
+// pair<const T&, const T&>，1.1.1 由按值 pair 修复为与 C++14 一致的引用对）、
 // 首个极值位置、空区间边界、minmax_element 的 3n/2 比较上界、排列回绕。
 #include <gtest/gtest.h>
 
@@ -172,7 +173,8 @@ TEST(AlgorithmMinMaxPermutation, MinMaxElementAllSizesAndComplexity)
 // CONTRACT: algorithm:84
 TEST(AlgorithmMinMaxPermutation, MinMaxReturnsValuePair)
 {
-  // B 类边界：C++14 返回 pair<const T&, const T&>，本库按值返回 pair<T,T>。
+  // 1.1.1 起返回 pair<const T&, const T&>（C++14 语义）；本用例锁定旧调用点
+  // 的按值 pair 转换仍可用（pair<const T&,const T&> -> pair<T,T> 拷贝构造）。
   const int small = 1;
   const int large = 2;
   cxx14::pair<int, int> result = (cxx14::minmax)(small, large);
@@ -190,6 +192,89 @@ TEST(AlgorithmMinMaxPermutation, MinMaxReturnsValuePair)
                                                    counting_greater());
   EXPECT_EQ(2, reversed.first);
   EXPECT_EQ(1, reversed.second);
+}
+
+// CONTRACT: algorithm:84
+TEST(AlgorithmMinMaxPermutation, MinMaxReturnsReferencePair)
+{
+  // 1.1.1 P0 回归：C++14 std::minmax 返回 pair<const T&, const T&>。
+  // 旧实现按值返回 pair<T,T>：(a) 丢失实参身份与 const 属性；
+  // (b) 额外要求 T 可拷贝，const 非可拷贝对象不可用。
+  const int small = 1;
+  const int large = 2;
+  cxx14::pair<const int&, const int&> result =
+      (cxx14::minmax)(small, large);
+  EXPECT_EQ(1, result.first);
+  EXPECT_EQ(2, result.second);
+  EXPECT_EQ(&small, &result.first);   // 引用身份：指向实参本身
+  EXPECT_EQ(&large, &result.second);
+
+  // 并列时返回 (a, b)（[alg.min.max]），身份同样保留。
+  const int first = 5;
+  const int second = 5;
+  cxx14::pair<const int&, const int&> tie =
+      (cxx14::minmax)(first, second);
+  EXPECT_EQ(&first, &tie.first);
+  EXPECT_EQ(&second, &tie.second);
+
+  // 比较器版同样返回引用对；greater 语义下 comp(b,a) 为真 → (b, a)。
+  cxx14::pair<const int&, const int&> reversed =
+      (cxx14::minmax)(small, large, counting_greater());
+  EXPECT_EQ(&large, &reversed.first);
+  EXPECT_EQ(&small, &reversed.second);
+}
+
+namespace
+{
+
+// const 非可拷贝类型：C++14 minmax 只持引用，不要求 T 可拷贝。
+class noncopyable_const_value
+{
+public:
+  explicit noncopyable_const_value(int value) : _value(value) { }
+  int value() const { return _value; }
+
+private:
+  noncopyable_const_value(const noncopyable_const_value&);
+  noncopyable_const_value& operator=(const noncopyable_const_value&);
+  int _value;
+};
+
+bool operator<(const noncopyable_const_value& lhs,
+               const noncopyable_const_value& rhs)
+{ return lhs.value() < rhs.value(); }
+
+struct noncopyable_greater
+{
+  bool operator()(const noncopyable_const_value& lhs,
+                  const noncopyable_const_value& rhs) const
+  { return lhs.value() > rhs.value(); }
+};
+
+} // namespace
+
+// CONTRACT: algorithm:84
+TEST(AlgorithmMinMaxPermutation, MinMaxAcceptsConstNonCopyableValues)
+{
+  // 1.1.1 P0 回归：const 非可拷贝对象必须可传给 minmax（C++14 语义）。
+  const noncopyable_const_value small(3);
+  const noncopyable_const_value large(8);
+
+  cxx14::pair<const noncopyable_const_value&, const noncopyable_const_value&>
+      result = (cxx14::minmax)(small, large);
+  EXPECT_EQ(3, result.first.value());
+  EXPECT_EQ(8, result.second.value());
+  EXPECT_EQ(&small, &result.first);
+  EXPECT_EQ(&large, &result.second);
+
+  cxx14::pair<const noncopyable_const_value&, const noncopyable_const_value&>
+      reversed = (cxx14::minmax)(small, large, noncopyable_greater());
+  EXPECT_EQ(8, reversed.first.value());
+  EXPECT_EQ(3, reversed.second.value());
+
+  // min/max 同样不得要求可拷贝，且返回实参本身的引用。
+  EXPECT_EQ(&small, &(cxx14::min)(small, large));
+  EXPECT_EQ(&large, &(cxx14::max)(small, large));
 }
 
 // CONTRACT: algorithm:85
