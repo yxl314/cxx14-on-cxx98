@@ -433,36 +433,141 @@ TEST(UniqueLock, WorksWithAllMutexFamilies)
 }
 
 // CONTRACT: concurrency:9
-// lock(...) 2..8 元：全部取得后逐把解锁（成功路径）。
+// lock(...) 2..8 元：全部取得后已被当前线程持有（异线程 try_lock 必失败），逐把解锁。
 TEST(LockAlgorithm, LockTwoToEightMutexes)
 {
   cxx14::mutex m2[2];
   cxx14::lock(m2[0], m2[1]);
-  for (int i = 0; i < 2; ++i) m2[i].unlock();
+  for (int i = 0; i < 2; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m2[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m2[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 2; ++i)
+    {
+      m2[i].unlock();
+    }
+  for (int i = 0; i < 2; ++i)
+    {
+      EXPECT_TRUE(m2[i].try_lock())
+          << "unlock 后 m2[" << i << "] 应可重新获取";
+      m2[i].unlock();
+    }
 
   cxx14::mutex m3[3];
   cxx14::lock(m3[0], m3[1], m3[2]);
-  for (int i = 0; i < 3; ++i) m3[i].unlock();
+  for (int i = 0; i < 3; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m3[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m3[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 3; ++i)
+    {
+      m3[i].unlock();
+    }
+  for (int i = 0; i < 3; ++i)
+    {
+      EXPECT_TRUE(m3[i].try_lock())
+          << "unlock 后 m3[" << i << "] 应可重新获取";
+      m3[i].unlock();
+    }
 
   cxx14::mutex m4[4];
   cxx14::lock(m4[0], m4[1], m4[2], m4[3]);
-  for (int i = 0; i < 4; ++i) m4[i].unlock();
+  for (int i = 0; i < 4; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m4[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m4[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 4; ++i)
+    {
+      m4[i].unlock();
+    }
+  for (int i = 0; i < 4; ++i)
+    {
+      EXPECT_TRUE(m4[i].try_lock())
+          << "unlock 后 m4[" << i << "] 应可重新获取";
+      m4[i].unlock();
+    }
 
   cxx14::mutex m5[5];
   cxx14::lock(m5[0], m5[1], m5[2], m5[3], m5[4]);
-  for (int i = 0; i < 5; ++i) m5[i].unlock();
+  for (int i = 0; i < 5; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m5[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m5[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 5; ++i)
+    {
+      m5[i].unlock();
+    }
+  for (int i = 0; i < 5; ++i)
+    {
+      EXPECT_TRUE(m5[i].try_lock())
+          << "unlock 后 m5[" << i << "] 应可重新获取";
+      m5[i].unlock();
+    }
 
   cxx14::mutex m6[6];
   cxx14::lock(m6[0], m6[1], m6[2], m6[3], m6[4], m6[5]);
-  for (int i = 0; i < 6; ++i) m6[i].unlock();
+  for (int i = 0; i < 6; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m6[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m6[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 6; ++i)
+    {
+      m6[i].unlock();
+    }
+  for (int i = 0; i < 6; ++i)
+    {
+      EXPECT_TRUE(m6[i].try_lock())
+          << "unlock 后 m6[" << i << "] 应可重新获取";
+      m6[i].unlock();
+    }
 
   cxx14::mutex m7[7];
   cxx14::lock(m7[0], m7[1], m7[2], m7[3], m7[4], m7[5], m7[6]);
-  for (int i = 0; i < 7; ++i) m7[i].unlock();
+  for (int i = 0; i < 7; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m7[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m7[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 7; ++i)
+    {
+      m7[i].unlock();
+    }
+  for (int i = 0; i < 7; ++i)
+    {
+      EXPECT_TRUE(m7[i].try_lock())
+          << "unlock 后 m7[" << i << "] 应可重新获取";
+      m7[i].unlock();
+    }
 
   cxx14::mutex m8[8];
   cxx14::lock(m8[0], m8[1], m8[2], m8[3], m8[4], m8[5], m8[6], m8[7]);
-  for (int i = 0; i < 8; ++i) m8[i].unlock();
+  for (int i = 0; i < 8; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m8[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m8[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 8; ++i)
+    {
+      m8[i].unlock();
+    }
+  for (int i = 0; i < 8; ++i)
+    {
+      EXPECT_TRUE(m8[i].try_lock())
+          << "unlock 后 m8[" << i << "] 应可重新获取";
+      m8[i].unlock();
+    }
 }
 
 // CONTRACT: concurrency:9

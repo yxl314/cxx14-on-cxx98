@@ -210,6 +210,7 @@ ctest --test-dir "$B" -R concurrency -j1
 - **闸门删除**：修改文件内 110 行（其中本模块 trait 闸门 67 行 + 其余为 chrono，见 chrono.md §10）+ 删除 TU 内 0 行 + `support/cxx14_trait_exact.hpp` 包含 5 处；**新增 0**。
 - **trait 断言迁移（67 条，全部改 `EXPECT_TRUE/FALSE` 进入 `concurrency_cxx14_traits_test.cpp`，标准强制项同时与 `std::` 对拍）**：`const_test.cpp` 3、`explicit_test.cpp` 14、`future_test.cpp` 3、`ref_test.cpp` 12、`special_members_test.cpp` 35（含 `expect_move_only` 19 类型 + `FutureCopyPathsAreAllSealed` 等）。
 - **断言/TEST 行计数**：修改文件删 111 行、加 22 行；新增 TU 10 TEST / 122 EXPECT。
+- **门禁收尾补强（2026-12-19，lead 复核 2 处）**：① `tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp` 删除失效的 `#include "support/cxx14_std14_checks.hpp"`（R1/R8；文件未使用其任何宏）；② `tests/unit/concurrency/lock_test.cpp` 的 `LockAlgorithm.LockTwoToEightMutexes` 原先仅有 lock/unlock 调用（R6 空断言），补真实断言：2..8 元每把锁 `cxx14::lock(...)` 后以 `OtherThreadTryLock` 验证异线程 `try_lock` 失败（当前线程持有）、unlock 后 `EXPECT_TRUE(try_lock())` 再 unlock，共 +70 条 EXPECT，原调用覆盖不变、未改 R9 宏。
 - **直接断言 + 契约选择（标准未规定/实现可变项，保持 cxx14 侧断言，不写成 `std` 对拍）**：`launch` 位运算（`&`/`|`/`^`/`~`/复合赋值）按 C++14 原文与参照实现均无 noexcept 规范，本库统一 `throw()` 强化 → cxx14 直接断言；`timed_mutex::try_lock`/`recursive_timed_mutex::try_lock` 同；`shared_lock(m, adopt_lock)` 非 noexcept 直接断言；`condition_variable::wait`、`mutex::native_handle`、`unique_lock(m, adopt_lock)`、`lock_guard(m, adopt_lock)` 等参照实现无 noexcept 的项按 GCC 6.4/C++14 原文口径保留；`future::share` 参照实现（GCC 6.4）无 noexcept、较新 std 实现有 → 保留参照口径并登记（原 §4 漂移表）。这些为 §4/§6 已登记选择，非测试弱化。
 - **旧段落处置**：删除报告末尾「五机汇总轮补充」段（含宿主删对拍/强对拍改直接断言背书）；事实由本节按契约选择登记。
 

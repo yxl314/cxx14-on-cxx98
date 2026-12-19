@@ -31,7 +31,6 @@
 //      - unique_lock 违约操作（未持锁 unlock、已持锁 try_lock）抛 system_error。
 
 #include <cxx14/concurrency/concurrency.hpp>
-#include "support/cxx14_std14_checks.hpp"
 
 #include <gtest/gtest.h>
 
