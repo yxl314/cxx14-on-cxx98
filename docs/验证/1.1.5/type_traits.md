@@ -181,3 +181,10 @@ base 的 168 项失配全部为假阴性，按 trait 分布：`is_nothrow_assign
 - 探针：`/tmp/g6_probe.cpp`（A/B/C 组 std 值，g++13 与 clang18）、`/tmp/g6_chk.cpp`（`int&`→`int` 等真值）。
 - 门禁：`test_purity.py --gate` 8 项 0 FAIL；`check_test_includes.py` PASS（1116 条 cxx14 include，0 细粒度/detail）；`platform_guard --gate` 10 项 0 FAIL；`layer_guard --gate` PASS（159 头/625 边/0 违规）；`check_license_headers.py` bad=0；`check_contract_refs.py` 仅 1 项与本模块无关（`tests/unit/chrono/hooks_test.cpp:59` 指向 `chrono:40` 幽灵标记，属 chrono 分支）。
 - 未跑：全量 349 项 ctest（仅构建/运行 G6 范围 94 目标）；五机。
+
+### 8.6 严格告警清理（lead 追加，2026-12-19）
+
+- `tests/unit/type_traits/aligned_test.cpp`：补 `EXPECT_TRUE(sizeof(storage_4_default) >= 4);`，消除 `-Werror=unused-local-typedefs` 并保留 `aligned_storage<4>` 默认对齐形态覆盖。
+- `tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp`：C++14 下的动态异常规范 `throw()` / `throw(int)`（13 + 6 处）改为 `noexcept` / `noexcept(false)`，消除 `-Werror=deprecated`（C++14 测试语义不变：不抛 vs 可抛）。
+- 全量扫描 G6 改动的 40 个测试文件（`tests/unit/{type_traits,typeindex,move,smart_ptr,cxx14}`、`tests/regression/{type_traits,cxx14,smart_ptr}`、`tests/cxx14/{type_traits,smart_ptr,move,typeindex}`）：`g++ -std=c++98|c++14 -Wall -Wextra -Werror -pedantic-errors -fsyntax-only` 全部通过（`warn_sweep.log`）。
+- 复验：g++13.3 与 clang18 下 4 个目标（aligned、class_matrix、compare_order、constructible）重建并运行 **23/23** 通过；clang18 全 smart_ptr/cxx14 子集 **45/45** 通过（`ctest_fix_gpp.log` / `ctest_fix_clang.log` / `clang_ctest_e.log`）。

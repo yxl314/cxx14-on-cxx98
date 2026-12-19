@@ -25,17 +25,17 @@ namespace
 {
 
 // ── 异常规范夹具（B03/B06/B09/B12/B15/B18/B21/B24）────────────────────────
-struct NothrowDefault { NothrowDefault() throw() {} };
-struct ThrowDefault { ThrowDefault() throw(int) {} };
-struct NothrowCopy { NothrowCopy() throw() {} NothrowCopy(const NothrowCopy&) throw() {} NothrowCopy& operator=(const NothrowCopy&) throw() { return *this; } };
-struct ThrowCopy { ThrowCopy() throw() {} ThrowCopy(const ThrowCopy&) throw(int) {} ThrowCopy& operator=(const ThrowCopy&) throw(int) { return *this; } };
-struct NothrowAssignOnly { NothrowAssignOnly() throw() {} NothrowAssignOnly(const NothrowAssignOnly&) throw() {} NothrowAssignOnly& operator=(const NothrowAssignOnly&) throw() { return *this; } };
-struct ThrowAssignOnly { ThrowAssignOnly() throw() {} ThrowAssignOnly(const ThrowAssignOnly&) throw() {} ThrowAssignOnly& operator=(const ThrowAssignOnly&) throw(int) { return *this; } };
-struct NothrowIntCtor { explicit NothrowIntCtor(int) throw() {} };
-struct ThrowIntCtor { explicit ThrowIntCtor(int) throw(int) {} };
-struct NothrowDtor { ~NothrowDtor() throw() {} };
-struct ThrowDtor { ~ThrowDtor() throw(int) {} };
-struct NothrowDtorArrayElem { ~NothrowDtorArrayElem() throw() {} };
+struct NothrowDefault { NothrowDefault() noexcept {} };
+struct ThrowDefault { ThrowDefault() noexcept(false) {} };
+struct NothrowCopy { NothrowCopy() noexcept {} NothrowCopy(const NothrowCopy&) noexcept {} NothrowCopy& operator=(const NothrowCopy&) noexcept { return *this; } };
+struct ThrowCopy { ThrowCopy() noexcept {} ThrowCopy(const ThrowCopy&) noexcept(false) {} ThrowCopy& operator=(const ThrowCopy&) noexcept(false) { return *this; } };
+struct NothrowAssignOnly { NothrowAssignOnly() noexcept {} NothrowAssignOnly(const NothrowAssignOnly&) noexcept {} NothrowAssignOnly& operator=(const NothrowAssignOnly&) noexcept { return *this; } };
+struct ThrowAssignOnly { ThrowAssignOnly() noexcept {} ThrowAssignOnly(const ThrowAssignOnly&) noexcept {} ThrowAssignOnly& operator=(const ThrowAssignOnly&) noexcept(false) { return *this; } };
+struct NothrowIntCtor { explicit NothrowIntCtor(int) noexcept {} };
+struct ThrowIntCtor { explicit ThrowIntCtor(int) noexcept(false) {} };
+struct NothrowDtor { ~NothrowDtor() noexcept {} };
+struct ThrowDtor { ~ThrowDtor() noexcept(false) {} };
+struct NothrowDtorArrayElem { ~NothrowDtorArrayElem() noexcept {} };
 
 // ── 私有/保护/默认化特殊成员（1.1.3 回归面）──────────────────────────────
 struct PrivDefault { private: PrivDefault(); public: int pad; };

@@ -172,6 +172,10 @@ TEST(SmartPtrCxx14Constructible, UpcastAndQualificationConversionsMatchStd)
   EXPECT_TRUE((cxx14::is_constructible<cxx14_sb, cxx14_sd>::value
                == std::is_constructible<std_sb, std_sd>::value));
   EXPECT_TRUE((cxx14::is_constructible<cxx14_sb, cxx14_sd>::value == true));
+  EXPECT_TRUE((cxx14::is_constructible<cxx14::shared_ptr<const base_obj>,
+                                       cxx14_csd>::value
+               == std::is_constructible<std::shared_ptr<const base_obj>,
+                                        std_csd>::value));
   EXPECT_TRUE((cxx14::is_convertible<cxx14_sd, cxx14_sb>::value
                == std::is_convertible<std_sd, std_sb>::value));
   EXPECT_TRUE((cxx14::is_convertible<cxx14_sd, cxx14_sb>::value == true));

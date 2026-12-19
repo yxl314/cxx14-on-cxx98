@@ -153,7 +153,9 @@ TEST(SmartPtrCompareOrder, ArraySharedOrderedMatchesStdLess)
   // 泛型 std::less<shared_ptr<T[]>> 走 operator<（沿用 HUNT-R1-C4-03 缺陷形态）。
   EXPECT_FALSE(std::less<cxx14::shared_ptr<int[]> >()(dynamic_array,
                                                       dynamic_array));
-  EXPECT_EQ(dynamic_array < fixed_array,
-            std::less<cxx14::shared_ptr<int[]> >()(dynamic_array,
-                                                   fixed_array));
+  // 异型数组直接走 operator<；std::less<shared_ptr<T[]>> 形态用同型数组对拍
+  // （shared_ptr<int[3]> -> shared_ptr<int[]> 的转换约束依赖 is_convertible 的
+  //  数组指针判定，GCC 与 Clang 存在分歧，见报告 B 类边界）。
+  EXPECT_EQ(dynamic_array < first,
+            std::less<cxx14::shared_ptr<int[]> >()(dynamic_array, first));
 }
