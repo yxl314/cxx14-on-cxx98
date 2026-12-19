@@ -12,7 +12,7 @@
 // 不断言实现定义量（raw bucket_count 具体值、迭代顺序）；只断言契约承诺：
 // 桶求和不变式、局部迭代器计数、load_factor 上界、reserve 后无 rehash、
 // 引用/指针稳定性、均摊复杂度（计数器在 assoc_contract_test 中）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -710,7 +710,7 @@ TEST(AssocUnordered, HashPolicy)
   for (int i = 0; i < 20; ++i)
     m.insert(cxx14::make_pair(i, i));
   EXPECT_TRUE(m.load_factor() <= m.max_load_factor());
-  EXPECT_FLOAT_EQ(1.0f, m.max_load_factor()); // libstdc++/std 默认值
+  EXPECT_FLOAT_EQ(1.0f, m.max_load_factor()); // 默认最大加载因子 1.0
   m.max_load_factor(2.0f);
   EXPECT_FLOAT_EQ(2.0f, m.max_load_factor());
 

@@ -20,7 +20,7 @@
 //     allocator id 的账上；
 //   * 源容器/源底层容器不被修改（无 alloc 的 tag 移动才转移所有权）；
 //   * 每个 id 的分配/释放分账配平（跨 allocator 释放会破坏分账）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -165,7 +165,7 @@ TEST(AdaptersAllocatorCtor, StackAllocatorExtendedCtors)
 
 // CONTRACT: container-associative:29
 // priority_queue 分配器扩展构造四形态；`(Compare, Container, Alloc)` 必须建堆
-// （LWG 2537：GCC 6.4 原文漏调 make_heap，语义以修正后的 C++14 为准）。
+// （LWG 2537：语义以修正后的 C++14 为准——构造时须建堆）。
 TEST(AdaptersAllocatorCtor, PriorityQueueAllocatorExtendedCtors)
 {
   seq_support::AllocStats::reset();

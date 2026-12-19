@@ -8,10 +8,10 @@
 //
 // HUNT-R1-C1-01（高）：`forward_list::merge(self)` 无限循环（进程挂死）。
 //
-// 缺陷：GCC 6.4 基线的 merge 实现没有自合并守卫。self-merge 时
+// 缺陷：本库基线的 merge 实现没有自合并守卫。self-merge 时
 // `_M_transfer_after(&head, head._M_next)` 把节点接到自身形成自环，循环不再
-// 前进 → 100% CPU 挂死。std（C++14 [forwardlist.ops]，LWG 3088 后 libstdc++
-// 15 显式守卫）对 self-merge 规定为 no-op。
+// 前进 → 100% CPU 挂死。C++14 [forwardlist.ops] 与 LWG 3088 规定
+// self-merge 为 no-op。
 //
 // 修复：四个公开 merge 重载共用的唯一实现顶部加 `this == addressof(other)`
 // 守卫（与 list::merge 一致），self-merge 返回后容器内容/节点次序不变。
@@ -19,7 +19,7 @@
 // 回归判据：修复前 self-merge 会挂死（CTest TIMEOUT 即失败）；修复后必须
 // 立即返回且内容完全不变。四个重载（普通/比较器/tag/tag+比较器）全部覆盖。
 //
-// 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
+// 纯 C++98、只用 gtest 断言。
 
 #include <gtest/gtest.h>
 

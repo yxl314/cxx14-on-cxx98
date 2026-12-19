@@ -8,12 +8,12 @@
 // （1.1.2 ref-qualifier 轮次）。
 //
 // 覆盖维度（对齐 docs/验证/1.1.2/container.md）：
-//   * C++14 容器公开面**无 ref-qualified 成员**（GCC 6.4 参考树 14 个头 0 命中），
+//   * C++14 容器公开面**无 ref-qualified 成员**（C++14 标准 14 个头 0 命中），
 //     故 ref 维度的实际差异集中在「右值形态的 C++98 载体」：本库以 tag<T> 承接
 //     C++14 的 T&&/T&& 参数与返回值；
 //   * C++14 `get<I>(array&&)`（array 右值 get）的 tag 载体：1.1.2 新增
 //     `get<I>(const tag<array<T,N>>&) -> tag<T>`，元素绑定原数组（不复制），
-//     可经 .get() 写穿/取用，也可直接送入移动入口；const 右值数组按 GCC 6.4
+//     可经 .get() 写穿/取用，也可直接送入移动入口；const 右值数组按标准
 //     语义绑定 const& 重载；
 //   * 容器移动构造/赋值、元素右值入口（push_back/push_front/insert/emplace）、
 //     list/forward_list 的 merge/splice、适配器 push/emplace 的 tag 载体形态；
@@ -28,7 +28,7 @@
 // 契约行：container-sequences #20/#23/#54/#55/#70/#71/#93/#94（tag 载体）、
 // #1/#2（array tuple 协议）；证据矩阵见 docs/验证/1.1.2/container.md。
 // 只使用公开聚合头 <cxx14/container/container.hpp> 与
-// <cxx14/type_traits/type_traits.hpp>；无平台/编译器/语言标准分支。
+// <cxx14/type_traits/type_traits.hpp>。
 
 #include <gtest/gtest.h>
 
@@ -129,7 +129,7 @@ TEST(ContainerRef, ArrayRvalueGetTagCarrier)
 
 TEST(ContainerRef, ArrayRvalueGetConstBoundaries)
 {
-	// const 右值 array：GCC 6.4 C++14 参考实现绑定 const& 重载（无 const&& 重载），
+	// const 右值 array：C++14 绑定 const& 重载（无 const&& 重载），
 	// cxx14 的 move(const array&) 退回 const array&，同样绑定 const& 重载。
 	const cxx14::array<int, 2> ca = {{7, 8}};
 	const int &cr = cxx14::get<0>(cxx14::move(ca));

@@ -25,7 +25,7 @@
 // 契约行：memory #11/#19/#22/#23（allocator_traits 类型与调用）、#26/#27
 // （pointer_traits / T* 偏特化）、#30（align）、#31（addressof）。
 // 仅使用公开聚合头 <cxx14/memory/memory.hpp>、<cxx14/type_traits/type_traits.hpp>
-// 与宿主 C++98 标准库；无平台/编译器/标准分支。
+// 与 C++98 标准库。
 
 #include <gtest/gtest.h>
 
@@ -94,7 +94,7 @@ TEST(MemoryRefBoundary, PointerTraitsCvVoidInstantiation)
 {
   // 1.1.2 P0 回归：cv void 指针的 pointer_traits 必须在类实例化阶段可用
   // （修前 `__make_not_void<const void>` → `const void&` → "forming reference
-  // to void"）。与 GCC 6.4 std 的 `is_void` 覆盖 cv void 语义一致。
+  // to void"）。与 std 的 `is_void` 覆盖 cv void 语义一致。
   EXPECT_TRUE(sizeof(cxx14::pointer_traits<const void *>) >= 1);
   EXPECT_TRUE(sizeof(cxx14::pointer_traits<volatile void *>) >= 1);
   EXPECT_TRUE(sizeof(cxx14::pointer_traits<const volatile void *>) >= 1);
@@ -171,7 +171,7 @@ TEST(MemoryRefBoundary, PointerTraitsCvQualifiedLvalueBinding)
   // const / volatile / const volatile T* 的 pointer_to 左值绑定与地址恒等。
   EXPECT_EQ(&const_value,
             cxx14::pointer_traits<const int *>::pointer_to(const_value));
-  // gtest 1.8 的指针打印对 volatile 限定会触发 cast-away 诊断，用 bool 比较。
+  // gtest 的指针打印对 volatile 限定会触发 cast-away 诊断，用 bool 比较。
   EXPECT_TRUE(cxx14::pointer_traits<const volatile int *>::pointer_to(cv_value) ==
               &cv_value);
   volatile int *volatile_pointer =

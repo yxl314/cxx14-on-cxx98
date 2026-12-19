@@ -8,7 +8,7 @@
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 覆盖行：#30（7 用例）#31（4 用例）。
 
@@ -218,7 +218,7 @@ TEST(MemoryAddressof, VolatileObjectsKeepCv)
 {
   volatile int value = 5;
   volatile int *p = cxx14::addressof(value);
-  // gtest 1.8 无法打印 volatile 指针，用布尔比较避免格式化分支。
+  // gtest 无法打印 volatile 指针，用布尔比较避免格式化分支。
   EXPECT_TRUE(p == &value);
   // cv 保留：调用参数必须匹配 volatile int* 重载。
   EXPECT_EQ(2, volatile_kind(cxx14::addressof(value)));

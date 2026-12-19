@@ -14,7 +14,7 @@
 //     不等则目标 allocator 重建节点后清空源（禁止跨 allocator deallocate 的 UB）；
 //   * copy assign 不传播 allocator；tag move assign 同样按相等性分派；
 //   * get_allocator() 返回构造用分配器；分配/释放按 allocator 分账配平。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

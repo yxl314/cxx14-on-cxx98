@@ -11,7 +11,7 @@
 //   * const 左值/临时量走拷贝构造（记录拷贝次数）；
 //   * 引用成员载体记录成员最终绑定的对象地址；
 //   * 抛异常构造器记录存活对象数，证明异常路径无泄漏。
-// 纯 C++98，只依赖公开聚合头；无平台/编译器分支。
+// 纯 C++98，只依赖公开聚合头。
 #ifndef CXX14_TESTS_UNIT_CONTAINER_EMPLACE_NONCONST_SUPPORT_HPP
 #define CXX14_TESTS_UNIT_CONTAINER_EMPLACE_NONCONST_SUPPORT_HPP
 

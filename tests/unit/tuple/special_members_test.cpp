@@ -26,8 +26,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
-
 #include <cxx14/move/move.hpp>
 #include <cxx14/tuple/tuple.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -149,7 +147,7 @@ TEST(TupleSpecial, ConstructorArityStrictness)
 {
   /* 合法形态保持可用 */
   EXPECT_TRUE((cxx14::is_constructible<t1, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<t2, int, int>::value));
+  EXPECT_TRUE((cxx14::is_constructible<t2, int, int>::value));
   EXPECT_TRUE((cxx14::is_constructible<t1, const t1 &>::value));
   EXPECT_TRUE((cxx14::is_constructible<cxx14::tuple<long>, const t1 &>::value));
   EXPECT_TRUE((cxx14::is_constructible<t2, const cxx14::pair<int, int> &>::value));
@@ -182,23 +180,23 @@ TEST(TupleSpecial, CopyAssignmentParticipation)
   EXPECT_TRUE((cxx14::is_move_assignable<t1>::value));
 
   /* 不可赋值：const 元素、const 引用元素、不可赋值元素、含 const 元素的 pair 源 */
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int, int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int &> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign, int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
+  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int> >::value));
+  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int, int> >::value));
+  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<const int &> >::value));
+  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign> >::value));
+  EXPECT_FALSE((cxx14::is_copy_assignable<cxx14::tuple<no_assign, int> >::value));
+  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
                                      const cxx14::tuple<const int> &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
+  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int> &,
                                      cxx14::tuple<const int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_assignable<cxx14::tuple<const int &> &,
+  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int &> &,
                                      const cxx14::tuple<const int &> &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_assignable<cxx14::tuple<no_assign> &,
+  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<no_assign> &,
                                      const cxx14::tuple<no_assign> &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_assignable<cxx14::tuple<const int, int> &,
+  EXPECT_FALSE((cxx14::is_assignable<cxx14::tuple<const int, int> &,
                                      const cxx14::pair<const int, int> &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int &> >::value));
+  EXPECT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int> >::value));
+  EXPECT_FALSE((cxx14::is_move_assignable<cxx14::tuple<const int &> >::value));
 }
 
 // 默认构造：合法元素值初始化（零），tuple<> 可默认构造；布局/平凡性。
@@ -217,12 +215,12 @@ TEST(TupleSpecial, DefaultConstructionAndLayout)
   cxx14::tuple<> empty;
   (void)empty;
 
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<t1>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<t2>::value));
+  EXPECT_TRUE((cxx14::is_default_constructible<t1>::value));
+  EXPECT_TRUE((cxx14::is_default_constructible<t2>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<cxx14::tuple<> >::value));
   EXPECT_FALSE((cxx14::is_trivially_default_constructible<t1>::value));
   EXPECT_FALSE((cxx14::is_trivial<t1>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_standard_layout<t1>::value));
+  EXPECT_TRUE((cxx14::is_standard_layout<t1>::value));
   EXPECT_TRUE((cxx14::is_empty<cxx14::tuple<> >::value));
   EXPECT_EQ(sizeof(int), sizeof(t1));
   EXPECT_EQ(2 * sizeof(int), sizeof(t2));

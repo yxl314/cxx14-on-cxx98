@@ -27,11 +27,9 @@
 // #26/#27（pointer_traits）、#38（uses_allocator）、#39（allocator_arg）、
 // #45（pointer_safety）。
 // 仅使用公开聚合头 <cxx14/memory/memory.hpp>、<cxx14/type_traits/type_traits.hpp>
-// 与宿主 C++98 标准库；无平台/编译器/标准分支。
+// 与 C++98 标准库。
 
 #include <gtest/gtest.h>
-
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/memory/memory.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -86,13 +84,13 @@ TEST(MemorySpecialMembers, AllocatorSpecialMembers)
   EXPECT_TRUE((cxx14::is_empty<cxx14::allocator<int> >::value));
   EXPECT_FALSE((cxx14::is_trivial<cxx14::allocator<int> >::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::allocator<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_default_constructible<cxx14::allocator<int> >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<cxx14::allocator<int> >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<cxx14::allocator<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_nothrow_default_constructible<cxx14::allocator<int> >::value));
   EXPECT_TRUE(
     (cxx14::is_nothrow_copy_constructible<cxx14::allocator<int> >::value));
@@ -118,7 +116,7 @@ TEST(MemorySpecialMembers, AllocatorSpecialMembers)
   // new_allocator<int>：空、非平凡（用户构造）、不抛默认构造。
   EXPECT_TRUE((cxx14::is_empty<cxx14::new_allocator<int> >::value));
   EXPECT_FALSE((cxx14::is_trivial<cxx14::new_allocator<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_nothrow_default_constructible<cxx14::new_allocator<int> >::value));
   cxx14::new_allocator<int> raw_allocator;
   int value = 1;
@@ -133,7 +131,7 @@ TEST(MemorySpecialMembers, AllocatorTraitsAndPointerTraitsSpecialMembers)
   // allocator_traits：无状态空类型、平凡可拷贝、可默认/拷贝/赋值。
   typedef cxx14::allocator_traits<cxx14::allocator<int> > int_traits;
   EXPECT_TRUE((cxx14::is_empty<int_traits>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_trivial<int_traits>::value));
+  EXPECT_TRUE((cxx14::is_trivial<int_traits>::value));
   EXPECT_TRUE((cxx14::is_trivially_copyable<int_traits>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<int_traits>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<int_traits>::value));
@@ -176,7 +174,7 @@ TEST(MemorySpecialMembers, UsesAllocatorAndAllocatorArgSpecialMembers)
   typedef cxx14::uses_allocator<private_allocator_type,
                                 cxx14::allocator<int> > false_trait;
   EXPECT_TRUE((cxx14::is_empty<false_trait>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_trivial<false_trait>::value));
+  EXPECT_TRUE((cxx14::is_trivial<false_trait>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<false_trait>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<false_trait>::value));
   false_trait trait;
@@ -190,9 +188,9 @@ TEST(MemorySpecialMembers, UsesAllocatorAndAllocatorArgSpecialMembers)
   EXPECT_TRUE((cxx14::is_empty<cxx14::allocator_arg_t>::value));
   EXPECT_TRUE(
     (cxx14::is_trivially_copyable<cxx14::allocator_arg_t>::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_default_constructible<cxx14::allocator_arg_t>::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_nothrow_default_constructible<cxx14::allocator_arg_t>::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<cxx14::allocator_arg_t>::value));
@@ -212,16 +210,16 @@ TEST(MemorySpecialMembers, PointerSafetySpecialMembersAndNothrow)
 {
   // pointer_safety 载体：可默认构造（=relaxed，不抛——1.1.3 补 throw()）、
   // 平凡可拷贝/平凡析构、标准布局、可拷贝/赋值。
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_default_constructible<cxx14::pointer_safety>::value));
-  CXX14_EXPECT_TRAIT_TRUE(
+  EXPECT_TRUE(
     (cxx14::is_nothrow_default_constructible<cxx14::pointer_safety>::value));
   EXPECT_TRUE((cxx14::is_trivially_copyable<cxx14::pointer_safety>::value));
   EXPECT_TRUE(
     (cxx14::is_trivially_copy_constructible<cxx14::pointer_safety>::value));
   EXPECT_TRUE(
     (cxx14::is_trivially_destructible<cxx14::pointer_safety>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_standard_layout<cxx14::pointer_safety>::value));
+  EXPECT_TRUE((cxx14::is_standard_layout<cxx14::pointer_safety>::value));
   EXPECT_FALSE((cxx14::is_empty<cxx14::pointer_safety>::value));
 
   cxx14::pointer_safety default_value;

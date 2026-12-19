@@ -15,7 +15,7 @@
 //     shrink_to_fit 等（A-CONTAINER-1.1.5-001/003/004）。
 //   * 正向（运行期）：P0 语义正确性 ——
 //       - deque::shrink_to_fit()（throw()）在元素拷贝构造抛出时**吞掉异常、
-//         保持原容器不变**（强保证；GCC 6.4 __shrink_to_fit_aux::_S_do_it 语义），
+//         保持原容器不变**（强保证；C++14 契约语义），
 //         不触发 std::terminate（A-CONTAINER-1.1.5-001）；
 //       - list / forward_list 的 tag 移动构造按节点窃取（O(1)、零元素拷贝/
 //         搬移、源变空且可复用、分配器实例随节点走、分账配平）；
@@ -30,7 +30,7 @@
 //     push_back 拷贝抛出，都必须**照常向上传播异常**（被测试捕获），不得因
 //     被误标 throw() 而 terminate。
 //
-// 口径：只使用公开聚合头；纯 C++98 + gtest 1.8.1；无平台/编译器分支。
+// 口径：只使用公开聚合头；纯 C++98 + gtest。
 
 #include <gtest/gtest.h>
 
@@ -122,8 +122,7 @@ void
 check_vector_member_pointer_specs()
 {
   // 1.1.5 P0：vector / vector<bool> 的 cbegin/cend/crbegin/crend 原先缺少
-  // throw()（GCC 6.4 stl_vector.h:621-648 / stl_bvector.h:812-824 为无条件
-  // noexcept）。A-CONTAINER-1.1.5-004。
+  // throw()（C++14 无条件 noexcept 对位）。A-CONTAINER-1.1.5-004。
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_iterator, cbegin, () const);
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_iterator, cend, () const);
   CXX14_NOEX_MEM(v, IntVector, IntVector::const_reverse_iterator, crbegin,
@@ -368,7 +367,7 @@ TEST(ContainerNoexceptCxx98A, MemberPointerSpecsAreNoexcept)
 // ---------------------------------------------------------------------------
 
 // A-CONTAINER-1.1.5-001：deque::shrink_to_fit() 为无条件 throw()，但语义与
-// GCC 6.4 一致 —— 拷贝到恰好 size 的临时 deque 失败时吞掉异常、原容器不变
+// 契约一致 —— 拷贝到恰好 size 的临时 deque 失败时吞掉异常、原容器不变
 // （非绑定请求返回失败），不得让异常逃出 throw() 触发 std::terminate。
 TEST(ContainerNoexceptCxx98A, DequeShrinkToFitSwallowsThrowingCopy)
 {
@@ -667,7 +666,7 @@ TEST(ContainerNoexceptCxx98A, UnorderedMapTagMoveEmptySingleBucketSource)
 // ---------------------------------------------------------------------------
 // 分区 3：负向运行期测试 —— 守卫「无条件 throw() 不得过宽」
 // ---------------------------------------------------------------------------
-// 下列操作在标准/GCC 6.4 中均**不是**无条件 noexcept（插入/比较/哈希/swap
+// 下列操作在 C++14 标准中均**不是**无条件 noexcept（插入/比较/哈希/swap
 // 依赖用户 functor 或 T 操作）；若被误标 throw()，用户操作抛出会直接
 // std::terminate。本组断言异常必须正常传播到调用点（被 try/catch 捕获），
 // 且容器保持可用。
@@ -763,7 +762,7 @@ TEST(ContainerNoexceptCxx98A, ThrowingComparatorInMapInsertPropagates)
 
 TEST(ContainerNoexceptCxx98A, ThrowingComparatorInMapSwapPropagates)
 {
-  // map::swap 在 GCC 6.4 为条件 noexcept（依赖 Compare 的 swap 是否不抛）；
+  // map::swap 在 C++14 为条件 noexcept（依赖 Compare 的 swap 是否不抛）；
   // cxx14 未标 throw()（B 类边界），故用户 Compare 拷贝抛出必须传播。
   ArmedLess::armed() = false;
   cxx14::map<int, int, ArmedLess> a;
@@ -812,7 +811,7 @@ TEST(ContainerNoexceptCxx98A, ThrowingHashInUnorderedInsertPropagates)
 
 TEST(ContainerNoexceptCxx98A, ThrowingElementInArraySwapPropagates)
 {
-  // array::swap 在 GCC 6.4 为条件 noexcept（__is_nothrow_swappable<T>）；
+  // array::swap 在 C++14 为条件 noexcept（noexcept(swap(declval<T&>(), declval<T&>()))）；
   // cxx14 未标 throw()，元素拷贝/赋值抛出必须传播而非 terminate。
   ArmedAssign::armed() = false;
   cxx14::array<ArmedAssign, 2> a = {{ArmedAssign(1), ArmedAssign(2)}};

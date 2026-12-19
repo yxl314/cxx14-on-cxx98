@@ -8,7 +8,7 @@
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 覆盖行：#32 #33 #34 #35 #36 #37。
 
@@ -67,11 +67,10 @@ namespace
   // 用于锁定 destroy 的可移植契约「区间内每个元素恰好析构一次」（memory#37）：
   // 重复析构 / 漏析构都会让槽位计数偏离 1。
   //
-  // 本测试不再用「析构函数抛异常」验证异常透传：C++11 起析构函数默认 noexcept，
-  // MSVC `/std:c++14` 下析构抛异常会直接 std::terminate（不可捕获、无法断言
-  // 透传），g++ 严格扫描会报 `-Wc++11-compat` —— 跨编译器/跨标准不可移植。
+  // 本测试不用「析构函数抛异常」验证异常透传：C++11 起析构函数默认 noexcept，
+  // C++14 标准模式下析构抛异常会直接 std::terminate（不可捕获、无法断言透传）。
   // 该契约边界（C++98 无隐式 noexcept，故 C++98 口径下析构异常确可透传）由
-  // docs/test-contract/memory.md §7 登记；跨平台测试只锁可移植子集。
+  // docs/test-contract/memory.md §7 登记；本测试只锁可移植子集。
   struct CountedDtor
   {
     static int alive;
@@ -331,7 +330,7 @@ TEST(MemoryUninitialized, DestroyRangeAndDestroyN)
   release_storage(dst2);
 
   // destroy 对区间内每个元素恰好调用一次析构（逐槽位计数直接观察，
-  // 不依赖任何平台/编译器布局；见文件上方 CountedDtor 的可移植性说明）。
+  // 不依赖任何实现布局；见文件上方 CountedDtor 的可移植性说明）。
   CountedDtor::reset();
   CountedDtor *objects = static_cast<CountedDtor *>(
     ::operator new(sizeof(CountedDtor) * 3));

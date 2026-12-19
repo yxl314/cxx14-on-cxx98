@@ -6,7 +6,7 @@
 
 // variadic · C++14 标准模式 noexcept 对拍（1.1.5 异常规范审计）
 //
-// 对拍口径（C++14 标准 / GCC 6.4 参考实现）：
+// 对拍口径（C++14 标准 / std 同名设施）：
 //   * 本模块为纯扩展模块：std 无 variadic/construct 对应头（docs/API分析/
 //     api-comparison/variadic.md：A=0/B=0/C=0/D=159，参考面=语言变参模板 +
 //     <tuple> 的 tuple_size/tuple_element）。typelist / CXX14_TYPELIST* / 元信息
@@ -34,9 +34,6 @@
 #include <new>
 #include <type_traits>
 #include <utility>
-
-static_assert(CXX14_TEST_STD_LEVEL >= 201402L,
-              "variadic C++14 noexcept 对拍必须在 C++14 标准模式下编译");
 
 namespace
 {

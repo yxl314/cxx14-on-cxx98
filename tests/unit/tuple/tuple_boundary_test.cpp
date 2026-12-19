@@ -8,7 +8,7 @@
 // 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#27~#29、#33~#41）。
 //
 // 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/type_traits/type_traits.hpp>。
-// 纯 C++98；无平台/编译器分支。
+// 纯 C++98。
 //
 // 说明：本文件的契约行多为「必须编译失败」的硬错边界（元数 9、3 源 tuple_cat、
 // 右值 forward_as_tuple / tuple_cat 源、get<T>(tag<tuple>)、tuple<void>、

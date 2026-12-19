@@ -29,7 +29,7 @@
 // 契约行：container-sequences #20/#23/#42/#54/#55/#70/#71/#93/#94（tag 载体）、
 // container-associative #2/#6/#13/#14；证据矩阵见 docs/验证/1.1.4/container.md。
 // 只使用公开聚合头 <cxx14/container/container.hpp> 与
-// <cxx14/type_traits/type_traits.hpp>；纯 C++98，无平台/编译器/语言标准分支。
+// <cxx14/type_traits/type_traits.hpp>；纯 C++98。
 
 #include <gtest/gtest.h>
 

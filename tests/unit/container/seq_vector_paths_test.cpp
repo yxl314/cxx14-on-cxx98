@@ -8,8 +8,8 @@
 // 决策点短臂）单元测试。
 //
 // 契约来源：docs/test-contract/container-sequences.md §1.2（行 15–52，A/B 类）的
-// 异常保证与位实现承诺；只经公开聚合头调用公开接口，无平台/编译器分支，
-// 纯 C++98 + gtest 1.8.1。抛出型元素、上限分配器均在文件内定义。
+// 异常保证与位实现承诺；只经公开聚合头调用公开接口，
+// 纯 C++98 + gtest。抛出型元素、上限分配器均在文件内定义。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -121,7 +121,7 @@ TEST(SeqVectorPaths, VectorBoolCheckLenLengthError)
   typedef seq_support::TinyAlloc<bool> Alloc;
   typedef cxx14::vector<bool, Alloc> TinyBoolVector;
 
-  // 用公开 max_size() 推导平台字宽，不硬编码字大小（位图容量恰为 max_size）。
+  // 用公开 max_size() 推导字宽，不硬编码字大小（位图容量恰为 max_size）。
   TinyBoolVector values;
   const std::size_t limit = values.max_size();
   EXPECT_TRUE(limit > 0);

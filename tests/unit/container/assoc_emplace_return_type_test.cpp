@@ -16,7 +16,7 @@
 //   * multi 容器（multiset/unordered_multiset/map 系 multi）返回 iterator，指向
 //     新插入元素；
 //   * 非 const 左值与 const 左值分别命中非 const 引用档 / const& 档，值转发正确。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

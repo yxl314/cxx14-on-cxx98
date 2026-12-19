@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // A 类约束（[tuple.rel]）：比较两个 tuple 要求元素个数相同
-// （libstdc++ 用 static_assert 拒绝；Apple clang 报 invalid operands，语义同）。
+// （实现可静态断言或重载不匹配拒绝，语义同）。
 // NEG-EXPECT: no match|no matching function|static assertion|ambiguous|not a function template|invalid operands
 #include <cxx14/tuple/tuple.hpp>
 

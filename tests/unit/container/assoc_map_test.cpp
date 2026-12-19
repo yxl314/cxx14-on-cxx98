@@ -8,7 +8,7 @@
 // 观察器/at/operator[]/非成员比较）。
 //
 // 契约来源：docs/test-contract/container-associative.md §1.1 的 A/B 行（#1–#11）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -415,7 +415,7 @@ TEST(AssocMap, Modifiers)
   cxx14::swap(left, right); // ADL 非成员 swap
   EXPECT_EQ(static_cast<std::size_t>(1), left.size());
   EXPECT_EQ(static_cast<std::size_t>(2), right.size());
-  std::swap(left, right); // 宿主 std::swap 经公开面也可用
+  std::swap(left, right); // std::swap 泛型算法经公开面可用
   EXPECT_EQ(static_cast<std::size_t>(2), left.size());
 }
 

@@ -81,7 +81,7 @@ C++98 无依赖条件异常规范载体，按 `接口属性审查范围.md` §3.
 
 ### 2.2 入库 C++14 对拍测试（新增）
 
-`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（281 行；源级 `-std=c++14`；仅公开头 `<cxx14/variadic/variadic.hpp>` + `<cxx14/move/move.hpp>`（tag 载体）+ gtest；不写平台/标准分支，`static_assert(CXX14_TEST_STD_LEVEL >= 201402L)` 守门）。
+`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（280 行；源级 `-std=c++14`；仅公开头 `<cxx14/variadic/variadic.hpp>` + `<cxx14/move/move.hpp>`（tag 载体）+ gtest；不写平台/标准分支；标准模式由构建层 `-std=c++14` 保证）。
 
 断言规模：**76 个 `static_assert`（34 源行，含宏展开）+ 1 TEST / 11 EXPECT**：
 
@@ -238,6 +238,15 @@ python3 tools/check_contract_refs.py --repo .     # 23 项，FAIL 0
 
 1. **无跨模块 P0/P1 移交**。tag 载体异常规范归 move 模块（1.1.5 move 报告/提交）；本模块只在契约 #27 透传 `const tag<X>&`，不声明 tag 规范、无需联动改动。若 move 侧后续调整 tag 构造规范，本模块 tag 组断言（6 个 `static_assert` + 2 个 `EXPECT_THROW`）可作为下游再验。
 2. **B-1 的下游影响**：消费模块（container emplace、tuple、function、smart_ptr `make_shared`、utility 等）若在本模块 `construct::in_place` 之上再声明异常规范，不得把 `in_place` 当作 nothrow；条件规范需自行以 `is_nothrow_constructible` 判断，本模块不提供 nothrow trait。登记给 1.1.6/后续模块，不构成本轮缺陷。
-3. **平台/宏面**：`variadic_pp.hpp` 归 umbrella-version（平台层），本轮未改（`#pragma GCC system_header` 仅告警策略，无异常规范）；`CXX14_TYPELIST(...)` 9~16 元显式诊断与异常规范无关，既有负向 7 项全过。
+3. **平台/宏面**：`variadic_pp.hpp` 归 umbrella-version（平台层），本轮未改（告警策略编译指示，无异常规范）；`CXX14_TYPELIST(...)` 9~16 元显式诊断与异常规范无关，既有负向 7 项全过。
 4. **风险**：无。运行期零改动、既有 13 个 unit/variadic + 1 个 integration + 负向 7 项 + 严格档 4/4 全绿；新测试只固定现有正确行为，不引入平台/标准分支、不引入编译期新约束。
 5. **1.1.6 交接**：无待办代码；§4.5 文档债（api-comparison 行数、tests/cxx14/README 模块清单、契约是否加"异常规范"小节）由文档维护轮统一处理；若未来引入 C++11+ 档（非当前目标）可重估 B-1。
+
+## 8. 铁面测试整改（G5，2026-12-19）
+
+按「测试不带平台/编译器/实现差异闸门；标准强制项与 `std::` 严格对拍（或等价直接断言）；标准未强制项登记契约选择」口径整改，不改库代码、不改断言语义强度：
+
+1. **删除测试侧标准等级/精确性闸门**：`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp` 的 `static_assert(CXX14_TEST_STD_LEVEL >= 201402L)` 删除（标准模式由构建层 `-std=c++14` 保证）；C++98 单测原本 0 处 `CXX14_EXPECT_TRAIT_*`/`cxx14_trait_exact.hpp`。
+2. **注释中性化**：`tests/unit/variadic`、`tests/cxx14/variadic`、`tests/negative/variadic` 去除对具体编译器/标准库/实现差异的依赖措辞；断言未删未弱化。
+3. **直接断言 + 契约登记项**：本模块为纯类型/宏面，无 C++14 同名头可对拍（§1.1/§1.2）；B-1 条件 noexcept 由 cxx14 侧 `!noexcept` 直接断言锁定（`construct::in_place` 等），tag 透传组以 `static_assert` + `EXPECT_THROW` 锁定；无 std 对拍行可新增。
+4. **验证**：GCC 13.3 下 variadic 相关 `ctest` **16/16 PASS**（含 `variadic_cxx14_noexcept_test`）；negative variadic **7/7 PASS**（未删/未弱化）；Clang 18.1 同跑 **16/16 PASS**；严格头编译与既有门禁不变。日志在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`（`build_gcc.log`、`build_clang.log`、`ctest_gcc_per_module.log`、`ctest_gcc.log`、`ctest_clang.log`、`negative_gcc.log`）。

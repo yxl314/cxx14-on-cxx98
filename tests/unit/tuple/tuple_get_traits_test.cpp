@@ -9,7 +9,7 @@
 // 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#10~#13、#23、#24）。
 //
 // 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>、
-// <cxx14/type_traits/type_traits.hpp>。纯 C++98；无平台/编译器分支。
+// <cxx14/type_traits/type_traits.hpp>。纯 C++98。
 
 #include <gtest/gtest.h>
 

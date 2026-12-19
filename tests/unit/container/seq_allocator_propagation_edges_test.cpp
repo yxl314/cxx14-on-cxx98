@@ -16,7 +16,7 @@
 //       - 实例不等且源为空 → 「源长度非 0」守卫的假臂。
 // 断言口径：元素/顺序、分配器实例 id 传播、按 id 分账配平（跨 allocator 释放
 // 会破坏分账）、非平凡 allocator 析构被调用。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

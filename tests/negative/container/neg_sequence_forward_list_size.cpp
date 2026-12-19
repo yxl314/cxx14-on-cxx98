@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 负向用例：forward_list 无 size()（C++14 [forwardlist] 本就未提供 size，
-// 与参考实现一致；证明本库没有额外"便利"成员）。
+// 与标准一致；证明本库没有额外"便利"成员）。
 #include <cxx14/container/container.hpp>
 
 int main()

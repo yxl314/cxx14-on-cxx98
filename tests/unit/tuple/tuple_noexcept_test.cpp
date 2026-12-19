@@ -8,7 +8,7 @@
 //
 // 覆盖 docs/验证/1.1.5/tuple.md 的 P0 修复与负向行为：
 //   1) 正向：get（下标/类型 × 左值/const 左值/tag）、tie 0~8 元、
-//      forward_as_tuple 0~8 元、tuple<>::swap 的 throw() 声明（GCC 6.4 无条件
+//      forward_as_tuple 0~8 元、tuple<>::swap 的 throw() 声明（C++14 无条件
 //      noexcept 对位）——用 C++98 直接声明式函数/成员指针转换锁定；
 //   2) 体无可抛操作：get/tie/forward_as_tuple 只返回或绑定引用（不可拷贝元素
 //      也能通过，且地址身份一致）；
@@ -18,12 +18,12 @@
 //
 // 指针正测说明：C++98 禁止在 typedef 里写 throw()，这里用直接声明式
 // `R (*p)(...) throw() = &f;` / `R (C::*p)(...) throw() = &C::f;`。
-// Clang 严格校验「非 throw() 函数不能初始化带 throw() 的指针」并拒绝；
-// GCC 对该转换宽松接受，GCC 侧由 tests/cxx14/tuple/tuple_cxx14_noexcept_test.cpp
-// 的 C++14 noexcept 表达式矩阵严格拦截（两机互补，不依赖 GCC 扩展）。
+// 该声明式转换要求目标声明带 throw()；完整等价性由
+// tests/cxx14/tuple/tuple_cxx14_noexcept_test.cpp 的 C++14 noexcept 表达式矩阵
+// 严格拦截。
 //
 // 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>。
-// 纯 C++98；无平台/编译器分支。
+// 纯 C++98。
 
 #include <gtest/gtest.h>
 
@@ -150,7 +150,7 @@ inline void swap(swap_bomb &a, swap_bomb &b)
 } // namespace tuple_noexcept_swap_ns
 
 // ---------------------------------------------------------------------------
-// 正向：P0 throw() 声明（GCC 6.4 无条件 noexcept 对位）
+// 正向：P0 throw() 声明（C++14 无条件 noexcept 对位）
 // ---------------------------------------------------------------------------
 
 TEST(TupleNoexcept, GetCarriesNonThrowingSpec)

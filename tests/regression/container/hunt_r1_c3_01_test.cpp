@@ -20,7 +20,7 @@
 // stable_partition/sort/stable_sort/partial_sort/partial_sort_copy/
 // nth_element/make_heap/sort_heap/push_heap/pop_heap/next_permutation/
 // prev_permutation/shuffle/move/move_backward/inplace_merge 全部编译失败。
-// std 对照：libstdc++ 的 `_Bit_reference` 有按值 `swap` 重载，上述算法对
+// std 对照：C++14 std::vector<bool> 的代理引用支持按值 `swap`，上述算法对
 // std::vector<bool> 全部合法。
 //
 // 修复：搬移/交换/取值原语按 `iterator_traits<It>::reference` 是否为引用类型
@@ -31,7 +31,7 @@
 // 失败），且语义结果与 std 一致。本文件每个 TEST 至少实例化一组入口；全部
 // 24 个入口都在本文件中被实例化并断言结果。
 //
-// 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
+// 纯 C++98、只用 gtest 断言。
 
 #include <gtest/gtest.h>
 
@@ -77,7 +77,10 @@ void fill_bits(BoolVector& values, const char* pattern)
 
 void expect_bits(const BoolVector& values, const char* pattern)
 {
-  ASSERT_EQ(std::strlen(pattern), values.size());
+  std::size_t expected = 0;
+  while (pattern[expected])
+    ++expected;
+  ASSERT_EQ(expected, values.size());
   for (std::size_t i = 0; i < values.size(); ++i)
     EXPECT_EQ(pattern[i] == '1', static_cast<bool>(values[i]));
 }

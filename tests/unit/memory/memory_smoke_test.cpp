@@ -9,7 +9,7 @@
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 本 TU 只包含 <cxx14/memory/memory.hpp>（memory-first 包含顺序）；另一种包含
 // 顺序（smart_ptr-first）由同目录辅助 TU memory_smoke_test_tu2.cpp 覆盖，两个

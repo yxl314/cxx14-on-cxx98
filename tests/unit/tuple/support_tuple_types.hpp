@@ -8,10 +8,9 @@
 //
 // 只使用公开接口：<cxx14/tuple/tuple.hpp>（含 pair 互操作）、
 // <cxx14/move/move.hpp>（tag 移动载体）、<cxx14/type_traits/type_traits.hpp>、
-// <cxx14/functional/functional.hpp>（reference_wrapper 解包）。禁止 detail/ 与
-// 平台/编译器分支。
+// <cxx14/functional/functional.hpp>（reference_wrapper 解包）。禁止 detail/ 细头。
 //
-// 夹具分工（可观察量都来自契约承诺，不硬编码编译器实现细节）：
+// 夹具分工（可观察量都来自契约承诺，不硬编码实现细节）：
 //   * empty1/empty2        —— EBO 布局观察（契约 #22）；
 //   * counted              —— 逐元素比较计数，锁定字典序与短路（#21/#42）；
 //   * adl_swapped          —— 命名空间内定制 swap，锁定 ADL 交换（#19）；

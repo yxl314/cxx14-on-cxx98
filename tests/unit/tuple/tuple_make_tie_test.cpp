@@ -9,7 +9,7 @@
 //
 // 只使用公开聚合头：<cxx14/tuple/tuple.hpp>、<cxx14/move/move.hpp>、
 // <cxx14/type_traits/type_traits.hpp>、<cxx14/functional/functional.hpp>
-// （reference_wrapper 解包）。纯 C++98；无平台/编译器分支。
+// （reference_wrapper 解包）。纯 C++98。
 
 #include <gtest/gtest.h>
 

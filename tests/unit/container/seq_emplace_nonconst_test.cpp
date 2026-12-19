@@ -13,7 +13,7 @@
 //   * 非 const 左值实参 → 绑定非 const 引用档，元素构造绑定原对象（地址一致）；
 //   * const 左值 / 临时量 → 仍走既有 const& 档（拷贝），行为不变；
 //   * 0~8 元上限、tag 移动/复制语义、异常安全与 allocator 行为不变。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

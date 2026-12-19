@@ -8,7 +8,7 @@
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 覆盖行：#1 #2 #3 #4 #5 #6 #7 #8 #9 #10 #44。
 
@@ -49,7 +49,7 @@ namespace
   };
 
   // 通过 type_traits 公开面得到的高对齐类型（>= 64）：用于 over-aligned 分配路径。
-  // 只用公开类型，不在测试里写任何编译器对齐扩展/宏，跨编译器语义一致。
+  // 只用公开类型，不在测试里写任何实现对齐扩展/宏，语义一致。
   typedef cxx14::aligned_storage<64, 64>::type OverAligned64;
 
   bool is_aligned(const void* p, std::size_t alignment)
@@ -66,7 +66,7 @@ namespace
 
   // 契约 #5 允许的 max_size() 取值：非 over-aligned 类型为 SIZE_MAX/sizeof(T)；
   // over-aligned 类型（alignof(T) > alignof(long double)，由 ABI 决定）再扣减
-  // (alignof(T) + sizeof(void*)) 头部。两个上界都按平台尺寸算出，不硬编码数值。
+  // (alignof(T) + sizeof(void*)) 头部。两个上界都按实现尺寸算出，不硬编码数值。
   std::size_t plain_max_size(std::size_t element_size)
   {
     return static_cast<std::size_t>(-1) / element_size;
@@ -99,7 +99,7 @@ TEST(MemoryAllocator, MemberTypesAndRebind)
   EXPECT_TRUE((cxx14::is_same<cxx14::allocator<int>::rebind<long>::other,
                               cxx14::allocator<long> >::value));
 
-  // cxx14::new_allocator<T>：同一套成员与 rebind（GNU ext 扩展公开化）。
+  // cxx14::new_allocator<T>：同一套成员与 rebind（兼容扩展公开化）。
   EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::pointer, int *>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::new_allocator<int>::const_pointer,
@@ -301,7 +301,7 @@ TEST(MemoryAllocator, MaxSizeValue)
   // 契约 #5：max_size() 是“可传给 allocate 的最大 n”。非 over-aligned 类型为
   // SIZE_MAX/sizeof(T)；over-aligned 类型再扣对齐头部。某类型是否 over-aligned
   // 由 ABI 的 alignof(long double) 决定，故只断契约允许的两个取值之一（两值均按
-  // sizeof/alignof 现算），不硬编码平台数值。
+  // sizeof/alignof 现算），不硬编码实现数值。
   EXPECT_EQ(plain_max_size(sizeof(int)), ai.max_size());
   const std::size_t ad_plain = plain_max_size(sizeof(double));
   const std::size_t ad_deducted =

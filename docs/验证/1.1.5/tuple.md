@@ -14,7 +14,7 @@
 | **P1** | **0** | 无「C++98 可近似但暂缺」的 A 类残留；条件 noexcept 与 C++14 载体（tag / 右值）限制按 B 类登记（§5） |
 | **P2** | **3** | 补 noexcept/trait 专项测试 2 TU；契约与报告补齐（契约与实现一致，无需改契约）；跨模块事项登记并已回报 lead（§7） |
 | **B 类边界** | **6 组** | 条件 noexcept 21 行矩阵、隐式特殊成员 trait、tag 模型假阴性、tag 移动无强保证、`get<T>(tag<tuple>)` 既有边界、`tag<T>`/`move` 非 noexcept（跨模块观察） |
-| **C 类（未验证）** | 0 | 本轮四轨全部实测；MSVC/AppleClang 平台差异沿用三机验证，见 §9.3 |
+| **C 类（未验证）** | 0 | 本轮四轨全部实测；跨机严格验证由 1.1.5 收尾三机统一执行，见 §9.3 |
 
 - **P0 判定依据**：`noexcept(expr)` 对拍矩阵（56 行）修复前 **34 DIFF**；其中 13 行为 GCC 6.4 明确无条件 `noexcept` 而本库缺 `throw()` 的公开/工具 API。修复后 **21 DIFF**，全部为 GCC 6.4 条件 noexcept 或 C++14 右值/tag 载体差异（B 类）。
 - `noexcept` 对拍矩阵：**56 行，34 → 21 DIFF**；trait 对拍矩阵：**18 行，7 → 7 DIFF（全 B，P0 修复不改变 trait 结论，符合预期）**。
@@ -30,7 +30,7 @@
 - **B**：C++14 条件 `noexcept(expr)` 在 C++98 无法表达（不写无条件 `throw()`，避免比标准更严，保持异常传播）；C++14 载体（`tag<T>` 代替右值引用、无 alias template）导致的 trait 假阴性/假阳性；`move_if_noexcept` 选路；C++14 独有 API 的 C++98 近似。**登记不改**。
 - **P1**：C++98 可近似、但本轮以风险/范围为由未做的残留（A 类 P1）。**登记**。
 - **P2**：测试/契约/文档补齐与跨模块发现。
-- **C**：当前机器无法验证的项（MSVC/AppleClang 等），沿用三机验证，不计 FAIL。
+- **C**：当前机器无法验证、须由多机严格验证覆盖的项（1.1.5 收尾统一执行）；本轮四轨证据全部实测，C = 0。
 - 真实性红线：B 不写 A；不以删断言/弱化断言换绿；不写无条件 `throw()` 到可能抛的用户代码路径。
 
 四轨证据：
@@ -200,6 +200,7 @@ GCC 6.4 对 tuple 的默认构造、元素/转换/tag 构造、pair 互操作构
 ### 6.1 P2-1 专项测试缺口 → 新增 2 TU
 
 - `tests/unit/tuple/tuple_noexcept_test.cpp`（C++98 档，8 TEST / 51 EXPECT）+ `tests/cxx14/tuple/tuple_cxx14_noexcept_test.cpp`（C++14 档，5 TEST / 97 EXPECT）。经 CMake GLOB 自动注册（`tests/unit/tuple/*_test.cpp`、`tests/cxx14/*/*_test.cpp`）；`-Werror` 下 g++/clang 均 0 告警（C++14 档已回避 g++ `-Wdeprecated-copy` 对用户提供 `operator=` 的隐式拷贝构造告警，改由 trait 覆盖拷贝构造 noexcept）。
+- 铁面整改新增 `tests/cxx14/tuple/tuple_cxx14_traits_test.cpp`（C++14 档，4 TEST / 121 项断言）：把原 C++98 单测受 trait 精确性闸门限制的行迁移为与 `std::tuple`/`std::pair` 的逐项对拍（可构造/可转换/可赋值/默认构造/const 形态），tag 载体形态保持直接断言；原 C++98 三份单测中闸门宏改为直接断言，见 §11。
 - 探针（不入库）保留于 `/home/honor/桌面/tmp/cxx14-115-probes/tuple/`，可复现矩阵与基线对比（§10.2）。
 
 ### 6.2 P2-2 契约/文档
@@ -210,7 +211,7 @@ GCC 6.4 对 tuple 的默认构造、元素/转换/tag 构造、pair 互操作构
 ### 6.3 负向测试
 
 - 既有 `tests/negative/tuple` 21 项全部通过（未删/未弱化）。
-- 本轮未新增负向编译用例：`throw()` 是加重约束，其违反只能在“把函数地址赋给 `throw()` 成员指针”处暴露；g++ 在 C++98 对 `void (S::*p)() throw() = &S::f` 的宽松转换接受（不报错），无法作为稳定负向；clang 会拒绝但负向 runner 需无编译器名匹配且跨平台，故以 C++14 对拍矩阵 + 正向成员指针测试 + 运行期传播测试覆盖（与 container 轮同策略，见 `docs/验证/1.1.5/container.md` §6.3）。`get<T>(tag<tuple>)` 缺口由既有负向测试覆盖。
+- 本轮未新增负向编译用例：`throw()` 是加重约束，其违反只能在“把函数地址赋给 `throw()` 成员指针”处暴露；C++98 标准对成员指针 `throw()` 的转换约束在部分编译器上不诊断为错误，无法作为稳定负向判据；负向 runner 又按 C++98 标准档且匹配规则不含编译器名，故以 C++14 对拍矩阵 + 正向成员指针测试 + 运行期传播测试覆盖（与 container 轮同策略，见 `docs/验证/1.1.5/container.md` §6.3）。`get<T>(tag<tuple>)` 缺口由既有负向测试覆盖。
 
 ## 7. 跨模块发现与风险
 
@@ -222,7 +223,7 @@ GCC 6.4 对 tuple 的默认构造、元素/转换/tag 构造、pair 互操作构
 | `move_if_noexcept` 不查 `noexcept` | `include/cxx14/move/move.hpp:826–875`（`move_traits<T>::nothrow_move` 默认 `has_tag_ctor<T>::value`） | 代码核对 + 运行期 `ThrowingElementTagMovePropagates`：可抛 tag 移动仍被选中 | 属 move owner 设计边界（B）；容器/tuple 不声称强保证，已登记 |
 | `pair.hpp`/`utility.hpp` 共享归属 | 任务约定 pair 归 utility，tuple 仅审互操作面 | `pair.hpp` 无任何 tuple 相关 `throw()` 缺口（GCC 6.4 pair 仅条件形态） | 无本模块改动；跨模块项见上 |
 
-- 风险：本机 oracle 为 libstdc++ 13（GCC 6.4 行为按头文件逐行核对）；`tuple<T1,T2>` 等特化/条件形态在 MSVC/AppleClang 可能有 wording 细节差异，沿用三机验证（C 类，不计 FAIL）。
+- 风险：本机 oracle 为 libstdc++ 13（GCC 6.4 行为按头文件逐行核对）；`tuple<T1,T2>` 等特化/条件形态以 C++14 标准文本为准，三机严格验证由 1.1.5 收尾统一执行（§9.3）。
 - 既有 `-Wdeprecated-copy` 风险仅出现在用户代码显式写 `noexcept(tuple copy)` 表达式（g++ 13 新告警，非本库回归；本库头文件/测试在 `-Werror` 下干净）。
 
 ## 8. 变更文件与提交
@@ -264,8 +265,8 @@ clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror -fsyntax-only -I inclu
 
 | 检查项 | 结果 |
 |---|---|
-| 构建（20 个 tuple 目标，含 2 个新 TU） | **RC=0**，46 步，0 警告（Release/Ninja，`-j2`） |
-| `ctest -R tuple` | **20/20 PASS**（18 个既有 unit tuple + 2 个集成；含新 C++98 单测；C++14 新测试 1/1 PASS，5 TEST / 97 EXPECT） |
+| 构建（21 个 tuple 目标，含 3 个新 TU） | **RC=0**，0 警告（Release/Ninja，`-j2`） |
+| `ctest -R tuple` | **21/21 PASS**（13 unit + 4 regression + 2 集成 + 2 个 C++14 TU：`tuple_cxx14_noexcept_test` 5 TEST / 97 EXPECT、`tuple_cxx14_traits_test` 4 TEST / 121 项断言） |
 | negative tuple | **21/21 PASS**（`/home/honor/桌面/tmp/cxx14-115-probes/tuple/negative_tuple.log`） |
 | test_purity | 8/8 PASS |
 | check_contract_refs | 5/5 PASS |
@@ -293,10 +294,10 @@ g++ -std=c++14 -I "$P/base_tree/include" -o "$P/trait_matrix_old" "$P/trait_matr
 - 输出存档：`matrix_old.out`（`TOTAL=56 DIFF=34`）、`matrix_new.out`（`TOTAL=56 DIFF=21`）、`trait_old.out`、`trait_new.out`（均 `TOTAL=18 DIFF=7`）。提交后基线须改用 `git archive 84acc17ae` 复现。
 - 消除的 13 DIFF 行（`diff matrix_old.out matrix_new.out`）：`get<0>(lvalue)`、`get<0>(const lvalue)`、`get<0>(rvalue/tag)`、`get<int>(lvalue)`、`get<int>(const lvalue)`、`get<0>(ref tuple lvalue)`；`tie()`、`tie(a)`、`tie(a,b)`、`tie(a,b,l,a,b,l,a,b)`；`forward_as_tuple()`、`forward_as_tuple(a,b)`；`tuple<> member swap`。
 
-### 9.3 平台差异（C 类，沿用三机验证）
+### 9.3 跨机验证口径
 
-- 本轮仅在本机 Ubuntu（g++ 13.3 / clang++ 18.1）跑四轨；MSVC/AppleClang 与 GCC 6.4 的差异属 C 类，交由 1.1.5 三机严格验证（`docs/验证/1.1.5-three-machine.md`）。
-- C++14 档对拍 oracle 为 libstdc++ 13；GCC 6.4 参考按头文件行号给定，两者在 tuple 条件异常规范的「条件形态」上一致（仅标准库实现细节不影响本报告结论）。
+- 本报告四轨在本机 Ubuntu（g++ 13.3 / clang++ 18.1）完成；三机严格验证由 1.1.5 收尾统一执行（`docs/验证/1.1.5-three-machine.md`）。
+- C++14 档对拍 oracle 为 C++14 标准文本 + 本机 std 实现；GCC 6.4 参考按头文件行号给定。标准强制项（`get`/`tie`/`forward_as_tuple`/`tuple<>::swap` 等无条件 noexcept）以 `std::` 对拍 + 直接断言双锁定；条件形态按 §2.2/§5 登记。
 
 ## 10. 附录
 
@@ -317,3 +318,26 @@ g++ -std=c++14 -I "$P/base_tree/include" -o "$P/trait_matrix_old" "$P/trait_matr
 
 - tuple 模块 1.1.5 P0 清零（5 类 / 67 处），无 P1 残留；P2 测试/文档补齐；B 类 6 组登记完整；跨模块发现 `utility` `get(pair)` 缺 `throw()` 已回报 lead。
 - 全部验证在本机通过；三机严格验证待 1.1.5 打 tag 前统一执行。
+
+## 11. 铁面测试整改（G5，2026-12-19）
+
+按「测试不带平台/编译器/实现差异闸门；标准强制项与 `std::` 严格对拍（或等价直接断言）；标准未强制项登记契约选择」口径整改，不改库代码、不改断言语义强度：
+
+1. **删除 trait 精确性闸门**：`tests/unit/tuple/{conversions,special_members,const}_test.cpp` 的 `#include "support/cxx14_trait_exact.hpp"` 与 `CXX14_EXPECT_TRAIT_TRUE/FALSE` 共 31 行全部改为 `EXPECT_TRUE/FALSE` 直接断言（覆盖显式/引用/pair 互操作/const 元素转换、arity、拷贝移动赋值参与、默认构造、const 对象 trait）。
+2. **标准对拍迁移**（新增 `tests/cxx14/tuple/tuple_cxx14_traits_test.cpp`）：以 C++14 模式对同一镜像类型分别计算 `cx::is_constructible/is_convertible/is_assignable/is_copy_assignable/is_move_assignable/is_default_constructible/is_copy_constructible` 与 `std::tuple`/`std::pair` 对应值并 `EXPECT_EQ`；`tuple<>`、`tuple<int&>`、`tuple<const int>`、`tuple<const int&>`、`tuple<no_assign>`、`tuple<const int,int>`、`tuple<no_assign,int>`、`tuple<move_only_int>` 等形态逐项锁定。tag 载体形态（`tag<tuple>`/`tag<pair>` 的构造/转换/赋值）无 std 同名形态，保留直接断言。
+3. **注释中性化**：全部 tuple 测试（unit/regression/negative/cxx14）去除对具体标准库/编译器/实现差异的依赖描述；断言未删未弱化。
+4. **直接断言 + 契约登记项**：`std::ignore` 赋值未列为 noexcept（§2.1 已登记，保留直接断言）；`get<T>(const tag<tuple>&)` 不提供（既有 B/负向用例保留）；条件 noexcept 21 行矩阵按 §2.2/§5 保持无标注并以 `!noexcept` + `std::` 对拍锁定。
+5. **负向用例**：既有 `tests/negative/tuple` 21 项全部通过（未删/未弱化）。
+6. **验证**：GCC 13.3 下 tuple 相关 `ctest` **21/21 PASS**（含新增 `tuple_cxx14_traits_test` 4/4）；negative tuple **21/21 PASS**；`noexcept_matrix` 仍 `TOTAL=56 DIFF=21`（全 B）、`trait_matrix` 仍 `TOTAL=18 DIFF=7`（全 B）；Clang 18 同跑结果见 §12（本机两编译器均过）。
+
+7. **历史删除项复核**：`37bdfde3c` 仅删除 `tuple_cxx14_noexcept_test` 中 `noexcept(cx::ignore = 1) == noexcept(std::ignore = 1)` 一行对拍；`std::ignore` 赋值在 C++14 未列为 noexcept（实现间亦分叉：GCC 15+ 的 std 改为 noexcept），属标准未强制项，按契约选择保留 cxx14 侧 `EXPECT_FALSE` 直接断言并登记（§2.1/§5）。其余 tuple 测试无被删 std 对拍。
+
+## 12. G5 两编译器复核结果（2026-12-19）
+
+| 检查 | GCC 13.3 | Clang 18.1 |
+|---|---|---|
+| 构建（102 个 G5 模块目标：container 52 / tuple 21 / memory 13 / variadic 16） | RC=0（211 步） | RC=0（211 步） |
+| `ctest -R tuple` | 21/21 PASS（`ctest_gcc_per_module.log`） | 21/21 PASS（`ctest_clang.log`） |
+| negative tuple（`run_negative_tests.py --cxx g++ --module tuple`） | 21/21 PASS | —（负向 runner 按 GCC 口径） |
+
+> 探针原始文件与日志均在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`（`build_gcc.log`、`build_clang.log`、`ctest_gcc.log`、`ctest_clang.log`、`negative_gcc.log`、`clean_comments.py` 等），不入库。
