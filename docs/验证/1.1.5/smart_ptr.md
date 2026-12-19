@@ -195,46 +195,44 @@
 | `tests/unit/smart_ptr/const_volatile_test.cpp` | 删 `std::string(text).empty()` oracle → `EXPECT_TRUE(text[0] != '\0')`（1 行） |
 | `tests/regression/smart_ptr/hunt_r1_c4_01_test.cpp`、`_02`、`_03` | 删 `std::less` 对拍 oracle 与 `<functional>`（迁 cxx14）；保留代数/地址调整直接断言并改注释指向新对拍文件 |
 | `tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp` | **新增** 159 行 / 4 TEST：`__shared_ptr` 有序/空指针 8 重载、数组 `shared_ptr<T[]>/<T[N]>/<const int[]>`、异型与泛型 `std::less<__shared_ptr<T,Lp>>` / `std::less<shared_ptr<int[]>>` 与 std 对拍 |
-| `tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` | **新增** 128 行 / 4 TEST：裸指针/数组/`nullptr`/weak_ptr/派生→基（向上）/默认拷贝构造性与 `std::shared_ptr`/`std::weak_ptr`/`std::unique_ptr` 对拍 |
+| `tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` | **新增** 303 行 / 6 TEST：裸指针/数组/`nullptr`/weak_ptr；派生↔基向下约束（E 修复复验）、向上（含 tag）、同型、cv、void、无关类型、赋值（B-14）与 `std::shared_ptr`/`std::weak_ptr`/`std::unique_ptr` 严格对拍 |
 | `docs/验证/1.1.5/smart_ptr.md` | 本节 |
 
 ### 2. 验证
 
-- g++ 13.3.0 与 clang++ 18.1.3：G6 范围 **94/94 用例通过**（`ctest_g6_final.log` / `ctest_g6_clang.log`）；smart_ptr 模块 21 项（unit 14 + regression 4 + cxx14 3）全绿，其中新增 cxx14 compare_order 4 TEST、constructible 4 TEST 均通过。
+- g++ 13.3.0 与 clang++ 18.1.3：G6 范围 **94/94 用例通过**（`ctest_g6_final.log` / `ctest_g6_clang.log`）；smart_ptr 模块 21 项（unit 14 + regression 4 + cxx14 3）全绿，其中新增 cxx14 compare_order 4 TEST、constructible 6 TEST 均通过（E 修复后恢复向下对拍行复验，见 §3）。
 - `test_purity --gate` 8 项 0 FAIL；`check_test_includes` PASS；`platform_guard`/`layer_guard` PASS；`check_license_headers` bad=0。
 - 参考对拍：GCC 6.4 `bits/shared_ptr*.h`、`bits/unique_ptr.h` 与 g++13/clang18 `std`（C++14 模式）。
 
-### 3. 库缺陷登记（P0 上报 lead，待 integration；m02669）
+### 3. E 库缺陷（lead `3915314fc` 已修复并复验）
 
-**`shared_ptr`/`weak_ptr` 转换构造缺 `_Convertible<_Tp1*>` 约束（trait 过宽）。**
+**`shared_ptr`/`weak_ptr` 异型转换构造缺 C++14 `_Convertible` 约束（trait 过宽）。** 已由 lead 在 integration 以 `3915314fc` 修复（本分支基线 `c0df98dbd` 含该修复）；恢复对拍行后复验通过。
 
-- 现象（g++13.3 与 clang18 相同；C++14）：对向下转换 `D : B`，`cxx14::is_convertible<shared_ptr<B>, shared_ptr<D>>`、`is_constructible<shared_ptr<B>, shared_ptr<D>>`、`is_assignable<shared_ptr<B>&, shared_ptr<D>>` 均为 **1**，而 `std` 均为 **0**；`weak_ptr` 同（`is_convertible/<weak<B>, weak<D>>`=1、`is_constructible<weak<B>, weak<D>>`=1、`is_constructible<weak<B>, shared<D>>` cxx14=1/std=1、`is_constructible<weak<D>, shared<B>>` cxx14=1/std=0）。向上转换（`D ← B`）两侧一致（conv/ctor/assign 均 1）。
-- 参考：GCC 6.4 `bits/shared_ptr.h:100` 定义 `_Convertible = enable_if<is_convertible<_Ptr, _Tp*>::value>::type`，用于 `:224/241`（`shared_ptr` 转换/移动构造）、`:470/476/482`（`weak_ptr` 三种转换构造）、`:261`（`unique_ptr` 转换）；`bits/shared_ptr_base.h:868` 同 helper，`:925/937`（`__shared_ptr` 转换构造）、`:1355/1360/1369`（`__weak_ptr`/`__shared_ptr` 构造）。本库 `shared_ptr.hpp:334/347/360/370`、`shared_ptr_base.hpp` 对应模板未加约束。
-- 修复建议（integration）：类内补 `_Convertible` helper 或 `enable_if<is_convertible<_Tp1*, _Tp*>::value>` 默认模板参（C++98 语法兼容）；修复后恢复本报告测试中的向下转换对拍行（现注释占位）。
-- **赋值模板**：GCC 6.4 `shared_ptr.h:273-280`、`shared_ptr:488-505` 本身未加约束（向下赋值 trait=1），libstdc++13=0 → 宿主漂移（B 类）；本库与 GCC 6.4 一致，不做 std 对拍。
-- `unique_ptr` 转换：`is_constructible<unique_ptr<B>, unique_ptr<D>>` cxx14=0/std=1、`is_convertible<unique_ptr<B>, unique_ptr<D>>` 0/0、`is_convertible<unique_ptr<D>, unique_ptr<B>>` cxx14=0/std=1——源于 C++98 `tag` 载体不参与右值转换（1.1.4 B 类 tag 边界，非本轮库缺陷），已登记不判。
+- 修前现象（g++13.3 与 clang18 相同；C++14）：向下转换 `D : B` 的 `is_constructible<shared_ptr<D>, shared_ptr<B>>`、`is_convertible<shared_ptr<B>, shared_ptr<D>>`、`is_constructible<weak_ptr<D>, weak_ptr<B>>`、`is_convertible<weak_ptr<B>, weak_ptr<D>>`、`is_constructible<weak_ptr<D>, shared_ptr<B>>` 均为 cxx14=1/std=0；向上/同型/cv/void up 两侧一致（1/1）。
+- 修复内容（lead `3915314fc`，`include/cxx14/smart_ptr/shared_ptr.hpp`）：`detail::smart_ptr::__sp_convertible_tag`（`:161`）与 `__sp_convertible_enable<_From,_To>`（`:163-166`，`enable_if<is_convertible<_From*, _To*>::value, __sp_convertible_tag>`；C++98 函数模板不能带默认模板实参，用默认标签形参承载 SFINAE）；为 shared_ptr/weak_ptr 的 8 个异型转换构造加约束：`shared_ptr` 拷贝/tag/weak explicit/tag 转换（`:351/:366/:381/:393`）、`weak_ptr` 自 shared/tag/weak/tag 转换（`:674/:685/:694/:704`）。赋值模板按 GCC 6.4/N4140 保持无约束（B-14）。
+- 标准与参考：C++14 [util.smartptr.shared.cons] p3/p19、[util.smartptr.weak.cons] p3/p6；GCC 6.4 `bits/shared_ptr.h:100` `_Convertible`，`:224/241`（shared_ptr 转换/移动构造）、`:470/476/482/494`（weak_ptr 转换构造），`bits/shared_ptr_base.h:868/925/937/1355/1360/1369`。
+- 复验（g++13.3 与 clang18，C++14，`tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp`）：
+  * 向下 5 组：`is_convertible<shared_ptr<Base>, shared_ptr<Derived>>`、`is_constructible<shared_ptr<Derived>, shared_ptr<Base>>`、`is_constructible<weak_ptr<Derived>, weak_ptr<Base>>`、`is_convertible<weak_ptr<Base>, weak_ptr<Derived>>`、`is_constructible<weak_ptr<Derived>, shared_ptr<Base>>` 全部 cxx14=0/std=0（严格 `== std`）；
+  * 向上（shared←shared、weak←weak、weak←shared、shared←weak）、同型、cv、void 方向（`shared_ptr<Base>`←`shared_ptr<Derived>`、`shared_ptr<void>`←`shared_ptr<Derived>`、`shared_ptr<Derived>`←`shared_ptr<void>`=0）与无关类型两向均严格等于 std；
+  * tag 载体（`tag<shared_ptr<Base>>`/`tag<weak_ptr<Base>>` 等）对拍 std 右值/const 引用；
+  * 赋值：向上对拍通过；向下按 GCC 6.4 直接断言 cxx14=true（B-14，不要求等于 libstdc++13 的 0）。
+- 测试改动：`tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` 扩为 303 行 / 6 TEST：新增 `DowncastConversionsAreConstrainedAndMatchStd`、`UpcastAndQualificationConversionsMatchStd`、`DowncastAssignmentFollowsGcc64Reference`；删除「缺约束 E 占位」注释，`DerivedToBaseConversionsMatchStd` 由前两者取代。
+- 期望矩阵（修前 → 修后；g++13.3 与 clang18 一致）：
 
-#### 3.1 E 缺陷期望矩阵（`D : B`；g++13.3 与 clang18 一致；lead 修库后恢复为测试对拍行）
-
-| 表达式（`cxx14::` 与 `std::` 对拍） | 参考 GCC 6.4 | 宿主 std13 | 当前 cxx14 | 期望（修后） | 结论 |
+| 表达式（`cxx14::` 与 `std::` 对拍） | 参考 GCC 6.4 | 宿主 std13 | 修前 cxx14 | 修后 cxx14 | 结论 |
 |---|---|---|---|---|---|
-| `is_convertible<shared_ptr<B>, shared_ptr<D>>`（向下） | 0（`_Convertible`） | 0 | 1 | 0 | **库缺陷（P0→lead）** |
-| `is_constructible<shared_ptr<B>, shared_ptr<D>>`（向下） | 0 | 0 | 1 | 0 | 同上 |
-| `is_assignable<shared_ptr<B>&, shared_ptr<D>>`（向下） | 1（GCC 6.4 赋值模板无约束） | 0 | 1 | 1（GCC 6.4） | B-14 宿主漂移，不做 std 对拍 |
-| `is_convertible/constructible/assignable<shared_ptr<D>, shared_ptr<B>>`（向上） | 1/1/1 | 1/1/1 | 1/1/1 | 1/1/1 | 已对拍通过 |
-| `is_convertible<weak_ptr<B>, weak_ptr<D>>`（向下） | 0 | 0 | 1 | 0 | **库缺陷（P0→lead）** |
-| `is_constructible<weak_ptr<B>, weak_ptr<D>>`（向下） | 0 | 0 | 1 | 0 | 同上 |
-| `is_assignable<weak_ptr<B>&, weak_ptr<D>>`（向下） | 1（GCC 6.4 无约束） | 0 | 1 | 1（GCC 6.4） | B-14 宿主漂移 |
-| `is_constructible<weak_ptr<B>, shared_ptr<D>>` | 1 | 1 | 1 | 1 | 已对拍通过（向上） |
-| `is_constructible<weak_ptr<D>, shared_ptr<B>>` | 0 | 0 | 1 | 0 | **库缺陷（P0→lead）** |
-| `is_constructible<weak_ptr<B>, shared_ptr<B>>`/`weak<D> <- shared<D>` | 1 | 1 | 1 | 1 | 已对拍通过 |
-| `weak_ptr<B>(shared_ptr<D>)` 显式构造（同型） | — | — | — | — | 不涉及约束 |
-
-- 标准依据：C++14 [util.smartptr.shared.cons] p3（`shared_ptr(const shared_ptr<Y>&)` 仅当 `Y*` 可转换为 `T*`）、[util.smartptr.weak.cons] p3/p6（`weak_ptr` 自 `shared_ptr<Y>`/`weak_ptr<Y>` 构造约束）、[util.smartptr.shared.assign]/[util.smartptr.weak.assign]；GCC 6.4 以 `_Convertible<_Tp1*>`（`enable_if<is_convertible<_Tp1*, _Tp*>::value>`）落在 shared_ptr/weak_ptr/`__shared_ptr`/`__weak_ptr` 构造模板。
-- 修复位置建议：`include/cxx14/smart_ptr/shared_ptr.hpp` 转换构造（`:334` `shared_ptr(const shared_ptr<_Tp1>&)`、`:347` tag 转换、`:377` `shared_ptr(tag<unique_ptr>)` 已有 tag 形态按需）、`include/cxx14/smart_ptr/shared_ptr_base.hpp` `__shared_ptr`/`__weak_ptr` 对应转换构造；类内 helper 参考 GCC 6.4；修复后把上面 4 行向下构造/转换（shared conv/ctor、weak conv/ctor、weak←shared down）恢复为 `EXPECT_TRUE(cxx14==std)` 对拍，并可在 `smart_ptr_compare_order_test` 外新增同表反向断言。
-- 当前测试占位：`tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` 的 `DerivedToBaseConversionsMatchStd` 保留向上 4 行对拍 + 注释；向下行待库修后补回。
+| `is_convertible<shared_ptr<B>, shared_ptr<D>>` | 0（`_Convertible`） | 0 | 1 | **0（==std）** | P0，已修复 |
+| `is_constructible<shared_ptr<D>, shared_ptr<B>>` | 0 | 0 | 1 | **0（==std）** | P0，已修复 |
+| `is_convertible<weak_ptr<B>, weak_ptr<D>>` | 0 | 0 | 1 | **0（==std）** | P0，已修复 |
+| `is_constructible<weak_ptr<D>, weak_ptr<B>>` | 0 | 0 | 1 | **0（==std）** | P0，已修复 |
+| `is_constructible<weak_ptr<D>, shared_ptr<B>>` | 0 | 0 | 1 | **0（==std）** | P0，已修复 |
+| 向上：`is_constructible<shared_ptr<B>, shared_ptr<D>>`、`is_convertible<shared_ptr<D>, shared_ptr<B>>`、`is_constructible/convertible<weak_ptr<B>, weak_ptr<D>>`、`is_constructible/convertible<weak_ptr<B>, shared_ptr<D>>`、`is_constructible<shared_ptr<B>, weak_ptr<D>>` | 1 | 1 | 1 | **1（==std）** | 保持 |
+| 同型、cv、void up、无关类型 | 按 std | 同左 | 一致 | **==std** | 保持 |
+| `is_assignable<shared_ptr<B>&, shared_ptr<D>>`（向下） | 1（GCC 6.4 赋值模板无约束） | 0 | 1 | **1（=GCC 6.4，不==std）** | B-14 宿主漂移 |
+| `is_assignable<weak_ptr<B>&, weak_ptr<D>>`（向下） | 1（无约束） | 0 | 1 | **1（=GCC 6.4，不==std）** | B-14 宿主漂移 |
+| `unique_ptr` 转换（`ctor<unique<B>,unique<D>>` 0/1、`conv<unique<D>,unique<B>>` 0/1） | 0（C++98 tag 限制） | 1 | 0 | 0 | 1.1.4 B 类 tag 边界，非本轮缺陷 |
 
 ### 4. 新增 B 项
 
-- **B-13（库 trait 过宽，P0→lead）**：`shared_ptr`/`weak_ptr` 转换构造缺 `_Convertible`；测试暂以向上转换行锁定，向下行待修后恢复。
-- **B-14（宿主漂移）**：`shared_ptr`/`weak_ptr` 赋值模板向下转换 trait：GCC 6.4=1、libstdc++13=0；按 GCC 6.4 参考，不对拍。
+- **B-14（宿主漂移）**：`shared_ptr`/`weak_ptr` 赋值模板向下转换 trait：GCC 6.4=1、libstdc++13=0；按 GCC 6.4 参考保持无约束，不要求 std 对拍（测试直接断言 true 并登记）。
+- B-13（原 E 缺陷）已随 `3915314fc` 修复闭环，不再作为 B 项；保留编号记录。
