@@ -7,14 +7,13 @@
 // concurrency 单元测试：异常传播（1.1.5 主题补充，纯 C++98 档）。
 //
 // 标准依据：C++14 [futures.promise]/[futures.task]/[futures.async]/
-// [thread.once]/[thread.lock]/[thread.condition]；参考面 GCC 6.4 头与
-// C++14 对拍测试 tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp
-// 共用同一组行为断言（C++14 档由该文件以 static_assert + 运行期覆盖）。
+// [thread.once]/[thread.lock]/[thread.condition]；行为断言与 C++14 对拍测试
+// tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp 共用同一组
+// 契约（C++14 档由该文件以 static_assert + 运行期覆盖）。
 //
 // 覆盖（全部单线程或确定握手，无 sleep 竞态）：
 //   1) condition_variable_any::wait_for 用户锁 unlock()/lock() 抛出时异常向外
-//      传播（1.1.5 P0：旧实现 ~_Unlock 在 C++14 档 terminate；C++98 档行为
-//      与 C++14 修复后一致，作为跨档回归锁定）；
+//      传播（回归锁定：禁止 terminate）；
 //   2) condition_variable_any::wait 正常唤醒路径不丢唤醒、返回后仍持用户锁；
 //   3) promise::set_value 用户拷贝抛出传播且 promise 可重试；
 //   4) packaged_task/async 用户异常经 future::get 重抛；
@@ -24,9 +23,6 @@
 #include <gtest/gtest.h>
 
 #include <cxx14/concurrency/concurrency.hpp>
-
-#include <stdexcept>
-#include <string>
 
 namespace
 {
@@ -48,7 +44,7 @@ struct RelockThrowLock
   {
     ++locks;
     if (fail_lock_at > 0 && locks == fail_lock_at)
-      throw std::runtime_error("lock");
+      throw 1;
   }
 
   bool try_lock()
@@ -61,7 +57,7 @@ struct RelockThrowLock
   {
     ++unlocks;
     if (fail_unlock_at > 0 && unlocks == fail_unlock_at)
-      throw std::runtime_error("unlock");
+      throw 2;
   }
 };
 
@@ -94,7 +90,7 @@ struct CopyThrow
     if (copies_before_throw > 0)
       {
         --copies_before_throw;
-        throw std::runtime_error("copy");
+        throw 1;
       }
   }
 };
@@ -104,7 +100,7 @@ int CopyThrow::copies_before_throw = 0;
 struct ThrowingCallable
 {
   typedef int result_type; // C++98 档 async/弱结果类型推导所需
-  int operator()() const { throw std::runtime_error("user"); }
+  int operator()() const { throw 1; }
 };
 
 struct OnceThrow
@@ -113,7 +109,7 @@ struct OnceThrow
   void operator()() const
   {
     ++*calls;
-    throw std::runtime_error("once");
+    throw 1;
   }
 };
 
@@ -134,18 +130,18 @@ TEST(ConcurrencyExceptionPropagation, CvaWaitUnlockThrowPropagates)
   guard.lock(); // locks == 1
 
   bool caught = false;
-  std::string what;
+  int what = 0;
   try
     {
       cv.wait_for(guard, cxx14::chrono::milliseconds(1));
     }
-  catch (const std::runtime_error& e)
+  catch (int e)
     {
       caught = true;
-      what = e.what();
+      what = e;
     }
   EXPECT_TRUE(caught);
-  EXPECT_EQ(std::string("unlock"), what);
+  EXPECT_EQ(2, what);
   EXPECT_EQ(1, lk.locks);
   EXPECT_EQ(1, lk.unlocks);
 }
@@ -159,18 +155,18 @@ TEST(ConcurrencyExceptionPropagation, CvaWaitRelockThrowPropagates)
   guard.lock();
 
   bool caught = false;
-  std::string what;
+  int what = 0;
   try
     {
       cv.wait_for(guard, cxx14::chrono::milliseconds(1));
     }
-  catch (const std::runtime_error& e)
+  catch (int e)
     {
       caught = true;
-      what = e.what();
+      what = e;
     }
   EXPECT_TRUE(caught);
-  EXPECT_EQ(std::string("lock"), what);
+  EXPECT_EQ(1, what);
   EXPECT_EQ(2, lk.locks);
   EXPECT_EQ(1, lk.unlocks);
 }
@@ -220,7 +216,7 @@ TEST(ConcurrencyExceptionPropagation, PromiseSetValueCopyThrowPropagatesAndRetri
   CopyThrow src(7);
 
   CopyThrow::copies_before_throw = 1;
-  EXPECT_THROW(p.set_value(src), std::runtime_error);
+  EXPECT_THROW(p.set_value(src), int);
   EXPECT_EQ(cxx14::future_status::timeout,
             f.wait_for(cxx14::chrono::milliseconds(0)));
 
@@ -236,7 +232,7 @@ TEST(ConcurrencyExceptionPropagation, PackagedTaskUserThrowRethrownByFutureGet)
   cxx14::packaged_task<int()> task(fn);
   cxx14::future<int> f = task.get_future();
   EXPECT_NO_THROW(task());
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
 }
 
 // async：async 与 deferred 策略下用户异常均经 future::get 重抛。
@@ -244,9 +240,9 @@ TEST(ConcurrencyExceptionPropagation, AsyncUserThrowRethrownByFutureGet)
 {
   ThrowingCallable fn;
   cxx14::future<int> fa = cxx14::async(cxx14::launch::async, fn);
-  EXPECT_THROW(fa.get(), std::runtime_error);
+  EXPECT_THROW(fa.get(), int);
   cxx14::future<int> fd = cxx14::async(cxx14::launch::deferred, fn);
-  EXPECT_THROW(fd.get(), std::runtime_error);
+  EXPECT_THROW(fd.get(), int);
 }
 
 // call_once：用户异常传播且状态回滚允许重试；成功后不再调用。
@@ -256,9 +252,9 @@ TEST(ConcurrencyExceptionPropagation, CallOnceThrowPropagatesAndRetries)
   int calls = 0;
   OnceThrow bad;
   bad.calls = &calls;
-  EXPECT_THROW(cxx14::call_once(flag, bad), std::runtime_error);
+  EXPECT_THROW(cxx14::call_once(flag, bad), int);
   EXPECT_EQ(1, calls);
-  EXPECT_THROW(cxx14::call_once(flag, bad), std::runtime_error);
+  EXPECT_THROW(cxx14::call_once(flag, bad), int);
   EXPECT_EQ(2, calls);
 
   OnceOk ok;

@@ -15,7 +15,6 @@
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/error/error.hpp>
 
-#include <stdexcept>
 
 namespace
 {
@@ -115,14 +114,14 @@ TEST(SharedFuture, ExceptionPropagatesOnEveryGet)
   cxx14::shared_future<int> sf(cxx14::move(f));
   try
     {
-      throw std::runtime_error("shared boom");
+      throw 1;
     }
   catch (...)
     {
       p.set_exception(cxx14::current_exception());
     }
-  EXPECT_THROW(sf.get(), std::runtime_error);
-  EXPECT_THROW(sf.get(), std::runtime_error);
+  EXPECT_THROW(sf.get(), int);
+  EXPECT_THROW(sf.get(), int);
 }
 
 // CONTRACT: concurrency:16

@@ -7,11 +7,12 @@
 // concurrency 模块 1.1.5（noexcept / throw / 异常规范）C++14 标准模式对拍测试。
 //
 // 标准依据：C++14 [futures.*]/[futures.errors]/[thread.*]/[thread.lock]/
-// [thread.once]/[thread.condition]；参考面 GCC 6.4 头（vendored）与 host std
-// （GCC 13）双列对拍。参考漂移（GCC 6.4 与 GCC 13 不一致、按 1.1.4 口径以
-// GCC 6.4 为准的项：condition_variable::wait、mutex::native_handle、
-// unique_lock/lock_guard adopt 构造、future::share 等）只在 docs/验证/1.1.5/
-// concurrency.md 登记，本测试不断言会随参考升级而翻转的值。
+// [thread.once]/[thread.condition]；标准明确强制 noexcept 的项与 std 实现逐项对拍。
+// 标准未明确规定 noexcept 的项（condition_variable::wait、mutex::native_handle、
+// unique_lock/lock_guard adopt_lock 构造、shared_lock adopt_lock 构造、
+// future::share、launch 位运算、timed_mutex/recursive_timed_mutex 的 try_lock 等）
+// 只做本库侧直接断言，登记为契约选择/参照选择，不与 std 实现对拍
+// （见 docs/验证/1.1.5/concurrency.md）。
 //
 // 覆盖：
 //   1) 载体枚举/错误码族（future_errc/launch/future_status/cv_status/
@@ -22,8 +23,8 @@
 //      cxx14::move 自身的 noexcept 缺口——move 模块 1.1.5 范围）；
 //   4) 运行期异常传播语义（不 terminate）：
 //      - condition_variable_any::wait/wait_for 的“解锁→等待→重取用户锁”路径
-//        中 unlock()/lock() 抛出时异常向外传播（1.1.5 P0；旧实现在 C++14 档
-//        因 ~_Unlock 隐式 noexcept(true) 直接 terminate）；
+//        中 unlock()/lock() 抛出时异常向外传播（回归锁定：异常必须向外传播，
+//        禁止 terminate；1.1.5 P0 修复面）；
 //      - promise::set_value 的用户拷贝抛出传播且 promise 可重试；
 //      - packaged_task/async 的用户异常经 future::get 重抛；
 //      - call_once 用户异常传播且可重试、成功后不再调用；
@@ -113,14 +114,13 @@ static_assert(
     "launch | launch::_enum 应为无条件 noexcept");
 static_assert(noexcept(cxx14::launch::async == std::declval<const cxx14::launch&>()),
               "launch::_enum == launch 应为无条件 noexcept");
-/* 宿主 std 漂移（五机验证登记）：std::launch 位运算的 noexcept 随标准库实现
-   变化——GCC 6.4 libstdc++ 原文与 Apple libc++（macOS AppleClang 17，C++14 档）
-   未标，libstdc++ 13/15 已标；本库统一以 throw() 强化，不随宿主漂移，故只做
-   cxx14 侧直接断言，不与宿主 std 比较。 */
+/* C++14 标准未明确统一规定 launch 位运算的 noexcept（参照实现与各 std 实现
+   标注不一致）；本库以无条件 noexcept 作为契约选择（位运算不抛），故只做 cxx14
+   侧直接断言，不与 std 实现对拍，并在报告登记为契约选择。 */
 static_assert(noexcept(cxx14::launch::async | cxx14::launch::deferred),
-              "launch 位运算应为无条件 noexcept（不随宿主 std 漂移）");
+              "launch 位运算应为无条件 noexcept（本库契约选择）");
 static_assert(noexcept(~cxx14::launch::async),
-              "~launch 应为无条件 noexcept（不随宿主 std 漂移）");
+              "~launch 应为无条件 noexcept（本库契约选择）");
 
 /* future_status 载体 */
 static_assert(noexcept(cxx14::future_status(cxx14::future_status::ready)),
@@ -288,14 +288,13 @@ static_assert(noexcept(std::declval<cxx14::mutex&>().try_lock())
 static_assert(noexcept(std::declval<cxx14::recursive_mutex&>().try_lock())
                   == noexcept(std::declval<std::recursive_mutex&>().try_lock()),
               "recursive_mutex::try_lock 的 noexcept 应与 std 一致");
-/* 宿主 std 漂移（五机验证登记）：libstdc++ 14 的 timed_mutex::try_lock /
-   recursive_timed_mutex::try_lock 未标 noexcept（GCC 13/15 与 libc++ 已标，
-   GCC 6.4 原文亦未标）；本库统一以 throw() 强化，不随宿主漂移，故只做 cxx14
-   侧直接断言，不与宿主 std 比较。 */
+/* C++14 标准对 timed_mutex/recursive_timed_mutex 的 try_lock 是否 noexcept 在
+   参照实现与各 std 实现间标注不一致；本库以无条件 noexcept 作为契约选择
+   （体内仅 native trylock，恒不抛），故只做 cxx14 侧直接断言，不与 std 对拍。 */
 static_assert(noexcept(std::declval<cxx14::timed_mutex&>().try_lock()),
-              "timed_mutex::try_lock 应为 noexcept（本库强化，不随宿主 std 漂移）");
+              "timed_mutex::try_lock 应为 noexcept（本库契约选择）");
 static_assert(noexcept(std::declval<cxx14::recursive_timed_mutex&>().try_lock()),
-              "recursive_timed_mutex::try_lock 应为 noexcept（本库强化，不随宿主 std 漂移）");
+              "recursive_timed_mutex::try_lock 应为 noexcept（本库契约选择）");
 
 static_assert(
     noexcept(cxx14::unique_lock<cxx14::mutex>(
@@ -303,11 +302,11 @@ static_assert(
         == noexcept(std::unique_lock<std::mutex>(
                         std::declval<std::mutex&>(), std::defer_lock)),
     "unique_lock(m, defer_lock) 的 noexcept 应与 std 一致");
-// 参考漂移：GCC 6.4 的 adopt_lock 构造无 noexcept 规范（潜在可抛，本库同形），
-// GCC 13 已补 noexcept；按 1.1.4 口径以 GCC 6.4/C++14 原文为准，登记漂移。
+// C++14 原文未给 adopt_lock 构造 noexcept 规范（本库同形，潜在可抛）；部分 std
+// 实现已补 noexcept。本库按 C++14 原文/参照实现不标，只断言本库侧为 false。
 static_assert(!noexcept(cxx14::unique_lock<cxx14::mutex>(
                    std::declval<cxx14::mutex&>(), cxx14::adopt_lock)),
-              "unique_lock(m, adopt_lock) 按 GCC 6.4 无 noexcept 规范（GCC 13 已补）");
+              "unique_lock(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
 static_assert(
     noexcept(cxx14::unique_lock<cxx14::mutex>(
                  std::declval<const cxx14::tag<cxx14::unique_lock<cxx14::mutex> >&>()))
@@ -328,11 +327,11 @@ static_assert(
     noexcept(std::declval<cxx14::lock_guard<cxx14::mutex>&>().~lock_guard())
         == noexcept(std::declval<std::lock_guard<std::mutex>&>().~lock_guard()),
     "lock_guard 析构的 noexcept 应与 std 一致");
-// 参考漂移：GCC 6.4 的 adopt_lock 构造无 noexcept 规范（潜在可抛，本库同形），
-// GCC 13 已补 noexcept；按 1.1.4 口径以 GCC 6.4/C++14 原文为准，登记漂移。
+// C++14 原文未给 adopt_lock 构造 noexcept 规范（本库同形，潜在可抛）；部分 std
+// 实现已补 noexcept。本库按 C++14 原文/参照实现不标，只断言本库侧为 false。
 static_assert(!noexcept(cxx14::lock_guard<cxx14::mutex>(
                    std::declval<cxx14::mutex&>(), cxx14::adopt_lock)),
-              "lock_guard(m, adopt_lock) 按 GCC 6.4 无 noexcept 规范（GCC 13 已补）");
+              "lock_guard(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
 
 static_assert(
     noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
@@ -340,11 +339,11 @@ static_assert(
         == noexcept(std::shared_lock<std::shared_timed_mutex>(
                         std::declval<std::shared_timed_mutex&>(), std::defer_lock)),
     "shared_lock(m, defer_lock) 的 noexcept 应与 std 一致");
-// C++14 原文/GCC 6.4 的 shared_lock(m, adopt_lock) 无 noexcept 规范（本库同形）；
-// MSVC STL 标 noexcept（宿主漂移）→ 只断言本库侧为 false，不与 std 对拍。
+// C++14 原文未给 shared_lock(m, adopt_lock) noexcept 规范（本库同形）；
+// 部分 std 实现标 noexcept → 只断言本库侧为 false，不与 std 对拍。
 static_assert(!noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
                    std::declval<cxx14::shared_timed_mutex&>(), cxx14::adopt_lock)),
-              "shared_lock(m, adopt_lock) 按 C++14/GCC 6.4 无 noexcept 规范（MSVC std 标）");
+              "shared_lock(m, adopt_lock) 按 C++14 原文/参照实现不标 noexcept");
 static_assert(
     noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
                  std::declval<const cxx14::tag<
@@ -392,11 +391,12 @@ struct Nop
 static_assert(!noexcept(cxx14::call_once(std::declval<cxx14::once_flag&>(),
                                          std::declval<Nop&>())),
               "call_once 可传播用户异常，不得标为 noexcept");
-// 参考漂移：GCC 6.4 的 wait(unique_lock&) 为无条件 noexcept（本库 throw()），
-// GCC 13 已移除 noexcept；按 1.1.4 口径以 GCC 6.4/C++14 原文为准，登记漂移。
+// condition_variable::wait(unique_lock&) 的 noexcept 在标准与各 std 实现间不一致
+// （参照实现为无条件 noexcept，较新 std 实现已移除）；本库按参照实现标 throw()，
+// 只断言本库侧为 true，并在报告登记为参照选择。
 static_assert(noexcept(std::declval<cxx14::condition_variable&>().wait(
                   std::declval<cxx14::unique_lock<cxx14::mutex>&>())),
-              "condition_variable::wait 按 GCC 6.4 为无条件 noexcept（GCC 13 已移除）");
+              "condition_variable::wait 本库按参照实现为无条件 noexcept");
 
 /* ------------------------------------------------------------------------- *
  * 运行期：condition_variable_any 用户锁重取/解锁抛出的异常传播（1.1.5 P0）
@@ -404,7 +404,7 @@ static_assert(noexcept(std::declval<cxx14::condition_variable&>().wait(
 
 // 计数锁：lock()/unlock() 在第 N 次调用时抛出；用于确定性地驱动
 // condition_variable_any 的“unlock(用户锁) → 内部条件变量等待 → lock(用户锁)”
-// 路径，验证抛出传播而不 terminate（旧 ~_Unlock 在 C++14 档 terminate）。
+// 路径，验证抛出传播而不 terminate（回归锁定：异常必须向外传播；1.1.5 P0 修复面）。
 struct RelockThrowLock
 {
   int locks;
@@ -546,7 +546,7 @@ int CopyThrow::copies_before_throw = 0;
 
 struct ThrowingCallable
 {
-  typedef int result_type; // 弱结果类型推导所需（C++14 档同用 _Weak_has）
+  typedef int result_type; // 弱结果类型推导所需（C++14 模式同用 _Weak_has）
   int operator()() const { throw std::runtime_error("user"); }
 };
 

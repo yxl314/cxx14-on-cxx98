@@ -190,4 +190,39 @@ ctest --test-dir "$B" -R concurrency -j1
   4. 跨模块：smart_ptr `shared_ptr` 系列 noexcept 缺口建议尽快转交 smart_ptr 审计（本模块 throw() 方法依赖其实际不抛，当前无功能风险，但属性面未闭合）；
   5. 任务耗时约 80 分钟（起始 03:06），超出 25–35 分钟目标：主要花在 cva 丢失唤醒次序修正、两档探针/测试迭代与 23 项并发回归。
 
-> **五机汇总轮补充（2026-12-19）**：① P0-3 根因措辞修正为「GCC 6.4 原文与 libc++ C++14 档均未标 noexcept，属宿主 std 漂移，cxx14 按标准强化」；② `tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp` 中 4 条与宿主 std 的强对拍（launch 位运算 2 条、`timed_mutex`/`recursive_timed_mutex` 的 `try_lock` 2 条）改为直接断言 cxx14 为真；`shared_lock(m, adopt_lock)` 对拍改为本库侧非 noexcept 断言（MSVC STL 标 noexcept，而 C++14 原文/GCC 6.4 无规范，属宿主漂移）；其余对拍不变；③ 五机其余结果见 `docs/验证/1.1.5-five-machine.md`。
+## 9. 铁面测试整改（G2，2026-12-19）
+
+按 `docs/铁面测试规范.md` 整改：删除 trait 精确性闸门与 `support/cxx14_trait_exact.hpp` 依赖；trait 断言整体迁 `tests/cxx14/concurrency/`（C++14 标准模式，五机同源同断言）并与 `std::` 对拍；C++98 unit 只保留可无条件判定的本库契约断言（`std` 仅作输入数据或公开类型）；`std::runtime_error`/`std::string` 断言改本地异常类型与 `EXPECT_STREQ`/纯 C++98 helper；`lock_test` 本地辅助宏去 `CXX14_` 前缀；`cxx14` 对拍测试注释中性化、标准强制项 `std::` 对拍全部保留、标准未规定项保持 cxx14 直接断言。**`include/**` 未改，无库缺陷**。
+
+### 9.1 删除 / 新增 / 修改测试文件
+
+- **新增（1）**：`tests/cxx14/concurrency/concurrency_cxx14_traits_test.cpp`（446 行，10 TEST，122 EXPECT）：`MoveOnlyTypesAreNotCopyable`、`CopyableControlsAndValueTypes`、`DefaultConstructibilityMatrix`、`FutureCopyPathsAreAllSealed`、`ConstFutureTransferIsRejected`、`ExplicitSingleArgumentConstructorsAndConversions`、`FutureConstBoundaryTraits`、`FutureLvalueCopyIsSealed`、`MoveOnlyTypesConstBoundaryAndCarrierForms`、`LvalueFutureTransferIsSealed`。含 trait 与 `std::` 对拍（标准强制项，如 `future`/`promise`/`packaged_task`/`thread`/`unique_lock`/`shared_lock` 的 `is_move_constructible/assignable`、`is_copy_constructible`、`is_convertible`、单参构造显式性等，两端同值）；`future_error(error_code)` 可构造=true/不可隐式转换=false 以直接断言锁定（本库公开构造属契约，较新 std 实现为私有，不做 std 对拍）。
+- **修改 unit（12）**：
+  - 闸门迁移 5 文件：`const_test.cpp`、`explicit_test.cpp`、`future_test.cpp`、`ref_test.cpp`、`special_members_test.cpp`（删除 trait_exact 包含与 67 条 `CXX14_EXPECT_TRAIT_*` 闸门，断言迁 §9.2）；`special_members_test.cpp` 的 `expect_move_only` 模板及 `MoveOnlyTypesAreNotCopyable`、`CopyableControlsAndValueTypes`、`DefaultConstructibilityMatrix`、`FutureCopyPathsAreAllSealed` 整测试迁 cxx14，unit 保留运行期构造/析构块。
+  - 异常/字符串断言清理 7 文件：`async_test.cpp`、`call_once_test.cpp`、`packaged_task_test.cpp`、`shared_future_test.cpp`、`future_test.cpp`、`promise_test.cpp`、`exception_propagation_test.cpp`（`std::runtime_error`→本地异常类型或 `throw 1/2` + `EXPECT_THROW(..., int)`/`catch (int)`；`std::string` 断言→`EXPECT_STREQ` 与纯 C++98 `starts_with` helper；`promise_test.cpp` 保留 `catch (const std::logic_error&)`——测试契约 `future_error` 派生自 `logic_error`，`<stdexcept>` 仅因此保留；其余不再需要的 `<stdexcept>`/`<string>`/`<cstring>` 删除）。
+  - `lock_test.cpp`：本地辅助宏 `CXX14_LOCK_RETRY_ARGS_2..8`/`CXX14_TRY_FAIL_CASE`/`CXX14_LOCK_RETRY_CASE` → `LOCK_RETRY_ARGS_*`/`TRY_FAIL_CASE`/`LOCK_RETRY_CASE`（非能力宏、非条件编译，仅去 `CXX14_` 前缀避免误伤）。
+  - `allocator_aware_test.cpp`：仅注释中性化（参考面 C++14 `<future>`）。
+- **修改 cxx14（1）**：`concurrency_cxx14_noexcept_test.cpp`（注释中性化：去宿主/编译器/标准库实现名，改「参照实现/契约选择」；标准强制项与 `std::` 对拍全部保留；标准未规定项保持 cxx14 侧直接断言）。
+- **其余范围复核**：`tests/negative/concurrency/**`（26 文件）、`tests/regression/concurrency/**`（3 文件）无能力宏/`#if`/`std` 断言对拍；`hunt_r2_d_02_test.cpp` 仅注释中性化（`std::clock()` 语义探测逻辑保留，非编译期闸门/非 `#if`）；`tests/integration/**` 无需改。**无删除测试文件**（concurrency 无能力宏/钩子/裁剪档测试）。
+
+### 9.2 断言迁移与计数
+
+- **闸门删除**：修改文件内 110 行（其中本模块 trait 闸门 67 行 + 其余为 chrono，见 chrono.md §10）+ 删除 TU 内 0 行 + `support/cxx14_trait_exact.hpp` 包含 5 处；**新增 0**。
+- **trait 断言迁移（67 条，全部改 `EXPECT_TRUE/FALSE` 进入 `concurrency_cxx14_traits_test.cpp`，标准强制项同时与 `std::` 对拍）**：`const_test.cpp` 3、`explicit_test.cpp` 14、`future_test.cpp` 3、`ref_test.cpp` 12、`special_members_test.cpp` 35（含 `expect_move_only` 19 类型 + `FutureCopyPathsAreAllSealed` 等）。
+- **断言/TEST 行计数**：修改文件删 111 行、加 22 行；新增 TU 10 TEST / 122 EXPECT。
+- **直接断言 + 契约选择（标准未规定/实现可变项，保持 cxx14 侧断言，不写成 `std` 对拍）**：`launch` 位运算（`&`/`|`/`^`/`~`/复合赋值）按 C++14 原文与参照实现均无 noexcept 规范，本库统一 `throw()` 强化 → cxx14 直接断言；`timed_mutex::try_lock`/`recursive_timed_mutex::try_lock` 同；`shared_lock(m, adopt_lock)` 非 noexcept 直接断言；`condition_variable::wait`、`mutex::native_handle`、`unique_lock(m, adopt_lock)`、`lock_guard(m, adopt_lock)` 等参照实现无 noexcept 的项按 GCC 6.4/C++14 原文口径保留；`future::share` 参照实现（GCC 6.4）无 noexcept、较新 std 实现有 → 保留参照口径并登记（原 §4 漂移表）。这些为 §4/§6 已登记选择，非测试弱化。
+- **旧段落处置**：删除报告末尾「五机汇总轮补充」段（含宿主删对拍/强对拍改直接断言背书）；事实由本节按契约选择登记。
+
+### 9.3 验证证据（pad，2026-12-19；GCC 13.3.0 / Clang 18.1.3）
+
+- 构建：`cmake -S . -B /home/honor/桌面/tmp/cxx14-115-builds/iron-g2 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_CXX14_TESTS=ON`；G2 相关 35 目标 0 错误 0 告警（`iron-g2.build.log`、`iron-g2.build2.log`）。
+- `ctest`（chrono + concurrency 相关，含 `-L cxx14_timing` 串行）：非 timing **36/36 PASS**，timing **4/4 PASS**，合计 40/40（其中 concurrency 23 = 18 unit + 3 regression + 2 cxx14；chrono 17）。`iron-g2.ctest.log`、`iron-g2.ctest_timing.log`。
+- 负向：`tools/run_negative_tests.py --module concurrency --jobs 2` **26/26 PASS**。
+- 严格档：8/8 头文件组合（g++/clang++ × `-std=c++98`/`-std=c++14` × chrono/concurrency 聚合头）0 告警；22 个改动/新增 unit TU（两编译器 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror`，含 `lock_test.cpp` 宏改名、`exception_propagation_test.cpp`、`promise_test.cpp` 等）与 5 个 cxx14 TU（两编译器 `-std=c++14` 同旗标）全部 rc=0（`iron-g2.strict_rc.txt`=0）。
+- 门禁：`tools/test_purity.py --module concurrency` **FAIL 0**（8 项全过）；`tools/check_license_headers.py` bad=0；`tools/check_test_includes.py` PASS；`tools/check_contract_refs.py --module concurrency` **FAIL 0**。
+- 复跑命令：`ctest -R "cxx14_test_(cxx14_chrono|cxx14_concurrency|unit_chrono|unit_concurrency|integration_chrono|regression_concurrency)"`（非 timing 36、timing 4）。
+- 库缺陷：**无**（`include/**` 未改）。
+
+### 9.4 G2 提交信息
+
+- worktree `/home/honor/桌面/tmp/cxx14-iron-worktrees/g2`，分支 `ver115/iron-g2`，基线 `b81b27b5f`；提交仅含本模块测试范围（`tests/unit/{chrono,concurrency}/**`、`tests/cxx14/{chrono,concurrency}/**`、`tests/negative/chrono/neg_steady_clock_absent.cpp`（删）、`tests/regression/concurrency/hunt_r2_d_02_test.cpp`）与本报告、`docs/验证/1.1.5/chrono.md`；未动 `tests/CMakeLists.txt`、`tests/support/**`、`tools/**`、`include/**`、其他模块。

@@ -184,8 +184,6 @@ python3 tools/check_contract_refs.py --repo . --module chrono  # 5 项 PASS
 3. **C++14 隐式 move 形态（B-2）** 为 1.1.2/1.1.3 已登记的 C++98 载体边界，本轮仅补异常规范证据；无需代码改动。
 4. **宿主 libstdc++ 13 漂移**（zero/min/max noexcept）不跟随；若未来 CI 采用 g++ 13+ 且直接对 std 侧做 `static_assert`，应改用 GCC 6.4 参照或跳过这些行（本库测试已回避）。
 
-> **五机汇总轮补充 2（2026-12-19，MSVC）**：`ChronoNoexceptCxx14.DurationAndTimePointMatchGcc64` 中 duration 常规操作（`count`/算术/比较/自增/`duration_cast`）的 7 条 `std` 对拍在 MSVC STL 上失败（MSVC 对 duration 运算标 noexcept；GCC 6.4/N4140 无，libstdc++ 13 未标）。cxx14 按参照保持非 noexcept，已删除这些 std 对拍并保留 cxx14 侧 `EXPECT_FALSE` 断言；同时删除因此不再使用的 `sch::seconds sa/sb`。`ImplicitMoveBoundaryForExoticReps` 已改为仅断言本库侧（见上一条五机补充）。
-
 ## 9. 复现与状态
 
 - 基线：`84acc17ae`；分支 `ver115/chrono`；提交内容：2 个测试文件 + 契约 §12 + 本报告（`include/**` 未改）。
@@ -196,4 +194,37 @@ python3 tools/check_contract_refs.py --repo . --module chrono  # 5 项 PASS
 
 > 说明：新增测试代码行数不含本报告；`ctest` 中 `cxx14_module_chrono` 14 = 12 既有 unit + 2 新增；`cxx14_std14` 1 为 C++14 标准模式新增测试。
 
-> **五机汇总轮补充（2026-12-19）**：`tests/unit/chrono/noexcept_throw_test.cpp:127` 的 `is_nothrow_copy_constructible<DurThrowDtor>` false 断言（旧编译器类类型 trait 近似档实际为 true）改用 `CXX14_EXPECT_TRAIT_FALSE`：现代档保持精确，旧档跳过；其余断言与 C++14 对拍不变。
+## 10. 铁面测试整改（G2，2026-12-19）
+
+按 `docs/铁面测试规范.md` 与 lead 定稿的 `docs/test-contract/chrono.md` row 39/40 口径整改（契约文档由 lead/G0 同步）：删除能力/分档/钩子测试与全部 `#if`/trait 闸门；`std` 对拍统一迁 `tests/cxx14/chrono/`（C++14 标准模式，五机同源同断言）；C++98 仅保留可无条件判定的本库契约断言；标准强制项恢复严格 `std::` 对拍；标准未规定项统一 cxx14 直接断言并登记为契约选择。**`include/**` 未改，无库缺陷**。
+
+### 10.1 删除 / 新增 / 修改测试文件
+
+- **删除（3）**：`tests/unit/chrono/hooks_test.cpp`（108 行，2 TEST：POSIX 钩子 `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` 与 `CXX14_CHRONO_HAS_*` 能力宏断言）、`tests/unit/chrono/steady_disabled_test.cpp`（44 行，1 TEST：源码 `#define` 关闭 steady 裁剪档）、`tests/negative/chrono/neg_steady_clock_absent.cpp`（18 行：`#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 负向）。
+- **新增（2）**：
+  - `tests/cxx14/chrono/chrono_cxx14_steady_contract_test.cpp`（117 行，2 TEST，28 EXPECT）：`// CONTRACT: chrono:39` 位于 `TEST(ChronoSteadyContract, DefaultSteadyClockAvailableAndMonotonic)` 上方；无条件断言 `is_steady == true`、`now()` 两次采样非递减、`now()` 的 `noexcept` 为真并与 `std::chrono::steady_clock::now()` 对拍（标准强制项）、`time_point`/`duration` 运算与 `std::chrono` 对拍；`SteadyFlagIsOdrUsable` 取址后再断言；全 TU 无 `#if`/能力宏。
+  - `tests/cxx14/chrono/chrono_cxx14_traits_test.cpp`（155 行，5 TEST，30 EXPECT）：`ConstObjectConstructibility`、`ConstructionMatrix`、`TrivialityAndLayout`、`SteadyClockNothrowTraits`、`ThrowingDestructorRepIsHonest`；承接 §10.2 迁移的 trait 断言并与 `::std::chrono` 对拍；`DurThrowDtor` 用 `noexcept(false)` 析构 rep（严格档 `-Wdeprecated` 无告警）。
+- **修改 unit（10）**：`clock_test.cpp`（删除 `CapabilityMacroValue` TEST 及其 `// CONTRACT: chrono:39`、`#if`/能力宏；`SteadyClockMonotonicAndOdr`/`SteadyFlagIsOdrUsable` 无条件保留并保留 `CONTRACT: chrono:36/38`；断言中 `std::time_t` 强转改为整型直接期望，`sizeof` 改 `1u, static_cast<unsigned>(...)`）；`clock_test_odr_tu.cpp`（ODR steady 取址函数无条件定义）；`const_test.cpp`、`conversions_test.cpp`、`noexcept_throw_test.cpp`、`special_members_test.cpp`（删 `support/cxx14_trait_exact.hpp` 与 17 条 `CXX14_EXPECT_TRAIT_*` 闸门，见 §10.2；时间断言整型化）；`ref_test.cpp`（`std::time_t` 断言改 `cxx14::int64_t` 直接期望；steady 块去 `#if` 无条件）；`duration_test.cpp`（`SpecialValues`/`DurationValues` 去 `std::numeric_limits`：`int` max/min、`unsigned` max、`int64` max 用无 std 整型推导，`double` max/min 用 `> 1e308`/`-max` 直接契约）；`ratio_test.cpp`（`std::size_t`→`unsigned`/`16u`）；`support_chrono_shared.hpp`（去能力宏注释；steady 取址函数无条件声明）。
+- **新增 unit（1）**：`tests/unit/chrono/user_macro_test.cpp`（68 行，1 TEST `ChronoUserMacros.UserMacrosPreservedAcrossInclude`，8 EXPECT，`// CONTRACT: chrono:41`）：include 前定义普通用户宏（值、函数式、字符串化），include 后快照一致、语义仍可用（`cxx14::chrono::milliseconds`）；不宏化关键字、不引用能力宏/`#if`。
+- **修改 cxx14（1）**：`chrono_cxx14_noexcept_parity_test.cpp`（删除 `#if CXX14_CHRONO_HAS_STEADY_CLOCK`，`SteadyClockNoexceptTrue` 无条件执行；注释中性化；标准强制项 `std::` 对拍保留，标准未规定项保持 cxx14 侧直接断言）。
+
+### 10.2 断言迁移与计数
+
+- **闸门删除**：修改文件内 110 行（`CXX14_EXPECT_TRAIT_*`/`CXX14_TT_EXACT_OR`/`CXX14_CHRONO_HAS_*`/`#if` 等）+ 删除 TU 内 21 行 + `support/cxx14_trait_exact.hpp` 包含 4 处；**新增 0**。
+- **trait 断言迁移（17 条，全部改 `EXPECT_TRUE/FALSE` 进入 `chrono_cxx14_traits_test.cpp`，标准强制项同时与 `std::chrono` trait 对拍）**：`const_test.cpp` 2、`conversions_test.cpp` 6、`noexcept_throw_test.cpp` 1（`DurThrowDtor` nothrow-copy）、`special_members_test.cpp` 8。
+- **断言/TEST 行计数**：修改文件删 41 行、加 27 行；删除 TU 内 23 行；新增 TU 7 TEST / 58 EXPECT（chrono traits 5/30 + steady 2/28）；`user_macro_test.cpp` 1 TEST / 8 EXPECT。
+- **直接断言 + 契约选择（标准未规定/实现可变项，不再写成 `std` 对拍）**：duration 常规操作（`count`/算术/比较/自增/`duration_cast`）按 C++14 原文与参照实现均无 noexcept，cxx14 侧统一 `EXPECT_FALSE/TRUE` 直接断言；奇异 rep 隐式 move 边界仅 cxx14 侧断言（B-2）；`duration()` 默认构造 nothrow 差异（B-1）保留；`steady_clock` 的 `is_steady`/单调/`now()` noexcept 为 C++14 标准强制项，已在 cxx14 无条件对拍；row 40（POSIX 钩子）与裁剪档按契约移除，不再有测试。
+
+### 10.3 验证证据（pad，2026-12-19；GCC 13.3.0 / Clang 18.1.3）
+
+- 构建：`cmake -S . -B /home/honor/桌面/tmp/cxx14-115-builds/iron-g2 -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_CXX14_TESTS=ON`；G2 相关 35 目标 0 错误 0 告警（`iron-g2.build.log`、`iron-g2.build2.log`）。
+- `ctest`（chrono + concurrency 相关，含 `-L cxx14_timing` 串行）：非 timing **36/36 PASS**，timing **4/4 PASS**，合计 40/40（其中 chrono 17 = 12 unit + 2 integration + 3 cxx14）。
+- 负向：`tools/run_negative_tests.py --module chrono --jobs 2` **18/18 PASS**（原 19，删 1）。
+- 严格档：8/8 头文件组合（g++/clang++ × `-std=c++98`/`-std=c++14` × chrono/concurrency 聚合头）0 告警；22 个改动/新增 unit TU（两编译器 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror`）与 5 个 cxx14 TU（两编译器 `-std=c++14` 同旗标）全部 rc=0。
+- 门禁：`tools/test_purity.py --module chrono` **FAIL 0**；`tools/check_license_headers.py` bad=0；`tools/check_test_includes.py` PASS；`tools/check_contract_refs.py --module chrono` 仅剩「未覆盖 1 行：40」（row 40 已由 lead 从公开契约移除，g2 上 `docs/test-contract/chrono.md` 仍为旧版，待 lead/G0 同步；row 39 由新 steady TU 覆盖、row 41 由 `user_macro_test.cpp` 覆盖）。
+- 复跑命令：`ctest -R "cxx14_test_(cxx14_chrono|cxx14_concurrency|unit_chrono|unit_concurrency|integration_chrono|regression_concurrency)"`（非 timing 36、timing 4）。
+- 报告旧段落处置：删除本报告末尾两段「五机汇总轮补充」（旧档跳过与宿主删对拍背书），事实改由本节按契约选择登记；本报告 §5/§6 的历史参考对照保留作真值依据。
+
+### 10.4 G2 提交信息
+
+- worktree `/home/honor/桌面/tmp/cxx14-iron-worktrees/g2`，分支 `ver115/iron-g2`，基线 `b81b27b5f`；提交含 `tests/unit/chrono/**`、`tests/unit/concurrency/**`、`tests/cxx14/chrono/**`、`tests/cxx14/concurrency/**`、`tests/negative/chrono/neg_steady_clock_absent.cpp`（删）、`tests/regression/concurrency/hunt_r2_d_02_test.cpp`、本报告与 `docs/验证/1.1.5/concurrency.md`；未动 `tests/CMakeLists.txt`、`tests/support/**`、`tools/**`、`include/**`。

@@ -25,8 +25,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
-
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -116,8 +114,6 @@ TEST(ChronoSpecial, DefaultConstructionContract)
 
   cxx14::ratio<1, 2> ratio_value;
   (void)ratio_value;
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<seconds>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<test_time_point>::value));
 }
 
 // `= default` 等价面：拷贝特殊成员平凡；默认构造的用户提供形态（契约 #11 B）
@@ -139,7 +135,6 @@ TEST(ChronoSpecial, TrivialityAndSpecialMemberTraits)
   EXPECT_TRUE((cxx14::is_trivial<cxx14::ratio<1, 2> >::value));
   EXPECT_TRUE((cxx14::is_empty<system_clock>::value));
   EXPECT_TRUE((cxx14::is_empty<steady_clock>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_trivial<system_clock>::value));
 }
 
 // 构造 arity 严格性（1.1.3 P0 回归）：C++14 禁止的多参调用在 cxx14 不可构造。
@@ -148,10 +143,7 @@ TEST(ChronoSpecial, TrivialityAndSpecialMemberTraits)
 TEST(ChronoSpecial, ConstructorArityStrictness)
 {
   /* 合法单参/转换形态保持可用 */
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<seconds, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<duration<double>, int>::value));
   EXPECT_TRUE((cxx14::is_constructible<milliseconds, seconds>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<test_time_point, seconds>::value));
   EXPECT_TRUE((cxx14::is_constructible<test_time_point,
                                        const test_time_point &>::value));
 
@@ -279,6 +271,4 @@ TEST(ChronoSpecial, PrivateStateEncapsulation)
   EXPECT_EQ(sizeof(double), sizeof(duration<double>));
   EXPECT_EQ(sizeof(seconds::rep), sizeof(seconds));
   EXPECT_EQ(sizeof(test_time_point), sizeof(test_time_point::duration));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_standard_layout<seconds>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_standard_layout<test_time_point>::value));
 }

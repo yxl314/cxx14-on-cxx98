@@ -24,8 +24,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
-
 #include <cxx14/chrono/chrono.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -86,11 +84,6 @@ TEST(ChronoConv, ExplicitRepConstruction)
   EXPECT_EQ(1, direct.count());
   EXPECT_EQ(2.0, floating.count());
   EXPECT_EQ(2.5, floating_from_double.count());
-
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<seconds, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<duration<double>, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<duration<double>, double>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<seconds, short>::value));
 
   EXPECT_FALSE((cxx14::is_convertible<int, seconds>::value));
   EXPECT_FALSE((cxx14::is_convertible<double, seconds>::value));
@@ -207,8 +200,6 @@ TEST(ChronoConv, ImplicitTimePointConversions)
 // explicit 的 time_point 边界与构造/转换能力 traits。
 TEST(ChronoConv, ExplicitTimePointBoundaries)
 {
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<tp_ns, seconds>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<tp_ns, const tp_ns::duration &>::value));
   EXPECT_TRUE((cxx14::is_constructible<tp_ms, const tp_s &>::value));
   EXPECT_TRUE((cxx14::is_constructible<tp_ns, const tp_ms &>::value));
   EXPECT_FALSE((cxx14::is_constructible<tp_s, const tp_ms &>::value));
