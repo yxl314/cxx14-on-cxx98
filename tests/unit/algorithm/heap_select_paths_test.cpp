@@ -14,6 +14,7 @@
 // 比较器同时覆盖函数指针与函数对象两种公开 comp 形态。
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -52,7 +53,7 @@ void expect_partial_sort_prefix(const _Compare& compare)
   cxx14::vector<IntPtr> values = make_pointer_sequence();
   cxx14::partial_sort(values.begin(), values.begin() + 3, values.end(),
                      compare);
-  ASSERT_EQ(static_cast<std::size_t>(9), values.size());
+  ASSERT_EQ(static_cast<cxx14::size_t>(9), values.size());
   // 前 3 个是整体最小的 3 个且有序，后半区顺序不作承诺。
   EXPECT_EQ(1, *values[0]);
   EXPECT_EQ(2, *values[1]);

@@ -22,6 +22,7 @@
 #include <iterator>
 #include <vector>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 
@@ -157,11 +158,11 @@ TEST(AlgorithmRefBinding, IteratorValueCategories)
 
   /* 输出迭代器以右值临时传入（back_insert_iterator 按值） */
   cxx14::vector<int> out;
-  cxx14::copy(values, values + 6, std::back_inserter(out));
-  EXPECT_EQ(std::size_t(6), out.size());
+  cxx14::copy(values, values + 6, cxx14::back_inserter(out));
+  EXPECT_EQ(cxx14::size_t(6), out.size());
   EXPECT_EQ(9, out[5]);
-  cxx14::transform(values, values + 6, std::back_inserter(out), even_mutable());
-  EXPECT_EQ(std::size_t(12), out.size());
+  cxx14::transform(values, values + 6, cxx14::back_inserter(out), even_mutable());
+  EXPECT_EQ(cxx14::size_t(12), out.size());
 }
 
 // CONTRACT: algorithm:55

@@ -117,8 +117,7 @@ TEST(AlgorithmModify, RemoveIfPredicateAndStability)
   EXPECT_EQ(5, repeated[2]);
 
   // move-only 元素 + 谓词。用 cxx14::vector 持有 tag 移动元素：元素在堆上，
-  // 旧 GCC（4.4.7 -O2 -m32）不会把 remove_if 的写入误判为局部数组越界
-  //（-Warray-bounds 假阳性，见 support_algorithm_fixtures.hpp 的 move_only）。
+  // 避免对局部数组的元素写入路径（见 support_algorithm_fixtures.hpp 的 move_only）。
   cxx14::vector<move_only> elements;
   const int element_values[] = { 10, 11, 12, 13 };
   for (int i = 0; i < 4; ++i)

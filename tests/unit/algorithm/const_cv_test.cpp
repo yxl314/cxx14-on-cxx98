@@ -22,6 +22,7 @@
 #include <list>
 #include <vector>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/iterator/iterator.hpp>
@@ -100,7 +101,7 @@ TEST(AlgorithmConstCv, ConstVectorReadOnlyAlgorithms)
   const cxx14::vector<int> values = make_vector();
   cxx14::vector<int>::const_iterator first = values.begin();
   cxx14::vector<int>::const_iterator last = values.end();
-  ASSERT_EQ(std::size_t(8), values.size());
+  ASSERT_EQ(cxx14::size_t(8), values.size());
 
   EXPECT_EQ(first + 2, cxx14::find(first, last, 4));
   EXPECT_EQ(first + 2, cxx14::find_if(first, last, const_is_even()));
@@ -256,7 +257,7 @@ TEST(AlgorithmConstCv, HostStdConstIteratorInterop)
   std::list<int>::const_iterator host_min =
       cxx14::min_element(chost_list.begin(), chost_list.end());
   EXPECT_EQ(1, *host_min);
-  EXPECT_EQ(1, std::distance(chost_list.begin(), host_min));
+  EXPECT_EQ(1, cxx14::distance(chost_list.begin(), host_min));
 }
 
 TEST(AlgorithmConstCv, ConstQualifiedIteratorObjects)

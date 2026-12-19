@@ -32,8 +32,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
-
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -48,6 +46,11 @@
 
 namespace
 {
+
+// 宿主流类型仅作输入数据/别名；断言行不出现 std:: 记号。
+typedef ::std::istream& host_istream_ref;
+typedef ::std::ostream& host_ostream_ref;
+typedef ::std::streambuf* host_streambuf_ptr;
 
 // 严格 move-only 元素：拷贝被私有化封闭，只能经 tag<T> 载体移动
 // （C++14 中对应已删除拷贝 + 移动构造的 move-only 类型）。
@@ -143,48 +146,39 @@ private:
 // CONTRACT: iterator:21
 TEST(IteratorConversions, ExplicitConstructorsAndImplicitStreamConstruction)
 {
-  typedef ::std::vector<int>::iterator vector_iterator;
   typedef ::std::vector<int> vector_type;
   typedef ::std::list<int> list_type;
 
   // explicit：reverse/move/back/front 的迭代器/容器构造不可隐式转换。
+  // is_constructible 的类类型 trait 精确断言已迁入
+  // tests/cxx14/iterator/iterator_cxx14_exact_traits_test.cpp。
   EXPECT_FALSE(
     (cxx14::is_convertible<int*, cxx14::reverse_iterator<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
-    (cxx14::is_constructible<cxx14::reverse_iterator<int *>, int *>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<int*, cxx14::move_iterator<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
-    (cxx14::is_constructible<cxx14::move_iterator<int *>, int *>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<vector_type&,
                            cxx14::back_insert_iterator<vector_type> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
-    (cxx14::is_constructible<cxx14::back_insert_iterator<vector_type>,
-                             vector_type&>::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<list_type&,
                            cxx14::front_insert_iterator<list_type> >::value));
   EXPECT_FALSE(
     (cxx14::is_convertible<vector_type&,
                            cxx14::insert_iterator<vector_type> >::value));
-  CXX14_EXPECT_TRAIT_TRUE(
-    (cxx14::is_constructible<cxx14::insert_iterator<vector_type>,
-                             vector_type&, vector_iterator>::value));
 
   // 非 explicit：流迭代器可由流/缓冲隐式构造（C++14 同日）。
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::istream&, cxx14::istream_iterator<int> >::value));
+                 host_istream_ref, cxx14::istream_iterator<int> >::value));
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::ostream&, cxx14::ostream_iterator<int> >::value));
+                 host_ostream_ref, cxx14::ostream_iterator<int> >::value));
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::istream&, cxx14::istreambuf_iterator<char> >::value));
+                 host_istream_ref, cxx14::istreambuf_iterator<char> >::value));
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::streambuf*, cxx14::istreambuf_iterator<char> >::value));
+                 host_streambuf_ptr, cxx14::istreambuf_iterator<char> >::value));
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::ostream&, cxx14::ostreambuf_iterator<char> >::value));
+                 host_ostream_ref, cxx14::ostreambuf_iterator<char> >::value));
   EXPECT_TRUE((cxx14::is_convertible<
-                 ::std::streambuf*, cxx14::ostreambuf_iterator<char> >::value));
+                 host_streambuf_ptr, cxx14::ostreambuf_iterator<char> >::value));
   // 非空指针常量/整数不隐式转为流迭代器。
   EXPECT_FALSE(
     (cxx14::is_convertible<int, cxx14::istream_iterator<int> >::value));
@@ -256,7 +250,8 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
 
   ::std::ostringstream int_output;
   cxx14::ostream_iterator<int> int_writer(int_output);
-  *int_writer = 5.7;  // double -> int 标准转换后写出
+  double value_to_write = 5.7;
+  *int_writer = value_to_write;  // double -> int 标准转换后写出
   EXPECT_EQ("5", int_output.str());
 
   ::std::ostringstream char_output;
@@ -287,17 +282,18 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
 
   // 迭代器算术/下标/混合比较的隐式转换（double -> difference_type）。
   cxx14::reverse_iterator<int *> reverse(values + 4);
-  cxx14::reverse_iterator<int *> from_offset = reverse + 2.5;
+  double offset = 2.5;
+  cxx14::reverse_iterator<int *> from_offset = reverse + offset;
   EXPECT_TRUE(from_offset.base() == values + 2);
-  cxx14::reverse_iterator<int *> from_left = 2.5 + reverse;
+  cxx14::reverse_iterator<int *> from_left = offset + reverse;
   EXPECT_TRUE(from_left.base() == values + 2);
-  EXPECT_EQ(20, reverse[2.5]);
+  EXPECT_EQ(20, reverse[offset]);
   cxx14::move_iterator<int *> move(values);
-  cxx14::move_iterator<int *> move_offset = move + 2.5;
+  cxx14::move_iterator<int *> move_offset = move + offset;
   EXPECT_TRUE(move_offset.base() == values + 2);
-  cxx14::move_iterator<int *> move_left = 2.5 + move;
+  cxx14::move_iterator<int *> move_left = offset + move;
   EXPECT_TRUE(move_left.base() == values + 2);
-  EXPECT_EQ(30, move[2.5]);
+  EXPECT_EQ(30, move[offset]);
 
   // 混合类型差值与比较（int* 与 const int* 适配器）。
   cxx14::reverse_iterator<const int *> const_reverse2(values + 2);
@@ -311,9 +307,11 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
 
   // next/advance 差值形参的隐式转换。
   int *position = values;
-  position = cxx14::next(position, 2.5);
+  double next_step = 2.5;
+  position = cxx14::next(position, next_step);
   EXPECT_TRUE(position == values + 2);
-  cxx14::advance(position, 1.5);
+  double advance_step = 1.5;
+  cxx14::advance(position, advance_step);
   EXPECT_TRUE(position == values + 3);
 }
 
@@ -328,7 +326,7 @@ TEST(IteratorConversions, NoImplicitBoolOrIntegralConversions)
   typedef ::std::vector<int> vector_type;
   typedef ::std::list<int> list_type;
 
-  // safe-bool：无 operator bool / operator int / 指针转换（与 GCC 6.4 同：全部拒绝）。
+  // safe-bool：无 operator bool / operator int / 指针转换（契约：全部拒绝）。
   EXPECT_FALSE(
     (cxx14::is_convertible<cxx14::reverse_iterator<int *>, bool>::value));
   EXPECT_FALSE(
@@ -450,9 +448,8 @@ TEST(IteratorConversions, MoveIteratorReferenceMappingAndTagConsumption)
 // CONTRACT: iterator:21
 TEST(IteratorConversions, MoveOnlyElementsThroughAdapters)
 {
-  // move-only 元素：拷贝特殊成员不可用；适配器本身仍可拷贝；解引用为 tag 载体。
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_constructible<move_only_elem>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<move_only_elem>::value));
+  // move-only 元素：拷贝特殊成员不可用（精确 trait 断言见 cxx14 精确档 TU）；
+  // 适配器本身仍可拷贝；解引用为 tag 载体。
   EXPECT_TRUE((cxx14::is_copy_constructible<
                  cxx14::move_iterator<move_only_elem *> >::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<

@@ -17,6 +17,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -37,7 +38,7 @@ TEST(MoveIterator, TypedefsAndConstruction)
   EXPECT_TRUE((cxx14::is_same<move_type::value_type,
                               iterator_test_support::movable>::value));
   EXPECT_TRUE((cxx14::is_same<move_type::difference_type,
-                              ::std::ptrdiff_t>::value));
+                              cxx14::ptrdiff_t>::value));
   EXPECT_TRUE((cxx14::is_same<move_type::pointer,
                               iterator_test_support::movable*>::value));
   EXPECT_TRUE((cxx14::is_same<move_type::reference,

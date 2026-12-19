@@ -4,41 +4,33 @@
 // 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// algorithm · C++14 标准模式 noexcept 对拍（1.1.5 异常规范审计）
+// algorithm · C++14 标准模式 noexcept 契约断言（1.1.5 异常规范审计 · 铁面测试整改）
 //
-// 对拍口径：C++14 的 <algorithm>/<numeric> 公开函数在 GCC 6.4 参考实现中均不带
-// 异常规范（stl_algo.h / stl_algobase.h / stl_heap.h / stl_numeric.h /
-// stl_tempbuf.h 的 noexcept 计数为 0；C++14 标准同样未声明 noexcept），宿主
-// libstdc++ 的 std:: 同名函数因此全部可抛（noexcept(expr) == false）。
-// 本用例对 cxx14::<algorithm>/<numeric> 的全部公开 API（含比较器/谓词/函数对象/
-// 生成器/数值二元运算重载与 iter_swap/shuffle）逐项比较
-// `noexcept(cxx14::f(...))` 与 `noexcept(std::f(...))`；另对代理迭代器路径
-// （cxx14::vector<bool>，走 algorithm.hpp 的 __proxy_sort 特化）做同口径对拍，
-// 并以运行时抛出的比较器确认异常可传播、不 terminate。详细矩阵与结论见
-// docs/验证/1.1.5/algorithm.md。
+// 口径：C++14 标准（N4140）未对 <algorithm>/<numeric> 公开函数声明异常规范；
+// 本库 1.1.5 契约基线保持全部公开 API 非 noexcept（可抛），与 N4140 及参考
+// 实现一致。该项属标准未规定项，故本 TU 不以宿主 std 的 noexcept 为 oracle，
+// 而逐项直接断言 `noexcept(cxx14::f(...)) == false`（统一契约选择，全机同
+// 断言；详见 docs/验证/1.1.5/algorithm.md「铁面测试整改」节）。
+// 覆盖：136 项公开 API（含比较器/谓词/函数对象/生成器/数值二元运算重载、
+// iter_swap、min/max/minmax、shuffle）+ 8 项代理迭代器路径（cxx14::vector<bool>
+// 的 __proxy_sort 等特化）；另以运行时用例确认排序结果正确、用户比较器异常
+// 可跨算法调用传播且不 terminate。
 //
 // 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级），只经公开聚合头。
 
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
-#include <numeric>
-#include <random>
 #include <stdexcept>
 #include <utility>
-#include <vector>
-
-static_assert(CXX14_TEST_STD_LEVEL >= 201402L,
-              "algorithm C++14 noexcept 对拍必须在 C++14 标准模式下编译");
 
 namespace
 {
 
-// 与 std 侧可互换语义的函数对象/生成器/引擎；不要求 nothrow（标准算法本身
-// 不声明 noexcept，故 noexcept(expr) 与实参是否可抛无关）。
+// 算法实参用的函数对象/生成器/引擎（不要求 nothrow：算法本身非 noexcept）。
 struct Less
 {
   bool operator()(int a, int b) const { return a < b; }
@@ -73,262 +65,238 @@ struct ThrowingLess
 
 }  // namespace
 
-// 矩阵断言：cxx14 与 std 的 noexcept 结果逐项相等（两侧均为 false）。
-#define CXX14_NOEXCEPT_EQ(...)                                               \
-  EXPECT_EQ(noexcept(cxx14::__VA_ARGS__), noexcept(std::__VA_ARGS__))        \
-      << "cxx14::" #__VA_ARGS__
-
 TEST(AlgorithmCxx14Noexcept, NonModifyingQueries)
 {
-  CXX14_NOEXCEPT_EQ(all_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(any_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(none_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(for_each(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(find(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(find_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(find_if_not(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(find_end(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(find_end(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(find_first_of(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(find_first_of(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(adjacent_find(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(adjacent_find(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(count(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(count_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(mismatch(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(mismatch(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(equal(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(equal(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(is_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(is_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(search(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(search(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(search_n(std::declval<int*>(), std::declval<int*>(), 3, 0));
-  CXX14_NOEXCEPT_EQ(search_n(std::declval<int*>(), std::declval<int*>(), 3, 0, std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::all_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::any_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::none_of(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::for_each(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::find(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::find_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::find_if_not(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::find_end(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::find_end(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::find_first_of(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::find_first_of(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::adjacent_find(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::adjacent_find(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::count(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::count_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::mismatch(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::mismatch(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::equal(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::equal(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::is_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::is_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::search(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::search(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::search_n(std::declval<int*>(), std::declval<int*>(), 3, 0)));
+  EXPECT_FALSE(noexcept(cxx14::search_n(std::declval<int*>(), std::declval<int*>(), 3, 0, std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, ModifyingCopyMoveFillGenerate)
 {
-  CXX14_NOEXCEPT_EQ(copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(copy_backward(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(copy_n(std::declval<int*>(), 3, std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(move(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(move_backward(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(swap_ranges(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(transform(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(transform(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>()));
-  CXX14_NOEXCEPT_EQ(fill(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(fill_n(std::declval<int*>(), 3, 0));
-  CXX14_NOEXCEPT_EQ(generate(std::declval<int*>(), std::declval<int*>(), std::declval<Gen>()));
-  CXX14_NOEXCEPT_EQ(generate_n(std::declval<int*>(), 3, std::declval<Gen>()));
+  EXPECT_FALSE(noexcept(cxx14::copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::copy_backward(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::copy_n(std::declval<int*>(), 3, std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::move(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::move_backward(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::swap_ranges(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::transform(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::transform(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>())));
+  EXPECT_FALSE(noexcept(cxx14::fill(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::fill_n(std::declval<int*>(), 3, 0)));
+  EXPECT_FALSE(noexcept(cxx14::generate(std::declval<int*>(), std::declval<int*>(), std::declval<Gen>())));
+  EXPECT_FALSE(noexcept(cxx14::generate_n(std::declval<int*>(), 3, std::declval<Gen>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, RemovalReplaceReverseRotateUniquePartition)
 {
-  CXX14_NOEXCEPT_EQ(remove(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(remove_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(remove_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(remove_copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(replace(std::declval<int*>(), std::declval<int*>(), 0, 1));
-  CXX14_NOEXCEPT_EQ(replace_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>(), 1));
-  CXX14_NOEXCEPT_EQ(replace_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0, 1));
-  CXX14_NOEXCEPT_EQ(replace_copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>(), 1));
-  CXX14_NOEXCEPT_EQ(reverse(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(reverse_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(rotate(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(rotate_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(unique(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(unique(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(unique_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(unique_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(partition(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(stable_partition(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(partition_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(is_partitioned(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
-  CXX14_NOEXCEPT_EQ(partition_point(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>()));
+  EXPECT_FALSE(noexcept(cxx14::remove(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::remove_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::remove_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::remove_copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::replace(std::declval<int*>(), std::declval<int*>(), 0, 1)));
+  EXPECT_FALSE(noexcept(cxx14::replace_if(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>(), 1)));
+  EXPECT_FALSE(noexcept(cxx14::replace_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0, 1)));
+  EXPECT_FALSE(noexcept(cxx14::replace_copy_if(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>(), 1)));
+  EXPECT_FALSE(noexcept(cxx14::reverse(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::reverse_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::rotate(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::rotate_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::unique(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::unique(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::unique_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::unique_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::partition(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::stable_partition(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::partition_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::is_partitioned(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
+  EXPECT_FALSE(noexcept(cxx14::partition_point(std::declval<int*>(), std::declval<int*>(), std::declval<Unary>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, SortingAndSelection)
 {
-  CXX14_NOEXCEPT_EQ(sort(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(sort(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(stable_sort(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(stable_sort(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(partial_sort(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(partial_sort(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(partial_sort_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(partial_sort_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(nth_element(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(nth_element(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(is_sorted(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(is_sorted(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(is_sorted_until(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(is_sorted_until(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::sort(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::sort(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::stable_sort(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::stable_sort(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sort(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sort(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sort_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sort_copy(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::nth_element(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::nth_element(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::is_sorted(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::is_sorted(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::is_sorted_until(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::is_sorted_until(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, BinarySearch)
 {
-  CXX14_NOEXCEPT_EQ(lower_bound(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(lower_bound(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(upper_bound(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(upper_bound(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(equal_range(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(equal_range(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(binary_search(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(binary_search(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::lower_bound(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::lower_bound(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::upper_bound(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::upper_bound(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::equal_range(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::equal_range(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::binary_search(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::binary_search(std::declval<int*>(), std::declval<int*>(), 0, std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, MergeAndSetOperations)
 {
-  CXX14_NOEXCEPT_EQ(merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(inplace_merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(inplace_merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(set_union(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(set_union(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(set_intersection(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(set_intersection(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(set_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(set_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(set_symmetric_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(set_symmetric_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(includes(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(includes(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::inplace_merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::inplace_merge(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::set_union(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::set_union(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::set_intersection(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::set_intersection(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::set_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::set_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::set_symmetric_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::set_symmetric_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::includes(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::includes(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, HeapOperations)
 {
-  CXX14_NOEXCEPT_EQ(make_heap(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(make_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(push_heap(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(push_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(pop_heap(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(pop_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(sort_heap(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(sort_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(is_heap(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(is_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(is_heap_until(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(is_heap_until(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::make_heap(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::make_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::push_heap(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::push_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::pop_heap(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::pop_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::sort_heap(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::sort_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::is_heap(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::is_heap(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::is_heap_until(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::is_heap_until(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, MinMaxAndPermutation)
 {
-  // 两值 min/max/minmax：GCC 6.4 与 N4140 无 noexcept（C++14 为 constexpr）；
-  // 宿主 MSVC STL 对 std::min/max/minmax 标了 noexcept（libstdc++ 13 未标）→
-  // 只断言本库侧非 noexcept，不与宿主 std 对拍。
+  // 两值 min/max/minmax：N4140 未声明 noexcept（C++14 为 constexpr），按 1.1.5
+  // 契约保持非 noexcept（标准未规定项，统一直接断言，不作宿主 std 对拍）。
   EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>())));
   EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
   EXPECT_FALSE(noexcept(cxx14::max(std::declval<const int&>(), std::declval<const int&>())));
   EXPECT_FALSE(noexcept(cxx14::max(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
   EXPECT_FALSE(noexcept(cxx14::minmax(std::declval<const int&>(), std::declval<const int&>())));
   EXPECT_FALSE(noexcept(cxx14::minmax(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
-  CXX14_NOEXCEPT_EQ(min_element(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(min_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(max_element(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(max_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(minmax_element(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(minmax_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(lexicographical_compare(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(lexicographical_compare(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(next_permutation(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(next_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(prev_permutation(std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(prev_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
+  EXPECT_FALSE(noexcept(cxx14::min_element(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::min_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::max_element(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::max_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::minmax_element(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::minmax_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::lexicographical_compare(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::lexicographical_compare(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::next_permutation(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::next_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::prev_permutation(std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::prev_permutation(std::declval<int*>(), std::declval<int*>(), std::declval<Less>())));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, NumericOperations)
 {
-  CXX14_NOEXCEPT_EQ(accumulate(std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(accumulate(std::declval<int*>(), std::declval<int*>(), 0, std::declval<BinOp>()));
-  CXX14_NOEXCEPT_EQ(inner_product(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0));
-  CXX14_NOEXCEPT_EQ(inner_product(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0, std::declval<BinOp>(), std::declval<BinOp>()));
-  CXX14_NOEXCEPT_EQ(partial_sum(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(partial_sum(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>()));
-  CXX14_NOEXCEPT_EQ(adjacent_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>()));
-  CXX14_NOEXCEPT_EQ(adjacent_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>()));
-  CXX14_NOEXCEPT_EQ(iota(std::declval<int*>(), std::declval<int*>(), 0));
+  EXPECT_FALSE(noexcept(cxx14::accumulate(std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::accumulate(std::declval<int*>(), std::declval<int*>(), 0, std::declval<BinOp>())));
+  EXPECT_FALSE(noexcept(cxx14::inner_product(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0)));
+  EXPECT_FALSE(noexcept(cxx14::inner_product(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), 0, std::declval<BinOp>(), std::declval<BinOp>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sum(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sum(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>())));
+  EXPECT_FALSE(noexcept(cxx14::adjacent_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>())));
+  EXPECT_FALSE(noexcept(cxx14::adjacent_difference(std::declval<int*>(), std::declval<int*>(), std::declval<int*>(), std::declval<BinOp>())));
+  EXPECT_FALSE(noexcept(cxx14::iota(std::declval<int*>(), std::declval<int*>(), 0)));
 }
 
 
 
 TEST(AlgorithmCxx14Noexcept, IterSwapAndShuffle)
 {
-  // 宿主 std::iter_swap(int*,int*) 的 noexcept 存在实现漂移（libc++ 为 true，
-  // libstdc++ 为 false）；本库按 GCC 6.4 参照保持非 noexcept，仅断言本库侧。
+  // std::iter_swap 与 std::shuffle 的 noexcept 在 N4140 未规定；本库按 1.1.5
+  // 契约均保持非 noexcept（统一直接断言，不作宿主 std 对拍）。
   EXPECT_FALSE(noexcept(cxx14::iter_swap(std::declval<int*>(), std::declval<int*>())));
-  EXPECT_EQ(noexcept(cxx14::shuffle(std::declval<int*>(), std::declval<int*>(),
-                                    std::declval<EngineC&>())),
-            noexcept(std::shuffle(std::declval<int*>(), std::declval<int*>(),
-                                  std::declval<std::minstd_rand&>())));
+  EXPECT_FALSE(noexcept(cxx14::shuffle(std::declval<int*>(), std::declval<int*>(),
+                                       std::declval<EngineC&>())));
 }
 
 // 代理迭代器路径：cxx14::sort 等对 vector<bool> 的代理引用走 __proxy_sort
-// 特化路径（algorithm.hpp 的 __is_proxy_reference 分派）；异常规范必须与
-// std::vector<bool> 同名调用一致（均为 false，可抛）。
+// 特化路径（algorithm.hpp 的 __is_proxy_reference 分派）；N4140 未对算法
+// 声明 noexcept，按 1.1.5 契约保持非 noexcept（统一直接断言）。
 TEST(AlgorithmCxx14Noexcept, ProxyIteratorPaths)
 {
   typedef cxx14::vector<bool>::iterator CIt;
-  typedef std::vector<bool>::iterator SIt;
-  EXPECT_EQ(noexcept(cxx14::sort(std::declval<CIt>(), std::declval<CIt>())),
-            noexcept(std::sort(std::declval<SIt>(), std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::stable_sort(std::declval<CIt>(), std::declval<CIt>())),
-            noexcept(std::stable_sort(std::declval<SIt>(), std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::partial_sort(std::declval<CIt>(), std::declval<CIt>(),
-                                         std::declval<CIt>())),
-            noexcept(std::partial_sort(std::declval<SIt>(), std::declval<SIt>(),
-                                       std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::nth_element(std::declval<CIt>(), std::declval<CIt>(),
-                                        std::declval<CIt>())),
-            noexcept(std::nth_element(std::declval<SIt>(), std::declval<SIt>(),
-                                      std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::reverse(std::declval<CIt>(), std::declval<CIt>())),
-            noexcept(std::reverse(std::declval<SIt>(), std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::make_heap(std::declval<CIt>(), std::declval<CIt>())),
-            noexcept(std::make_heap(std::declval<SIt>(), std::declval<SIt>())));
-  // 同上：std::iter_swap 的 noexcept 属宿主 libc++ 漂移，不对拍。
+  EXPECT_FALSE(noexcept(cxx14::sort(std::declval<CIt>(), std::declval<CIt>())));
+  EXPECT_FALSE(noexcept(cxx14::stable_sort(std::declval<CIt>(), std::declval<CIt>())));
+  EXPECT_FALSE(noexcept(cxx14::partial_sort(std::declval<CIt>(), std::declval<CIt>(),
+                                            std::declval<CIt>())));
+  EXPECT_FALSE(noexcept(cxx14::nth_element(std::declval<CIt>(), std::declval<CIt>(),
+                                           std::declval<CIt>())));
+  EXPECT_FALSE(noexcept(cxx14::reverse(std::declval<CIt>(), std::declval<CIt>())));
+  EXPECT_FALSE(noexcept(cxx14::make_heap(std::declval<CIt>(), std::declval<CIt>())));
   EXPECT_FALSE(noexcept(cxx14::iter_swap(std::declval<CIt>(), std::declval<CIt>())));
-  EXPECT_EQ(noexcept(cxx14::swap_ranges(std::declval<CIt>(), std::declval<CIt>(),
-                                        std::declval<CIt>())),
-            noexcept(std::swap_ranges(std::declval<SIt>(), std::declval<SIt>(),
-                                      std::declval<SIt>())));
+  EXPECT_FALSE(noexcept(cxx14::swap_ranges(std::declval<CIt>(), std::declval<CIt>(),
+                                           std::declval<CIt>())));
 }
 
-// 运行时兜底：代理引用路径（__proxy_sort）的排序结果与 std::vector<bool> 一致，
-// 且用户比较器抛出的异常可跨 cxx14::sort 传播、不 terminate（与可抛的
-// noexcept(expr)==false 声明一致）。
+// 运行时兜底：代理引用路径（__proxy_sort）的排序结果正确（升序），且用户
+// 比较器抛出的异常可跨 cxx14::sort 传播、不 terminate（与非 noexcept 契约一致）。
 TEST(AlgorithmCxx14ProxyIterators, SortAndThrowPropagation)
 {
   cxx14::vector<bool> cv;
-  std::vector<bool> sv;
   const bool bits[7] = {true, false, true, true, false, false, true};
+  const bool expected[7] = {false, false, false, true, true, true, true};
   for (int i = 0; i < 7; ++i)
-    {
-      cv.push_back(bits[i]);
-      sv.push_back(bits[i]);
-    }
+    cv.push_back(bits[i]);
   cxx14::sort(cv.begin(), cv.end());
-  std::sort(sv.begin(), sv.end());
-  ASSERT_EQ(cv.size(), sv.size());
-  for (std::size_t i = 0; i < sv.size(); ++i)
-    EXPECT_EQ(cv[i], sv[i]) << "i=" << i;
+  ASSERT_EQ(static_cast<cxx14::size_t>(7), cv.size());
+  EXPECT_TRUE(cxx14::is_sorted(cv.begin(), cv.end()));
+  for (cxx14::size_t i = 0; i < cv.size(); ++i)
+    EXPECT_EQ(expected[i], static_cast<bool>(cv[i])) << "i=" << i;
 
   cxx14::vector<bool> tv;
   tv.push_back(false);

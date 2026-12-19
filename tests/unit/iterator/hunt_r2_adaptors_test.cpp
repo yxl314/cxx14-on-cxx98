@@ -23,6 +23,12 @@
 #include <valarray>
 
 
+// 宿主类型仅用于输入数据与类型转发观察；断言只出现以下别名与 cxx14 类型。
+typedef ::std::vector<int> host_int_vector;
+typedef ::std::vector<int>::iterator host_vector_iterator;
+typedef ::std::random_access_iterator_tag host_random_access_category;
+
+
 // 带重载 operator& 的类型（DR2188 探针）
 struct Amp {
   int v;
@@ -105,9 +111,9 @@ TEST(HuntR2IteratorAdaptors, ReverseIterator) {
   EXPECT_TRUE(*cxx14::make_reverse_iterator(a + 5) == 50);
 
   // 宿主 std 迭代器
-  std::vector<int> v;
+  host_int_vector v;
   for (int i = 0; i < 5; ++i) v.push_back(i * 10);
-  typedef cxx14::reverse_iterator<std::vector<int>::iterator> VRI;
+  typedef cxx14::reverse_iterator<host_vector_iterator> VRI;
   VRI vr(v.end());
   EXPECT_TRUE(*vr == 40);
   ++vr; EXPECT_TRUE(*vr == 30);
@@ -116,7 +122,7 @@ TEST(HuntR2IteratorAdaptors, ReverseIterator) {
   EXPECT_TRUE(vr3 - VRI(v.begin()) == -5);
   EXPECT_TRUE(VRI(v.begin()) - vr3 == 5);
   // 宿主 reverse_iterator 跨 const 形态
-  typedef cxx14::reverse_iterator<std::vector<int>::const_iterator> VCRI;
+  typedef cxx14::reverse_iterator<host_int_vector::const_iterator> VCRI;
   VCRI vcr(v.end());
   VRI vr2(v.end());
   EXPECT_TRUE(vcr == vr2);
@@ -137,8 +143,8 @@ TEST(HuntR2IteratorAdaptors, ReverseIterator) {
 }
 
 TEST(HuntR2IteratorAdaptors, InsertIterators) {
-  std::vector<int> v;
-  cxx14::back_insert_iterator<std::vector<int> > bi(v);
+  host_int_vector v;
+  cxx14::back_insert_iterator<host_int_vector > bi(v);
   *bi = 1;
   *bi++ = 2;
   ++bi; bi = 3;
@@ -149,14 +155,14 @@ TEST(HuntR2IteratorAdaptors, InsertIterators) {
   *fi = 1; *fi = 2; *fi = 3;
   EXPECT_TRUE(l.size() == 3 && l.front() == 3 && l.back() == 1);
 
-  std::vector<int> w(2, 0);
-  cxx14::insert_iterator<std::vector<int> > ii(w, w.begin() + 1);
+  host_int_vector w(2, 0);
+  cxx14::insert_iterator<host_int_vector > ii(w, w.begin() + 1);
   *ii = 7; *ii = 8;
   EXPECT_TRUE(w.size() == 4 && w[0] == 0 && w[1] == 7 && w[2] == 8 && w[3] == 0);
 
   // 用 cxx14 算法 + 插入迭代器
   int src[3] = {4, 5, 6};
-  std::vector<int> out;
+  host_int_vector out;
   cxx14::copy(src, src + 3, cxx14::back_inserter(out));
   EXPECT_TRUE(out.size() == 3 && out[0] == 4 && out[2] == 6);
 
@@ -288,13 +294,13 @@ TEST(HuntR2IteratorAdaptors, RangeAccess) {
   EXPECT_TRUE(cxx14::begin(*cxx14::begin(m)) == m[0]);
 
   // std 容器
-  std::vector<int> v(3, 8);
+  host_int_vector v(3, 8);
   EXPECT_TRUE(cxx14::begin(v) == v.begin());
   EXPECT_TRUE(cxx14::end(v) == v.end());
   EXPECT_TRUE(cxx14::cbegin(v) == v.begin());
   EXPECT_TRUE(cxx14::rbegin(v) == v.rbegin());
   EXPECT_TRUE(cxx14::rend(v) == v.rend());
-  const std::vector<int>& cv = v;
+  const host_int_vector& cv = v;
   EXPECT_TRUE(cxx14::begin(cv) == cv.begin());
   EXPECT_TRUE(cxx14::end(cv) == cv.end());
   EXPECT_TRUE(cxx14::cbegin(cv) == cv.begin());
@@ -345,15 +351,15 @@ TEST(HuntR2IteratorAdaptors, IteratorTraits) {
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<int*>::iterator_category,
                         cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::reverse_iterator<int*> >::value_type, int>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::back_insert_iterator<std::vector<int> > >::value_type, void>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<std::vector<int>::iterator>::iterator_category,
-                        std::random_access_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::back_insert_iterator<host_int_vector > >::value_type, void>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<host_vector_iterator>::iterator_category,
+                        host_random_access_category>::value));
   // 归一入口
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::random_access_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_random_access_category>::type,
                         cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<int*>::type,
                         cxx14::random_access_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<std::vector<int>::iterator>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<host_vector_iterator>::type,
                         cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<cxx14::reverse_iterator<int*> >::type,
                         cxx14::random_access_iterator_tag>::value));

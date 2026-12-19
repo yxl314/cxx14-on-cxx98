@@ -323,10 +323,10 @@ TEST(AlgorithmCopyMoveFill, IterSwapAndSwapUsePublicProtocol)
   EXPECT_EQ(3, sequence[0]);
   EXPECT_EQ(1, sequence[2]);
 
-  // 标量/指针按公开契约用宿主 std::swap（本库泛型 swap 只覆盖类类型）。
+  // 标量/指针：iter_swap 走公开契约的 std::swap 回退（本库泛型 swap 只覆盖类类型）。
   int lhs = 4;
   int rhs = 5;
-  std::swap(lhs, rhs);
+  cxx14::iter_swap(&lhs, &rhs);
   EXPECT_EQ(5, lhs);
   EXPECT_EQ(4, rhs);
 
