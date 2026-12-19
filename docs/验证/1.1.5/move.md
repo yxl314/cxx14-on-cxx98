@@ -257,3 +257,12 @@ C++14 N4140：`move(T&&)` / `forward` 两载 / `move_if_noexcept(T&)` 均为**�
 - **未做**：未改其它模块文件、未改契约/API 分析/负向/测试基建（`functional` 头文件未动，由 functional 分支 `610eb51f4` 自行修复）、未跑全量/五机；algorithm 报告 §6 的 X-1/X-2/X-3 与 functional 报告 X-1/B-2 的汇总状态由 lead 统一处理（本报告 §3.5/§6 已给证据与结论）。
 
 > **五机汇总轮补充（2026-12-19）**：`tests/unit/move/exception_propagation_test.cpp` 与 `tests/cxx14/move/move_cxx14_noexcept_test.cpp` 中 4 处 `throw boom(); return *this;` 的不可达 `return *this;` 已删除（MSVC `/W4 /WX` C4702 → C2220；C++98 尾 throw 合法，无行为/断言变化）。其余验证不变。
+
+## 9. 铁面测试整改（1.1.5 G6，2026-12-19）
+
+按 `docs/铁面测试规范.md`：测试不得引用 `CXX14_TEST_*`/能力/档位/平台/配置宏或 std oracle（C++14 目录允许 std 对拍，但 C++14 自检不得依赖配置宏）。
+
+- `tests/cxx14/move/move_cxx14_noexcept_test.cpp`：`static_assert(CXX14_TEST_STD_LEVEL >= 201402L, ...)` 改为纯 C++14 语言设施自检（`constexpr sum_to_six()` 循环体为 C++14 新增，旧标准模式编译即失败；不依赖配置宏）；其余 noexcept 对拍断言不变（原已无条件）。
+- `tests/unit/move/**`、`tests/regression/move/**`：扫描无禁用宏、无 std oracle，未改（含 §8 五机补充的不可达 `return *this;` 清理已在基线）。
+- 验证：move 模块 14 项用例（unit 12 + cxx14 2）在 g++ 13.3.0 与 clang++ 18.1.3 的 G6 范围 94 目标 ctest 中全部通过；`test_purity --gate` 8 项 0 FAIL；`check_test_includes` PASS。
+- 残留：§8 B-1（条件 noexcept 保守 false）、B-2（functional 跨模块，已由 `610eb51f4` 闭合并保留登记）不变；本轮无新增 B。

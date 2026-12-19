@@ -190,3 +190,19 @@ python3 tools/check_license_headers.py --repo .       # PASS（853 文件，bad=
 - **残余风险**：① MSVC/win32 分支（`msvc.hpp` 11 处 `throw()`、C4290 告警、MSVC `noexcept` 用户宏恢复）仅静态核对，需 win11 严格验证（B-4）；② 全量 ctest 未在本 worktree 执行，需 lead 合并后跑全量 + 负向用例；③ `smart_ptr_module_version()` 是否加 `throw()` 待 lead 在 bump 时决策（P2-2）；④ `cv.wait` 与 GCC 6.4/本机 g++13 的规范漂移需 concurrency/lead 确认对拍口径（§7-1）。
 
 > **五机汇总轮补充（2026-12-19）**：① MSVC 五机严格验证（x64/x86）实测暴露平台层 `detail/platform/compiler/msvc_atomic.hpp` 指针原子 ops 的 `reinterpret_cast` 不支持 `atomic<const T*>`（C2440/C2660）；已由 lead 在 integration 改为安全 `void*` 转换（`_to_void_ptr`/`_from_void_ptr`/`_as_void_ptr_to_ptr`，GCC/Clang 路径不变），win11 四配置复验通过。② P2-2 决策：`smart_ptr_module_version()`（`version.hpp:47`/`src/libs.cpp:19`）保持无 `throw()`——它是本库扩展接口，无 C++14/参考对应面，发布前不做签名变更。③ B-4 残余风险①随 win11 MSVC 实测关闭；B-3/B-4 其余登记不变。
+
+## 11. 铁面测试整改（1.1.5 G6，2026-12-19）
+
+按 `docs/铁面测试规范.md` 与 lead 裁决（m02533）：C++98 测试禁 `CXX14_TEST_*`/内部宏白名单/平台宏/std oracle；公开可移植面保留。
+
+| 文件 | 变更 |
+|---|---|
+| `tests/unit/cxx14/explicit_conversion_test.cpp` | 删 `support/cxx14_trait_exact.hpp` 与 3 条 `CXX14_EXPECT_TRAIT_TRUE`（`unique_ptr`/`shared_ptr` 从裸指针、`shared_ptr` 从 `weak_ptr` 的显式构造）→ 迁 `tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` 做 C++14 严格 std 对拍；注释指向新文件 |
+| `tests/unit/cxx14/umbrella_macro_test.cpp` | 重写（123 行，4 TEST）：删 `CXX14_TEST_*` 本地宏与 `CXX14_TT_*`/平台/编译器/架构内部宏断言；保留用户宏跨伞头保持、宏语义可编译、宿主环境宏（`CHAR_BIT`/`INT_MAX`/`RAND_MAX`/`EXIT_SUCCESS`）前后一致、文档化公开宏可用 |
+| `tests/regression/cxx14/hunt_r1_c9_01_test.cpp` | 重写（77 行，2 TEST）：删内部宏白名单与 `std::strcmp` oracle；保留公开宏/伞头幂等性与文档化公开宏回归断言 |
+| `tests/regression/cxx14/hunt_ex_b13_test.cpp` | 重写（171 行，4 TEST）：删 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 快照与平台分支；保留公开定宽类型/宏取值、`INT*_MIN/MAX` 常量宏、size/align 类型；STDC 门控恢复行为仍由库内测试契约覆盖，测试不触碰门控宏 |
+| `docs/验证/1.1.5/umbrella-version.md` | 本节 |
+
+- 宿主环境面（`tests/regression/cxx14/hunt_ex_b13_test.cpp`、`umbrella_macro_test.cpp`）：仅用公开头后断言标准宏/类型可用且宽度/极值正确（`sizeof(int64_t)==8` 等由标准/宿主保证）；不再断言 `__STDC_*` 宏的最终定义状态（宿主 libc 分裂：libc++ 无条件定义、glibc 旧 C++98 需门控）。
+- 验证：`cxx14_module_cxx14` 24 项（unit/cxx14 21 + regression/cxx14 3，含上述重写的 `hunt_r1_c9_01`/`hunt_ex_b13`）、`cxx14_regression` 标签 9 项（smart_ptr 4 + type_traits 2 + cxx14 3）在 g++ 13.3.0 与 clang++ 18.1.3 的 G6 范围 94 目标 ctest 中全部通过；`test_purity --gate` 8 项 0 FAIL；`check_test_includes` PASS；`platform_guard`/`layer_guard` PASS；`check_license_headers` bad=0。
+- 残留：§8 B-3/B-4 不变（平台头宏窗口与 MSVC 分支，已由五机补充关闭实测风险）；§9 的 `version::*` B 项不变（本轮未改 `include/cxx14/version.hpp`、伞头、`src/**`、CMake）；本轮无新增 B。

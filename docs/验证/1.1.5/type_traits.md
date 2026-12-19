@@ -144,3 +144,40 @@ base 的 168 项失配全部为假阴性，按 trait 分布：`is_nothrow_assign
 - **B-1（C++98 析构 nothrow 近似）**：C++98 无法表达/探测 `throw()` 析构的成员传播；保留保守假阴性。
 - **MSVC**：新逻辑全在 `CXX14_TT_NOTHROW_EXPR_PROBE` 门内（`CXX14_TT_EXPR_SFINAE_SAFE` 由平台宏 `CXX14_TT_CLASSIC && CXX14_TT_CONSTRUCTIBLE && !IS_CONVERTIBLE` 等在 MSVC 不成立；MSVC 另有 `NOTHROW_*` 内建直接进内建档）；本机无 MSVC，由三机验证确认。
 - **P2**：`detail/platform/compiler/type_traits_probe.hpp` 旧注释（`CXX14_TT_CONSTRUCT_EXPR_SFINAE` 描述）仍为 1.1.4 遗留 P2，本轮未改平台头；`CXX14_TT_NOTHROW_EXPR_PROBE` 定义在业务头并仅消费平台归一化宏，未违反分层/平台门禁约束（未跑完整门禁，仅静态核对无原始平台宏）。
+
+## 8. 铁面测试整改（1.1.5 G6，2026-12-19）
+
+依据 `docs/铁面测试规范.md` 与 lead 裁决（m02533）：C++98 测试不得引用能力/档位/平台/配置宏与 `CXX14_TT_*` 分支；依赖精确类类型路径的 trait 断言迁入 `tests/cxx14/type_traits/` 做 C++14 严格 std 对拍；宿主 std 分裂项不做对拍、直接锁本库保守判定并登记。
+
+### 8.1 口径与迁移
+
+- **unit（C++98）**：只保留 C++98 可严格判定的基础类型（标量/数组/函数/引用/void/枚举）与语言契约断言；删除 `support/cxx14_trait_exact.hpp` 与 `CXX14_TT_EXACT_OR`/`CXX14_EXPECT_TRAIT_*`/`CXX14_TT_CXX11` 等门控及对应类类型夹具（`assign_destruct`、`construct`、`special_member_access` 等大幅瘦身；`special_member_access` 保留访问控制/派生/私有析构不变量；`unit/type_traits` TEST 数 104 → 103）。
+- **cxx14（C++14）**：新增精确类类型矩阵 `type_traits_cxx14_class_matrix_test.cpp`（2,519 行、2,389 条 `STRICT_*` static_assert、2 TEST）覆盖 B01–B36 的类/枚举/函数/数组/引用/void/`std::type_info` 精确面（`ttfix::` 夹具与 `support_type_traits_fixtures.hpp` 共享）；另 11 个既有 cxx14 type_traits 文件全部改为无条件 std 对拍（去 `CXX14_STD14_VALUE_EQ_IF` 等：a5 69 处、a4 28 处、a3 22 处、composite 2 处；a2 去旧 libstdc++ 5.x 条件分支；infra 改纯 C++14 语言设施自检；a_review 本地宏改名）。
+- **测试侧残留宏**：`tests/cxx14/type_traits`、`tests/unit/type_traits`、`tests/regression/type_traits` 内 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_*`/`CXX14_STD14_*` 出现次数 369 → **0**。
+
+### 8.2 C 组 P0（引用目标 `is_trivially_constructible`）闭环
+
+- 库侧修复已由 lead 落 integration `37bc6e0ad`（`type_traits.hpp` 新 `trivial_construct_ref_binding<T, A1>`：非类分支对 `is_reference<T>` 按引用绑定判据）；本分支已 rebase `54c3a77ea`。
+- 矩阵 C 组 11 行 std 对拍：`MutableBox&, MutableBox&`、`const MutableBox&, MutableBox&`、`const Base98&, Derived98&`、`Base98&, Derived98&`、`const MutableBox&, const MutableBox&`、`const MutableBox&, MutableBox`、`int&, int&`、`const int&, int&`（均 true）与 `int, HasOp`、`const MutableBox&, ConvToBox`、`const MutableBox&, HasOp`（均 false）；g++13.3 与 clang18 的 std 真值一致、cxx14 修后一致（修前 12 处偏离）。
+
+### 8.3 宿主 std 分裂项（A/B 组；不判 P0，直接断言）
+
+- **A 组（4 行）**：cv 限定（abominable）函数类型 → 函数指针 `is_convertible`（`ConstVoidFn`/`VolatileVoidFn`/`ConstVolatileVoidFn` → `void(*)()`、`ConstIntFn` → `int(*)(int)`）：libstdc++13 std=1、libc++/clang std=0，本库保守取 0；`HostSplitAbominableAndArrayCasesAreConservative` 直接 `EXPECT_FALSE`。
+- **B 组（2 行）**：`PrivDtor[2]` 默认构造/构造性（数组元素析构不可访问）：libstdc++13 std=1、libc++/clang std=0，本库取 0；直接 `EXPECT_FALSE`；标量 `PrivDtor` 两编译器 std 均 0，保留对拍。
+- 上述 A/B 项按 B 类登记，不在严格对拍中断言标准强制值。
+
+### 8.4 其他修正
+
+- `tests/unit/type_traits/explicit_safe_bool_conv_test.cpp`：原门控下两处与 std 相反的旧断言改正（`is_convertible<int(*)(int), void(*)()>` 应为 false；`is_convertible<int&, int>` 应为 true）。
+- `tests/unit/type_traits/nothrow_exception_spec_test.cpp`：`is_nothrow_constructible<int&, int&>` 应为 true（引用绑定不抛）。
+- `tests/unit/type_traits/special_member_access_test.cpp`：`is_constructible<int&, int&>` 应为 true。
+- `tests/regression/type_traits/hunt_r4_tt_01_test.cpp` 重写（去 `CXX14_TT_*` 分支与 `std::strcmp` oracle；5 TEST 保留公开可移植回归断言，精确类类型面见矩阵）；`hunt_r2_tt_common_type_enum_test.cpp` 仅注释去能力宏名。
+- 新增 `tests/cxx14/type_traits/support_strict_checks.hpp`（49 行；`same_type` + `STRICT_TYPE_EQ`/`STRICT_VALUE_EQ`，无任何配置/平台宏）。
+
+### 8.5 验证
+
+- g++ 13.3.0：G6 范围 **94/94 用例通过**（unit/regression/cxx14 × type_traits/typeindex/move/smart_ptr/cxx14，`-j2`；`/home/honor/桌面/tmp/cxx14-iron-g6-build/ctest_g6_final.log`）；type_traits 模块 29 项（unit 15 + regression 2 + cxx14 12）全绿，含本模块矩阵 2/2。
+- clang++ 18.1.3：同 94 目标构建（224 步，0 失败）+ ctest **94/94 通过**（`/home/honor/桌面/tmp/cxx14-iron-g6-clang-build/ctest_g6_clang.log`）。
+- 探针：`/tmp/g6_probe.cpp`（A/B/C 组 std 值，g++13 与 clang18）、`/tmp/g6_chk.cpp`（`int&`→`int` 等真值）。
+- 门禁：`test_purity.py --gate` 8 项 0 FAIL；`check_test_includes.py` PASS（1116 条 cxx14 include，0 细粒度/detail）；`platform_guard --gate` 10 项 0 FAIL；`layer_guard --gate` PASS（159 头/625 边/0 违规）；`check_license_headers.py` bad=0；`check_contract_refs.py` 仅 1 项与本模块无关（`tests/unit/chrono/hooks_test.cpp:59` 指向 `chrono:40` 幽灵标记，属 chrono 分支）。
+- 未跑：全量 349 项 ctest（仅构建/运行 G6 范围 94 目标）；五机。

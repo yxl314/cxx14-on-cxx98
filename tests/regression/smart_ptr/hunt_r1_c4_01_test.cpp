@@ -8,18 +8,19 @@
 //
 // 回归：HUNT-R1-C4-01 —— `__shared_ptr<T, Lp>` 的**双指针对**有序比较
 // （< <= > >=）曾因 compare_ops.hpp 的 lt_common 以 shared_ptr 自身类型做
-// common_type（而非元素指针类型 element_type*）而不可实例化：`std::less<_CT>`
-// 要求把 get() 的裸指针隐式转为 __shared_ptr（explicit 构造）→ 重载失败。
+// common_type（而非元素指针类型 element_type*）而不可实例化：比较器把 get()
+// 的裸指针隐式转为 __shared_ptr（explicit 构造）→ 重载失败。
 // 本用例在三档锁策略、同型/异型（含 const 元素）下断言 6 种比较可实例化，
-// 且与「按存储指针的严格弱序」标准语义一致。
+// 且满足严格弱序的全部代数性质。
 //
 // 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
+// 「与 std::less / 裸指针全序一致」的 std 对拍见
+// tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-#include <functional>
 
 namespace
 {
@@ -41,10 +42,7 @@ void check_internal_shared_ordered()
   cxx14::__shared_ptr<int, _Lp> third(new int(30));
   cxx14::__shared_ptr<int, _Lp> first_copy(first);
 
-  // 4 个有序运算符全部可实例化，且与存储指针的 std::less 严格全序一致
-  // （标准：a < b 等价于 std::less<...>()(a.get(), b.get())）。
-  EXPECT_EQ(std::less<int *>()(first.get(), second.get()), first < second);
-  EXPECT_EQ(std::less<int *>()(second.get(), first.get()), second < first);
+  // 4 个有序运算符全部可实例化，且 <=/>/>= 与 < 的对称定义一致。
   EXPECT_EQ(!(second < first), first <= second);
   EXPECT_EQ(!(first < second), second <= first);
   EXPECT_EQ(second < first, first > second);
@@ -69,10 +67,6 @@ void check_internal_shared_ordered()
     {
       EXPECT_TRUE(third < first);
     }
-
-  // 泛型用法（std::less 主模板走 operator<）同样可用。
-  EXPECT_EQ(first < second,
-            (std::less<cxx14::__shared_ptr<int, _Lp> >()(first, second)));
 
   // 异型：同一对象在 Derived/Base 两个静态类型下的比较（common_type<D*, B*>
   // 取复合指针类型，派生→基地址调整），仍必须是严格弱序。

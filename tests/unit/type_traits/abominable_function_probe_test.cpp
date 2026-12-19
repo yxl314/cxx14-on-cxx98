@@ -107,21 +107,13 @@ TEST(TypeTraitsAbominableProbe, ConstructibleWithAbominableOperandIsFalse)
   // 实参为 abominable 函数类型：不存在可接受它的构造函数。
   ttfix::static_check<!cxx14::is_constructible<int, ConstVoidFn>::value>();
   ttfix::static_check<!cxx14::is_constructible<int, VolatileVoidFn>::value>();
-  ttfix::static_check<!cxx14::is_constructible<ProbePod, ConstVoidFn>::value>();
-  ttfix::static_check<
-      !cxx14::is_constructible<ProbePod, int, ConstVoidFn>::value>();
-  ttfix::static_check<
-      !cxx14::is_constructible<ProbePod, ConstVoidFn, int>::value>();
   // trivial / nothrow 变体同口径。
   ttfix::static_check<!cxx14::is_trivially_constructible<
       int, ConstVoidFn>::value>();
   ttfix::static_check<!cxx14::is_nothrow_constructible<
       int, ConstVoidFn>::value>();
-  ttfix::static_check<!cxx14::is_nothrow_constructible<
-      ProbePod, ConstVoidFn>::value>();
 
   EXPECT_FALSE((cxx14::is_constructible<int, ConstVoidFn>::value));
-  EXPECT_FALSE((cxx14::is_constructible<ProbePod, ConstVoidFn>::value));
   EXPECT_FALSE((cxx14::is_trivially_constructible<int, ConstVoidFn>::value));
   EXPECT_FALSE((cxx14::is_nothrow_constructible<int, ConstVoidFn>::value));
 }

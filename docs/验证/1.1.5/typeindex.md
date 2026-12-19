@@ -310,3 +310,13 @@ $c -std=c++14 -I include $P/oracle_probe.cpp -o $P/oracle_probe_$c && $P/oracle_
 | `docs/验证/1.1.5/typeindex.md` | **新增**（本报告） |
 
 未改动：`version.hpp`、`cxx14.hpp`、`CMakeLists.txt`（含 `tests/CMakeLists.txt`）、`include/cxx14/detail/**`、`file-format` 等其它模块、`docs/9机/**`、`九机验证报告.md`、主仓文件。
+
+## 10. 铁面测试整改（1.1.5 G6，2026-12-19）
+
+按 `docs/铁面测试规范.md`：C++98 测试禁能力/档位/平台宏与 std oracle；类类型精确 trait 断言迁 `tests/cxx14/` 严格对拍。
+
+- `tests/unit/typeindex/special_member_access_test.cpp`：删 `support/cxx14_trait_exact.hpp` include 与 2 条 `CXX14_TT_EXACT_OR` 的 `std::type_info` 不可拷贝/不可默认构造断言（迁入 `tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp`，`STRICT_VALUE_EQ(is_copy_constructible/default_constructible, std::type_info)` 与 std 严格对拍）；注释同步，保留公开可移植的访问控制/派生/名字回归断言。
+- `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`：`static_assert(CXX14_TEST_STD_LEVEL >= 201402L)` 改为纯 C++14 语言设施自检（`constexpr sum_to_six()` 循环体为 C++14 新增，不依赖任何配置宏）。
+- `tests/negative/typeindex`、`include/cxx14/typeindex/**` 未改（异常规范面维持 §1–§9）。
+- 验证：typeindex 模块 6 项用例（unit 5 + cxx14 1）在 g++ 13.3.0 与 clang++ 18.1.3 的 G6 范围 94 目标 ctest 中全部通过；`test_purity --gate` PASS、`check_test_includes` PASS。
+- 残留：§8 B 项不变（B-1 旧编译器 nothrow fallback；hash 值非异常面）；本轮无新增 B。

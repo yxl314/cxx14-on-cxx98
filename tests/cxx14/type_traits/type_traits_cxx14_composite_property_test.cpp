@@ -19,22 +19,7 @@
 #include <gtest/gtest.h>
 #include <type_traits>
 
-// 判定对拍宏：值不一致即编译失败。
-#define CXX14_STD14_CHECK_VALUE(TRAIT, ...)                              \
-  static_assert(                                                         \
-      ::cxx14::TRAIT<__VA_ARGS__>::value                                 \
-          == ::std::TRAIT<__VA_ARGS__>::value,                           \
-      #TRAIT " 与 std 在 C++14 标准模式下不一致")
-
-/* 能力分档断言：CAP=0 时不与 std 对拍（该档按契约登记为近似/假阳性优先，
-   例如无内建/无表达式 SFINAE 的旧 clang 上 is_constructible 族；单点仍由
-   std14 精确档在 CAP=1 时强对拍）。 */
-#define CXX14_STD14_CHECK_VALUE_IF(CAP, TRAIT, ...)                      \
-  static_assert(                                                         \
-      !(CAP)                                                             \
-          || (::cxx14::TRAIT<__VA_ARGS__>::value                         \
-              == ::std::TRAIT<__VA_ARGS__>::value),                      \
-      #TRAIT " 在本档登记的精确路径下与 std 不一致")
+#include "support_strict_checks.hpp"
 
 namespace
 {
@@ -90,92 +75,91 @@ private:
 };
 
 // ── is_same / is_void / is_pointer / is_array（契约 A1 之外的当前精确项） ──
-CXX14_STD14_CHECK_VALUE(is_same, int, int);
-CXX14_STD14_CHECK_VALUE(is_same, int, long);
-CXX14_STD14_CHECK_VALUE(is_same, std14_base, std14_derived);
-CXX14_STD14_CHECK_VALUE(is_void, void);
-CXX14_STD14_CHECK_VALUE(is_void, int);
-CXX14_STD14_CHECK_VALUE(is_void, void*);
-CXX14_STD14_CHECK_VALUE(is_pointer, int*);
-CXX14_STD14_CHECK_VALUE(is_pointer, int);
-CXX14_STD14_CHECK_VALUE(is_pointer, const int* const);
-CXX14_STD14_CHECK_VALUE(is_array, int[3]);
-CXX14_STD14_CHECK_VALUE(is_array, int[]);
-CXX14_STD14_CHECK_VALUE(is_array, int*);
+STRICT_VALUE_EQ(is_same, int, int);
+STRICT_VALUE_EQ(is_same, int, long);
+STRICT_VALUE_EQ(is_same, std14_base, std14_derived);
+STRICT_VALUE_EQ(is_void, void);
+STRICT_VALUE_EQ(is_void, int);
+STRICT_VALUE_EQ(is_void, void*);
+STRICT_VALUE_EQ(is_pointer, int*);
+STRICT_VALUE_EQ(is_pointer, int);
+STRICT_VALUE_EQ(is_pointer, const int* const);
+STRICT_VALUE_EQ(is_array, int[3]);
+STRICT_VALUE_EQ(is_array, int[]);
+STRICT_VALUE_EQ(is_array, int*);
 
 // ── 基本类别（算术/基础/标量/对象/复合） ──
-CXX14_STD14_CHECK_VALUE(is_arithmetic, int);
-CXX14_STD14_CHECK_VALUE(is_arithmetic, double);
-CXX14_STD14_CHECK_VALUE(is_arithmetic, void*);
-CXX14_STD14_CHECK_VALUE(is_integral, int);
-CXX14_STD14_CHECK_VALUE(is_integral, unsigned long);
-CXX14_STD14_CHECK_VALUE(is_integral, float);
-CXX14_STD14_CHECK_VALUE(is_floating_point, float);
-CXX14_STD14_CHECK_VALUE(is_floating_point, int);
-CXX14_STD14_CHECK_VALUE(is_fundamental, int);
-CXX14_STD14_CHECK_VALUE(is_fundamental, void);
-CXX14_STD14_CHECK_VALUE(is_fundamental, std14_base);
-CXX14_STD14_CHECK_VALUE(is_scalar, int);
-CXX14_STD14_CHECK_VALUE(is_scalar, int*);
-CXX14_STD14_CHECK_VALUE(is_scalar, std14_base);
-CXX14_STD14_CHECK_VALUE(is_object, int);
-CXX14_STD14_CHECK_VALUE(is_object, void);
-CXX14_STD14_CHECK_VALUE(is_object, int());
-CXX14_STD14_CHECK_VALUE(is_compound, int);
-CXX14_STD14_CHECK_VALUE(is_compound, std14_base);
+STRICT_VALUE_EQ(is_arithmetic, int);
+STRICT_VALUE_EQ(is_arithmetic, double);
+STRICT_VALUE_EQ(is_arithmetic, void*);
+STRICT_VALUE_EQ(is_integral, int);
+STRICT_VALUE_EQ(is_integral, unsigned long);
+STRICT_VALUE_EQ(is_integral, float);
+STRICT_VALUE_EQ(is_floating_point, float);
+STRICT_VALUE_EQ(is_floating_point, int);
+STRICT_VALUE_EQ(is_fundamental, int);
+STRICT_VALUE_EQ(is_fundamental, void);
+STRICT_VALUE_EQ(is_fundamental, std14_base);
+STRICT_VALUE_EQ(is_scalar, int);
+STRICT_VALUE_EQ(is_scalar, int*);
+STRICT_VALUE_EQ(is_scalar, std14_base);
+STRICT_VALUE_EQ(is_object, int);
+STRICT_VALUE_EQ(is_object, void);
+STRICT_VALUE_EQ(is_object, int());
+STRICT_VALUE_EQ(is_compound, int);
+STRICT_VALUE_EQ(is_compound, std14_base);
 
 // ── cv 与引用类别（不含右值引用实参：A1 待补） ──
-CXX14_STD14_CHECK_VALUE(is_const, const int);
-CXX14_STD14_CHECK_VALUE(is_const, int);
-CXX14_STD14_CHECK_VALUE(is_volatile, volatile int);
-CXX14_STD14_CHECK_VALUE(is_reference, int&);
-CXX14_STD14_CHECK_VALUE(is_reference, int);
-CXX14_STD14_CHECK_VALUE(is_lvalue_reference, int&);
-CXX14_STD14_CHECK_VALUE(is_lvalue_reference, int);
-CXX14_STD14_CHECK_VALUE(is_rvalue_reference, int);
-CXX14_STD14_CHECK_VALUE(is_rvalue_reference, int&);
+STRICT_VALUE_EQ(is_const, const int);
+STRICT_VALUE_EQ(is_const, int);
+STRICT_VALUE_EQ(is_volatile, volatile int);
+STRICT_VALUE_EQ(is_reference, int&);
+STRICT_VALUE_EQ(is_reference, int);
+STRICT_VALUE_EQ(is_lvalue_reference, int&);
+STRICT_VALUE_EQ(is_lvalue_reference, int);
+STRICT_VALUE_EQ(is_rvalue_reference, int);
+STRICT_VALUE_EQ(is_rvalue_reference, int&);
 
 // ── 函数/成员指针 ──
-CXX14_STD14_CHECK_VALUE(is_function, int());
-CXX14_STD14_CHECK_VALUE(is_function, int);
-CXX14_STD14_CHECK_VALUE(is_member_pointer, int std14_base::*);
-CXX14_STD14_CHECK_VALUE(is_member_pointer, int (std14_base::*)());
-CXX14_STD14_CHECK_VALUE(is_member_pointer, int*);
-CXX14_STD14_CHECK_VALUE(is_member_object_pointer, int std14_base::*);
-CXX14_STD14_CHECK_VALUE(is_member_object_pointer, int (std14_base::*)());
-CXX14_STD14_CHECK_VALUE(is_member_function_pointer, int (std14_base::*)());
-CXX14_STD14_CHECK_VALUE(is_member_function_pointer, int std14_base::*);
+STRICT_VALUE_EQ(is_function, int());
+STRICT_VALUE_EQ(is_function, int);
+STRICT_VALUE_EQ(is_member_pointer, int std14_base::*);
+STRICT_VALUE_EQ(is_member_pointer, int (std14_base::*)());
+STRICT_VALUE_EQ(is_member_pointer, int*);
+STRICT_VALUE_EQ(is_member_object_pointer, int std14_base::*);
+STRICT_VALUE_EQ(is_member_object_pointer, int (std14_base::*)());
+STRICT_VALUE_EQ(is_member_function_pointer, int (std14_base::*)());
+STRICT_VALUE_EQ(is_member_function_pointer, int std14_base::*);
 
 // ── 类/联合/枚举/多态/空类 ──
-CXX14_STD14_CHECK_VALUE(is_class, std14_base);
-CXX14_STD14_CHECK_VALUE(is_class, int);
-CXX14_STD14_CHECK_VALUE(is_union, std14_union);
-CXX14_STD14_CHECK_VALUE(is_union, std14_base);
-CXX14_STD14_CHECK_VALUE(is_enum, std14_color);
-CXX14_STD14_CHECK_VALUE(is_enum, int);
-CXX14_STD14_CHECK_VALUE(is_abstract, std14_abstract);
-CXX14_STD14_CHECK_VALUE(is_abstract, std14_base);
-CXX14_STD14_CHECK_VALUE(is_polymorphic, std14_poly);
-CXX14_STD14_CHECK_VALUE(is_polymorphic, std14_base);
-CXX14_STD14_CHECK_VALUE(is_empty, std14_empty);
-CXX14_STD14_CHECK_VALUE(is_empty, std14_base);
+STRICT_VALUE_EQ(is_class, std14_base);
+STRICT_VALUE_EQ(is_class, int);
+STRICT_VALUE_EQ(is_union, std14_union);
+STRICT_VALUE_EQ(is_union, std14_base);
+STRICT_VALUE_EQ(is_enum, std14_color);
+STRICT_VALUE_EQ(is_enum, int);
+STRICT_VALUE_EQ(is_abstract, std14_abstract);
+STRICT_VALUE_EQ(is_abstract, std14_base);
+STRICT_VALUE_EQ(is_polymorphic, std14_poly);
+STRICT_VALUE_EQ(is_polymorphic, std14_base);
+STRICT_VALUE_EQ(is_empty, std14_empty);
+STRICT_VALUE_EQ(is_empty, std14_base);
 
 // ── 继承/转换/构造/析构 ──
-CXX14_STD14_CHECK_VALUE(is_base_of, std14_base, std14_derived);
-CXX14_STD14_CHECK_VALUE(is_base_of, std14_derived, std14_base);
-CXX14_STD14_CHECK_VALUE(is_base_of, std14_base, std14_base);
-CXX14_STD14_CHECK_VALUE(is_convertible, std14_derived*, std14_base*);
-CXX14_STD14_CHECK_VALUE(is_convertible, std14_base*, std14_derived*);
-CXX14_STD14_CHECK_VALUE(is_convertible, int, double);
-CXX14_STD14_CHECK_VALUE(is_default_constructible, std14_empty);
-CXX14_STD14_CHECK_VALUE(is_copy_constructible, std14_empty);
-// 不可拷贝类型：旧 clang（无内建/无表达式 SFINAE）上 is_copy_constructible
-// 与契约 §7 #3/#10 一致为“假阳性优先”，故按 A4 能力档分档；现代档强对拍。
-CXX14_STD14_CHECK_VALUE_IF(CXX14_TEST_TT_A4_MOVE_EXACT, is_copy_constructible,
+STRICT_VALUE_EQ(is_base_of, std14_base, std14_derived);
+STRICT_VALUE_EQ(is_base_of, std14_derived, std14_base);
+STRICT_VALUE_EQ(is_base_of, std14_base, std14_base);
+STRICT_VALUE_EQ(is_convertible, std14_derived*, std14_base*);
+STRICT_VALUE_EQ(is_convertible, std14_base*, std14_derived*);
+STRICT_VALUE_EQ(is_convertible, int, double);
+STRICT_VALUE_EQ(is_default_constructible, std14_empty);
+STRICT_VALUE_EQ(is_copy_constructible, std14_empty);
+// 不可拷贝类型：C++14 标准模式严格与 std 对拍。
+STRICT_VALUE_EQ(is_copy_constructible,
                            std14_no_copy);
-CXX14_STD14_CHECK_VALUE(is_destructible, std14_empty);
-CXX14_STD14_CHECK_VALUE(is_destructible, int);
-CXX14_STD14_CHECK_VALUE(is_constructible, std14_convertible_to_int, int);
+STRICT_VALUE_EQ(is_destructible, std14_empty);
+STRICT_VALUE_EQ(is_destructible, int);
+STRICT_VALUE_EQ(is_constructible, std14_convertible_to_int, int);
 
 } // namespace
 

@@ -8,20 +8,18 @@
 //
 // 契约：`docs/test-contract/type_traits.md` §1 A29（integral_constant 成员语义）
 // 与 §7 #15（B5 标准模式差异）：`integral_constant` 的转换运算符与 `operator()`
-// 在 C++11/14 标准模式为 `constexpr`（由 `CXX14_TT_CXX11_CONSTEXPR` 展开），
-// 可进入常量表达式；C++98 档展开为空（非 constexpr 语义，运行期可调用语义不变）。
+// 在 C++11/14 标准模式为 `constexpr`，可进入常量表达式；C++98 档为非 constexpr
+// 语义（运行期可调用语义不变）。
 //
-// C++98 档边界：精确路径只在 C++14 标准模式启用（`CXX14_TT_CXX11 == 1`，见
-// support 头断言）；C++98 档由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp`
-// 在 `-std=c++98` 锁定（非 constexpr 语义）。本文件不写 #if 标准版本分支。
+// C++98 档由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp` 在
+// `-std=c++98` 锁定；本文件在 C++14 标准模式下覆盖 constexpr 精确语义，不写
+// #if 标准版本分支。
 //
 // 编译标准：-std=c++14（见 tests/cxx14/README.md）。
 
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <gtest/gtest.h>
-
-#include "support/cxx14_std14_checks.hpp"
 
 namespace
 {
