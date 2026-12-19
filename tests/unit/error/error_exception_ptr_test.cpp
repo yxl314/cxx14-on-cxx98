@@ -16,7 +16,6 @@
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 
-#include <algorithm>
 #include <string>
 #include <typeinfo>
 
@@ -172,7 +171,7 @@ TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
   EXPECT_FALSE(!value);
 }
 
-// CONTRACT: error:8 —— 成员 swap 与 __exception_ptr 命名空间自由 swap（ADL）
+// CONTRACT: error:8 —— 成员 swap（自由 swap 的 ADL 断言见 C++14 对拍 TU）
 TEST(ErrorExceptionPtr, SwapKeepsIdentity)
 {
   cxx14::exception_ptr a = cxx14::make_exception_ptr(81);
@@ -185,10 +184,9 @@ TEST(ErrorExceptionPtr, SwapKeepsIdentity)
   EXPECT_TRUE(b == a_origin);
   EXPECT_TRUE(a != b);
 
-  {
-    using std::swap;
-    swap(a, b); // ADL 找到 cxx14::__exception_ptr::swap
-  }
+  // 再以成员 swap 还原；ADL 自由 swap 的精确身份子断言已迁至
+  // tests/cxx14/error/error_exception_spec_cxx14_test.cpp。
+  a.swap(b);
   EXPECT_TRUE(a == a_origin);
   EXPECT_TRUE(b == b_origin);
 

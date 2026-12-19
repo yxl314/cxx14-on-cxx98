@@ -786,11 +786,17 @@ TEST(ErrorExceptionSpecCxx14, RuntimeSemanticsUnderDeclaredSpecs)
   EXPECT_TRUE(copied != nullptr);
   EXPECT_TRUE(other != nullptr);
 
-  // ADL 自由 swap（契约 #8）：非成员自由 swap 可见并交换身份
+  // ADL 自由 swap（契约 #8）：非成员自由 swap 可见并交换身份（含自 unit C++98
+  // 用例迁移的精确身份断言）。
   using std::swap;
   cxx14::exception_ptr first = cxx14::make_exception_ptr(std::runtime_error("first"));
   cxx14::exception_ptr second = cxx14::make_exception_ptr(std::runtime_error("second"));
+  const cxx14::exception_ptr first_origin = first;
+  const cxx14::exception_ptr second_origin = second;
   swap(first, second);
+  EXPECT_TRUE(first == second_origin);
+  EXPECT_TRUE(second == first_origin);
+  EXPECT_TRUE(first != second);
   std::string swapped_what;
   try
     {

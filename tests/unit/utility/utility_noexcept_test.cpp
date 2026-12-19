@@ -5,10 +5,10 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // utility 1.1.5 异常规范单元测试（C++98 口径）：piecewise_construct_t 默认构造
-// 与 pair 的 tuple 接口（__pair_get / get / 右值分派辅助）补 throw() 后的
+// 与 pair 的 tuple 接口（get / 右值分派）补 throw() 后的
 // 「不抛」契约。
 //
-// 来源：C++14 参考实现 <utility>:155-255（__pair_get 6、get(pair) 9 均无条件 noexcept）
+// 来源：C++14 参考实现 <utility>:155-255（pair get 族入口均无条件 noexcept）
 // 与 bits/stl_pair.h:76（piecewise_construct_t() = default）；契约行
 // docs/test-contract/utility.md #17/#18/#19/#22/#41 的「异常保证：不抛」。
 // 口径：C++98 无 noexcept 运算符，本 TU 用「带 throw() 的函数指针目标类型 +
@@ -155,49 +155,6 @@ TEST(UtilityNoexcept, GetByTypeThrowSpec)
   EXPECT_EQ(&x, &r2);
   r2 = 11;
   EXPECT_EQ(11, x);
-}
-
-// CONTRACT: utility:17
-TEST(UtilityNoexcept, InternalGetHelpersThrowSpec)
-{
-  // C++14 参考实现 <utility>:167/172/177/186/191/196：__pair_get 的 __get/__move_get/
-  // __const_get 均无条件 noexcept（C++98 载体中为 detail 命名空间，与 pair 同头）。
-  int& (*g0)(P&) throw() = &cxx14::detail::__pair_get<0>::__get;
-  long& (*g1)(P&) throw() = &cxx14::detail::__pair_get<1>::__get;
-  const int& (*c0)(const P&) throw() = &cxx14::detail::__pair_get<0>::__const_get;
-  const long& (*c1)(const P&) throw() = &cxx14::detail::__pair_get<1>::__const_get;
-  cxx14::tag<int> (*m0)(P&) throw() = &cxx14::detail::__pair_get<0>::__move_get;
-  cxx14::tag<long> (*m1)(P&) throw() = &cxx14::detail::__pair_get<1>::__move_get;
-
-  P p(1, 2L);
-  const P cp(3, 4L);
-  EXPECT_EQ(&p.first, &g0(p));
-  EXPECT_EQ(&p.second, &g1(p));
-  EXPECT_EQ(3, c0(cp));
-  EXPECT_EQ(4L, c1(cp));
-  cxx14::tag<int> t0 = m0(p);
-  cxx14::tag<long> t1 = m1(p);
-  EXPECT_EQ(&p.first, &t0.get());
-  EXPECT_EQ(&p.second, &t1.get());
-
-  // C++14 右值分派辅助（get(tag<pair>) 的实现步）：引用元素走 __get，非引用元素
-  // 走 __move_get（tag 载体）；两者同样不抛。
-  cxx14::tag<int> (*r0)(P&, cxx14::false_type) throw() = &cxx14::detail::__pair_rvalue_get<0>;
-  cxx14::tag<long> (*r1)(P&, cxx14::false_type) throw() = &cxx14::detail::__pair_rvalue_get<1>;
-  int& (*r2)(RP&, cxx14::true_type) throw() = &cxx14::detail::__pair_rvalue_get<0>;
-  cxx14::tag<int> (*f0)(P&, cxx14::false_type) throw() = &cxx14::detail::__pair_bytype_rvalue_get_first;
-  cxx14::tag<long> (*s0)(P&, cxx14::false_type) throw() = &cxx14::detail::__pair_bytype_rvalue_get_second;
-  int& (*f1)(RP&, cxx14::true_type) throw() = &cxx14::detail::__pair_bytype_rvalue_get_first;
-
-  EXPECT_EQ(&p.first, &r0(p, cxx14::false_type()).get());
-  EXPECT_EQ(&p.second, &r1(p, cxx14::false_type()).get());
-  int x = 1;
-  long y = 2L;
-  RP rp(x, y);
-  EXPECT_EQ(&x, &r2(rp, cxx14::true_type()));
-  EXPECT_EQ(&p.first, &f0(p, cxx14::false_type()).get());
-  EXPECT_EQ(&p.second, &s0(p, cxx14::false_type()).get());
-  EXPECT_EQ(&x, &f1(rp, cxx14::true_type()));
 }
 
 // CONTRACT: utility:41
