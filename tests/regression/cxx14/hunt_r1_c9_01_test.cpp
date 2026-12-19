@@ -18,8 +18,6 @@
 
 #include <gtest/gtest.h>
 
-#include <cstring>
-
 #define HUNT_C9_STRINGIZE_RAW(x) #x
 #define HUNT_C9_STRINGIZE(x) HUNT_C9_STRINGIZE_RAW(x)
 
@@ -73,5 +71,6 @@ TEST(Cxx14Regression, HuntR1C901DocumentedPublicMacrosRemainUsable)
   EXPECT_EQ(1, CXX14_VERSION_MAJOR);
   EXPECT_EQ(1, CXX14_VERSION_MINOR);
   EXPECT_EQ(5, CXX14_VERSION_PATCH);
-  EXPECT_EQ(0, std::strcmp("cxx14", "cxx14"));
+  // 旧公开宏 CXX14_NOEXCEPT 保持未定义（未定义时字符串化回拼写本身）。
+  EXPECT_STREQ("CXX14_NOEXCEPT", HUNT_C9_STRINGIZE(CXX14_NOEXCEPT));
 }
