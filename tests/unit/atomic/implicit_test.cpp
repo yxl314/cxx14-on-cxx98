@@ -31,7 +31,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -310,8 +309,8 @@ TEST(AtomicImplicit, ImplicitConversionFromAtomicValues)
 TEST(AtomicImplicit, ValueToAtomicImplicitConversionIsRejected)
 {
   /* C++14：copy ctor deleted ⇒ `atomic<T> a = v;` 不成立（std 同）；
-     说明：is_convertible<T, atomic<T>> 在 MSVC 的 C++98 兼容 trait 实现下
-     与 GCC 不同（/std=0 vs 1），此处由直接初始化/负向编译探针锁定。 */
+     is_convertible<T, atomic<T>> 的逐值对拍在 C++14 标准模式测试
+     tests/cxx14/atomic/atomic_cxx14_traits_test.cpp。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<bool, cxx14::atomic_flag>::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::atomic_flag>::value));
 
@@ -342,10 +341,6 @@ TEST(AtomicImplicit, ValueToAtomicImplicitConversionIsRejected)
   /* static_cast<atomic<int>>(值) 产生临时量：可调用成员（C++14：临时量不能
      用于拷贝初始化另一 atomic，copy ctor deleted，std 同）。 */
   EXPECT_EQ(9, static_cast<cxx14::atomic<int> >(9).load());
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::atomic<int>,
-                                              cxx14::atomic<int> &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<cxx14::atomic<int>,
-                                              const cxx14::atomic<int> &>::value));
 }
 
 // ---- 重载决议与语境（与 std 逐项一致） ----
@@ -378,23 +373,8 @@ TEST(AtomicImplicit, OverloadResolutionAndContexts)
 // ---- move-only / safe-bool 边界 ----
 TEST(AtomicImplicit, MoveOnlyAndSafeBoolBoundaries)
 {
-  /* atomic 家族 move-only：拷贝/移动构造与赋值均不可用（1.1.3 封印保持）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_constructible<cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_assignable<cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<cxx14::atomic<int> &,
-                                            cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<const cxx14::atomic<int> &,
-                                            cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<cxx14::atomic_flag>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_constructible<cxx14::atomic_flag>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<cxx14::atomic_flag>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_assignable<cxx14::atomic_flag>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<
-                          cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<
-                          cxx14::CXX14_ATOMIC_BASE<int *> >::value));
+  /* atomic 家族 move-only：拷贝/移动构造与赋值均不可用（1.1.3 封印保持）；
+     类类型 trait 逐值对拍在 C++14 标准模式测试 atomic_cxx14_traits_test.cpp。 */
 
   /* 隐式转换到引用：atomic→T& 不可（转换返回纯右值），→const T& 可。 */
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::atomic<int>, int &>::value));

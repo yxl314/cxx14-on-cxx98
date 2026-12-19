@@ -8,9 +8,10 @@
 //
 // C++14 std::atomic 没有 & / && ref-qualified 成员（[atomics.types.generic] 无），
 // 因此本测试覆盖的是：无 ref 限定成员在左值/右值对象上的可调用性、const 边界、
-// 以及 volatile 限定对象的构造/赋值/读取互操作。逐项与 C++14 std 语义对拍
-// （见 docs/验证/1.1.2/atomic.md §2 矩阵，240 项表达式 + 21 项 cv 赋值/构造边界的
-// 编译结果全部与 std 一致）。
+// 以及 volatile 限定对象的构造/赋值/读取互操作。cv 构造/赋值/拷贝边界的类类型
+// trait 逐值对拍在 C++14 标准模式测试 tests/cxx14/atomic/atomic_cxx14_traits_test.cpp；
+// 本文件保留 C++98 可观察的契约断言与运行期语义（1.1.2 矩阵见
+// docs/验证/1.1.2/atomic.md §2）。
 //
 // 1.1.2 P0 回归：integral 特化的 `atomic& operator=(const atomic&) volatile`
 // 此前缺失（bool/指针/flag 在 1.1.1 已封印）⇒ `volatile atomic<int> a;
@@ -21,7 +22,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/move/move.hpp>
@@ -32,28 +32,15 @@
 TEST(AtomicRefBoundary, CopyAndCvConstructionTraits)
 {
   typedef cxx14::atomic<int> ai;
-  typedef cxx14::atomic<bool> ab;
-  typedef cxx14::atomic<int *> ap;
-  typedef cxx14::atomic_flag af;
 
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ai>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ai>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ab>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ab>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ap>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ap>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<af>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<af>::value));
+  /* 拷贝/移动封印与 const 源不可构造的 trait 逐值对拍在 C++14 标准模式测试
+     atomic_cxx14_traits_test.cpp。 */
 
-  /* const 源：不可拷贝/构造（std 同为 deleted / 无可行构造）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ai, const ai &>::value));
   /* volatile / const volatile 源：std 经“值构造 + 转换运算符”可构造（陷阱式
      C++14 行为，cxx14 对拍一致）。 */
   EXPECT_TRUE((bool)(cxx14::is_constructible<ai, volatile ai &>::value));
   EXPECT_TRUE((bool)(cxx14::is_constructible<ai, const volatile ai &>::value));
   EXPECT_TRUE((bool)(cxx14::is_constructible<ai, int>::value));
-  /* atomic_flag 无转换到值类型 ⇒ volatile 源构造不可行（std 一致）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<af, volatile af &>::value));
   /* const 对象不可赋值（值赋值运算符非 const）。 */
   EXPECT_FALSE((bool)(cxx14::is_assignable<const ai &, int>::value));
 }
@@ -64,11 +51,8 @@ TEST(AtomicRefBoundary, VolatileAssignmentBoundary)
   typedef cxx14::atomic<int> ai;
   /* C++14 [atomics.types.generic]：atomic& operator=(const atomic&) volatile
      = delete ⇒ const/非 const 左值源都不可赋给 volatile 对象；
-     volatile 源可经值转换走 operator=(int) volatile（std 同结论）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, const ai &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai>::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_assignable<volatile ai &, volatile ai &>::value));
+     volatile 源可经值转换走 operator=(int) volatile（std 同结论）。边界 trait
+     逐值对拍在 C++14 标准模式测试 atomic_cxx14_traits_test.cpp。 */
   EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ai &, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const volatile ai &, ai &>::value));
 

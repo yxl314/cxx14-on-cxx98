@@ -21,6 +21,7 @@
 //
 // 只经公开聚合头；无平台/编译器分支；纯 C++98。
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -86,7 +87,7 @@ TEST(BitsetRef, RvalueObjectObserverAndMutatorCalls)
   EXPECT_EQ(8u, cxx14::bitset<8>(bstest::u64_t(0xA5UL)).size());
   EXPECT_EQ(4u, cxx14::bitset<8>(bstest::u64_t(0xA5UL)).count());
   EXPECT_EQ(0xA5UL, cxx14::bitset<8>(bstest::u64_t(0xA5UL)).to_ulong());
-  EXPECT_EQ(std::string("10100101"),
+  EXPECT_EQ(bstest::text("10100101"),
             cxx14::bitset<8>(bstest::u64_t(0xA5UL)).to_string());
   EXPECT_FALSE(cxx14::bitset<8>(bstest::u64_t(0x0FUL)).all());
   EXPECT_TRUE(cxx14::bitset<8>(bstest::u64_t(0x00UL)).none());
@@ -198,7 +199,7 @@ TEST(BitsetRef, ConstObjectAndConstTemporaryObservers)
   EXPECT_TRUE(view[0] == bits.test(0));
   EXPECT_EQ(4u, view.count());
   EXPECT_EQ(0xA5UL, view.to_ulong());
-  EXPECT_EQ(std::string("10100101"), view.to_string());
+  EXPECT_EQ(bstest::text("10100101"), view.to_string());
 
   /* const 右值/临时对象视角 */
   const cxx14::bitset<8> frozen(bstest::u64_t(0x0FUL));
@@ -207,7 +208,7 @@ TEST(BitsetRef, ConstObjectAndConstTemporaryObservers)
   EXPECT_EQ(4u, frozen.count());
   const cxx14::bitset<8> empty;
   EXPECT_TRUE(empty.none());
-  EXPECT_EQ(std::string("00000000"), empty.to_string());
+  EXPECT_EQ(bstest::text("00000000"), empty.to_string());
 }
 
 // CONTRACT: bitset:1
@@ -236,7 +237,7 @@ TEST(BitsetRef, StreamAndHashRvalue)
 {
   std::ostringstream out;
   out << cxx14::bitset<8>(bstest::u64_t(0x0FUL));
-  EXPECT_EQ(std::string("00001111"), out.str());
+  EXPECT_EQ(bstest::text("00001111"), out.str());
 
   cxx14::hash< cxx14::bitset<8> > hasher;
   const cxx14::hash< cxx14::bitset<8> > const_hasher = cxx14::hash< cxx14::bitset<8> >();
@@ -251,12 +252,12 @@ TEST(BitsetRef, StreamAndHashRvalue)
 // CONTRACT: bitset:7
 TEST(BitsetRef, StringSourceValueCategories)
 {
-  std::string text("10101010");
-  const std::string const_text("11110000");
+  bstest::string text("10101010");
+  const bstest::string const_text("11110000");
 
   const cxx14::bitset<8> from_lvalue(text);
   const cxx14::bitset<8> from_const_lvalue(const_text);
-  const cxx14::bitset<8> from_rvalue(std::string("11001100"));
+  const cxx14::bitset<8> from_rvalue(bstest::text("11001100"));
   EXPECT_EQ(0xAAUL, from_lvalue.to_ulong());
   EXPECT_EQ(0xF0UL, from_const_lvalue.to_ulong());
   EXPECT_EQ(0xCCUL, from_rvalue.to_ulong());

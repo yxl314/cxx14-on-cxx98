@@ -19,6 +19,7 @@
 //
 // 只经公开聚合头；无平台/编译器分支；64 位值一律经 bstest::u64_t 载体（契约 #3/#29）。
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -101,16 +102,13 @@ TEST(BitsetConst, ConstObjectConversions)
   const cxx14::bitset<8> byte(bstest::u64_t(0xA5UL));
   EXPECT_EQ(0xA5UL, byte.to_ulong());
   EXPECT_EQ(bstest::u64_t(0xA5UL), byte.to_ullong());
-  EXPECT_EQ(std::string("10100101"), byte.to_string());
-  EXPECT_EQ(std::string("10100101"), byte.to_string('0', '1'));
-  EXPECT_EQ(std::string("yxyxxyxy"), byte.to_string('x', 'y'));
-  EXPECT_EQ(std::wstring(L"10100101"),
-            (byte.to_string<wchar_t, std::char_traits<wchar_t> >()));
-  EXPECT_EQ(std::wstring(L"10100101"),
-            (byte.to_string<wchar_t, std::char_traits<wchar_t>,
-                            std::allocator<wchar_t> >()));
-  EXPECT_EQ(std::wstring(L"10100101"),
-            (byte.to_string<wchar_t, std::char_traits<wchar_t> >('0', '1')));
+  EXPECT_EQ(bstest::text("10100101"), byte.to_string());
+  EXPECT_EQ(bstest::text("10100101"), byte.to_string('0', '1'));
+  EXPECT_EQ(bstest::text("yxyxxyxy"), byte.to_string('x', 'y'));
+  EXPECT_EQ(bstest::wtext(L"10100101"), bstest::to_text<wchar_t>(byte));
+  EXPECT_EQ(bstest::wtext(L"10100101"), bstest::to_text<wchar_t>(byte));
+  EXPECT_EQ(bstest::wtext(L"10100101"),
+            bstest::to_text<wchar_t>(byte, L'0', L'1'));
 
   const cxx14::bitset<0> empty;
   EXPECT_EQ(0UL, empty.to_ulong());
@@ -124,27 +122,27 @@ TEST(BitsetConst, ConstObjectConversions)
 TEST(BitsetConst, ConstObjectExceptions)
 {
   const cxx14::bitset<8> byte(bstest::u64_t(0x5AUL));
-  EXPECT_THROW(byte.test(8), std::out_of_range);
-  EXPECT_THROW(byte.test(100), std::out_of_range);
+  EXPECT_THROW(byte.test(8), bstest::out_of_range);
+  EXPECT_THROW(byte.test(100), bstest::out_of_range);
 
   /* const 对象数值转换溢出：N=128 置高位 */
   cxx14::bitset<128> wide;
   wide.set(127);
   const cxx14::bitset<128>& view = wide;
-  EXPECT_THROW(view.to_ulong(), std::overflow_error);
-  EXPECT_THROW(view.to_ullong(), std::overflow_error);
+  EXPECT_THROW(view.to_ulong(), bstest::overflow_error);
+  EXPECT_THROW(view.to_ullong(), bstest::overflow_error);
 
   /* const 字符串源构造（const 输入）+ const 对象的构造期异常 */
-  const std::string text("10101010");
+  const bstest::string text("10101010");
   const cxx14::bitset<8> from_string(text);
   EXPECT_EQ(0xAAUL, from_string.to_ulong());
 
-  const std::string bad_text("10101012");
+  const bstest::string bad_text("10101012");
   EXPECT_THROW(static_cast<void>(cxx14::bitset<8>(bad_text)),
-               std::invalid_argument);
-  const std::string short_text("101");
+               bstest::invalid_argument);
+  const bstest::string short_text("101");
   EXPECT_THROW(static_cast<void>(cxx14::bitset<8>(short_text, 4)),
-               std::out_of_range);
+               bstest::out_of_range);
 
   const char* literal = "1100";
   const cxx14::bitset<8> from_chars(literal);
@@ -322,8 +320,8 @@ TEST(BitsetConst, ConstZeroWidthAndFindExtensions)
 // CONTRACT: bitset:7
 TEST(BitsetConst, ConstStringConstruction)
 {
-  const std::string text("10101010");
-  const std::string wide_text("11110000");
+  const bstest::string text("10101010");
+  const bstest::string wide_text("11110000");
   const cxx14::bitset<8> a(text);
   const cxx14::bitset<8> b(text, 2);
   const cxx14::bitset<8> c(text, 2, 4);

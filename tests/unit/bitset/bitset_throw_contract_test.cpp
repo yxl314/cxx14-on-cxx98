@@ -20,12 +20,15 @@
 //
 // 只经公开聚合头；无平台/编译器分支；纯 C++98（不使用 long long 字面量）。
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+
+#include "unit/bitset/support_bitset_types.hpp"
 
 namespace
 {
@@ -106,7 +109,7 @@ TEST(BitsetThrowContract, ReferenceProxyAnnotatedOps)
   EXPECT_TRUE(b[0] == b[2]);
 
   // 逐位写读（全部经 reference 代理的 throw() 成员）。
-  for (std::size_t i = 0; i < 8; ++i)
+  for (cxx14::size_t i = 0; i < 8; ++i)
     b[i] = (i % 2 == 0);
   EXPECT_EQ(0x55UL, b.to_ulong());
 
@@ -157,46 +160,46 @@ TEST(BitsetThrowContract, SgiExtensionsAnnotatedOps)
 TEST(BitsetThrowContract, IndexedThrowPathsStillPropagate)
 {
   B8 b;
-  EXPECT_THROW(b.set(8), std::out_of_range);
-  EXPECT_THROW(b.set(8, true), std::out_of_range);
-  EXPECT_THROW(b.reset(8), std::out_of_range);
-  EXPECT_THROW(b.flip(8), std::out_of_range);
-  EXPECT_THROW(b.test(8), std::out_of_range);
-  EXPECT_THROW(b.set(100, false), std::out_of_range);
+  EXPECT_THROW(b.set(8), bstest::out_of_range);
+  EXPECT_THROW(b.set(8, true), bstest::out_of_range);
+  EXPECT_THROW(b.reset(8), bstest::out_of_range);
+  EXPECT_THROW(b.flip(8), bstest::out_of_range);
+  EXPECT_THROW(b.test(8), bstest::out_of_range);
+  EXPECT_THROW(b.set(100, false), bstest::out_of_range);
 
   // N=0：任何位置都越界。
   B0 z;
-  EXPECT_THROW(z.set(0), std::out_of_range);
-  EXPECT_THROW(z.set(100), std::out_of_range);
-  EXPECT_THROW(z.reset(0), std::out_of_range);
-  EXPECT_THROW(z.flip(0), std::out_of_range);
-  EXPECT_THROW(z.test(0), std::out_of_range);
-  EXPECT_THROW(z.test(100), std::out_of_range);
+  EXPECT_THROW(z.set(0), bstest::out_of_range);
+  EXPECT_THROW(z.set(100), bstest::out_of_range);
+  EXPECT_THROW(z.reset(0), bstest::out_of_range);
+  EXPECT_THROW(z.flip(0), bstest::out_of_range);
+  EXPECT_THROW(z.test(0), bstest::out_of_range);
+  EXPECT_THROW(z.test(100), bstest::out_of_range);
 
   // 跨字对象：边界外仍抛。
   B100 big;
-  EXPECT_THROW(big.set(100), std::out_of_range);
-  EXPECT_THROW(big.reset(100), std::out_of_range);
-  EXPECT_THROW(big.flip(100), std::out_of_range);
-  EXPECT_THROW(big.test(100), std::out_of_range);
+  EXPECT_THROW(big.set(100), bstest::out_of_range);
+  EXPECT_THROW(big.reset(100), bstest::out_of_range);
+  EXPECT_THROW(big.flip(100), bstest::out_of_range);
+  EXPECT_THROW(big.test(100), bstest::out_of_range);
 }
 
 TEST(BitsetThrowContract, StringPointerCtorThrowPaths)
 {
   // 非法字符 → invalid_argument。
-  EXPECT_THROW(B8(std::string("012")), std::invalid_argument);
-  EXPECT_THROW(B8("012"), std::invalid_argument);
+  EXPECT_THROW(B8(bstest::text("012")), bstest::invalid_argument);
+  EXPECT_THROW(B8("012"), bstest::invalid_argument);
 
   // pos 越界 → out_of_range。
-  EXPECT_THROW(B8(std::string("01"), 5), std::out_of_range);
-  EXPECT_THROW((B8(std::string("01"), 3, 1)), std::out_of_range);
+  EXPECT_THROW(B8(bstest::text("01"), 5), bstest::out_of_range);
+  EXPECT_THROW((B8(bstest::text("01"), 3, 1)), bstest::out_of_range);
 
   // C 字符串空指针 → logic_error。
   const char* null_ptr = 0;
-  EXPECT_THROW(B8 b(null_ptr), std::logic_error);
+  EXPECT_THROW(B8 b(null_ptr), bstest::logic_error);
 
   // 正常字符串构造不受影响。
-  EXPECT_EQ(0x05UL, B8(std::string("101")).to_ulong());
+  EXPECT_EQ(0x05UL, B8(bstest::text("101")).to_ulong());
   EXPECT_EQ(0x05UL, B8("101").to_ulong());
 }
 
@@ -205,8 +208,8 @@ TEST(BitsetThrowContract, ToIntegralOverflowStillPropagates)
   // 100 位全 1 超出 unsigned long / uint64 位宽 → overflow_error。
   B100 all;
   all.set();
-  EXPECT_THROW(all.to_ulong(), std::overflow_error);
-  EXPECT_THROW(all.to_ullong(), std::overflow_error);
+  EXPECT_THROW(all.to_ulong(), bstest::overflow_error);
+  EXPECT_THROW(all.to_ullong(), bstest::overflow_error);
 
   // 边界内不抛：低 64 位置位时 to_ulong/to_ullong 正常（按平台字宽取安全值）。
   B100 low;

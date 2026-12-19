@@ -33,7 +33,6 @@
 
 #include <cxx14/bitset/bitset.hpp>
 #include <cxx14/functional/functional.hpp>
-#include "support/cxx14_std14_checks.hpp"
 
 #include <gtest/gtest.h>
 

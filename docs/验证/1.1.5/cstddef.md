@@ -11,7 +11,7 @@
 | 源码改动 | **无**（P0=0，不改 `cstddef.hpp` / `stddef.hpp`，不触碰 type_traits 与其它模块头） |
 | 新增测试 | ① `tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp`（C++14 标准模式对拍，4 TEST）；② `tests/unit/cxx14/cstddef_nothrow_test.cpp`（纯 C++98 跨档稳定值，5 TEST）；③ `tests/negative/cxx14/neg_cstddef_nullptr_t_not_exported.cpp`；④ `tests/negative/cxx14/neg_cstddef_byte_not_exported.cpp` |
 | 验证结果 | ctest `-R cstddef` **7/7 PASS**（含新增 2 个 target：#111 5 tests、#317 4 tests）；负向运行器 `--filter cstddef` **2/2 PASS（FAIL 0）**；探针 p1 42/42（g++13 与 clang18 输出一致）、p2 正常档 0 差异 / CLASSIC 模拟 3 项 B-1 差异；purity(cxx14) 8/8、license `bad=0`、include 粒度 PASS、contract(cxx14) 5/5；严格旗标语法检查 0 告警 |
-| 跨模块 | GCC 5–12 回退档 `is_nothrow_move_*` / `is_nothrow_assignable` 保守假阴性属 type_traits 1.1.4 已登记 B-1；本模块 C++14 测试按 `CXX14_TEST_TT_A4_NOTHROW_EXACT` 能力档降级（见 §7） |
+| 跨模块 | GCC 5–12 回退档 `is_nothrow_move_*` / `is_nothrow_assignable` 保守假阴性属 type_traits 1.1.4 已登记 B-1；铁面整改后本模块 C++14 测试直接 `static_assert` 对拍（不再分档；旧 GCC 5–12 的精确性由 type_traits 1.1.5 表达式探针在合并后保证），见 §8 |
 
 ## 1. 审计口径与 P 级定义
 
@@ -37,28 +37,28 @@
 | `cxx14::size_t` / `cxx14::ptrdiff_t` | 宿主 `std::size_t`/`std::ptrdiff_t` 的 `using` 别名（`std::is_same` 为真） | 无（标量） | 标量类型，平凡；四类构造/赋值/析构不抛 | A |
 | `cxx14::nullptr_t` | **不提供**（C 类政策，1.1.4 登记；C++14 `std::nullptr_t` 由 std 提供） | — | 负向用例锁定不可见 | C |
 | `cxx14::byte` | **不提供**（C++17 设施，超出 C++14 目标） | — | 负向用例锁定不可见 | C |
-| `offsetof` / `NULL` / `offsetof` 类宏 | 宿主 C 头宏透传（测试可选 `CXX14_TEST_HOST_FIRST`/`LIB_FIRST`） | 无（宏） | 与宿主 std 宏同源 | A |
+| `offsetof` / `NULL` / `offsetof` 类宏 | 宿主 C 头宏透传（测试可选 `host_first`/`lib_first` 辅助 TU） | 无（宏） | 与宿主 std 宏同源 | A |
 
 > cstddef 没有类外函数声明 → 无 `throw()` 动态异常规范、无 `noexcept(false)` 析构、无 `=delete` 成员、无移动/交换/分配器函数可审。这些形态的异常规范审计归 `type_traits` 与其它模块（§7 跨模块）。
 
-### 2.2 `max_align_t`：C++14 nothrow 族对拍（cap=1 实测）
+### 2.2 `max_align_t`：C++14 nothrow 族对拍（本机实测；铁面整改后直接断言）
 
 | # | trait / 表达式（`M = cxx14::max_align_t`） | cxx14 | `std` 同类项 | 等级 | 证据 |
 |---|---|---|---|---|---|
 | 1 | `is_nothrow_default_constructible<M>` | 1 | 1 | A | p1、C++14 TU、C++98 单测 |
 | 2 | `is_nothrow_copy_constructible<M>` | 1 | 1 | A | 同上 |
-| 3 | `is_nothrow_move_constructible<M>` | 1 | 1 | A（cap=1；cap=0 见 §5 B-1） | p1、C++14 TU gated |
+| 3 | `is_nothrow_move_constructible<M>` | 1 | 1 | A（本机实测） | p1、C++14 TU 直接 `static_assert` |
 | 4 | `is_nothrow_copy_assignable<M>` | 1 | 1 | A | p1、C++14 TU、C++98 单测 |
-| 5 | `is_nothrow_move_assignable<M>` | 1 | 1 | A（cap=1；cap=0 见 B-1） | p1、C++14 TU gated |
+| 5 | `is_nothrow_move_assignable<M>` | 1 | 1 | A（本机实测） | p1、C++14 TU 直接 `static_assert` |
 | 6 | `is_nothrow_destructible<M>` | 1 | 1 | A | p1、C++14 TU、C++98 单测 |
 | 7 | `is_nothrow_constructible<M>` / `<M, const M&>` | 1 / 1 | 1 / 1 | A | p1、C++14 TU |
-| 8 | `is_nothrow_constructible<M, M>` / `<M, M&>` | 1 / 1 | 1 / 1 | A（cap=1；cap=0 为 B-1） | C++14 TU gated |
+| 8 | `is_nothrow_constructible<M, M>` / `<M, M&>` | 1 / 1 | 1 / 1 | A（本机实测） | C++14 TU 直接 `static_assert` |
 | 9 | `is_nothrow_constructible<M, int>` / `<M, long double>` / `<M, const M&, int>` / `<M, long double, long long, void*, fnptr>` | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | A | C++14 聚合不能括号构造，与 std C++14 一致 |
-| 10 | `is_nothrow_assignable<M&, const M&>` / `<M&, M&>` / `<M&, M>` | 1 / 1 / 1 | 1 / 1 / 1 | A（cap=1；cap=0 为 B-1） | p1、C++14 TU gated |
+| 10 | `is_nothrow_assignable<M&, const M&>` / `<M&, M&>` / `<M&, M>` | 1 / 1 / 1 | 1 / 1 / 1 | A（本机实测） | p1、C++14 TU 直接 `static_assert` |
 | 11 | `is_nothrow_assignable<M&, int>` | 0 | 0 | A | p1、C++14 TU |
-| 12 | `is_nothrow_assignable<M, const M&>`（右值目标；类赋值运算符可被右值调用） | 1 | 1 | A（cap=1；cap=0 为 B-1） | C++14 TU gated；std 同为 1 |
+| 12 | `is_nothrow_assignable<M, const M&>`（右值目标；类赋值运算符可被右值调用） | 1 | 1 | A（本机实测） | C++14 TU 直接 `static_assert`；std 同为 1 |
 | 13 | 平凡/布局家族 `is_trivial` / `is_standard_layout` / `is_trivially_copyable` 与可用性族 `is_default_constructible`/`is_copy_constructible`/`is_move_constructible`/`is_copy_assignable`/`is_move_assignable`/`is_destructible` | 全 1 | 全 1 | A | p1、C++14 TU、既有 1.1.3/1.1.4 单测 |
-| 14 | 析构族数组/cv/引用/指针/函数指针：`is_nothrow_destructible<M[2]>`、`<const M>`、`<volatile M>`、`<M&>`、`<M*>`、`<void(*)()>` | 全 1 | 全 1 | A（A3 exact 档） | C++14 TU（按 `CXX14_TEST_TT_A3_EXACT` 分档） |
+| 14 | 析构族数组/cv/引用/指针/函数指针：`is_nothrow_destructible<M[2]>`、`<const M>`、`<volatile M>`、`<M&>`、`<M*>`、`<void(*)()>` | 全 1 | 全 1 | A | C++14 TU 直接 `static_assert` |
 | 15 | 标量别名：`size_t`/`ptrdiff_t` 默认/拷贝构造、拷贝赋值、析构 | 全 1 | 全 1 | A | C++14 TU、C++98 单测（§2.4） |
 
 ### 2.3 `constexpr` / 聚合初始化 / `noexcept(...)` 表达式
@@ -74,36 +74,19 @@
 ### 2.4 标量别名（`size_t` / `ptrdiff_t`）
 
 - `std::is_same<cxx14::size_t, std::size_t>`、`std::is_same<cxx14::ptrdiff_t, std::ptrdiff_t>` 为真；`remove_cv` 类型对拍一致（C++14 TU）。
-- 标量不抛族：默认构造、拷贝构造、拷贝赋值、析构在 g++13/clang18 C++14 与 C++98 单测全为 1；移动构造/移动赋值在 C++14 cap=1 为 1（cap=0 回退档为 B-1，按 `CXX14_TEST_TT_A4_NOTHROW_EXACT` 分档），在 C++98 档「移动即拷贝」为 1（契约 B12/B21，与 `is_nothrow_copy_*` 同值）。
+- 标量不抛族：默认构造、拷贝构造、拷贝赋值、析构在 g++13/clang18 C++14 与 C++98 单测全为 1；移动构造/移动赋值在 C++14 直接 `static_assert` 对拍为 1（铁面整改后不再分档；旧 GCC 回退档 B-1 由 type_traits 1.1.5 表达式探针在合并后消除），在 C++98 档「移动即拷贝」为 1（契约 B12/B21，与 `is_nothrow_copy_*` 同值）。
 - 与 `std` 对拍：p1 中 `size_t`/`ptrdiff_t` 6 族与 std 逐值一致；`std::is_nothrow_*<std::max_align_t>` 与 cxx14 同值（均 trivial → 全 1）。
 
-### 2.5 旧编译器能力分档（真实档位与实测/依据）
+### 2.5 旧编译器能力背景（铁面整改后测试不再分档）
 
-| 档位 | 判定依据（`type_traits_probe.hpp`） | cstddef 相关语义 | 证据 |
-|---|---|---|---|
-| Clang 3+ / GCC 10+（`__has_builtin` 逐项）；GCC 13+/Clang + MSVC | `__is_nothrow_constructible`/`__is_nothrow_assignable` 等内建可得（GCC 13 实测全量 1，MSVC 全量内建）；MSVC 19.x 恒现代集 | C++14 精确（A3=1/A4 nothrow=1）；cstddef C++14 TU cap=1 路径 | p1（g++13/clang18 42/42）；CMake 探针 `A3=1 A4_move=1 A4_nothrow=1` |
-| **GCC 5–9**（无 `__has_builtin`，经典 `__has_nothrow_*` 回退） | `CXX14_TT_CLASSIC=1`；`NOTHROW_CONSTRUCTIBLE`/`NOTHROW_ASSIGNABLE` 未定义 | 默认/拷贝构造、拷贝赋值、析构不抛判定精确；`is_nothrow_move_*`、非拷贝形态 `is_nothrow_constructible`、全部 `is_nothrow_assignable` 保守假阴性（type_traits 1.1.4 **B-1**） | 1.1.4 `type_traits` 报告 §5 B-1（g++5/7/9 实测 main 65–68 项 nothrow_move）；p2 CLASSIC 模拟 3 项差异（§2.6） |
-| **GCC 10–12**（`__has_builtin` 有 `__is_constructible`/`__is_assignable`，无 `__is_nothrow_*`） | `CXX14_TT_CONSTRUCTIBLE=1`/`ASSIGNABLE=1`，`NOTHROW_*` 未定义（g++11.5 实测 `NOTHROW_CONSTRUCTIBLE=0`） | 同上：C++14 仅 nothrow_move 族保守（1.1.4 实测 g++11.5 main 68 项全为 nothrow_move），多实参构造精确；本模块 C++14 TU 按 `A4_NOTHROW_EXACT=0` 降级 | `docs/验证/1.1.4/type_traits.md` §5 B-1、`tests/cxx14/README.md`（g++11.5 A4 nothrow=0） |
-| **GCC 4.4–4.9 / Clang 3.4/3.8（C++98 档）** | `CXX14_TT_CLASSIC=1`（GCC4.x 无表达式探针；Clang 旧 `__has_builtin` 对类型 trait 返回 0，走经典回退/`__is_*` 关键字） | C++98 无 `noexcept` 关键字；不抛族按 `__has_nothrow_constructor/copy/assign` + 平凡析构近似。cstddef **跨档稳定值**：默认/拷贝/移动（=拷贝）构造、拷贝/移动（=拷贝）赋值、析构、`is_nothrow_constructible<M>`、`<M, const M&>` 为 1；`<M,int>`、`<M, long double>` 为 0；标量 6 族为 1 | 纯 C++98 单测 `cstddef_nothrow_test.cpp`（5 TEST）只锁稳定正值/负值，不锁 B-1 近似项；p2 CLASSIC 模拟与 normal 仅 3 项差异（下述） |
-| 任意 C++98（含 g++13/clang18 `-std=c++98`） | 无 `noexcept`/`decltype` 表达式探针（`CXX14_TT_CXX11=0`）；C++14 测试目录不注册（g++4.9 `__cplusplus` 为 201300L 等，见 `tests/cxx14/README.md`） | move 族=copy 族（契约 B12/B21）；`is_nothrow_destructible` 经典档按平凡析构近似（非平凡但 noexcept 的类会假阴性，属 type_traits 既有 B 类边界） | 纯 C++98 单测实际构建运行（g++13 `-std=c++98`）；p2 normal |
-
-### 2.6 C++98 探针 p2 与 CLASSIC 模拟差异
-
-`p2_cxx98_traits.cpp`（C++98 目标，29 行输出：sizeof/align、别名同型、21 项 trait）：normal 档 g++13 与 clang18 **0 差异**（`diff` 空）。CLASSIC 回退模拟（`CXX14_TT_CLASSIC=1`、`__has_builtin=0`）相对 normal 仅 3 项差异，均为**保守假阴性**（cxx14=0，std C++14 对应值为 1）：
-
-| 项 | normal | CLASSIC 模拟 | 方向 / 等级 |
-|---|---|---|---|
-| `is_nothrow_constructible<M, M&>` | 1 | 0 | 保守假阴性；B-1（1 元近似仅认 `const M&` 拷贝形态） |
-| `is_nothrow_assignable<M&, const M&>` | 1 | 0 | 保守假阴性；B-1（无 `__is_nothrow_assignable` 时恒 false） |
-| `is_nothrow_assignable<M&, M&>` | 1 | 0 | 保守假阴性；B-1 |
-
-其余 18 项 trait（含默认/拷贝/移动构造、拷贝/移动赋值、析构、`is_nothrow_constructible<M>`/`<M,const M&>`、负值 `<M,int>`、`<M&,int>`）与 normal 一致；**无任何假阳性**（trait 声称不抛但实际可抛）。
+- type_traits 在无 `__is_nothrow_*` 内建的旧 GCC（5–12）上对 nothrow move/assignable 存在保守假阴性（1.1.4 已登记 B-1）；铁面测试整改后 cstddef 测试**删除全部能力分档/条件守卫/`VALUE_EQ_IF`/`CXX14_TEST_TT_*` 注入宏**，C++14 TU 改为直接 `static_assert` 与直接运行期断言。本机 g++13/clang18 严格档实跑通过；type_traits 1.1.5 分支已补 C++14 表达式探针，合并后旧 GCC 5–12 自动精确。
+- C++98 单测只锁跨档稳定值（5 个 TEST：默认/拷贝/移动构造、拷贝/移动赋值、析构、`<M,const M&>` 为 1；`<M,int>`、`<M,long double>` 为 0；标量 6 族为 1），不锁 B-1 近似项；`p2_cxx98_traits.cpp` 探针记录保留在桌面 probes。
 
 ## 3. P0 判定：0 项（无修复）
 
 - **异常规范载体**：cstddef 公开面无用户声明函数 → 不存在 `noexcept`/`throw()` 声明与实现不一致；`max_align_t` 隐式特殊成员按 C++14 全为平凡且 `noexcept(true)`。
-- **trait 声称 nothrow ⇒ 可用且不抛**：`is_nothrow_*` 公开 trait 均与可用性族取交（源码审查 `type_traits.hpp` 公开定义：`is_nothrow_default_constructible = is_default_constructible && ...`、`is_nothrow_copy_* = is_copy_* && ...`、`is_nothrow_assignable = is_assignable && ...`；纯 C++98 单测 `NothrowClaimsImplyUsability` 锁定不变量）；`noexcept(...)` 表达式全部 `true` 与 trait 全 1 一致；C++14 对拍 42/42 无假阳性。
-- **移动/析构**：隐式移动=拷贝（平凡），`is_nothrow_move_*` 在 cap=1/现代档为 1；C++98 档 move=copy 语义等价（契约 B12/B21）；析构 `noexcept(true)`、`is_nothrow_destructible<M>` 全档 1。
+- **trait 声称 nothrow ⇒ 可用且不抛**：`is_nothrow_*` 公开 trait 均与可用性族取交（源码审查 `type_traits.hpp` 公开定义：`is_nothrow_default_constructible = is_default_constructible && ...`、`is_nothrow_copy_* = is_copy_* && ...`、`is_nothrow_assignable = is_assignable && ...`；纯 C++98 单测 `NothrowClaimsImplyUsability` 锁定不变量）；`noexcept(...)` 表达式全部 `true` 与 trait 全 1 一致；C++14 对拍（85 static_assert + 31 运行期断言）无假阳性。
+- **移动/析构**：隐式移动=拷贝（平凡），`is_nothrow_move_*` 直接对拍为 1；C++98 档 move=copy 语义等价（契约 B12/B21）；析构 `noexcept(true)`、`is_nothrow_destructible<M>` 全档 1。
 - **`throw()` 边界**：cstddef 无 `throw()` 函数声明（宿主头仅宏/typedef/聚合）；不存在 `throw()` 内可抛调用。
 - 结论：cstddef **无 P0**；不修改任何公开头/平台头。
 
@@ -111,7 +94,7 @@
 
 | 编号 | 边界 | 说明 / 方向 |
 |---|---|---|
-| **B-1** | GCC 5–12 回退档 nothrow move / nothrow assignable 保守假阴性 | type_traits 1.1.4 已登记（`docs/验证/1.1.4/type_traits.md` §5 B-1）：无 `__is_nothrow_constructible/_assignable` 内建时 `nothrow_assign_impl` 恒 false、1 元近似只认 `const M&`。cstddef C++14 TU 用 `CXX14_TEST_TT_A4_NOTHROW_EXACT` 分档降级（cap=0 不锁正值、不硬编码）；C++98 单测只锁跨档稳定值。type_traits 1.1.5 分支已补 `noexcept` 表达式探针使 GCC 5–12 精确（§7 跨模块） |
+| **B-1** | GCC 5–12 回退档 nothrow move / nothrow assignable 保守假阴性 | type_traits 1.1.4 已登记（`docs/验证/1.1.4/type_traits.md` §5 B-1）：无 `__is_nothrow_constructible/_assignable` 内建时 `nothrow_assign_impl` 恒 false、1 元近似只认 `const M&`。铁面整改后 cstddef C++14 TU 删能力分档，改为直接 `static_assert` 对拍（本机 g++13/clang18 通过）；C++98 单测只锁跨档稳定值。type_traits 1.1.5 分支已补 `noexcept` 表达式探针使 GCC 5–12 精确（§7 跨模块、§8） |
 | **B-2** | `max_align_t` 布局与 std 不同（B13） | 宿主 g++13：`sizeof(cxx14::max_align_t)=48`、4 成员（首成员 `long double`）vs `sizeof(std::max_align_t)=32`、2 成员；`alignof` 均 16；不抛语义不受影响。实现定义布局，非异常规范缺陷 |
 | **B-3** | C++98 无 `noexcept` 关键字/表达式/`constexpr` | C++98 档不写 `noexcept(...)` 对拍（探针与 C++14 测试仅在 C++14 模式运行）；C++98 单测以旧内建/平凡性近似及运行期可用性锁定。C++98 析构保守近似（非平凡但 noexcept 的析构判假）属 type_traits 既有 B 类边界 |
 | **B-4** | `constexpr` 聚合对象仅在 C++14 可写 | C++98 无 `constexpr`（语言级）；C++98 单测对应项为运行期聚合初始化/值初始化/拷贝/赋值/析构 |
@@ -124,13 +107,14 @@
 | 编号 | 内容 | 处置 |
 |---|---|---|
 | **P2-1** | 1.1.4 未成组锁定 `max_align_t` 的 nothrow 族、`noexcept(...)` 表达式、`constexpr` 聚合、标量别名 nothrow、`nullptr_t`/`byte` 不可导出 | 本轮新增 4 文件：C++14 对拍 TU（4 TEST）、纯 C++98 单测（5 TEST）、2 个负向用例 |
-| **P2-2** | 旧编译器回退档（GCC 5–12）的 C++14 能力分档证据 | C++14 TU 以 `CXX14_TEST_TT_A3_EXACT`/`CXX14_TEST_TT_A4_NOTHROW_EXACT` 常量分档（不写 `#if`/平台分支、不硬编码近似值），与 `tests/cxx14/README.md` 及 1.1.4 type_traits B-1 实测对齐；本机仅 g++13/clang18（两档 cap=1），**cap=0 降级路径为代码审查 + 1.1.4 实测依据，未在本机重跑真实 GCC 5–12**，已在 §6 如实记录（跨机矩阵时复核） |
+| **P2-2** | 旧编译器回退档（GCC 5–12）的 C++14 能力分档证据 | 已由铁面测试整改取消：C++14 TU 删除能力分档/条件守卫/`VALUE_EQ_IF`，改直接 `static_assert` 与运行期断言（见 §8）；旧 GCC 5–12 的 nothrow 精确性由 type_traits 1.1.5 表达式探针在合并后保证。 |
 
 ### 新增/修改文件清单
 
 | 文件 | 说明 |
 |---|---|
-| `tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp` | 新增；C++14 标准模式；`CstddefCxx14A5` 4 TEST：`NothrowSpecsOfMaxAlignMatchStd`、`AggregateConstructionAssignmentAndDestroyAreNoexcept`、`CvArrayReferencePointerFormsFollowStd`、`SizeAndPtrdiffAliasesAreScalarNothrow`；含 25 条 VALUE_EQ + 18 条能力分档 VALUE_EQ_IF + 2 条 TYPE_EQ + 33 条 static_assert（合计 78 条编译期断言）与 4 个运行期 TEST |
+| `tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp` | 新增（铁面整改后 431 行）；C++14 标准模式；`CstddefCxx14A5` 4 TEST：`NothrowSpecsOfMaxAlignMatchStd`、`AggregateConstructionAssignmentAndDestroyAreNoexcept`、`CvArrayReferencePointerFormsFollowStd`、`SizeAndPtrdiffAliasesAreScalarNothrow`；31 运行期断言 + 85 static_assert；能力分档宏/守卫已删（见 §8） |
+| `tests/unit/cxx14/cstddef_const_test.cpp`、`cstddef_ref_test.cpp`、`cstddef_special_members_test.cpp`、`cstddef_test.cpp`、`support_cstddef.hpp` | 修改 | 铁面整改：删 `CXX14_STD14_*`/`CXX14_TEST_*` 宏与旧 support include、无 `#if`；`std::` 对拍迁 cxx14 TU，单元改 `cxx14::size_t`/直接断言；见 §8 |
 | `tests/unit/cxx14/cstddef_nothrow_test.cpp` | 新增；纯 C++98；`CstddefNothrow` 5 TEST：`MaxAlignNothrowSpecialMemberTraitsAreTrue`、`MaxAlignNothrowConstructibleTraitsFollowAvailability`、`NothrowClaimsImplyUsability`、`ScalarAliasNothrowFamiliesAreTrue`、`MaxAlignSpecialMembersAreUsableAtRuntime` |
 | `tests/negative/cxx14/neg_cstddef_nullptr_t_not_exported.cpp` | 新增负向；`cxx14::nullptr_t` 必须编译失败（NEG-EXPECT 命中未声明/非成员诊断，NEG-LINE 同源） |
 | `tests/negative/cxx14/neg_cstddef_byte_not_exported.cpp` | 新增负向；`cxx14::byte` 必须编译失败 |
@@ -182,14 +166,30 @@ python3 tools/check_contract_refs.py --repo . --module cxx14 # 5 项，FAIL 0
   - `p1_cxx14_matrix.cpp`（g++13/clang18 `-std=c++14`）：`total=42 fails=0`；两编译器输出逐字节一致；布局行 `sizeof M=48 S=32 alignof M=16 S=16`。
   - `p2_cxx98_traits.cpp`（g++13/clang18 `-std=c++98`）：normal 输出 0 差异；CLASSIC 模拟 3 项保守差异（§2.6）。
   - `strict_hdr.cpp`：公开头严格模式组合 6/6 零诊断。
-- **构建环境限制**：本机无真实 GCC 4.4/4.8/5.4/7/9/11 与 MSVC；旧档结论基于 1.1.4 实测记录（g++ 多档）与模拟档，未在本机重新实测；C++14 TU 在 GCC 5–12 上按 `CXX14_TEST_TT_A4_NOTHROW_EXACT=0` 降级的运行期行为待跨机矩阵复核（预期 PASS：cap=0 正值断言均带 `cap==0 ||` 守卫，静态对拍退化为恒真）。
+- **构建环境限制**：本机无真实 GCC 4.4/4.8/5.4/7/9/11 与 MSVC；旧档结论基于 1.1.4 实测记录（g++ 多档）与模拟档，未在本机重新实测；铁面整改后 C++14 TU 已无能力分档/条件守卫（`CXX14_TEST_TT_*` 注入删除），直接断言在 g++13/clang18 严格档全过；旧 GCC 5–12 的 nothrow 精确性由 type_traits 1.1.5 表达式探针保证（见 §8）。
 
 ## 7. 跨模块发现与风险
 
-1. **type_traits 回退档 B-1（最重要）**：cstddef worktree 基线 type_traits 为 1.1.4（GCC 5–12 无 `__is_nothrow_*` 内建 → `is_nothrow_move_constructible/assignable`、非拷贝形态 `is_nothrow_constructible`、全部 `is_nothrow_assignable` 保守假阴性）。本模块 C++14 TU 按能力宏分档，当前基线 cap=0 时仅验证降级路径不硬编码。type_traits 1.1.5 分支（`ver115/type_traits`）已新增 C++14 表达式探针 `nothrow_ctor_expr_probe`/`nothrow_assign_expr_probe` 并在 GCC 5–12 启用；**合并后 CMake 探针 `CXX14_STD14_A4_NOTHROW_EXACT` 在 GCC 5–12 上变 1，本模块 C++14 TU 将自动收紧为全量精确对拍（无需改测试）**，请在集成构建时确认 GCC 5/7/9/11 上 `cstddef_cxx14_a5_nothrow_test` 全绿。
+1. **type_traits 回退档 B-1（最重要）**：cstddef worktree 基线 type_traits 为 1.1.4（GCC 5–12 无 `__is_nothrow_*` 内建 → `is_nothrow_move_constructible/assignable`、非拷贝形态 `is_nothrow_constructible`、全部 `is_nothrow_assignable` 保守假阴性）。铁面整改后本模块 C++14 TU 已删除能力分档/条件守卫，改为直接 `static_assert` 全量对拍（g++13/clang18 通过）；type_traits 1.1.5 分支（`ver115/type_traits`）已新增 C++14 表达式探针 `nothrow_ctor_expr_probe`/`nothrow_assign_expr_probe` 并在 GCC 5–12 启用；**合并后旧 GCC 5–12 自动精确**，请在集成构建时确认 GCC 5/7/9/11 上 `cstddef_cxx14_a5_nothrow_test` 全绿。
 2. **布局 B13 与 `max_align_t` 成员数**：cxx14 为 4 成员（`sizeof=48`），std 为 2 成员（`sizeof=32`），`alignof` 均 16；与 std 对拍时只比较异常规范/平凡性/对齐，不比较 `sizeof`/成员数；C++14 括号多参构造判定（`is_nothrow_constructible<M, long double,...>`）两侧均为 0，不受布局影响。
 3. **`noexcept` 表达式对 `std::declval` 的 clang 告警**：clang `-Wunevaluated-expression` 对 `noexcept(declval<size_t&>() = declval<size_t>())` 报错（内置标量赋值有副作用），C++14 TU 已删除该条标量 `noexcept` 赋值断言（由 trait 对拍与运行期可用性覆盖）；类类型赋值/析构表达式 clang 无告警。其它模块若写 `noexcept(declval<标量&>() = ...)` 需注意同一告警。
 4. **负向命名**：见 §5 注（`neg_cstddef_*` vs 范围字面 `cstddef*`），仅命名约定事项。
-5. **C++14 测试目录自动注册**：新增 `tests/cxx14/cstddef/` 由 `tests/CMakeLists.txt` GLOB_RECURSE 自动注册（CTest #317），无需改 CMake；旧编译器（g++4.9 等）自动不注册 C++14 目录，不引入新红。
+5. **C++14 测试目录自动注册**：新增 `tests/cxx14/cstddef/` 由 `tests/CMakeLists.txt` GLOB_RECURSE 自动注册，无需改 CMake；CMake/README 的 C++14 注册规则归 gate owner。
 
-> **五机汇总轮补充（2026-12-19，MSVC x86）**：`CstddefConst.MaxAlignObjectAddressSatisfiesAbiAlignment` 的栈上 `max_align_t buffer[2]` 在 MSVC x86 上地址仅 4 字节对齐（宿主 x86 栈仅保证 4 字节，非库缺陷；静态存储数组与堆分配按对象对齐）。已改为堆分配 `new cxx14::max_align_t[2]` 验证对齐（并释放），静态 const 数组检查保留；断言不变。
+> **五机汇总轮补充（2026-12-19，MSVC x86）**：`CstddefConst.MaxAlignObjectAddressSatisfiesAbiAlignment` 的栈上 `max_align_t buffer[2]` 在 MSVC x86 上地址仅 4 字节对齐（宿主 x86 栈仅保证 4 字节，非库缺陷；静态存储数组与堆分配按对象对齐）。已改为堆分配 `new cxx14::max_align_t[2]` 验证对齐（并释放），静态 const 数组检查保留；断言不变。铁面整改中同一测试的对齐断言保留，改用 `cxx14::max_align_t` 直接断言（见 §8）。
+
+## 8. 铁面测试整改（1.1.5，task-63）
+
+> 本节是铁面测试规范整改后的**最终测试面口径**；前文涉及能力分档、`CXX14_TEST_TT_*` 注入、旧机跳过等表述以本节为准（§2.5 原分档/CLASSIC 段已删并改写为背景）。
+
+- **规则与边界**：G1 统一口径（公开聚合头、直接断言、无 `#if`/平台/分支、无 `tests/support` 旧 helper、无 `cxx14::detail`、std 对拍只在 `tests/cxx14/cstddef/`、不弱化断言、库缺陷只报不改 `include/`）。
+- **迁移/删除/新增计数（cstddef 范围）**：
+  - 删除：`CXX14_STD14_*` 46 处、`CXX14_TEST_*` 36 处、旧 `tests/support` include 1 处、非 guard `#if` 1 处（HEAD → 现 0）；`CXX14_TEST_TT_A3_EXACT`/`CXX14_TEST_TT_A4_NOTHROW_EXACT`/`CXX14_TEST_HOST_FIRST`/`LIB_FIRST` 等能力/注入宏引用全部消除。
+  - 单元（`cstddef_const_test.cpp`、`cstddef_ref_test.cpp`、`cstddef_special_members_test.cpp`、`cstddef_test.cpp` + `support_cstddef.hpp`）：宿主 `std::size_t`/`std::ptrdiff_t` 同型断言迁至 cxx14 TU；单元改 `cxx14::size_t`/`cxx14::ptrdiff_t` 直接断言；`same_type` 匿名枚举改命名枚举/直接 `EXPECT_TRUE`；`support_cstddef.hpp` 保留 host-first/lib-first 辅助 TU 声明（`<stddef.h>`/`<cstddef>` 顺序探针），去旧 helper 依赖、guard 改 `CXX14_TESTS_*`。
+  - C++14 TU `cstddef_cxx14_a5_nothrow_test.cpp` 重写为自包含：删 `A5_STD_EQ`/`A5_STD_TYPE_EQ`/`A5_CAP_*`/`VALUE_EQ_IF` 等宏与能力分档；std 对拍（`std::max_align_t` 的 nothrow 族、`noexcept(...)`、cv/数组/引用/指针形态、标量 nothrow 族、`std::is_same` 宿主别名同型）全部直接 `static_assert`；运行期 `EXPECT_*` 直接断言（4 TEST/31 EXPECT/85 static_assert；431 行）。
+  - 断言计数（改动文件，HEAD→NOW）：EXPECT 194→190、static_assert 33→85、TEST 28→28（6 个 cstddef 范围文件；EXPECT 少量下降为 a5 条件闸门内运行期断言改为直接 `static_assert` 对拍，总断言 227→275）。
+- **验证（本机 Ubuntu aarch64，g++ 13.3.0 / clang++ 18.1.3）**：
+  - 严格档语法：45 个 G1 测试文件两编译器 × 两标准 0 fail。
+  - 构建/ctest：G1 41 目标两编译器 build_rc=0、0 warning；ctest **41/41 PASS**（cstddef 7 项：6 unit + 1 cxx14）。
+  - 闸门：purity G1 0 违规（全仓其余 1263 项非 G1，归对应 owner；日志 `/home/honor/桌面/tmp/cxx14-iron-probes/g1/purity-final.log`）。
+- **风险/剩余**：① 本机无旧 GCC4.4/3.4/5–12 与 MSVC 真机；旧机 C++98 单元可移植性按铁面规则静态审查 + 现代机严格档验证；GCC 5–12 C++14 精确性依赖 type_traits 1.1.5 合并；② 旧负向用例（`neg_cstddef_*`）未改、未重跑（G6/负向 owner）；③ `tests/support` 旧 helper、README、CMake 归 gate/lead；④ MSVC x86 堆分配注记保留。

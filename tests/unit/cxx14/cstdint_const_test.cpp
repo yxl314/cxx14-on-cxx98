@@ -131,24 +131,24 @@ TEST(CstdintConst, IntegralCategorySignAndWidthAttributes)
   EXPECT_TRUE((bool)(cxx14::is_unsigned<cxx14::uintmax_t>::value));
 
   // 精确宽度：sizeof 必须精确等于 N/8。
-  EXPECT_EQ(static_cast<std::size_t>(1), sizeof(cxx14::int8_t));
-  EXPECT_EQ(static_cast<std::size_t>(2), sizeof(cxx14::int16_t));
-  EXPECT_EQ(static_cast<std::size_t>(4), sizeof(cxx14::int32_t));
-  EXPECT_EQ(static_cast<std::size_t>(8), sizeof(cxx14::int64_t));
-  EXPECT_EQ(static_cast<std::size_t>(1), sizeof(cxx14::uint8_t));
-  EXPECT_EQ(static_cast<std::size_t>(2), sizeof(cxx14::uint16_t));
-  EXPECT_EQ(static_cast<std::size_t>(4), sizeof(cxx14::uint32_t));
-  EXPECT_EQ(static_cast<std::size_t>(8), sizeof(cxx14::uint64_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(1), sizeof(cxx14::int8_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(2), sizeof(cxx14::int16_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(4), sizeof(cxx14::int32_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(8), sizeof(cxx14::int64_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(1), sizeof(cxx14::uint8_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(2), sizeof(cxx14::uint16_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(4), sizeof(cxx14::uint32_t));
+  EXPECT_EQ(static_cast<cxx14::size_t>(8), sizeof(cxx14::uint64_t));
 
   // least/fast：宽度不小于 N 位（实现可更宽）。
-  EXPECT_GE(sizeof(cxx14::int_least8_t) * 8, static_cast<std::size_t>(8));
-  EXPECT_GE(sizeof(cxx14::int_least16_t) * 8, static_cast<std::size_t>(16));
-  EXPECT_GE(sizeof(cxx14::int_least32_t) * 8, static_cast<std::size_t>(32));
-  EXPECT_GE(sizeof(cxx14::int_least64_t) * 8, static_cast<std::size_t>(64));
-  EXPECT_GE(sizeof(cxx14::uint_fast8_t) * 8, static_cast<std::size_t>(8));
-  EXPECT_GE(sizeof(cxx14::uint_fast16_t) * 8, static_cast<std::size_t>(16));
-  EXPECT_GE(sizeof(cxx14::uint_fast32_t) * 8, static_cast<std::size_t>(32));
-  EXPECT_GE(sizeof(cxx14::uint_fast64_t) * 8, static_cast<std::size_t>(64));
+  EXPECT_GE(sizeof(cxx14::int_least8_t) * 8, static_cast<cxx14::size_t>(8));
+  EXPECT_GE(sizeof(cxx14::int_least16_t) * 8, static_cast<cxx14::size_t>(16));
+  EXPECT_GE(sizeof(cxx14::int_least32_t) * 8, static_cast<cxx14::size_t>(32));
+  EXPECT_GE(sizeof(cxx14::int_least64_t) * 8, static_cast<cxx14::size_t>(64));
+  EXPECT_GE(sizeof(cxx14::uint_fast8_t) * 8, static_cast<cxx14::size_t>(8));
+  EXPECT_GE(sizeof(cxx14::uint_fast16_t) * 8, static_cast<cxx14::size_t>(16));
+  EXPECT_GE(sizeof(cxx14::uint_fast32_t) * 8, static_cast<cxx14::size_t>(32));
+  EXPECT_GE(sizeof(cxx14::uint_fast64_t) * 8, static_cast<cxx14::size_t>(64));
 
   // 指针宽度：intptr_t/uintptr_t 与 void* 同宽；
   // 最大宽度：intmax_t 不小于任何整型别名的宽度。
