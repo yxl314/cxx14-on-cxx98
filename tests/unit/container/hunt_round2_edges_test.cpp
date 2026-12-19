@@ -9,7 +9,7 @@
 //
 // 契约来源：docs/test-contract/container-sequences.md、container-associative.md
 // （max_size 溢出 → length_error；vector<bool> 代理语义；异常保证；move-only 载体）。
-// 只使用模块聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用模块聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -268,8 +268,7 @@ TEST(ContainerHuntRound2, SelfAssignmentSwapAndEmptyContainerEdges)
 
   cxx14::vector<int> empty;
   empty.swap(empty);
-  /* 经别名做自赋值：避免 clang -Wself-assign-overloaded 把字面自赋值
-     提升为 -Werror（语义仍是自赋值）。 */
+  /* 经别名做自赋值：避免字面自赋值触发的告警（语义仍是自赋值）。 */
   cxx14::vector<int>& empty_self = empty;
   empty = empty_self;
   empty.erase(empty.begin(), empty.end());

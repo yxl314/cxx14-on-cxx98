@@ -10,7 +10,7 @@
 // 「透明比较器（is_transparent）成员模板按 C++14 语义启用」——带有嵌套
 // `is_transparent` typedef 的比较器使 find/count/lower_bound/upper_bound/
 // equal_range 的成员模板以异构键类型参与重载（无需先转换成 key_type）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

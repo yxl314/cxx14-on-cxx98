@@ -7,7 +7,7 @@
 // tuple 单元测试：tuple_cat 54 组合矩阵（单源 9 + 双源 45）与元素类型保留。
 // 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#18）。
 //
-// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>。纯 C++98；无平台/编译器分支。
+// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>。纯 C++98。
 // 矩阵口径：单源元数 0~8（9 组）+ 双源 (a,b) 且 a+b <= 8（45 组）；
 // 结果元素类型 = 源 tuple 的 tuple_element（不 decay），写结果即写源。
 

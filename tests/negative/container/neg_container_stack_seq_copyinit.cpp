@@ -4,8 +4,8 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 负向用例：`stack(const Container&)` 必须 explicit（C++14 [stack.defn] /
-// GCC 6.4 `explicit stack(const _Sequence&)`）；底层容器不得隐式转换为 stack。
+// 负向用例：`stack(const Container&)` 必须 explicit（C++14 [stack.defn]）；
+// 底层容器不得隐式转换为 stack。
 #include <cxx14/container/container.hpp>
 
 int main()

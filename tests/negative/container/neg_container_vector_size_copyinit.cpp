@@ -4,8 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 负向用例：`vector(size_type)` 必须 explicit（C++14 [vector.cons] /
-// GCC 6.4 `explicit vector(size_type, const allocator_type& = ...)`）。
+// 负向用例：`vector(size_type)` 必须 explicit（C++14 [vector.cons]）。
 // 单参 copy-init `vector<int> v = 3;` 不得隐式转换；须写 `vector<int> v(3)`。
 #include <cxx14/container/container.hpp>
 

@@ -10,7 +10,7 @@
 // 与 §1.2/§1.3 中 move-only 相关语义（erase/insert 的载体移动）。
 // 编译失败面（emplace 第 9 元、move-only 经拷贝入口）由 tests/negative 固化，
 // 本 TU 只锁定正向可观察语义。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -133,8 +133,8 @@ TEST(SeqBoundaries, MoveOnlyElementsUseTagEntry)
 // CONTRACT: container-sequences:123
 // B 类继承边界：forward_list::splice_after 的**合法空区间**形态
 // (before_begin(), begin()) 在两侧都必须是 no-op。
-// 注：契约 §1.7 #123 记录的最左形态 (before_begin(), before_begin()) 与上游
-// libstdc++ 同源、会触发继承泄漏，按契约不写会泄漏的回归用例；此处锁定合法形态。
+// 注：契约 §1.7 #123 记录的最左形态 (before_begin(), before_begin()) 会触发
+// 继承泄漏，按契约不写会泄漏的回归用例；此处锁定合法形态。
 TEST(SeqBoundaries, ForwardListSpliceAfterLegalEmptyRange)
 {
   cxx14::forward_list<int> target;
@@ -184,8 +184,8 @@ TEST(SeqBoundaries, DequeShrinkToFitCopySemantics)
 }
 
 // CONTRACT: container-sequences:125
-// B 类继承基线：max_size() 采用底层 new_allocator 口径（本库与 GCC 6.4 一致，
-// 不按现行 libstdc++ 的 PTRDIFF_MAX 收窄）。测试只锁定契约写明的公式/关系与
+// B 类继承基线：max_size() 采用底层 allocator 口径（本库契约口径，
+// 不按 PTRDIFF_MAX 收窄）。测试只锁定契约写明的公式/关系与
 // 稳定性，不对其它容器硬编码实现数值。
 TEST(SeqBoundaries, MaxSizeInheritedBaseline)
 {

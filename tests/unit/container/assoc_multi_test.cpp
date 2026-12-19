@@ -9,7 +9,7 @@
 // 契约来源：docs/test-contract/container-associative.md §1.1 的 A/B 行
 // （#1–#8、#10、#11；多重容器语义：等价键可重复、insert 返回 iterator、
 // count/equal_range 返回多个、比较按多重集）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

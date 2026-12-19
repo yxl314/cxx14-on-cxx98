@@ -8,7 +8,7 @@
 //
 // 契约来源：docs/test-contract/container-associative.md §1.3（行 27–30；适配器
 // 并入本任务序列半区）。A 类（B：tag 载体 / 0~8 元 emplace / 比较器口径）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

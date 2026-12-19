@@ -14,7 +14,7 @@
 //     [unord.req]/[unord.map.cons] 等）；
 //   * 行 10/24（分配器感知）：`get_allocator()` 返回构造用分配器，桶/节点分配
 //     记在传入 allocator 上，失败路径不泄漏。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

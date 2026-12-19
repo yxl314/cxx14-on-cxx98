@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 负向用例：forward_list 无 push_back/pop_back（单向链表只在头部操作的
-// C++14 契约；与参考实现一致，证明本库未额外扩展）。
+// C++14 契约；与标准一致，证明本库未额外扩展）。
 #include <cxx14/container/container.hpp>
 
 int main()

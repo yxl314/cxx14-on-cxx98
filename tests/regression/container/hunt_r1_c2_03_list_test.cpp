@@ -13,8 +13,8 @@
 // `propagate_on_container_move_assignment`（POC-MA）。此前该判据恒 false，list
 // 的 tag 移动赋值总走「运行期 allocator 相等性」分派，缺陷被掩盖。POC-MA 探测
 // 生效后，POC-MA=true 的有状态分配器会进入 `_M_move_assign(list&, true_type)`
-// 真分支——该分支只 `_M_clear()+_M_steal_nodes()`，没有 GCC 6.4 等价处的
-// `std::__alloc_on_move`：目标接管源节点却仍持有**目标旧分配器实例**，节点最终
+// 真分支——该分支只 `_M_clear()+_M_steal_nodes()`，没有等价处的
+// `__alloc_on_move`：目标接管源节点却仍持有**目标旧分配器实例**，节点最终
 // 由错误实例释放（有状态分配器下 UB / 分账不平），且 `get_allocator()` 不是源
 // 分配器，违反 [container.requirements.general]/11。
 //
@@ -31,7 +31,7 @@
 //     id 的释放账上 → 不平；若传播发生在 `_M_clear()` 之前，目标旧节点会被错误
 //     id 释放 → 同样不平）。
 //
-// 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
+// 纯 C++98、只用 gtest 断言。
 
 #include <gtest/gtest.h>
 

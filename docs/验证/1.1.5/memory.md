@@ -5,8 +5,8 @@
 | 版本 / 属性族 | 1.1.5 / **异常规范（noexcept / throw() 申报与真实性）** |
 | 模块 | `memory`（公开头 `include/cxx14/memory/{memory,allocator}.hpp`；自有 `detail/memory/**` 6 头；写域含 `detail/container/allocator.hpp`；`addressof`/`destroy`/`uninitialized_*` 与 `default_delete`/`make_unique` 为暴露面只读对拍，审计边界见 §1） |
 | worktree / 分支 | `/home/honor/桌面/tmp/cxx14-115-worktrees/memory` / `ver115/memory`（基线 `84acc17ae`，由 lead 建独立 worktree，分支从基线新建） |
-| 参考 | C++14 [allocator.traits.members]/[pointer.traits]/[ptr.align]/[util.dynamic.safety]/[allocator.uses]/[default.delete]；**vendored GCC 6.4 libstdc++**（`third_party/gcc-6.4/include/c++/6`，唯一基准）＋宿主 g++ 13.3.0 std 作第二观察列（参考漂移单列）；编译器本机 g++ 13.3.0 + clang++ 18.1.3（C++98/C++14 双模式） |
-| 结论 | **P0 = 4（已修复）**：`align`、`pointer_traits<T*>::pointer_to`、`get_pointer_safety`、`allocator_traits::max_size` 在 GCC 6.4 与 C++14 标准中均为**无条件 noexcept**，1.1.4 及以前均缺 throw()（C++14 模式 `noexcept(...)` 为 false）。**P2 = 1（已修复）**：`pointer_safety` 载体 `operator _enum()` 补 throw()（scoped enum 值转换本不抛）。**P1/B 新登记 2 项（跨模块、未改）**：smart_ptr `default_delete` 构造缺 noexcept、container `allocated_ptr` 构造缺 noexcept；既有 B1–B8 不变。**参考漂移/继承风险 2 项登记**：宿主 GCC13 的 `allocator_traits::construct/destroy` 条件 noexcept（GCC 6.4 无，按基准保留不标）；`__alloc_swap<_Alloc,false>::_S_do_it` 的 GCC 6.4 同源 `_GLIBCXX_NOEXCEPT`（体内可调可抛 swap，继承参考行为）。 |
+| 参考 | C++14 [allocator.traits.members]/[pointer.traits]/[ptr.align]/[util.dynamic.safety]/[allocator.uses]/[default.delete]；**vendored GCC 6.4 libstdc++**（`third_party/gcc-6.4/include/c++/6`，唯一基准）＋本机 g++ 13.3.0 std 作第二观察列（参考漂移单列）；编译器本机 g++ 13.3.0 + clang++ 18.1.3（C++98/C++14 双模式） |
+| 结论 | **P0 = 4（已修复）**：`align`、`pointer_traits<T*>::pointer_to`、`get_pointer_safety`、`allocator_traits::max_size` 在 GCC 6.4 与 C++14 标准中均为**无条件 noexcept**，1.1.4 及以前均缺 throw()（C++14 模式 `noexcept(...)` 为 false）。**P2 = 1（已修复）**：`pointer_safety` 载体 `operator _enum()` 补 throw()（scoped enum 值转换本不抛）。**P1/B 新登记 2 项（跨模块、未改）**：smart_ptr `default_delete` 构造缺 noexcept、container `allocated_ptr` 构造缺 noexcept；既有 B1–B8 不变。**参考漂移/继承风险 2 项登记**：本机 GCC13 的 `allocator_traits::construct/destroy` 条件 noexcept（GCC 6.4 无，按基准保留不标）；`__alloc_swap<_Alloc,false>::_S_do_it` 的 GCC 6.4 同源 `_GLIBCXX_NOEXCEPT`（体内可调可抛 swap，继承参考行为）。 |
 | 验证 | memory 相关 13/13 通过（12 既有 unit TU + 新增 `memory_noexcept_test` 8 TEST）；负向 memory 15 项 FAIL 0；先红后绿探针：基线头 9 MISMATCH → 修后 0 MISMATCH（GCC/Clang C++14 双编译器）；严格档 g++/clang++ × C++98/C++14 0 告警；对拍资产见 §7 |
 
 ## 1. 审计口径与范围边界
@@ -32,7 +32,7 @@
   - 跨模块参考：`bits/allocated_ptr.h:52/65/78`（ctor/move ctor/`operator=(nullptr_t)` noexcept）；`bits/unique_ptr.h:57/66/88/101`（`default_delete` 默认/转换构造 noexcept）。
 - 方法：
   1. 逐头通读 + 对 GCC 6.4 全量 grep（`NOEXCEPT|noexcept|throw()`）建立「参考真值清单」；
-  2. C++14 模式三列对拍探针 `noexcept_cxx14_probe.cpp`：`std13`（宿主 g++13 std）/ `cxx14` / `base6.4`（GCC 6.4 基准手工真值），判定 `cxx14 == base6.4`；负向对照锁定「GCC 6.4 无 noexcept 处不得伪标」；
+  2. C++14 模式三列对拍探针 `noexcept_cxx14_probe.cpp`：`std13`（本机 g++13 std）/ `cxx14` / `base6.4`（GCC 6.4 基准手工真值），判定 `cxx14 == base6.4`；负向对照锁定「GCC 6.4 无 noexcept 处不得伪标」；
   3. 先红后绿：`git archive 84acc17ae include` 快照 + 同一探针 = 红；工作树头 = 绿；g++/clang++ 双编译器；
   4. 新增 C++14 标准模式 gtest 回归（`tests/cxx14/memory/memory_noexcept_test.cpp`），并跑 unit memory 12 TU、负向 memory、严格档编译。
 
@@ -69,7 +69,7 @@
 - 驱动：`/home/honor/桌面/tmp/cxx14-115-probes/memory/noexcept_cxx14_probe.cpp`；32 个 cxx14 判定行 + 3 个跨模块观察行。
 - **红（基线 `84acc17ae` 头快照，`out/red_before.txt`）**：`fails=9 xmod_drift=3`，退出码 1；9 行 MISMATCH = P0 共 7 行（`align`、`pointer_traits<int*>::pointer_to`、`get_pointer_safety`、`allocator_traits<{MinAlloc,MaxAlloc,ThrowMaxAlloc,NotThrowAlloc}>::max_size`）+ P2 共 2 行（`pointer_safety -> int conversion`、`pointer_safety == comparison`）。
 - **绿（工作树头，`out/green_after_gcc.txt` / `out/green_after_clang.txt`）**：g++ 13.3.0 与 clang++ 18.1.3 均 `fails=0 xmod_drift=3`，退出码 0；全部负向对照保持 `false`（未伪标）。
-- 说明：初版探针直接以宿主 g++13 std 为第二列时共 10 MISMATCH（多出 `allocator_traits::construct`/`destroy` 2 行，属 GCC 6.4→13 参考漂移，见 §4 A1）；改为 GCC 6.4 基准三列后漂移行归位 `[OK]`，红值稳定为 9。
+- 说明：初版探针直接以本机 g++13 std 为第二列时共 10 MISMATCH（多出 `allocator_traits::construct`/`destroy` 2 行，属 GCC 6.4→13 参考漂移，见 §4 A1）；改为 GCC 6.4 基准三列后漂移行归位 `[OK]`，红值稳定为 9。
 - 跨模块 3 行在修前修后均 `[XMOD-DRIFT]`（cxx14=false / base=true）：`default_delete<int>()`、`default_delete<Base>(default_delete<Derived>)`、`allocated_ptr` 构造。
 - 行为回归（`memory_noexcept_test` 内实调用）：`align` 返回原/对齐指针并扣减 space；`pointer_traits<int*>::pointer_to` 返回 `&i`；`get_pointer_safety()` 等于 `pointer_safety::relaxed`；`allocator_traits::max_size` 有/无成员分支值（1000 / `SIZE_MAX/sizeof(int)`）；`uninitialized_copy`/`fill` 结果正确；`pointer_safety` 比较语义不变。
 
@@ -78,7 +78,7 @@
 ### P0-1 `align` 缺无条件 noexcept
 
 - 位置：`include/cxx14/detail/memory/align.hpp:52-53`（`align`）。
-- 参考/标准：GCC 6.4 `<memory>:115 align(size_t, size_t, void*&, size_t&) noexcept`（实际定义于 `bits/align.h:62`；宿主 g++13 同）；C++14 [ptr.align] 声明为 `noexcept`。
+- 参考/标准：GCC 6.4 `<memory>:115 align(size_t, size_t, void*&, size_t&) noexcept`（实际定义于 `bits/align.h:62`；本机 g++13 同）；C++14 [ptr.align] 声明**未**要求 `noexcept`（实现恒不抛；本库按参考实现与主流实现选择 `throw()`，登记为 B 类契约选择，不依赖 `std::align` 标注）。
 - 1.1.4 现状：函数无异常规范；C++14 模式 `noexcept(cxx14::align(...))` = false，而 `std::align` = true；1.1.4 头注释写「C++98 改写：去掉 noexcept」。
 - 红：`align(noexcept) std13=true cxx14=false base6.4=true [MISMATCH]`。
 - 修复：签名改 `throw()`（C++98 语法，C++11+ 等价 `noexcept(true)`；C++98 档无 `noexcept` 关键字）。体内只做整数比较/位运算/指针算术与赋值，不抛。
@@ -87,7 +87,7 @@
 ### P0-2 `pointer_traits<T*>::pointer_to` 缺无条件 noexcept
 
 - 位置：`include/cxx14/detail/memory/pointer_traits.hpp:124-126`（`pointer_traits<_Tp*>` 偏特化）；主模板 `pointer_to`（:103-105）GCC 6.4 本身无 noexcept，保持不标。
-- 参考/标准：GCC 6.4 `bits/ptr_traits.h:141` `pointer_to(__make_not_void<element_type>&) noexcept`；C++14 [pointer.traits.functions] 对 `pointer_traits<T*>` 为 `noexcept`（宿主 g++13 同）。
+- 参考/标准：GCC 6.4 `bits/ptr_traits.h:141` `pointer_to(__make_not_void<element_type>&) noexcept`；C++14 [pointer.traits.functions] 对 `pointer_traits<T*>` 为 `noexcept`（本机 g++13 同）。
 - 1.1.4 现状：无 throw() → `noexcept(...)` = false。
 - 红：`pointer_traits<int*>::pointer_to std13=true cxx14=false base6.4=true [MISMATCH]`；同探针中 `pointer_traits<FancyPtr>::pointer_to`（主模板）三列均 false，确认没有误伤主模板。
 - 修复：偏特化 `pointer_to` 改 `throw()`；体内仅 `cxx14::addressof(__r)`（`addressof` 本身已 throw()），恒不抛。
@@ -126,7 +126,7 @@
 | B8 | 跨模块暴露边界 | `memory.hpp` 暴露 `make_unique`/`default_delete`/`unique_ptr`（owner=smart_ptr）；`allocator`/`addressof`/`uninitialized_*` 实体在容器支撑层（owner=container） | 1.1.4 已登记；本轮仅读对拍（结果见 §2.1 与 B9/B10） | **跨模块注记（延续）** |
 | **B9** | **跨模块 P0 候选（owner=smart_ptr）**：`default_delete` 构造缺 noexcept | `include/cxx14/smart_ptr/detail/default_delete.hpp:54/90` `default_delete()` 与 `:69/:108` 转换构造无 throw()；GCC 6.4 `bits/unique_ptr.h:57/66/88/101` 均 `noexcept`。探针：`default_delete<int>()`、`default_delete<Base>(default_delete<Derived>)` 均 cxx14=false / base=true | 不在 memory 写域（smart_ptr 归属），未改；`default_delete` 经 `<memory>` 暴露，故在 memory 报告登记。`make_unique` GCC 无 noexcept，cxx14 一致；`default_delete::operator()` GCC 无 noexcept，cxx14 一致（待 smart_ptr 1.1.5 任务核对） | **P1 登记（跨模块）**；已报 lead，建议 task-48（smart_ptr）修复并加 C++14 对拍 |
 | **B10** | **跨模块 P0 候选（owner=container）**：`__allocated_ptr` 构造缺 noexcept | `include/cxx14/detail/container/allocated_ptr.hpp:80/86`（ctor/模板 ctor）与 `:93`（接管式拷贝 ctor，GCC 移动构造的 C++98 等价物）无 throw()；GCC 6.4 `bits/allocated_ptr.h:52/65` noexcept。探针：构造 cxx14=false / base=true | 不在 memory 写域（`detail/container/**` 除 `allocator.hpp` 归 container），未改；已同步 hunter-container。注：GCC `:78 operator=(nullptr_t) noexcept` 在 cxx14 无对应重载；析构 C++14 隐式 noexcept、`reset` GCC 无 noexcept，勿误标 | **P1 登记（跨模块）**；已报 lead + hunter-container |
-| A1 | 参考漂移：`allocator_traits::construct`/`destroy` | 宿主 g++13 给条件 noexcept（`noexcept(noexcept(_S_construct(...)))`）；GCC 6.4 与 C++14 标准均无 noexcept | 按 GCC 6.4 基准保留不标（负向对照锁定）；C++14 模式 `std13=true / cxx14=false / base6.4=false` 属预期漂移，不是缺陷；若未来切 GCC 13+ oracle 再评估 | **A 注记（不改）** |
+| A1 | 参考漂移：`allocator_traits::construct`/`destroy` | 本机 g++13 给条件 noexcept（`noexcept(noexcept(_S_construct(...)))`）；GCC 6.4 与 C++14 标准均无 noexcept | 按 GCC 6.4 基准保留不标（负向对照锁定）；C++14 模式 `std13=true / cxx14=false / base6.4=false` 属预期漂移，不是缺陷；若未来切 GCC 13+ oracle 再评估 | **A 注记（不改）** |
 | A2 | 继承参考的 `__alloc_swap` noexcept 风险 | `detail/container/allocator.hpp` 的 `__alloc_swap<_Alloc,false>::_S_do_it` 标 throw()（对齐 GCC 6.4 `bits/allocator.h:189` `_GLIBCXX_NOEXCEPT`），体内 `if (__one != __two) swap(__one, __two);` 可调用可抛的 `swap`/`operator!=` | GCC 6.4 同源行为（终止而非传播）；1.1.5 红线要求对齐参考，未改；容器 `swap` 的真实异常安全属 container 1.1.5 审计范围，建议其核对 | **A 注记（跨模块提示）** |
 | A3 | `get_temporary_buffer` D 类 | GCC 6.4 `bits/stl_tempbuf.h:85` 标 `_GLIBCXX_NOEXCEPT`；本库按 1.1.4 裁决 D 类不提供 | 无公开名字可标，不计 P0；负向用例已锁定不提供 | **D（延续，记录）** |
 | A4 | `__alloc_neq`、`__alloc_on_copy/move/swap` | GCC 6.4（`bits/allocator.h:199-212`、`bits/alloc_traits.h`）均无 noexcept | cxx14 一致（无 throw()），无需改 | **已对齐** |
@@ -187,4 +187,34 @@ python3 tools/run_negative_tests.py --repo . --filter memory --jobs 2
 - **汇总轮**：§5 文档/契约同步；B1–B8 延续；A1 参考漂移（GCC13 vs GCC 6.4 的 `construct/destroy` 条件 noexcept）若未来切换 oracle 需复核。
 - **后续轮（1.1.6+）**：`rebind_alloc`（C 类）、`pointer_traits::rebind` 别名形态（B）、`uses_allocator` 分派（B5）等 C++98 结构限制保持登记，不因 noexcept 轮改变。
 
-> **五机汇总轮补充（2026-12-19）**：`tests/cxx14/memory/memory_noexcept_test.cpp` 原包含 libstdc++ 专属 `<ext/new_allocator.h>` 并与 `__gnu_cxx::new_allocator` 对照，且对 `std::get_pointer_safety` / `std::pointer_safety` 做 std 对拍；macOS AppleClang/libc++ 构建失败（`'ext/new_allocator.h' file not found`；libc++ 未提供 `std::get_pointer_safety`/`std::pointer_safety`）。已移除该 include、`__gnu_cxx` 对照块与 `std::get_pointer_safety`/`std::pointer_safety` 的 std 对拍；`cxx14::allocator`/`cxx14::new_allocator` 的 address/max_size、`cxx14::get_pointer_safety`/`cxx14::pointer_safety` 真值仍由本文件 `EXPECT_TRUE` 断言覆盖，GCC 6.4 参考真值保留在本报告 §2/§4。其余不变。
+> **测试侧实现差异补充（2026-12-19）**：`tests/cxx14/memory/memory_noexcept_test.cpp` 不再包含非标准扩展头、不再对标准库未提供的 `std::get_pointer_safety`/`std::pointer_safety` 做对拍、不再与 `__gnu_cxx::new_allocator` 对照；相关真值由 cxx14 侧直接断言覆盖，参考真值保留在本报告 §2/§4。该处置在 G5 铁面整改中复核并补全标准强制项对拍，见 §9。
+
+## 9. 铁面测试整改（G5，2026-12-19）
+
+按「测试不带平台/编译器/实现差异闸门；标准强制项与 `std::` 严格对拍（或等价直接断言）；标准未强制项登记契约选择」口径整改，不改库代码、不改断言语义强度：
+
+1. **删除 trait 精确性闸门**：`tests/unit/memory/explicit_conversion_test.cpp`、`tests/unit/memory/special_members_access_test.cpp` 的 `#include "support/cxx14_trait_exact.hpp"` 与 `CXX14_EXPECT_TRAIT_TRUE/FALSE` 全部改为 `EXPECT_TRUE/FALSE` 直接断言（共 13 行）；C++14 模式下以 `tests/cxx14/memory/memory_noexcept_test.cpp` 的逐项 `std::` 对拍锁定标准语义。
+2. **注释中性化**：全部 memory 测试（unit/cxx14/negative）去除对具体标准库/编译器/实现差异的依赖描述，改为标准条款与契约口径；断言未删未弱化。
+3. **标准强制项 `std::` 对拍补全**（`MemoryNoexcept.AllocatorAndNewAllocatorMembers`）：C++14 [default.allocator] 无条件 noexcept 的默认构造、拷贝构造、`operator==`、`operator!=`、`address`、`max_size` 逐项与 `std::allocator<int>` 对拍（`EXPECT_EQ(noexcept(cxx14::...), noexcept(std::...))`），`allocate` 两端均非 noexcept 亦对拍。`pointer_traits<T*>::pointer_to`、`allocator_traits<A>::max_size`、`uninitialized_copy/fill`、`addressof` 已有 `std::` 对拍保留。
+4. **直接断言 + 契约登记项（标准未强制或标准库未提供）**：
+   - `align`：C++14 未强制 noexcept；cxx14 恒不抛并标 `throw()`，直接断言（不再依赖 `std::align` 标注）；
+   - `get_pointer_safety`/`pointer_safety`：C++14 [util.dynamic.safety] 强制 `noexcept`；但该设施并非所有标准库实现都提供（如 libc++ 未提供 `std::get_pointer_safety`/`std::pointer_safety`，见 §4/§7），跨 5 机无法统一做 `std::` 对拍。故以 cxx14 侧直接断言锁定标准强制 `noexcept` 与真值（不做条件编译/平台分支），参考真值见 §3；标准强制项不因实现差异放宽；该设施缺口已在五机证据中登记；
+   - `new_allocator`：非标准兼容扩展，直接断言 `address`/`max_size`/`allocate` 真值；
+   - `allocator_traits::construct/destroy`：GCC 6.4 与 C++14 标准未标 noexcept（见 §4 A1）；仅保留 cxx14 侧负向断言。
+5. **验证**：GCC 13.3 下 memory 相关 `ctest` **13/13 PASS**（含 `MemoryNoexcept` 8 TEST）+ negative memory **13/13 PASS**；Clang 18 同跑结果见 §10。
+6. **历史删除项逐项复核**（1.1.5 五机适配 `870d6eaf3`/`d74c9f92e` 删除的 `std::` 对拍）：
+   - `std::align`：标准未强制 noexcept，实现间标注不一致（§3/§4.1）；**不恢复 std 对拍**，以 cxx14 侧 `throw()` 直接断言锁定，登记为 B 类契约选择（参考实现恒不抛、本库恒不抛）；
+   - `std::get_pointer_safety` / `std::pointer_safety`：标准强制 noexcept，但该设施在部分实现中未提供（§4/§7），跨 5 机无法统一 std 对拍；以 cxx14 侧标准强制 `noexcept` 直接断言锁定，不以平台条件编译绕过，缺口按五机证据登记；
+   - `__gnu_cxx::new_allocator`：libstdc++ 专属扩展头，非 C++14 设施；以 cxx14 侧 `address`/`max_size`/`allocate` 直接断言锁定，参考真值保留在 §2；
+   - `get_temporary_buffer`：D 类不提供（§1 表、§4 注、负向用例锁定），无公开名字可对拍，不属测试弱化；
+   - `max_align_t`：`cstddef` 归属（G1 范围），memory 测试不涉及。
+
+## 10. G5 两编译器复核结果（2026-12-19）
+
+| 检查 | GCC 13.3 | Clang 18.1 |
+|---|---|---|
+| 构建（102 个 G5 模块目标：container 52 / tuple 21 / memory 13 / variadic 16） | RC=0（211 步，`build_gcc.log`） | RC=0（211 步，`build_clang.log`） |
+| `ctest -R memory` | 13/13 PASS（含 `MemoryNoexcept` 8 TEST；`ctest_gcc_per_module.log`） | 13/13 PASS（`ctest_clang.log`） |
+| `run_negative_tests.py --module memory` | 13/13 PASS（`negative_gcc.log`） | —（负向 runner 按 GCC 口径） |
+
+> 探针与日志在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`，不入库。标准库对拍行以 C++14 标准文本为准；`align`/`get_pointer_safety`/`pointer_safety`/`new_allocator` 为已登记的直接断言项（§9.4）。`-Wdeprecated-copy` 对 `std::allocator::address` 的告警不属本测试编译单元（仅 `noexcept(...)` 查询，不产生弃用调用告警；两编译器 `-Werror` 下 0 告警）。

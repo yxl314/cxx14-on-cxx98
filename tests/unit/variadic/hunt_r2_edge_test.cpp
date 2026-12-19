@@ -116,7 +116,6 @@ TEST(HuntR2VariadicEdge, DeepTable200) {
   EXPECT_TRUE((!cxx14::contains<Deep200, double>::value));
   EXPECT_TRUE((cxx14::tuple_size<cxx14::push_back<Deep200, char>::type>::value == 201));
   // 注：concat<Deep200,Deep200> 生成 400 元表，tuple_size 递归 400 层，超出
-  // clang 3.8 默认 -ftemplate-depth=256（编译器限制，非库缺陷；-ftemplate-depth
-  // 提升后可编译，见报告）。
+  // 部分旧实现的默认模板实例化深度（实现限制，非库缺陷；提升深度后可编译）。
 }
 

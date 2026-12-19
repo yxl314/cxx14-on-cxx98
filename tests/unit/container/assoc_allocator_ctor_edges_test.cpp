@@ -13,7 +13,7 @@
 //     allocator 释放，禁止跨 allocator deallocate 的 UB）。
 // 有状态分配器按运行期 id 判等；断言：元素/顺序、源变空、目标分配器实例、
 // 按 id 分账配平（跨 allocator 释放会破坏分账）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

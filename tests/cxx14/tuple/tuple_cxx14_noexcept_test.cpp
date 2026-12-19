@@ -8,13 +8,13 @@
 //
 // 对拍口径：C++14 标准模式下直接用 `noexcept(expr)` 与 `std::` 同名表达式
 // 对拍（1.1.5 异常规范主题的核心证据形式）。
-//   * P0 修复行（get / tie / forward_as_tuple / tuple<>::swap）：GCC 6.4 与
-//     std 同为无条件 noexcept；cxx14 现为 true，且与 std 逐项相等；
-//   * B 类边界行（GCC 6.4 为条件 noexcept 的构造/赋值/swap、隐式特殊成员与
+//   * P0 修复行（get / tie / forward_as_tuple / tuple<>::swap）：标准与 std 同为
+//     无条件 noexcept；cxx14 现为 true，且与 std 逐项相等；
+//   * B 类边界行（C++14 为条件 noexcept 的构造/赋值/swap、隐式特殊成员与
 //     用户提供构造）：cxx14 侧按 C++98 纪律不写 throw()（避免对可能抛出的
 //     元素/比较器 terminate），故为 false；以 EXPECT_FALSE 锁定“不越界”。
-//     其中 swap 族与 trait 族在 libstdc++ 13 下 std 为 true（条件表达式在
-//     int/long 下成立），属已登记 B 边界；
+//     其中 swap 族与 trait 族在 std 下常为 true（条件表达式在 int/long 下
+//     成立），属已登记 B 边界；
 //   * trait 对拍：is_nothrow_* 与容器实际操作一致性；tag 移动模型下
 //     `is_nothrow_move_constructible<tuple<T>>` 的固有差异（TMNCC/TMNCS）单列。
 //
@@ -33,7 +33,7 @@ namespace
 
 namespace cx = cxx14;
 
-// 元素可抛类型（与 GCC 6.4 / std 对拍 Throwing 行）。
+// 元素可抛类型（与 std 对拍 Throwing 行）。
 struct Throwing
 {
   Throwing() {}
@@ -112,7 +112,7 @@ struct TMNCS
 } // namespace
 
 // ---------------------------------------------------------------------------
-// P0：GCC 6.4 无条件 noexcept 的公开 API，cxx14 与 std 现均为 true
+// P0：C++14 无条件 noexcept 的公开 API，cxx14 与 std 现均为 true
 // ---------------------------------------------------------------------------
 
 TEST(TupleNoexceptCxx14, GetTieForwardAsTupleAndEmptySwapAreNoexceptLikeStd)
@@ -165,7 +165,7 @@ TEST(TupleNoexceptCxx14, GetTieForwardAsTupleAndEmptySwapAreNoexceptLikeStd)
   EXPECT_EQ(noexcept(cx::forward_as_tuple(a, b, l, a, b, l, a, b)),
             noexcept(std::forward_as_tuple(a, b, l, a, b, l, a, b)));
 
-  // tuple<>::swap：GCC 6.4 与 std 同为无条件 noexcept。
+  // tuple<>::swap：C++14 与 std 同为无条件 noexcept。
   EXPECT_TRUE(noexcept(ct0a.swap(ct0b)));
   EXPECT_EQ(noexcept(ct0a.swap(ct0b)), noexcept(st0a.swap(st0b)));
 
@@ -174,7 +174,7 @@ TEST(TupleNoexceptCxx14, GetTieForwardAsTupleAndEmptySwapAreNoexceptLikeStd)
 }
 
 // ---------------------------------------------------------------------------
-// B 类边界：GCC 6.4 为条件 noexcept / 隐式特殊成员，cxx14 侧不写 throw()
+// B 类边界：C++14 为条件 noexcept / 隐式特殊成员，cxx14 侧不写 throw()
 // ---------------------------------------------------------------------------
 
 TEST(TupleNoexceptCxx14, ConditionalNoexceptBoundariesStayNonThrowingFalse)
@@ -189,13 +189,13 @@ TEST(TupleNoexceptCxx14, ConditionalNoexceptBoundariesStayNonThrowingFalse)
   cx::pair<int &, long &> cpr(a, l);
   cx::tuple<> ct0a, ct0b;
 
-  // swap：GCC 6.4 条件 noexcept（std 在 int/long 下为 true）；本库不标 throw()，
+  // swap：C++14 条件 noexcept（std 在 int/long 下为 true）；本库不标 throw()，
   // 因为元素 swap 可抛（契约 #19「元素 swap 异常传播」）。
   EXPECT_FALSE(noexcept(ct.swap(ct2)));
   EXPECT_FALSE(noexcept(cx::swap(ct0a, ct0b)));
   EXPECT_FALSE(noexcept(cx::swap(ct, ct2)));
 
-  // 构造：默认 / 逐元素 / tag 移动 / 转换 / pair 互操作，GCC 6.4 均条件 noexcept。
+  // 构造：默认 / 逐元素 / tag 移动 / 转换 / pair 互操作，C++14 均条件 noexcept。
   // （隐式拷贝构造为 noexcept，由 TraitLayerConsistency 的 is_nothrow_copy_constructible
   // 与 std 对拍；此处不直接写拷贝构造表达式，避免触发 -Wdeprecated-copy 噪声。）
   EXPECT_FALSE(noexcept(cx::tuple<int, long>()));
@@ -208,7 +208,7 @@ TEST(TupleNoexceptCxx14, ConditionalNoexceptBoundariesStayNonThrowingFalse)
   EXPECT_FALSE(noexcept(cx::tuple<int, long>(cx::move(cp))));
   EXPECT_FALSE(noexcept(cx::tuple<int &, long &>(cpr)));
 
-  // 赋值：拷贝 / tag 移动 / 转换 / pair 互操作，GCC 6.4 均条件 noexcept。
+  // 赋值：拷贝 / tag 移动 / 转换 / pair 互操作，C++14 均条件 noexcept。
   EXPECT_FALSE(noexcept(ct = ct2));
   EXPECT_FALSE(noexcept(ct = cx::move(ct2)));
   EXPECT_FALSE(noexcept(ct = cx::tuple<long, long>(1, 2)));
@@ -216,7 +216,7 @@ TEST(TupleNoexceptCxx14, ConditionalNoexceptBoundariesStayNonThrowingFalse)
   EXPECT_FALSE(noexcept(ct = cp));
   EXPECT_FALSE(noexcept(ct = cx::move(cp)));
 
-  // 对照：std 侧（libstdc++ 13）int/long 下为 true，差异即 B 边界。
+  // 对照：std 侧 int/long 下为 true，差异即 B 边界。
   EXPECT_TRUE(noexcept(st.swap(st2)));
   EXPECT_TRUE(noexcept(std::tuple<int, long>()));
   EXPECT_TRUE(noexcept(std::tuple<int, long>(std::move(st))));
@@ -243,9 +243,8 @@ TEST(TupleNoexceptCxx14, NonP0FacilitiesMatchStd)
   EXPECT_EQ(noexcept(cx::tuple_cat(ct0a, ct0b)), noexcept(std::tuple_cat(st0a, st0b)));
   EXPECT_EQ(noexcept(ct == ct2), noexcept(st == st2));
   EXPECT_EQ(noexcept(ct < ct2), noexcept(st < st2));
-  // 参考漂移登记：std::ignore 的赋值在 GCC 15+（libstdc++）为 noexcept，
-  // 而 GCC 6.4 基线无 noexcept；cxx14 按 GCC 6.4 保持无异常规范、不随宿主漂移，
-  // 故此处只锁 cxx14 侧 false，不把宿主漂移判成缺陷。
+  // 标准边界登记：std::ignore 的赋值在 C++14 未列为 noexcept（各实现标注
+  // 不一致）；cxx14 按契约保持无异常规范，故此处只锁 cxx14 侧 false。
   EXPECT_FALSE(noexcept(cx::ignore = 1));
 }
 
@@ -304,8 +303,8 @@ TEST(TupleNoexceptCxx14, TraitLayerConsistency)
             (std::is_nothrow_constructible<std::tuple<ThrowS>, std::tuple<ThrowS> &&>::value));
   EXPECT_FALSE((cx::is_nothrow_constructible<cx::tuple<ThrowC>, cx::tag<cx::tuple<ThrowC> > >::value));
 
-  // B 类 trait 边界（GCC 6.4 条件 noexcept；cxx14 侧无 throw()，故为 false；
-  // libstdc++ 13 下 std 为 true）。
+  // B 类 trait 边界（C++14 条件 noexcept；cxx14 侧无 throw()，故为 false；
+  // std 下在 int/long 时为 true）。
   EXPECT_FALSE((cx::is_nothrow_default_constructible<cx::tuple<int, long> >::value));
   EXPECT_FALSE((cx::is_nothrow_copy_assignable<cx::tuple<int, long> >::value));
   EXPECT_FALSE((cx::is_nothrow_move_assignable<cx::tuple<int, long> >::value));

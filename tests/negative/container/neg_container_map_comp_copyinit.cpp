@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 负向用例：`map(const Compare&, const Allocator& = Allocator())` 必须 explicit
-// （C++14 [map.cons] / GCC 6.4 同）；比较器对象不得隐式转换为 map。
+// （C++14 [map.cons]）；比较器对象不得隐式转换为 map。
 #include <cxx14/container/container.hpp>
 
 int main()

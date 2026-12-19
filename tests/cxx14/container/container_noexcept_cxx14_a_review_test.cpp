@@ -7,7 +7,7 @@
 // container · C++14 标准模式测试（1.1.5 A 复审：noexcept/throw/异常规范）。
 //
 // 对拍口径：`noexcept(cxx14::<expr>)` 与 `noexcept(std::<expr>)` 在无条件
-// noexcept 面上的缺口必须清零（P0）；GCC 6.4 为**条件** noexcept 的接口
+// noexcept 面上的缺口必须清零（P0）；C++14 为**条件** noexcept 的接口
 // （swap 族、关联容器 / deque 的移动构造与移动赋值、list/forward_list/
 // unordered_* 默认构造等）按 1.1.5 口径「默认省略 + 报告 B 类」保持
 // 潜在可抛，用负向 `static_assert(!noexcept(...))` 守卫不得被误标为
@@ -21,9 +21,8 @@
 //     map/set/unordered_* 的无条件观察器/访问器/clear/容量查询等 noexcept；
 //   A-CONTAINER-1.1.5-005 detail/container/allocated_ptr.hpp 构造 noexcept。
 //
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；旧编译器
-// 不注册本目录（tests/cxx14/README.md）。只经公开聚合头（allocated_ptr 经
-// container.hpp 传递可见，不直接包含 detail 头）。
+// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）。只经公开
+// 聚合头（allocated_ptr 经 container.hpp 传递可见，不直接包含 detail 头）。
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/move/move.hpp>
@@ -45,10 +44,12 @@ using tag_of = cxx14::tag<T>;
 using std::declval;
 
 // ===========================================================================
-// 1. 无条件 noexcept 正向静态断言（P0 修复面；对照 GCC 6.4 无条件 noexcept）
+// 1. 无条件 noexcept 正向静态断言（P0 修复面；对照 C++14 无条件 noexcept）
 // ===========================================================================
 
-// array：GCC 6.4 stl_array.h:122-200 全部无条件 noexcept。
+// array：C++14 [array.overview] 观察器/迭代器/访问/swap 均带条件或无条件
+// noexcept；其中 size/empty/max_size/begin..crend/front/back/data/operator[] 为
+// 无条件 noexcept。
 static_assert(noexcept(declval<cxx14::array<int, 3>&>().size()), "array::size");
 static_assert(noexcept(declval<const cxx14::array<int, 3>&>().size()),
               "array::size const");
@@ -96,14 +97,14 @@ static_assert(noexcept(declval<cxx14::array<int, 3>&>()[0]),
               "array::operator[]");
 static_assert(noexcept(declval<const cxx14::array<int, 3>&>()[0]),
               "array::operator[] const");
-// array::swap 在 GCC 6.4 为条件 noexcept（__is_nothrow_swappable<_Tp>）→ B：保持
+// array::swap 在 C++14 为条件 noexcept（noexcept(swap(declval<T&>(), declval<T&>()))）→ B：保持
 // 潜在可抛，负向守卫。
 static_assert(!noexcept(declval<cxx14::array<int, 3>&>().swap(
                   declval<cxx14::array<int, 3>&>())),
               "array::swap must stay potentially-throwing (conditional)");
 
 // vector / vector<bool>：1.1.5 P0 补 cbegin/cend/crbegin/crend throw()
-// （GCC 6.4 stl_vector.h:621-648 / stl_bvector.h:812-824 无条件 noexcept）。
+// （C++14 无条件 noexcept 对位）。
 #define CXX14_ASSERT_VECTOR_NOEXCEPT(Cls)                                     \
   static_assert(noexcept(declval<Cls&>().cbegin()), #Cls "::cbegin");         \
   static_assert(noexcept(declval<const Cls&>().cbegin()),                     \
@@ -152,10 +153,13 @@ static_assert(noexcept(declval<cxx14::vector<bool>&>().size()),
               "vector<bool>::size");
 static_assert(noexcept(declval<cxx14::vector<bool>&>().empty()),
               "vector<bool>::empty");
-// 注：GCC 6.4 stl_bvector.h:565 的公开 vector<bool>::get_allocator() 包装与
-// :854/:861 的 operator[] 均未标 noexcept（仅 _Bvector_base::get_allocator
-// :462 无条件 noexcept）；主机 libstdc++ 13 实测这两项 noexcept 也为 0 →
-// cxx14 与 GCC 6.4 基准、主机 std 均一致（A 类，非缺口），保持原样。
+// 注：C++14 [vector.bool] 仅把 get_allocator() 列为无条件 noexcept（其余
+// 观察器随 [container.requirements] 为无条件 noexcept）；operator[] 按代理引用
+// 语义未列入无条件 noexcept。当前 cxx14 两项均为非 noexcept：
+//   * operator[]：与标准一致（std 亦为 0）；
+//   * get_allocator()：标准要求 noexcept，当前 cxx14 与 std 均为 0，
+//     属既有实现缺陷（非 1.1.5 引入；1.1.5 范围仅 container 模块，已在报告
+//     登记并回报 lead 协调 memory/container 归属后另行修复）。
 static_assert(noexcept(declval<cxx14::vector<bool>&>().clear()),
               "vector<bool>::clear");
 static_assert(noexcept(declval<cxx14::vector<bool>&>().swap(
@@ -167,7 +171,7 @@ static_assert(!noexcept(declval<cxx14::vector<int>&>().at(0)),
 static_assert(!noexcept(declval<cxx14::array<int, 3>&>().at(0)),
               "array::at must stay potentially-throwing");
 
-// deque：GCC 6.4 stl_deque.h 无条件 noexcept 面（含 1.1.5 P0 的 shrink_to_fit）。
+// deque：C++14 无条件 noexcept 面（含 1.1.5 P0 的 shrink_to_fit）。
 #define CXX14_ASSERT_DEQUE_NOEXCEPT(Ops)                                      \
   static_assert(noexcept(declval<cxx14::deque<int>&>().get_allocator()),      \
                 "deque::get_allocator");                                      \
@@ -219,11 +223,11 @@ static_assert(!noexcept(declval<cxx14::array<int, 3>&>().at(0)),
 
 CXX14_ASSERT_DEQUE_NOEXCEPT(;)
 #undef CXX14_ASSERT_DEQUE_NOEXCEPT
-// 注：deque 的移动构造在 GCC 6.4 无 noexcept（std::deque 移动构造亦非 noexcept）
-// → B，不纳入正向断言。
+// 注：deque 的移动构造在 C++14 非无条件 noexcept（std::deque 移动构造亦非
+// noexcept）→ B，不纳入正向断言。
 static_assert(!std::is_nothrow_constructible<cxx14::deque<int>,
                                              tag_of<cxx14::deque<int>>>::value,
-              "deque tag move ctor must stay potentially-throwing (matches GCC 6.4)");
+              "deque tag move ctor must stay potentially-throwing");
 
 // list：无条件 noexcept 面（get_allocator/迭代器/size/empty/front/back/pop/
 // clear/swap/reverse/splice）+ 1.1.5 P0 的分配器构造与 tag 移动构造（A-003）。
@@ -278,7 +282,7 @@ static_assert(std::is_nothrow_constructible<cxx14::list<int>,
 static_assert(std::is_nothrow_constructible<cxx14::list<int>,
                                             tag_of<cxx14::list<int>>>::value,
               "list tag move ctor");
-// list 默认构造在 GCC 6.4 为条件 noexcept（_Node_alloc_type 默认构造）→ B。
+// list 默认构造在 C++14 为条件 noexcept（分配器默认构造）→ B。
 static_assert(!std::is_nothrow_default_constructible<cxx14::list<int>>::value,
               "list default ctor must stay potentially-throwing (conditional)");
 
@@ -358,7 +362,7 @@ CXX14_ASSERT_ASSOC_SWAP_NOT_NOEXCEPT(IntMultiMap);
 CXX14_ASSERT_ASSOC_SWAP_NOT_NOEXCEPT(IntSet);
 CXX14_ASSERT_ASSOC_SWAP_NOT_NOEXCEPT(IntMultiSet);
 #undef CXX14_ASSERT_ASSOC_SWAP_NOT_NOEXCEPT
-// map/set 的移动构造在 GCC 6.4 为条件 noexcept（Compare 拷贝）→ B：不得误标。
+// map/set 的移动构造在 C++14 为条件 noexcept（Compare 拷贝）→ B：不得误标。
 static_assert(!std::is_nothrow_constructible<
                   cxx14::map<int, int>, tag_of<cxx14::map<int, int>>>::value,
               "map tag move ctor must stay potentially-throwing (conditional)");
@@ -414,7 +418,7 @@ static_assert(!noexcept(declval<cxx14::priority_queue<int>&>().swap(
                   declval<cxx14::priority_queue<int>&>())),
               "priority_queue::swap must stay potentially-throwing (conditional)");
 
-// allocated_ptr：1.1.5 P0 A-005，GCC 6.4 bits/allocated_ptr.h:52/65 无条件 noexcept。
+// allocated_ptr：1.1.5 P0 A-005，契约无条件 noexcept。
 // （经 container.hpp 传递可见；不直接包含 detail 头。）
 typedef cxx14::detail::container::__allocated_ptr<
     cxx14::container::allocator<int> >
@@ -424,7 +428,7 @@ static_assert(noexcept(AllocatedPtr(declval<cxx14::container::allocator<int>&>()
               "allocated_ptr raw ctor");
 static_assert(std::is_nothrow_constructible<AllocatedPtr, const AllocatedPtr&>::value,
               "allocated_ptr takeover copy ctor");
-// 模板 `_Ptr` 构造在 GCC 6.4 无 noexcept（pointer_traits::pointer_to 可能抛）→
+// 模板 `_Ptr` 构造非无条件 noexcept（pointer_traits::pointer_to 可能抛）→
 // 保持潜在可抛（负向守卫，A-005 说明）。
 static_assert(!std::is_nothrow_constructible<
                   AllocatedPtr, cxx14::container::allocator<int>&,

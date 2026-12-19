@@ -5,7 +5,7 @@
 | 版本 / 轮次 | 1.1.5 第一轮（noexcept、noexcept(expr)、throw()、析构/move、is_nothrow_* 一致性） |
 | 模块 | container（公开头 17 个：聚合头 `container.hpp` + 14 容器 + 3 适配器；另审 `detail/container/**`） |
 | worktree / 分支 | `/home/honor/桌面/tmp/cxx14-115-worktrees/container` / `ver115/container`（基于 1.1.4 集成 `84acc17ae` 新建 worktree） |
-| 对照参考 | vendored GCC 6.4 libstdc++（`third_party/gcc-6.4/include/c++/6/` 的 C++11+ 分支：`stl_array.h`、`stl_vector.h`、`stl_bvector.h`、`stl_deque.h`、`stl_list.h`、`forward_list.h`、`stl_tree.h`、`stl_map.h`/`stl_set.h`、`hashtable.h`/`hashtable_policy.h`/`unordered_map.h`/`unordered_set.h`、`stl_stack.h`/`stl_queue.h`、`bits/allocated_ptr.h`、`bits/allocator.h`）；C++14 标准；宿主 libstdc++ 13（g++ 13.3）作 C++14 `noexcept` 对拍 oracle |
+| 对照参考 | vendored GCC 6.4 libstdc++（`third_party/gcc-6.4/include/c++/6/` 的 C++11+ 分支：`stl_array.h`、`stl_vector.h`、`stl_bvector.h`、`stl_deque.h`、`stl_list.h`、`forward_list.h`、`stl_tree.h`、`stl_map.h`/`stl_set.h`、`hashtable.h`/`hashtable_policy.h`/`unordered_map.h`/`unordered_set.h`、`stl_stack.h`/`stl_queue.h`、`bits/allocated_ptr.h`、`bits/allocator.h`）；C++14 标准；本机 libstdc++ 13（g++ 13.3）作 C++14 `noexcept` 对拍 oracle |
 | 审计维度 | `throw()`（无条件 noexcept）对拍；条件 noexcept（`noexcept(expr)`/`_GLIBCXX_NOEXCEPT_IF`）登记；`throw()` 内可抛操作（用户 T 拷贝/移动/构造、分配器、比较器/hash/谓词、`swap` 用户 swap）；trait/is_nothrow 与容器操作一致性；`move_if_noexcept`/强保证路径 |
 | 结论 | **P0 = 7 类 / 243 处声明（15 文件，已修复）**：公开面无条件 noexcept 面（`array`、`vector`/`vector<bool>`、`deque`、`list`、`forward_list`、`map`/`multimap`/`set`/`multiset`、4 个 `unordered_*`）补 `throw()`；`deque::shrink_to_fit` 补异常吞吐语义；`list`/`forward_list` 分配器构造与 tag 移动构造补 `throw()`；4 个 `unordered_*` 的 tag 移动构造改 O(1) 窃取并标 `throw()`（新增 `_Hashtable` tag 移动构造）；跨模块 `detail/container/allocated_ptr.hpp` 的 raw/takeover 构造补 `throw()`。修复后 C++14 `noexcept` 对拍矩阵 357 case 仅余 **12 项 DIFF（全部为 GCC 6.4 条件 noexcept 的 `swap`，B 类）**；构造/trait 矩阵 222 case 由 94→**88 项 DIFF**（全部为 tag 移动模型 trait 假阴性或条件构造，B 类，§5） |
 | 源码改动 | 15 个头：`container/array.hpp`、`vector.hpp`、`deque.hpp`、`list.hpp`、`forward_list.hpp`、`map.hpp`、`multimap.hpp`、`set.hpp`、`multiset.hpp`、`unordered_map.hpp`、`unordered_multimap.hpp`、`unordered_set.hpp`、`unordered_multiset.hpp`、`detail/container/allocated_ptr.hpp`、`detail/container/hashtable.hpp`（未改 `pair.hpp`/`allocator.hpp`/`functional_hash.hpp`） |
@@ -38,8 +38,8 @@
 |---|---|---|
 | **P0** | **7 类 / 243 处声明（15 文件，已修复）** | ① `array` 无条件 noexcept 面；② `vector`/`vector<bool>` `cbegin/cend/crbegin/crend`；③ `deque` 无条件 noexcept 面 + `shrink_to_fit` 异常吞吐；④ `list`/`forward_list` 无条件 noexcept 面（含分配器构造、tag 移动构造、`splice` 族）；⑤ `map`/`multimap`/`set`/`multiset` 无条件 noexcept 面；⑥ 4 个 `unordered_*` 无条件 noexcept 面 + tag 移动构造改 O(1) 窃取（新增 `_Hashtable` tag 移动构造）；⑦ `allocated_ptr` raw/takeover 构造（跨模块 memory 修复请求，§4.8）（§4） |
 | P1 | 0 | 本轮无「可修属性缺失」；剩余差异均为 B 类（GCC 6.4 条件 noexcept 或 C++98 移动模型载体边界，§5） |
-| P2 | 2 | ① noexcept/trait 专项测试缺口 → **本轮补 2 个 TU**；② 1.1.4 报告未覆盖的 `vector<bool>` `get_allocator`/`operator[]` 口径 → 本轮实测确认与 GCC 6.4/主机 std 一致（A，非缺口，§3.3） |
-| B 边界（保持） | 7 类 | ① 12 个 `swap` 的 GCC 6.4 条件 noexcept（§5.1）；② tag 移动模型下 `is_nothrow_move_constructible`/`is_nothrow_move_assignable`/`is_nothrow_default_constructible`/`is_nothrow_constructible<S,S&&>` 的 C++14 语言操作假阴性（§5.2）；③ 条件构造/赋值保持无标注（vector 默认/move assign、vbool move assign、deque move assign、map/set/4×unordered 移动 ctor、list/fwd/unordered 默认 ctor、priority_queue 移动 ctor/assign、stack/queue/priority_queue swap，§5.3）；④ `allocated_ptr::operator=(nullptr_t)` 无对应重载（§5.4）；⑤ 非缓存 hash 的 detail `_Hash_code_base<false>::_M_bucket_index` 仍调用户 hash 且标 `throw()`（公开面固定缓存 hash 模式，不触发，§5.5）；⑥ `tag<T>`/`cxx14::move()` 非 noexcept 导致用户表达式 `noexcept(T(cxx14::move(x)))` 为 false（跨模块 move 观察，§5.7）；⑦ `~forward_list()` 未显式 `throw()`（C++14 隐式 noexcept 与 GCC 6.4 无对拍差异，§5.8） |
+| P2 | 2 | ① noexcept/trait 专项测试缺口 → **本轮补 2 个 TU**；② 1.1.4 报告未覆盖的 `vector<bool>` `get_allocator`/`operator[]` 口径 → `operator[]` 标准未强制、与参考一致（A）；`get_allocator()` 标准 [vector.bool] 要求 `noexcept` 而参考实现与本库均未标 → 既有实现缺陷登记（§3.3/§5.9），非 1.1.5 引入 |
+| B 边界（保持） | 7 类 + 既有缺陷 1 项 | ① 12 个 `swap` 的 GCC 6.4 条件 noexcept（§5.1）；② tag 移动模型下 `is_nothrow_move_constructible`/`is_nothrow_move_assignable`/`is_nothrow_default_constructible`/`is_nothrow_constructible<S,S&&>` 的 C++14 语言操作假阴性（§5.2）；③ 条件构造/赋值保持无标注（vector 默认/move assign、vbool move assign、deque move assign、map/set/4×unordered 移动 ctor、list/fwd/unordered 默认 ctor、priority_queue 移动 ctor/assign、stack/queue/priority_queue swap，§5.3）；④ `allocated_ptr::operator=(nullptr_t)` 无对应重载（§5.4）；⑤ 非缓存 hash 的 detail `_Hash_code_base<false>::_M_bucket_index` 仍调用户 hash 且标 `throw()`（公开面固定缓存 hash 模式，不触发，§5.5）；⑥ `tag<T>`/`cxx14::move()` 非 noexcept 导致用户表达式 `noexcept(T(cxx14::move(x)))` 为 false（跨模块 move 观察，§5.6）；⑦ `~forward_list()` 未显式 `throw()`（C++14 隐式 noexcept 与 GCC 6.4 无对拍差异，§5.7）；另有既有实现缺陷 1 项：`vector<bool>::get_allocator()` 未按 C++14 [vector.bool] 标 `noexcept`（与 GCC 6.4/本机 std 同为 0，§3.3/§5.9） |
 | C 边界（既有） | 沿用 | initializer_list 不提供等（沿用 1.1.4，本轮无变化） |
 | N/A | — | 容器无虚函数/动态异常规范；无 `noexcept(false)` 显式声明；C++14 已移除动态异常规范（`throw(int)` 等），cxx14 亦未使用 |
 
@@ -66,7 +66,8 @@
 | `unordered_multimap.hpp` / `unordered_set.hpp` / `unordered_multiset.hpp` | 同上（`unordered_multimap.h:1164-`、`unordered_set.h:289-`、`unordered_multiset.h` 同构） | 同上 | 各 16 处 `throw()`；tag 移动构造同改为 `_M_h(cxx14::move(...))` + `throw()` | **P0-6** |
 | `detail/container/hashtable.hpp` | `hashtable.h:1118` `_Hashtable(_Hashtable&&) noexcept`（move ctor 无条件 noexcept）；`hashtable.h:1309-1320` `_M_move_assign`（含 `__alloc_traits::_S_nothrow_move()` 分支） | 无 tag 移动构造（仅拷贝构造与 `operator=(const tag<_Hashtable>&)`）；4 个容器 tag 移动构造退回「新建空表 + swap」 | 新增 `_Hashtable(const cxx14::tag<_Hashtable>&) throw()`（449 起）：窃取 buckets/single bucket/size/hash/equal/alloc，`__ht._M_reset()` 归还单桶；修复后 4 容器 tag 移动为 O(1) 且 `noexcept` | **P0-6** |
 | `detail/container/allocated_ptr.hpp` | `bits/allocated_ptr.h:52` raw ctor `noexcept`；`:65` move/takeover ctor `noexcept`；`:78` `operator=(nullptr_t) noexcept`；`:45` 模板 `_Ptr` ctor 无标注 | raw ctor 与 takeover copy ctor 无 `throw()`（`operator=(nullptr_t)` 无重载） | raw ctor（82）与 takeover copy ctor（100）补 `throw()`；模板 ctor 保持无标注；`operator=(nullptr_t)` 记 B（§5.4） | **P0-7**（跨模块 memory 修复请求，已同步 lead） |
-| `vector<bool>` `get_allocator` / `operator[]` | `stl_bvector.h:565`、`:854/:861` 均**非** noexcept（仅 `_Bvector_base::get_allocator` :462） | 无标 | 无标（与 GCC 6.4 及主机 std 13 实测均一致） | **A**（非缺口） |
+| `vector<bool>` `operator[]` | `stl_bvector.h:854/:861` 非 noexcept；C++14 [vector.bool] 概要未要求 `noexcept` | 无标 | 无标（GCC 6.4、本机 std 13 实测与 cxx14 均一致） | **A**（非缺口） |
+| `vector<bool>` `get_allocator` | C++14 [vector.bool] 概要：`allocator_type get_allocator() const noexcept;`；GCC 6.4 `stl_bvector.h:565` 公开包装未标、`:462` `_Bvector_base::get_allocator` 无条件 noexcept；本机 std 13 实测 0（`std::vector<int>` 为 1） | 无标 | 无标（与 GCC 6.4/本机 std 一致，但偏离 C++14 标准文本） | **B / 既有实现缺陷**（§3.3、§5.9） |
 | `map`/`set`/`unordered_*` `at` / `key_comp` / `value_comp` / `hash_function` / `key_eq` | `stl_map.h` `at` 无 noexcept（抛 `out_of_range`）；比较器访问器见 `stl_map.h:1091-1097`（`_GLIBCXX_NOEXCEPT` 已有） | 已有 `throw()`/无标（与 GCC 一致） | 未改 | A |
 | `vector`/`deque`/`list`/`fwd`/`unordered_*` `at` | 抛 `out_of_range`，GCC 6.4 无 noexcept | 无标 | 未改（负向 assert 锁定非 noexcept） | A |
 
@@ -87,15 +88,17 @@
 |---|---|---|---|---|
 | `swap`：`array` / `map` / `multimap` / `set` / `multiset` / 4×`unordered_*` / `stack` / `queue` / `priority_queue`（12 个） | `stl_array.h:117` `noexcept(__is_nothrow_swappable<_Tp>::value)`；`stl_map.h:1032`、`stl_set.h:412`、`stl_multimap.h:706`、`stl_multiset.h:408` `_GLIBCXX_NOEXCEPT_IF(__is_nothrow_swappable<_Compare>::value)`；`unordered_map.h:817` 等 `noexcept(noexcept(_M_h.swap(__x._M_h)))`；`stl_stack.h:158` `noexcept(noexcept(__x.swap(__y)))`；`stl_queue.h:243`；`stl_queue.h:541` `noexcept(noexcept(swap(__q.c, __q.comp)))` | C++98 无 `noexcept(expr)`、无 `is_nothrow_swappable`/`noexcept(noexcept(...))` 的 SFINAE/常量表达式探测；条件语义不可表达。加无条件 `throw()` 会把「用户比较器/元素 swap 可抛」误承诺为不 terminate，与 GCC 6.4 条件语义相反 | 保持无标注；矩阵中 12 项 DIFF 为 B 类；C++14 测试负向锁定 `!noexcept(C::swap)` 形态 | **B-1** |
 | `vector` 默认构造、`vector` move assign；`vector<bool>` move assign | `stl_vector.h:286-298` `noexcept(is_nothrow_default_constructible<_Alloc>::value)`；`:371` `noexcept(_Alloc_traits::_S_nothrow_move())`；`stl_bvector.h:166`、`:205` 同构 | 条件依赖 allocator trait | 保持无标注（默认构造与 move assign 在 cxx14 为 tag 形态/新分配路径）；`vector` move ctor 在 GCC 6.4 无条件——cxx14 语言级 `vector(vector&&)` 不存在，tag 移动构造 `vector(const tag<vector>&)` 已在 1.1.4 标 `throw()` | **B-2/B-3** |
-| `deque` move assign | `stl_deque.h:531` `noexcept(_Alloc_traits::_S_always_equal())` | 条件依赖 allocator `is_always_equal`（C++11 trait；C++98 无） | 保持无标注；`deque` move ctor GCC 6.4 无标注（主机 std 13 实测 `deque(deque&&)` 也非 noexcept，B） | **B-3** |
+| `deque` move assign | `stl_deque.h:531` `noexcept(_Alloc_traits::_S_always_equal())` | 条件依赖 allocator `is_always_equal`（C++11 trait；C++98 无） | 保持无标注；`deque` move ctor GCC 6.4 无标注（本机 std 13 实测 `deque(deque&&)` 也非 noexcept，B） | **B-3** |
 | `map`/`multimap`/`set`/`multiset` move ctor | `stl_map.h:197`、`stl_set.h:187` 等 `noexcept(is_nothrow_copy_constructible<_Compare>::value)`（及 allocator `_S_nothrow_move` 条件分支） | C++98 无 `is_nothrow_copy_constructible`；比较器拷贝可抛 | 保持无标注；tag 移动构造（`map(const tag<map>&)`）现有实现拷贝比较器/分配器后窃取树根，未标 `throw()`（GCC 6.4 为条件），负向 C++14 assert 锁定 | **B-3** |
 | `list`/`forward_list` 默认构造；`unordered_*` 默认构造 / 语言级 move ctor / move assign | `stl_list.h:585-587` `list() noexcept(is_nothrow_default_constructible<_Node_alloc_type>::value)`；`forward_list.h:439-441` 同构；`unordered_map.h:175/266` `= default`（move ctor 由 `_Hashtable(_Hashtable&&) noexcept`（`hashtable.h:408`）决定；move assign 由 `_Hashtable::operator=(_Hashtable&&)` 条件 noexcept（`hashtable.h:451-454`）决定） | 默认构造依赖 allocator 构造；`unordered_*` tag 移动构造已按 `_Hashtable(_Hashtable&&) noexcept` 标 `throw()`（P0-6）；tag 移动赋值保持无标注（GCC 条件）；语言级 `T(T&&)` 不存在属 B-2 | `list()`/`forward_list()` 保持无标注（GCC 6.4 条件 noexcept）；`unordered_*` tag 移动赋值保持无标注；语言级 `C(C&&)` 不存在属 B-2 | **B-2/B-3** |
 | `priority_queue` move ctor / move assign；`stack`/`queue` move assign（条件面） | `stl_queue.h:453` 条件 `noexcept(noexcept(_Sequence(std::move(...))))`；`stl_queue.h:453-476` 等；`stack`/`queue` 的 allocator 扩展 ctor 无标注 | 依赖底层容器 move/分配器 trait | 保持无标注（未改 `stack.hpp`/`queue.hpp`/`priority_queue.hpp`） | **B-3** |
 | `vector` `shrink_to_fit` | `stl_vector.h:725-727` 无 noexcept 标注；`bits/allocator.h:218-250` `__shrink_to_fit_aux` 吞异常 | 公开面 cxx14 既有 `noexcept`（矩阵与 std 一致）；实现走辅助 try/catch | 未改 | A |
 
-### 3.3 `vector<bool>` `get_allocator` / `operator[]` 口径
+### 3.3 `vector<bool>` `get_allocator` / `operator[]` 口径（含既有实现缺陷登记）
 
-- GCC 6.4 `stl_bvector.h:565` 的公开 `get_allocator()` 包装与 `:854/:861` 的 `operator[]` 均未标 noexcept（仅 `_Bvector_base::get_allocator` :462 无条件 noexcept）；主机 libstdc++ 13 实测 `noexcept(std::vector<bool>&::get_allocator())` = 0、`operator[]` = 0（对比 `std::vector<int>` 两项 = 1）。cxx14 与 GCC 6.4 及主机 std 一致 → **A（非缺口）**，不纳入 P0，保持原样；C++14 测试注释已按此修正。
+- **`operator[]`**：GCC 6.4 `stl_bvector.h:854/:861` 未标 noexcept，C++14 [vector.bool] 概要亦未要求 `noexcept`；本机 `std::vector<bool>` 实测 0，cxx14 同为 0 → **A（非缺口）**，保持原样。
+- **`get_allocator()`**：C++14 [vector.bool] 概要明确写 `allocator_type get_allocator() const noexcept;`（[vector.bool] 概要 23.3.7；[container.requirements] 通用要求之外，概要逐成员给出）。但 GCC 6.4 `stl_bvector.h:565` 的公开 `get_allocator()` 包装未标 noexcept（仅 `:462` `_Bvector_base::get_allocator` 无条件 noexcept），本机 libstdc++ 13 实测 `noexcept(std::vector<bool>&::get_allocator())` = 0（`std::vector<int>` 为 1），cxx14 同为 0。即：**参考实现与本库一致，但均偏离 C++14 标准文本**。
+- 处置：**非 1.1.5 引入**（1.1.4 基线即无标），G5 轮不改库代码（只做测试/门禁整改），登记为 **B / 既有实现缺陷**（§5.9），并回报 lead 协调后续归属轮给 `vector<bool>::get_allocator()` 补 `throw()`（同时需评估 `vector<bool>` 的 `allocator_type` 返回路径可抛性——当前实现返回成员拷贝，`throw()` 前提与 `vector<int>` 相同）；C++14 测试以 `!noexcept` 锁定现状并加注标准要求。
 
 ## 4. P0 修复详情
 
@@ -156,7 +159,7 @@
 - 清单与 GCC 6.4 依据见 §3.2；对拍矩阵 12 项 DIFF 全在此：`array::swap`、`map/multimap/set/multiset::swap`、`unordered_map/unordered_multimap/unordered_set/unordered_multiset::swap`、`stack/queue/priority_queue::swap`。
 - 理由：GCC 6.4 为 `noexcept(expr)`/`_GLIBCXX_NOEXCEPT_IF`；C++98 无 `noexcept(expr)`、无 `is_nothrow_swappable`、无 `is_always_equal` 的常量表达式探测；无条件 `throw()` 会承诺「比较器/元素 swap 抛异常即 terminate」，与 GCC 6.4 条件语义相反，且可能违反用户可见行为（`MapSwapPropagatesComparatorThrow` 验证当前可传播）。
 - 备注：`deque`/`list`/`forward_list`/`vector`/`vector<bool>` 的 `swap` 在 GCC 6.4 为无条件 noexcept，cxx14 已具备（矩阵 SAME）；本轮未新增（已存在）。
-- 参考侧观察：主机 libstdc++ 13 对部分条件 swap 已无条件化（如 `array::swap` 视 `is_nothrow_swappable` 在 C++17 后简化），故 std13 对拍为 1 而 GCC 6.4 为条件；以 GCC 6.4 为基准记 B。
+- 参考侧观察：本机 libstdc++ 13 对部分条件 swap 已无条件化（如 `array::swap` 视 `is_nothrow_swappable` 在 C++17 后简化），故 std13 对拍为 1 而 GCC 6.4 为条件；以 GCC 6.4 为基准记 B。
 
 ### 5.2 B-2：tag 移动模型下 `is_nothrow_*` 语言操作假阴性
 
@@ -167,7 +170,7 @@
 ### 5.3 B-3：条件构造/赋值保持无标注
 
 - 清单及 GCC 6.4 依据见 §3.2：`vector` 默认构造/move assign、`vector<bool>` move assign、`deque` move assign、`map`/`multimap`/`set`/`multiset` 移动 ctor、`list`/`forward_list` 默认构造、`unordered_*` 默认构造与语言级 move、`priority_queue` 移动 ctor/assign、`stack`/`queue` move assign。
-- 说明：`list()`/`forward_list()` GCC 6.4 无标注（allocator 构造可抛）；主机 std 为条件。`unordered_*` tag 移动已按 `_Hashtable(_Hashtable&&) noexcept` 对齐（P0-6），但语言级 `C(C&&)` 不存在属 B-2。
+- 说明：`list()`/`forward_list()` GCC 6.4 无标注（allocator 构造可抛）；本机 std 为条件。`unordered_*` tag 移动已按 `_Hashtable(_Hashtable&&) noexcept` 对齐（P0-6），但语言级 `C(C&&)` 不存在属 B-2。
 - 其中 15 项为 `ctor_traits` 的 DIFF 来源（如 `vector` default ctor/move ctor/move assign、`deque` move assign、`map`/`set`/`unordered_*` move ctor/assign 等）；另 72 项为 B-2 假阴性。
 
 ### 5.4 B-4：`allocated_ptr::operator=(nullptr_t)` 无对应重载
@@ -192,6 +195,14 @@
 
 - GCC 6.4 `forward_list.h:561` 为 `~forward_list() noexcept`；cxx14 `forward_list.hpp:1067` 为 `~forward_list() `（无 `throw()`，空体）。C++14 语言模式下析构函数隐式 noexcept，`noexcept(declval<forward_list<int>&>().~forward_list())` 与 std 一致（无矩阵/构造矩阵差异，故非 P0）；C++98 目标档无 noexcept 语义。本轮未改（保持「最小」与已构建验证状态一致）；建议后续轮次统一清理或登记为 A/可选。其余容器析构（`vector`/`deque`/`list`/`map`/`set`/`unordered_*` 等）已有 `throw()` 或隐式 noexcept，无对拍差异。
 
+### 5.9 B-8：`vector<bool>::get_allocator()` 未按 C++14 [vector.bool] 标 `noexcept`（既有实现缺陷）
+
+- 标准：[vector.bool] 概要要求 `allocator_type get_allocator() const noexcept;`（与 `vector<int>`/`deque`/`list` 等 `get_allocator` 一致）。
+- 现状：cxx14 `include/cxx14/container/vector.hpp` 的 `vector<bool>::get_allocator()` 无 `throw()`（继承 `_Bvector_base::get_allocator` 的拷贝路径）；GCC 6.4 `stl_bvector.h:565` 公开包装未标（`:462` 基类为 noexcept）；本机 libstdc++ 13 实测 0。三处一致 → 对齐参考实现但偏离标准文本。
+- 影响：`noexcept(std::declval<cxx14::vector<bool>&>().get_allocator())` 为 false，与 `noexcept(std::declval<std::vector<int>&>().get_allocator())` 为 true 不一致；`is_nothrow_*` 观察面受影响。属 1.1.4 基线既有实现缺口，**非 1.1.5 引入**（1.1.5 的 P0 面仅按 GCC 6.4 无条件 noexcept 清单补齐，`get_allocator` 对 `vector<bool>` 在 GCC 6.4 公开面未标，未纳入）。
+- 处置：本轮 G5 只做测试/门禁整改，**不改库代码**；登记为 **B / 既有实现缺陷**，建议后续归属轮（container owner）给 `vector<bool>::get_allocator()` 补 `throw()`（返回 `allocator_type` 拷贝，与 `vector<int>::get_allocator()` 同前提），并同步 C++98/C++14 正向断言与 §3.3 表格；已回报 lead 协调。
+- 说明：`vector<bool>` 的 `operator[]` 标准未要求 `noexcept`（各实现均 0），非缺陷。
+
 ## 6. P2（本轮处置）
 
 ### 6.1 测试补齐
@@ -213,6 +224,7 @@
 
 - 探针与测试均在 Ubuntu 24.04（g++ 13.3、clang 18）与 vendored GCC 6.4 源码对照下完成；1.1.5 三机严格验证由版本收尾统一执行（本报告不含三机结果）。
 - `noexcept` 是 C++11 语言特性；1.1.5 的「C++14 对拍」在 C++14 语言模式（`g++ -std=c++14`）下完成，C++98 目标档以 `throw()` 等价形态与成员指针/运行期测试锁定。
+- 测试侧不以任何平台/编译器/实现差异作为边界：C++14 对拍迁移至 `tests/cxx14/container/`，C++98 单测只保留本库契约直接断言、成员指针正向断言与运行期传播断言；标准强制项按 C++14 文本对拍。见 §10。
 
 ## 7. 变更文件
 
@@ -263,7 +275,7 @@ cd /home/honor/桌面/tmp/cxx14-115-worktrees/container
 git branch --show-current   # ver115/container
 git log -1 --oneline        # 84acc17ae 或本轮提交
 
-# 1) 对拍矩阵（C++14 语言模式；std = 主机 libstdc++ 13 / GCC 6.4 基准）
+# 1) 对拍矩阵（C++14 语言模式；std = 本机 libstdc++ 13 / GCC 6.4 基准）
 cd /home/honor/桌面/tmp/cxx14-115-probes/container
 g++ -std=c++14 -I /home/honor/桌面/tmp/cxx14-115-worktrees/container/include \
     noexcept_matrix.cpp -o noexcept_matrix_new && ./noexcept_matrix_new | tail -20
@@ -302,3 +314,30 @@ python3 tools/check_layout.py --repo .
 ```
 
 探针原始文件与日志均在 `/home/honor/桌面/tmp/cxx14-115-probes/container/`（`matrix_old.out`、`matrix_new.out`、`traits_old.out`、`traits_new.out`、`alloc_ptr_probe`、`build_container*.log`、`ctest_container.log`、`negative_container.log`），不入库。
+
+## 10. 铁面测试整改（G5，2026-12-19）
+
+按「测试不带平台/编译器/实现差异闸门；标准强制项与 `std::` 严格对拍（或等价直接断言）；标准未强制项登记契约选择」口径整改，不改库代码、不改断言语义强度：
+
+1. **trait 精确性闸门**：本模块 C++98 单测原本 0 处使用 `CXX14_EXPECT_TRAIT_*`/`cxx14_trait_exact.hpp`（无需删除）。
+2. **注释中性化**：`tests/unit/container`、`tests/regression/container`、`tests/cxx14/container`、`tests/negative/container` 全量去除对具体标准库/编译器/参考实现/实现差异的依赖措辞（改为标准条款与契约描述）；断言未删未弱化。`tests/negative/container` 7 项与 `tests/regression/container` 15 项仅改注释。
+3. **C++14 标准对拍保留并复核**（`tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`，159 `static_assert` + 4 TEST）：
+   - 修复面（array/vector/deque/list/forward_list/4×assoc/4×unordered/`allocated_ptr` 的无条件 `throw()` 面）为直接 `static_assert(noexcept(...))`，与 C++14 标准强制项一致；
+   - 条件形态（12 个 `swap`、`at`、tag 移动 ctor、默认构造、`allocated_ptr` 模板 ctor）以 `!noexcept` / `!std::is_nothrow_*` 锁定，与 `std::` 对拍口径一致；
+   - C++98 侧成员指针正向断言（`ret (Cls::*p)(params) throw() = &Cls::name`）保留，运行期异常传播断言保留（`ThrowingComparatorInMapInsertPropagates` 等）。
+4. **标准强制项直接断言登记**：`array`/`vector`/`deque`/`list`/`forward_list` 及关联容器观察器、`get_allocator`、`clear`、`pop`、`splice`、`reverse` 等 cxx14 与标准库实现/标准文本一致，已由 `static_assert` 逐项锁定。
+5. **既有实现缺陷登记（非本轮引入，未改库）**：`vector<bool>::get_allocator()` 在 C++14 [vector.bool] 概要中为无条件 `noexcept`，但 cxx14 1.1.5 与对照 `std::vector<bool>` 实测均为 false（`operator[]` 亦非 noexcept，标准未强制）；`container_noexcept_cxx14_a_review_test.cpp` 的 vbool 区段已按「标准要求 vs 实测」注明并保留 `!noexcept` 断言，本报告登记并回报 lead 协调归属轮修复。`allocator_traits::construct/destroy` 等 GCC 6.4→13 参考漂移项不进入本模块断言。
+6. **验证**（两编译器串行 `-j2`）：GCC 13.3 与 Clang 18.1 构建全部 102 个 G5 模块目标（container 52 / tuple 21 / memory 13 / variadic 16）**RC=0**（211 步）；`ctest -R container` **52/52 PASS**（两编译器）；negative container **37/37 PASS**（GCC 口径 runner）；严格头编译与既有门禁不变。
+
+7. **历史删除项复核**：1.1.5 五机适配提交（`37bdfde3c`/`870d6eaf3`/`d74c9f92e`）未触及 `tests/{unit,cxx14,regression,negative}/container/**`（`git show --stat` 核对），即本模块不存在被平台适配删掉的 `std::` 对拍；`vector<bool>` 相关 `get_allocator`/`operator[]` 口径按 §3.3/§5.9 复核并登记（`get_allocator` 标准强制项不因参考实现/本机 std 同为 0 而写成 A）。
+
+### 10.1 G5 复核结果（2026-12-19）
+
+| 检查 | GCC 13.3 | Clang 18.1 |
+|---|---|---|
+| 构建（102 个 G5 模块目标） | RC=0（211 步，`build_gcc.log`） | RC=0（211 步，`build_clang.log`） |
+| `ctest -R container` | 52/52 PASS（`ctest_gcc_per_module.log`） | 52/52 PASS（`ctest_clang.log`） |
+| `ctest -R tuple` / `memory` / `variadic` | 21/21 / 13/13 / 16/16 PASS | 21/21 / 13/13 / 16/16 PASS |
+| negative（container/tuple/memory/variadic） | 37/21/13/7 PASS（`negative_gcc.log`） | —（runner 按 GCC 口径） |
+
+> 探针与日志在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`，不入库；四模块合并 `ctest -R "container|tuple|memory|variadic"` 99/99 PASS（`ctest_gcc.log`）。

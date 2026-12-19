@@ -14,7 +14,7 @@
 //
 // 修复后固化：非 const 左值实参按非 const 引用转发（元素构造绑定原对象，
 // 地址一致、无额外拷贝）；const 左值/临时量仍走既有 const& 档；tag 移动与
-// 异常安全不变。只使用公开聚合头；纯 C++98 + gtest 1.8.1。
+// 异常安全不变。只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

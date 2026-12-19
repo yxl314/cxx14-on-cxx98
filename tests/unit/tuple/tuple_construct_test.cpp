@@ -9,7 +9,7 @@
 //
 // 只使用公开聚合头：<cxx14/tuple/tuple.hpp>（含 pair 互操作）、
 // <cxx14/move/move.hpp>（tag 移动载体）、<cxx14/type_traits/type_traits.hpp>。
-// 纯 C++98；无平台/编译器分支；gtest_main 提供入口。
+// 纯 C++98；gtest_main 提供入口。
 
 #include <gtest/gtest.h>
 

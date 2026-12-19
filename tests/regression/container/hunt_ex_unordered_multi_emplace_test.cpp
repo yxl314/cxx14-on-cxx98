@@ -17,7 +17,7 @@
 //   * 同族 multi 容器（multiset / multimap / unordered_multimap）8 元档同样返回
 //     iterator；unique 容器（set / map / unordered_set / unordered_map）8 元档
 //     返回 pair<iterator, bool>，首插 true、重复插入 false。
-// 回归用例不使用 CONTRACT 标记；纯 C++98 + gtest 1.8.1，只使用公开聚合头。
+// 回归用例不使用 CONTRACT 标记；纯 C++98 + gtest，只使用公开聚合头。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

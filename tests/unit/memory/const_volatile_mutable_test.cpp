@@ -24,7 +24,7 @@
 // （allocator_traits 类型）、#22/#23（max_size/soccc）、#26/#27（pointer_traits）、
 // #31（addressof）、#38（uses_allocator）、#39（allocator_arg）、#45（pointer_safety）。
 // 只使用公开聚合头 <cxx14/memory/memory.hpp> 与 <cxx14/type_traits/type_traits.hpp>；
-// 无平台/编译器/语言标准分支。
+//
 
 #include <gtest/gtest.h>
 
