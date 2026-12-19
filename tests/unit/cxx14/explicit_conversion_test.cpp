@@ -47,7 +47,6 @@
 // 重复包含幂等（契约 #3 的包含面部分）。
 #include <cxx14/cxx14.hpp>
 
-#include <cstring>
 
 namespace
 {
@@ -135,7 +134,9 @@ TEST(UmbrellaExplicit, VersionSurfaceReadOnlyAndMacros)
   ASSERT_TRUE(version != 0);
   const char *const &version_reference = cxx14::smart_ptr_module_version();
   EXPECT_STREQ(version, version_reference);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 
   const int &binding = CXX14_VERSION;
   EXPECT_EQ(CXX14_VERSION_ENCODE(CXX14_VERSION_MAJOR, CXX14_VERSION_MINOR,
@@ -528,7 +529,9 @@ TEST(UmbrellaExplicit, ConversionSemanticsAfterModuleFirstAndRepeatedInclude)
                                                 CXX14_VERSION_PATCH));
   const char *version = cxx14::smart_ptr_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 
   cxx14::unique_ptr<int> unique_value(new int(30));
   cxx14::unique_ptr<int> unique_moved(cxx14::move(unique_value));

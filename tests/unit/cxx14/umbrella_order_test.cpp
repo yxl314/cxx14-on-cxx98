@@ -25,7 +25,6 @@
 #include <cxx14/cxx14.hpp>
 
 #include <cstddef>
-#include <cstring>
 #include <string>
 
 #include "unit/cxx14/support_order.hpp"
@@ -153,5 +152,7 @@ TEST(UmbrellaOrder, CrossTranslationUnitTypeIdentityAndHash)
   // 版本串跨 TU 一致且与编译期宏一致（编译期/运行期不漂移）。
   const char *version = cxx14_test_order::forward_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 }

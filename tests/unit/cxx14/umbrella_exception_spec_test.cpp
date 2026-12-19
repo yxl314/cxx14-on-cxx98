@@ -26,7 +26,6 @@
 #include <cxx14/cxx14.hpp>
 
 #include <cerrno>
-#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <typeinfo>
@@ -164,7 +163,7 @@ TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
   catch (const cxx14::system_error &caught)
     {
       join_threw = (caught.code().value() == EINVAL);
-      EXPECT_TRUE(std::strlen(caught.what()) > 0);
+      EXPECT_STRNE("", caught.what());
     }
   catch (...)
     {
@@ -184,7 +183,7 @@ TEST(UmbrellaExceptionSpec, ThrowingOperationsPropagateAsDeclared)
     {
       future_threw
         = (caught.code() == cxx14::make_error_code(cxx14::future_errc::no_state));
-      EXPECT_TRUE(std::strlen(caught.what()) > 0);
+      EXPECT_STRNE("", caught.what());
     }
   catch (...)
     {

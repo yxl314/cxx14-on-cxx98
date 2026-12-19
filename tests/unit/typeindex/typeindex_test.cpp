@@ -15,7 +15,6 @@
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/container/container.hpp>
 
-#include <algorithm>
 #include <string>
 #include <typeinfo>
 
