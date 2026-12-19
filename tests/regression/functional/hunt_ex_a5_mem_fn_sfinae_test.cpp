@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -120,33 +120,33 @@ struct NoConv
 // C++98 detection idiom：调用表达式放进 sizeof 未求值上下文。call_N 的 N 是
 // 调用实参总数（含对象实参），非法调用应是替换失败。
 // ---------------------------------------------------------------------------
-#define CXX14_A5_PROBE_PARAMS_0
-#define CXX14_A5_PROBE_PARAMS_1 , typename _A1
-#define CXX14_A5_PROBE_PARAMS_2 , typename _A1, typename _A2
-#define CXX14_A5_PROBE_PARAMS_3 , typename _A1, typename _A2, typename _A3
-#define CXX14_A5_PROBE_PARAMS_4 , typename _A1, typename _A2, typename _A3, typename _A4
-#define CXX14_A5_PROBE_PARAMS_5 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5
-#define CXX14_A5_PROBE_PARAMS_6 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6
-#define CXX14_A5_PROBE_PARAMS_7 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7
-#define CXX14_A5_PROBE_PARAMS_8 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8
+#define HUNT_A5_PROBE_PARAMS_0
+#define HUNT_A5_PROBE_PARAMS_1 , typename _A1
+#define HUNT_A5_PROBE_PARAMS_2 , typename _A1, typename _A2
+#define HUNT_A5_PROBE_PARAMS_3 , typename _A1, typename _A2, typename _A3
+#define HUNT_A5_PROBE_PARAMS_4 , typename _A1, typename _A2, typename _A3, typename _A4
+#define HUNT_A5_PROBE_PARAMS_5 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5
+#define HUNT_A5_PROBE_PARAMS_6 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6
+#define HUNT_A5_PROBE_PARAMS_7 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7
+#define HUNT_A5_PROBE_PARAMS_8 , typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8
 
-#define CXX14_A5_PROBE_ARGS_0
-#define CXX14_A5_PROBE_ARGS_1 cxx14::declval<_A1>()
-#define CXX14_A5_PROBE_ARGS_2 cxx14::declval<_A1>(), cxx14::declval<_A2>()
-#define CXX14_A5_PROBE_ARGS_3 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>()
-#define CXX14_A5_PROBE_ARGS_4 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>()
-#define CXX14_A5_PROBE_ARGS_5 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>()
-#define CXX14_A5_PROBE_ARGS_6 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>()
-#define CXX14_A5_PROBE_ARGS_7 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>(), cxx14::declval<_A7>()
-#define CXX14_A5_PROBE_ARGS_8 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>(), cxx14::declval<_A7>(), cxx14::declval<_A8>()
+#define HUNT_A5_PROBE_ARGS_0
+#define HUNT_A5_PROBE_ARGS_1 cxx14::declval<_A1>()
+#define HUNT_A5_PROBE_ARGS_2 cxx14::declval<_A1>(), cxx14::declval<_A2>()
+#define HUNT_A5_PROBE_ARGS_3 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>()
+#define HUNT_A5_PROBE_ARGS_4 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>()
+#define HUNT_A5_PROBE_ARGS_5 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>()
+#define HUNT_A5_PROBE_ARGS_6 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>()
+#define HUNT_A5_PROBE_ARGS_7 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>(), cxx14::declval<_A7>()
+#define HUNT_A5_PROBE_ARGS_8 cxx14::declval<_A1>(), cxx14::declval<_A2>(), cxx14::declval<_A3>(), cxx14::declval<_A4>(), cxx14::declval<_A5>(), cxx14::declval<_A6>(), cxx14::declval<_A7>(), cxx14::declval<_A8>()
 
-#define CXX14_A5_DEFINE_CALL_PROBE(n)                                          \
-  template <typename _Fn CXX14_A5_PROBE_PARAMS_##n>                            \
+#define HUNT_A5_DEFINE_CALL_PROBE(n)                                          \
+  template <typename _Fn HUNT_A5_PROBE_PARAMS_##n>                            \
   struct call_##n                                                              \
   {                                                                            \
     template <typename _U>                                                     \
     static char _S_test(char (*)[sizeof(                                       \
-        (cxx14::declval<_U&>()(CXX14_A5_PROBE_ARGS_##n), 0))]);                \
+        (cxx14::declval<_U&>()(HUNT_A5_PROBE_ARGS_##n), 0))]);                \
                                                                                \
     template <typename _U>                                                     \
     static char (&_S_test(...))[2];                                            \
@@ -157,35 +157,35 @@ struct NoConv
     };                                                                         \
   };
 
-CXX14_A5_DEFINE_CALL_PROBE(0)
-CXX14_A5_DEFINE_CALL_PROBE(1)
-CXX14_A5_DEFINE_CALL_PROBE(2)
-CXX14_A5_DEFINE_CALL_PROBE(3)
-CXX14_A5_DEFINE_CALL_PROBE(4)
-CXX14_A5_DEFINE_CALL_PROBE(5)
-CXX14_A5_DEFINE_CALL_PROBE(6)
-CXX14_A5_DEFINE_CALL_PROBE(7)
-CXX14_A5_DEFINE_CALL_PROBE(8)
+HUNT_A5_DEFINE_CALL_PROBE(0)
+HUNT_A5_DEFINE_CALL_PROBE(1)
+HUNT_A5_DEFINE_CALL_PROBE(2)
+HUNT_A5_DEFINE_CALL_PROBE(3)
+HUNT_A5_DEFINE_CALL_PROBE(4)
+HUNT_A5_DEFINE_CALL_PROBE(5)
+HUNT_A5_DEFINE_CALL_PROBE(6)
+HUNT_A5_DEFINE_CALL_PROBE(7)
+HUNT_A5_DEFINE_CALL_PROBE(8)
 
-#undef CXX14_A5_DEFINE_CALL_PROBE
-#undef CXX14_A5_PROBE_ARGS_8
-#undef CXX14_A5_PROBE_ARGS_7
-#undef CXX14_A5_PROBE_ARGS_6
-#undef CXX14_A5_PROBE_ARGS_5
-#undef CXX14_A5_PROBE_ARGS_4
-#undef CXX14_A5_PROBE_ARGS_3
-#undef CXX14_A5_PROBE_ARGS_2
-#undef CXX14_A5_PROBE_ARGS_1
-#undef CXX14_A5_PROBE_ARGS_0
-#undef CXX14_A5_PROBE_PARAMS_8
-#undef CXX14_A5_PROBE_PARAMS_7
-#undef CXX14_A5_PROBE_PARAMS_6
-#undef CXX14_A5_PROBE_PARAMS_5
-#undef CXX14_A5_PROBE_PARAMS_4
-#undef CXX14_A5_PROBE_PARAMS_3
-#undef CXX14_A5_PROBE_PARAMS_2
-#undef CXX14_A5_PROBE_PARAMS_1
-#undef CXX14_A5_PROBE_PARAMS_0
+#undef HUNT_A5_DEFINE_CALL_PROBE
+#undef HUNT_A5_PROBE_ARGS_8
+#undef HUNT_A5_PROBE_ARGS_7
+#undef HUNT_A5_PROBE_ARGS_6
+#undef HUNT_A5_PROBE_ARGS_5
+#undef HUNT_A5_PROBE_ARGS_4
+#undef HUNT_A5_PROBE_ARGS_3
+#undef HUNT_A5_PROBE_ARGS_2
+#undef HUNT_A5_PROBE_ARGS_1
+#undef HUNT_A5_PROBE_ARGS_0
+#undef HUNT_A5_PROBE_PARAMS_8
+#undef HUNT_A5_PROBE_PARAMS_7
+#undef HUNT_A5_PROBE_PARAMS_6
+#undef HUNT_A5_PROBE_PARAMS_5
+#undef HUNT_A5_PROBE_PARAMS_4
+#undef HUNT_A5_PROBE_PARAMS_3
+#undef HUNT_A5_PROBE_PARAMS_2
+#undef HUNT_A5_PROBE_PARAMS_1
+#undef HUNT_A5_PROBE_PARAMS_0
 
 typedef int (Widget::*nullary_pmf)() const;
 typedef int (Widget::*unary_pmf)(int) const;
@@ -364,7 +364,7 @@ TEST(MemFnSfinaeA5, LegalCallFacePreserved)
   int& plain = cxx14::mem_fn(&Widget::value)(widget);
   plain = 70;
   EXPECT_EQ(70, widget.value);
-  // 取地址可证结果是「指向成员的真实引用」（GCC 13+ 对绑定函数结果的 const
+  // 取地址可证结果是「指向成员的真实引用」（高版本实现 对绑定函数结果的 const
   // 引用有误报悬垂，按既有测试口径用地址比较）。
   EXPECT_TRUE(&cxx14::mem_fn(&Widget::value)(const_widget) ==
               &const_widget.value);

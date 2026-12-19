@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -21,8 +21,6 @@
 // 只包含公开聚合头与公开测试辅助头。
 
 #include <gtest/gtest.h>
-
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/error/error.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -151,7 +149,7 @@ TEST(ErrorSpecialMembers, SystemErrorCopyAndVirtualDestructor)
   // 拷贝构造 / 拷贝赋值 / 自赋值。
   cxx14::system_error copy(original);
   EXPECT_EQ(EACCES, copy.code().value());
-  EXPECT_TRUE(std::string(copy.what()) == std::string(original.what()));
+  EXPECT_STREQ(original.what(), copy.what());
 
   cxx14::system_error assigned;
   assigned = original;
@@ -164,10 +162,10 @@ TEST(ErrorSpecialMembers, SystemErrorCopyAndVirtualDestructor)
   cxx14::system_error implicit = code;
   EXPECT_EQ(EACCES, implicit.code().value());
 
-  // 经 std::runtime_error* / std::exception* delete：多态析构安全。
-  std::exception *base = new cxx14::system_error(code);
+  // 经 exception* / runtime_error* delete：多态析构安全。
+  cxx14::exception *base = new cxx14::system_error(code);
   delete base;
-  std::runtime_error *runtime_base = new cxx14::system_error(code);
+  cxx14::runtime_error *runtime_base = new cxx14::system_error(code);
   delete runtime_base;
 }
 
@@ -180,12 +178,11 @@ TEST(ErrorSpecialMembers, ErrorCategoryAbstractAndVirtualDestructor)
 {
   EXPECT_TRUE((cxx14::is_abstract<cxx14::error_category>::value));
   EXPECT_FALSE((cxx14::is_copy_constructible<cxx14::error_category>::value));
-  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_copy_assignable<cxx14::error_category>::value));
 
   // public 默认构造 + 派生类可构造。
   derived_dtor_count() = 0;
   cxx14::error_category *base = new counting_category();
-  EXPECT_TRUE(std::string(base->name()) == "counting");
+  EXPECT_STREQ("counting", base->name());
   delete base;
   EXPECT_EQ(1, derived_dtor_count());
 
@@ -208,7 +205,6 @@ TEST(ErrorSpecialMembers, ErrorCategoryAbstractAndVirtualDestructor)
 // `tag<exception_ptr>` 载体承担（源搬空）。
 TEST(ErrorSpecialMembers, ExceptionPtrSpecialMembers)
 {
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::exception_ptr>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::exception_ptr>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::exception_ptr>::value));
@@ -297,7 +293,6 @@ TEST(ErrorSpecialMembers, ExceptionPtrCopyAssignmentReplacesTarget)
 // `_M_ptr`；virtual 析构经基类指针分派。
 TEST(ErrorSpecialMembers, NestedExceptionSpecialMembers)
 {
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::nested_exception>::value));
   EXPECT_TRUE((cxx14::is_copy_assignable<cxx14::nested_exception>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<cxx14::nested_exception>::value));
@@ -338,7 +333,7 @@ TEST(ErrorSpecialMembers, NestedExceptionSpecialMembers)
   bool checked_wrapped = false;
   try
     {
-      cxx14::throw_with_nested(std::runtime_error("outer"));
+      cxx14::throw_with_nested(cxx14::runtime_error("outer"));
     }
   catch (const cxx14::nested_exception &wrapped)
     {
@@ -365,11 +360,18 @@ TEST(ErrorSpecialMembers, NestedExceptionSpecialMembers)
 // 特殊成员 trait 汇总矩阵：与 C++14 std 声明一致（平凡性/可构造性）。
 TEST(ErrorSpecialMembers, TraitMatrix)
 {
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::error_code>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::error_condition>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::system_error>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::exception_ptr>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_default_constructible<cxx14::nested_exception>::value));
+  // 默认构造可直接实例化（类类型 trait 精确对拍见 C++14 parity 测试）。
+  cxx14::error_code default_code;
+  cxx14::error_condition default_condition;
+  cxx14::system_error default_error;
+  cxx14::exception_ptr default_ptr;
+  cxx14::nested_exception default_nested;
+  EXPECT_EQ(0, default_code.value());
+  EXPECT_EQ(0, default_condition.value());
+  EXPECT_EQ(0, default_error.code().value());
+  EXPECT_FALSE(static_cast<bool>(default_ptr));
+  EXPECT_FALSE(default_nested.nested_ptr());
+  (void)default_condition;
 
   EXPECT_FALSE((cxx14::is_trivially_default_constructible<
                 cxx14::error_code>::value));

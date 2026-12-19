@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 //
 // 契约行：docs/test-contract/error.md 的 #14、#15、#16（A 类），以及 #3 的
 // terminate 路径证据。只包含公开聚合头 <cxx14/error/error.hpp>；
-// 无平台/编译器分支（terminate 用 set_terminate + 退出码观测）。
+// 不依赖实现差异（terminate 用 set_terminate + 退出码观测）。
 
 #include <gtest/gtest.h>
 

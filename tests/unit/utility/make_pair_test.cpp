@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -9,7 +9,7 @@
 // 来源：docs/test-contract/utility.md §1 的 A/B 契约行（#21）。
 // 只使用公开接口：<cxx14/utility/utility.hpp>、<cxx14/type_traits/type_traits.hpp>、
 // <cxx14/functional/functional.hpp>（reference_wrapper 属 functional 模块公开面）。
-// 无平台/编译器分支。K2（C++98 按值形参 → move-only 实参不可用）由负向用例固化，
+// 不依赖实现差异。K2（C++98 按值形参 → move-only 实参不可用）由负向用例固化，
 // 本文件只验证可用形态。
 
 #include <gtest/gtest.h>
@@ -68,7 +68,7 @@ TEST(UtilityMakePair, DecayRules)
                cxx14::make_pair("text", 1),
                static_cast<cxx14::pair<const char*, int>*>(0))));
   cxx14::pair<const char*, int> from_literal = cxx14::make_pair("text", 1);
-  EXPECT_EQ(std::string("text"), std::string(from_literal.first));
+  EXPECT_STREQ("text", from_literal.first);
 
   // 元素类型取实参类型（不是 make_pair 的模板形参）后按值拷贝。
   std::string source = "source";

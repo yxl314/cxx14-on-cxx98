@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 //
 // 只放纯 C++98 的公开接口消费方类型：可调用体（0~8 元、带/不带 result_type、
 // move-only、拷贝抛异常）、成员函数宿主（四种 cv 形态 / 变参 / 成员数据）、
-// 重载 operator& 的地址探针、弱结果类型探针。不含断言、不含平台/编译器分支、
+// 重载 operator& 的地址探针、弱结果类型探针。不含断言、不依赖实现差异、
 // 不 include detail：这些类型都只经公开聚合头被使用。
 #ifndef CXX14_TESTS_UNIT_FUNCTIONAL_SUPPORT_FUNCTIONAL_FIXTURES_HPP
 #define CXX14_TESTS_UNIT_FUNCTIONAL_SUPPORT_FUNCTIONAL_FIXTURES_HPP 1

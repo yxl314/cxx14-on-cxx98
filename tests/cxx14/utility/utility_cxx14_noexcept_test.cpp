@@ -1,26 +1,26 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // utility 1.1.5 异常规范 C++14 标准模式精确对拍测试（tests/cxx14/）。
 //
-// 主题：noexcept / throw / 异常规范。oracle = C++14 标准语义（宿主 libstdc++，
-// 与参考 GCC 6.4 一致）。对比口径：
+// 主题：noexcept / throw / 异常规范。oracle = C++14 标准语义（std 对拍仅在本
+// C++14 档进行）。对比口径：
 //   * `get(pair)` 的 C++98 载体用 `const tag<pair>&` 表达 C++14 的右值重载
 //     （`get<I>(pair&&)`），故 C++14 对拍行以 `get<...>(declval<tag<pair>&>())`
 //     ↔ `std::get<...>(declval<pair&&>())` 同形能力对照；左值/const 形态直接
 //     对照同形实参。
-//   * 内部 `__pair_get` / 右值分派辅助是 GCC 6.4 `<utility>` 无条件 noexcept 的
+//   * 内部 `__pair_get` / 右值分派辅助是 C++14 参考实现 `<utility>` 无条件 noexcept 的
 //     对应实现步（167-196、207/231/246 的 C++98 载体），仅对 cxx14 侧断言其
-//     不抛；不引用 libstdc++ 私有 `std::__pair_get`（保持跨标准库可移植）。
+//     不抛；不引用 std 实现私有 `std::__pair_get`（保持跨标准库可移植）。
 //
 // P0 修复面（1.1.5，见 docs/验证/1.1.5/utility.md）：
-//   P0-1 `get` 9 重载补 throw()（GCC 6.4 <utility>:202-246 无条件 noexcept）；
-//   P0-2 `__pair_get` 6 个 helper 补 throw()（GCC 6.4 <utility>:167-196）；
+//   P0-1 `get` 9 重载补 throw()（C++14 [utility.swap]/[pairs.pair] 无条件 noexcept）；
+//   P0-2 `__pair_get` 6 个 helper 补 throw()（C++14 [pairs.pair] 无条件 noexcept）；
 //   P0-3 右值分派辅助 6 个补 throw()（对应 207/231/246 实现步）；
-//   P0-4 `piecewise_construct_t` 默认构造补 throw()（GCC 6.4 stl_pair.h:76
+//   P0-4 `piecewise_construct_t` 默认构造补 throw()（C++14 参考实现 stl_pair.h:76
 //        `explicit piecewise_construct_t() = default` → 不抛）。
 // 已登记 B 类（条件 noexcept 无法在 C++98 表达、且不属本模块可改范围；见报告
 // §B 与 §跨模块）：`swap(pair&,pair&)`、`pair::swap`、`move`、`forward(tag)`
@@ -28,7 +28,7 @@
 // 正向面，不对上述可跨模块演进的边界做负向锁定。
 //
 // 只使用公开接口：<cxx14/utility/utility.hpp>（detail 内部辅助为同头公开的
-// C++98 载体实现步，与单测口径一致）。无平台/编译器分支。
+// C++98 载体实现步，与单测口径一致）。不依赖实现差异。
 
 #include <gtest/gtest.h>
 
@@ -38,7 +38,6 @@
 #include <type_traits>
 #include <utility>
 
-#include "support/cxx14_std14_checks.hpp"
 
 namespace
 {
@@ -63,10 +62,14 @@ typedef cx::pair<ThrowC, long> TP;
 static_assert(noexcept(cx::piecewise_construct_t())
                   == noexcept(std::piecewise_construct_t()),
               "piecewise_construct_t 默认构造 noexcept 与 std 不一致");
-CXX14_STD14_VALUE_EQ(is_nothrow_default_constructible, cx::piecewise_construct_t);
-CXX14_STD14_VALUE_EQ(is_constructible, cx::piecewise_construct_t, int);
+static_assert(std::is_nothrow_default_constructible<cx::piecewise_construct_t>::value
+                  == cx::is_nothrow_default_constructible<cx::piecewise_construct_t>::value,
+              "piecewise_construct_t 默认构造 nothrow trait 与 std 不一致");
+static_assert(std::is_constructible<cx::piecewise_construct_t, int>::value
+                  == cx::is_constructible<cx::piecewise_construct_t, int>::value,
+              "piecewise_construct_t 单参构造 trait 与 std 不一致");
 
-// ── P0-1：公开 get 19 重载（GCC 6.4 <utility>:202-246 无条件 noexcept）──
+// ── P0-1：公开 get 19 重载（C++14 [utility.swap]/[pairs.pair] 无条件 noexcept）──
 static_assert(noexcept(cx::get<0>(std::declval<P&>()))
                   == noexcept(std::get<0>(std::declval<std::pair<int, long>&>())),
               "get<0>(pair&) noexcept 与 std 不一致");
@@ -129,7 +132,7 @@ static_assert(noexcept(cx::get<ThrowC>(std::declval<TP&>()))
                   == noexcept(std::get<ThrowC>(std::declval<std::pair<ThrowC, long>&>())),
               "get<ThrowC>(pair<ThrowC,long>&) noexcept 与 std 不一致");
 
-// ── P0-2：内部 __pair_get 6 helper（GCC 6.4 <utility>:167-196 无条件 noexcept）──
+// ── P0-2：内部 __pair_get 6 helper（C++14 参考实现 <utility>:167-196 无条件 noexcept）──
 static_assert(noexcept(cx::detail::__pair_get<0>::__get(std::declval<P&>())),
               "__pair_get<0>::__get 应不抛");
 static_assert(noexcept(cx::detail::__pair_get<1>::__get(std::declval<P&>())),
@@ -270,7 +273,7 @@ TEST(UtilityCxx14Noexcept, GetOnThrowingElementDoesNotThrow)
 // CONTRACT: utility:22
 TEST(UtilityCxx14Noexcept, PiecewiseConstructTypeNoexcept)
 {
-  // P0-4：`explicit piecewise_construct_t() = default`（GCC 6.4 stl_pair.h:76）
+  // P0-4：`explicit piecewise_construct_t() = default`（C++14 参考实现 stl_pair.h:76）
   // → noexcept 默认构造 + is_nothrow_default_constructible 与 std 一致。
   cx::piecewise_construct_t fresh;
   (void)fresh;

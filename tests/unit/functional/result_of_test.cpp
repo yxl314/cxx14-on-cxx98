@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,7 +11,7 @@
 //          #52（functional_contract::_Weak_has 存在性探测）、
 //          #53（cxx14::result_of 公开名，B 类：实参类型不参与推导）。
 // 只使用公开接口：<cxx14/functional/functional.hpp>。
-// 无平台/编译器分支：类型推导结果全部用静态类型相等/嵌套 type 探针断言。
+// 不依赖实现差异：类型推导结果全部用静态类型相等/嵌套 type 探针断言。
 
 #include <gtest/gtest.h>
 

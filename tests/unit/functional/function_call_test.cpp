@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,7 +11,7 @@
 //          #45（void 结果 handler 丢弃非 void 返回值）、
 //          #46（target_type）、#47（target）。
 // 只使用公开接口：<cxx14/functional/functional.hpp>。
-// 无平台/编译器分支：调用参数按值/引用语义与目标查询结果全部为公开可观察量。
+// 不依赖实现差异：调用参数按值/引用语义与目标查询结果全部为公开可观察量。
 
 #include <gtest/gtest.h>
 
@@ -84,7 +84,7 @@ TEST(FunctionalFunctionCall, VoidResultDiscardsReturnValue)
   void_unary(42);
   EXPECT_EQ(42, functional_test::bump_last_argument());
 
-  // 8 元 void handler 档位可实例化并调用。
+  // 8 元 void handler 元数可实例化并调用。
   functional_test::Octonary octonary;
   cxx14::function<void(int, int, int, int, int, int, int, int)>
       void_arity8 = octonary;

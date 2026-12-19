@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,11 +11,12 @@
 // index_sequence_large_test.cpp）。只使用公开接口：
 // <cxx14/utility/utility.hpp> + <cxx14/type_traits/type_traits.hpp>（integral_constant）
 // + <cxx14/variadic/variadic.hpp>（typelist，index_sequence_for 的 C++98 形参）。
-// 无平台/编译器分支。
+// 不依赖实现差异。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/variadic/variadic.hpp>
 
@@ -56,18 +57,18 @@ TEST(UtilityIndexSequence, TypeContracts)
                cxx14::integral_constant<int, 2> >::value));
 
   // size 是静态数据成员（不是 size() 函数）：可 ODR 使用。
-  const ::std::size_t* size_address = &int_sequence::size;
+  const cxx14::size_t* size_address = &int_sequence::size;
   EXPECT_EQ(3u, *size_address);
 
   // #34 index_sequence<TL>：元素类型为 size_t 的整数序列。
   typedef cxx14::make_index_sequence<3>::type index_encoding;
   typedef cxx14::index_sequence<index_encoding> index_seq;
 
-  EXPECT_TRUE((cxx14::is_same<index_seq::value_type, ::std::size_t>::value));
+  EXPECT_TRUE((cxx14::is_same<index_seq::value_type, cxx14::size_t>::value));
   EXPECT_EQ(3u, index_seq::size);
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<2, index_encoding>::type,
-               cxx14::integral_constant< ::std::size_t, 2> >::value));
+               cxx14::integral_constant< cxx14::size_t, 2> >::value));
 
   // index_sequence 继承 integer_sequence<size_t, TL> 的公开面。
   EXPECT_EQ(3u, (cxx14::tuple_size<index_encoding>::value));
@@ -122,7 +123,7 @@ TEST(UtilityIndexSequence, IndexSequenceFor)
   // 元素类型为 size_t 的 integral_constant。
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<2, three_sequence>::type,
-               cxx14::integral_constant< ::std::size_t, 2> >::value));
+               cxx14::integral_constant< cxx14::size_t, 2> >::value));
 }
 
 // CONTRACT: utility:32
@@ -209,17 +210,17 @@ TEST(UtilityIndexSequence, TupleInterfaceExtensions)
   EXPECT_EQ(4u, (cxx14::tuple_size<index_encoding>::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<0, index_encoding>::type,
-               cxx14::integral_constant< ::std::size_t, 0> >::value));
+               cxx14::integral_constant< cxx14::size_t, 0> >::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<3, index_encoding>::type,
-               cxx14::integral_constant< ::std::size_t, 3> >::value));
+               cxx14::integral_constant< cxx14::size_t, 3> >::value));
 
   // cv 限定的序列编码转发到同一读取接口。
   EXPECT_EQ(4u, (cxx14::tuple_size<const index_encoding>::value));
   EXPECT_EQ(4u, (cxx14::tuple_size<volatile index_encoding>::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<0, const index_encoding>::type,
-               const cxx14::integral_constant< ::std::size_t, 0> >::value));
+               const cxx14::integral_constant< cxx14::size_t, 0> >::value));
 
   // make_integer_sequence / index_sequence_for 的结果同样接入 tuple 接口。
   typedef cxx14::make_integer_sequence<long, 3>::type long_encoding;
@@ -232,5 +233,5 @@ TEST(UtilityIndexSequence, TupleInterfaceExtensions)
   EXPECT_EQ(3u, (cxx14::tuple_size<for_encoding>::value));
   EXPECT_TRUE((cxx14::is_same<
                cxx14::tuple_element<2, for_encoding>::type,
-               cxx14::integral_constant< ::std::size_t, 2> >::value));
+               cxx14::integral_constant< cxx14::size_t, 2> >::value));
 }

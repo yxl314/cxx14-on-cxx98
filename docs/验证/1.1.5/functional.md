@@ -287,3 +287,34 @@ grep DIFF probe_after.txt | grep -c 'cxx14=true'   # 0（无假阳性）
 - 分支 `ver115/functional`（基线 `84acc17ae`），工作树 `/home/honor/桌面/tmp/cxx14-115-worktrees/functional`。
 - 本轮改动：5 个既有头 + 4 个新增测试 + 本报告（见 §2）；仅本模块范围（`include/cxx14/functional/**`、`include/cxx14/detail/container/functional_hash.hpp`、`tests/{unit,cxx14,negative}/functional/**`、`docs/验证/1.1.5/functional.md`）。
 - 1.1.4 回归：契约 #15/#16/#17/#19/#39/#43 等既有语义未变；`functional_cxx14_a_review_test`、regression 均在 21/21 内通过。
+
+---
+
+## 铁面测试整改（G4，2026-12-19）
+
+依据 `docs/铁面测试规范.md` 与 Lead 补充要求，对 functional 测试面（`tests/unit|regression|negative/cxx14/functional/**`、`tests/unit/functional/support_functional_fixtures.hpp`）执行去闸门、去平台化、std 对拍迁移与弱化断言恢复。基线 `b81b27b5f`，分支 `ver115/iron-g4`。
+
+### 1. 删除闸门/条件/宏
+- `tests/unit/functional/explicit_safe_bool_test.cpp`：删除 `support/cxx14_trait_exact.hpp` 与 6 处 `CXX14_EXPECT_TRAIT_TRUE`（`is_constructible` Nullary/Unary 绑定体与 tag 载体，L145/151/162/170/202/204）。
+- `tests/unit/functional/special_members_test.cpp`：删除 trait_exact include 与 4 处闸门（L93/97/131/149）。
+- `tests/regression/functional/hunt_r1_c6_03_test.cpp`：删除 `CXX14_HAS_STABLE_LVALUE_CALLABLE_PROBE` 双分支分派（probe_switch/classic/stable），C++98 直接实例化稳定探针；R& 结果 `function` 载体用例移入 C++14。
+- `tests/regression/functional/hunt_ex_a5_mem_fn_sfinae_test.cpp`：探针辅助宏 `CXX14_A5_*` 更名 `HUNT_A5_*`（纯参数展开，无 `#if`/无跳过）。
+- 本模块 PT 目录无 `#if/#ifdef/#elif`（除 include guard）、无 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_*`/`CXX14_HAS_STABLE_*`。
+
+### 2. std 对拍迁移与新增 C++14 TU
+- 新增 `tests/cxx14/functional/functional_cxx14_trait_parity_test.cpp`（158 行、2 TEST）：bind 结果/tag 载体构造、mem_fn（const 成员函数/成员数据指针）、`reference_wrapper` 构造、`function` 构造/拷贝 trait 与 std 对拍；`hash<std::string>`/`hash<std::wstring>` 的 noexcept 与 `std::hash` 对拍并断言本库无条件 noexcept（1.1.5 X-2 收口）。
+- 新增 `tests/cxx14/functional/functional_cxx14_lvalue_ref_result_test.cpp`（207 行、3 TEST）：0~8 元返回 `int&` 的 `function` 构造/调用结果引用身份、`mem_fn` 目标、const 引用/按值语义回归（自 `hunt_r1_c6_03` 拆分迁入）。
+- `tests/cxx14/functional/functional_noexcept_test.cpp`：保留 1.1.5 精确 noexcept 断言，注释去平台/编译器化。
+
+### 3. C++98 侧严格化（断言行不含 std::）
+- `function_hash_test.cpp`：`::std::size_t` 断言改 `cxx14::size_t`；字符串 hash 的 std 对拍迁入 cxx14 X-2 用例。
+- `function_lifecycle_test.cpp`：`std::string(what).size() > 0` → `what != 0 && what[0] != '\0'` 直接断言。
+- `function_objects_test.cpp`、`bind_test.cpp`：`std::string` 仅作具名输入数据，断言直接对可观察值。
+- 其余文件去平台/编译器/档位注释（`libstdc++`→`std 实现`、`GCC 6.4`→`C++14 参考实现` 等）。
+
+### 验证
+- 构建目录：`/home/honor/桌面/tmp/cxx14-iron-builds/g4`（CMake+Ninja，Debug，`-DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_INFRA_TESTS=OFF -DCXX14_ENABLE_API_GUARD=OFF`；基线 b81b27b5f）。
+- 本模块相关 52 项测试（functional/utility/error × unit/regression/cxx14）全部通过：`100% tests passed, 0 tests failed out of 52`。
+- 新增/改动 C++14 TU 在 g++ 13 与 clang++ 18 的 `-std=c++14 -pedantic-errors -Wall -Wextra -Werror` 下语法干净；改动 C++98 TU 在 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 下语法通过。
+- 严格档残余告警（基线既有，非本轮断言口径）：`unit/functional/noexcept_runtime_test.cpp`（C++11 `long long` 字面量）、`unit/functional/rvalue_call_test.cpp`、`unit/utility/const_volatile_mutable_test.cpp`、`unit/utility/ref_value_test.cpp`（GCC 13 `-Wdangling-reference` 误报）、`unit/utility/conversion_safety_test.cpp`（clang 字面量窄化）、`unit/utility/special_members_test.cpp`（clang 自赋值）等；未改动其断言语义。
+- 负向测试文件仅做注释平台词中性化，未改动 `// expect-error` 指令。

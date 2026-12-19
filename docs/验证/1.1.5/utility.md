@@ -263,3 +263,34 @@ TOTAL=46 DIFF=8
 - 合并顺序验证（task-61）：`probes/tuple/tie_break_probe*.cpp`（伞头/先 tuple/先 utility 三顺序 + C++98 trait）与模拟合并树 `probes/tuple/merged_include/`；结果见 §8.2。
 
 > **五机汇总轮补充（2026-12-19）**：`tests/unit/utility/utility_noexcept_test.cpp` 230/231 两条 `piecewise_construct_t` 默认构造 trait 断言改用 `CXX14_EXPECT_TRAIT_TRUE/FALSE`（旧编译器近似档跳过；现代档精确，C++14 对拍/探针不变）。
+
+---
+
+## 铁面测试整改（G4，2026-12-19）
+
+依据 `docs/铁面测试规范.md` 与 Lead 补充要求，对 utility 测试面（`tests/unit|regression|negative/cxx14/utility/**`、`tests/unit/utility/support_utility.hpp`）执行去闸门、去平台化、std 对拍迁移与弱化断言恢复。基线 `b81b27b5f`，分支 `ver115/iron-g4`。
+
+### 1. 删除闸门/条件/宏
+- `tests/unit/utility/const_volatile_mutable_test.cpp`：删除 `support/cxx14_trait_exact.hpp` 与 1 处闸门（`is_constructible<piecewise_construct_t>`，L280）。
+- `tests/unit/utility/conversion_safety_test.cpp`：删除 trait_exact include 与 9 处闸门（`is_constructible` 转换/互操作构造、`is_default_constructible<piecewise_construct_t>`、`is_copy_constructible/is_copy_assignable/is_move_constructible<move_pair>`、tag 构造）。
+- `tests/unit/utility/special_members_test.cpp`：删除 trait_exact include 与 7 处闸门（`pair<int,int>`/`pair<copy_sealed,int>` 默认/拷贝/赋值、`pair<const int,int>` 赋值、`is_standard_layout`、`pair<move_only,int>` 拷贝、`piecewise_construct_t` 默认构造）。
+- `tests/unit/utility/utility_noexcept_test.cpp`：删除 trait_exact include 与 2 处闸门（`is_default_constructible`/`is_nothrow_default_constructible<piecewise_construct_t>`）。
+- 本模块测试目录无 `#if/#ifdef/#elif`（除 include guard）、无 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_*`。
+
+### 2. std 对拍迁移与新增 C++14 TU
+- 新增 `tests/cxx14/utility/utility_cxx14_trait_parity_test.cpp`（161 行、1 TEST）：`piecewise_construct_t` 默认/单参构造 trait、`pair` 默认/拷贝/赋值/标准布局/移动/转换/互操作（`std::pair` 输入）trait 与 std 对拍，并做运行期转换值断言。
+- `tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`：删除 `support/cxx14_std14_checks.hpp` 与 2 处 `CXX14_STD14_VALUE_EQ`，改严格 `static_assert(std::is_nothrow_default_constructible<...>::value == cxx14::...::value)`；注释中性化。
+
+### 3. C++98 侧严格化与弱化恢复
+- `pair_test.cpp`：删除 `TraitsConstraints` 中弱析取断言（`!is_default_constructible<...> || ...` 近似档）→ 类类型精确 trait 迁入 cxx14 parity；`std::string`/`std::size_t` 输入改 `host_string`/`cxx14::size_t`；断言恢复直接值/转换探针。
+- `conversion_safety_test.cpp`：闸门迁出；`std::pair` 输入用 `host_short_pair`/`host_int_pair` 别名；删除旧告警分支注释，保留直接转换/构造负向约束。
+- `special_members_test.cpp`：闸门迁出；`std::string`→`host_string`，`std::size_t` 用 `cxx14::size_t`/别名；直接断言默认/拷贝/移动/布局行为。
+- `const_volatile_mutable_test.cpp`、`utility_noexcept_test.cpp`：删闸门、注释去平台化；`std::size_t` 仅作数据/类型。
+- `exchange_test.cpp`、`make_pair_test.cpp`、`index_sequence*.cpp`：`std::string`/`std::pair`/`std::size_t` 仅作具名数据或别名，断言行不含 `std::`。
+
+### 验证
+- 构建目录：`/home/honor/桌面/tmp/cxx14-iron-builds/g4`（CMake+Ninja，Debug，`-DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_INFRA_TESTS=OFF -DCXX14_ENABLE_API_GUARD=OFF`；基线 b81b27b5f）。
+- 本模块相关 52 项测试（functional/utility/error × unit/regression/cxx14）全部通过：`100% tests passed, 0 tests failed out of 52`。
+- 新增/改动 C++14 TU 在 g++ 13 与 clang++ 18 的 `-std=c++14 -pedantic-errors -Wall -Wextra -Werror` 下语法干净；改动 C++98 TU 在 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 下语法通过。
+- 严格档残余告警（基线既有，非本轮断言口径）：`unit/functional/noexcept_runtime_test.cpp`（C++11 `long long` 字面量）、`unit/functional/rvalue_call_test.cpp`、`unit/utility/const_volatile_mutable_test.cpp`、`unit/utility/ref_value_test.cpp`（GCC 13 `-Wdangling-reference` 误报）、`unit/utility/conversion_safety_test.cpp`（clang 字面量窄化）、`unit/utility/special_members_test.cpp`（clang 自赋值）等；未改动其断言语义。
+- 负向测试文件仅做注释平台词中性化，未改动 `// expect-error` 指令。

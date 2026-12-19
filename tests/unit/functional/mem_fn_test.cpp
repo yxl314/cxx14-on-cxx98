@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,10 +8,10 @@
 // docs/test-contract/functional.md 的 A/B 契约行出发）。
 //
 // 契约行：#20（成员函数 0~8 元，含对象形态矩阵）、#21（成员数据 cv 合并）、
-//          #22（cv 成员函数 / 变参 / 7 元档位）、#23（result_type 弱结果类型，B 类）。
+//          #22（cv 成员函数 / 变参 / 7 元元数）、#23（result_type 弱结果类型，B 类）。
 // 只使用公开接口：<cxx14/functional/functional.hpp>、
 // <cxx14/smart_ptr/smart_ptr.hpp>（智能指针对象形态）。
-// 无平台/编译器分支：对象形态全部按公开 INVOKE 语义断言值与引用身份。
+// 不依赖实现差异：对象形态全部按公开 INVOKE 语义断言值与引用身份。
 
 #include <gtest/gtest.h>
 
@@ -105,7 +105,7 @@ TEST(FunctionalMemFn, MemberFunctionBasic)
   EXPECT_EQ(8, cxx14::mem_fn(&functional_test::Widget::add)(widget, 3));
   EXPECT_EQ(8, widget.value);
 
-  // 0~7 元成员函数（对象 + 7 实参 = 8 元档位）。
+  // 0~7 元成员函数（对象 + 7 实参 = 8 元元数）。
   int a1 = 1;
   int a2 = 2;
   int a3 = 3;
@@ -186,7 +186,7 @@ TEST(FunctionalMemFn, MemberData)
   EXPECT_TRUE(&cxx14::mem_fn(member)(widget) == &widget.value);
 
   // 取地址可证结果是「指向成员的真实左值引用」（值返回时取址不成立），
-  // 避免 C++98 下把函数结果绑定到 const 引用（GCC 13+ 误报悬垂引用）。
+  // 避免 C++98 下把函数结果绑定到 const 引用（高版本实现 误报悬垂引用）。
   EXPECT_TRUE(&cxx14::mem_fn(member)(const_widget) == &const_widget.value);
   EXPECT_EQ(6, cxx14::mem_fn(member)(const_widget));
 
