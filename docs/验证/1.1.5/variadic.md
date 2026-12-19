@@ -7,9 +7,9 @@
 | worktree / 分支 | `/home/honor/桌面/tmp/cxx14-115-worktrees/variadic`，分支 `ver115/variadic`，基线 `84acc17ae`（1.1.4 集成）；commit 见 `git log -1` |
 | 审查清单 | `接口属性审查范围.md` §3.1（四类规范与默认策略）/§3.2（A–E）/§3.3（P 级定义）/§4（写入范围）/§5（工作流）；`docs/1.1.5计划书.md` |
 | 参考 | 本模块是**纯扩展模块**（std 无 variadic；`docs/API分析/api-comparison/variadic.md:11-14,69`：A=0/B=0/C=0/D=159），无 C++14/GCC 6.4 同名头可逐条对拍。运行期面以等价表达式的 C++14 异常语义为参照：`new T(args...)` / placement `new (storage) T(args...)`（`[expr.new]`、`[except.spec]`）；`[temp.variadic]` 14.5.3 与 `[meta]` 20.15 只作类型层语义参照（无异常规范可挂） |
-| 编译器 | 本机 g++ 13.3.0 / clang++ 18.1.3；严格档 `-std=c++98`（单元/既有面）与 `-std=c++14`（对拍面） |
-| 结论 | **P0 = 0**；P1/B = **B-1**（条件 noexcept 省略）+ **N/A-1 面登记**；P2 = 4 项；**运行期零改动**（`variadic.hpp` 仅 +9 行注释）；新增 C++14 对拍 76 个 `static_assert` + 1 TEST/11 EXPECT；新增 C++98 异常行为 5 TEST/30 EXPECT |
-| 测试 | `ctest -R variadic` **16/16**（新增 #252、#329）；负向 **7/7**；严格档 g++/clang++ × C++98/C++14 **4/4** 零告警；门禁 4 件套全过（license bad=0 / includes PASS / purity 8 项 FAIL 0 / contract 23 项 FAIL 0） |
+| 编译器 | 本机 g++ 13.3.0 / clang++ 18.1.3；严格档 `-std=c++98`（单元/既有面）与 `-std=c++14`（标准模式面） |
+| 结论 | **P0 = 0**；P1/B = **B-1**（条件 noexcept 省略）+ **N/A-1 面登记**；P2 = 4 项；**运行期零改动**（`variadic.hpp` 仅 +9 行注释）；新增 C++14 标准模式断言 75 个 `static_assert` + 1 TEST/11 EXPECT；新增 C++98 异常行为 5 TEST/30 EXPECT |
+| 测试 | `ctest -R variadic` **16/16**（含新增 `variadic_exception_test`、`variadic_cxx14_noexcept_test`）；负向 **7/7**；严格档 g++/clang++ × C++98/C++14 **4/4** 零告警；门禁全过（purity 15 项 FAIL 0 / contract 5 项 FAIL 0 / includes PASS / license bad=0） |
 | 源码改动 | `include/cxx14/variadic/variadic.hpp` +9 行（**仅文件头注释**，写明异常规范审计结论）；零运行期/零规范声明改动 |
 | 结果 | 无 P0 可修（结构上不存在错误规范）；新增测试与报告入库；未改他人文件、未改平台/构建/版本/文档债对象 |
 
@@ -62,7 +62,7 @@ C++98 无依赖条件异常规范载体，按 `接口属性审查范围.md` §3.
 
 ---
 
-## 2. C++14 规范清单与对拍结果
+## 2. C++14 规范清单与断言结果
 
 ### 2.1 逐面对照表
 
@@ -79,24 +79,23 @@ C++98 无依赖条件异常规范载体，按 `接口属性审查范围.md` §3.
 
 > `apply` 与 `in_place` 的"可抛"是契约要求（`docs/test-contract/variadic.md:46-48` #17-#19 异常保证列"分配/构造异常透传"/"同上"；`docs/test-contract/variadic.md:56` #27"目标 ctor 异常透传"），本库 `apply`/`in_place` 体内没有任何 `try`/`catch` 或 `throw` 语句，异常原样穿过。
 
-### 2.2 入库 C++14 对拍测试（新增）
+### 2.2 入库 C++14 标准模式断言测试（新增）
 
-`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（280 行；源级 `-std=c++14`；仅公开头 `<cxx14/variadic/variadic.hpp>` + `<cxx14/move/move.hpp>`（tag 载体）+ gtest；不写平台/标准分支；标准模式由构建层 `-std=c++14` 保证）。
+`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（278 行；源级 `-std=c++14`；仅公开头 `<cxx14/variadic/variadic.hpp>` + `<cxx14/move/move.hpp>`（tag 载体）+ gtest；不写平台/标准分支；标准模式由构建层 `-std=c++14` 保证）。
 
-断言规模：**76 个 `static_assert`（34 源行，含宏展开）+ 1 TEST / 11 EXPECT**：
+断言规模：**75 个 `static_assert`（33 源行，含宏展开）+ 1 TEST / 11 EXPECT**：
 
 | 断言组 | 数量 | 锁定内容 |
 |---|---|---|
 | 0 元 `apply()`/`in_place()` 无规范 | 6 | `NoThrowTarget`/`ThrowTarget` × 两入口 `noexcept` 均 false |
 | 0 元 trait 基准 | 2 | `is_nothrow_default_constructible<NoThrow>=true`、`<Throw>=false` |
 | 1~8 元 `apply`/`in_place` 无规范 | 32 | 每元 4 入口 × 2 目标全 false（与 placement-new 的 true/false 基准分离） |
-| 1~8 元 trait 基准 | 16 | `is_nothrow_constructible<T, int...>` 对拍（NoThrow true / Throw false） |
+| 1~8 元 trait 基准 | 16 | `is_nothrow_constructible<T, int...>` 对照（NoThrow true / Throw false） |
 | 左值族（1 元代表） | 6 | `declval<int&>()` 的 `apply`/`in_place` × 不抛/可抛全 false + trait 基准 |
 | tag 载体 `typelist<tag<Payload>>` | 6 | 4 个入口 `noexcept` false + `is_nothrow_constructible<NoThrowTagConsumer/ThrowTagConsumer, tag<Payload>>` 基准 |
 | N/A 面证据 | 7 | `noexcept(tuple_size/contains/index_of 元常量)` true；`is_empty<null_type/typelist>` true；`is_same<CXX14_TYPELIST(int,char), type_list2>` true |
-| 标准模式守门 | 1 | `CXX14_TEST_STD_LEVEL >= 201402L` |
 
-运行期 TEST `VariadicCxx14Noexcept.ConstructEntryPointsArePotentiallyThrowing`（`:257`）：`apply`/`in_place` 的 `noexcept` false；`noexcept(NoThrowTarget(1))` true vs `ThrowTarget(1)` false；`is_nothrow_constructible` 对拍；`EXPECT_THROW(..., int)` 覆盖 `apply`/`in_place` 与 tag `apply`/`in_place` 四条异常透传路径（4 个 EXPECT_THROW）。
+运行期 TEST `VariadicCxx14Noexcept.ConstructEntryPointsArePotentiallyThrowing`（`:254`）：`apply`/`in_place` 的 `noexcept` false；`noexcept(NoThrowTarget(1))` true vs `ThrowTarget(1)` false；`is_nothrow_constructible` 对拍；`EXPECT_THROW(..., int)` 覆盖 `apply`/`in_place` 与 tag `apply`/`in_place` 四条异常透传路径（4 个 EXPECT_THROW）。
 
 ### 2.3 入库 C++98 异常行为测试（新增）
 
@@ -153,8 +152,8 @@ C++98 无依赖条件异常规范载体，按 `接口属性审查范围.md` §3.
 - 1.1.4 的 P1/B（元数上限 0~8、`const A&` 转发模型、tag 透传、宏 C99 依赖等 6 项）与本轮不冲突；无本轮需承接的 P0，无非异常规范面的 B 变更。
 - 未把任何 B 写成 A；B-1 在测试与报告双处标注。
 
-### 4.2 P2-1：C++14 对拍入库（新增）
-`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（281 行）。此前 `tests/cxx14/` 无 `variadic/` 目录；本轮新增后由测试 CMake 的源级 `-std=c++14` 与 GLOB 自动注册（ctest #329）。
+### 4.2 P2-1：C++14 标准模式断言入库（新增）
+`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp`（278 行）。此前 `tests/cxx14/` 无 `variadic/` 目录；本轮新增后由测试 CMake 的源级 `-std=c++14` 与 GLOB 自动注册（ctest #329）。
 
 ### 4.3 P2-2：C++98 异常行为测试入库（新增）
 `tests/unit/variadic/variadic_exception_test.cpp`（287 行）。纯 C++98、纯公开头、无平台/标准分支；覆盖 §2.3 五个场景；不改既有测试。
@@ -174,7 +173,7 @@ C++98 无依赖条件异常规范载体，按 `接口属性审查范围.md` §3.
 | 文件 | 改动 | 说明 |
 |---|---|---|
 | `include/cxx14/variadic/variadic.hpp` | +9 行（仅注释；`git diff --stat`：1 file changed, 9 insertions(+)） | 文件头异常规范审计说明；**无运行期/规范声明改动** |
-| `tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp` | 新增 281 行 | C++14 noexcept 对拍（76 static_assert + 1 TEST/11 EXPECT） |
+| `tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp` | 新增 278 行 | C++14 noexcept 标准模式断言（75 static_assert + 1 TEST/11 EXPECT） |
 | `tests/unit/variadic/variadic_exception_test.cpp` | 新增 287 行 | C++98 异常传播/分配/资源语义（5 TEST/30 EXPECT） |
 | `docs/验证/1.1.5/variadic.md` | 新增（本报告） | 1.1.5 variadic 审计报告 |
 
@@ -194,13 +193,13 @@ cmake --build "$BUILD" --target \
   cxx14_test_unit_variadic_variadic_exception_test \
   cxx14_test_cxx14_variadic_variadic_cxx14_noexcept_test -j2
 ctest --test-dir "$BUILD" -R variadic --output-on-failure
-# 结果：16/16 通过 —— #244-#257 共 14 个 unit/variadic（新增 #252
-#       variadic_exception_test）、#274 integration、#329 新增 cxx14 对拍
+# 结果：16/16 通过 —— 14 个 unit/variadic（含新增 variadic_exception_test）、
+#       1 个 integration、1 个 C++14 标准模式断言测试
 python3 tools/run_negative_tests.py --repo "$WT" --cxx g++ --jobs 2 --filter variadic
 # 结果：7 项 PASS / FAIL 0（A 0、C 0、B 0）
 ```
 
-严格档（g++ 13.3.0 / clang++ 18.1.3；`-pedantic-errors -Wall -Wextra -Werror`，`-I include -isystem third_party/googletest/include -I tests -Itests/unit/variadic`；C++14 源另加 `-DCXX14_TEST_STD_LEVEL=__cplusplus`；工作件写入 `$PB/strict/`）：
+严格档（g++ 13.3.0 / clang++ 18.1.3；`-pedantic-errors -Wall -Wextra -Werror`，`-I include -isystem third_party/googletest/include -I tests -Itests/unit/variadic`；工作件写入 `$PB/strict/`）：
 
 | 测试文件 | g++ `-std=c++98` | clang++ `-std=c++98` | g++ `-std=c++14` | clang++ `-std=c++14` |
 |---|---|---|---|---|
@@ -226,10 +225,10 @@ g++ -std=c++98 -O2 -I "$WT/include" "$PB/probe_cxx98_propagation.cpp" -o "$PB/pr
 
 门禁（`--repo "$WT"`）：
 ```sh
-python3 tools/check_license_headers.py --repo .   # total=854 derived=68 self=786 bad=0
-python3 tools/check_test_includes.py --repo .     # PASS（1053 条 cxx14 include，允许 21 个头，0 detail）
-python3 tools/test_purity.py --repo .             # 8 项，FAIL 0
-python3 tools/check_contract_refs.py --repo .     # 23 项，FAIL 0
+python3 tools/check_license_headers.py --repo .   # total=904 derived=68 self=836 bad=0
+python3 tools/check_test_includes.py --repo .     # PASS（1167 条 cxx14 include，允许 21 个头，0 detail）
+python3 tools/test_purity.py --repo .             # 15 项，FAIL 0
+python3 tools/check_contract_refs.py --repo .     # 5 项，FAIL 0
 ```
 
 ---
@@ -242,11 +241,37 @@ python3 tools/check_contract_refs.py --repo .     # 23 项，FAIL 0
 4. **风险**：无。运行期零改动、既有 13 个 unit/variadic + 1 个 integration + 负向 7 项 + 严格档 4/4 全绿；新测试只固定现有正确行为，不引入平台/标准分支、不引入编译期新约束。
 5. **1.1.6 交接**：无待办代码；§4.5 文档债（api-comparison 行数、tests/cxx14/README 模块清单、契约是否加"异常规范"小节）由文档维护轮统一处理；若未来引入 C++11+ 档（非当前目标）可重估 B-1。
 
-## 8. 铁面测试整改（G5，2026-12-19）
+## 8. 测试侧铁面口径与最终验证（2026-12-19）
 
-按「测试不带平台/编译器/实现差异闸门；标准强制项与 `std::` 严格对拍（或等价直接断言）；标准未强制项登记契约选择」口径整改，不改库代码、不改断言语义强度：
+### 8.1 最终口径
 
-1. **删除测试侧标准等级/精确性闸门**：`tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp` 的 `static_assert(CXX14_TEST_STD_LEVEL >= 201402L)` 删除（标准模式由构建层 `-std=c++14` 保证）；C++98 单测原本 0 处 `CXX14_EXPECT_TRAIT_*`/`cxx14_trait_exact.hpp`。
-2. **注释中性化**：`tests/unit/variadic`、`tests/cxx14/variadic`、`tests/negative/variadic` 去除对具体编译器/标准库/实现差异的依赖措辞；断言未删未弱化。
-3. **直接断言 + 契约登记项**：本模块为纯类型/宏面，无 C++14 同名头可对拍（§1.1/§1.2）；B-1 条件 noexcept 由 cxx14 侧 `!noexcept` 直接断言锁定（`construct::in_place` 等），tag 透传组以 `static_assert` + `EXPECT_THROW` 锁定；无 std 对拍行可新增。
-4. **验证**：GCC 13.3 下 variadic 相关 `ctest` **16/16 PASS**（含 `variadic_cxx14_noexcept_test`）；negative variadic **7/7 PASS**（未删/未弱化）；Clang 18.1 同跑 **16/16 PASS**；严格头编译与既有门禁不变。日志在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`（`build_gcc.log`、`build_clang.log`、`ctest_gcc_per_module.log`、`ctest_gcc.log`、`ctest_clang.log`、`negative_gcc.log`）。
+- 测试侧**零平台/编译器宏、零能力分档、零 `#if`（include guard 除外）、零跳过/放宽**：`tests/unit/variadic`、`tests/negative/variadic`、`tests/cxx14/variadic` 三目录不引用 trait 精确性/标准等级/编译器分支宏，不含 `GTEST_SKIP` 或条件早退；标准模式仅由构建层对 `tests/cxx14/**` 施加 `-std=c++14`。
+- **本模块无 C++14 同名头可对拍**（std 无 variadic；§1.1/§1.2）：运行期 `apply`/`in_place` 可抛性以 C++14 模式直接 `static_assert` 锁定（`noexcept` 恒 false），placement-new 条件异常规范基准以 `std::is_nothrow_constructible` 同表对照（泛型标准设施，非模块对照）；N/A 类型层以 7 条 `static_assert` 固定。
+- **B-1 条件 noexcept 省略**：`in_place` 在 C++98 无等价载体，按默认策略不写规范；以 cxx14 侧 `!noexcept` 直接断言锁定，登记见 §4.1，不当作 A。
+- **C++98 异常行为测试**：`tests/unit/variadic/variadic_exception_test.cpp` 以运行期 `EXPECT_THROW`/`EXPECT_EQ` 锁定异常透传、分配失败与资源释放语义；无 `std::` oracle。
+- 负向用例 7 项全部通过、未删未弱化；无新增拒绝面。
+
+### 8.2 最终测试清单与计数
+
+| 测试 | 位置 | 规模 |
+|---|---|---|
+| C++14 标准模式断言 | `tests/cxx14/variadic/variadic_cxx14_noexcept_test.cpp` | 1 TEST / 75 `static_assert`（33 源行，含宏展开）/ 11 EXPECT / 278 行 |
+| C++98 异常行为 | `tests/unit/variadic/variadic_exception_test.cpp` | 5 TEST / 30 EXPECT / 287 行 |
+| 负向用例 | `tests/negative/variadic/*.cpp` | 7 项 |
+
+### 8.3 两编译器最终复核结果（2026-12-19）
+
+| 检查 | GCC 13.3 | Clang 18.1 |
+|---|---|---|
+| 构建（variadic 16 个 ctest 目标） | RC=0 | RC=0 |
+| `ctest -R variadic` | 16/16 PASS | 16/16 PASS |
+| negative variadic | 7/7 PASS | —（负向 runner 按 GCC 口径） |
+| 严格档（`-pedantic-errors -Wall -Wextra -Werror`） | C++98 / C++14 各 TU PASS | 同左 |
+
+> 日志在 `/home/honor/桌面/tmp/cxx14-iron-probes/g5/`（`build_gcc.log`、`build_clang.log`、`ctest_gcc_per_module.log`、`ctest_gcc.log`、`ctest_clang.log`、`negative_gcc.log`），不入库。
+
+### 8.4 整改历史（已废止）
+
+- 1.1.5 早期 `variadic_cxx14_noexcept_test.cpp` 含测试侧标准等级闸门 `static_assert(CXX14_TEST_STD_LEVEL >= 201402L)`，已删除（标准模式由构建层 `-std=c++14` 保证）；C++98 单测原本无 trait 精确性宏。
+- 全部 variadic 测试（unit/cxx14/negative）注释已统一为条款/契约描述；断言未删未弱化。
+- 上述历史处置不改变最终测试语义；最终状态以 §8.1–§8.3 为准。

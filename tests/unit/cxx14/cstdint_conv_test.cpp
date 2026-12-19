@@ -54,6 +54,12 @@ int pick(float) { return 13; }
 int pick(double) { return 14; }
 int pick(long double) { return 15; }
 
+/* 未被上面显式列出的整型（不同数据模型下的 long / long long 及其别名）
+   由函数模板精确匹配兜底：避免 64 位类型经转换落入 int/long/... 多重候选
+   产生歧义；两侧同型必选中同一重载或同一模板实例。 */
+template <typename T>
+int pick(T) { return 16; }
+
 /* 有/无符号探针：以表达式自身类型比较 -1 与 1（避免 sizeof/平台分支与
    unsigned 常量比较告警；unsigned char/short 亦不因整型提升误判为有符号） */
 template <typename T>

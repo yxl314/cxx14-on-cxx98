@@ -213,7 +213,7 @@ TEST(AtomicImplicit, ImplicitConversionFromAtomicValues)
   EXPECT_TRUE(pa < &arr2[1]);
   int *pn = p + 1;
   EXPECT_TRUE(pn == &v1 + 1);
-  long diff = p - &v1;
+  const long diff = static_cast<long>(p - &v1);
   EXPECT_EQ(0L, diff);
   *p = 11; /* operator T*() 后解引用 */
   EXPECT_EQ(11, v1);
@@ -275,7 +275,7 @@ TEST(AtomicImplicit, ImplicitConversionFromAtomicValues)
   typedef cxx14::atomic_ullong::value_type ullong_t;
   cxx14::atomic_llong all(static_cast<llong_t>(11));
   llong_t llv = all;
-  int lli = all;
+  int lli = static_cast<int>(all);
   EXPECT_EQ(static_cast<llong_t>(11), llv);
   EXPECT_EQ(11, lli);
   cxx14::atomic_ullong aull(static_cast<ullong_t>(12));
@@ -325,9 +325,9 @@ TEST(AtomicImplicit, ValueToAtomicImplicitConversionIsRejected)
 
   cxx14::atomic<int> a(5);
   double dv = 2.9;
-  cxx14::atomic<int> a2(dv); /* double -> int 标准转换后直构 */
+  cxx14::atomic<int> a2(static_cast<int>(dv)); /* double -> int 显式转换后直构 */
   cxx14::atomic<bool> b(true);
-  cxx14::atomic<bool> b2(2);
+  cxx14::atomic<bool> b2(static_cast<bool>(2));
   int v = 0;
   cxx14::atomic<int *> p(&v);
   cxx14::atomic<int *> p0(0);

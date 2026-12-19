@@ -98,8 +98,8 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 - **集成测试**：`tests/integration/`（跨模块调用线与日常场景）；
 - **回归测试**：`tests/regression/<module>/`（历史缺陷/宏白名单回归，`// REGRESSION:` 标记）；
 - **负向用例**：`tests/negative/<module>/`，规格是「必须编译失败」且诊断命中 `NEG-EXPECT` 正则；
-- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`，仅 type_traits 标准版本分支；
-  旧编译器自动不注册）；
+- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动/异常规范与 std 对拍；
+  旧编译器按语言能力自动不注册）；
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
@@ -107,7 +107,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
 （布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
-361 公开（含 32 项 C++14 标准模式；旧编译器 329）+ 13 infra = 374，coverage 门禁追加 1 项 = 375），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+ctest 374（含 46 项 C++14 标准模式；旧编译器按语言能力裁减 C++14 TU，实测见 `docs/验证/1.1.5-five-machine.md`）+ 13 infra = 387，coverage 门禁追加 1 项 = 388），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器

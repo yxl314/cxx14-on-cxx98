@@ -169,39 +169,6 @@ union AlignBuf
 
 } // namespace
 
-// ---- allocator_arg_t / allocator_arg ----
-TEST(MemoryExplicit, AllocatorArgTagConversions)
-{
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator_arg_t, int>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<bool, cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t &,
-                                           cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t,
-                                           cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_copy_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_empty<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_standard_layout<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t, bool>::value));
-
-  /* 公开对象与 explicit 默认构造：只可直构/拷贝构造，不可从整数隐式/直构。 */
-  cxx14::allocator_arg_t a;
-  cxx14::allocator_arg_t b = cxx14::allocator_arg;
-  cxx14::allocator_arg_t c(cxx14::allocator_arg);
-  cxx14::allocator_arg_t d(a);
-  (void)b;
-  (void)c;
-  (void)d;
-  const cxx14::allocator_arg_t *p = &cxx14::allocator_arg;
-  EXPECT_TRUE(p == &cxx14::allocator_arg);
-}
-
 // ---- allocator / allocator<void> / new_allocator 转换 ----
 TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
 {

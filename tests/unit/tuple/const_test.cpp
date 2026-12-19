@@ -275,31 +275,6 @@ TEST(TupleConst, CvTupleTraits)
   EXPECT_EQ(2u, (cxx14::tuple_size<const cxx14::pair<int, double> >::value));
 }
 
-// const 对象/const 引用的赋值与构造边界（traits 层，避免编译失败用例）。
-TEST(TupleConst, ConstObjectTraitMatrix)
-{
-  EXPECT_TRUE((cxx14::is_copy_constructible<const t1>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const t1>::value));
-  EXPECT_FALSE((cxx14::is_assignable<const t1 &, const t1 &>::value));
-  EXPECT_FALSE((cxx14::is_assignable<const t1 &, t1>::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, const t1 &>::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, t1>::value));
-
-  /* 引用元素可赋值（C++14 is_assignable 语义） */
-  EXPECT_TRUE((cxx14::is_assignable<cxx14::tuple<int &> &,
-                                    const cxx14::tuple<int &> &>::value));
-
-  /* 元素 const 的 tuple 可拷贝构造（std 同） */
-  EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::tuple<const int> >::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<
-     cxx14::tuple<const int &> >::value));
-
-  /* const pair 同口径 */
-  EXPECT_TRUE((cxx14::is_copy_constructible<const cxx14::pair<int, int> >::value));
-  EXPECT_FALSE((cxx14::is_assignable<const cxx14::pair<int, int> &,
-                                     const cxx14::pair<int, int> &>::value));
-}
-
 // const get 不复制类元素（引用语义）：拷贝计数保持 0，且返回同一子对象。
 TEST(TupleConst, ConstGetDoesNotCopyClassElement)
 {

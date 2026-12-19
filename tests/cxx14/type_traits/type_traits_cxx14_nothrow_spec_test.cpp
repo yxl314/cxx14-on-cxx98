@@ -4,14 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// type_traits 单元测试（纯 C++98 口径）· nothrow 族基础类型与取交关系
+// type_traits C++14 测试 · nothrow 族精确类类型/基础类型与取交关系
 //
 // 契约行：B03/B06/B09/B12/B15/B18/B21/B24/B27。
-// 口径：unit 只保留 C++98 可严格判定的基础类型（int/指针/数组/引用/void/函数）
-// 断言与「不抛 ⇒ 可用」语言契约；依赖精确类类型构造/赋值/析构路径的类夹具
-// 断言已迁往 tests/cxx14/type_traits/ 以 C++14 严格 std 对拍，不在此重复。
+// 口径：本文件自 tests/unit/ 迁入 tests/cxx14/，在 C++14 标准模式运行，断言精确
+// nothrow 构造/赋值/析构语义与「不抛 ⇒ 可用」语言契约（旧 C++98 编译器不注册）。
 //
-// 编译标准：纯 C++98（tests/unit/ 口径）。
+// 编译标准：C++14（tests/cxx14/ 口径）。
 
 #include <gtest/gtest.h>
 

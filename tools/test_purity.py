@@ -32,7 +32,8 @@
   R5  gtest TU 禁自带 ``main()``、运行时跳过（``GTEST_SKIP``/``DISABLED_``/
       跳过文案）、恒真/恒假断言；
   R6  gtest TU 至少 1 个 ``TEST()/TEST_F()/TEST_P()``，且**每个** TEST 体内至少
-      1 条 gtest 断言（空测试/无断言测试 = 假 PASS）；
+      1 条 gtest 断言（直接断言或经本地无条件断言 helper 函数/宏传递；空测试/
+      无断言测试 = 假 PASS）；
   R7  负向用例：恰 1 条 ``NEG-EXPECT`` + 必有 ``NEG-LINE``，措辞无关（不绑定
       编译器/诊断文案）；
   R8  禁引用已删资产（api_probe/oracle/CONFORMANCE-ROW/已删支持头等）且已删
@@ -41,8 +42,10 @@
       ``CXX14_EXPECT_TRAIT_*``/``CXX14_STD14_*``/``CXX14_PLATFORM_*``/
       ``CXX14_COMPILER_*``/``CXX14_ARCH_*``/``CXX14_CHRONO_HAS_*``/
       ``CXX14_HAS_*``/``CXX14_GTHREAD_*``）与静默弱化（常量 ``if``、``|| true``/
-      ``&& false``/``&& true``、``!(...) ||``、空断言、宏藏断言/空宏、TEST 内
-      提前 ``return``）；
+      ``&& false``/``&& true``、``!(...) ||``、空断言、空操作宏、宏内条件/跳过/
+      提前 ``return``、TEST 内提前 ``return``）；**无条件断言 helper 宏/函数合法**
+      （所有机器执行同一断言集、含真实断言、实参求值；见 R6），R9 判红的是借宏
+      隐藏条件执行/跳过/弱化；
   R10 非 ``tests/cxx14`` 文件的断言语句（含续行/嵌套括号）禁 ``std::`` oracle：
       ``std::`` 标识符仅允许 profile ``std_oracle_allowlist`` 的数据/异常类型
       （如 string/vector/pair/exception 族/时间类型）；算法、trait、
@@ -53,7 +56,7 @@
   R12 禁 ``using namespace std``（任何文件）；非 ``tests/cxx14`` 文件禁
       ``using std::X``（``X`` 不在数据/异常白名单即违规）；
   R13 ``tests/README.md`` 与 ``tests/cxx14/README.md`` 不得残留旧的边界/分档/
-      注入/编译器旗标规则（档案 ``stale_doc_tokens``）；
+      注入/旧旗标措辞（档案 ``stale_doc_tokens``）；
   R14 tests 不得引用内部实现：``CXX14_DETAIL_*`` 宏与 ``cxx14::detail::``
       命名空间（``CXX14_DETAIL_NOEXCEPT`` 是库内部宏，不是测试 API）；
   R15 ``tests/CMakeLists.txt`` 禁编译器/平台条件、测试专用旗标与宏注入
@@ -61,6 +64,10 @@
       ``CXX14_TEST_*``/``CXX14_TT_*``/``CXX14_STD14_A*``/CMAKE_REQUIRED_FLAGS/
       check_cxx_source_compiles 等）；profile 不得含 ``purity_capability_guards``
       或删除前的支持头/旧规则键；C++14 注册只允许语言能力门（构建层 helper）。
+      R15 只审 ``tests/CMakeLists.txt`` 与 profile；构建层基线旗标仅允许
+      ``cmake/cxx14_cmake_compat.cmake`` 的 ``cxx14_apply_test_baseline()``
+      且不属 R15/测试侧违规（须在 1.1.5 验证报告逐项说明，见
+      docs/铁面测试规范.md §2.4）。
 
 设计约定：去注释/字符串、include 解析、文件遍历、PASS/FAIL 与统一小结复用
 ``tools/gate/``；项目事实（目录/白名单/oracle 头/旧规则词表）全部来自
@@ -128,7 +135,7 @@ RULES = (
     ("R10", "非 C++14 测试断言禁 std oracle（仅数据/异常类型白名单）"),
     ("R11", "非 C++14 测试禁 oracle 标准头（algorithm/functional/type_traits 等）"),
     ("R12", "禁 using namespace std；非 C++14 禁 using std:: 非白名单"),
-    ("R13", "README 不得残留旧边界/分档/注入/编译器旗标规则"),
+    ("R13", "README 不得残留旧边界/分档/注入/旧旗标规则"),
     ("R14", "tests 不得引用内部实现（CXX14_DETAIL_*/cxx14::detail::）"),
     ("R15", "tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/旧键"),
 )
@@ -957,7 +964,7 @@ def check_deleted_assets(res, rel, raw):
 
 
 def check_docs(res, root):
-    """R13 README 不得残留旧边界/分档/注入/编译器旗标规则。"""
+    """R13 README 不得残留旧边界/分档/注入/旧旗标规则措辞。"""
     for rel in README_FILES:
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
@@ -968,8 +975,8 @@ def check_docs(res, root):
             for i, line in enumerate(raw.splitlines(), 1):
                 if tok in line:
                     res.add("R13", rel, i,
-                            "README 残留旧规则词 %r（旧边界/分档/注入/编译器"
-                            "旗标规则；须按铁面规则重写）" % tok)
+                            "README 残留旧规则词 %r（旧边界/分档/注入/旧旗标"
+                            "规则；须按铁面规则重写）" % tok)
 
 
 def _check_cmake_forbidden(res, root):
@@ -1291,7 +1298,8 @@ _CLEAN_README = """\
   探测标识符。
 - 禁止测试侧宏/能力开关/配置注入；C++14 对拍只走 `tests/cxx14/`，
   仅由构建层语言能力门注册。
-- 断言直接写在 TEST 内，不得弱化、恒真、跳过或藏在宏里。
+- 断言直接写在 TEST 内，或经本地无条件断言 helper（函数/宏）传递；不得弱化、
+  恒真、跳过、空操作或借宏隐藏条件执行；helper 在所有机器执行同一断言集。
 - 非 `tests/cxx14/` 测试不得用 std 算法/trait/工具函数作为 oracle；std 只作
   输入数据与异常类型（白名单见 profile）。
 - 约定：R1 include 白名单；R2 禁条件分支/探测标识符；R3 禁平台头；R4 禁相对
@@ -1312,6 +1320,8 @@ _CLEAN_README_CXX14 = """\
 - 登记：`CXX14_ENABLE_CXX14_TESTS=AUTO` 时构建层探测 C++14 语言能力；失败
   只告警不注册，不裁剪/不注入测试源码宏。
 - 标签：`cxx14_public;cxx14_std14;cxx14_module_<module>`。
+- 断言直接写在 TEST 内或经本地无条件断言 helper 传递；不得弱化/跳过/空操作/借宏
+  隐藏条件。
 """
 
 _CLEAN_CMAKE = """\

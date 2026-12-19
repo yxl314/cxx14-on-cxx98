@@ -22,15 +22,21 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 - **R5 gtest 纪律**：禁自带 `main()`、`GTEST_SKIP()`、`DISABLED_`、打印跳过
   文案、恒真/恒假断言（`EXPECT_TRUE(true)`、同操作数 `EXPECT_EQ(x, x)` 等）。
 - **R6 断言覆盖**：每个 gtest TU 至少 1 个 `TEST()/TEST_F()/TEST_P()`，且
-  **每个 TEST 体内至少 1 条 gtest 断言**（空测试/无断言测试 = 假 PASS）。
+  **每个 TEST 体内至少 1 条 gtest 断言**（空测试/无断言测试 = 假 PASS）；断言
+  可直接写在 TEST 体内，也可经本地无条件断言 helper（函数/宏，含 assistant
+  辅助生成的 helper）传递——`test_purity.py` 递归收集直接含断言/`static_assert`
+  或调用此类符号的函数与宏（`_collect_asserting_symbols`）。
 - **R7 负向规格**：`tests/negative/**` 恰 1 条 `// NEG-EXPECT: ...` + 必有
   `// NEG-LINE`；`NEG-EXPECT` 正则只描述语言语义，不得绑定编译器名/诊断文案。
 - **R8 已删资产**：不得引用 api_probe/oracle/`_stdref`/`CONFORMANCE-ROW` 等
   旧资产；已删支持头不得复活。
 - **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
-  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` 与 profile 词表）；
+  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2.2 与
+  `tools/test_purity.py` R9）；
   禁常量条件 `if (false/0/true/1)`、`|| true`/`&& false`/`&& true`、`!(...) ||`、
-  空断言、宏藏断言、空宏、TEST 内提前 `return`。
+  空断言、空操作宏、在宏内按常量条件/跳过/提前 `return` 弱化断言、TEST 内提前
+  `return`。**无条件断言 helper 宏合法**：所有机器展开同一断言集、含真实断言
+  且实参实际求值；R9 判红的是借宏隐藏条件执行、跳过或弱化。
 - **R10 非 C++14 断言禁 std oracle**：`tests/cxx14/` 之外的测试断言语句（含
   续行）中 `std::` 只允许 profile 的 `std_oracle_allowlist`（数据/异常类型：
   容器/流/时间类型/异常族/`numeric_limits` 等）；`std::is_same`、`std::move`、
@@ -46,10 +52,14 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 - **R14 禁内部实现**：tests 不得引用 `CXX14_DETAIL_*` 宏或 `cxx14::detail::`
   命名空间（含新 `CXX14_DETAIL_NOEXCEPT` 等库内部宏）；测试只用公开 API。
 - **R15 CMake/profile**：`tests/CMakeLists.txt` 只登记 GLOB/目标/标签/语言模式
-  与门禁；禁止编译器/平台条件（`MSVC`、`CMAKE_CXX_COMPILER_ID/VERSION`）、
+  与门禁（语言能力探测、源文件级 C++14 标准旗标、构建层基线旗标均调用构建层
+  helper）；禁止编译器/平台条件（`MSVC`、`CMAKE_CXX_COMPILER_ID/VERSION`）、
   测试专用告警抑制/优化关闭/位宽/诊断屏蔽旗标、测试侧宏注入、探测辅助命令与
-  已废裁剪开关；构建层必要旗标集中在 `cmake/cxx14_cmake_compat.cmake`。profile
-  不得含已废能力守卫键。
+  已废裁剪开关；profile 不得含已废能力守卫键。**唯一构建层基线例外**：
+  `cmake/cxx14_cmake_compat.cmake` 的 `cxx14_apply_test_baseline()` 为测试目标
+  施加的编译器基线旗标（只影响测试 TU、不改变测试源码与断言；须在 1.1.5 验证
+  报告逐项说明用途与适用编译器/版本）；此外测试 CMake 与测试源码零编译器/平台
+  条件与旗标。
 
 ## 2. 测试资产与命名
 
@@ -66,7 +76,13 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
   `<stem>_test.cpp` 目标；**必须**有同目录同名 `*_test.cpp`，否则视为孤立源
   （`fake_green_guard` 判 FAIL）。
 - 新增 `.cpp` 后重新 `cmake` 即可，无需改 `tests/CMakeLists.txt`。
-- 断言直接写在 `TEST` 体内；`EXPECT_*` 参数含模板逗号时用额外括号包裹。
+- 断言直接写在 `TEST` 体内，或经本地**无条件断言 helper**（函数/宏，含
+  assistant 生成的 helper）传递；helper 必须在 `tests/**` 内并同受 R1–R15
+  约束：所有机器无条件执行同一断言集，无平台/编译器/标准条件、无
+  `GTEST_SKIP`/`DISABLED_`/空操作/弱化布尔、无 `if(常量)`/提前 `return`；
+  含断言的宏须为函数式并实际求值实参；每个 TEST 至少一条直接或经 helper 的
+  断言（R6 传递分析，R9 反弱化）。不得借 helper/宏隐藏条件执行或弱化断言。
+- `EXPECT_*` 参数含模板逗号时用额外括号包裹。
 - 跨 TU 共享类型放本地 `.hpp` helper 并加 include guard。
 
 ## 3. 构建与运行
@@ -80,11 +96,18 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 ```
 
 - `-DCXX14_ENABLE_CXX14_TESTS=AUTO|ON|OFF`：`tests/cxx14/` 只按构建层 C++14
-  语言能力门注册（`AUTO` 默认）；`ON` 强制注册（探测失败即配置错误）；`OFF`
-  不注册。不向测试源码注入任何能力宏或编译器版本信息。
+  语言能力门（`cmake/cxx14_cmake_compat.cmake` 的 `cxx14_detect_cxx14_language()`）
+  注册（`AUTO` 默认）；`ON` 强制注册（探测失败即配置错误）；`OFF` 不注册。
+  不向测试源码注入任何能力宏、标准版本号或编译器版本信息。
 - 严格告警验证只通过构建层传入标准旗标（`-DCMAKE_CXX_FLAGS=...`），测试
-  CMake 与测试源码不感知编译器身份；必要的编译器基线旗标集中在
-  `cmake/cxx14_cmake_compat.cmake` 的 `cxx14_apply_test_baseline()`。
+  CMake 与测试源码不感知编译器身份；`tests/CMakeLists.txt` 无编译器/平台
+  条件、无测试侧旗标与宏注入。
+- **构建层基线旗标（R15 唯一例外）**：仅 `cmake/cxx14_cmake_compat.cmake` 的
+  `cxx14_apply_test_baseline()` 为测试目标施加 4 类编译器基线兼容项（MSVC 的
+  C4290 屏蔽、GNU<4.6 的 strict-aliasing 优化关闭、Clang 的 C++11 long-long
+  告警关闭、Clang≥16 的 deprecated-copy 告警关闭）；只影响测试 TU，不改变
+  库/测试源码、断言或测试内容，且须在 1.1.5 验证报告逐项说明用途与适用
+  编译器/版本。除该构建层函数外，测试 CMake/源码/helper 零编译器/平台旗标。
 - 时序敏感用例打 `cxx14_timing` 标签，默认并行排除、单独 `-j1` 串行运行。
 
 ## 4. 断言与 oracle 口径
@@ -101,6 +124,14 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
   hash 值只断言稳定性/相等性，不断言具体数值）。
 - 期望值不随平台/编译器变化；出现平台差异说明测试假设错误或库缺陷，应改
   被测语义或登记契约，而不是加条件。
+- **全矩阵（五机）同源同断言**：同一测试源在任何注册/编译它的机器上使用同一
+  源码、同一断言集，不按平台/编译器/语言模式裁剪、跳过或改写断言。C++98 测试
+  （unit/integration/regression）在五机（含 centos6）全部注册；`tests/cxx14/**`
+  由构建层语言能力门决定是否注册——支持 C++14 标准模式的机器注册并执行同一
+  源码同一断言集，不支持 C++14 的机器不注册（不是跳过或弱化）。
+- **helper 与 assistant 规则**：本地 helper 函数/宏（含 assistant 生成的）与
+  直接断言同受 R1–R15；允许无条件断言 helper，禁止用 helper 隐藏平台/能力分支、
+  跳过、空操作或弱化；宏在 `tests/**` 内定义并受扫描（见 §2）。
 
 ## 5. 门禁（`CXX14_ENABLE_INFRA_TESTS=ON`）
 
@@ -108,7 +139,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 | --- | --- |
 | `negative_tests` | `tests/negative/**` 必须编译失败 + NEG-EXPECT/NEG-LINE |
 | `test_purity_guard` | 本 README 的铁面规则 R1–R15（`tools/test_purity.py --gate`） |
-| `contract_refs` | `docs/test-contract/*.md` A/B 行 ↔ `// CONTRACT:` 标记（unit/integration/cxx14） |
+| `contract_refs` | `docs/test-contract/*.md` A/B 行 ↔ `// CONTRACT:` 标记（unit/integration/cxx14；回归/负向/辅助 TU 不纳入覆盖） |
 | `fake_green_guard` | CTest 登记 ↔ 测试源对账；源全归属；无测试侧注入变量 |
 | `test_include_guard` | 只许公开聚合头 |
 | `layout_guard` / `layer_guard` / `platform_guard` | 布局/层叠/平台隔离 |

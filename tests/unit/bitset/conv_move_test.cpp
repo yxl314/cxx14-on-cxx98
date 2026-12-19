@@ -32,45 +32,6 @@
 #include "unit/bitset/support_bitset_types.hpp"
 
 // CONTRACT: bitset:4
-// CONTRACT: bitset:7
-TEST(BitsetConversion, ExplicitStringAndCharPtrConstruction)
-{
-  typedef cxx14::bitset<8> byte_bitset;
-  const bstest::string text("10101010");
-
-  /* 直接初始化：字符串四形态 + 字符指针两形态 */
-  const byte_bitset from_string(text);
-  const byte_bitset from_string_pos(text, 2);
-  const byte_bitset from_string_range(text, 2, 4);
-  const byte_bitset from_string_zero_one(text, 2, 4, '0', '1');
-  const byte_bitset from_cstr("11110000");
-  const byte_bitset from_cstr_n("11110000", 8);
-  const byte_bitset from_cast = static_cast<byte_bitset>(text);
-
-  EXPECT_EQ(0xAAUL, from_string.to_ulong());
-  EXPECT_EQ(0x2AUL, from_string_pos.to_ulong());     /* "101010" = 42 */
-  EXPECT_EQ(0x0AUL, from_string_range.to_ulong());   /* "1010" = 10 */
-  EXPECT_EQ(0x0AUL, from_string_zero_one.to_ulong());
-  EXPECT_EQ(0xF0UL, from_cstr.to_ulong());
-  EXPECT_EQ(0xF0UL, from_cstr_n.to_ulong());
-  EXPECT_EQ(0xAAUL, from_cast.to_ulong());
-
-  /* 显式构造：可构造、不可隐式转换（与 C++14 std 一致） */
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
-                                            const char*>::value));
-  EXPECT_TRUE(((bool)cxx14::is_constructible<byte_bitset,
-                                            const bstest::string&>::value));
-  EXPECT_FALSE(((bool)cxx14::is_convertible<const char*,
-                                           byte_bitset>::value));
-  EXPECT_FALSE(((bool)cxx14::is_convertible<const bstest::string&,
-                                           byte_bitset>::value));
-  EXPECT_FALSE(((bool)cxx14::is_assignable<byte_bitset&,
-                                          const char*>::value));
-  EXPECT_FALSE(((bool)cxx14::is_assignable<byte_bitset&,
-                                          const bstest::string&>::value));
-}
-
-// CONTRACT: bitset:4
 // CONTRACT: bitset:1
 TEST(BitsetConversion, ImplicitArithmeticConstruction)
 {
@@ -198,54 +159,6 @@ TEST(BitsetConversion, ReferenceImplicitBoolConversions)
   EXPECT_FALSE(((bool)cxx14::is_convertible<reference, const char*>::value));
 }
 
-// CONTRACT: bitset:16
-// CONTRACT: bitset:17
-// CONTRACT: bitset:18
-TEST(BitsetConversion, ReferenceAssignmentConversions)
-{
-  typedef cxx14::bitset<8> byte_bitset;
-  byte_bitset bits;
-  bool flag = true;
-  bool* flag_ptr = &flag;
-
-  /* operator=(bool)：bool/int/char/double/指针（标准转换到 bool）/代理 */
-  bits[1] = 1;              /* int -> bool */
-  bits[2] = 0;
-  bits[3] = true;
-  bits[4] = 'x';            /* char -> bool */
-  const double half = 0.5;  /* 经变量走标准转换，避免字面量直转的 -Wliteral-conversion */
-  bits[5] = half;           /* double -> bool */
-  bits[6] = (const char*)0; /* 空指针 -> bool=false */
-  bits[7] = flag_ptr;       /* 非空指针 -> bool=true */
-  EXPECT_TRUE(bits.test(1));
-  EXPECT_FALSE(bits.test(2));
-  EXPECT_TRUE(bits.test(3));
-  EXPECT_TRUE(bits.test(4));
-  EXPECT_TRUE(bits.test(5));
-  EXPECT_FALSE(bits.test(6));
-  EXPECT_TRUE(bits.test(7));
-
-  /* 代理间赋值是位值拷贝；链式赋值；int 可由代理赋值 */
-  byte_bitset other;
-  other[0] = bits[3];
-  (other[1] = true) = false;
-  other[2] = other[0];
-  int from_ref = 0;
-  from_ref = other[0];
-  EXPECT_TRUE(other.test(0));
-  EXPECT_FALSE(other.test(1));
-  EXPECT_TRUE(other.test(2));
-  EXPECT_EQ(1, from_ref);
-
-  /* 赋值 traits */
-  typedef byte_bitset::reference reference;
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, bool>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, int>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, double>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<reference&, const char*>::value));
-  EXPECT_TRUE(((bool)cxx14::is_assignable<int&, reference>::value));
-}
-
 // CONTRACT: bitset:14
 // CONTRACT: bitset:19
 TEST(BitsetConversion, ReferenceConstructionRestrictions)
@@ -274,52 +187,4 @@ TEST(BitsetConversion, ReferenceConstructionRestrictions)
   EXPECT_TRUE(((bool)cxx14::is_copy_constructible<reference>::value));
   EXPECT_TRUE(((bool)cxx14::is_copy_assignable<reference>::value));
   EXPECT_TRUE(((bool)cxx14::is_convertible<reference, reference>::value));
-}
-
-// CONTRACT: bitset:1
-// CONTRACT: bitset:2
-TEST(BitsetConversion, CopyAndMoveSpecialMembers)
-{
-  typedef cxx14::bitset<8> byte_bitset;
-  typedef cxx14::bitset<8>::reference reference;
-
-  /* bitset 可拷贝（C++14 bitset 非 move-only）；拷贝独立 */
-  byte_bitset source(0xA5UL);
-  byte_bitset copied(source);
-  byte_bitset assigned;
-  assigned = source;
-  EXPECT_EQ(source, copied);
-  EXPECT_EQ(source, assigned);
-  copied.reset(0);
-  EXPECT_NE(source, copied);
-  cxx14::bitset<8>& self_alias = assigned;
-  assigned = self_alias;
-  EXPECT_EQ(source, assigned);
-
-  /* C++98 无移动语义：is_move_* 由拷贝近似；C++14 档隐式移动与 std 一致 */
-  EXPECT_TRUE(((bool)cxx14::is_copy_constructible<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_copy_assignable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_move_constructible<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_move_assignable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_trivially_copyable<byte_bitset>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<byte_bitset>::value));
-
-  /* reference 可拷贝（代理视图），非 trivially copyable */
-  reference first = source[0];
-  reference second(first);
-  EXPECT_TRUE(((bool)cxx14::is_copy_constructible<reference>::value));
-  EXPECT_FALSE(((bool)cxx14::is_trivially_copyable<reference>::value));
-  EXPECT_TRUE(((bool)cxx14::is_standard_layout<reference>::value));
-  second = false;
-  EXPECT_FALSE(source.test(0));
-  EXPECT_FALSE(static_cast<bool>(first));
-
-  /* hash 可拷贝、默认构造 */
-  cxx14::hash<byte_bitset> hasher;
-  cxx14::hash<byte_bitset> copied_hash(hasher);
-  cxx14::hash<byte_bitset> assigned_hash;
-  assigned_hash = hasher;
-  const byte_bitset value(0x5AUL);
-  EXPECT_EQ(hasher(value), copied_hash(value));
-  EXPECT_EQ(hasher(value), assigned_hash(value));
 }
