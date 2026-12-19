@@ -152,6 +152,20 @@ namespace cxx14
   // reference_wrapper<T> 左值仍走既有 _Unwrap_ref 解包路径（下方重载用
   // enable_if 排除），避免把 wrapper 当普通左值二次承载。
   namespace detail { namespace smart_ptr {
+  // shared_ptr/weak_ptr 异型转换构造的 C++14 标准约束
+  // （[util.smartptr.shared.cons] p3/p19、[util.smartptr.weak.cons] p3/p6；
+  //  GCC 6.4 `_Convertible`）：仅当 Y* 可隐式转换为 element_type* 时参与
+  // 重载决议。C++98 函数模板不能带默认模板实参，故用“默认标签形参”承载
+  // enable_if：条件不成立时形参的缺省类型不存在 → 替换失败（SFINAE）。
+  // 不约束赋值模板：C++14 标准未要求赋值参与约束，保持与 GCC 6.4 一致。
+  struct __sp_convertible_tag { };
+
+  template<typename _From, typename _To>
+  struct __sp_convertible_enable
+    : ::cxx14::enable_if< ::cxx14::is_convertible<_From*, _To*>::value,
+                         __sp_convertible_tag>
+  { };
+
   template<typename _A> struct _Hunt_is_ref_wrapper : cxx14::false_type { };
   template<typename _Tp>
     struct _Hunt_is_ref_wrapper<cxx14::reference_wrapper<_Tp> >
@@ -331,8 +345,11 @@ namespace cxx14
        *  @param  __r  A %shared_ptr.
        *  @post   get() == __r.get() && use_count() == __r.use_count()
        */
+      // 约束：见 detail::smart_ptr::__sp_convertible_enable（仅 Y* -> T* 可转换）。
       template<typename _Tp1>
-	shared_ptr(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	shared_ptr(const shared_ptr<_Tp1>& __r,
+		   typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
         : __shared_ptr<_Tp>(__r) { }
 
       /**
@@ -345,7 +362,9 @@ namespace cxx14
 	    static_cast<__shared_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
-	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	shared_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r,
+		   typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		   = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
 	: __shared_ptr<_Tp>(cxx14::move(
 	      static_cast<__shared_ptr<_Tp1>&>(__r.get()))) { }
 
@@ -358,7 +377,9 @@ namespace cxx14
        *          in which case the constructor has no effect.
        */
       template<typename _Tp1>
-	explicit shared_ptr(const weak_ptr<_Tp1>& __r)
+	explicit shared_ptr(const weak_ptr<_Tp1>& __r,
+			    typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+			    = ::cxx14::detail::smart_ptr::__sp_convertible_tag())
 	: __shared_ptr<_Tp>(__r) { }
 
       // 1.1.4（explicit/隐式转换版）：C++14 `shared_ptr s(std::move(wp))` 由
@@ -368,7 +389,9 @@ namespace cxx14
       // GCC 语义逐项一致：等价 `shared_ptr(wp)`，wp 保持不变；保持 explicit
       // （copy-init `= move(wp)` 两侧同样拒绝）。约束形态与 weak_ptr 形参版相同。
       template<typename _Tp1>
-	explicit shared_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r)
+	explicit shared_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r,
+			    typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+			    = ::cxx14::detail::smart_ptr::__sp_convertible_tag())
 	: __shared_ptr<_Tp>(__r.get()) { }
 
 
@@ -644,8 +667,12 @@ namespace cxx14
       // GCC: weak_ptr() = default;
       weak_ptr() CXX14_DETAIL_NOEXCEPT : __weak_ptr<_Tp>() { }
 
+      // 约束：见 detail::smart_ptr::__sp_convertible_enable（仅 Y* -> T* 可转换；
+      // C++14 [util.smartptr.weak.cons] p3/p6，GCC 6.4 `_Convertible`）。
       template<typename _Tp1>
-	weak_ptr(const shared_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	weak_ptr(const shared_ptr<_Tp1>& __r,
+		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
 	: __weak_ptr<_Tp>(__r) { }
 
       // 1.1.4（explicit/隐式转换版）：C++14 `weak_ptr w = std::move(sp)` /
@@ -654,14 +681,18 @@ namespace cxx14
       // cxx14 的 move(sp) 产生 tag<shared_ptr>，不能绑定 const shared_ptr& ⇒
       // 补 tag 形参，与 GCC 一样非 explicit、不改变 sp；异型转换同理。
       template<typename _Tp1>
-	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	weak_ptr(const cxx14::tag<shared_ptr<_Tp1> >& __r,
+		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
 	: __weak_ptr<_Tp>(__r.get()) { }
 
       // GCC: weak_ptr(const weak_ptr&) = default;
       // C++98：隐式拷贝构造调用基类拷贝构造。
 
       template<typename _Tp1>
-	weak_ptr(const weak_ptr<_Tp1>& __r) CXX14_DETAIL_NOEXCEPT
+	weak_ptr(const weak_ptr<_Tp1>& __r,
+		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
 	: __weak_ptr<_Tp>(__r) { }
 
       weak_ptr(const cxx14::tag<weak_ptr>& __r) CXX14_DETAIL_NOEXCEPT
@@ -669,7 +700,9 @@ namespace cxx14
 	    static_cast<__weak_ptr<_Tp>&>(__r.get()))) { }
 
       template<typename _Tp1>
-	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r) CXX14_DETAIL_NOEXCEPT
+	weak_ptr(const cxx14::tag<weak_ptr<_Tp1> >& __r,
+		 typename ::cxx14::detail::smart_ptr::__sp_convertible_enable<_Tp1, _Tp>::type
+		 = ::cxx14::detail::smart_ptr::__sp_convertible_tag()) CXX14_DETAIL_NOEXCEPT
 	: __weak_ptr<_Tp>(cxx14::move(
 	      static_cast<__weak_ptr<_Tp1>&>(__r.get()))) { }
 
