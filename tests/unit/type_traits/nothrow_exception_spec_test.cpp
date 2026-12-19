@@ -31,6 +31,7 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include "unit/type_traits/support_type_traits_fixtures.hpp"
+#include "support/cxx14_trait_exact.hpp"
 
 namespace
 {
@@ -103,16 +104,24 @@ struct NothrowDtorArrayElem
 // CONTRACT: type_traits:B06
 TEST(TypeTraitsNothrowExceptionSpec, DefaultCtorRespectsThrowSpec)
 {
+  // 旧编译器（GCC 4.4–4.9 / Clang 3.x）CLASSIC 档：0 元/1 元类构造与
+  // nothrow-default 为保守假阴性（B 类近似边界），按 tests/support/
+  // cxx14_trait_exact.hpp 的 CXX14_TEST_TT_TRAIT_EXACT 闸门跳过正值断言；
+  // 负值与关系断言在旧档仍生效。
   ttfix::static_check<
-      cxx14::is_nothrow_default_constructible<NothrowDefault>::value>();
+      CXX14_TT_EXACT_OR((cxx14::is_nothrow_default_constructible<NothrowDefault>::value))>();
   ttfix::static_check<
       !cxx14::is_nothrow_default_constructible<ThrowDefault>::value>();
-  ttfix::static_check<cxx14::is_default_constructible<NothrowDefault>::value>();
-  ttfix::static_check<cxx14::is_default_constructible<ThrowDefault>::value>();
-  ttfix::static_check<cxx14::is_nothrow_constructible<NothrowDefault>::value>();
+  ttfix::static_check<
+      CXX14_TT_EXACT_OR((cxx14::is_default_constructible<NothrowDefault>::value))>();
+  ttfix::static_check<
+      CXX14_TT_EXACT_OR((cxx14::is_default_constructible<ThrowDefault>::value))>();
+  ttfix::static_check<
+      CXX14_TT_EXACT_OR((cxx14::is_nothrow_constructible<NothrowDefault>::value))>();
   ttfix::static_check<!cxx14::is_nothrow_constructible<ThrowDefault>::value>();
 
-  EXPECT_TRUE((cxx14::is_nothrow_default_constructible<NothrowDefault>::value));
+  CXX14_EXPECT_TRAIT_TRUE(
+      (cxx14::is_nothrow_default_constructible<NothrowDefault>::value));
   EXPECT_FALSE(
       (cxx14::is_nothrow_default_constructible<ThrowDefault>::value));
   EXPECT_FALSE((cxx14::is_nothrow_constructible<ThrowDefault>::value));
@@ -167,8 +176,10 @@ TEST(TypeTraitsNothrowExceptionSpec, ConstructibleFromIntRespectsThrowSpec)
   ttfix::static_check<!cxx14::is_nothrow_constructible<ThrowCopy, ThrowCopy&>::value>();
   ttfix::static_check<
       !cxx14::is_nothrow_constructible<ThrowCopy, const ThrowCopy&>::value>();
-  ttfix::static_check<cxx14::is_constructible<ThrowIntCtor, int>::value>();
-  ttfix::static_check<cxx14::is_constructible<NothrowIntCtor, int>::value>();
+  ttfix::static_check<
+      CXX14_TT_EXACT_OR((cxx14::is_constructible<ThrowIntCtor, int>::value))>();
+  ttfix::static_check<
+      CXX14_TT_EXACT_OR((cxx14::is_constructible<NothrowIntCtor, int>::value))>();
 
   EXPECT_FALSE((cxx14::is_nothrow_constructible<ThrowIntCtor, int>::value));
   EXPECT_FALSE((cxx14::is_nothrow_constructible<ThrowCopy, ThrowCopy&>::value));

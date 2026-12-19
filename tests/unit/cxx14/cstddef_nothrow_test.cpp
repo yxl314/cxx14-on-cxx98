@@ -120,10 +120,10 @@ TEST(CstddefNothrow, MaxAlignSpecialMembersAreUsableAtRuntime)
 {
 	// 不抛 trait 声称对应的操作在运行期确实可用（C++98 无 noexcept 运算符，
 	// 以真实构造/拷贝/赋值/析构执行验证；本 TU 任何步骤抛异常即测试失败）。
-	max_align_type empty = {};
+	max_align_type empty = max_align_type();
 	max_align_type full = {0, 0, 0, 0};
 	max_align_type copied(empty);
-	max_align_type assigned = {};
+	max_align_type assigned = max_align_type();
 	assigned = copied;
 	max_align_type value_initialized = max_align_type();
 

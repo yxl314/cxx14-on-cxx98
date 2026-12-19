@@ -199,6 +199,18 @@ function(cxx14_add_test_exe src)
      rel MATCHES "^(unit/cxx14/cstdint|unit/cxx14/umbrella_export|regression/cxx14/hunt_ex_b13)")
     cxx14_target_compile_options(${target} -Wno-c++11-long-long)
   endif()
+  # Clang 16+（含 AppleClang 17、Clang 18/21/23）对「用户提供拷贝赋值 + 隐式
+  # 拷贝构造」报 -Wdeprecated-copy-with-user-provided-copy。库头在 C++98 档以
+  # 私有 operator= 近似 C++11 =delete（bind 的 _Bind 等，1.1.3 登记的特殊成员
+  # 近似），属跨编译器档位的既有 B 类形态；仅对测试目标定点关闭该告警（与
+  # MSVC /wd4290、Clang -Wno-c++11-long-long 同级的编译器配置层 B 类边界），
+  # 不放宽其它告警、不改库/测试源码；旧 Clang 3.4/3.8 不追加。
+  # 记录见 tests/README.md「Clang 16+ -Wdeprecated-copy-with-user-provided-copy」。
+  if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND
+     NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+    cxx14_target_compile_options(${target}
+      -Wno-deprecated-copy-with-user-provided-copy)
+  endif()
   # 测试共享辅助头（tests/support/**）以 "support/xxx.hpp" 形式包含
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)

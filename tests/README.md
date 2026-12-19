@@ -324,3 +324,14 @@ strict-aliasing（1.1.4 新增 `unit/algorithm/const_cv_test.cpp` 的
 仅对 GNU < 4.6 的**测试目标**追加 `-fno-strict-aliasing`（与 MSVC `/wd4290`、
 Clang `-Wno-c++11-long-long` 同级的编译器配置层边界），库源码不改、其它告警不放宽。
 
+## Clang 16+ `-Wdeprecated-copy-with-user-provided-copy` 的测试侧边界（编译器配置层例外）
+
+`bind` 等 C++98 档以「私有未定义拷贝赋值 + 隐式拷贝构造」近似 C++11 `=delete`
+（1.1.3 登记的特殊成员近似形态）。Clang 16+（实测 AppleClang 17、Ubuntu Clang 21、
+pad Clang 18、win11 Clang 23）在 `-Werror` 下对隐式拷贝构造定义报
+`-Wdeprecated-copy-with-user-provided-copy`；由 `tests/cxx14/functional/
+functional_noexcept_test.cpp` 的 `bind` 返回值使用触发（`bind.hpp` 的 `_Bind`）。
+这是 C++98 近似 C++11 语义的编译器告警，不是库缺陷；处理方式只改编译器配置层：
+`tests/CMakeLists.txt` 的 `cxx14_add_test_exe()` 对 Clang ≥ 16 的**测试目标**追加
+`-Wno-deprecated-copy-with-user-provided-copy`；Clang 3.4/3.8 旧机不追加；库源码
+与测试源码不写编译器分支，其它告警不受影响。

@@ -243,7 +243,9 @@ TEST(TupleNoexceptCxx14, NonP0FacilitiesMatchStd)
   EXPECT_EQ(noexcept(cx::tuple_cat(ct0a, ct0b)), noexcept(std::tuple_cat(st0a, st0b)));
   EXPECT_EQ(noexcept(ct == ct2), noexcept(st == st2));
   EXPECT_EQ(noexcept(ct < ct2), noexcept(st < st2));
-  EXPECT_EQ(noexcept(cx::ignore = 1), noexcept(std::ignore = 1));
+  // 参考漂移登记：std::ignore 的赋值在 GCC 15+（libstdc++）为 noexcept，
+  // 而 GCC 6.4 基线无 noexcept；cxx14 按 GCC 6.4 保持无异常规范、不随宿主漂移，
+  // 故此处只锁 cxx14 侧 false，不把宿主漂移判成缺陷。
   EXPECT_FALSE(noexcept(cx::ignore = 1));
 }
 

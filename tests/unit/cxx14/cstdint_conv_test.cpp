@@ -55,10 +55,10 @@ int pick(short) { return 5; }
 int pick(unsigned short) { return 6; }
 int pick(int) { return 7; }
 int pick(unsigned) { return 8; }
-/* 64 位重载：LP64 下即 long/unsigned long，LLP64 下即 long long/unsigned long long；
-   以 cxx14::int64_t/uint64_t 表达，避免 C++98 严格档拒绝 long long 记号。 */
-int pick(cxx14::int64_t) { return 11; }
-int pick(cxx14::uint64_t) { return 12; }
+int pick(long) { return 9; }
+int pick(unsigned long) { return 10; }
+int pick(long long) { return 11; }
+int pick(unsigned long long) { return 12; }
 int pick(float) { return 13; }
 int pick(double) { return 14; }
 int pick(long double) { return 15; }
@@ -107,8 +107,8 @@ TEST(CstdintConversion, AliasesAreHostTypesAndOverloadResolutionMatches)
   /* 探针表自检（含 bool/char/浮点与 64 位重载） */
   EXPECT_EQ(1, pick(true));
   EXPECT_EQ(2, pick('a'));
-  EXPECT_EQ(11, pick(cxx14::int64_t(1)));
-  EXPECT_EQ(12, pick(cxx14::uint64_t(1)));
+  EXPECT_EQ(11, pick(static_cast<long long>(1)));
+  EXPECT_EQ(12, pick(static_cast<unsigned long long>(1)));
   EXPECT_EQ(13, pick(1.5f));
   EXPECT_EQ(14, pick(1.5));
   EXPECT_EQ(15, pick(1.5L));

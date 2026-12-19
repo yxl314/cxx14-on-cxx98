@@ -38,9 +38,7 @@
 namespace
 {
 
-int reference_invoked = 0;
-
-void reference_function() { reference_invoked = 1; }
+void reference_function() {}
 
 struct exchange_value
 {

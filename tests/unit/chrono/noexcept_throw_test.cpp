@@ -40,11 +40,7 @@ struct RepThrowAssign
 {
   RepThrowAssign() throw() {}
   RepThrowAssign(const RepThrowAssign&) throw() {}
-  RepThrowAssign& operator=(const RepThrowAssign&)
-  {
-    throw 1;
-    return *this;
-  }
+  RepThrowAssign& operator=(const RepThrowAssign&) { throw 1; }
 };
 
 // 析构声明为动态异常规范（C++98 可抛 int；运行期实际不抛，仅声明层可观察）
