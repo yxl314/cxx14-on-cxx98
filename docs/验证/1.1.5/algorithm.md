@@ -167,3 +167,5 @@ grep -nE 'throw[[:space:]]*\(|noexcept' include/cxx14/algorithm/algorithm.hpp \
 5. **跨模块动作**：X-1/X-2 为 move 候选 P0，需 move owner 修复；X-3 需 move 报告登记 B；X-4 待 move/lead 定性。修复后建议把 4 项 move mismatch 加入跨模块对拍（如 `tests/cxx14/move/` 或合并对拍文件），本模块不越界修改。
 6. **文档/注释**：`numeric.hpp:35-36` 注释不实（P2-2）与旧 API 分析口径（P2-3）未改，留待 1.1.5 汇总或后续清理。
 7. **未跑全量**：遵循 lead 指令未跑全量 327；新增测试为独立目标，且未改 `include/cxx14/**`，不影响既有测试。
+
+> **五机汇总轮补充 2（2026-12-19，MSVC）**：`AlgorithmCxx14Noexcept.MinMaxAndPermutation` 中两值 `min/max/minmax` 的 6 条 `std` 对拍在 MSVC STL 上失败（MSVC 给 `std::min/max/minmax` 标了 noexcept；GCC 6.4/N4140 无，libstdc++ 13 未标）。按参照 cxx14 保持非 noexcept，已将 6 条改为仅断言 `cxx14::min/max/minmax` 非 noexcept，不再与宿主 std 对拍；其余 18 条对拍与断言不变。

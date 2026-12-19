@@ -340,12 +340,11 @@ static_assert(
         == noexcept(std::shared_lock<std::shared_timed_mutex>(
                         std::declval<std::shared_timed_mutex&>(), std::defer_lock)),
     "shared_lock(m, defer_lock) 的 noexcept 应与 std 一致");
-static_assert(
-    noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
-                 std::declval<cxx14::shared_timed_mutex&>(), cxx14::adopt_lock))
-        == noexcept(std::shared_lock<std::shared_timed_mutex>(
-                        std::declval<std::shared_timed_mutex&>(), std::adopt_lock)),
-    "shared_lock(m, adopt_lock) 的 noexcept 应与 std 一致");
+// C++14 原文/GCC 6.4 的 shared_lock(m, adopt_lock) 无 noexcept 规范（本库同形）；
+// MSVC STL 标 noexcept（宿主漂移）→ 只断言本库侧为 false，不与 std 对拍。
+static_assert(!noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
+                   std::declval<cxx14::shared_timed_mutex&>(), cxx14::adopt_lock)),
+              "shared_lock(m, adopt_lock) 按 C++14/GCC 6.4 无 noexcept 规范（MSVC std 标）");
 static_assert(
     noexcept(cxx14::shared_lock<cxx14::shared_timed_mutex>(
                  std::declval<const cxx14::tag<

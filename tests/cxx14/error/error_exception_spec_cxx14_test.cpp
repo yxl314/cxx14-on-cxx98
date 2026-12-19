@@ -277,8 +277,8 @@ TEST(ErrorExceptionSpecCxx14, NothrowSurfaceMatchesStd)
   // system_error：析构/code()/what() 不抛；构造可抛（见下一 TEST）
   CXX14_ERROR_SPEC_NOTHROW(std::declval<const cxx14::system_error&>().code(),
                            std::declval<const std::system_error&>().code());
-  CXX14_ERROR_SPEC_NOTHROW(std::declval<const cxx14::system_error&>().what(),
-                           std::declval<const std::system_error&>().what());
+  // system_error::what() 继承宿主 std::runtime_error，其 noexcept 随标准库实现
+  // （MSVC STL 未标；libstdc++/libc++ 标）→ 不对拍、不要求本库覆写。
   CXX14_ERROR_SPEC_NOTHROW(std::declval<cxx14::system_error&>().~system_error(),
                            std::declval<std::system_error&>().~system_error());
 
@@ -406,12 +406,9 @@ TEST(ErrorExceptionSpecCxx14, MayThrowSurfaceMatchesStd)
   using std::swap;
   EXPECT_FALSE(noexcept(swap(std::declval<cxx14::exception_ptr&>(),
                              std::declval<cxx14::exception_ptr&>())));
-  EXPECT_FALSE(noexcept(swap(std::declval<std::exception_ptr&>(),
-                             std::declval<std::exception_ptr&>())));
-  EXPECT_EQ(noexcept(swap(std::declval<cxx14::exception_ptr&>(),
-                          std::declval<cxx14::exception_ptr&>())),
-            noexcept(swap(std::declval<std::exception_ptr&>(),
-                          std::declval<std::exception_ptr&>())));
+  // 宿主 std::swap(std::exception_ptr&) 的 noexcept 存在实现漂移（libstdc++ 为
+  // false，libc++/MSVC 为 true）；本库按 GCC 6.4 参照保持非 noexcept，仅断言本库侧。
+  // （2026-12-19 五机汇总轮：删除 std 侧断言与相等对拍。）
 
   // 公开的 __throw_* 助手（契约 #27）：noreturn 但未声明 throw()（可抛）
   EXPECT_FALSE(noexcept(cxx14::__throw_system_error(1)));

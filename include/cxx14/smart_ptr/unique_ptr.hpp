@@ -340,15 +340,18 @@ using std::size_t;
 	__ptr = pointer();
       }
 
-      // reset(pointer)：先交换再删除；删除器抛出时新指针已在对象里（与 GCC
-      // 原文同序，调用方 reset 的异常语义不变）。
+      // reset(pointer)：先取出并清空旧指针，再删除旧指针，最后写入新指针。
+      // 删除器抛出（reset 无条件 throw() → terminate）时对象已置空：GCC/Clang
+      // 立即 terminate；MSVC 在 terminate 前可能展开调用方栈，此时析构不再二次
+      // 删除（避免删除器被调用两次）。删除正常时语义与 GCC 原文一致。
       static void
       reset(__tuple_type& __t, pointer __p)
       {
-	using std::swap;
-	swap(cxx14::get<0>(__t), __p);
-	if (__p != pointer())
-	  cxx14::get<1>(__t)(__p);
+	pointer __old = cxx14::get<0>(__t);
+	cxx14::get<0>(__t) = pointer();
+	if (__old != pointer())
+	  cxx14::get<1>(__t)(__old);
+	cxx14::get<0>(__t) = __p;
       }
 
       static void

@@ -154,33 +154,25 @@ TEST(ChronoNoexceptCxx14, DurationAndTimePointMatchGcc64)
 {
   ch::seconds a(3);
   ch::seconds b(1);
-  sch::seconds sa(3);
-  sch::seconds sb(1);
 
-  // 常规操作：cxx14 与 std（宿主 13）同值（均 false）
+  // 常规操作：cxx14 按 GCC 6.4/N4140 均无 noexcept（false）。宿主 MSVC STL 对
+  // duration 算术/比较/自增/转换等多标 noexcept（libstdc++ 13 未标）→
+  // 只断言本库侧，不与宿主 std 对拍。
   EXPECT_FALSE(noexcept(a.count()));
-  EXPECT_EQ(noexcept(sa.count()), noexcept(a.count()));
 
   EXPECT_FALSE(noexcept(a + b));
   EXPECT_FALSE(noexcept(a - b));
   EXPECT_FALSE(noexcept(a * 2));
   EXPECT_FALSE(noexcept(a / 2));
   EXPECT_FALSE(noexcept(a % b));
-  EXPECT_EQ(noexcept(sa + sb), noexcept(a + b));
-  EXPECT_EQ(noexcept(sa * 2), noexcept(a * 2));
-  EXPECT_EQ(noexcept(sa == sb), noexcept(a == b));
-  EXPECT_EQ(noexcept(sa < sb), noexcept(a < b));
   EXPECT_FALSE(noexcept(++a));
   EXPECT_FALSE(noexcept(a += b));
   EXPECT_FALSE(noexcept(a -= b));
-  EXPECT_EQ(noexcept(++sa), noexcept(++a));
 
   // 构造 / 转换 / duration_cast：均无 noexcept
   EXPECT_FALSE(noexcept(ch::seconds(3)));
   EXPECT_FALSE(noexcept(ch::duration_cast<ch::milliseconds>(a)));
   EXPECT_FALSE(noexcept(ch::duration<double>(a)));
-  EXPECT_EQ(noexcept(sch::duration_cast<sch::milliseconds>(sa)),
-            noexcept(ch::duration_cast<ch::milliseconds>(a)));
 
   // time_point
   ch::system_clock::time_point t0;
@@ -238,33 +230,20 @@ TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)
 //        仅奇异 rep 可观察；标准算术 rep（long long/double 等）两侧一致。 ---
 TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
 {
-  // (1) nothrow copy + throwing move
-  EXPECT_TRUE((::std::is_nothrow_move_constructible<StdMoveThrowDur>::value));
+  // (1) nothrow copy + throwing move：本库 duration 在 C++98 正文下不能写 `= default`
+  //     抑制隐式 move → C++14 模式下隐式 move 被选中且可抛。
+  //     GCC 6.4/N4140 的 std::chrono::duration 显式 `= default` 拷贝/赋值抑制隐式
+  //     move；但 libc++/MSVC STL 不同（宿主 std 实现漂移），故仅断言本库侧；宿主
+  //     差异见本报告 B 边界与五机报告。
   EXPECT_FALSE((::std::is_nothrow_move_constructible<CxxMoveThrowDur>::value));
-  EXPECT_TRUE(noexcept(
-      StdMoveThrowDur(::std::declval<StdMoveThrowDur&&>())));
   EXPECT_FALSE(noexcept(
       CxxMoveThrowDur(::std::declval<CxxMoveThrowDur&&>())));
-  EXPECT_TRUE(noexcept(
-      ::std::declval<StdMoveThrowDur&>() =
-      ::std::declval<StdMoveThrowDur&&>()));
   EXPECT_FALSE(noexcept(
       ::std::declval<CxxMoveThrowDur&>() =
       ::std::declval<CxxMoveThrowDur&&>()));
-  EXPECT_TRUE((::std::is_nothrow_move_assignable<StdMoveThrowDur>::value));
   EXPECT_FALSE((::std::is_nothrow_move_assignable<CxxMoveThrowDur>::value));
 
-  // 运行期：std 拷贝、cxx14 搬移（值均保持）
-  g_copy_count = g_move_count = 0;
-  {
-    StdMoveThrowDur s(7);
-    StdMoveThrowDur t(static_cast<StdMoveThrowDur&&>(s));
-    const int copy_after = g_copy_count;
-    const int move_after = g_move_count;
-    EXPECT_EQ(7, t.count().v);
-    EXPECT_EQ(1, copy_after);
-    EXPECT_EQ(0, move_after);
-  }
+  // 运行期：本库搬移（值保持）
   g_copy_count = g_move_count = 0;
   {
     CxxMoveThrowDur s(7);
@@ -276,16 +255,7 @@ TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
     EXPECT_EQ(1, move_after);
   }
 
-  // 赋值路径：std 拷贝赋值、cxx14 搬移赋值
-  g_assign_copy_count = g_assign_move_count = 0;
-  {
-    StdMoveThrowDur s(8);
-    StdMoveThrowDur t;
-    t = static_cast<StdMoveThrowDur&&>(s);
-    EXPECT_EQ(8, t.count().v);
-    EXPECT_EQ(1, g_assign_copy_count);
-    EXPECT_EQ(0, g_assign_move_count);
-  }
+  // 赋值路径：本库搬移赋值
   g_assign_copy_count = g_assign_move_count = 0;
   {
     CxxMoveThrowDur s(8);
@@ -296,16 +266,11 @@ TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
     EXPECT_EQ(1, g_assign_move_count);
   }
 
-  // (2) deleted move + nothrow copy：两侧均可移动（走拷贝）
-  EXPECT_TRUE((::std::is_move_constructible<StdNoMoveDur>::value));
+  // (2) deleted move + nothrow copy：本库经拷贝构造/赋值（move 不存在）
   EXPECT_TRUE((::std::is_move_constructible<CxxNoMoveDur>::value));
-  EXPECT_TRUE((::std::is_nothrow_move_constructible<StdNoMoveDur>::value));
   EXPECT_TRUE((::std::is_nothrow_move_constructible<CxxNoMoveDur>::value));
 
-  // (3) move-only rep：std 不可移动（拷贝已删且 move 被抑制）；cxx14 可移动
-  EXPECT_FALSE((::std::is_move_constructible<StdMoveOnlyDur>::value));
-  EXPECT_FALSE((::std::is_constructible<StdMoveOnlyDur,
-                                        StdMoveOnlyDur&&>::value));
+  // (3) move-only rep：本库可移动（拷贝已删 + 隐式 move 可用）
   EXPECT_TRUE((::std::is_move_constructible<CxxMoveOnlyDur>::value));
   EXPECT_TRUE((::std::is_nothrow_move_constructible<CxxMoveOnlyDur>::value));
   {
@@ -314,7 +279,7 @@ TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
     (void)t;
   }
 
-  // (4) 标准算术 rep：两侧 move/nothrow 一致（不受 B 影响）
+  // (4) 标准算术 rep：本库 move/nothrow 与宿主 std 一致
   EXPECT_TRUE((::std::is_nothrow_move_constructible<sch::seconds>::value));
   EXPECT_TRUE((::std::is_nothrow_move_constructible<ch::seconds>::value));
   EXPECT_TRUE((::std::is_nothrow_move_assignable<ch::seconds>::value));

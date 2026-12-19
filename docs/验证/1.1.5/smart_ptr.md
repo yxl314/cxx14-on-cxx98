@@ -177,3 +177,9 @@
 3. **B-8（数组转换移动）**：属 `__safe_conversion_up` 能力限制，与 noexcept 无关；若未来放宽，需同步补数组转换移动构造/赋值 noexcept 与测试。
 4. **参考漂移**：`unique_ptr::operator*` 宿主 GCC13 已 noexcept 而 GCC 6.4 无；本轮按 GCC 6.4 不标（B-11）。若后续基准升级需重审。
 5. 未改动 `memory`（`default_delete` 唯一实现源在本模块，1.1.4 memory 报告的跨模块项已由 P0-1 闭环）；未改动 `move`/`type_traits`/`CMakeLists.txt`/版本/伞头/`src/**`；未跑全量 ctest。
+
+> **五机汇总轮补充（2026-12-19，去重与跨平台）**：
+> ① `SmartPtrNoexcept.UniquePtrArray` 中 `std::unique_ptr<int[]>::operator[]` 的 std 对拍在 MSVC 上失败（MSVC STL 标 noexcept；libstdc++/libc++ 未标，GCC 6.4 无）；改为仅断言 cxx14 侧非 noexcept。`DefaultDelete` 的 `std::default_delete::operator()` 对拍已先行改为仅 cxx14 侧（libc++ 标 noexcept）。
+> ② `_Unique_ptr_ops::reset` 顺序改为「取出并清空旧指针 → 删除旧指针 → 写入新指针」：MSVC 在 `throw()` 边界会先展开调用方栈再 terminate，旧顺序（swap 后删）会使对象析构二次删除；新顺序在展开时对象已置空，删除器只调用一次（GCC/Clang 立即 terminate 行为不变）。对应 `reset_throwing_deleter_terminates` 死亡测试在 MSVC x64/x86 由失败转通过。
+> ③ `move_ctor_throwing_deleter_copy_terminates` 在 MSVC 上失败：实测 MSVC 对构造函数 ctor-initializer（成员初始化）抛出的异常不执行 `throw()`→terminate（函数体内抛异常则执行，如 reset/移动赋值）；move 构造的 noexcept 声明由 C++14 `noexcept` 断言锁定。该死亡测试改为 `move_assign_throwing_deleter_copy_terminates`（`throwing_assign_deleter` 辅助类型；`operator=` 函数体链抛异常），GCC/Clang/MSVC 三端行为一致；测试总数不变。
+> ④ 详见 `docs/验证/1.1.5-five-machine.md`。

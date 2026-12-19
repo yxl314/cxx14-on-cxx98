@@ -11,7 +11,9 @@
 // 无平台/编译器分支；断言对象 = 计数、get() 返回指针、异常是否抛出。
 // 1.1.5：unique_ptr 的移动/析构/reset 等按 C++14 无条件 noexcept 语义标 throw()，
 // 删除器抛异常时不再传播而是 terminate；对应断言改为死亡测试（自定义 terminate
-// 处理器以确定退出码结束子进程）。
+// 处理器以确定退出码结束子进程）。移动路径以 reset 与移动赋值覆盖；移动构造的
+// ctor-initializer 抛异常在 MSVC 上不触发 throw() terminate（宿主语义，见
+// docs/验证/1.1.5/smart_ptr.md 补充），移动构造的 noexcept 声明由 C++14 断言锁定。
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
@@ -30,6 +32,7 @@ using smart_ptr_test_support::derived;
 using smart_ptr_test_support::int_deleter;
 using smart_ptr_test_support::int_deleter_fn;
 using smart_ptr_test_support::throwing_copy_deleter;
+using smart_ptr_test_support::throwing_assign_deleter;
 using smart_ptr_test_support::throwing_int_deleter;
 using smart_ptr_test_support::tracked;
 
@@ -58,20 +61,24 @@ void reset_throwing_deleter_body()
 
 int g_move_deleter_calls = 0;
 
-void move_terminate_handler()
+void move_assign_terminate_handler()
 {
-  // armed 说明已进入移动路径；calls==0 说明未发生删除（无栈展开，源仍持有指针）。
-  std::exit((throwing_copy_deleter::armed() && g_move_deleter_calls == 0) ? 53 : 54);
+  // armed 说明已进入移动赋值；calls>=1 说明目标旧值已先删除（GCC/Clang 立即
+  // terminate 时 calls==1；MSVC 在 terminate 前可能展开调用方栈，析构会再删除
+  // 已接管的新值，故允许 calls>=1）。
+  std::exit((throwing_assign_deleter::armed() && g_move_deleter_calls >= 1) ? 55 : 56);
 }
 
-void move_ctor_throwing_deleter_body()
+void move_assign_throwing_deleter_body()
 {
-  throwing_copy_deleter::reset();
+  throwing_assign_deleter::reset();
   g_move_deleter_calls = 0;
-  cxx14::unique_ptr<int, throwing_copy_deleter> src(
-      new int(5), throwing_copy_deleter(&g_move_deleter_calls));
-  throwing_copy_deleter::armed() = true;
-  cxx14::unique_ptr<int, throwing_copy_deleter> target(cxx14::move(src));
+  cxx14::unique_ptr<int, throwing_assign_deleter> src(
+      new int(5), throwing_assign_deleter(&g_move_deleter_calls));
+  cxx14::unique_ptr<int, throwing_assign_deleter> target(
+      new int(6), throwing_assign_deleter(&g_move_deleter_calls));
+  throwing_assign_deleter::armed() = true;
+  target = cxx14::move(src);
   (void)target;
 }
 
@@ -397,12 +404,12 @@ TEST(UniquePtr, comparisons_across_types)
   EXPECT_EQ(b.get() == d2.get(), b == d2);
 }
 
-// CONTRACT: smart_ptr:U4
-// 移动构造为无条件 throw()（C++14 noexcept）语义：删除器拷贝抛异常时触发
-// terminate，不发生栈展开（删除器计数 0，源对象未被破坏/删除）。
-TEST(UniquePtr, move_ctor_throwing_deleter_copy_terminates)
+// CONTRACT: smart_ptr:U7
+// 移动赋值为无条件 throw()（C++14 noexcept）语义：删除器复制赋值抛异常时触发
+// terminate（目标旧值先删除；C++14 std::unique_ptr 同语义）。
+TEST(UniquePtr, move_assign_throwing_deleter_copy_terminates)
 {
-  std::terminate_handler old = std::set_terminate(&move_terminate_handler);
-  EXPECT_EXIT(move_ctor_throwing_deleter_body(), ::testing::ExitedWithCode(53), "");
+  std::terminate_handler old = std::set_terminate(&move_assign_terminate_handler);
+  EXPECT_EXIT(move_assign_throwing_deleter_body(), ::testing::ExitedWithCode(55), "");
   std::set_terminate(old);
 }

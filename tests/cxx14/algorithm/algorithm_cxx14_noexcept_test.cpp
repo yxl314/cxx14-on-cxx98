@@ -229,12 +229,15 @@ TEST(AlgorithmCxx14Noexcept, HeapOperations)
 
 TEST(AlgorithmCxx14Noexcept, MinMaxAndPermutation)
 {
-  CXX14_NOEXCEPT_EQ(min(std::declval<const int&>(), std::declval<const int&>()));
-  CXX14_NOEXCEPT_EQ(min(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(max(std::declval<const int&>(), std::declval<const int&>()));
-  CXX14_NOEXCEPT_EQ(max(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>()));
-  CXX14_NOEXCEPT_EQ(minmax(std::declval<const int&>(), std::declval<const int&>()));
-  CXX14_NOEXCEPT_EQ(minmax(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>()));
+  // 两值 min/max/minmax：GCC 6.4 与 N4140 无 noexcept（C++14 为 constexpr）；
+  // 宿主 MSVC STL 对 std::min/max/minmax 标了 noexcept（libstdc++ 13 未标）→
+  // 只断言本库侧非 noexcept，不与宿主 std 对拍。
+  EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>())));
+  EXPECT_FALSE(noexcept(cxx14::min(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::max(std::declval<const int&>(), std::declval<const int&>())));
+  EXPECT_FALSE(noexcept(cxx14::max(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
+  EXPECT_FALSE(noexcept(cxx14::minmax(std::declval<const int&>(), std::declval<const int&>())));
+  EXPECT_FALSE(noexcept(cxx14::minmax(std::declval<const int&>(), std::declval<const int&>(), std::declval<Less>())));
   CXX14_NOEXCEPT_EQ(min_element(std::declval<int*>(), std::declval<int*>()));
   CXX14_NOEXCEPT_EQ(min_element(std::declval<int*>(), std::declval<int*>(), std::declval<Less>()));
   CXX14_NOEXCEPT_EQ(max_element(std::declval<int*>(), std::declval<int*>()));
@@ -268,8 +271,9 @@ TEST(AlgorithmCxx14Noexcept, NumericOperations)
 
 TEST(AlgorithmCxx14Noexcept, IterSwapAndShuffle)
 {
-  EXPECT_EQ(noexcept(cxx14::iter_swap(std::declval<int*>(), std::declval<int*>())),
-            noexcept(std::iter_swap(std::declval<int*>(), std::declval<int*>())));
+  // 宿主 std::iter_swap(int*,int*) 的 noexcept 存在实现漂移（libc++ 为 true，
+  // libstdc++ 为 false）；本库按 GCC 6.4 参照保持非 noexcept，仅断言本库侧。
+  EXPECT_FALSE(noexcept(cxx14::iter_swap(std::declval<int*>(), std::declval<int*>())));
   EXPECT_EQ(noexcept(cxx14::shuffle(std::declval<int*>(), std::declval<int*>(),
                                     std::declval<EngineC&>())),
             noexcept(std::shuffle(std::declval<int*>(), std::declval<int*>(),
@@ -299,8 +303,8 @@ TEST(AlgorithmCxx14Noexcept, ProxyIteratorPaths)
             noexcept(std::reverse(std::declval<SIt>(), std::declval<SIt>())));
   EXPECT_EQ(noexcept(cxx14::make_heap(std::declval<CIt>(), std::declval<CIt>())),
             noexcept(std::make_heap(std::declval<SIt>(), std::declval<SIt>())));
-  EXPECT_EQ(noexcept(cxx14::iter_swap(std::declval<CIt>(), std::declval<CIt>())),
-            noexcept(std::iter_swap(std::declval<SIt>(), std::declval<SIt>())));
+  // 同上：std::iter_swap 的 noexcept 属宿主 libc++ 漂移，不对拍。
+  EXPECT_FALSE(noexcept(cxx14::iter_swap(std::declval<CIt>(), std::declval<CIt>())));
   EXPECT_EQ(noexcept(cxx14::swap_ranges(std::declval<CIt>(), std::declval<CIt>(),
                                         std::declval<CIt>())),
             noexcept(std::swap_ranges(std::declval<SIt>(), std::declval<SIt>(),
@@ -332,4 +336,3 @@ TEST(AlgorithmCxx14ProxyIterators, SortAndThrowPropagation)
   EXPECT_THROW(cxx14::sort(tv.begin(), tv.end(), ThrowingLess()),
                std::runtime_error);
 }
-

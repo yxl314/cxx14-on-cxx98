@@ -242,6 +242,52 @@ private:
 	throwing_copy_deleter& operator=(const throwing_copy_deleter&);
 };
 
+// 拷贝/赋值即抛的删除器：移动赋值时复制删除器（operator=）会抛
+//（用于「移动赋值无条件 throw()」死亡测试；ctor-initializer 的 throw() 在 MSVC
+// 上不强制，故移动路径以赋值覆盖）。
+struct throwing_assign_deleter
+{
+	static int& copies()
+	{
+		static int n = 0;
+		return n;
+	}
+	static bool& armed()
+	{
+		static bool flag = false;
+		return flag;
+	}
+	static void reset()
+	{
+		copies() = 0;
+		armed() = false;
+	}
+
+	int* calls;
+
+	explicit throwing_assign_deleter(int* c = 0) : calls(c) { }
+	throwing_assign_deleter(const throwing_assign_deleter& other) : calls(other.calls)
+	{
+		++copies();
+		if (armed())
+			throw 8;
+	}
+	throwing_assign_deleter& operator=(const throwing_assign_deleter& other)
+	{
+		++copies();
+		calls = other.calls;
+		if (armed())
+			throw 9;
+		return *this;
+	}
+	void operator()(int* p) const
+	{
+		if (calls)
+			++*calls;
+		delete p;
+	}
+};
+
 // 函数指针删除器（U18 的「函数指针删除器」形态）。
 inline void free_int_deleter(int* p) { delete p; }
 typedef void (*int_deleter_fn)(int*);

@@ -190,4 +190,4 @@ ctest --test-dir "$B" -R concurrency -j1
   4. 跨模块：smart_ptr `shared_ptr` 系列 noexcept 缺口建议尽快转交 smart_ptr 审计（本模块 throw() 方法依赖其实际不抛，当前无功能风险，但属性面未闭合）；
   5. 任务耗时约 80 分钟（起始 03:06），超出 25–35 分钟目标：主要花在 cva 丢失唤醒次序修正、两档探针/测试迭代与 23 项并发回归。
 
-> **五机汇总轮补充（2026-12-19）**：① P0-3 根因措辞修正为「GCC 6.4 原文与 libc++ C++14 档均未标 noexcept，属宿主 std 漂移，cxx14 按标准强化」；② `tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp` 中 4 条与宿主 std 的强对拍（launch 位运算 2 条、`timed_mutex`/`recursive_timed_mutex` 的 `try_lock` 2 条）改为直接断言 cxx14 为真；其余对拍不变；③ 五机其余结果见 `docs/验证/1.1.5-five-machine.md`。
+> **五机汇总轮补充（2026-12-19）**：① P0-3 根因措辞修正为「GCC 6.4 原文与 libc++ C++14 档均未标 noexcept，属宿主 std 漂移，cxx14 按标准强化」；② `tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp` 中 4 条与宿主 std 的强对拍（launch 位运算 2 条、`timed_mutex`/`recursive_timed_mutex` 的 `try_lock` 2 条）改为直接断言 cxx14 为真；`shared_lock(m, adopt_lock)` 对拍改为本库侧非 noexcept 断言（MSVC STL 标 noexcept，而 C++14 原文/GCC 6.4 无规范，属宿主漂移）；其余对拍不变；③ 五机其余结果见 `docs/验证/1.1.5-five-machine.md`。

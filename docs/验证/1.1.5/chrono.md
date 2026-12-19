@@ -184,6 +184,8 @@ python3 tools/check_contract_refs.py --repo . --module chrono  # 5 项 PASS
 3. **C++14 隐式 move 形态（B-2）** 为 1.1.2/1.1.3 已登记的 C++98 载体边界，本轮仅补异常规范证据；无需代码改动。
 4. **宿主 libstdc++ 13 漂移**（zero/min/max noexcept）不跟随；若未来 CI 采用 g++ 13+ 且直接对 std 侧做 `static_assert`，应改用 GCC 6.4 参照或跳过这些行（本库测试已回避）。
 
+> **五机汇总轮补充 2（2026-12-19，MSVC）**：`ChronoNoexceptCxx14.DurationAndTimePointMatchGcc64` 中 duration 常规操作（`count`/算术/比较/自增/`duration_cast`）的 7 条 `std` 对拍在 MSVC STL 上失败（MSVC 对 duration 运算标 noexcept；GCC 6.4/N4140 无，libstdc++ 13 未标）。cxx14 按参照保持非 noexcept，已删除这些 std 对拍并保留 cxx14 侧 `EXPECT_FALSE` 断言；同时删除因此不再使用的 `sch::seconds sa/sb`。`ImplicitMoveBoundaryForExoticReps` 已改为仅断言本库侧（见上一条五机补充）。
+
 ## 9. 复现与状态
 
 - 基线：`84acc17ae`；分支 `ver115/chrono`；提交内容：2 个测试文件 + 契约 §12 + 本报告（`include/**` 未改）。

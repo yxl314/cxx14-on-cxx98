@@ -191,3 +191,5 @@ python3 tools/check_contract_refs.py --repo . --module cxx14 # 5 项，FAIL 0
 3. **`noexcept` 表达式对 `std::declval` 的 clang 告警**：clang `-Wunevaluated-expression` 对 `noexcept(declval<size_t&>() = declval<size_t>())` 报错（内置标量赋值有副作用），C++14 TU 已删除该条标量 `noexcept` 赋值断言（由 trait 对拍与运行期可用性覆盖）；类类型赋值/析构表达式 clang 无告警。其它模块若写 `noexcept(declval<标量&>() = ...)` 需注意同一告警。
 4. **负向命名**：见 §5 注（`neg_cstddef_*` vs 范围字面 `cstddef*`），仅命名约定事项。
 5. **C++14 测试目录自动注册**：新增 `tests/cxx14/cstddef/` 由 `tests/CMakeLists.txt` GLOB_RECURSE 自动注册（CTest #317），无需改 CMake；旧编译器（g++4.9 等）自动不注册 C++14 目录，不引入新红。
+
+> **五机汇总轮补充（2026-12-19，MSVC x86）**：`CstddefConst.MaxAlignObjectAddressSatisfiesAbiAlignment` 的栈上 `max_align_t buffer[2]` 在 MSVC x86 上地址仅 4 字节对齐（宿主 x86 栈仅保证 4 字节，非库缺陷；静态存储数组与堆分配按对象对齐）。已改为堆分配 `new cxx14::max_align_t[2]` 验证对齐（并释放），静态 const 数组检查保留；断言不变。

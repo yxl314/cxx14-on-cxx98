@@ -236,3 +236,5 @@ python3 tools/run_negative_tests.py --repo . --module error --jobs 2  # 16 项�
 - **契约文档**：`docs/test-contract/error.md` 本版未改（P2 建议交 lead/契约 owner 决定）；`check_contract_refs --module error` 现为 PASS（45 行/180 标记/15 文件）。
 
 > **五机汇总轮补充（2026-12-19）**：macOS AppleClang/libc++ 编译本 C++14 测试时暴露两处 libstdc++ 扩展依赖，已改为只校验本库侧、不与宿主 std 对拍：① `std::exception_ptr` 成员 `swap` 非 C++14 标准 API（libc++ 未提供；cxx14 成员 swap 仍按契约 #8 断言 `noexcept=true`）；② `std::system_error()` 默认构造非 C++14 标准 API（libc++ 未提供；cxx14 默认构造仍断言可抛）。其余 159 项 oracle 对拍与回退断言不变；见 `tests/cxx14/error/error_exception_spec_cxx14_test.cpp` 头部边界说明。五机结果见 `docs/验证/1.1.5-five-machine.md`。
+
+> **五机汇总轮补充 2（2026-12-19，MSVC）**：`ErrorExceptionSpecCxx14.NothrowSurfaceMatchesStd` 中 `std::system_error::what()` 的 noexcept 随宿主 STL（MSVC STL 未标；libstdc++/libc++ 标），而 `cxx14::system_error::what()` 继承宿主 `std::runtime_error` 不覆写；已删除该条 `CXX14_ERROR_SPEC_NOTHROW` 对拍（`code()` 与析构仍保留；构造可抛见 MayThrow 测试）。`MayThrowSurfaceMatchesStd` 中 `std::swap(exception_ptr)` 与 `std::exception_ptr` 成员 swap 对拍已改为仅断言 cxx14 侧（见上一条补充）。

@@ -211,7 +211,9 @@ TEST(CstddefConst, MaxAlignObjectAddressSatisfiesAbiAlignment)
 {
   // 运行期地址对齐（对齐存储载体的最低要求）：对象/数组元素地址须是
   // max_align_t 对齐的整数倍，且足以承载 long double。
-  cxx14::max_align_t buffer[2] = {cxx14::max_align_t(), cxx14::max_align_t()};
+  // 注：MSVC x86 局部数组仅按 4 字节栈对齐（宿主 ABI 限制，非库缺陷；静态存储与
+  // 堆分配仍按对象对齐），故用堆存储验证 max_align_t 存储载体的对齐。
+  cxx14::max_align_t* buffer = new cxx14::max_align_t[2];
   const std::size_t max_align = offsetof(align_probe_max_align, value);
   const std::size_t long_double_align = offsetof(align_probe_long_double, value);
 
@@ -225,6 +227,7 @@ TEST(CstddefConst, MaxAlignObjectAddressSatisfiesAbiAlignment)
   long double *aligned_storage =
       new (static_cast<void *>(&buffer[0])) long double(1.5L);
   EXPECT_EQ(1.5L, *aligned_storage);
+  delete[] buffer;
 
   // const 对象的地址同样满足对齐。
   static const cxx14::max_align_t const_buffer[2] = {

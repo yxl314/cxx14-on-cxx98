@@ -86,7 +86,8 @@ TEST(MemoryNoexcept, Align)
   void* p = &storage;
   std::size_t space = sizeof(storage);
   EXPECT_TRUE(noexcept(cxx14::align(alignof(int), sizeof(int), p, space)));
-  EXPECT_TRUE(noexcept(std::align(alignof(int), sizeof(int), p, space)));
+  // 宿主 std::align 的 noexcept 存在实现漂移（libc++ 未标，libstdc++ 13/15 标，
+  // MSVC 见报告），本库按 GCC 6.4 参照标 throw()，仅断言本库侧。
   // 行为不变：对齐成功返回 p 且 space 足够
   void* before = p;
   void* aligned = cxx14::align(alignof(int), sizeof(int), p, space);
@@ -109,7 +110,8 @@ TEST(MemoryNoexcept, PointerTraitsPointerTo)
 TEST(MemoryNoexcept, GetPointerSafety)
 {
   EXPECT_TRUE(noexcept(cxx14::get_pointer_safety()));
-  EXPECT_TRUE(noexcept(std::get_pointer_safety()));
+  // libc++ 未提供 std::get_pointer_safety / std::pointer_safety（libstdc++/MSVC 有）；
+  // 只断言 cxx14 侧。
   EXPECT_EQ(static_cast<int>(cxx14::pointer_safety::relaxed),
             static_cast<int>(cxx14::get_pointer_safety()));
 }
@@ -177,11 +179,9 @@ TEST(MemoryNoexcept, UsesAllocatorAndArg)
 TEST(MemoryNoexcept, PointerSafetyCarrier)
 {
   cxx14::pointer_safety ps = cxx14::pointer_safety::relaxed;
-  std::pointer_safety sps = std::pointer_safety::relaxed;
   EXPECT_TRUE(noexcept(cxx14::pointer_safety(ps)));
   EXPECT_TRUE(noexcept(static_cast<int>(ps)));
   EXPECT_TRUE(noexcept(ps == cxx14::pointer_safety::relaxed));
-  EXPECT_EQ(noexcept(static_cast<int>(sps)), noexcept(static_cast<int>(ps)));
   EXPECT_TRUE(ps == cxx14::pointer_safety::relaxed);
   EXPECT_TRUE(cxx14::pointer_safety::preferred == cxx14::pointer_safety::preferred);
   EXPECT_FALSE(cxx14::pointer_safety::preferred == cxx14::pointer_safety::relaxed);
