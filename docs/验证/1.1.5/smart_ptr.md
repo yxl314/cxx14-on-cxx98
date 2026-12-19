@@ -194,14 +194,15 @@
 |---|---|
 | `tests/unit/smart_ptr/const_volatile_test.cpp` | 删 `std::string(text).empty()` oracle → `EXPECT_TRUE(text[0] != '\0')`（1 行） |
 | `tests/regression/smart_ptr/hunt_r1_c4_01_test.cpp`、`_02`、`_03` | 删 `std::less` 对拍 oracle 与 `<functional>`（迁 cxx14）；保留代数/地址调整直接断言并改注释指向新对拍文件 |
-| `tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp` | **新增** 159 行 / 4 TEST：`__shared_ptr` 有序/空指针 8 重载、数组 `shared_ptr<T[]>/<T[N]>/<const int[]>`、异型与泛型 `std::less<__shared_ptr<T,Lp>>` / `std::less<shared_ptr<int[]>>` 与 std 对拍 |
-| `tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` | **新增** 303 行 / 6 TEST：裸指针/数组/`nullptr`/weak_ptr；派生↔基向下约束（E 修复复验）、向上（含 tag）、同型、cv、void、无关类型、赋值（B-14）与 `std::shared_ptr`/`std::weak_ptr`/`std::unique_ptr` 严格对拍 |
+| `tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp` | **新增** 161 行 / 4 TEST：`__shared_ptr` 有序/空指针 8 重载、数组 `shared_ptr<T[]>/<T[N]>/<const int[]>`、异型与泛型 `std::less<__shared_ptr<T,Lp>>` / `std::less<shared_ptr<int[]>>` 与 std 对拍 |
+| `tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` | **新增** 307 行 / 6 TEST：裸指针/数组/`nullptr`/weak_ptr；派生↔基向下约束（E 修复复验）、向上（含 tag）、同型、cv、void、无关类型、赋值（B-14）与 `std::shared_ptr`/`std::weak_ptr`/`std::unique_ptr` 严格对拍 |
 | `docs/验证/1.1.5/smart_ptr.md` | 本节 |
 
 ### 2. 验证
 
 - g++ 13.3.0 与 clang++ 18.1.3：G6 范围 **94/94 用例通过**（`ctest_g6_final.log` / `ctest_g6_clang.log`）；smart_ptr 模块 21 项（unit 14 + regression 4 + cxx14 3）全绿，其中新增 cxx14 compare_order 4 TEST、constructible 6 TEST 均通过（E 修复后恢复向下对拍行复验，见 §3）。
 - `test_purity --gate` 8 项 0 FAIL；`check_test_includes` PASS；`platform_guard`/`layer_guard` PASS；`check_license_headers` bad=0。
+- 追加复验（lead 追修后，`af3658a57` 之上）：g++13.3 与 clang++ 18.1.3 各自重建并运行 smart_ptr/回归/unit_cxx14 子集 **45/45**（`ctest_fix_gpp.log` / `clang_ctest_e.log`）；`smart_ptr_constructible_test`、`smart_ptr_compare_order_test`、`type_traits_cxx14_class_matrix_test` 与 `unit_type_traits_aligned_test` 4 目标在两编译器下 **23/23** 通过（`ctest_fix_gpp.log` / `ctest_fix_clang.log`）。40 个改动测试文件经 `g++ -Wall -Wextra -Werror -pedantic-errors`（C++98/C++14 各自标准模式）语法检查全部 0 告警（`warn_sweep.log`）。
 - 参考对拍：GCC 6.4 `bits/shared_ptr*.h`、`bits/unique_ptr.h` 与 g++13/clang18 `std`（C++14 模式）。
 
 ### 3. E 库缺陷（lead `3915314fc` 已修复并复验）
@@ -216,7 +217,7 @@
   * 向上（shared←shared、weak←weak、weak←shared、shared←weak）、同型、cv、void 方向（`shared_ptr<Base>`←`shared_ptr<Derived>`、`shared_ptr<void>`←`shared_ptr<Derived>`、`shared_ptr<Derived>`←`shared_ptr<void>`=0）与无关类型两向均严格等于 std；
   * tag 载体（`tag<shared_ptr<Base>>`/`tag<weak_ptr<Base>>` 等）对拍 std 右值/const 引用；
   * 赋值：向上对拍通过；向下按 GCC 6.4 直接断言 cxx14=true（B-14，不要求等于 libstdc++13 的 0）。
-- 测试改动：`tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` 扩为 303 行 / 6 TEST：新增 `DowncastConversionsAreConstrainedAndMatchStd`、`UpcastAndQualificationConversionsMatchStd`、`DowncastAssignmentFollowsGcc64Reference`；删除「缺约束 E 占位」注释，`DerivedToBaseConversionsMatchStd` 由前两者取代。
+- 测试改动：`tests/cxx14/smart_ptr/smart_ptr_constructible_test.cpp` 扩为 307 行 / 6 TEST：新增 `DowncastConversionsAreConstrainedAndMatchStd`、`UpcastAndQualificationConversionsMatchStd`、`DowncastAssignmentFollowsGcc64Reference`；删除「缺约束 E 占位」注释，`DerivedToBaseConversionsMatchStd` 由前两者取代。
 - 期望矩阵（修前 → 修后；g++13.3 与 clang18 一致）：
 
 | 表达式（`cxx14::` 与 `std::` 对拍） | 参考 GCC 6.4 | 宿主 std13 | 修前 cxx14 | 修后 cxx14 | 结论 |
@@ -235,4 +236,5 @@
 ### 4. 新增 B 项
 
 - **B-14（宿主漂移）**：`shared_ptr`/`weak_ptr` 赋值模板向下转换 trait：GCC 6.4=1、libstdc++13=0；按 GCC 6.4 参考保持无约束，不要求 std 对拍（测试直接断言 true 并登记）。
+- **B-15（E 约束的编译器分歧，数组边界转换）**：E 修复用 GCC 6.4 `_Convertible` 的 `is_convertible<_From*, _To*>` 判据；对数组指针 `int(*)[3]` → `int(*)[]`，g++13 的 `is_convertible` 为 true、clang18 为 false（`/tmp/arr_conv.cpp` 探针；clang 仅允许 `static_cast` 路径，libstdc++13 `std::shared_ptr` 的 `_Compatible` 正用 `static_cast` 而两编译器均放行）。结果：clang18 下 `shared_ptr<int[3]>` 隐式/显式转 `shared_ptr<int[]>` 被 E 约束拒绝（g++13 接受，std 两编译器接受）；`std::less<shared_ptr<int[]>>()(shared_ptr<int[]>, shared_ptr<int[3]>)` 形态在 clang18 编译失败。**处置**：库侧约束未改（属 lead E 修复范围，已回报 lead）；`smart_ptr_compare_order_test.cpp` 的泛型 `std::less<shared_ptr<int[]>>` 行改为同型数组对拍（`dynamic_array`/`first`），异型数组直接 `operator<` 行保留；待 lead 决定是否把 `_Convertible` 改为跨编译器一致的数组边界兼容约束。
 - B-13（原 E 缺陷）已随 `3915314fc` 修复闭环，不再作为 B 项；保留编号记录。

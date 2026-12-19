@@ -47,6 +47,7 @@ TEST(TypeTraitsAligned, AlignedStorageSatisfiesSizeAndAlignment)
   EXPECT_EQ(0UL, static_cast<unsigned long>(address_of(&sixteen) % 16));
   EXPECT_TRUE(sizeof(storage_8_8) >= 8);
   EXPECT_TRUE(sizeof(storage_3_2) >= 3);
+  EXPECT_TRUE(sizeof(storage_4_default) >= 4);
 }
 
 // CONTRACT: type_traits:B32
