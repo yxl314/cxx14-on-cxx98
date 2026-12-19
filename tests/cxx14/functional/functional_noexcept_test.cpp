@@ -22,6 +22,7 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
+#include <string>
 #include <type_traits>
 #include <utility>
 
@@ -328,6 +329,13 @@ TEST(FunctionalNoexcept, HashNoexcept)
   EXPECT_TRUE(noexcept(cxx14::hash<double>()(1.0)));
   EXPECT_TRUE(noexcept(cxx14::hash<long double>()(1.0L)));
   EXPECT_TRUE(noexcept(cxx14::hash<E>()(E0)));
+  // GCC 6.4 bits/basic_string.h:5657-5662, 5672-5678：string/wstring 特化
+  // operator() 亦为无条件 noexcept（functional 报告 X-2，汇总轮补齐 throw()）。
+  const ::std::string s("hello");
+  const ::std::wstring ws(L"hello");
+  EXPECT_TRUE(noexcept(cxx14::hash< ::std::string>()(s)));
+  EXPECT_TRUE(noexcept(cxx14::hash< ::std::wstring>()(ws)));
+  EXPECT_EQ(cxx14::hash< ::std::string>()(s), cxx14::hash< ::std::string>()(s));
 
   EXPECT_TRUE(std::is_nothrow_default_constructible<cxx14::hash<int> >::value);
   EXPECT_TRUE(std::is_nothrow_copy_constructible<cxx14::hash<int> >::value);

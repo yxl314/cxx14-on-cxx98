@@ -269,7 +269,7 @@ grep DIFF probe_after.txt | grep -c 'cxx14=true'   # 0（无假阳性）
 | # | 位置 | 现象 | GCC 6.4 依据 / 影响 | 建议 owner |
 |---|---|---|---|---|
 | X-1 | `include/cxx14/move/move.hpp:436` `tag(_M_value_type& v)`（及 `cxx14::move(T&)` 742 行的载体链） | 构造无 `throw()`；导致 `noexcept(function(cxx14::move(f)))`、`noexcept(f = cxx14::move(f2))` 为 false（残余 2 行） | GCC 6.4 `std::move` 为纯 cast，`function` move 构造 1888/1947 noexcept；C++14 标准 [func.wrap.func.con] | move 模块 owner（1.1.5 主题同形项） |
-| X-2 | `include/cxx14/detail/container/string_hash.hpp:76, 97` | `hash<string>`/`hash<wstring>::operator()` 无 noexcept（残余 2 行） | GCC 6.4 `bits/basic_string.h:5657-5662, 5672-5678` 均 `const noexcept`；影响 `hash<string>` trait/`noexcept` | container 模块 owner |
+| X-2 | `include/cxx14/detail/container/string_hash.hpp:76, 97` | `hash<string>`/`hash<wstring>::operator()` 无 noexcept（残余 2 行）→ **汇总轮已修**：两处补 `throw()`；`tests/cxx14/functional/functional_noexcept_test.cpp` 的 `HashNoexcept` 增两断言 | GCC 6.4 `bits/basic_string.h:5657-5662, 5672-5678` 均 `const noexcept`；影响 `hash<string>` trait/`noexcept` | container 模块 owner（lead 汇总轮关闭） |
 | X-3 | `include/cxx14/bitset/bitset.hpp:1464, 1476`（struct 1460/1472） | `hash<bitset<_Nb>>` / `hash<bitset<0>>::operator()` 无 noexcept | GCC 6.4 `bitset:1561-1579` `const noexcept` | container/bitset owner |
 | X-4 | `include/cxx14/smart_ptr/shared_ptr.hpp:957`、`shared_ptr_base.hpp:2257`、`unique_ptr.hpp:1094` | 三个 `hash` 特化 `operator()` 无 noexcept | GCC 6.4 `bits/shared_ptr.h:645`、`bits/shared_ptr_base.h:1592`、`bits/unique_ptr.h:764` 均 `const noexcept` | memory/smart_ptr owner |
 | X-5 | `include/cxx14/typeindex/typeindex.hpp:122` | `hash<type_index>::operator()` 无 noexcept | GCC 6.4 `typeindex:103` `const noexcept` | typeindex owner |

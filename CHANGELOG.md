@@ -8,6 +8,7 @@
 - `container`：`array`、`vector`/`vector<bool>`、`deque`、`list`、`forward_list`、有序/无序关联容器与 `allocated_ptr` 共 7 类 / 243 处补 `throw()`；`deque::shrink_to_fit` 异常吞吐修正；`_Hashtable` 补 tag 移动构造（O(1) 窃取）。
 - `concurrency`：`condition_variable_any` 内部 `_Unlock` 析构改条件异常规范，避免重取用户锁抛异常时 terminate；`future_errc`/`launch`/`future_status`/`cv_status` 枚举载体与位运算异常规范补齐。
 - `functional`：`function`/`_Bind`/`_Mem_fn`/`reference_wrapper`/`function_hash` 等 6 类 / 100 处无条件 `noexcept` 补 `throw()`。
+- 跨模块：`detail/container/string_hash.hpp` 的 `hash<string>`/`hash<wstring>::operator()` 补 `throw()`（functional 报告 X-2，汇总轮关闭）。
 - `iterator`：`istreambuf_iterator`/`ostreambuf_iterator` 构造与数组 range 访问补 `throw()`。
 - `memory`：`align`、`pointer_traits<T*>::pointer_to`、`get_pointer_safety`、`allocator_traits::max_size` 补 `throw()`；`pointer_safety` 载体转换补 `throw()`。
 - `move`：`move`/`move_if_noexcept`/`fwd`/`forward` 18 处与 `tag` 载体构造 3 处共 21 处补 `throw()`（关闭 1.1.4 X-1）。
