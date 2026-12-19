@@ -23,7 +23,7 @@
 // 静态计数一律经 inline 函数内局部静态量（C++98 保证跨 TU 唯一实例），
 // 避免头文件里的外部链接定义。
 #ifndef CXX14_TESTS_UNIT_TUPLE_SUPPORT_TUPLE_TYPES_HPP
-#define CXX14_TESTS_UNIT_TUPLE_SUPPORT_TUPLE_TYPES_HPP 1
+#define CXX14_TESTS_UNIT_TUPLE_SUPPORT_TUPLE_TYPES_HPP
 
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/move/move.hpp>
