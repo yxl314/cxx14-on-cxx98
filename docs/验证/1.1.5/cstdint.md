@@ -34,11 +34,11 @@
 | `atomic_init`/`atomic_flag`/fence/`compare_exchange` | —（`<atomic>`，非本模块） | — | — | 属 `atomic` 模块，见 `docs/验证/1.1.5/atomic.md` |
 
 - **为什么没有 P0**：P0 在本轮定义为“std/库应有 `noexcept` 却缺（或标 `throw()`）造成 C++14 合法形态不可编译/terminate 风险；或 `noexcept(expr)`/`is_nothrow_*` 与 std 对拍不一致；或 `throw()` 体内有可抛调用”。cstdint 无任何函数声明 → 前两类无对象；标量操作由语言保证不抛，且 `noexcept`/trait 对拍全一致（§2）；`throw()` 体内可抛调用无对象。故 **P0 = 0**（不是“漏修”，而是该属性族在本模块结构性 N/A）。
-- **旧编译器/多平台异常规范面**：三头无 `throw()`/`noexcept` 记号、无条件编译分支；`#if defined(_WIN32)`/`__GLIBC__` 等平台门控只影响宏来源与别名 typedef，不改变异常规范。新 C++14 测试由 `CXX14_ENABLE_CXX14_TESTS=AUTO` 门控（旧 GCC 4.4 / Clang 3.4 无 `-std=c++14` 支持 → **不注册**，不会新增旧机失败）。旧机上既有单元测试的失败属宏门控/告警/名字查找（§4.3），与异常规范无关。
+- **旧编译器/多平台异常规范面**：三头无 `throw()`/`noexcept` 记号、无条件编译分支；`#if defined(_WIN32)`/`__GLIBC__` 等平台门控只影响宏来源与别名 typedef，不改变异常规范。新 C++14 测试由 `CXX14_ENABLE_CXX14_TESTS=AUTO` 决定是否注册（仅 C++14 编译器注册；CMake/README 规则归 gate owner）。旧机既有单元测试的宏门控/告警/名字查找兼容问题已在铁面测试整改中于测试侧修复（§8），与异常规范无关。
 
 ## 2. noexcept / is_nothrow 对拍结果
 
-1. **入库 C++14 标准模式测试** `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp`（210 行；1 TEST）：
+1. **入库 C++14 标准模式测试** `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp`（铁面整改后 1954 行；1 TEST；425 static_assert + 13 运行期断言）：
    - 只经公开聚合头 `<cxx14/cstdint.hpp>` + `support/cxx14_std14_checks.hpp` + `<cstdint>`/`<cstddef>`/`<type_traits>`/`<utility>`；编译标准 `-std=c++14`（tests/CMakeLists.txt 源文件级）；无平台/标准分支。
    - **编译期对拍（397 条 static_assert）**：
      - 28 别名 × 12 项 = 336：`std::is_same<cxx14::T, std::T>`；`noexcept(cxx14::T()) == noexcept(std::T())`；拷贝构造 `noexcept` 对拍；`static_cast<T>` 转换 `noexcept` 对拍；赋值 `noexcept` 对拍；`cxx14::is_nothrow_{default_constructible,copy_constructible,copy_assignable,move_constructible,move_assignable,destructible}<cxx14::T>` 与 `std::` 对拍且全 true（6 项）；`cxx14::is_nothrow_constructible<cxx14::T, int>`/`is_nothrow_assignable<cxx14::T&, int>` 与 `std::` 对拍且全 true（2 项）。
@@ -70,35 +70,15 @@
 
 ### 4.2 P2-1（测试）：新增 C++14 标准模式异常规范对拍
 
-- `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp`（210 行；1 TEST；397 static_assert + 13 运行期断言）。
-- 自动注册：`tests/CMakeLists.txt` 的 `GLOB_RECURSE tests/cxx14/*/*_test.cpp`（AUTO 模式，本机 GCC 13.3 支持 `-std=c++14` → 注册）；本 worktree 基线 `cxx14` 标准模式 TU **13 → 14**（合并 `ver115/atomic` 的 1 个 cxx14 TU 后为 15）。
+- `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp`（铁面整改后 1954 行；1 TEST；425 static_assert + 13 运行期断言；28 别名 × 12 项 + 55 宏 + 6 表达式；赋值 `noexcept(...)` 改 `is_nothrow_assignable` 对拍）。
+- 自动注册：`tests/CMakeLists.txt` 的 `GLOB_RECURSE tests/cxx14/*/*_test.cpp`（AUTO 模式，本机 GCC 13.3 支持 `-std=c++14` → 注册）；合并后 G1 合计注册 6 个 cxx14 TU（atomic 2、bitset 2、cstdint 1、cstddef 1）。
 - 标签：`cxx14_public;cxx14_std14;cxx14_module_cstdint`。
 - 严格档：`g++`/`clang++ -std=c++14 -pedantic-errors -Wall -Wextra -Werror -I include -I tests -isystem third_party/googletest/include -isystem third_party/googletest -c` 均 **rc=0**（0 告警）。
 
-### 4.3 P2-2（旧机跨编译器观察；非异常规范，未改测试/头文件；由 lead 汇总处理）
+### 4.3 P2-2（旧机跨编译器兼容；已在铁面测试整改中于测试侧修复）
 
-> 依据：`/home/honor/桌面/tmp/cxx14-115-verify/centos6-logs-84acc17ae/` 的 `gcc-O2-build-keepgoing.log` / `clang-O2-build-keepgoing.log`。按要求“GCC 4.4 / clang 3.4 可用性由 lead 汇总后统一处理，不必为此改测试或头文件”，本轮仅登记证据与机制，未改任何既有测试/头文件。
-
-**(a) 旧 glibc 2.12 宏门控 + 测试 include 顺序（GCC 4.4.7 主因）**
-
-- 机制：`cxx14/cstdint.hpp` → `detail/platform/compiler/stdint.hpp:37-53` 在 `#include <stdint.h>` 前临时定义 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 并在包含后恢复（`cstdint.hpp`/`stdint.hpp` 头注释；消费方无需自行定义），`stdint_limits.hpp` 再补 `#ifndef` 守卫宏。但若**测试先 `#include <stdint.h>`**（`cstdint_const_test.cpp:29`、`cstdint_conv_test.cpp:30`、`cstdint_ref_test.cpp:33`、`cstdint_special_members_test.cpp:31` 均在 `#include <cxx14/cstdint.hpp>` 之前），旧 glibc 2.12 在首次包含时未见到门控宏 → limits/`*_C` 宏不定义；此后 detail 头临时定义也因 `<stdint.h>` include guard 无法补回 → `INT64_MAX`/`UINT32_MAX`/`INT64_C` 等“在此作用域中尚未声明”。
-- 证据（GCC 4.4.7）：
-  - `cstdint_const_test.cpp`：42 处 `错误：'INT64_MAX'/'UINT32_MAX'/'INT8_MIN'/'UINT64_MAX'/'INTMAX_MAX'/'SIZE_MAX'/'PTRDIFF_MIN'/… 在此作用域中尚未声明`（L172/175/178/180/184-185/205-216/219-229/232-234 等）。
-  - `cstdint_conv_test.cpp`：94 处 cstdint 相关错误；含 `INT64_MAX`/`UINT64_MAX` 未声明（L319-323）与既有 `long long`/`1LL`/`0x…LL` 诊断（L60-61、107-108、283/287-289、321-323 等，`ISO C++ 1998 不支持 'long long'`/`使用 C99 long long 整数常量`）。
-  - `cstdint_ref_test.cpp`：84 处；含 `INT64_MAX`/`UINT64_MAX` 未声明（L190-191、237-238）及 `testing::AssertionResult` 相关匿名类型/转换错误（L181-187）。
-  - `cstdint_special_members_test.cpp`：8 处；仅名字查找歧义（见 (b)），无宏缺失。
-  - **`cstdint_test.cpp` 主 TU + `cstdint_test_host_first.cpp` + `cstdint_test_lib_first.cpp` 在 GCC 4.4.7 上构建链接通过**（`Built target cxx14_test_unit_cxx14_cstdint_test`）：`host_first` 在 `<stdint.h>` 前定义门控宏（support 头机制，1.1.4 已设计），`lib_first` 先 include cxx14 头，主 TU 中 cxx14 先于任何拉入 `<stdint.h>` 的头 → 均能拿到宏。→ 与 `cstdint.hpp` 注释机制自洽；这是**测试 include 顺序/旧 glibc 兼容**问题，不是异常规范或 cstdint 别名/宏值问题（宏值/类型 1.1.4 已与 std 逐项一致）。
-- 证据（Clang 3.4 / CentOS 6）：`cstdint_const_test`、`cstdint_special_members_test`、`cstdint_test`（含辅助 TU）**构建通过**；仅：
-  - `cstdint_conv_test.cpp:173:40` / `:174:28` `-Werror,-Wliteral-conversion`（`1.9` 隐式转 `int32_t`/`::int32_t` 改变值为 1；测试有意探测的浮点→整型隐式转换，1.1.4 已记录）；
-  - `cstdint_ref_test.cpp:64:2` 匿名枚举作模板实参 → `-Werror,-Wunnamed-type-template-args`（L128-135 共 8 处，`-Werror` 升级；测试用匿名 enum 做宿主/别名同型引用探针，1.1.4 已记录）。
-  - → Clang 3.4 不涉及旧 glibc 宏门控失败（其 `<stdint.h>`/gtest 链路下宏可用），失败为既有测试写法在现代/旧 Clang `-Werror` 下的告警簇，非本轮新增。
-
-**(b) GCC 4.4.7 块作用域 `using namespace` 名字查找歧义（非异常规范，1.1.4 遗留）**
-
-- `tests/unit/cxx14/cstdint_special_members_test.cpp:126-133`：函数块内 `using namespace cxx14; int32_t ux = 7; uint64_t uy = 8;`。
-- GCC 4.4.7 日志（`gcc-O2-build-keepgoing.log:900-916`）：`错误：对‘int32_t’的引用有歧义`（候选 `/usr/include/sys/types.h:197 typedef int int32_t` 与 `include/cxx14/detail/platform/compiler/stdint.hpp:64 typedef int32_t cxx14::detail::int32_t`）；`对‘uint64_t’的引用有歧义`（候选 `/usr/include/stdint.h:56 typedef long unsigned int uint64_t` 与 `stdint.hpp:69 cxx14::detail::uint64_t`）；随后 `expected ';' before 'ux'/'uy'`、`'ux'/'uy' 尚未声明`。
-- 现代 GCC 13.3 / Clang 18.1：同型候选不报歧义（探针 `probe_using_dir.cpp`/`probe_using_same.cpp` 通过；异型对照 `probe_using_choice.cpp` 仍报歧义）→ 现代可编译，GCC 4.4.7 判歧义是旧编译器名字查找行为差异；**非异常规范、非 cstdint 实现错误**，是否在旧机门禁中豁免/调整该测试由 lead 统一决定（本轮未改）。
-- 注：`long long`/`1LL` 在 `cstdint_conv_test.cpp` 属既有测试的 C++98 严格档问题（1.1.4 已记录；本地 `-pedantic-errors` 严格档编译该 TU 也会失败 69/51 行，CMake 构建通过）；与本轮无新增关系。
+- 1.1.5 旧机日志（`/home/honor/桌面/tmp/cxx14-115-verify/centos6-logs-84acc17ae/`）暴露的 cstdint **测试侧**问题已全部修复：旧 glibc 2.12 宏门控的 include 顺序依赖（`host_first`/`lib_first` 辅助 TU 与主 TU 的 cxx14 优先包含；测试不再依赖 `std::` 先包含 `<stdint.h>`）、`long long`/`1LL`/`0x…LL` 字面量与重载、`using namespace cxx14` 块作用域名字查找歧义、匿名枚举作 gtest 模板实参、无符号比较 `-Wtype-limits`、`1.9` 浮点→整型字面量转换；详见 §8。
+- 头文件/宏值无改动；`tests/unit/cxx14/cstdint_test_host_first.cpp`、`cstdint_test_lib_first.cpp` 的 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 预定义保留（锁旧 glibc 首次包含 `<stdint.h>` 门控语义，待 gate owner 口径确认；当前 purity 未报）。
 
 ### 4.4 P2-3（测试补充）：C++98 探针（桌面，不入库）
 
@@ -113,9 +93,11 @@
 | 文件 | 动作 | 说明 |
 |---|---|---|
 | `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp` | 新增 | C++14 标准模式异常规范对拍：28 别名 × 12 项 + 55 宏 + 6 表达式 = 397 static_assert + 1 TEST/13 运行期断言 |
+| `tests/unit/cxx14/cstdint_const_test.cpp`、`cstdint_conv_test.cpp`、`cstdint_ref_test.cpp`、`cstdint_special_members_test.cpp`、`cstdint_test.cpp`、`cstdint_test_host_first.cpp`、`cstdint_test_lib_first.cpp`、`support_cstdint.hpp` | 修改 | 铁面整改：删 `CXX14_TEST_*` 宏/旧 support include/`#if`；消 `long long`/`ULL` 与无符号比较、匿名枚举、`using namespace` 歧义；`std::size_t`/std 对拍迁 cxx14 TU 或本库侧断言；`__STDC_LIMIT_MACROS` 预定义保留；见 §8 |
+| `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp` | 修改 | 铁面整改：425 static_assert/13 EXPECT；赋值 `noexcept(...)` 改 `is_nothrow_assignable` 对拍（消 clang `-Wunevaluated-expression`）；不依赖 `tests/support`；见 §8 |
 | `docs/验证/1.1.5/cstdint.md` | 新增 | 本报告 |
 
-未改：`include/cxx14/cstdint.hpp`、`include/cxx14/detail/platform/compiler/stdint{.hpp,limits}`、`tests/unit/cxx14/cstdint*`、`tests/CMakeLists.txt`、`tests/cxx14/README.md`、`docs/test-contract/**`、其它模块文件。
+未改：`include/cxx14/cstdint.hpp`、`include/cxx14/detail/platform/compiler/stdint{.hpp,limits}`、`tests/CMakeLists.txt`、`tests/cxx14/README.md`、`docs/test-contract/**`、其它模块文件。测试侧变更：`tests/unit/cxx14/cstdint*`、`support_cstdint.hpp`、`tests/cxx14/cstdint/*`（铁面整改，见 §8）。
 
 ## 6. 构建与验证（串行，`-j2`）
 
@@ -178,3 +160,21 @@ python3 tools/test_purity.py             # 8 项，FAIL 0（A 0 / C 0 / B 0）
 - **计数同步**：本 worktree `cxx14` 标准模式 TU 13 → 14；合并 `ver115/atomic`（+1）后主仓应为 15；`tests/cxx14/README.md` 仍写“仅 type_traits”，`docs/test-contract/` 无 cstdint 契约文件——写范围外，登记待汇总轮。
 - **风险**：无源码/头文件改动 → 行为零回归风险；测试仅新增 1 个 GLOB 自动注册文件。`probe_cxx98_nothrow.cpp` 的 `__has_nothrow_*` 在 Clang 18 被弃用（需 `-Wno-deprecated-builtins`），探针不入库，不影响 CI。
 - **1.1.6 交接**：cstdint 的异常规范面为 **N/A 闭环**（无声明对象）；后续如给 cstdint 增加函数/类（如 C++11 宏类型修正、C++20 `std::midpoint` 等扩展），需重新评估 `noexcept` 面并更新本报告与 `tests/cxx14/cstdint/cstdint_cxx14_exception_spec_test.cpp`；1.1.4 的宿主宏类型 P2（8/16 `_C` 宏展开为 `int`、`INT_FAST16/32` 为 `long`）仍为“std 同源”状态，不动。
+
+## 8. 铁面测试整改（1.1.5，task-63）
+
+> 本节是铁面测试规范整改后的**最终测试面口径**；前文 §4.3 旧机测试失败清单与测试数量/旧 support/能力闸门相关表述以本节为准（旧表述已删）。
+
+- **规则与边界**：G1 统一口径（公开聚合头、直接断言、无 `#if`/平台/分支、无 `tests/support` 旧 helper、无 `cxx14::detail`、std 对拍只在 `tests/cxx14/cstdint/`、不弱化断言、库缺陷只报不改 `include/`）。
+- **迁移/删除/新增计数（cstdint 范围）**：
+  - 删除：`CXX14_TEST_*` 宏 42 处、旧 `tests/support` include 1 处、非 guard `#if` 1 处（HEAD → 现 0）。
+  - `cstdint_conv_test.cpp` 重写（504 行→铁面版）：删 `CSTDINT_FOR_EACH_FIXED_INT`/`CHECK_*` 宏与 `do{}while(0)`；`pick` 重载由 `int/long/.../long long/unsigned long long/float/double` 改为 `bool/char/signed char/unsigned char/short/unsigned short/int/unsigned/int64_t/uint64_t/float/double/long double`（`cxx14::int64_t`/`uint64_t`，LP64=long、LLP64=long long，消除 `long long`/`ULL` 且保持 MSVC 重载唯一性）；`1.9` 改变量 `const double one_point_nine = 1.9;`；`CHECK_BOOL` 的 `(T(0)-T(1))<T(0)` 改 `host_minus_one < host_one` 直接断言（消 `-Wtype-limits`，并修正原方法对 unsigned 经整型提升的假值）；28 别名逐项模板 helper（`check_same_alias/check_pick_alias/check_conv_from_host_alias/check_bool_alias/check_scalar_alias`）内直接 `EXPECT_*`。
+  - `cstdint_special_members_test.cpp`：块作用域 `using namespace cxx14` 改显式 using 声明（消 GCC4.4 歧义）；`cstdint_ref_test.cpp` 匿名枚举 helper 改命名枚举（`enum result`）并去掉 enum 作 gtest 模板实参；`cstdint_const_test.cpp`/`cstdint_test.cpp` 的 `std::size_t` 改 `cxx14::size_t`/`::size_t`（std 同型断言迁 cxx14 TU）；`cstdint_test_host_first/lib_first.cpp` 清理模板/宏。
+  - cxx14 TU：`cstdint_cxx14_exception_spec_test.cpp` 自包含（`<cstdint>/<cstddef>/<type_traits>/<utility>` 直接对拍，无 `tests/support`）；`CXX14_CSTDINT_*` 宏删除，全部展开为显式 `static_assert`（425 条：28 别名×12 项 + 55 宏 + 6 表达式）；赋值 `noexcept(declval<T&>() = declval<const T&>())` 触发 clang `-Wunevaluated-expression`，改为 `std::is_nothrow_assignable<T&, const T&>` 与 `cxx14::is_nothrow_assignable` trait 对拍（语义等价、断言强度不降）。
+  - 支持头：`support_cstdint.hpp` guard 改 `CXX14_TESTS_*`、去旧 helper 依赖、注释同步；`cstdint_test` 等不再引用 `tests/support`。
+  - 断言计数（改动文件，HEAD→NOW）：EXPECT 505→518、static_assert 18→428、TEST 23→23（9 个 cstdint 范围文件）。
+- **验证（本机 Ubuntu aarch64，g++ 13.3.0 / clang++ 18.1.3）**：
+  - 严格档语法：45 个 G1 测试文件两编译器 × 两标准 0 fail；cstdint 6 个测试（5 unit + 1 cxx14）严格档通过（`cstdint_conv_test.cpp` 不再因 `long long`/无符号比较/1.9 告警失败）。
+  - 构建/ctest：G1 41 目标两编译器 build_rc=0、0 warning；ctest **41/41 PASS**（cstdint 6 项：5 unit + 1 cxx14）。
+  - 闸门：purity G1 0 违规（全仓其余 1263 项非 G1，归对应 owner；日志 `/home/honor/桌面/tmp/cxx14-iron-probes/g1/purity-final.log`）。
+- **风险/剩余**：① 本机无旧 GCC4.4/Clang3.4 真机，旧机可移植性按测试侧规则静态审查 + 现代机严格档验证；② `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 预定义保留于 `cstdint_test_host_first.cpp`/`cstdint_test_lib_first.cpp`（锁旧 glibc include 顺序；若 gate 终审认定属宏门控需 gate owner 给替代方案，当前 purity 未报）；③ `tests/support` 旧 helper、README、CMake、负向（G6/其他 owner）、契约表不在 G1 写范围。

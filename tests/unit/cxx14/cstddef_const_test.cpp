@@ -101,18 +101,18 @@ struct offset_probe_with_max_align
 TEST(CstddefConst, SizeAndPtrdiffAreHostTypesWithCvIdentity)
 {
   // 与宿主同名 typedef 同一（不是平行类型；容器 size_type 可互换）。
-  EXPECT_TRUE((bool)(same_type<cxx14::size_t, ::std::size_t>::value));
+  // 与宿主 std 尺寸类型（含 cv 形态）的逐项同一性对拍见
+  // tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp。
   EXPECT_TRUE((bool)(same_type<cxx14::size_t, ::size_t>::value));
-  EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, ::std::ptrdiff_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, ::ptrdiff_t>::value));
 
   // cv 限定不引入新类型：const/volatile 形态仍与宿主同一。
-  EXPECT_TRUE((bool)(same_type<const cxx14::size_t, const ::std::size_t>::value));
-  EXPECT_TRUE((bool)(same_type<volatile cxx14::size_t, volatile ::std::size_t>::value));
+  EXPECT_TRUE((bool)(same_type<const cxx14::size_t, const ::size_t>::value));
+  EXPECT_TRUE((bool)(same_type<volatile cxx14::size_t, volatile ::size_t>::value));
   EXPECT_TRUE((bool)(same_type<const volatile cxx14::size_t,
-                               const volatile ::std::size_t>::value));
+                               const volatile ::size_t>::value));
   EXPECT_TRUE((bool)(same_type<const cxx14::ptrdiff_t,
-                               const ::std::ptrdiff_t>::value));
+                               const ::ptrdiff_t>::value));
 
   // 属性判定与 cv 变换（经 type_traits 公开面）。
   EXPECT_TRUE((bool)(cxx14::is_const<const cxx14::size_t>::value));
@@ -182,7 +182,7 @@ TEST(CstddefConst, MaxAlignTypeIsPodAndConstUsable)
 // CONTRACT: cxx14:19
 TEST(CstddefConst, MaxAlignAlignmentAtLeastEveryScalar)
 {
-  const std::size_t max_align = offsetof(align_probe_max_align, value);
+  const cxx14::size_t max_align = offsetof(align_probe_max_align, value);
 
   // 对齐不小于各标量/指针类别（C++14 [cstddef.syn] 的 max_align_t 契约）。
   EXPECT_GE(max_align, offsetof(align_probe_long_double, value));
@@ -211,17 +211,17 @@ TEST(CstddefConst, MaxAlignObjectAddressSatisfiesAbiAlignment)
 {
   // 运行期地址对齐（对齐存储载体的最低要求）：对象/数组元素地址须是
   // max_align_t 对齐的整数倍，且足以承载 long double。
-  // 注：MSVC x86 局部数组仅按 4 字节栈对齐（宿主 ABI 限制，非库缺陷；静态存储与
-  // 堆分配仍按对象对齐），故用堆存储验证 max_align_t 存储载体的对齐。
+  // 注：部分 32 位 ABI 下局部数组栈对齐可能弱于对象对齐（宿主 ABI 限制，非库
+  // 缺陷；静态存储与堆分配仍按对象对齐），故用堆存储验证 max_align_t 载体的对齐。
   cxx14::max_align_t* buffer = new cxx14::max_align_t[2];
-  const std::size_t max_align = offsetof(align_probe_max_align, value);
-  const std::size_t long_double_align = offsetof(align_probe_long_double, value);
+  const cxx14::size_t max_align = offsetof(align_probe_max_align, value);
+  const cxx14::size_t long_double_align = offsetof(align_probe_long_double, value);
 
-  EXPECT_EQ(0u, reinterpret_cast<std::size_t>(&buffer[0]) % max_align);
-  EXPECT_EQ(0u, reinterpret_cast<std::size_t>(&buffer[1]) % max_align);
-  EXPECT_EQ(0u, reinterpret_cast<std::size_t>(&buffer[0]) % long_double_align);
-  EXPECT_EQ(0u, (reinterpret_cast<std::size_t>(&buffer[1])
-                 - reinterpret_cast<std::size_t>(&buffer[0])) % max_align);
+  EXPECT_EQ(0u, reinterpret_cast<cxx14::size_t>(&buffer[0]) % max_align);
+  EXPECT_EQ(0u, reinterpret_cast<cxx14::size_t>(&buffer[1]) % max_align);
+  EXPECT_EQ(0u, reinterpret_cast<cxx14::size_t>(&buffer[0]) % long_double_align);
+  EXPECT_EQ(0u, (reinterpret_cast<cxx14::size_t>(&buffer[1])
+                 - reinterpret_cast<cxx14::size_t>(&buffer[0])) % max_align);
 
   // 同一存储可承载 long double 值（placement new 验证对齐足够，不别名覆盖原对象）。
   long double *aligned_storage =
@@ -232,7 +232,7 @@ TEST(CstddefConst, MaxAlignObjectAddressSatisfiesAbiAlignment)
   // const 对象的地址同样满足对齐。
   static const cxx14::max_align_t const_buffer[2] = {
       cxx14::max_align_t(), cxx14::max_align_t()};
-  EXPECT_EQ(0u, reinterpret_cast<std::size_t>(&const_buffer[0]) % max_align);
+  EXPECT_EQ(0u, reinterpret_cast<cxx14::size_t>(&const_buffer[0]) % max_align);
 }
 
 // CONTRACT: cxx14:19
@@ -247,7 +247,7 @@ TEST(CstddefConst, OffsetofForwardedWorksOnConstQualifiedStruct)
   EXPECT_GE(reinterpret_cast<const char *>(&const_object.aligned)
                 - reinterpret_cast<const char *>(&const_object),
             0);
-  EXPECT_EQ(static_cast<std::size_t>(offsetof(offset_probe_with_max_align, first)),
+  EXPECT_EQ(static_cast<cxx14::size_t>(offsetof(offset_probe_with_max_align, first)),
             0u);
 
   // NULL 宏同样经宿主 <cstddef> 转发（与 <cstddef> 一致，全局可用）。

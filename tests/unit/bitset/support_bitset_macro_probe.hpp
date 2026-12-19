@@ -16,7 +16,7 @@
 //
 // 本头必须在 <cxx14/bitset/bitset.hpp> 之后展开；为自足，自身先包含该聚合头。
 #ifndef CXX14_TESTS_BITSET_SUPPORT_MACRO_PROBE_HPP
-#define CXX14_TESTS_BITSET_SUPPORT_MACRO_PROBE_HPP 1
+#define CXX14_TESTS_BITSET_SUPPORT_MACRO_PROBE_HPP
 
 #include <cxx14/bitset/bitset.hpp>
 

@@ -15,7 +15,7 @@
 //   * completion_flag：等待方阻塞直到被等待方显式置位（条件变量握手）。
 
 #ifndef CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_THREAD_HANDSHAKE_HPP
-#define CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_THREAD_HANDSHAKE_HPP 1
+#define CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_THREAD_HANDSHAKE_HPP
 
 #include <cxx14/concurrency/concurrency.hpp>
 

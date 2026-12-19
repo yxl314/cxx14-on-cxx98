@@ -18,8 +18,8 @@
 // 本头只声明普通函数，不包含任何 cxx14 头——保证辅助 TU 的 include 面由各自
 // 显式给出。
 
-#ifndef CXX14_TEST_UNIT_CXX14_SUPPORT_CSTDINT_HPP
-#define CXX14_TEST_UNIT_CXX14_SUPPORT_CSTDINT_HPP
+#ifndef CXX14_TESTS_UNIT_CXX14_SUPPORT_CSTDINT_HPP
+#define CXX14_TESTS_UNIT_CXX14_SUPPORT_CSTDINT_HPP
 
 namespace cxx14_test_cstdint
 {
@@ -32,4 +32,4 @@ int lib_header_first_probe();
 
 } // namespace cxx14_test_cstdint
 
-#endif // CXX14_TEST_UNIT_CXX14_SUPPORT_CSTDINT_HPP
+#endif // CXX14_TESTS_UNIT_CXX14_SUPPORT_CSTDINT_HPP

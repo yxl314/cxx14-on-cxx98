@@ -14,6 +14,7 @@
 // 只经公开聚合头；无平台/编译器分支（流类型一律用标准库标准设施）。
 
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
@@ -61,7 +62,7 @@ TEST(BitsetIo, InputExtractsZeroOneCharacters)
     std::istringstream is("10110");
     cxx14::bitset<4> b;
     is >> b;
-    EXPECT_EQ(std::string("1011"), b.to_string());
+    EXPECT_EQ(bstest::text("1011"), b.to_string());
     EXPECT_FALSE(is.fail());
     int rest = -1;
     is >> rest;
@@ -73,7 +74,7 @@ TEST(BitsetIo, InputExtractsZeroOneCharacters)
     std::istringstream is("101");
     cxx14::bitset<8> b;
     is >> b;
-    EXPECT_EQ(std::string("00000101"), b.to_string());
+    EXPECT_EQ(bstest::text("00000101"), b.to_string());
     EXPECT_TRUE(is.eof());
     EXPECT_FALSE(is.fail());
   }
@@ -83,7 +84,7 @@ TEST(BitsetIo, InputExtractsZeroOneCharacters)
     std::istringstream is("   1011");
     cxx14::bitset<4> b;
     is >> b;
-    EXPECT_EQ(std::string("1011"), b.to_string());
+    EXPECT_EQ(bstest::text("1011"), b.to_string());
     EXPECT_FALSE(is.fail());
   }
 
@@ -92,7 +93,7 @@ TEST(BitsetIo, InputExtractsZeroOneCharacters)
     std::istringstream is("1102");
     cxx14::bitset<4> b;
     is >> b;
-    EXPECT_EQ(std::string("0110"), b.to_string());
+    EXPECT_EQ(bstest::text("0110"), b.to_string());
     EXPECT_FALSE(is.fail());
     EXPECT_FALSE(is.bad());
     EXPECT_EQ('2', static_cast<char>(is.peek()));
@@ -159,7 +160,7 @@ TEST(BitsetIo, WideInput)
     std::wistringstream is(L"1010");
     cxx14::bitset<4> b;
     is >> b;
-    EXPECT_EQ(std::wstring(L"1010"), b.to_string<wchar_t>());
+    EXPECT_EQ(bstest::wtext(L"1010"), b.to_string<wchar_t>());
     EXPECT_FALSE(is.fail());
   }
 
@@ -168,7 +169,7 @@ TEST(BitsetIo, WideInput)
     std::wistringstream is(L"10x1");
     cxx14::bitset<4> b;
     is >> b;
-    EXPECT_EQ(std::wstring(L"0010"), b.to_string<wchar_t>());
+    EXPECT_EQ(bstest::wtext(L"0010"), b.to_string<wchar_t>());
     EXPECT_FALSE(is.fail());
     EXPECT_EQ(L'x', is.peek());
   }
@@ -231,7 +232,7 @@ TEST(BitsetIo, Output)
     const cxx14::bitset<4> b(bstest::u64_t(0xAUL));
     std::wostringstream os;
     os << b;
-    EXPECT_EQ(std::wstring(L"1010"), os.str());
+    EXPECT_EQ(bstest::wtext(L"1010"), os.str());
     EXPECT_EQ(b.to_string<wchar_t>(), os.str());
   }
 }

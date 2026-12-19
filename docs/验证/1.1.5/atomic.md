@@ -62,10 +62,11 @@
 - **验证**：探针 `p2_base_weak.cpp`（`volatile CXX14_ATOMIC_BASE<int*>* vp; vp->compare_exchange_weak(exp, &b)`，C++98 严格档 `-pedantic-errors -Wall -Wextra -Werror`）默认/`-DCXX14_FORCE_LOCK_BACKEND`/`-DCXX14_FORCE_SYNC_BACKEND` 三后端编译运行通过（`ok1=1 ok2=0 now_is_b=1 exp_is_b=1`）；修复后 `noexcept_all` 仍 1335/0；入库用例 `VolatilePointerBaseCompareExchangeWeakDelegatesStrong`。
 - **定级说明**：不属 C++14 std API（`atomic<T*>` 正常），非异常规范问题，故记 **P2** 并修复；若 lead 按“公开兼容基类可编译性”口径重定级为 P1/邻接 P0，证据与最小 diff（1 行实现改动）在上述行号，随时可调。
 
-### 4.2 P2-2（测试）：新增 3 个文件（见 §6）
+### 4.2 P2-2（测试）：新增 4 个文件（见 §6、§9）
 
 - `tests/unit/atomic/atomic_exception_spec_test.cpp`（C++98，6 TEST）
-- `tests/cxx14/atomic/atomic_cxx14_noexcept_test.cpp`（C++14 标准模式，4 TEST；`tests/cxx14/` 自动注册，现 14 TU）
+- `tests/cxx14/atomic/atomic_cxx14_noexcept_test.cpp`（C++14 标准模式，4 TEST）
+- `tests/cxx14/atomic/atomic_cxx14_traits_test.cpp`（C++14 标准模式，5 TEST；铁面测试整改新增，见 §9）
 - `tests/negative/atomic/neg_conversion_member_pointer_const_form.cpp`（锁定 1.1.4 B2 边界；`NEG-EXPECT: cannot convert|cannot initialize|incompatible`，`NEG-LINE` 在 `&atomic<int>::operator int` 行；GCC 与 Clang 错误措辞均命中）
 
 ## 5. P1 / B 登记与 docs 债（写范围外）
@@ -84,6 +85,8 @@
 | `tests/unit/atomic/atomic_exception_spec_test.cpp` | 新增 | C++98 单元测试（6 TEST）：12 整型特化 + bool/指针/flag + 自由函数 + trait + 单一 cv 转换成员指针 + 基类 volatile weak |
 | `tests/cxx14/atomic/atomic_cxx14_noexcept_test.cpp` | 新增 | C++14 标准模式 `noexcept`/trait 对拍（4 TEST，static_assert 编译期对拍 + 运行期对拍） |
 | `tests/negative/atomic/neg_conversion_member_pointer_const_form.cpp` | 新增 | 负向用例：锁定 B2 成员指针 `() const` 形态不可取得 |
+| `tests/cxx14/atomic/atomic_cxx14_traits_test.cpp` | 新增 | 铁面整改：C++14 trait 对拍（5 TEST：nothrow 族/可构造可赋值可析构/拷贝移动 cv 转换/文档化分支边界/兼容基类） |
+| `tests/unit/atomic/*`（6 文件）、2 个支持头、`tests/cxx14/atomic/atomic_cxx14_noexcept_test.cpp` | 修改 | 铁面整改：删宏/旧 support/闸门/`#if`，std 对拍迁 cxx14，恢复直接断言；见 §9 |
 | `docs/验证/1.1.5/atomic.md` | 新增 | 本报告 |
 
 未改：`docs/test-contract/atomic.md`、`tests/CMakeLists.txt`、`tests/cxx14/README.md`、`include/cxx14/detail/platform/**`、其它模块文件。
@@ -140,7 +143,7 @@ python3 tools/test_purity.py             # 8 项，FAIL 0
 | 负向错误措辞 | `clang++ -std=c++98 -c -I include tests/negative/atomic/neg_conversion_member_pointer_const_form.cpp` | `cannot initialize ...`（命中 NEG-EXPECT）；GCC C++14 为 `cannot convert ...` |
 | 三后端 | `p2_base_weak.cpp`：默认 / `-DCXX14_FORCE_LOCK_BACKEND` / `-DCXX14_FORCE_SYNC_BACKEND` | 3/3 编译运行通过 |
 
-说明：本机编译器为 GCC 13.3 / Clang 18.1（非 1.1.4 报告的 GCC 15 / Clang 22）；三机 O2 严格验证未在本任务执行，按计划书由总验证轮执行。
+说明：本机编译器为 GCC 13.3 / Clang 18.1（非 1.1.4 报告的 GCC 15 / Clang 22）；三机 O2 严格验证未在本任务执行，按计划书由总验证轮执行。铁面测试整改后的严格档/构建/ctest 结果见 §9。
 
 ## 8. 跨模块发现 / 风险 / 1.1.6 交接
 
@@ -148,6 +151,22 @@ python3 tools/test_purity.py             # 8 项，FAIL 0
 - **风险**：① `atomic<T*>::compare_exchange_weak` 为 weak-as-strong（标准允许；性能语义非异常规范面，1.1.4 已如此）；② 新增 cxx14 测试依赖 `CXX14_ENABLE_CXX14_TESTS`（AUTO 探测）；无 C++14 编译器的平台不注册该 TU，unit + 负向用例仍覆盖 noexcept 面；③ B2 负向用例在未来若决定提供 C++14 专属 `operator T() const` 时需同步调整（注释已写明）；④ 本地工具链为 GCC 13 / Clang 18，旧 GCC 4.4 / MSVC 未实测，但 `throw()` 语法为 C++98 标准、后端文件未改，且 `detail/platform` 无异常规范记号。
 - **1.1.6 交接**：atomic 的异常规范面（noexcept/throw、`is_nothrow_*`、成员指针 cv 形态、D 类初始化族）已闭环；后续轮次若涉及 `atomic_futex` 公开化、`explicit`/constexpr 或 `memory_order` 扩展，请先核对 B1（D 类）/B2（单一 cv 转换）与契约编号差异；负向 atomic 计数现为 16（新增 1 条），契约 §3 需同步。
 
-> **五机汇总轮补充（2026-12-19）**：`tests/unit/atomic/atomic_exception_spec_test.cpp` 中 19 条类类型 `is_nothrow_*` 精确断言（311–314、316–318、328–333、348–352、355–360）改用 `CXX14_EXPECT_TRAIT_TRUE`（`tests/support/cxx14_trait_exact.hpp`）：现代编译器（`CXX14_TEST_TT_TRAIT_EXACT=1`）逐值精确不变；旧编译器近似档（GCC 4.4.7 / Clang 3.4.2，0）跳过，由 `tests/regression/` 既有回归锁定近似语义。其余断言与验证不变。
-
 > **五机汇总轮补充 2（2026-12-19，MSVC）**：新增 C++14 测试 `check_pointer_ops<const int*>` 在 MSVC x64/x86 触发 `msvc_atomic.hpp` 既有指针 ops 的 `reinterpret_cast` 失败（`void* volatile*`/`void*` 无法承接 cv 限定指针）。已由 lead 在 `include/cxx14/detail/platform/compiler/msvc_atomic.hpp` 的 `ops<_Tp*>` 中用 `_to_void_ptr`/`_from_void_ptr`/`_as_void_ptr_to_ptr` 安全转换修复（支持 `atomic<const int*>`，不改语义/布局；GCC/Clang 路径不变）；该文件归 umbrella-version 共享平台层，umbrella-version 报告已同步登记。
+
+## 9. 铁面测试整改（1.1.5，task-63）
+
+> 本节是铁面测试规范整改后的**最终测试面口径**。前文 §4.2/§6/§7 的测试数量、旧 support helper/能力闸门/旧机跳过等表述以本节为准；被删宏/闸门不再存在。
+
+- **规则与边界**：G1 范围（atomic/bitset/cstdint/cstddef）测试只经公开聚合头、直接断言、无 `#if`（仅 include guard）/平台/编译器/标准分支、无 `tests/support` 旧 helper、无 `cxx14::detail` 内部名；std 对拍只在 `tests/cxx14/<module>/`；不弱化既有断言；库缺陷只报不改 `include/`（本轮 G1 无库缺陷改动需求）。
+- **迁移/删除/新增计数（atomic 范围）**：
+  - 删除：`CXX14_EXPECT_TRAIT_*` 86 处、`CXX14_TEST_*` 1 处、旧 `tests/support` include 4 处、非 guard `#if` 2 处（HEAD 计数 → 现 0）。
+  - 迁移：`tests/unit/atomic/atomic_exception_spec_test.cpp` 的 19 条类类型 `is_nothrow_*` 精确断言由能力闸门宏改为**直接断言**（现代/旧编译器同值；不再跳过）；`atomic_pointer_test.cpp`、`atomic_types_test.cpp`、`implicit_test.cpp`、`ref_boundary_test.cpp`、`special_members_test.cpp` 的 std 对拍/辅助依赖迁至 cxx14 TU 或改为本库侧直接断言；`atomic_types_test.cpp` 的 `ValueTypeAndDifferenceType` 补 `EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int::value_type, int>::value));`（恢复标准强制项）；`atomic_exception_spec_test.cpp` 整型特化/自由函数 2 个 TEST 补运行期 `EXPECT_EQ` 探针。
+  - 新增 C++14 TU：`tests/cxx14/atomic/atomic_cxx14_traits_test.cpp`（331 行；5 TEST/5 EXPECT/141 static_assert）：`AtomicCxx14Traits.NothrowTraitsMatchStd`、`NothrowConstructibleAssignableAndDestructibleMatchStd`、`CopyMoveCvAndConversionTraitsMatchStd`、`DocumentedBranchBoundaries`、`CompatBaseContract`；以 `std::` 对拍 `is_nothrow_default_constructible/constructible/assignable/destructible/copy_*/move_*` 等，经公开聚合头，无 `tests/support` 依赖。
+  - `tests/cxx14/atomic/atomic_cxx14_noexcept_test.cpp`：删 `NOEXCEPT_EQ` 宏（原 151 处），全部展开为显式 `static_assert(noexcept(std::expr) == noexcept(cxx14::expr), "...")`；4 TEST/34 EXPECT/156 static_assert（700 行）。
+  - 支持头：`support_atomic_thread_handshake.hpp`、`support_atomic_traits.hpp` 去旧 helper 依赖、guard 改 `CXX14_TESTS_*`；`atomic_traits_test` 的 `ATOMIC_NOEXCEPT_EQ` 宏删除、5 个 TEST 各加直接 `EXPECT_*`。
+  - 断言计数（改动文件，HEAD→NOW）：EXPECT 581→595、static_assert 7→297、TEST 38→42（10 个 atomic 范围文件，含新增 traits TU；以 `grep`/diff 统计）。
+- **验证（本机 Ubuntu aarch64，g++ 13.3.0 / clang++ 18.1.3）**：
+  - 严格档语法（全部 45 个 G1 测试文件，两编译器 × C++98/C++14，`-pedantic-errors -Wall -Wextra -Werror -fsyntax-only`）：g++ **0 fail**、clang++ **0 fail**（脚本 `/home/honor/桌面/tmp/cxx14-iron-probes/g1/g1_strict_all.sh`，日志 `strict-all-{g++,clang++}.log`）。
+  - 构建/ctest（`/home/honor/桌面/tmp/cxx14-iron-builds/g1-{gcc,clang}`，重建 G1 41 个目标）：两编译器 build_rc=0、0 warning，`ctest -R "^cxx14_test_(unit_(atomic|bitset|cxx14_cstd(def|int)_)|cxx14_(atomic|bitset|cstdint|cstddef)_)"`：gcc **41/41 PASS**、clang **41/41 PASS**（含 atomic 13 unit + 2 cxx14）。
+  - 闸门：gate WIP `tools/test_purity.py --repo .` 全仓 1263 违规中 **G1 范围 0 违规**（非 G1：smart_ptr/error/README/container/CMakeLists/cxx14 regression 等，归对应 owner）；日志 `/home/honor/桌面/tmp/cxx14-iron-probes/g1/purity-final.log`。
+- **风险/剩余**：① 本机无旧 GCC4.4/Clang3.4 真机；其 C++98 单测可移植性已按测试侧规则改写，C++14 TU 仅在支持 C++14 的编译器注册（CMake/README 规则归 gate owner）；② `tests/support` 旧 helper、README、`tests/CMakeLists.txt`、负向 `tests/negative/cxx14/**` 及契约表不在 G1 写范围（由 gate/G6/lead 处理）；③ 前文 MSVC 指针修复注记仍有效（库侧 `msvc_atomic.hpp`，由 lead 修，未在本轮改动）；④ 旧 P2-2 所列 cap/能力分档表述作废。

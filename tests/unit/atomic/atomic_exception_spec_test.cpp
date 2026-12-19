@@ -6,8 +6,10 @@
 
 // atomic 模块 1.1.5 noexcept / throw() 异常规范单元测试（C++98 可观察面）：
 //   * C++98 无 noexcept 语法：本库公开 std 对齐操作以 `throw()`（C++98 的
-//     noexcept(true) 写法）声明；此处以 try/catch 验证实际调用不抛，并用
-//     is_nothrow_* trait 锁定声明形态（12 整型特化 / bool / 指针 / flag / 基类）；
+//     noexcept(true) 写法）声明；此处以 try/catch 验证实际调用不抛，并保留
+//     C++98 可观察的 is_nothrow_* 负向/析构契约断言；类类型 nothrow trait 的
+//     逐值精确断言与 std::atomic 对拍在 C++14 标准模式测试
+//     tests/cxx14/atomic/atomic_cxx14_traits_test.cpp；
 //   * 覆盖非 volatile、const、volatile、const volatile 对象上的操作族与自由函数；
 //   * 锁定 1.1.4 P0 的单一 `const volatile` 转换运算符成员指针形态（B 类边界见
 //     tests/negative/atomic/neg_conversion_member_pointer_const_form.cpp）；
@@ -21,7 +23,6 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
-#include "support/cxx14_trait_exact.hpp"
 
 namespace
 {
@@ -178,12 +179,17 @@ TEST(AtomicExceptionSpec, IntegralSpecializationsDoNotThrow)
   exercise_integral_throw_spec<cxx14::atomic_llong>();
   exercise_integral_throw_spec<cxx14::atomic_ullong>();
   exercise_integral_throw_spec<cxx14::atomic_wchar_t>();
+  cxx14::atomic_int probe(5);
+  EXPECT_EQ(5, probe.load());
 }
 
 TEST(AtomicExceptionSpec, IntegralFreeFunctionsDoNotThrow)
 {
   exercise_integral_free_functions_throw_spec<cxx14::atomic_int>();
   exercise_integral_free_functions_throw_spec<cxx14::atomic_llong>();
+  cxx14::atomic_int probe(1);
+  cxx14::atomic_store(&probe, 7);
+  EXPECT_EQ(7, cxx14::atomic_load(&probe));
 }
 
 TEST(AtomicExceptionSpec, BoolPointerAndFlagDoNotThrow)
@@ -299,7 +305,8 @@ TEST(AtomicExceptionSpec, BoolPointerAndFlagDoNotThrow)
   }
 }
 
-// C++98 可观察的规范声明面：is_nothrow_* 与 throw() 声明一致。
+// C++98 可观察的规范声明面：is_nothrow_* 与 throw() 声明一致（类类型 nothrow
+// trait 的逐值精确断言在 C++14 标准模式测试 atomic_cxx14_traits_test.cpp）。
 TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
 {
   using cxx14::is_nothrow_assignable;
@@ -309,15 +316,6 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   using cxx14::is_nothrow_destructible;
   using cxx14::is_nothrow_move_constructible;
 
-  // 类类型 trait 在旧编译器近似档（CXX14_TEST_TT_TRAIT_EXACT=0）跳过；现代档逐值精确。
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_bool>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_flag>::value));
-
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic_int, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic_bool, bool>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic<int *>, int *>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic_int, const cxx14::atomic_int &>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic_bool, const cxx14::atomic_bool &>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic<int *>, const cxx14::atomic<int *> &>::value));
@@ -327,12 +325,6 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   EXPECT_TRUE((is_nothrow_destructible<cxx14::atomic<int *> >::value));
   EXPECT_TRUE((is_nothrow_destructible<cxx14::atomic_flag>::value));
 
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic_int &, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_int &, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic_bool &, bool>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_bool &, bool>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic<int *> &, int *>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic<int *> &, int *>::value));
   EXPECT_FALSE((is_nothrow_assignable<cxx14::atomic_int &, const cxx14::atomic_int &>::value));
   EXPECT_FALSE((is_nothrow_assignable<volatile cxx14::atomic_int &,
                                       const cxx14::atomic_int &>::value));
@@ -346,20 +338,9 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::atomic<int *> >::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::atomic_flag>::value));
 
-  // 公开兼容基类（B 类非标准设施）：构造/赋值/析构 throw()，拷贝封印。
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int>, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
+  // 公开兼容基类（B 类非标准设施）：nothrow 精确断言在 C++14 标准模式对拍
+  // TU（atomic_cxx14_traits_test.cpp）；此处锁拷贝封印。
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int *>, int *>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int *> &, int *>::value));
-  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int *> &,
-                                                int *>::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
 }
 

@@ -28,9 +28,6 @@
 namespace {
 
 // 编译期对拍断言（失败信息带 API 名）。
-#define NOEXCEPT_EQ(name, std_expr, cxx_expr)                               \
-  static_assert(noexcept(std_expr) == noexcept(cxx_expr),                   \
-                "atomic C++14 noexcept 对拍失败: " name)
 
 template <typename S, typename C>
 struct nothrow_traits_match
@@ -72,263 +69,225 @@ void check_integral_ops(const T v)
 	static_assert(nothrow_traits_match_from<S, C, T>::value,
 	              "atomic<T> is_nothrow_* trait 对拍失败");
 
-	NOEXCEPT_EQ("atomic<T>::atomic()", S(), C());
-	NOEXCEPT_EQ("atomic<T>::atomic(T)",
-	            S(std::declval<T>()), C(std::declval<T>()));
-	NOEXCEPT_EQ("atomic<T>::~atomic()",
-	            std::declval<S&>().~S(), std::declval<C&>().~C());
-	NOEXCEPT_EQ("atomic<T>::operator T() const",
-	            static_cast<T>(std::declval<const S&>()),
-	            static_cast<T>(std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic<T>::operator T() volatile",
-	            static_cast<T>(std::declval<volatile S&>()),
-	            static_cast<T>(std::declval<volatile C&>()));
-	NOEXCEPT_EQ("atomic<T>::operator T() const volatile",
-	            static_cast<T>(std::declval<const volatile S&>()),
-	            static_cast<T>(std::declval<const volatile C&>()));
+		static_assert(noexcept(S()) == noexcept(C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::atomic()");
 
-	NOEXCEPT_EQ("operator=(T)", std::declval<S&>() = std::declval<T>(),
-	            std::declval<C&>() = std::declval<T>());
-	NOEXCEPT_EQ("operator=(T) volatile",
-	            std::declval<volatile S&>() = std::declval<T>(),
-	            std::declval<volatile C&>() = std::declval<T>());
-	NOEXCEPT_EQ("is_lock_free() const",
-	            std::declval<const S&>().is_lock_free(),
-	            std::declval<const C&>().is_lock_free());
-	NOEXCEPT_EQ("is_lock_free() volatile",
-	            std::declval<volatile S&>().is_lock_free(),
-	            std::declval<volatile C&>().is_lock_free());
+		static_assert(noexcept(S(std::declval<T>())) == noexcept(C(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::atomic(T)");
 
-	NOEXCEPT_EQ("store(T) const", std::declval<S&>().store(std::declval<T>()),
-	            std::declval<C&>().store(std::declval<T>()));
-	NOEXCEPT_EQ("store(T) volatile",
-	            std::declval<volatile S&>().store(std::declval<T>()),
-	            std::declval<volatile C&>().store(std::declval<T>()));
-	NOEXCEPT_EQ("load() const", std::declval<const S&>().load(),
-	            std::declval<const C&>().load());
-	NOEXCEPT_EQ("load() volatile", std::declval<volatile S&>().load(),
-	            std::declval<volatile C&>().load());
-	NOEXCEPT_EQ("exchange(T) const",
-	            std::declval<S&>().exchange(std::declval<T>()),
-	            std::declval<C&>().exchange(std::declval<T>()));
-	NOEXCEPT_EQ("exchange(T) volatile",
-	            std::declval<volatile S&>().exchange(std::declval<T>()),
-	            std::declval<volatile C&>().exchange(std::declval<T>()));
+		static_assert(noexcept(std::declval<S&>().~S()) == noexcept(std::declval<C&>().~C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::~atomic()");
 
-	NOEXCEPT_EQ("compare_exchange_weak(T&, T)",
-	            std::declval<S&>().compare_exchange_weak(
-	                std::declval<T&>(), std::declval<T>()),
-	            std::declval<C&>().compare_exchange_weak(
-	                std::declval<T&>(), std::declval<T>()));
-	NOEXCEPT_EQ("compare_exchange_weak(T&, T) volatile",
-	            std::declval<volatile S&>().compare_exchange_weak(
-	                std::declval<T&>(), std::declval<T>()),
-	            std::declval<volatile C&>().compare_exchange_weak(
-	                std::declval<T&>(), std::declval<T>()));
-	NOEXCEPT_EQ("compare_exchange_strong(T&, T)",
-	            std::declval<S&>().compare_exchange_strong(
-	                std::declval<T&>(), std::declval<T>()),
-	            std::declval<C&>().compare_exchange_strong(
-	                std::declval<T&>(), std::declval<T>()));
-	NOEXCEPT_EQ("compare_exchange_strong(T&, T) volatile",
-	            std::declval<volatile S&>().compare_exchange_strong(
-	                std::declval<T&>(), std::declval<T>()),
-	            std::declval<volatile C&>().compare_exchange_strong(
-	                std::declval<T&>(), std::declval<T>()));
+		static_assert(noexcept(static_cast<T>(std::declval<const S&>())) == noexcept(static_cast<T>(std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::operator T() const");
 
-	NOEXCEPT_EQ("fetch_add(T)",
-	            std::declval<S&>().fetch_add(std::declval<T>()),
-	            std::declval<C&>().fetch_add(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_add(T) volatile",
-	            std::declval<volatile S&>().fetch_add(std::declval<T>()),
-	            std::declval<volatile C&>().fetch_add(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_sub(T)",
-	            std::declval<S&>().fetch_sub(std::declval<T>()),
-	            std::declval<C&>().fetch_sub(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_sub(T) volatile",
-	            std::declval<volatile S&>().fetch_sub(std::declval<T>()),
-	            std::declval<volatile C&>().fetch_sub(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_and(T)",
-	            std::declval<S&>().fetch_and(std::declval<T>()),
-	            std::declval<C&>().fetch_and(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_and(T) volatile",
-	            std::declval<volatile S&>().fetch_and(std::declval<T>()),
-	            std::declval<volatile C&>().fetch_and(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_or(T)",
-	            std::declval<S&>().fetch_or(std::declval<T>()),
-	            std::declval<C&>().fetch_or(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_or(T) volatile",
-	            std::declval<volatile S&>().fetch_or(std::declval<T>()),
-	            std::declval<volatile C&>().fetch_or(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_xor(T)",
-	            std::declval<S&>().fetch_xor(std::declval<T>()),
-	            std::declval<C&>().fetch_xor(std::declval<T>()));
-	NOEXCEPT_EQ("fetch_xor(T) volatile",
-	            std::declval<volatile S&>().fetch_xor(std::declval<T>()),
-	            std::declval<volatile C&>().fetch_xor(std::declval<T>()));
+		static_assert(noexcept(static_cast<T>(std::declval<volatile S&>())) == noexcept(static_cast<T>(std::declval<volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::operator T() volatile");
 
-	NOEXCEPT_EQ("operator++()", std::declval<S&>().operator++(),
-	            std::declval<C&>().operator++());
-	NOEXCEPT_EQ("operator++() volatile",
-	            std::declval<volatile S&>().operator++(),
-	            std::declval<volatile C&>().operator++());
-	NOEXCEPT_EQ("operator++(int)", std::declval<S&>().operator++(0),
-	            std::declval<C&>().operator++(0));
-	NOEXCEPT_EQ("operator++(int) volatile",
-	            std::declval<volatile S&>().operator++(0),
-	            std::declval<volatile C&>().operator++(0));
-	NOEXCEPT_EQ("operator--()", std::declval<S&>().operator--(),
-	            std::declval<C&>().operator--());
-	NOEXCEPT_EQ("operator--() volatile",
-	            std::declval<volatile S&>().operator--(),
-	            std::declval<volatile C&>().operator--());
-	NOEXCEPT_EQ("operator--(int)", std::declval<S&>().operator--(0),
-	            std::declval<C&>().operator--(0));
-	NOEXCEPT_EQ("operator--(int) volatile",
-	            std::declval<volatile S&>().operator--(0),
-	            std::declval<volatile C&>().operator--(0));
+		static_assert(noexcept(static_cast<T>(std::declval<const volatile S&>())) == noexcept(static_cast<T>(std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T>::operator T() const volatile");
 
-	NOEXCEPT_EQ("operator+=(T)",
-	            std::declval<S&>() += std::declval<T>(),
-	            std::declval<C&>() += std::declval<T>());
-	NOEXCEPT_EQ("operator+=(T) volatile",
-	            std::declval<volatile S&>() += std::declval<T>(),
-	            std::declval<volatile C&>() += std::declval<T>());
-	NOEXCEPT_EQ("operator-=(T)",
-	            std::declval<S&>() -= std::declval<T>(),
-	            std::declval<C&>() -= std::declval<T>());
-	NOEXCEPT_EQ("operator-=(T) volatile",
-	            std::declval<volatile S&>() -= std::declval<T>(),
-	            std::declval<volatile C&>() -= std::declval<T>());
-	NOEXCEPT_EQ("operator&=(T)",
-	            std::declval<S&>() &= std::declval<T>(),
-	            std::declval<C&>() &= std::declval<T>());
-	NOEXCEPT_EQ("operator&=(T) volatile",
-	            std::declval<volatile S&>() &= std::declval<T>(),
-	            std::declval<volatile C&>() &= std::declval<T>());
-	NOEXCEPT_EQ("operator|=(T)",
-	            std::declval<S&>() |= std::declval<T>(),
-	            std::declval<C&>() |= std::declval<T>());
-	NOEXCEPT_EQ("operator|=(T) volatile",
-	            std::declval<volatile S&>() |= std::declval<T>(),
-	            std::declval<volatile C&>() |= std::declval<T>());
-	NOEXCEPT_EQ("operator^=(T)",
-	            std::declval<S&>() ^= std::declval<T>(),
-	            std::declval<C&>() ^= std::declval<T>());
-	NOEXCEPT_EQ("operator^=(T) volatile",
-	            std::declval<volatile S&>() ^= std::declval<T>(),
-	            std::declval<volatile C&>() ^= std::declval<T>());
+
+		static_assert(noexcept(std::declval<S&>() = std::declval<T>()) == noexcept(std::declval<C&>() = std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() = std::declval<T>()) == noexcept(std::declval<volatile C&>() = std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(T) volatile");
+
+		static_assert(noexcept(std::declval<const S&>().is_lock_free()) == noexcept(std::declval<const C&>().is_lock_free()),
+	              "atomic C++14 noexcept 对拍失败: " "is_lock_free() const");
+
+		static_assert(noexcept(std::declval<volatile S&>().is_lock_free()) == noexcept(std::declval<volatile C&>().is_lock_free()),
+	              "atomic C++14 noexcept 对拍失败: " "is_lock_free() volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().store(std::declval<T>())) == noexcept(std::declval<C&>().store(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(T) const");
+
+		static_assert(noexcept(std::declval<volatile S&>().store(std::declval<T>())) == noexcept(std::declval<volatile C&>().store(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(T) volatile");
+
+		static_assert(noexcept(std::declval<const S&>().load()) == noexcept(std::declval<const C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load() const");
+
+		static_assert(noexcept(std::declval<volatile S&>().load()) == noexcept(std::declval<volatile C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load() volatile");
+
+		static_assert(noexcept(std::declval<S&>().exchange(std::declval<T>())) == noexcept(std::declval<C&>().exchange(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "exchange(T) const");
+
+		static_assert(noexcept(std::declval<volatile S&>().exchange(std::declval<T>())) == noexcept(std::declval<volatile C&>().exchange(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "exchange(T) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_weak( std::declval<T&>(), std::declval<T>())) == noexcept(std::declval<C&>().compare_exchange_weak( std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak(T&, T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().compare_exchange_weak( std::declval<T&>(), std::declval<T>())) == noexcept(std::declval<volatile C&>().compare_exchange_weak( std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak(T&, T) volatile");
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_strong( std::declval<T&>(), std::declval<T>())) == noexcept(std::declval<C&>().compare_exchange_strong( std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_strong(T&, T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().compare_exchange_strong( std::declval<T&>(), std::declval<T>())) == noexcept(std::declval<volatile C&>().compare_exchange_strong( std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_strong(T&, T) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().fetch_add(std::declval<T>())) == noexcept(std::declval<C&>().fetch_add(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_add(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_add(std::declval<T>())) == noexcept(std::declval<volatile C&>().fetch_add(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_add(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>().fetch_sub(std::declval<T>())) == noexcept(std::declval<C&>().fetch_sub(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_sub(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_sub(std::declval<T>())) == noexcept(std::declval<volatile C&>().fetch_sub(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_sub(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>().fetch_and(std::declval<T>())) == noexcept(std::declval<C&>().fetch_and(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_and(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_and(std::declval<T>())) == noexcept(std::declval<volatile C&>().fetch_and(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_and(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>().fetch_or(std::declval<T>())) == noexcept(std::declval<C&>().fetch_or(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_or(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_or(std::declval<T>())) == noexcept(std::declval<volatile C&>().fetch_or(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_or(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>().fetch_xor(std::declval<T>())) == noexcept(std::declval<C&>().fetch_xor(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_xor(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_xor(std::declval<T>())) == noexcept(std::declval<volatile C&>().fetch_xor(std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_xor(T) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().operator++()) == noexcept(std::declval<C&>().operator++()),
+	              "atomic C++14 noexcept 对拍失败: " "operator++()");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator++()) == noexcept(std::declval<volatile C&>().operator++()),
+	              "atomic C++14 noexcept 对拍失败: " "operator++() volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator++(0)) == noexcept(std::declval<C&>().operator++(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator++(int)");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator++(0)) == noexcept(std::declval<volatile C&>().operator++(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator++(int) volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator--()) == noexcept(std::declval<C&>().operator--()),
+	              "atomic C++14 noexcept 对拍失败: " "operator--()");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator--()) == noexcept(std::declval<volatile C&>().operator--()),
+	              "atomic C++14 noexcept 对拍失败: " "operator--() volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator--(0)) == noexcept(std::declval<C&>().operator--(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator--(int)");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator--(0)) == noexcept(std::declval<volatile C&>().operator--(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator--(int) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>() += std::declval<T>()) == noexcept(std::declval<C&>() += std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator+=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() += std::declval<T>()) == noexcept(std::declval<volatile C&>() += std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator+=(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>() -= std::declval<T>()) == noexcept(std::declval<C&>() -= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator-=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() -= std::declval<T>()) == noexcept(std::declval<volatile C&>() -= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator-=(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>() &= std::declval<T>()) == noexcept(std::declval<C&>() &= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator&=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() &= std::declval<T>()) == noexcept(std::declval<volatile C&>() &= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator&=(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>() |= std::declval<T>()) == noexcept(std::declval<C&>() |= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator|=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() |= std::declval<T>()) == noexcept(std::declval<volatile C&>() |= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator|=(T) volatile");
+
+		static_assert(noexcept(std::declval<S&>() ^= std::declval<T>()) == noexcept(std::declval<C&>() ^= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator^=(T)");
+
+		static_assert(noexcept(std::declval<volatile S&>() ^= std::declval<T>()) == noexcept(std::declval<volatile C&>() ^= std::declval<T>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator^=(T) volatile");
+
 
 	// 自由函数（非 volatile / volatile 指针重载）。
-	NOEXCEPT_EQ("atomic_is_lock_free",
-	            std::atomic_is_lock_free(&std::declval<const S&>()),
-	            cxx14::atomic_is_lock_free(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_is_lock_free volatile",
-	            std::atomic_is_lock_free(
-	                &std::declval<const volatile S&>()),
-	            cxx14::atomic_is_lock_free(&std::declval<const volatile C&>()));
-	NOEXCEPT_EQ("atomic_store",
-	            std::atomic_store(&std::declval<S&>(), std::declval<T>()),
-	            cxx14::atomic_store(&std::declval<C&>(), std::declval<T>()));
-	NOEXCEPT_EQ("atomic_store volatile",
-	            std::atomic_store(&std::declval<volatile S&>(),
-	                              std::declval<T>()),
-	            cxx14::atomic_store(&std::declval<volatile C&>(),
-	                                std::declval<T>()));
-	NOEXCEPT_EQ("atomic_load",
-	            std::atomic_load(&std::declval<const S&>()),
-	            cxx14::atomic_load(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_load volatile",
-	            std::atomic_load(&std::declval<const volatile S&>()),
-	            cxx14::atomic_load(&std::declval<const volatile C&>()));
-	NOEXCEPT_EQ("atomic_exchange",
-	            std::atomic_exchange(&std::declval<S&>(), std::declval<T>()),
-	            cxx14::atomic_exchange(&std::declval<C&>(),
-	                                   std::declval<T>()));
-	NOEXCEPT_EQ("atomic_exchange volatile",
-	            std::atomic_exchange(&std::declval<volatile S&>(),
-	                                 std::declval<T>()),
-	            cxx14::atomic_exchange(&std::declval<volatile C&>(),
-	                                   std::declval<T>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_weak",
-	            std::atomic_compare_exchange_weak(
-	                &std::declval<S&>(), &std::declval<T&>(),
-	                std::declval<T>()),
-	            cxx14::atomic_compare_exchange_weak(
-	                &std::declval<C&>(), &std::declval<T&>(),
-	                std::declval<T>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_weak volatile",
-	            std::atomic_compare_exchange_weak(
-	                &std::declval<volatile S&>(), &std::declval<T&>(),
-	                std::declval<T>()),
-	            cxx14::atomic_compare_exchange_weak(
-	                &std::declval<volatile C&>(), &std::declval<T&>(),
-	                std::declval<T>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_strong",
-	            std::atomic_compare_exchange_strong(
-	                &std::declval<S&>(), &std::declval<T&>(),
-	                std::declval<T>()),
-	            cxx14::atomic_compare_exchange_strong(
-	                &std::declval<C&>(), &std::declval<T&>(),
-	                std::declval<T>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_strong volatile",
-	            std::atomic_compare_exchange_strong(
-	                &std::declval<volatile S&>(), &std::declval<T&>(),
-	                std::declval<T>()),
-	            cxx14::atomic_compare_exchange_strong(
-	                &std::declval<volatile C&>(), &std::declval<T&>(),
-	                std::declval<T>()));
+		static_assert(noexcept(std::atomic_is_lock_free(&std::declval<const S&>())) == noexcept(cxx14::atomic_is_lock_free(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free");
 
-	NOEXCEPT_EQ("atomic_fetch_add",
-	            std::atomic_fetch_add(&std::declval<S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_add(&std::declval<C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_add volatile",
-	            std::atomic_fetch_add(&std::declval<volatile S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_add(&std::declval<volatile C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_sub",
-	            std::atomic_fetch_sub(&std::declval<S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_sub(&std::declval<C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_sub volatile",
-	            std::atomic_fetch_sub(&std::declval<volatile S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_sub(&std::declval<volatile C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_and",
-	            std::atomic_fetch_and(&std::declval<S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_and(&std::declval<C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_and volatile",
-	            std::atomic_fetch_and(&std::declval<volatile S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_and(&std::declval<volatile C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_or",
-	            std::atomic_fetch_or(&std::declval<S&>(),
-	                                 std::declval<T>()),
-	            cxx14::atomic_fetch_or(&std::declval<C&>(),
-	                                   std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_or volatile",
-	            std::atomic_fetch_or(&std::declval<volatile S&>(),
-	                                 std::declval<T>()),
-	            cxx14::atomic_fetch_or(&std::declval<volatile C&>(),
-	                                   std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_xor",
-	            std::atomic_fetch_xor(&std::declval<S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_xor(&std::declval<C&>(),
-	                                    std::declval<T>()));
-	NOEXCEPT_EQ("atomic_fetch_xor volatile",
-	            std::atomic_fetch_xor(&std::declval<volatile S&>(),
-	                                  std::declval<T>()),
-	            cxx14::atomic_fetch_xor(&std::declval<volatile C&>(),
-	                                    std::declval<T>()));
+		static_assert(noexcept(std::atomic_is_lock_free( &std::declval<const volatile S&>())) == noexcept(cxx14::atomic_is_lock_free(&std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free volatile");
+
+		static_assert(noexcept(std::atomic_store(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_store(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_store");
+
+		static_assert(noexcept(std::atomic_store(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_store(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_store volatile");
+
+		static_assert(noexcept(std::atomic_load(&std::declval<const S&>())) == noexcept(cxx14::atomic_load(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_load");
+
+		static_assert(noexcept(std::atomic_load(&std::declval<const volatile S&>())) == noexcept(cxx14::atomic_load(&std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_load volatile");
+
+		static_assert(noexcept(std::atomic_exchange(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_exchange(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_exchange");
+
+		static_assert(noexcept(std::atomic_exchange(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_exchange(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_exchange volatile");
+
+		static_assert(noexcept(std::atomic_compare_exchange_weak( &std::declval<S&>(), &std::declval<T&>(), std::declval<T>())) == noexcept(cxx14::atomic_compare_exchange_weak( &std::declval<C&>(), &std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_weak");
+
+		static_assert(noexcept(std::atomic_compare_exchange_weak( &std::declval<volatile S&>(), &std::declval<T&>(), std::declval<T>())) == noexcept(cxx14::atomic_compare_exchange_weak( &std::declval<volatile C&>(), &std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_weak volatile");
+
+		static_assert(noexcept(std::atomic_compare_exchange_strong( &std::declval<S&>(), &std::declval<T&>(), std::declval<T>())) == noexcept(cxx14::atomic_compare_exchange_strong( &std::declval<C&>(), &std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_strong");
+
+		static_assert(noexcept(std::atomic_compare_exchange_strong( &std::declval<volatile S&>(), &std::declval<T&>(), std::declval<T>())) == noexcept(cxx14::atomic_compare_exchange_strong( &std::declval<volatile C&>(), &std::declval<T&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_strong volatile");
+
+
+		static_assert(noexcept(std::atomic_fetch_add(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_add(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_add");
+
+		static_assert(noexcept(std::atomic_fetch_add(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_add(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_add volatile");
+
+		static_assert(noexcept(std::atomic_fetch_sub(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_sub(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_sub");
+
+		static_assert(noexcept(std::atomic_fetch_sub(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_sub(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_sub volatile");
+
+		static_assert(noexcept(std::atomic_fetch_and(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_and(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_and");
+
+		static_assert(noexcept(std::atomic_fetch_and(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_and(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_and volatile");
+
+		static_assert(noexcept(std::atomic_fetch_or(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_or(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_or");
+
+		static_assert(noexcept(std::atomic_fetch_or(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_or(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_or volatile");
+
+		static_assert(noexcept(std::atomic_fetch_xor(&std::declval<S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_xor(&std::declval<C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_xor");
+
+		static_assert(noexcept(std::atomic_fetch_xor(&std::declval<volatile S&>(), std::declval<T>())) == noexcept(cxx14::atomic_fetch_xor(&std::declval<volatile C&>(), std::declval<T>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_xor volatile");
+
 
 	// 运行期行为对拍（确认抛/不抛与值语义一致）。
 	S s(v);
@@ -366,53 +325,54 @@ void check_bool_ops(const bool v)
 	static_assert(nothrow_traits_match_from<S, C, bool>::value,
 	              "atomic<bool> is_nothrow_* trait 对拍失败");
 
-	NOEXCEPT_EQ("atomic<bool>::atomic()", S(), C());
-	NOEXCEPT_EQ("atomic<bool>::atomic(bool)",
-	            S(std::declval<bool>()), C(std::declval<bool>()));
-	NOEXCEPT_EQ("atomic<bool>::~atomic()",
-	            std::declval<S&>().~S(), std::declval<C&>().~C());
-	NOEXCEPT_EQ("atomic<bool>::operator bool() const",
-	            static_cast<bool>(std::declval<const S&>()),
-	            static_cast<bool>(std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic<bool>::operator bool() volatile",
-	            static_cast<bool>(std::declval<volatile S&>()),
-	            static_cast<bool>(std::declval<volatile C&>()));
-	NOEXCEPT_EQ("atomic<bool>::operator bool() const volatile",
-	            static_cast<bool>(std::declval<const volatile S&>()),
-	            static_cast<bool>(std::declval<const volatile C&>()));
-	NOEXCEPT_EQ("operator=(bool)", std::declval<S&>() = std::declval<bool>(),
-	            std::declval<C&>() = std::declval<bool>());
-	NOEXCEPT_EQ("operator=(bool) volatile",
-	            std::declval<volatile S&>() = std::declval<bool>(),
-	            std::declval<volatile C&>() = std::declval<bool>());
-	NOEXCEPT_EQ("is_lock_free() const",
-	            std::declval<const S&>().is_lock_free(),
-	            std::declval<const C&>().is_lock_free());
-	NOEXCEPT_EQ("store(bool) const",
-	            std::declval<S&>().store(std::declval<bool>()),
-	            std::declval<C&>().store(std::declval<bool>()));
-	NOEXCEPT_EQ("load() const", std::declval<const S&>().load(),
-	            std::declval<const C&>().load());
-	NOEXCEPT_EQ("exchange(bool) const",
-	            std::declval<S&>().exchange(std::declval<bool>()),
-	            std::declval<C&>().exchange(std::declval<bool>()));
-	NOEXCEPT_EQ("compare_exchange_weak(bool&, bool)",
-	            std::declval<S&>().compare_exchange_weak(
-	                std::declval<bool&>(), std::declval<bool>()),
-	            std::declval<C&>().compare_exchange_weak(
-	                std::declval<bool&>(), std::declval<bool>()));
-	NOEXCEPT_EQ("compare_exchange_strong(bool&, bool) volatile",
-	            std::declval<volatile S&>().compare_exchange_strong(
-	                std::declval<bool&>(), std::declval<bool>()),
-	            std::declval<volatile C&>().compare_exchange_strong(
-	                std::declval<bool&>(), std::declval<bool>()));
-	NOEXCEPT_EQ("atomic_is_lock_free",
-	            std::atomic_is_lock_free(&std::declval<const S&>()),
-	            cxx14::atomic_is_lock_free(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_store",
-	            std::atomic_store(&std::declval<S&>(), std::declval<bool>()),
-	            cxx14::atomic_store(&std::declval<C&>(),
-	                                std::declval<bool>()));
+		static_assert(noexcept(S()) == noexcept(C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::atomic()");
+
+		static_assert(noexcept(S(std::declval<bool>())) == noexcept(C(std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::atomic(bool)");
+
+		static_assert(noexcept(std::declval<S&>().~S()) == noexcept(std::declval<C&>().~C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::~atomic()");
+
+		static_assert(noexcept(static_cast<bool>(std::declval<const S&>())) == noexcept(static_cast<bool>(std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::operator bool() const");
+
+		static_assert(noexcept(static_cast<bool>(std::declval<volatile S&>())) == noexcept(static_cast<bool>(std::declval<volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::operator bool() volatile");
+
+		static_assert(noexcept(static_cast<bool>(std::declval<const volatile S&>())) == noexcept(static_cast<bool>(std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<bool>::operator bool() const volatile");
+
+		static_assert(noexcept(std::declval<S&>() = std::declval<bool>()) == noexcept(std::declval<C&>() = std::declval<bool>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(bool)");
+
+		static_assert(noexcept(std::declval<volatile S&>() = std::declval<bool>()) == noexcept(std::declval<volatile C&>() = std::declval<bool>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(bool) volatile");
+
+		static_assert(noexcept(std::declval<const S&>().is_lock_free()) == noexcept(std::declval<const C&>().is_lock_free()),
+	              "atomic C++14 noexcept 对拍失败: " "is_lock_free() const");
+
+		static_assert(noexcept(std::declval<S&>().store(std::declval<bool>())) == noexcept(std::declval<C&>().store(std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(bool) const");
+
+		static_assert(noexcept(std::declval<const S&>().load()) == noexcept(std::declval<const C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load() const");
+
+		static_assert(noexcept(std::declval<S&>().exchange(std::declval<bool>())) == noexcept(std::declval<C&>().exchange(std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "exchange(bool) const");
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_weak( std::declval<bool&>(), std::declval<bool>())) == noexcept(std::declval<C&>().compare_exchange_weak( std::declval<bool&>(), std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak(bool&, bool)");
+
+		static_assert(noexcept(std::declval<volatile S&>().compare_exchange_strong( std::declval<bool&>(), std::declval<bool>())) == noexcept(std::declval<volatile C&>().compare_exchange_strong( std::declval<bool&>(), std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_strong(bool&, bool) volatile");
+
+		static_assert(noexcept(std::atomic_is_lock_free(&std::declval<const S&>())) == noexcept(cxx14::atomic_is_lock_free(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free");
+
+		static_assert(noexcept(std::atomic_store(&std::declval<S&>(), std::declval<bool>())) == noexcept(cxx14::atomic_store(&std::declval<C&>(), std::declval<bool>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_store");
+
 
 	S s(v);
 	C c(v);
@@ -437,173 +397,144 @@ void check_pointer_ops(P p0, P p1, P p2)
 	static_assert(nothrow_traits_match_from<S, C, P>::value,
 	              "atomic<T*> is_nothrow_* trait 对拍失败");
 
-	NOEXCEPT_EQ("atomic<T*>::atomic()", S(), C());
-	NOEXCEPT_EQ("atomic<T*>::atomic(T*)",
-	            S(std::declval<P>()), C(std::declval<P>()));
-	NOEXCEPT_EQ("atomic<T*>::~atomic()",
-	            std::declval<S&>().~S(), std::declval<C&>().~C());
-	NOEXCEPT_EQ("atomic<T*>::operator T*() const",
-	            static_cast<P>(std::declval<const S&>()),
-	            static_cast<P>(std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic<T*>::operator T*() volatile",
-	            static_cast<P>(std::declval<volatile S&>()),
-	            static_cast<P>(std::declval<volatile C&>()));
-	NOEXCEPT_EQ("atomic<T*>::operator T*() const volatile",
-	            static_cast<P>(std::declval<const volatile S&>()),
-	            static_cast<P>(std::declval<const volatile C&>()));
-	NOEXCEPT_EQ("operator=(T*)",
-	            std::declval<S&>() = std::declval<P>(),
-	            std::declval<C&>() = std::declval<P>());
-	NOEXCEPT_EQ("operator=(T*) volatile",
-	            std::declval<volatile S&>() = std::declval<P>(),
-	            std::declval<volatile C&>() = std::declval<P>());
-	NOEXCEPT_EQ("is_lock_free() const",
-	            std::declval<const S&>().is_lock_free(),
-	            std::declval<const C&>().is_lock_free());
-	NOEXCEPT_EQ("store(T*) const",
-	            std::declval<S&>().store(std::declval<P>()),
-	            std::declval<C&>().store(std::declval<P>()));
-	NOEXCEPT_EQ("store(T*) volatile",
-	            std::declval<volatile S&>().store(std::declval<P>()),
-	            std::declval<volatile C&>().store(std::declval<P>()));
-	NOEXCEPT_EQ("load() const", std::declval<const S&>().load(),
-	            std::declval<const C&>().load());
-	NOEXCEPT_EQ("load() volatile", std::declval<volatile S&>().load(),
-	            std::declval<volatile C&>().load());
-	NOEXCEPT_EQ("exchange(T*) const",
-	            std::declval<S&>().exchange(std::declval<P>()),
-	            std::declval<C&>().exchange(std::declval<P>()));
-	NOEXCEPT_EQ("exchange(T*) volatile",
-	            std::declval<volatile S&>().exchange(std::declval<P>()),
-	            std::declval<volatile C&>().exchange(std::declval<P>()));
-	NOEXCEPT_EQ("compare_exchange_weak(T*&, T*)",
-	            std::declval<S&>().compare_exchange_weak(
-	                std::declval<P&>(), std::declval<P>()),
-	            std::declval<C&>().compare_exchange_weak(
-	                std::declval<P&>(), std::declval<P>()));
-	NOEXCEPT_EQ("compare_exchange_weak(T*&, T*) volatile",
-	            std::declval<volatile S&>().compare_exchange_weak(
-	                std::declval<P&>(), std::declval<P>()),
-	            std::declval<volatile C&>().compare_exchange_weak(
-	                std::declval<P&>(), std::declval<P>()));
-	NOEXCEPT_EQ("compare_exchange_strong(T*&, T*)",
-	            std::declval<S&>().compare_exchange_strong(
-	                std::declval<P&>(), std::declval<P>()),
-	            std::declval<C&>().compare_exchange_strong(
-	                std::declval<P&>(), std::declval<P>()));
-	NOEXCEPT_EQ("compare_exchange_strong(T*&, T*) volatile",
-	            std::declval<volatile S&>().compare_exchange_strong(
-	                std::declval<P&>(), std::declval<P>()),
-	            std::declval<volatile C&>().compare_exchange_strong(
-	                std::declval<P&>(), std::declval<P>()));
+		static_assert(noexcept(S()) == noexcept(C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::atomic()");
 
-	NOEXCEPT_EQ("fetch_add(ptrdiff_t)",
-	            std::declval<S&>().fetch_add(
-	                std::declval<std::ptrdiff_t>()),
-	            std::declval<C&>().fetch_add(
-	                std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("fetch_add(ptrdiff_t) volatile",
-	            std::declval<volatile S&>().fetch_add(
-	                std::declval<std::ptrdiff_t>()),
-	            std::declval<volatile C&>().fetch_add(
-	                std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("fetch_sub(ptrdiff_t)",
-	            std::declval<S&>().fetch_sub(
-	                std::declval<std::ptrdiff_t>()),
-	            std::declval<C&>().fetch_sub(
-	                std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("fetch_sub(ptrdiff_t) volatile",
-	            std::declval<volatile S&>().fetch_sub(
-	                std::declval<std::ptrdiff_t>()),
-	            std::declval<volatile C&>().fetch_sub(
-	                std::declval<std::ptrdiff_t>()));
+		static_assert(noexcept(S(std::declval<P>())) == noexcept(C(std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::atomic(T*)");
 
-	NOEXCEPT_EQ("operator++()", std::declval<S&>().operator++(),
-	            std::declval<C&>().operator++());
-	NOEXCEPT_EQ("operator++() volatile",
-	            std::declval<volatile S&>().operator++(),
-	            std::declval<volatile C&>().operator++());
-	NOEXCEPT_EQ("operator++(int)", std::declval<S&>().operator++(0),
-	            std::declval<C&>().operator++(0));
-	NOEXCEPT_EQ("operator++(int) volatile",
-	            std::declval<volatile S&>().operator++(0),
-	            std::declval<volatile C&>().operator++(0));
-	NOEXCEPT_EQ("operator--()", std::declval<S&>().operator--(),
-	            std::declval<C&>().operator--());
-	NOEXCEPT_EQ("operator--() volatile",
-	            std::declval<volatile S&>().operator--(),
-	            std::declval<volatile C&>().operator--());
-	NOEXCEPT_EQ("operator--(int)", std::declval<S&>().operator--(0),
-	            std::declval<C&>().operator--(0));
-	NOEXCEPT_EQ("operator--(int) volatile",
-	            std::declval<volatile S&>().operator--(0),
-	            std::declval<volatile C&>().operator--(0));
-	NOEXCEPT_EQ("operator+=(ptrdiff_t)",
-	            std::declval<S&>() += std::declval<std::ptrdiff_t>(),
-	            std::declval<C&>() += std::declval<std::ptrdiff_t>());
-	NOEXCEPT_EQ("operator+=(ptrdiff_t) volatile",
-	            std::declval<volatile S&>() +=
-	                std::declval<std::ptrdiff_t>(),
-	            std::declval<volatile C&>() +=
-	                std::declval<std::ptrdiff_t>());
-	NOEXCEPT_EQ("operator-=(ptrdiff_t)",
-	            std::declval<S&>() -= std::declval<std::ptrdiff_t>(),
-	            std::declval<C&>() -= std::declval<std::ptrdiff_t>());
-	NOEXCEPT_EQ("operator-=(ptrdiff_t) volatile",
-	            std::declval<volatile S&>() -=
-	                std::declval<std::ptrdiff_t>(),
-	            std::declval<volatile C&>() -=
-	                std::declval<std::ptrdiff_t>());
+		static_assert(noexcept(std::declval<S&>().~S()) == noexcept(std::declval<C&>().~C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::~atomic()");
 
-	NOEXCEPT_EQ("atomic_is_lock_free",
-	            std::atomic_is_lock_free(&std::declval<const S&>()),
-	            cxx14::atomic_is_lock_free(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_store",
-	            std::atomic_store(&std::declval<S&>(), std::declval<P>()),
-	            cxx14::atomic_store(&std::declval<C&>(),
-	                                std::declval<P>()));
-	NOEXCEPT_EQ("atomic_load",
-	            std::atomic_load(&std::declval<const S&>()),
-	            cxx14::atomic_load(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_exchange",
-	            std::atomic_exchange(&std::declval<S&>(),
-	                                 std::declval<P>()),
-	            cxx14::atomic_exchange(&std::declval<C&>(),
-	                                   std::declval<P>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_weak",
-	            std::atomic_compare_exchange_weak(
-	                &std::declval<volatile S&>(), &std::declval<P&>(),
-	                std::declval<P>()),
-	            cxx14::atomic_compare_exchange_weak(
-	                &std::declval<volatile C&>(), &std::declval<P&>(),
-	                std::declval<P>()));
-	NOEXCEPT_EQ("atomic_compare_exchange_strong",
-	            std::atomic_compare_exchange_strong(
-	                &std::declval<S&>(), &std::declval<P&>(),
-	                std::declval<P>()),
-	            cxx14::atomic_compare_exchange_strong(
-	                &std::declval<C&>(), &std::declval<P&>(),
-	                std::declval<P>()));
-	NOEXCEPT_EQ("atomic_fetch_add",
-	            std::atomic_fetch_add(&std::declval<S&>(),
-	                                  std::declval<std::ptrdiff_t>()),
-	            cxx14::atomic_fetch_add(&std::declval<C&>(),
-	                                    std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("atomic_fetch_add volatile",
-	            std::atomic_fetch_add(&std::declval<volatile S&>(),
-	                                  std::declval<std::ptrdiff_t>()),
-	            cxx14::atomic_fetch_add(&std::declval<volatile C&>(),
-	                                    std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("atomic_fetch_sub",
-	            std::atomic_fetch_sub(&std::declval<S&>(),
-	                                  std::declval<std::ptrdiff_t>()),
-	            cxx14::atomic_fetch_sub(&std::declval<C&>(),
-	                                    std::declval<std::ptrdiff_t>()));
-	NOEXCEPT_EQ("atomic_fetch_sub volatile",
-	            std::atomic_fetch_sub(&std::declval<volatile S&>(),
-	                                  std::declval<std::ptrdiff_t>()),
-	            cxx14::atomic_fetch_sub(&std::declval<volatile C&>(),
-	                                    std::declval<std::ptrdiff_t>()));
+		static_assert(noexcept(static_cast<P>(std::declval<const S&>())) == noexcept(static_cast<P>(std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::operator T*() const");
+
+		static_assert(noexcept(static_cast<P>(std::declval<volatile S&>())) == noexcept(static_cast<P>(std::declval<volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::operator T*() volatile");
+
+		static_assert(noexcept(static_cast<P>(std::declval<const volatile S&>())) == noexcept(static_cast<P>(std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<T*>::operator T*() const volatile");
+
+		static_assert(noexcept(std::declval<S&>() = std::declval<P>()) == noexcept(std::declval<C&>() = std::declval<P>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(T*)");
+
+		static_assert(noexcept(std::declval<volatile S&>() = std::declval<P>()) == noexcept(std::declval<volatile C&>() = std::declval<P>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator=(T*) volatile");
+
+		static_assert(noexcept(std::declval<const S&>().is_lock_free()) == noexcept(std::declval<const C&>().is_lock_free()),
+	              "atomic C++14 noexcept 对拍失败: " "is_lock_free() const");
+
+		static_assert(noexcept(std::declval<S&>().store(std::declval<P>())) == noexcept(std::declval<C&>().store(std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(T*) const");
+
+		static_assert(noexcept(std::declval<volatile S&>().store(std::declval<P>())) == noexcept(std::declval<volatile C&>().store(std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(T*) volatile");
+
+		static_assert(noexcept(std::declval<const S&>().load()) == noexcept(std::declval<const C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load() const");
+
+		static_assert(noexcept(std::declval<volatile S&>().load()) == noexcept(std::declval<volatile C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load() volatile");
+
+		static_assert(noexcept(std::declval<S&>().exchange(std::declval<P>())) == noexcept(std::declval<C&>().exchange(std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "exchange(T*) const");
+
+		static_assert(noexcept(std::declval<volatile S&>().exchange(std::declval<P>())) == noexcept(std::declval<volatile C&>().exchange(std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "exchange(T*) volatile");
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_weak( std::declval<P&>(), std::declval<P>())) == noexcept(std::declval<C&>().compare_exchange_weak( std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak(T*&, T*)");
+
+		static_assert(noexcept(std::declval<volatile S&>().compare_exchange_weak( std::declval<P&>(), std::declval<P>())) == noexcept(std::declval<volatile C&>().compare_exchange_weak( std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak(T*&, T*) volatile");
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_strong( std::declval<P&>(), std::declval<P>())) == noexcept(std::declval<C&>().compare_exchange_strong( std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_strong(T*&, T*)");
+
+		static_assert(noexcept(std::declval<volatile S&>().compare_exchange_strong( std::declval<P&>(), std::declval<P>())) == noexcept(std::declval<volatile C&>().compare_exchange_strong( std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_strong(T*&, T*) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().fetch_add( std::declval<std::ptrdiff_t>())) == noexcept(std::declval<C&>().fetch_add( std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_add(ptrdiff_t)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_add( std::declval<std::ptrdiff_t>())) == noexcept(std::declval<volatile C&>().fetch_add( std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_add(ptrdiff_t) volatile");
+
+		static_assert(noexcept(std::declval<S&>().fetch_sub( std::declval<std::ptrdiff_t>())) == noexcept(std::declval<C&>().fetch_sub( std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_sub(ptrdiff_t)");
+
+		static_assert(noexcept(std::declval<volatile S&>().fetch_sub( std::declval<std::ptrdiff_t>())) == noexcept(std::declval<volatile C&>().fetch_sub( std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "fetch_sub(ptrdiff_t) volatile");
+
+
+		static_assert(noexcept(std::declval<S&>().operator++()) == noexcept(std::declval<C&>().operator++()),
+	              "atomic C++14 noexcept 对拍失败: " "operator++()");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator++()) == noexcept(std::declval<volatile C&>().operator++()),
+	              "atomic C++14 noexcept 对拍失败: " "operator++() volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator++(0)) == noexcept(std::declval<C&>().operator++(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator++(int)");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator++(0)) == noexcept(std::declval<volatile C&>().operator++(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator++(int) volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator--()) == noexcept(std::declval<C&>().operator--()),
+	              "atomic C++14 noexcept 对拍失败: " "operator--()");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator--()) == noexcept(std::declval<volatile C&>().operator--()),
+	              "atomic C++14 noexcept 对拍失败: " "operator--() volatile");
+
+		static_assert(noexcept(std::declval<S&>().operator--(0)) == noexcept(std::declval<C&>().operator--(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator--(int)");
+
+		static_assert(noexcept(std::declval<volatile S&>().operator--(0)) == noexcept(std::declval<volatile C&>().operator--(0)),
+	              "atomic C++14 noexcept 对拍失败: " "operator--(int) volatile");
+
+		static_assert(noexcept(std::declval<S&>() += std::declval<std::ptrdiff_t>()) == noexcept(std::declval<C&>() += std::declval<std::ptrdiff_t>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator+=(ptrdiff_t)");
+
+		static_assert(noexcept(std::declval<volatile S&>() += std::declval<std::ptrdiff_t>()) == noexcept(std::declval<volatile C&>() += std::declval<std::ptrdiff_t>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator+=(ptrdiff_t) volatile");
+
+		static_assert(noexcept(std::declval<S&>() -= std::declval<std::ptrdiff_t>()) == noexcept(std::declval<C&>() -= std::declval<std::ptrdiff_t>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator-=(ptrdiff_t)");
+
+		static_assert(noexcept(std::declval<volatile S&>() -= std::declval<std::ptrdiff_t>()) == noexcept(std::declval<volatile C&>() -= std::declval<std::ptrdiff_t>()),
+	              "atomic C++14 noexcept 对拍失败: " "operator-=(ptrdiff_t) volatile");
+
+
+		static_assert(noexcept(std::atomic_is_lock_free(&std::declval<const S&>())) == noexcept(cxx14::atomic_is_lock_free(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free");
+
+		static_assert(noexcept(std::atomic_store(&std::declval<S&>(), std::declval<P>())) == noexcept(cxx14::atomic_store(&std::declval<C&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_store");
+
+		static_assert(noexcept(std::atomic_load(&std::declval<const S&>())) == noexcept(cxx14::atomic_load(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_load");
+
+		static_assert(noexcept(std::atomic_exchange(&std::declval<S&>(), std::declval<P>())) == noexcept(cxx14::atomic_exchange(&std::declval<C&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_exchange");
+
+		static_assert(noexcept(std::atomic_compare_exchange_weak( &std::declval<volatile S&>(), &std::declval<P&>(), std::declval<P>())) == noexcept(cxx14::atomic_compare_exchange_weak( &std::declval<volatile C&>(), &std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_weak");
+
+		static_assert(noexcept(std::atomic_compare_exchange_strong( &std::declval<S&>(), &std::declval<P&>(), std::declval<P>())) == noexcept(cxx14::atomic_compare_exchange_strong( &std::declval<C&>(), &std::declval<P&>(), std::declval<P>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_compare_exchange_strong");
+
+		static_assert(noexcept(std::atomic_fetch_add(&std::declval<S&>(), std::declval<std::ptrdiff_t>())) == noexcept(cxx14::atomic_fetch_add(&std::declval<C&>(), std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_add");
+
+		static_assert(noexcept(std::atomic_fetch_add(&std::declval<volatile S&>(), std::declval<std::ptrdiff_t>())) == noexcept(cxx14::atomic_fetch_add(&std::declval<volatile C&>(), std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_add volatile");
+
+		static_assert(noexcept(std::atomic_fetch_sub(&std::declval<S&>(), std::declval<std::ptrdiff_t>())) == noexcept(cxx14::atomic_fetch_sub(&std::declval<C&>(), std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_sub");
+
+		static_assert(noexcept(std::atomic_fetch_sub(&std::declval<volatile S&>(), std::declval<std::ptrdiff_t>())) == noexcept(cxx14::atomic_fetch_sub(&std::declval<volatile C&>(), std::declval<std::ptrdiff_t>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_fetch_sub volatile");
+
 
 	S s(p1);
 	C c(p1);
@@ -628,33 +559,33 @@ void check_void_pointer_ops(void *p0, void *p1)
 	static_assert(nothrow_traits_match_from<S, C, void*>::value,
 	              "atomic<void*> is_nothrow_* trait 对拍失败");
 
-	NOEXCEPT_EQ("atomic<void*>::atomic()", S(), C());
-	NOEXCEPT_EQ("atomic<void*>::atomic(void*)",
-	            S(std::declval<void*>()), C(std::declval<void*>()));
-	NOEXCEPT_EQ("atomic<void*>::operator void*() const",
-	            static_cast<void*>(std::declval<const S&>()),
-	            static_cast<void*>(std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic<void*>::operator void*() const volatile",
-	            static_cast<void*>(std::declval<const volatile S&>()),
-	            static_cast<void*>(std::declval<const volatile C&>()));
-	NOEXCEPT_EQ("store(void*)",
-	            std::declval<S&>().store(std::declval<void*>()),
-	            std::declval<C&>().store(std::declval<void*>()));
-	NOEXCEPT_EQ("load()", std::declval<const S&>().load(),
-	            std::declval<const C&>().load());
-	NOEXCEPT_EQ("compare_exchange_weak",
-	            std::declval<S&>().compare_exchange_weak(
-	                std::declval<void*&>(), std::declval<void*>()),
-	            std::declval<C&>().compare_exchange_weak(
-	                std::declval<void*&>(), std::declval<void*>()));
-	NOEXCEPT_EQ("atomic_is_lock_free",
-	            std::atomic_is_lock_free(&std::declval<const S&>()),
-	            cxx14::atomic_is_lock_free(&std::declval<const C&>()));
-	NOEXCEPT_EQ("atomic_store",
-	            std::atomic_store(&std::declval<S&>(),
-	                              std::declval<void*>()),
-	            cxx14::atomic_store(&std::declval<C&>(),
-	                                std::declval<void*>()));
+		static_assert(noexcept(S()) == noexcept(C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<void*>::atomic()");
+
+		static_assert(noexcept(S(std::declval<void*>())) == noexcept(C(std::declval<void*>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<void*>::atomic(void*)");
+
+		static_assert(noexcept(static_cast<void*>(std::declval<const S&>())) == noexcept(static_cast<void*>(std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<void*>::operator void*() const");
+
+		static_assert(noexcept(static_cast<void*>(std::declval<const volatile S&>())) == noexcept(static_cast<void*>(std::declval<const volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic<void*>::operator void*() const volatile");
+
+		static_assert(noexcept(std::declval<S&>().store(std::declval<void*>())) == noexcept(std::declval<C&>().store(std::declval<void*>())),
+	              "atomic C++14 noexcept 对拍失败: " "store(void*)");
+
+		static_assert(noexcept(std::declval<const S&>().load()) == noexcept(std::declval<const C&>().load()),
+	              "atomic C++14 noexcept 对拍失败: " "load()");
+
+		static_assert(noexcept(std::declval<S&>().compare_exchange_weak( std::declval<void*&>(), std::declval<void*>())) == noexcept(std::declval<C&>().compare_exchange_weak( std::declval<void*&>(), std::declval<void*>())),
+	              "atomic C++14 noexcept 对拍失败: " "compare_exchange_weak");
+
+		static_assert(noexcept(std::atomic_is_lock_free(&std::declval<const S&>())) == noexcept(cxx14::atomic_is_lock_free(&std::declval<const C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_is_lock_free");
+
+		static_assert(noexcept(std::atomic_store(&std::declval<S&>(), std::declval<void*>())) == noexcept(cxx14::atomic_store(&std::declval<C&>(), std::declval<void*>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_store");
+
 
 	S s(p1);
 	C c(p1);
@@ -676,35 +607,36 @@ void check_flag_ops()
 	static_assert(nothrow_traits_match<S, C>::value,
 	              "atomic_flag is_nothrow_* trait 对拍失败");
 
-	NOEXCEPT_EQ("atomic_flag::atomic_flag()", S(), C());
-	NOEXCEPT_EQ("atomic_flag::~atomic_flag()",
-	            std::declval<S&>().~S(), std::declval<C&>().~C());
-	NOEXCEPT_EQ("atomic_flag::test_and_set()",
-	            std::declval<S&>().test_and_set(),
-	            std::declval<C&>().test_and_set());
-	NOEXCEPT_EQ("atomic_flag::test_and_set() volatile",
-	            std::declval<volatile S&>().test_and_set(),
-	            std::declval<volatile C&>().test_and_set());
-	NOEXCEPT_EQ("atomic_flag::clear()",
-	            std::declval<S&>().clear(),
-	            std::declval<C&>().clear());
-	NOEXCEPT_EQ("atomic_flag::clear() volatile",
-	            std::declval<volatile S&>().clear(),
-	            std::declval<volatile C&>().clear());
-	NOEXCEPT_EQ("atomic_flag_test_and_set",
-	            std::atomic_flag_test_and_set(&std::declval<S&>()),
-	            cxx14::atomic_flag_test_and_set(&std::declval<C&>()));
-	NOEXCEPT_EQ("atomic_flag_test_and_set volatile",
-	            std::atomic_flag_test_and_set(
-	                &std::declval<volatile S&>()),
-	            cxx14::atomic_flag_test_and_set(
-	                &std::declval<volatile C&>()));
-	NOEXCEPT_EQ("atomic_flag_clear",
-	            std::atomic_flag_clear(&std::declval<S&>()),
-	            cxx14::atomic_flag_clear(&std::declval<C&>()));
-	NOEXCEPT_EQ("atomic_flag_clear volatile",
-	            std::atomic_flag_clear(&std::declval<volatile S&>()),
-	            cxx14::atomic_flag_clear(&std::declval<volatile C&>()));
+		static_assert(noexcept(S()) == noexcept(C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::atomic_flag()");
+
+		static_assert(noexcept(std::declval<S&>().~S()) == noexcept(std::declval<C&>().~C()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::~atomic_flag()");
+
+		static_assert(noexcept(std::declval<S&>().test_and_set()) == noexcept(std::declval<C&>().test_and_set()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::test_and_set()");
+
+		static_assert(noexcept(std::declval<volatile S&>().test_and_set()) == noexcept(std::declval<volatile C&>().test_and_set()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::test_and_set() volatile");
+
+		static_assert(noexcept(std::declval<S&>().clear()) == noexcept(std::declval<C&>().clear()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::clear()");
+
+		static_assert(noexcept(std::declval<volatile S&>().clear()) == noexcept(std::declval<volatile C&>().clear()),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag::clear() volatile");
+
+		static_assert(noexcept(std::atomic_flag_test_and_set(&std::declval<S&>())) == noexcept(cxx14::atomic_flag_test_and_set(&std::declval<C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag_test_and_set");
+
+		static_assert(noexcept(std::atomic_flag_test_and_set( &std::declval<volatile S&>())) == noexcept(cxx14::atomic_flag_test_and_set( &std::declval<volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag_test_and_set volatile");
+
+		static_assert(noexcept(std::atomic_flag_clear(&std::declval<S&>())) == noexcept(cxx14::atomic_flag_clear(&std::declval<C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag_clear");
+
+		static_assert(noexcept(std::atomic_flag_clear(&std::declval<volatile S&>())) == noexcept(cxx14::atomic_flag_clear(&std::declval<volatile C&>())),
+	              "atomic C++14 noexcept 对拍失败: " "atomic_flag_clear volatile");
+
 
 	S s = ATOMIC_FLAG_INIT;
 	C c;
@@ -734,11 +666,15 @@ TEST(AtomicCxx14Noexcept, IntegralSpecializationsMatchStd)
 	check_integral_ops<long long>(3);
 	check_integral_ops<unsigned long long>(3);
 	check_integral_ops<wchar_t>(3);
+	cxx14::atomic<int> probe(7);
+	EXPECT_EQ(7, probe.load());
 }
 
 TEST(AtomicCxx14Noexcept, BoolMatchesStd)
 {
 	check_bool_ops(true);
+	cxx14::atomic<bool> probe(true);
+	EXPECT_TRUE(probe.load());
 }
 
 TEST(AtomicCxx14Noexcept, PointerSpecializationsMatchStd)
@@ -749,9 +685,16 @@ TEST(AtomicCxx14Noexcept, PointerSpecializationsMatchStd)
 	long lvals[5] = {0, 1, 2, 3, 4};
 	check_pointer_ops<long*>(&lvals[0], &lvals[1], &lvals[2]);
 	check_void_pointer_ops(&vals[0], &vals[1]);
+	cxx14::atomic<int *> probe(&vals[0]);
+	EXPECT_EQ(&vals[0], probe.load());
 }
 
 TEST(AtomicCxx14Noexcept, FlagMatchesStd)
 {
 	check_flag_ops();
+	cxx14::atomic_flag probe;
+	probe.clear();
+	EXPECT_FALSE(probe.test_and_set());
+	probe.clear();
+	EXPECT_FALSE(probe.test_and_set());
 }

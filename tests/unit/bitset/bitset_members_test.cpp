@@ -14,6 +14,7 @@
 // 只经公开聚合头；无平台/编译器分支。
 
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
@@ -161,16 +162,16 @@ TEST(BitsetMembers, TestAndOutOfRange)
   EXPECT_TRUE(b.test(7));
   EXPECT_FALSE(b.test(1));
 
-  EXPECT_THROW(b.test(8), std::out_of_range);
-  EXPECT_THROW(b.test(100), std::out_of_range);
+  EXPECT_THROW(b.test(8), bstest::out_of_range);
+  EXPECT_THROW(b.test(100), bstest::out_of_range);
 
   // N=0：任何位置都越界
   cxx14::bitset<0> z;
-  EXPECT_THROW(z.test(0), std::out_of_range);
-  EXPECT_THROW(z.test(100), std::out_of_range);
+  EXPECT_THROW(z.test(0), bstest::out_of_range);
+  EXPECT_THROW(z.test(100), bstest::out_of_range);
 
   cxx14::bitset<1> b1;
-  EXPECT_THROW(b1.test(1), std::out_of_range);
+  EXPECT_THROW(b1.test(1), bstest::out_of_range);
 }
 
 // CONTRACT: bitset:14
@@ -289,7 +290,7 @@ TEST(BitsetMembers, SetAll)
   b.set();
   EXPECT_EQ(8u, b.count());
   EXPECT_TRUE(b.all());
-  EXPECT_EQ(std::string("11111111"), b.to_string());
+  EXPECT_EQ(bstest::text("11111111"), b.to_string());
 
   // N=0：保持空集
   cxx14::bitset<0> z;
@@ -328,11 +329,11 @@ TEST(BitsetMembers, SetPositionAndValue)
   EXPECT_FALSE(b.test(3));
   EXPECT_FALSE(b.test(5));
 
-  EXPECT_THROW(b.set(8), std::out_of_range);
-  EXPECT_THROW(b.set(8, false), std::out_of_range);
+  EXPECT_THROW(b.set(8), bstest::out_of_range);
+  EXPECT_THROW(b.set(8, false), bstest::out_of_range);
 
   cxx14::bitset<0> z;
-  EXPECT_THROW(z.set(0), std::out_of_range);
+  EXPECT_THROW(z.set(0), bstest::out_of_range);
 }
 
 // CONTRACT: bitset:23
@@ -364,11 +365,11 @@ TEST(BitsetMembers, ResetPosition)
   EXPECT_FALSE(b.test(3));
   EXPECT_EQ(7u, b.count());
 
-  EXPECT_THROW(b.reset(8), std::out_of_range);
-  EXPECT_THROW(b.reset(100), std::out_of_range);
+  EXPECT_THROW(b.reset(8), bstest::out_of_range);
+  EXPECT_THROW(b.reset(100), bstest::out_of_range);
 
   cxx14::bitset<0> z;
-  EXPECT_THROW(z.reset(0), std::out_of_range);
+  EXPECT_THROW(z.reset(0), bstest::out_of_range);
 }
 
 // CONTRACT: bitset:26
@@ -385,11 +386,11 @@ TEST(BitsetMembers, FlipPosition)
   EXPECT_TRUE(b.test(0));
   EXPECT_TRUE(b.test(1));
 
-  EXPECT_THROW(b.flip(8), std::out_of_range);
-  EXPECT_THROW(b.flip(100), std::out_of_range);
+  EXPECT_THROW(b.flip(8), bstest::out_of_range);
+  EXPECT_THROW(b.flip(100), bstest::out_of_range);
 
   cxx14::bitset<0> z;
-  EXPECT_THROW(z.flip(0), std::out_of_range);
+  EXPECT_THROW(z.flip(0), bstest::out_of_range);
 }
 
 // CONTRACT: bitset:53

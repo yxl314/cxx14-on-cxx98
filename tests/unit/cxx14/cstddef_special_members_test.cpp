@@ -80,9 +80,10 @@ MaxAlign echo_max_align(MaxAlign value)
 // ---------------------------------------------------------------------------
 TEST(CstddefSpecialMembers, SizeTypesAreTrivialValueTypes)
 {
-	// 宿主同型（using 转发，非平行类型）。
-	EXPECT_TRUE((same_type<cxx14::size_t, ::std::size_t>::value));
-	EXPECT_TRUE((same_type<cxx14::ptrdiff_t, ::std::ptrdiff_t>::value));
+	// 宿主同型（using 转发，非平行类型；与 ::cxx14::size_t 的同一性对拍见
+	// tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp）。
+	EXPECT_TRUE((same_type<cxx14::size_t, ::size_t>::value));
+	EXPECT_TRUE((same_type<cxx14::ptrdiff_t, ::ptrdiff_t>::value));
 
 	// 非引用/非指针/非 cv 的整型值类型。
 	EXPECT_TRUE((cxx14::is_integral<cxx14::size_t>::value));
@@ -222,6 +223,9 @@ TEST(CstddefSpecialMembers, NoDeletedOrPrivateSpecialMembers)
 	DerivedCopy derived_source;
 	DerivedCopy derived_target(derived_source);
 	(void)derived_target;
+
+	EXPECT_GE(sizeof(MaxAlign), sizeof(long double));
+	EXPECT_GE(sizeof(MaxAlign), sizeof(void *));
 }
 
 // ---------------------------------------------------------------------------
@@ -230,8 +234,8 @@ TEST(CstddefSpecialMembers, NoDeletedOrPrivateSpecialMembers)
 TEST(CstddefSpecialMembers, OffsetofAndNullForwarded)
 {
 	WithMaxAlign object;
-	const std::size_t aligned_offset = offsetof(WithMaxAlign, aligned);
-	const std::size_t tail_offset = offsetof(WithMaxAlign, tail);
+	const cxx14::size_t aligned_offset = offsetof(WithMaxAlign, aligned);
+	const cxx14::size_t tail_offset = offsetof(WithMaxAlign, tail);
 	EXPECT_GE(aligned_offset, 1u);
 	EXPECT_GT(tail_offset, aligned_offset);
 	EXPECT_EQ(0u, aligned_offset % offsetof(AlignProbe, value));

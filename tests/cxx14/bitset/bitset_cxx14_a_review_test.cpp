@@ -132,6 +132,8 @@ TEST(BitsetCxx14AReview, MembersAndBitwiseMatchStd)
   check_bitset_matches_std<100>(0x123456789ABCDEF0ULL);
   check_bitset_matches_std<129>(0xFEDCBA9876543210ULL);
   check_shift_assign_and_io<65>(0x123456789ABCDEF0ULL);
+  EXPECT_EQ((cxx14::bitset<8>(0xA5ULL).count()),
+            (std::bitset<8>(0xA5ULL).count()));
 }
 
 // A 复审（含 1.0.5 B→A 的 hash 族）：hash<bitset<N>> 的标准可移植语义

@@ -15,12 +15,9 @@
 // 赋值、析构、数组/引用/cv/指针形态与 `std` 逐值对拍，并以 constexpr 对象
 // 与 `noexcept(...)` 表达式证明「trait 声称不抛」与实际表达式一致。
 //
-// 能力分档：按 tests/cxx14/README.md 注入的 `CXX14_TEST_TT_A3_EXACT` /
-// `CXX14_TEST_TT_A4_NOTHROW_EXACT` 做常量表达式分档：cap=1 逐值对拍 std；
-// cap=0（1.1.4 基线 GCC 5–12 无 __is_nothrow_* 内建，A4 nothrow 保守 B-1）
-// 用 `CXX14_STD14_VALUE_EQ_IF` 退化、运行期正值用 `cap==0 ||` 守卫，不硬编码
-// 近似值。默认/拷贝构造、拷贝赋值、析构与全部 `noexcept(...)` 表达式、聚合
-// 初始化、constexpr 在全部 C++14 档精确。旧编译器 C++98 档由
+// 断言口径：C++14 标准模式下 cxx14 的 trait 值与类型身份同 std 逐项精确
+// 对拍（本 TU 只经公开聚合头，不依赖旧门禁/能力分档宏）；`noexcept(...)`
+// 与 constexpr 表达式直接证明契约。旧编译器 C++98 档由
 // `tests/unit/cxx14/cstddef_nothrow_test.cpp` 锁定跨档稳定值。
 // 编译标准：-std=c++14（见 tests/cxx14/README.md）；测试源码不写 #if 分支。
 
@@ -32,95 +29,231 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_std14_checks.hpp"
-
 namespace
 {
+
+template <typename A, typename B>
+struct a5_same_type : std::false_type
+{
+};
+
+template <typename A>
+struct a5_same_type<A, A> : std::true_type
+{
+};
+
+/* 直接 static_assert：cxx14 的 trait 值 / type 与 C++14 std 逐项一致（显式断言，不经测试宏）。 */
+
 
 using a5_max_align = cxx14::max_align_t;
 using a5_fn_ptr = void (*)();
 
 /* ── 1. 同一类型上的 trait 逐值对拍（cxx14 公开 trait vs std 标准 trait）── */
-CXX14_STD14_VALUE_EQ(is_trivial, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_standard_layout, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_trivially_copyable, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_default_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_copy_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_move_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_copy_assignable, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_move_assignable, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_destructible, a5_max_align);
+static_assert(
+    ::cxx14::is_trivial<a5_max_align>::value == ::std::is_trivial<a5_max_align>::value,
+    "is_trivial 在 C++14 标准模式下与 std 不一致");
 
-CXX14_STD14_VALUE_EQ(is_nothrow_default_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_nothrow_copy_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_move_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_nothrow_copy_assignable, a5_max_align);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_move_assignable, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_nothrow_destructible, a5_max_align);
+static_assert(
+    ::cxx14::is_standard_layout<a5_max_align>::value == ::std::is_standard_layout<a5_max_align>::value,
+    "is_standard_layout 在 C++14 标准模式下与 std 不一致");
 
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align,
-                     const a5_max_align &);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_constructible, a5_max_align, a5_max_align);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_constructible, a5_max_align, a5_max_align &);
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align, int);
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align, long double);
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align,
-                     const a5_max_align &, int);
-CXX14_STD14_VALUE_EQ(is_nothrow_constructible, a5_max_align, long double,
-                     long long, void *, a5_fn_ptr);
+static_assert(
+    ::cxx14::is_trivially_copyable<a5_max_align>::value == ::std::is_trivially_copyable<a5_max_align>::value,
+    "is_trivially_copyable 在 C++14 标准模式下与 std 不一致");
 
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_assignable, a5_max_align &,
-                        const a5_max_align &);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_assignable, a5_max_align &,
-                        a5_max_align &);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_assignable, a5_max_align &, a5_max_align);
-CXX14_STD14_VALUE_EQ(is_nothrow_assignable, a5_max_align &, int);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_assignable, a5_max_align,
-                        const a5_max_align &);
+static_assert(
+    ::cxx14::is_default_constructible<a5_max_align>::value == ::std::is_default_constructible<a5_max_align>::value,
+    "is_default_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_copy_constructible<a5_max_align>::value == ::std::is_copy_constructible<a5_max_align>::value,
+    "is_copy_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_move_constructible<a5_max_align>::value == ::std::is_move_constructible<a5_max_align>::value,
+    "is_move_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_copy_assignable<a5_max_align>::value == ::std::is_copy_assignable<a5_max_align>::value,
+    "is_copy_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_move_assignable<a5_max_align>::value == ::std::is_move_assignable<a5_max_align>::value,
+    "is_move_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_destructible<a5_max_align>::value == ::std::is_destructible<a5_max_align>::value,
+    "is_destructible 在 C++14 标准模式下与 std 不一致");
+
+
+static_assert(
+    ::cxx14::is_nothrow_default_constructible<a5_max_align>::value == ::std::is_nothrow_default_constructible<a5_max_align>::value,
+    "is_nothrow_default_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_copy_constructible<a5_max_align>::value == ::std::is_nothrow_copy_constructible<a5_max_align>::value,
+    "is_nothrow_copy_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_move_constructible<a5_max_align>::value == ::std::is_nothrow_move_constructible<a5_max_align>::value,
+    "is_nothrow_move_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_copy_assignable<a5_max_align>::value == ::std::is_nothrow_copy_assignable<a5_max_align>::value,
+    "is_nothrow_copy_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_move_assignable<a5_max_align>::value == ::std::is_nothrow_move_assignable<a5_max_align>::value,
+    "is_nothrow_move_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<a5_max_align>::value == ::std::is_nothrow_destructible<a5_max_align>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align>::value == ::std::is_nothrow_constructible<a5_max_align>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, const a5_max_align &>::value == ::std::is_nothrow_constructible<a5_max_align, const a5_max_align &>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, a5_max_align>::value == ::std::is_nothrow_constructible<a5_max_align, a5_max_align>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, a5_max_align &>::value == ::std::is_nothrow_constructible<a5_max_align, a5_max_align &>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, int>::value == ::std::is_nothrow_constructible<a5_max_align, int>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, long double>::value == ::std::is_nothrow_constructible<a5_max_align, long double>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, const a5_max_align &, int>::value == ::std::is_nothrow_constructible<a5_max_align, const a5_max_align &, int>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_constructible<a5_max_align, long double, long long, void *, a5_fn_ptr>::value == ::std::is_nothrow_constructible<a5_max_align, long double, long long, void *, a5_fn_ptr>::value,
+    "is_nothrow_constructible 在 C++14 标准模式下与 std 不一致");
+
+
+static_assert(
+    ::cxx14::is_nothrow_assignable<a5_max_align &, const a5_max_align &>::value == ::std::is_nothrow_assignable<a5_max_align &, const a5_max_align &>::value,
+    "is_nothrow_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_assignable<a5_max_align &, a5_max_align &>::value == ::std::is_nothrow_assignable<a5_max_align &, a5_max_align &>::value,
+    "is_nothrow_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_assignable<a5_max_align &, a5_max_align>::value == ::std::is_nothrow_assignable<a5_max_align &, a5_max_align>::value,
+    "is_nothrow_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_assignable<a5_max_align &, int>::value == ::std::is_nothrow_assignable<a5_max_align &, int>::value,
+    "is_nothrow_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_assignable<a5_max_align, const a5_max_align &>::value == ::std::is_nothrow_assignable<a5_max_align, const a5_max_align &>::value,
+    "is_nothrow_assignable 在 C++14 标准模式下与 std 不一致");
+
 
 /* ── 2. 数组 / cv / 引用 / 指针 / 标量形态（cstddef 别名与载体）──
- * 析构族（A3）与 nothrow 构造/赋值（A4 nothrow）按 tests/cxx14/README.md
- * 的能力分档对拍：cap=1 与 std 逐值一致；cap=0 退化为契约近似（不硬编码值）。
- * 数组默认构造、cv/引用/指针析构、标量拷贝族在全部 C++14 档精确，照常对拍。 */
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, a5_max_align[2]);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, const a5_max_align);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, volatile a5_max_align);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, a5_max_align &);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, a5_max_align *);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, a5_fn_ptr);
+ * 析构族与 nothrow 构造/赋值直接与 std 逐值对拍；数组/cv/引用/指针/标量
+ * 各形态同口径。 */
+static_assert(
+    ::cxx14::is_nothrow_destructible<a5_max_align[2]>::value == ::std::is_nothrow_destructible<a5_max_align[2]>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
 
-CXX14_STD14_VALUE_EQ(is_nothrow_default_constructible, cxx14::size_t);
-CXX14_STD14_VALUE_EQ(is_nothrow_copy_constructible, cxx14::size_t);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_move_constructible, cxx14::size_t);
-CXX14_STD14_VALUE_EQ(is_nothrow_copy_assignable, cxx14::size_t);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A4_NOTHROW_EXACT,
-                        is_nothrow_move_assignable, cxx14::size_t);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, cxx14::size_t);
-CXX14_STD14_VALUE_EQ(is_nothrow_default_constructible, cxx14::ptrdiff_t);
-CXX14_STD14_VALUE_EQ(is_nothrow_copy_constructible, cxx14::ptrdiff_t);
-CXX14_STD14_VALUE_EQ_IF(CXX14_TEST_TT_A3_EXACT,
-                        is_nothrow_destructible, cxx14::ptrdiff_t);
+static_assert(
+    ::cxx14::is_nothrow_destructible<const a5_max_align>::value == ::std::is_nothrow_destructible<const a5_max_align>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
 
-/* cxx14::size_t / ptrdiff_t 是宿主 std::size_t / std::ptrdiff_t 的同一类型。 */
-CXX14_STD14_TYPE_EQ(remove_cv, cxx14::size_t);
-CXX14_STD14_TYPE_EQ(remove_cv, cxx14::ptrdiff_t);
+static_assert(
+    ::cxx14::is_nothrow_destructible<volatile a5_max_align>::value == ::std::is_nothrow_destructible<volatile a5_max_align>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<a5_max_align &>::value == ::std::is_nothrow_destructible<a5_max_align &>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<a5_max_align *>::value == ::std::is_nothrow_destructible<a5_max_align *>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<a5_fn_ptr>::value == ::std::is_nothrow_destructible<a5_fn_ptr>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+
+static_assert(
+    ::cxx14::is_nothrow_default_constructible<cxx14::size_t>::value == ::std::is_nothrow_default_constructible<cxx14::size_t>::value,
+    "is_nothrow_default_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_copy_constructible<cxx14::size_t>::value == ::std::is_nothrow_copy_constructible<cxx14::size_t>::value,
+    "is_nothrow_copy_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_move_constructible<cxx14::size_t>::value == ::std::is_nothrow_move_constructible<cxx14::size_t>::value,
+    "is_nothrow_move_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_copy_assignable<cxx14::size_t>::value == ::std::is_nothrow_copy_assignable<cxx14::size_t>::value,
+    "is_nothrow_copy_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_move_assignable<cxx14::size_t>::value == ::std::is_nothrow_move_assignable<cxx14::size_t>::value,
+    "is_nothrow_move_assignable 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<cxx14::size_t>::value == ::std::is_nothrow_destructible<cxx14::size_t>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_default_constructible<cxx14::ptrdiff_t>::value == ::std::is_nothrow_default_constructible<cxx14::ptrdiff_t>::value,
+    "is_nothrow_default_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_copy_constructible<cxx14::ptrdiff_t>::value == ::std::is_nothrow_copy_constructible<cxx14::ptrdiff_t>::value,
+    "is_nothrow_copy_constructible 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    ::cxx14::is_nothrow_destructible<cxx14::ptrdiff_t>::value == ::std::is_nothrow_destructible<cxx14::ptrdiff_t>::value,
+    "is_nothrow_destructible 在 C++14 标准模式下与 std 不一致");
+
+
+/* cxx14::size_t / ptrdiff_t 是宿主 std::size_t / std::ptrdiff_t 的同一类型
+   （含 cv 形态，from tests/unit/cxx14/cstddef_* 迁入的宿主同一性对拍）。 */
+static_assert(
+    a5_same_type<::cxx14::remove_cv<cxx14::size_t>::type, ::std::remove_cv<cxx14::size_t>::type>::value,
+    "remove_cv::type 在 C++14 标准模式下与 std 不一致");
+
+static_assert(
+    a5_same_type<::cxx14::remove_cv<cxx14::ptrdiff_t>::type, ::std::remove_cv<cxx14::ptrdiff_t>::type>::value,
+    "remove_cv::type 在 C++14 标准模式下与 std 不一致");
+
+static_assert(a5_same_type<cxx14::size_t, std::size_t>::value,
+              "cxx14::size_t 必须与 std::size_t 同型");
+static_assert(a5_same_type<cxx14::ptrdiff_t, std::ptrdiff_t>::value,
+              "cxx14::ptrdiff_t 必须与 std::ptrdiff_t 同型");
+static_assert(a5_same_type<const cxx14::size_t, const std::size_t>::value,
+              "const cxx14::size_t 必须与 const std::size_t 同型");
+static_assert(a5_same_type<volatile cxx14::size_t, volatile std::size_t>::value,
+              "volatile cxx14::size_t 必须与 volatile std::size_t 同型");
+static_assert(a5_same_type<const volatile cxx14::size_t,
+                           const volatile std::size_t>::value,
+              "const volatile cxx14::size_t 必须与 const volatile std::size_t 同型");
+static_assert(a5_same_type<const cxx14::ptrdiff_t,
+                           const std::ptrdiff_t>::value,
+              "const cxx14::ptrdiff_t 必须与 const std::ptrdiff_t 同型");
 
 /* ── 3. noexcept 表达式：trait 声称不抛 ⇔ 实际表达式 no-throw ── */
 static_assert(noexcept(a5_max_align {}), "max_align_t{} 必须 noexcept");
@@ -178,15 +311,10 @@ TEST(CstddefCxx14A5, NothrowSpecsOfMaxAlignMatchStd)
   // 默认/拷贝/移动构造、拷贝/移动赋值、析构：全部不抛且与 std 一致。
   EXPECT_TRUE((cxx14::is_nothrow_default_constructible<a5_max_align>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<a5_max_align>::value));
-  // A4 nothrow 能力档：GCC 5–12（无 __is_nothrow_* 内建）在 1.1.4 基线对
-  // move 族保守假阴性（B-1，见 1.1.4 type_traits 报告）；cap=0 档不锁正值。
-  EXPECT_TRUE((CXX14_TEST_TT_A4_NOTHROW_EXACT == 0
-               || cxx14::is_nothrow_move_constructible<a5_max_align>::value));
+  EXPECT_TRUE((cxx14::is_nothrow_move_constructible<a5_max_align>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_assignable<a5_max_align>::value));
-  EXPECT_TRUE((CXX14_TEST_TT_A4_NOTHROW_EXACT == 0
-               || cxx14::is_nothrow_move_assignable<a5_max_align>::value));
-  EXPECT_TRUE((CXX14_TEST_TT_A3_EXACT == 0
-               || cxx14::is_nothrow_destructible<a5_max_align>::value));
+  EXPECT_TRUE((cxx14::is_nothrow_move_assignable<a5_max_align>::value));
+  EXPECT_TRUE((cxx14::is_nothrow_destructible<a5_max_align>::value));
   EXPECT_TRUE(
       (std::is_nothrow_default_constructible<cxx14::max_align_t>::value));
   EXPECT_TRUE((std::is_nothrow_copy_constructible<cxx14::max_align_t>::value));
@@ -211,8 +339,7 @@ TEST(CstddefCxx14A5, NothrowSpecsOfMaxAlignMatchStd)
 
   // 类类型右值赋值：C++14 无引用限定的隐式赋值运算符可由右值调用（与 std
   // `is_nothrow_assignable<max_align_t, const max_align_t&>` 一致为真）。
-  EXPECT_TRUE((CXX14_TEST_TT_A4_NOTHROW_EXACT == 0
-               || cxx14::is_nothrow_assignable<
+  EXPECT_TRUE((cxx14::is_nothrow_assignable<
                       a5_max_align, const a5_max_align &>::value));
   EXPECT_TRUE((std::is_nothrow_assignable<cxx14::max_align_t,
                                           const cxx14::max_align_t &>::value));
@@ -242,30 +369,25 @@ TEST(CstddefCxx14A5, AggregateConstructionAssignmentAndDestroyAreNoexcept)
 
 TEST(CstddefCxx14A5, CvArrayReferencePointerFormsFollowStd)
 {
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<a5_max_align[2]>::value
+  static_assert(cxx14::is_nothrow_destructible<a5_max_align[2]>::value
                            == std::is_nothrow_destructible<
                                   a5_max_align[2]>::value,
                 "max_align_t[2] 析构异常规范必须与 std 一致");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<
+  static_assert(cxx14::is_nothrow_destructible<
                            const a5_max_align>::value
                            == std::is_nothrow_destructible<
                                   const a5_max_align>::value,
                 "const max_align_t 析构异常规范必须与 std 一致");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<
+  static_assert(cxx14::is_nothrow_destructible<
                            volatile a5_max_align>::value
                            == std::is_nothrow_destructible<
                                   volatile a5_max_align>::value,
                 "volatile max_align_t 析构异常规范必须与 std 一致");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<a5_max_align &>::value
+  static_assert(cxx14::is_nothrow_destructible<a5_max_align &>::value
                            == std::is_nothrow_destructible<
                                   a5_max_align &>::value,
                 "max_align_t& 析构异常规范必须与 std 一致");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<a5_max_align *>::value
+  static_assert(cxx14::is_nothrow_destructible<a5_max_align *>::value
                            == std::is_nothrow_destructible<
                                   a5_max_align *>::value,
                 "max_align_t* 析构异常规范必须与 std 一致");
@@ -289,19 +411,15 @@ TEST(CstddefCxx14A5, SizeAndPtrdiffAliasesAreScalarNothrow)
                 "size_t 默认构造不抛");
   static_assert(cxx14::is_nothrow_copy_constructible<cxx14::size_t>::value,
                 "size_t 拷贝构造不抛");
-  static_assert(CXX14_TEST_TT_A4_NOTHROW_EXACT == 0
-                    || cxx14::is_nothrow_move_constructible<cxx14::size_t>::value,
+  static_assert(cxx14::is_nothrow_move_constructible<cxx14::size_t>::value,
                 "size_t 移动构造不抛");
   static_assert(cxx14::is_nothrow_copy_assignable<cxx14::size_t>::value,
                 "size_t 拷贝赋值不抛");
-  static_assert(CXX14_TEST_TT_A4_NOTHROW_EXACT == 0
-                    || cxx14::is_nothrow_move_assignable<cxx14::size_t>::value,
+  static_assert(cxx14::is_nothrow_move_assignable<cxx14::size_t>::value,
                 "size_t 移动赋值不抛");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<cxx14::size_t>::value,
+  static_assert(cxx14::is_nothrow_destructible<cxx14::size_t>::value,
                 "size_t 析构不抛");
-  static_assert(CXX14_TEST_TT_A3_EXACT == 0
-                    || cxx14::is_nothrow_destructible<cxx14::ptrdiff_t>::value,
+  static_assert(cxx14::is_nothrow_destructible<cxx14::ptrdiff_t>::value,
                 "ptrdiff_t 析构不抛");
 
   cxx14::size_t sz = 0;

@@ -14,6 +14,7 @@
 // 所有模板实参带逗号的 to_string 调用都包一层括号，避免宏实参被逗号拆开。
 
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
@@ -40,12 +41,12 @@ TEST(BitsetConvert, ToULong)
   // 超一位：bit(位宽) 置位 → overflow_error
   cxx14::bitset<sizeof(unsigned long) * CHAR_BIT + 1> bover;
   bover.set(bstest::ulong_bits());
-  EXPECT_THROW(bover.to_ulong(), std::overflow_error);
+  EXPECT_THROW(bover.to_ulong(), bstest::overflow_error);
 
   // N>64 且高位为 1 → 任何平台都溢出
   cxx14::bitset<65> b65;
   b65.set(64);
-  EXPECT_THROW(b65.to_ulong(), std::overflow_error);
+  EXPECT_THROW(b65.to_ulong(), bstest::overflow_error);
 
   // N>64 但高位为 0：低 64 位可表示
   EXPECT_EQ(0xFFFFFFFFul,
@@ -53,9 +54,9 @@ TEST(BitsetConvert, ToULong)
 
   // N=100 / N=128 的高位同样溢出；全零为 0
   EXPECT_THROW((cxx14::bitset<100>().set(99).to_ulong()),
-               std::overflow_error);
+               bstest::overflow_error);
   EXPECT_THROW((cxx14::bitset<128>().set(127).to_ulong()),
-               std::overflow_error);
+               bstest::overflow_error);
   EXPECT_EQ(0ul, cxx14::bitset<100>().to_ulong());
   EXPECT_EQ(0ul, cxx14::bitset<128>().to_ulong());
 }
@@ -85,10 +86,10 @@ TEST(BitsetConvert, ToULLong)
   // N>64：bit64 置位 → overflow_error；64 位值可表示
   cxx14::bitset<65> b65;
   b65.set(64);
-  EXPECT_THROW(b65.to_ullong(), std::overflow_error);
+  EXPECT_THROW(b65.to_ullong(), bstest::overflow_error);
   EXPECT_EQ(v, cxx14::bitset<128>(v).to_ullong());
   EXPECT_THROW((cxx14::bitset<128>().set(127).to_ullong()),
-               std::overflow_error);
+               bstest::overflow_error);
 
   // N>64 且高位全 0：低 64 位可表示，不抛
   cxx14::bitset<100> blow;
@@ -99,24 +100,21 @@ TEST(BitsetConvert, ToULLong)
 }
 
 // CONTRACT: bitset:30
+// 三模板实参形态（char, char_traits<char>, allocator<char>）经 bstest::to_text 调用：
+// 辅助头显式写出三实参，等价于直接调用 to_string<...>；wchar_t 同。
 TEST(BitsetConvert, ToStringTemplateThreeParams)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  const std::string s =
-      (b.to_string<char, std::char_traits<char>, std::allocator<char> >());
-  EXPECT_EQ(std::string("00110101"), s);
+  const bstest::string s = bstest::to_text<char>(b);
+  EXPECT_EQ(bstest::text("00110101"), s);
   EXPECT_EQ(8u, s.size());
 
-  const std::wstring ws =
-      (b.to_string<wchar_t, std::char_traits<wchar_t>,
-                   std::allocator<wchar_t> >());
-  EXPECT_EQ(std::wstring(L"00110101"), ws);
+  const bstest::wstring ws = bstest::to_text<wchar_t>(b);
+  EXPECT_EQ(bstest::wtext(L"00110101"), ws);
 
   // N=0 → 空串
-  EXPECT_TRUE(
-      (cxx14::bitset<0>().to_string<char, std::char_traits<char>,
-                                   std::allocator<char> >()).empty());
+  EXPECT_TRUE(bstest::to_text<char>(cxx14::bitset<0>()).empty());
 }
 
 // CONTRACT: bitset:31
@@ -124,20 +122,12 @@ TEST(BitsetConvert, ToStringTemplateThreeParamsCustomChars)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("..++.+.+"),
-            (b.to_string<char, std::char_traits<char>,
-                         std::allocator<char> >('.', '+')));
+  EXPECT_EQ(bstest::text("..++.+.+"), bstest::to_text<char>(b, '.', '+'));
   // 单参 zero：one 默认 '1'
-  EXPECT_EQ(std::string("XX11X1X1"),
-            (b.to_string<char, std::char_traits<char>,
-                         std::allocator<char> >('X')));
+  EXPECT_EQ(bstest::text("XX11X1X1"), bstest::to_text<char>(b, 'X'));
 
-  EXPECT_EQ(std::wstring(L"..++.+.+"),
-            (b.to_string<wchar_t, std::char_traits<wchar_t>,
-                         std::allocator<wchar_t> >(L'.', L'+')));
-  EXPECT_EQ(std::wstring(L"XX11X1X1"),
-            (b.to_string<wchar_t, std::char_traits<wchar_t>,
-                         std::allocator<wchar_t> >(L'X')));
+  EXPECT_EQ(bstest::wtext(L"..++.+.+"), bstest::to_text<wchar_t>(b, L'.', L'+'));
+  EXPECT_EQ(bstest::wtext(L"XX11X1X1"), bstest::to_text<wchar_t>(b, L'X'));
 }
 
 // CONTRACT: bitset:32
@@ -145,10 +135,8 @@ TEST(BitsetConvert, ToStringTemplateTwoParams)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("00110101"),
-            (b.to_string<char, std::char_traits<char> >()));
-  EXPECT_EQ(std::wstring(L"00110101"),
-            (b.to_string<wchar_t, std::char_traits<wchar_t> >()));
+  EXPECT_EQ(bstest::text("00110101"), bstest::to_text<char>(b));
+  EXPECT_EQ(bstest::wtext(L"00110101"), bstest::to_text<wchar_t>(b));
 }
 
 // CONTRACT: bitset:33
@@ -156,10 +144,8 @@ TEST(BitsetConvert, ToStringTemplateTwoParamsCustomChars)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("..++.+.+"),
-            (b.to_string<char, std::char_traits<char> >('.', '+')));
-  EXPECT_EQ(std::wstring(L"..++.+.+"),
-            (b.to_string<wchar_t, std::char_traits<wchar_t> >(L'.', L'+')));
+  EXPECT_EQ(bstest::text("..++.+.+"), bstest::to_text<char>(b, '.', '+'));
+  EXPECT_EQ(bstest::wtext(L"..++.+.+"), bstest::to_text<wchar_t>(b, L'.', L'+'));
 }
 
 // CONTRACT: bitset:34
@@ -167,8 +153,8 @@ TEST(BitsetConvert, ToStringTemplateOneParam)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("00110101"), (b.to_string<char>()));
-  EXPECT_EQ(std::wstring(L"00110101"), (b.to_string<wchar_t>()));
+  EXPECT_EQ(bstest::text("00110101"), (b.to_string<char>()));
+  EXPECT_EQ(bstest::wtext(L"00110101"), (b.to_string<wchar_t>()));
 }
 
 // CONTRACT: bitset:35
@@ -176,8 +162,8 @@ TEST(BitsetConvert, ToStringTemplateOneParamCustomChars)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("..++.+.+"), (b.to_string<char>('.', '+')));
-  EXPECT_EQ(std::wstring(L"..++.+.+"), (b.to_string<wchar_t>(L'.', L'+')));
+  EXPECT_EQ(bstest::text("..++.+.+"), (b.to_string<char>('.', '+')));
+  EXPECT_EQ(bstest::wtext(L"..++.+.+"), (b.to_string<wchar_t>(L'.', L'+')));
 }
 
 // CONTRACT: bitset:36
@@ -185,19 +171,19 @@ TEST(BitsetConvert, ToStringChar)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  // 非模板 char 重载返回 std::string；高位在前、长度 N
-  EXPECT_EQ(std::string("00110101"), b.to_string());
+  // 非模板 char 重载返回 bstest::string；高位在前、长度 N
+  EXPECT_EQ(bstest::text("00110101"), b.to_string());
   EXPECT_EQ(8u, b.to_string().size());
 
   // 顺序：bit0 在最右
-  EXPECT_EQ(std::string("00000001"), cxx14::bitset<8>(bstest::u64_t(1)).to_string());
-  EXPECT_EQ(std::string("10000000"),
+  EXPECT_EQ(bstest::text("00000001"), cxx14::bitset<8>(bstest::u64_t(1)).to_string());
+  EXPECT_EQ(bstest::text("10000000"),
             cxx14::bitset<8>(bstest::u64_t(0x80UL)).to_string());
 
   // 64/100 位长度
   cxx14::bitset<64> b64;
   b64.set();
-  EXPECT_EQ(std::string(64u, '1'), b64.to_string());
+  EXPECT_EQ(bstest::text(64u, '1'), b64.to_string());
   EXPECT_EQ(100u, cxx14::bitset<100>().to_string().size());
 
   // N=0 → 空串
@@ -209,9 +195,9 @@ TEST(BitsetConvert, ToStringCharCustomChars)
 {
   const cxx14::bitset<8> b(bstest::u64_t(0x35UL));
 
-  EXPECT_EQ(std::string("..++.+.+"), b.to_string('.', '+'));
+  EXPECT_EQ(bstest::text("..++.+.+"), b.to_string('.', '+'));
   // 单参 zero：one 默认 '1'
-  EXPECT_EQ(std::string("XX11X1X1"), b.to_string('X'));
+  EXPECT_EQ(bstest::text("XX11X1X1"), b.to_string('X'));
 
   // N=0 自定义字符仍为空串
   EXPECT_TRUE(cxx14::bitset<0>().to_string('X').empty());

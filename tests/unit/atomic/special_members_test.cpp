@@ -7,15 +7,14 @@
 // atomic 模块 1.1.3「特殊成员 / delete-default / 访问控制 / move-only」回归测试。
 //
 // 覆盖：
-//   1. atomic<int>/atomic<bool>/atomic<T*>/atomic_flag 与其公开实现基类
-//      CXX14_ATOMIC_BASE<T>/CXX14_ATOMIC_BASE<T*> 均不可拷贝/不可赋值（C++14
-//      `= delete` → C++98 private 未定义）；1.1.3 P0：基类此前隐式可拷贝
-//      （`= 5` / 拷贝构造 / 拷贝赋值 / volatile 拷贝赋值）已按 std __atomic_base 封印；
+//   1. cv 拷贝赋值边界（atomic<int>/CXX14_ATOMIC_BASE<int>）：const/非 const
+//      源不可赋给 volatile 对象，volatile 源可经值转换赋值（std 同法）；
 //   2. 值构造与值赋值语义保持（1.1.3 起 integral 特化显式转发非 volatile /
 //      volatile 两档 operator=(T)，替代原来的 `using __base_type::operator=;`）；
 //   3. 默认构造与析构可用性（运行期构造-销毁；默认零初始化/atomic_flag 默认清零
 //      为本库文档化 B 偏差）；
-//   4. 访问控制：基类拷贝封印后 using 声明移除；值赋值仍公开可达。
+//   4. 访问控制：拷贝/移动封印与 cv 构造/赋值的类类型 trait 精确断言在 C++14
+//      标准模式测试 tests/cxx14/atomic/atomic_cxx14_traits_test.cpp（含 std 对拍）。
 //
 // 参考：C++14 [atomics.types.generic]（atomic 不可拷贝、`atomic& operator=(const
 // atomic&) volatile = delete`）；vendored GCC 6.4 bits/atomic_base.h 的
@@ -25,49 +24,9 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
-
-// ---- 拷贝/移动封印：atomic 家族 + 公开实现基类 ----
-TEST(AtomicSpecialMembers, CopyAndMoveAreSealed)
-{
-  typedef cxx14::atomic<int> ai;
-  typedef cxx14::atomic<bool> ab;
-  typedef cxx14::atomic<int *> ap;
-  typedef cxx14::atomic_flag af;
-  typedef cxx14::CXX14_ATOMIC_BASE<int> ib;
-  typedef cxx14::CXX14_ATOMIC_BASE<int *> pb;
-
-  /* 1.1.3 P0 回归：基类（公开实现类型，对应 libstdc++ __atomic_base）不可拷贝。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ib>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ib>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ib, ib &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ib, const ib &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<ib &, const ib &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_convertible<ib &, ib>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<pb>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<pb>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<pb, const pb &>::value));
-
-  /* atomic 各类特化：不可拷贝/不可移动（本库 C++98 档 move trait 与 copy 同值）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ai>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ai>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_move_constructible<ai>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ab>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ab>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<ap>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<ap>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_constructible<af>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_copy_assignable<af>::value));
-
-  /* const/右值来源均不可构造：atomic 无移动构造（std 同：copy 已 delete 且未声明 move）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ai, const ai &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ab, const ab &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<ap, const ap &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_constructible<af, const af &>::value));
-}
 
 // ---- cv 拷贝赋值边界：volatile 对象的赋值语义与 std 对拍 ----
 TEST(AtomicSpecialMembers, CvCopyAssignmentBoundary)
@@ -76,20 +35,13 @@ TEST(AtomicSpecialMembers, CvCopyAssignmentBoundary)
   typedef cxx14::CXX14_ATOMIC_BASE<int> ib;
 
   /* atomic<T>：const/非 const 左值都不可赋给 volatile 对象（volatile 拷贝赋值
-     = delete）；volatile 源与值赋值走 operator=(int) volatile（std 同法）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, const ai &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ai &, ai>::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_assignable<volatile ai &, volatile ai &>::value));
+     = delete）；volatile 源与值赋值走 operator=(int) volatile（std 同法）；
+     边界 trait 逐值对拍在 C++14 标准模式测试 atomic_cxx14_traits_test.cpp。 */
   EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ai &, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const volatile ai &, ai &>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const ai &, int>::value));
 
-  /* CXX14_ATOMIC_BASE：与 std __atomic_base 的三连封印一致
-     （copy assign deleted；volatile copy assign deleted；仅 volatile 源可经值赋值）。 */
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ib &, const ib &>::value));
-  CXX14_EXPECT_TRAIT_FALSE((bool)(cxx14::is_assignable<volatile ib &, ib &>::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_assignable<volatile ib &, volatile ib &>::value));
+  /* CXX14_ATOMIC_BASE：拷贝赋值封印；值赋值仍可用（trait 精确断言见 cxx14 TU）。 */
   EXPECT_TRUE((bool)(cxx14::is_assignable<volatile ib &, int>::value));
   EXPECT_TRUE((bool)(cxx14::is_assignable<ib &, int>::value));
   EXPECT_FALSE((bool)(cxx14::is_assignable<const ib &, int>::value));
@@ -159,8 +111,7 @@ TEST(AtomicSpecialMembers, CopyInitAndConversionBoundaries)
   EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::atomic<bool>, bool>::value));
   EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::atomic<int *>, int *>::value));
   /* 说明：std::atomic 的 T 构造非 explicit，但拷贝构造被删除；is_convertible
-     在不同编译器/标准库的 C++98 兼容 trait 实现上对“删除拷贝 + 隐式转换”
-     判定不一致（GCC=false / MSVC=true），故此处只锁 is_constructible。 */
+     对“删除拷贝 + 隐式转换”的逐值对拍在 C++14 标准模式测试中锁定。 */
 
   /* volatile 源可经值转换构造（std 同法，见 1.1.2 ref 轮测试）。 */
   EXPECT_TRUE((bool)(cxx14::is_constructible<cxx14::atomic<int>,
@@ -173,12 +124,8 @@ TEST(AtomicSpecialMembers, CopyInitAndConversionBoundaries)
 // ---- 默认构造 / 析构 ----
 TEST(AtomicSpecialMembers, DefaultConstructionAndDestruction)
 {
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<bool> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic<int *> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::atomic_flag>::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((bool)(cxx14::is_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
+  /* 默认构造/析构的类类型 trait 逐值对拍在 C++14 标准模式测试
+     atomic_cxx14_traits_test.cpp；此处验证运行期构造/析构与默认零初始化。 */
 
   /* 默认构造零初始化（本库文档化 B 偏差：C++14 std 默认构造不初始化值）。 */
   cxx14::atomic<int> zi;

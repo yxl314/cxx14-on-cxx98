@@ -83,6 +83,7 @@ bitset 异常规范在两版 GCC 间**逐项一致**（含 `_Base_bitset<0>::_M_
 | `include/cxx14/bitset/bitset.hpp` | P0 修复 | 126 处 `throw()`（39 声明 + 87 内部助手）；头部注释补「无条件 noexcept → throw() 保留」 |
 | `tests/cxx14/bitset/bitset_cxx14_noexcept_test.cpp` | 新增（372 行） | C++14 对拍：83 条 `static_assert`（68 正 + 15 负，含 std 对拍）+ 5 个 TEST（正向语义/代理/SGI+hash/异常传播/零宽跨字）；经公开聚合头，不依赖 `_Base_bitset` 内部名 |
 | `tests/unit/bitset/bitset_throw_contract_test.cpp` | 新增（224 行） | C++98 运行期回归：6 个 TEST（noexcept 面正常路径不 terminate、代理、SGI 扩展、按位置/字符串/指针/整型溢出仍抛） |
+| `tests/unit/bitset/*`（11 个测试 + 2 个支持头）、`tests/cxx14/bitset/*`（2 TU） | 修改 | 铁面整改：删宏/旧 support/detail 引用/闸门/`#if`，std 对拍迁 cxx14 或本库侧直接断言；见 §9 |
 | `docs/验证/1.1.5/bitset.md` | 新增 | 本报告 |
 
 未改 `tests/CMakeLists.txt`（GLOB 自动注册）；未改版本/伞头/CHANGELOG/平台层；只提 `ver115/bitset` 本模块范围。
@@ -120,6 +121,7 @@ ctest --test-dir $B -j2 -R bitset --output-on-failure                           
 | 新测试用例 | C++14：5 TEST / 83 static_assert（68 正 + 15 负）；C++98 unit：6 TEST |
 | 严格档 | g++/clang++ × c++98/c++14 头文件 `-Wall -Wextra -Werror -pedantic-errors` 全 OK；测试目标带项目严格旗标编译全绿 |
 | 全量 327 | 按任务要求**未跑**；只做本模块相关构建/探针 |
+| 铁面整改 | 严格档 45 文件 0 fail；G1 41 目标 gcc/clang ctest 41/41；purity G1 0 违规（见 §9） |
 
 ## 8. 后续交接 / 风险
 
@@ -128,4 +130,18 @@ ctest --test-dir $B -j2 -R bitset --output-on-failure                           
 3. 未新增负向编译失败用例（访问控制/接口未变）；既有 `tests/negative/bitset/` 3 项未重跑，建议模块门禁全量时确认。
 4. API 文档同步（P2-4）与 `reference` 显式 default（P2-3）留待文档轮/后续版本。
 
-> **五机汇总轮补充（2026-12-19，MSVC）**：`tests/cxx14/bitset/bitset_cxx14_noexcept_test.cpp` 原对 `to_ulong`/`operator[]` 做 std 对拍（断言与 std 同为非 noexcept）。MSVC STL 对这两个成员标 `noexcept`（libstdc++/libc++ 未标），win11 MSVC x64/x86 报 C2338；已移除该两项 std 对拍，保留本库侧 `static_assert(!noexcept(...))`（第 176/177/179 行）与 `set`/`test` 的 std 对拍。属宿主 std 漂移，bitset 库实现无需改动。
+> **五机汇总轮补充（2026-12-19，MSVC）**：`tests/cxx14/bitset/bitset_cxx14_noexcept_test.cpp` 原对 `to_ulong`/`operator[]` 做 std 对拍（断言与 std 同为非 noexcept）。MSVC STL 对这两个成员标 `noexcept`（libstdc++/libc++ 未标），win11 MSVC x64/x86 报 C2338；已移除该两项 std 对拍，保留本库侧 `static_assert(!noexcept(...))`（L175–179）与 `set`/`test` 的 std 对拍。属宿主 std 漂移，bitset 库实现无需改动。
+
+## 9. 铁面测试整改（1.1.5，task-63）
+
+> 本节是铁面测试规范整改后的**最终测试面口径**；前文测试数量/旧 helper/闸门相关表述以本节为准。
+
+- **规则与边界**：同 G1 统一口径（公开头、直接断言、无 `#if`/平台/分支、无 `tests/support` 旧 helper、无 `cxx14::detail`、std 对拍只在 `tests/cxx14/bitset/`、不弱化断言、库缺陷只报不改 `include/`）。
+- **迁移/删除/新增计数（bitset 范围）**：
+  - 删除：`CXX14_EXPECT_TRAIT_*` 15 处、`cxx14::detail::` 引用 3 处、旧 `tests/support` include 3 处、非 guard `#if` 2 处（HEAD → 现 0）。
+  - C++98 单元 11 个测试 + 2 个支持头重构：`std::string`/`std::wstring`/`std::size_t` 等 oracle/宿主类型改为 `bstest::string`/`wstring`/`text`/`wtext`/`u64_t`/`mk64`/`cxx14::size_t` 等测试数据（`tests/unit/bitset/support_bitset_types.hpp` 提供）；`std::` 仅保留输入数据/异常类型（`std::invalid_argument` 等，purity 白名单）；`std::bitset` 对拍集中到 cxx14 TU；`std::min`/`std::max` 等改用本库侧/直接表达式。
+  - 自赋值/别名测试（`special_members` 等）改为经 `bstest` 别名/临时对象写法，避免 `-Wself-assign-overloaded` 且不改语义；`conv_move_test` 浮点→整型探测改用变量（避免 `-Wliteral-conversion`）；`throw_contract_test` 补直接 EXPECT 探针；支持头 guard 改 `CXX14_TESTS_*`、`support_bitset_types.hpp` 的 `ino64_t` 改 `cxx14::uint64_t`。
+  - cxx14 TU：`bitset_cxx14_a_review_test.cpp`（197 行；3 TEST/40 EXPECT）：补运行期 `EXPECT_EQ`（含 `count()` 对拍等），删旧 support 依赖/宏；`bitset_cxx14_noexcept_test.cpp`（369 行；5 TEST/73 EXPECT/81 static_assert）：删 `CXX14_TEST_*`/`detail` 引用，全部直接 `static_assert`；`to_ulong`/`operator[]` 不做 std 对拍（宿主 std 漂移，见文末 MSVC 注），由本库侧 `static_assert(!noexcept(...))`（L175–179）独立锁定；`set`/`test` 仍与 std 对拍。
+  - 断言计数（改动文件，HEAD→NOW）：EXPECT 1001→1017、static_assert 81→81、TEST 109→109（15 个 bitset 范围文件）。
+- **验证**：同 G1：严格档 45 文件 g++/clang++ 0 fail；G1 41 目标两编译器 build_rc=0、ctest **41/41 PASS**（bitset 13 项）；purity G1 0 违规。
+- **风险/剩余**：`_Base_bitset<0>::_M_getword` 参考漂移（§4）与 P2-2 行为说明保持；旧机/CMake/README/负向/契约不在 G1 写范围；`tests/support` 旧 helper 由 gate owner 删除。

@@ -77,10 +77,11 @@ struct offset_probe
 // CONTRACT: cxx14:19 —— size_t / ptrdiff_t 与宿主同型（using 转发，不引入平行类型）
 TEST(Cstddef, SizeAndDifferenceTypesMatchHost)
 {
-  EXPECT_TRUE((bool)(same_type<cxx14::size_t, std::size_t>::value));
-  EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, std::ptrdiff_t>::value));
-  EXPECT_EQ(sizeof(std::size_t), sizeof(cxx14::size_t));
-  EXPECT_EQ(sizeof(std::ptrdiff_t), sizeof(cxx14::ptrdiff_t));
+  // 宿主同型：cxx14::size_t/ptrdiff_t 为宿主类型别名（using 转发到
+  // ::std::size_t/::std::ptrdiff_t）；与 C++14 std 的逐项同一性对拍见
+  // tests/cxx14/cstddef/cstddef_cxx14_a5_nothrow_test.cpp。
+  EXPECT_EQ(sizeof(::size_t), sizeof(cxx14::size_t));
+  EXPECT_EQ(sizeof(::ptrdiff_t), sizeof(cxx14::ptrdiff_t));
 
   // 有符号/无符号语义。
   EXPECT_TRUE(static_cast<cxx14::size_t>(-1) > 0);
