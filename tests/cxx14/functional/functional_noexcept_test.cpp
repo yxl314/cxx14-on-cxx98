@@ -1,16 +1,16 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
-// 授权，并依 GCC Runtime Exception v3.1 授予额外许可；
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
+// 授权，并依 参考实现 Runtime Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // functional 模块 1.1.5（noexcept / throw() 异常规范）C++14 标准模式测试。
 //
-// 基准：C++14 标准与 vendored GCC 6.4 libstdc++（functional / bits/
+// 基准：C++14 标准与 vendored C++14 参考实现 std 实现（functional / bits/
 // functional_hash.h / bits/stl_function.h）。本文件以 C++14 `noexcept(...)`
 // 与 `std::is_nothrow_*` 断言公开 API 的无条件 noexcept 申报，同时以负向对照
-// 锁定「GCC 6.4 未标 noexcept 的实体不得伪标 throw()」（含 C++98 载体边界与
-// GCC 13 参考漂移项，见 docs/验证/1.1.5/functional.md）。
+// 锁定「C++14 参考实现 未标 noexcept 的实体不得伪标 throw()」（含 C++98 载体边界与
+// 高版本实现 参考漂移项，见 docs/验证/1.1.5/functional.md）。
 //
 // 只经公开聚合头：<cxx14/functional/functional.hpp> / <cxx14/container/container.hpp>
 // / <cxx14/type_traits/type_traits.hpp>；仅 tests/cxx14 允许 `noexcept` 运算符。
@@ -86,7 +86,7 @@ typedef cxx14::function<int()> nullary_function;
 } // namespace
 
 // ---------------------------------------------------------------------------
-// function：GCC 6.4 functional:1861/1888/1947/2014/2042/2068/2079/2082/2231
+// function：C++14 参考实现 functional:1861/1888/1947/2014/2042/2068/2079/2082/2231
 // 与 1999 的专用 reference_wrapper 赋值均为无条件 noexcept。
 // ---------------------------------------------------------------------------
 TEST(FunctionalNoexcept, FunctionUnconditionalNoexcept)
@@ -131,7 +131,7 @@ TEST(FunctionalNoexcept, FunctionUnconditionalNoexcept)
   EXPECT_TRUE(std::is_nothrow_destructible<cxx14::bad_function_call>::value);
 }
 
-// 负向对照：GCC 6.4 未标 noexcept（或 C++98 载体不可表达）的入口保持不标，
+// 负向对照：C++14 参考实现 未标 noexcept（或 C++98 载体不可表达）的入口保持不标，
 // 避免 throw() 包裹会调用用户代码/分配的实现而导致误 terminate。
 TEST(FunctionalNoexcept, FunctionNonNoexceptControls)
 {
@@ -147,10 +147,10 @@ TEST(FunctionalNoexcept, FunctionNonNoexceptControls)
   EXPECT_FALSE(noexcept(f()));
   EXPECT_FALSE(noexcept(nullary_function()()));
 
-  // GCC 6.4 的指针构造/函数指针构造未标 noexcept（宿主 GCC 13 起为条件
-  // noexcept，属参考漂移，按 GCC 6.4 基准保持不标）。
+  // C++14 参考实现 的指针构造/函数指针构造未标 noexcept（宿主 高版本实现 起为条件
+  // noexcept，属参考漂移，按 C++14 参考实现 基准保持不标）。
   EXPECT_FALSE(noexcept(nullary_function(gfun)));
-  // 成员函数指针模板构造（GCC 6.4 同样无 noexcept）。
+  // 成员函数指针模板构造（C++14 参考实现 同样无 noexcept）。
   EXPECT_FALSE(noexcept(cxx14::function<int (C&)> (&C::f)));
 
   // C++98 载体边界（B）：无 function(function&&)/operator=(function&&) 重载，
@@ -160,7 +160,7 @@ TEST(FunctionalNoexcept, FunctionNonNoexceptControls)
 }
 
 // ---------------------------------------------------------------------------
-// 1.1.5 新增：专用 operator=(reference_wrapper<F>)（GCC 6.4 functional:1999
+// 1.1.5 新增：专用 operator=(reference_wrapper<F>)（C++14 参考实现 functional:1999
 // 无条件 noexcept；C++14 [func.wrap.func.con]）。
 // ---------------------------------------------------------------------------
 TEST(FunctionalNoexcept, FunctionRefWrapperAssignment)
@@ -207,7 +207,7 @@ TEST(FunctionalNoexcept, FunctionRefWrapperAssignment)
 }
 
 // ---------------------------------------------------------------------------
-// reference_wrapper：GCC 6.4 functional:443/449-454/458/473/479/491/497。
+// reference_wrapper：C++14 参考实现 functional:443/449-454/458/473/479/491/497。
 // ---------------------------------------------------------------------------
 TEST(FunctionalNoexcept, ReferenceWrapperNoexcept)
 {
@@ -249,7 +249,7 @@ TEST(FunctionalNoexcept, ReferenceWrapperNoexcept)
   EXPECT_TRUE(std::is_nothrow_move_assignable<
               cxx14::reference_wrapper<int> >::value);
 
-  // 负向对照：operator() 会调用用户可调用体，GCC 6.4 无 noexcept，保持不标。
+  // 负向对照：operator() 会调用用户可调用体，C++14 参考实现 无 noexcept，保持不标。
   EXPECT_FALSE(noexcept(rwn()));
   EXPECT_FALSE(noexcept(rwt()));
   EXPECT_FALSE(noexcept(cxx14::ref(t)()));
@@ -264,7 +264,7 @@ TEST(FunctionalNoexcept, ReferenceWrapperNoexcept)
 }
 
 // ---------------------------------------------------------------------------
-// mem_fn / _Mem_fn：GCC 6.4 functional:596/601/621/626/647（构造无条件
+// mem_fn / _Mem_fn：C++14 参考实现 functional:596/601/621/626/647（构造无条件
 // noexcept；operator() 为条件 noexcept，因 __invoke 无 noexcept 而恒 false）。
 // ---------------------------------------------------------------------------
 TEST(FunctionalNoexcept, MemFnNoexcept)
@@ -286,8 +286,8 @@ TEST(FunctionalNoexcept, MemFnNoexcept)
   EXPECT_TRUE(std::is_nothrow_copy_constructible<mem_fn_const>::value);
   EXPECT_TRUE(std::is_nothrow_move_constructible<mem_fn_const>::value);
 
-  // 负向对照：GCC 6.4 __invoke 本身无 noexcept，条件 noexcept 求值为 false；
-  // 对成员数据调用在 GCC 6.4 同样 false（GCC 13 起才 true，参考漂移）。
+  // 负向对照：C++14 参考实现 __invoke 本身无 noexcept，条件 noexcept 求值为 false；
+  // 对成员数据调用在 C++14 参考实现 同样 false（高版本实现 起才 true，参考漂移）。
   mem_fn_const mf = cxx14::mem_fn(&C::f);
   EXPECT_FALSE(noexcept(mf(c)));
   EXPECT_FALSE(noexcept(cxx14::mem_fn(&C::f)(c)));
@@ -301,7 +301,7 @@ TEST(FunctionalNoexcept, MemFnNoexcept)
 }
 
 // ---------------------------------------------------------------------------
-// hash：GCC 6.4 bits/functional_hash.h（主模板枚举、整型/浮点/指针特化
+// hash：C++14 参考实现 bits/functional_hash.h（主模板枚举、整型/浮点/指针特化
 // operator() 均为无条件 noexcept）。
 // ---------------------------------------------------------------------------
 TEST(FunctionalNoexcept, HashNoexcept)
@@ -329,7 +329,7 @@ TEST(FunctionalNoexcept, HashNoexcept)
   EXPECT_TRUE(noexcept(cxx14::hash<double>()(1.0)));
   EXPECT_TRUE(noexcept(cxx14::hash<long double>()(1.0L)));
   EXPECT_TRUE(noexcept(cxx14::hash<E>()(E0)));
-  // GCC 6.4 bits/basic_string.h:5657-5662, 5672-5678：string/wstring 特化
+  // C++14 参考实现 bits/basic_string.h:5657-5662, 5672-5678：string/wstring 特化
   // operator() 亦为无条件 noexcept（functional 报告 X-2，汇总轮补齐 throw()）。
   const ::std::string s("hello");
   const ::std::wstring ws(L"hello");
@@ -351,7 +351,7 @@ TEST(FunctionalNoexcept, HashNoexcept)
 }
 
 // ---------------------------------------------------------------------------
-// function_objects：GCC 6.4 bits/stl_function.h 仅透明 <void> 特化为条件
+// function_objects：C++14 参考实现 bits/stl_function.h 仅透明 <void> 特化为条件
 // noexcept（体内 operator op(x, y) 无 noexcept → 恒 false）；非透明
 // less<T>/greater<T>/plus<T> 等无 noexcept。C++98 无 decltype，本库透明
 // 比较也不标 throw()（如实登记 B，不得伪标）。

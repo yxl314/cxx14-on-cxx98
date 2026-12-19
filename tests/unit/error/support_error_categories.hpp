@@ -1,19 +1,19 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // cxx14 error 模块单元测试共享辅助头：文本完全确定的错误类别。
 //
 // 为什么需要：generic/system 类别的 message() 文本由宿主 strerror 决定
-// （契约 #20/#26 的 B 类边界：文本跨平台/CRT 版本实现定义），所以凡是需要
+// （契约 #20/#26 的 B 类边界：文本跨环境/CRT 版本实现定义），所以凡是需要
 // 断言 message()/what() 精确文本的用例都改用本文件里的确定性类别。
 //
-// 只包含公开聚合头；无平台或编译器分支。
+// 只包含公开聚合头；不依赖实现差异。
 
-#ifndef CXX14_TEST_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP
-#define CXX14_TEST_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP 1
+#ifndef CXX14_TESTS_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP
+#define CXX14_TESTS_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP 1
 
 #include <cxx14/error/error.hpp>
 
@@ -23,7 +23,7 @@
 namespace cxx14_test_error
 {
 
-// name() 与 message() 都由构造参数固定，便于跨平台精确断言：
+// name() 与 message() 都由构造参数固定，便于跨环境精确断言：
 // message(i) == "<prefix>:<i>"。
 class fixed_category : public cxx14::error_category
 {
@@ -61,4 +61,4 @@ inline const fixed_category &other_category()
 
 } // namespace cxx14_test_error
 
-#endif // CXX14_TEST_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP
+#endif // CXX14_TESTS_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP

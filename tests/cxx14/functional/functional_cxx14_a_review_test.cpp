@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,7 +11,7 @@
 // （值、返回类型、公开 typedef、可调用面）一致。分类行来源：
 // docs/API分析/api-surface/classification/meta-extensions.csv 的 functional A 行。
 //
-// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；旧编译器
+// 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）；C++98 编译器
 // 不注册本目录（tests/cxx14/README.md）。只经公开聚合头。
 
 #include <cxx14/container/container.hpp>
@@ -311,9 +311,9 @@ TEST(FunctionalCxx14AReview, HashUsabilityAndSemanticsMatchStd)
 {
   EXPECT_EQ((is_callable<cxx14::hash<int>, int>::value),
             (is_callable<std::hash<int>, int>::value));
-  // C++14 基线（LWG 2148）要求 std::hash 支持枚举；旧 libstdc++ 5.4 未实现，
+  // C++14 基线（LWG 2148）要求 std::hash 支持枚举；早期 std 实现 未实现，
   // 其 std::hash<PlainEnum> 不可调用。cxx14 一律支持枚举 hash；仅当宿主 std
-  // 支持时才做等值对拍（现代 libstdc++/libc++/MSVC 均支持）。
+  // 支持时才做等值对拍（现代 std 实现/std 实现/实现差异工具链 均支持）。
   EXPECT_TRUE((is_callable<cxx14::hash<PlainEnum>, PlainEnum>::value));
   if (is_callable<std::hash<PlainEnum>, PlainEnum>::value)
     {

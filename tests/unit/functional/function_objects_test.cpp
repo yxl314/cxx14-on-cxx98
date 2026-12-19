@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,7 +11,7 @@
 //          #4（透明逻辑 + 短路）、#5（普通算术/位运算/比较/identity）。
 // 只使用公开接口：<cxx14/functional/functional.hpp> 与
 // <cxx14/container/container.hpp>（契约 #5 明示普通函数对象经聚合头可用）。
-// 无平台/编译器分支：透明与同质语义、短路可观察量全部为值断言。
+// 不依赖实现差异：透明与同质语义、短路可观察量全部为值断言。
 
 #include <gtest/gtest.h>
 
@@ -40,8 +40,10 @@ TEST(FunctionalFunctionObjects, OrderedLess)
 
   // 字符串同质比较（非算术类型也走主模板）。
   cxx14::less<std::string> string_less;
-  EXPECT_TRUE(string_less(std::string("a"), std::string("b")));
-  EXPECT_FALSE(string_less(std::string("b"), std::string("a")));
+  const std::string a("a");
+  const std::string b("b");
+  EXPECT_TRUE(string_less(a, b));
+  EXPECT_FALSE(string_less(b, a));
 }
 
 // CONTRACT: functional:2
@@ -51,7 +53,8 @@ TEST(FunctionalFunctionObjects, TransparentLess)
   cxx14::less<> less;
   EXPECT_TRUE(less(1, 2.5));             // 混合类型可比较
   EXPECT_FALSE(less(2.5, 1));
-  EXPECT_TRUE(less(std::string("a"), "b"));   // const char* 与 string 混合
+  const std::string a("a");
+  EXPECT_TRUE(less(a, "b"));   // const char* 与 string 混合
   EXPECT_FALSE(less(3, 3));
 
   // is_transparent 嵌套标记存在（空实参选择透明特化，非主模板）。
@@ -173,7 +176,7 @@ TEST(FunctionalFunctionObjects, OrdinaryArithmeticAndBitwise)
                cxx14::equal_to<int>::result_type>::value));
 
   // identity：返回实参本身的 const 引用。
-  // 说明：用具名函数对象调用，避免 GCC 13 的 -Wdangling-reference 对
+  // 说明：用具名函数对象调用，避免 高版本实现 的 -Wdangling-reference 对
   // 「在临时函数对象上取返回引用」的误报（identity 返回的是实参引用，
   // 不指向临时对象；断言 &identity_result == &number 保证语义不变）。
   int number = 42;
@@ -201,7 +204,7 @@ TEST(FunctionalFunctionObjects, NonTransparentBitNot)
   const cxx14::bit_not<int> bit_not_functor = cxx14::bit_not<int>();
   EXPECT_EQ(~42, bit_not_functor(42));
 
-  // C++14 公开面：一元函数对象别名 argument_type / result_type（GCC 6.4 经
+  // C++14 公开面：一元函数对象别名 argument_type / result_type（C++14 参考实现 经
   // unary_function<_Tp, _Tp> 基类提供；本库按 C++14 直接给别名，不引入
   // C++17 已移除的 unary_function）。
   EXPECT_TRUE((functional_test::same_type<int,

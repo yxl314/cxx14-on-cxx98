@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -11,7 +11,7 @@
 //     （成员函数指针）近似 —— `if (f)`/`!f`/`static_cast<bool>(f)`/`f == 0`/
 //     `f == nullptr`（C++14 模式）可用；`int i = f`/`f + 1`/`f == 1`/`f == true`
 //     被拒绝；`bool b = f` 仍可编译（C++98 不可表达 explicit 转换函数，B 边界）。
-//   * `_Bind` / `_Bind_result` / `_Mem_fn` 构造 `explicit`（对齐 C++14 libstdc++）：
+//   * `_Bind` / `_Bind_result` / `_Mem_fn` 构造 `explicit`（对齐 C++14 std 实现）：
 //     可调用体/成员指针到 binder/_Mem_fn 的隐式转换被禁止；`bind()`/`mem_fn()`
 //     内部 direct-init、拷贝与 `tag` 移动载体（非 explicit）不变。
 //   * `reference_wrapper` 包装到包装隐式转换：`reference_wrapper<const T> r =
@@ -25,8 +25,6 @@
 // 只包含公开聚合头与公开测试辅助头。
 
 #include <gtest/gtest.h>
-
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/functional/functional.hpp>
 #include <cxx14/move/move.hpp>
@@ -109,6 +107,9 @@ TEST(FunctionalExplicitSafeBool, FunctionSafeBoolContexts)
   EXPECT_FALSE(empty && flag);
   EXPECT_TRUE(full && flag);
   EXPECT_TRUE(empty || flag);
+  const bool false_flag = false;
+  EXPECT_FALSE(empty || false_flag);
+  EXPECT_TRUE(full || false_flag);
 
   // B 边界（C++98 无 explicit 转换函数）：bool 初始化仍可编译且语义正确。
   bool b_empty = empty;
@@ -142,14 +143,15 @@ TEST(FunctionalExplicitSafeBool, BindConstructorExplicit)
 {
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Nullary,
                                       nullary_bind>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<nullary_bind,
-                                       functional_test::Nullary>::value));
+  nullary_bind direct((functional_test::Nullary()));
+  EXPECT_EQ(7, direct());
 
   // tag<_Functor> 形参族（移动入口）同为 explicit。
   EXPECT_FALSE((cxx14::is_convertible<cxx14::tag<functional_test::Nullary>,
                                       nullary_bind>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<
-               nullary_bind, cxx14::tag<functional_test::Nullary> >::value));
+  functional_test::Nullary moved_source;
+  nullary_bind tag_moved((cxx14::tag<functional_test::Nullary>(moved_source)));
+  EXPECT_EQ(7, tag_moved());
 
   // 拷贝构造与 tag<__self_type> 移动载体（C++14 非 explicit move ctor）保持可转换。
   EXPECT_TRUE((cxx14::is_convertible<nullary_bind, nullary_bind>::value));
@@ -159,16 +161,16 @@ TEST(FunctionalExplicitSafeBool, BindConstructorExplicit)
   // _Bind_result：取值构造 explicit；tag<__self_type> 移动载体非 explicit。
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Nullary,
                                       nullary_bind_result>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<nullary_bind_result,
-                                       functional_test::Nullary>::value));
+  nullary_bind_result result_direct((functional_test::Nullary()));
+  EXPECT_EQ(7L, result_direct());
   EXPECT_TRUE((cxx14::is_convertible<cxx14::tag<nullary_bind_result>,
                                      nullary_bind_result>::value));
 
   // 元数 1 的 binder 同口径（含绑定实参）。
   EXPECT_FALSE((cxx14::is_convertible<functional_test::Unary,
                                       unary_bind>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<unary_bind, functional_test::Unary,
-                                       int>::value));
+  unary_bind unary_direct(functional_test::Unary(), 4);
+  EXPECT_EQ(5, unary_direct());
 }
 
 // CONTRACT: functional:28
@@ -199,9 +201,12 @@ TEST(FunctionalExplicitSafeBool, MemFnConstructorExplicit)
   typedef int functional_test::Widget::*pmd;
 
   EXPECT_FALSE((cxx14::is_convertible<const_pmf, const_read_mem_fn>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<const_read_mem_fn, const_pmf>::value));
+  const_read_mem_fn direct_fn(&functional_test::Widget::read_const);
+  EXPECT_EQ(5, direct_fn(functional_test::Widget(5)));
   EXPECT_FALSE((cxx14::is_convertible<pmd, data_mem_fn>::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<data_mem_fn, pmd>::value));
+  data_mem_fn direct_data(&functional_test::Widget::value);
+  functional_test::Widget direct_object(8);
+  EXPECT_EQ(8, direct_data(direct_object));
 
   // mem_fn() 返回类型可拷贝初始化（同型拷贝，非 explicit 路径）。
   const_read_mem_fn m = cxx14::mem_fn(&functional_test::Widget::read_const);

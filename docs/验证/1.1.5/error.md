@@ -238,3 +238,46 @@ python3 tools/run_negative_tests.py --repo . --module error --jobs 2  # 16 项�
 > **五机汇总轮补充（2026-12-19）**：macOS AppleClang/libc++ 编译本 C++14 测试时暴露两处 libstdc++ 扩展依赖，已改为只校验本库侧、不与宿主 std 对拍：① `std::exception_ptr` 成员 `swap` 非 C++14 标准 API（libc++ 未提供；cxx14 成员 swap 仍按契约 #8 断言 `noexcept=true`）；② `std::system_error()` 默认构造非 C++14 标准 API（libc++ 未提供；cxx14 默认构造仍断言可抛）。其余 159 项 oracle 对拍与回退断言不变；见 `tests/cxx14/error/error_exception_spec_cxx14_test.cpp` 头部边界说明。五机结果见 `docs/验证/1.1.5-five-machine.md`。
 
 > **五机汇总轮补充 2（2026-12-19，MSVC）**：`ErrorExceptionSpecCxx14.NothrowSurfaceMatchesStd` 中 `std::system_error::what()` 的 noexcept 随宿主 STL（MSVC STL 未标；libstdc++/libc++ 标），而 `cxx14::system_error::what()` 继承宿主 `std::runtime_error` 不覆写；已删除该条 `CXX14_ERROR_SPEC_NOTHROW` 对拍（`code()` 与析构仍保留；构造可抛见 MayThrow 测试）。`MayThrowSurfaceMatchesStd` 中 `std::swap(exception_ptr)` 与 `std::exception_ptr` 成员 swap 对拍已改为仅断言 cxx14 侧（见上一条补充）。
+
+---
+
+## 铁面测试整改（G4，2026-12-19）
+
+依据 `docs/铁面测试规范.md` 与 Lead 补充要求，对 error 测试面（`tests/unit|regression|negative/cxx14/error/**`、`tests/unit/error/support_error_categories.hpp`）执行去闸门、去平台化、std 对拍迁移与标准强制项恢复。基线 `b81b27b5f`，分支 `ver115/iron-g4`。**含 1 处库头修复**（经 Lead 批准）。
+
+### 1. 库修复（标准强制项）
+- `include/cxx14/error/system_error.hpp`：`system_error` 显式覆写 `const char* what() const throw() { return ::std::runtime_error::what(); }`。
+  - 依据：C++14 [syserr.syserr.members] 要求 `system_error::what()` 为 `const noexcept`，返回的 NTBS 须包含 `what_arg` 与 `code().message()`；原先继承宿主 `std::runtime_error::what()`，在宿主未将 `runtime_error::what()` 标为 noexcept 时本库不满足无条件 nothrow。
+  - 合并注意：基线 b81b27b5f 尚无 `CXX14_NOEXCEPT` 宏（Lead 的 noexcept 迁移在 integration 工作树进行中）；合入后该 `throw()` 应随迁移映射为 `CXX14_NOEXCEPT`。
+
+### 2. 删除闸门/宏
+- `tests/unit/error/explicit_safe_bool_test.cpp`：删除 trait_exact include 与 1 处闸门（`is_constructible<_Nested_exception<Payload>, const Payload&>`，L286）。
+- `tests/unit/error/special_members_test.cpp`：删除 trait_exact include 与 7 处闸门（L183/211/300/368-372：`error_category` 拷贝赋值、`exception_ptr`/`nested_exception` 默认构造、`TraitMatrix` 5 项默认构造）。
+- `tests/cxx14/error/error_exception_spec_cxx14_test.cpp`：保留本地断言宏 `CXX14_ERROR_SPEC_NOTHROW/MAY_THROW/TRAIT`（无分档/无跳过，两方向严格断言不变；Lead 补充允许保留）；删平台/五机降级注释。
+- 本模块测试目录无 `#if/#ifdef/#elif`（除 include guard）、无 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_*`；`support_error_categories.hpp` guard 更名 `CXX14_TESTS_UNIT_ERROR_SUPPORT_ERROR_CATEGORIES_HPP`。
+
+### 3. C++98 侧 std 断言清理与弱化恢复
+- `error_std_exception_hierarchy_test.cpp`：17 个 `std::*` 别名改 `host_*` 别名（`std` 仅作类型/输入），断言行不含 `std::`；弱析取 `integer.before(character) || character.before(integer)` 改为严格前后序断言。
+- `const_api_test.cpp`：`const std::exception&`→`const cxx14::exception&`；弱析取 `(code==condition)||(condition==code)` 改严格双向相等断言；`std::string` 仅作输入数据。
+- `value_category_test.cpp`：`what.find(...) != std::string::npos` → `EXPECT_LT(what.find(...), what.size())`；基类改 `cxx14::exception`。
+- `error_smoke_test.cpp`：`std::exception` 别名→`host_exception` 别名；诊断文字去 `std::`。
+- `special_members_test.cpp`：`std::string` 比较改 `EXPECT_STREQ`；`std::exception` 基类指针改 `cxx14::exception`；`std::runtime_error` 抛掷改 `cxx14::runtime_error`；`throw_with_nested` 参数改 `cxx14::runtime_error`。
+- `error_system_error_test.cpp`：`std::string`→`host_string` 别名，断言直接对 `what()` 文本/前缀/错误码消息做相等断言；诊断文字去 `std::`。
+
+### 4. C++14 侧标准强制项恢复（error_exception_spec_cxx14_test.cpp）
+- **`system_error::what()`**：恢复严格标准断言 `EXPECT_TRUE(noexcept(std::declval<const cxx14::system_error&>().what()))`（原为 1.1.5 五机规避而删除的 std 对拍/注释）；因部分 std 实现未把 `std::system_error::what()` 标 noexcept，故采用直接断言库满足 [syserr.syserr.members]，不做跨全部宿主的 std 对拍；运行期已断言 `"context: " + code.message()` 文本。
+- **`exception_ptr` swap 家族**：C++14 [propagation] 仅规定 `exception_ptr` 为 NullablePointer 类，不规定成员 `swap` 与 `std::swap` 的 noexcept；`std::swap(exception_ptr&, exception_ptr&)` 的 noexcept 在 libstdc++（false）与 libc++/MSVC（true，且 libc++ 无成员 swap）间漂移。故：成员 `swap`（本库 `throw()`）与 ADL 自由 `swap`（本库非 noexcept，同 GCC 6.4 参考）仅做本库直接断言；并新增 `EXPECT_TRUE(noexcept(std::swap(std::declval<cxx14::exception_ptr&>(), std::declval<cxx14::exception_ptr&>())))` 直接断言本库经标准 `std::swap` 的无抛性（标准未规定项统一直接断言登记）。
+- **`system_error()` 默认构造**：C++14 `system_error` 无默认构造（本库为扩展）；保持 `EXPECT_FALSE(noexcept(cxx14::system_error()))` 直接断言，不与 `std::system_error` 对拍。
+- 新增 `TEST(ErrorExceptionSpecCxx14, AliasIdentityMatchesHostStd)`：`exception`/`bad_exception`/`type_info`/`nothrow_t`/`new_handler`/`terminate_handler` 为宿主 std 别名，`system_error` 派生自宿主 `exception`/`runtime_error`（C++14 模式严格对拍）。
+- `CXX14_ERROR_SPEC_*` 全面保留：无条件 nothrow 项对拍 `noexcept(ours)==noexcept(std)==true`，可抛项为 `false`，trait 等值断言不放松。
+
+### 5. 跨模块/风险
+- `tests/unit/error/error_exception_ptr_test.cpp` 中 C 类旧环境边界改用中性说明（库扩展/实现差异），`CXX14_EXCEPTION_TYPE_CXA` 为库扩展宏保留。
+- 旧 1.1.5 报告中 `what()` / `std::swap(exception_ptr)` / `system_error()` 的“五机弱化”说明由本节取代；库头修复需与 Lead 的 `CXX14_NOEXCEPT` 迁移合并（`throw()`→`CXX14_NOEXCEPT`）。
+
+### 验证
+- 构建目录：`/home/honor/桌面/tmp/cxx14-iron-builds/g4`（CMake+Ninja，Debug，`-DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_INFRA_TESTS=OFF -DCXX14_ENABLE_API_GUARD=OFF`；基线 b81b27b5f）。
+- 本模块相关 52 项测试（functional/utility/error × unit/regression/cxx14）全部通过：`100% tests passed, 0 tests failed out of 52`。
+- 新增/改动 C++14 TU 在 g++ 13 与 clang++ 18 的 `-std=c++14 -pedantic-errors -Wall -Wextra -Werror` 下语法干净；改动 C++98 TU 在 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 下语法通过。
+- 严格档残余告警（基线既有，非本轮断言口径）：`unit/functional/noexcept_runtime_test.cpp`（C++11 `long long` 字面量）、`unit/functional/rvalue_call_test.cpp`、`unit/utility/const_volatile_mutable_test.cpp`、`unit/utility/ref_value_test.cpp`（GCC 13 `-Wdangling-reference` 误报）、`unit/utility/conversion_safety_test.cpp`（clang 字面量窄化）、`unit/utility/special_members_test.cpp`（clang 自赋值）等；未改动其断言语义。
+- 负向测试文件仅做注释平台词中性化，未改动 `// expect-error` 指令。

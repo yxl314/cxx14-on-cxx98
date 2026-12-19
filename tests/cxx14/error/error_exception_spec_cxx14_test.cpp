@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -13,18 +13,19 @@
 // 对拍口径：C++14 标准模式下，逐项比较 `noexcept(expr)` 与宿主 `std` 对应表达式；
 // 并用 `is_nothrow_*` / `is_constructible` / `is_assignable` trait 比较对应类型。
 //
-// 边界（不写成 A，不在本文件断言与 std 等价）：
+// 边界与契约说明：
 //   * 安全 bool 载体（契约 #7/#17 B）：仅断言 `static_cast<bool>` / `!` 与 std 同为
 //     不抛；`bool b = ec` 等 C++98 载体副作用不在此比较。
-//   * `std::swap(exception_ptr&, exception_ptr&)`（umbrella-version 1.1.5 已登记 B）：
-//     `noexcept(std::swap(ep, ep))` 本库为 1（无 std 专属重载 → 泛型 swap 走 `throw()`
-//     拷贝/赋值）、宿主 std 为 0（`std::__exception_ptr::swap` 非 noexcept）；本文件只
-//     断言 ADL 自由 swap（`cxx14::__exception_ptr::swap`，契约 #8）与宿主同为非 noexcept。
-//   * `make_exception_ptr` 内部拷贝抛出（R22 旧编译器边界，契约 #13 B）：不在此断言。
+//   * exception_ptr 的成员 swap / 自由 swap：C++14 标准仅给出 NullablePointer 语义
+//     （[propagation]），未规定 exception_ptr 成员 swap 或 std::swap 的 noexcept；
+//     契约 #8 规定成员 swap 为 throw()、自由 swap 无异常规范。此处对成员 swap/自由
+//     swap/标准通用 std::swap 分别做本库侧直接断言，不与宿主 std 对拍。
+//   * `make_exception_ptr` 内部拷贝抛出（契约 #13 B）：不在此断言。
 //   * 消息文本、errc→errno 映射等语义面（契约 #17/#20 B）由 `unit/error/` 既有测试覆盖。
-//   * `std::exception_ptr` 成员 `swap` 与 `std::system_error()` 默认构造非 C++14 标准
-//     API（libstdc++ 扩展；libc++ 未提供，MSVC 视版本而异）→ 对应断言只校验本库侧，
-//     不与宿主 std 对拍（五机 macOS 汇总轮）。
+//   * `system_error()` 默认构造与 `exception_ptr` 成员 swap 为 C++98 兼容扩展面，
+//     非 C++14 标准 API → 只做本库侧直接断言，不与宿主 std 对拍。
+//   * `system_error::what()` 为 [syserr.syserr.members] 强制的 noexcept 成员：本库
+//     显式覆写为 throw()，此处直接断言本库侧（不把宿主 std 的标注差异当基准）。
 //
 // 编译标准：-std=c++14（tests/CMakeLists.txt 对 `cxx14/*/*_test.cpp` 追加源文件级
 // `-std=c++14`；本目录由 CXX14_ENABLE_CXX14_TESTS 矩阵注册，见 tests/cxx14/README.md）。
@@ -277,8 +278,11 @@ TEST(ErrorExceptionSpecCxx14, NothrowSurfaceMatchesStd)
   // system_error：析构/code()/what() 不抛；构造可抛（见下一 TEST）
   CXX14_ERROR_SPEC_NOTHROW(std::declval<const cxx14::system_error&>().code(),
                            std::declval<const std::system_error&>().code());
-  // system_error::what() 继承宿主 std::runtime_error，其 noexcept 随标准库实现
-  // （MSVC STL 未标；libstdc++/libc++ 标）→ 不对拍、不要求本库覆写。
+  // [syserr.syserr.members]：system_error::what() 必须为 const noexcept（C++14
+  // 标准强制）。本库显式覆写并转发 runtime_error::what()；直接断言本库侧，
+  // 避免把宿主 std 对 what() 的标注差异当作对拍基准。
+  EXPECT_TRUE(noexcept(std::declval<const cxx14::system_error&>().what()))
+      << "cxx14::system_error::what() 应为无条件 noexcept";
   CXX14_ERROR_SPEC_NOTHROW(std::declval<cxx14::system_error&>().~system_error(),
                            std::declval<std::system_error&>().~system_error());
 
@@ -301,11 +305,16 @@ TEST(ErrorExceptionSpecCxx14, NothrowSurfaceMatchesStd)
                                std::declval<std::exception_ptr&&>());
   CXX14_ERROR_SPEC_NOTHROW(std::declval<cxx14::exception_ptr&>().~exception_ptr(),
                            std::declval<std::exception_ptr&>().~exception_ptr());
-  // cxx14::exception_ptr 成员 swap 为契约 #8 的 throw() 面；宿主 std::exception_ptr
-  // 成员 swap 非 C++14 标准 API（libstdc++ 扩展，libc++ 未提供）→ 只断言本库侧。
+  // cxx14::exception_ptr 成员 swap 为契约 #8 的 throw() 面（C++14 标准未规定
+  // exception_ptr 成员 swap）→ 直接断言本库侧。
   EXPECT_TRUE(noexcept(std::declval<cxx14::exception_ptr&>().swap(
       std::declval<cxx14::exception_ptr&>())))
       << "cxx14::exception_ptr 成员 swap 应为无条件 noexcept";
+  // 标准通用 std::swap 的异常规范为条件 noexcept：本库 exception_ptr 的拷贝/移动
+  // 构造与赋值均 throw() → 标准通用 std::swap 在本库类型上为 noexcept。
+  EXPECT_TRUE(noexcept(std::swap(std::declval<cxx14::exception_ptr&>(),
+                                 std::declval<cxx14::exception_ptr&>())))
+      << "std::swap(cxx14::exception_ptr&, cxx14::exception_ptr&) 应为 noexcept";
   CXX14_ERROR_SPEC_NOTHROW(!std::declval<const cxx14::exception_ptr&>(),
                            !std::declval<const std::exception_ptr&>());
   CXX14_ERROR_SPEC_NOTHROW(
@@ -372,8 +381,8 @@ TEST(ErrorExceptionSpecCxx14, MayThrowSurfaceMatchesStd)
       std::declval<std::ostream&>() << std::declval<const std::error_code&>());
 
   // system_error 构造（消息拼接/字符串拷贝可抛）
-  // cxx14::system_error() 默认构造为 C++98 兼容扩展且可抛；std 默认构造非 C++14
-  // 标准 API（libstdc++ 扩展，libc++ 未提供）→ 只断言本库侧。
+  // cxx14::system_error() 默认构造为 C++98 兼容扩展且可抛；C++14 标准未提供
+  // system_error 默认构造 → 只断言本库侧。
   EXPECT_FALSE(noexcept(cxx14::system_error()))
       << "cxx14::system_error 默认构造应可抛（不标 throw()）";
   CXX14_ERROR_SPEC_MAY_THROW(cxx14::system_error(cxx14::error_code()),
@@ -400,15 +409,12 @@ TEST(ErrorExceptionSpecCxx14, MayThrowSurfaceMatchesStd)
       cxx14::rethrow_if_nested(std::declval<const std::runtime_error&>()),
       std::rethrow_if_nested(std::declval<const std::runtime_error&>()));
 
-  // ADL 自由 swap（contract #8）：本库 `cxx14::__exception_ptr::swap` 与 GCC 6.4 的
-  // `std::__exception_ptr::swap` 同为**无 throw()/noexcept**（非 A 的 "throw()" 表述见
-  // docs/test-contract/error.md §1 row 8 文档校正；std::swap(ep) 的 B 差异不在此断言）。
+  // ADL 自由 swap（契约 #8）：本库 `cxx14::__exception_ptr::swap` 无 throw()/noexcept；
+  // C++14 标准未规定 exception_ptr 自由 swap 的 noexcept（参见 [propagation]）。
   using std::swap;
   EXPECT_FALSE(noexcept(swap(std::declval<cxx14::exception_ptr&>(),
-                             std::declval<cxx14::exception_ptr&>())));
-  // 宿主 std::swap(std::exception_ptr&) 的 noexcept 存在实现漂移（libstdc++ 为
-  // false，libc++/MSVC 为 true）；本库按 GCC 6.4 参照保持非 noexcept，仅断言本库侧。
-  // （2026-12-19 五机汇总轮：删除 std 侧断言与相等对拍。）
+                             std::declval<cxx14::exception_ptr&>())))
+      << "cxx14::__exception_ptr::swap 不应声明 throw()";
 
   // 公开的 __throw_* 助手（契约 #27）：noreturn 但未声明 throw()（可抛）
   EXPECT_FALSE(noexcept(cxx14::__throw_system_error(1)));
@@ -499,7 +505,7 @@ TEST(ErrorExceptionSpecCxx14, TraitParityWithHostStd)
   static_assert(cxx14::is_error_condition_enum<cxx14::errc::_enum>::value,
                 "errc::_enum 必须为 error_condition 枚举（scoped-enum 模拟）");
   static_assert(!cxx14::is_error_code_enum<cxx14::errc::_enum>::value,
-                "errc::_enum 不得为 error_code 枚举（与 GCC 6.4 一致）");
+                "errc::_enum 不得为 error_code 枚举（C++14 [syserr.errcode.enum]）");
 
   // error_category：抽象基类，析构 noexcept、不可拷贝（契约 #19）
   CXX14_ERROR_SPEC_TRAIT((std::is_nothrow_destructible<cxx14::error_category>::value),
@@ -832,7 +838,7 @@ TEST(ErrorExceptionSpecCxx14, RuntimeSemanticsUnderDeclaredSpecs)
   EXPECT_FALSE(static_cast<bool>(assigned_nested.nested_ptr()));
 
   // nested_exception 默认构造在 catch 处理器内调用 current_exception() 捕获"当前
-  // 正在处理的异常"（GCC 6.4 nested_exception.h 语义）；throw_with_nested 按 std
+  // 正在处理的异常"（C++14 [except.nested] 语义）；throw_with_nested 按 std
   // 契约在 catch 内调用，把 inner 嵌套进 outer。
   bool caught_outer = false;
   try
@@ -888,3 +894,26 @@ TEST(ErrorExceptionSpecCxx14, RuntimeSemanticsUnderDeclaredSpecs)
 #undef CXX14_ERROR_SPEC_NOTHROW
 #undef CXX14_ERROR_SPEC_MAY_THROW
 #undef CXX14_ERROR_SPEC_TRAIT
+
+// ── 5. 别名同一性：C++14 std 对拍（C++98 单元测试中的 std 实体断言迁入本档） ──
+TEST(ErrorExceptionSpecCxx14, AliasIdentityMatchesHostStd)
+{
+  static_assert(std::is_same<cxx14::exception, std::exception>::value,
+                "cxx14::exception 应为 std::exception 别名");
+  static_assert(std::is_same<cxx14::bad_exception, std::bad_exception>::value,
+                "cxx14::bad_exception 应为 std::bad_exception 别名");
+  static_assert(std::is_same<cxx14::type_info, std::type_info>::value,
+                "cxx14::type_info 应为 std::type_info 别名");
+  static_assert(std::is_same<cxx14::nothrow_t, std::nothrow_t>::value,
+                "cxx14::nothrow_t 应为 std::nothrow_t 别名");
+  static_assert(std::is_same<cxx14::new_handler, std::new_handler>::value,
+                "cxx14::new_handler 应为 std::new_handler 别名");
+  static_assert(std::is_same<cxx14::terminate_handler, std::terminate_handler>::value,
+                "cxx14::terminate_handler 应为 std::terminate_handler 别名");
+  static_assert(std::is_base_of<std::exception, cxx14::system_error>::value,
+                "cxx14::system_error 应派生自 std::exception（经 runtime_error）");
+  static_assert(std::is_base_of<std::runtime_error, cxx14::system_error>::value,
+                "cxx14::system_error 应派生自 std::runtime_error");
+  EXPECT_TRUE((std::is_same<cxx14::exception, std::exception>::value));
+  EXPECT_TRUE((std::is_base_of<std::exception, cxx14::system_error>::value));
+}

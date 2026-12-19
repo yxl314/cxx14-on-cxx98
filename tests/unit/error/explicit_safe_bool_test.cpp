@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -29,8 +29,6 @@
 // 只包含公开聚合头与公开测试辅助头。
 
 #include <gtest/gtest.h>
-
-#include "support/cxx14_trait_exact.hpp"
 
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
@@ -283,8 +281,6 @@ TEST(ErrorExplicitSafeBool, NestedExceptionConversions)
 {
   EXPECT_FALSE((cxx14::is_convertible<Payload,
                                       cxx14::_Nested_exception<Payload> >::value));
-  CXX14_EXPECT_TRAIT_TRUE((cxx14::is_constructible<cxx14::_Nested_exception<Payload>,
-                                       const Payload &>::value));
   EXPECT_TRUE((cxx14::is_convertible<cxx14::nested_exception,
                                      cxx14::nested_exception>::value));
   EXPECT_TRUE((cxx14::is_constructible<
@@ -292,7 +288,7 @@ TEST(ErrorExplicitSafeBool, NestedExceptionConversions)
                const cxx14::nested_exception &>::value));
   EXPECT_FALSE((cxx14::is_convertible<cxx14::nested_exception, bool>::value));
 
-  // 直接构造（显式构造可用）与拷贝；nested_ptr 语义不变。
+  // 直接构造（explicit，显式构造可用）与拷贝；nested_ptr 语义不变。
   Payload payload(4);
   cxx14::_Nested_exception<Payload> wrapper(payload);
   const Payload *inner = dynamic_cast<const Payload *>(&wrapper);

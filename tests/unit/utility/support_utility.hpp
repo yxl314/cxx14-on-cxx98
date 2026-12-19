@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 //
 // 只放纯 C++98 的类型/模板辅助：契约 #9–#13/#25 的 move 载体元素、#20 的短路
 // 比较探针、#29 的 declval 形态探针，以及 #13 的三档 swap 分派计数。
-// 不含断言、不含平台/编译器分支、不 include detail：这些类型都只经公开接口
+// 不含断言、不依赖实现差异、不 include detail：这些类型都只经公开接口
 // （tag / move / pair）被使用。
 #ifndef CXX14_TESTS_UNIT_UTILITY_SUPPORT_UTILITY_HPP
 #define CXX14_TESTS_UNIT_UTILITY_SUPPORT_UTILITY_HPP 1

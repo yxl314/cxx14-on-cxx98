@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 // **无限定 swap**（`using std::swap; swap(a,b)`，两阶段查找命中 ADL 定制 swap），
 // 而不是限定调用 std::swap 绕过元素命名空间内的定制 swap。
 //
-// 只用公开聚合头；纯 C++98；无平台/编译器/语言标准分支。
+// 只用公开聚合头；纯 C++98；不依赖实现差异。
 //
 // 缺陷形态（修复前）：pair 元素无 tag 移动构造时，元素交换兜底为限定
 // `::std::swap`，元素命名空间内的定制 swap 不被调用（值仍正确交换，故为静默

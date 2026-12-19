@@ -515,6 +515,12 @@ class system_error : public ::std::runtime_error
 
   const error_code &
   code() const throw() { return _M_code; }
+
+  // C++14 [syserr.syserr.members] 要求 system_error::what() 为 noexcept；
+  // 宿主 std::runtime_error 的 what() 异常规范在部分实现（如 MSVC STL）
+  // 并非无条件不抛，故显式覆写并返回宿主 runtime_error 的文本。
+  const char *
+  what() const throw() { return ::std::runtime_error::what(); }
 };
 
 // 实现（GCC: libstdc++ src/c++11/system_error.cc 的 C++14 语义；inline）
