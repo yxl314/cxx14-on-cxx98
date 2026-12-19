@@ -7,6 +7,7 @@
 // iterator 模块 bughunt round2 探针 2：distance/advance/next/prev + 归一入口 + traits
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/container/container.hpp>
@@ -21,14 +22,23 @@
 #include <iterator>
 
 
+typedef ::std::vector<int> host_int_vector;
+typedef ::std::vector<int>::iterator host_vector_iterator;
+typedef ::std::list<int>::iterator host_list_iterator;
+typedef ::std::input_iterator_tag host_input_category;
+typedef ::std::forward_iterator_tag host_forward_category;
+typedef ::std::bidirectional_iterator_tag host_bidirectional_category;
+typedef ::std::random_access_iterator_tag host_random_access_category;
+typedef ::std::output_iterator_tag host_output_category;
+
 // 计次迭代器：各档类别，记录 ++/--/+=/- 调用次数
 struct Counters { int inc; int dec; int adv; int sub; Counters() : inc(0), dec(0), adv(0), sub(0) {} };
 static Counters g_c;
 
 struct InIt {
-  typedef std::input_iterator_tag iterator_category;
+  typedef host_input_category iterator_category;
   typedef int value_type;
-  typedef std::ptrdiff_t difference_type;
+  typedef cxx14::ptrdiff_t difference_type;
   typedef int* pointer;
   typedef int& reference;
   int* p;
@@ -42,40 +52,40 @@ struct InIt {
   bool operator!=(const InIt& o) const { return p != o.p; }
 };
 struct FwIt : InIt {
-  typedef std::forward_iterator_tag iterator_category;
+  typedef host_forward_category iterator_category;
   FwIt() {}
   explicit FwIt(int* x) : InIt(x) {}
 };
 struct BiIt : InIt {
-  typedef std::bidirectional_iterator_tag iterator_category;
+  typedef host_bidirectional_category iterator_category;
   BiIt() {}
   explicit BiIt(int* x) : InIt(x) {}
   BiIt& operator--() { --p; ++g_c.dec; return *this; }
   BiIt operator--(int) { BiIt t(*this); --*this; return t; }
 };
 struct RaIt : InIt {
-  typedef std::random_access_iterator_tag iterator_category;
+  typedef host_random_access_category iterator_category;
   RaIt() {}
   explicit RaIt(int* x) : InIt(x) {}
-  RaIt& operator+=(std::ptrdiff_t n) { p += n; ++g_c.adv; return *this; }
-  RaIt& operator-=(std::ptrdiff_t n) { p -= n; ++g_c.adv; return *this; }
-  RaIt operator+(std::ptrdiff_t n) const { RaIt t(*this); t += n; return t; }
-  RaIt operator-(std::ptrdiff_t n) const { RaIt t(*this); t -= n; return t; }
-  std::ptrdiff_t operator-(const RaIt& o) const { ++g_c.sub; return p - o.p; }
+  RaIt& operator+=(cxx14::ptrdiff_t n) { p += n; ++g_c.adv; return *this; }
+  RaIt& operator-=(cxx14::ptrdiff_t n) { p -= n; ++g_c.adv; return *this; }
+  RaIt operator+(cxx14::ptrdiff_t n) const { RaIt t(*this); t += n; return t; }
+  RaIt operator-(cxx14::ptrdiff_t n) const { RaIt t(*this); t -= n; return t; }
+  cxx14::ptrdiff_t operator-(const RaIt& o) const { ++g_c.sub; return p - o.p; }
   RaIt& operator--() { --p; ++g_c.dec; return *this; }
   RaIt operator--(int) { RaIt t(*this); --*this; return t; }
   bool operator<(const RaIt& o) const { return p < o.p; }
   bool operator>(const RaIt& o) const { return p > o.p; }
   bool operator<=(const RaIt& o) const { return p <= o.p; }
   bool operator>=(const RaIt& o) const { return p >= o.p; }
-  int& operator[](std::ptrdiff_t n) const { return p[n]; }
+  int& operator[](cxx14::ptrdiff_t n) const { return p[n]; }
 };
 // 派生自 std tag 的宿主 tag（HUNT-R2-B-01）
-struct MyRaTag : std::random_access_iterator_tag {};
+struct MyRaTag : host_random_access_category {};
 struct DerivedTagIt {
   typedef MyRaTag iterator_category;
   typedef int value_type;
-  typedef std::ptrdiff_t difference_type;
+  typedef cxx14::ptrdiff_t difference_type;
   typedef int* pointer;
   typedef int& reference;
   int* p;
@@ -87,10 +97,10 @@ struct DerivedTagIt {
   DerivedTagIt operator++(int) { DerivedTagIt t(*this); ++*this; return t; }
   DerivedTagIt& operator--() { --p; return *this; }
   DerivedTagIt operator--(int) { DerivedTagIt t(*this); --*this; return t; }
-  DerivedTagIt& operator+=(std::ptrdiff_t n) { p += n; return *this; }
-  DerivedTagIt operator+(std::ptrdiff_t n) const { DerivedTagIt t(*this); t += n; return t; }
-  DerivedTagIt operator-(std::ptrdiff_t n) const { DerivedTagIt t(*this); t.p -= n; return t; }
-  std::ptrdiff_t operator-(const DerivedTagIt& o) const { return p - o.p; }
+  DerivedTagIt& operator+=(cxx14::ptrdiff_t n) { p += n; return *this; }
+  DerivedTagIt operator+(cxx14::ptrdiff_t n) const { DerivedTagIt t(*this); t += n; return t; }
+  DerivedTagIt operator-(cxx14::ptrdiff_t n) const { DerivedTagIt t(*this); t.p -= n; return t; }
+  cxx14::ptrdiff_t operator-(const DerivedTagIt& o) const { return p - o.p; }
   bool operator==(const DerivedTagIt& o) const { return p == o.p; }
   bool operator!=(const DerivedTagIt& o) const { return p != o.p; }
   bool operator<(const DerivedTagIt& o) const { return p < o.p; }
@@ -161,7 +171,7 @@ TEST(HuntR2IteratorOps, DistanceAdvance) {
   EXPECT_TRUE(cxx14::distance(in1, in1) == 0);
 
   // 宿主 std 迭代器
-  std::vector<int> v(6, 1);
+  host_int_vector v(6, 1);
   EXPECT_TRUE(cxx14::distance(v.begin(), v.end()) == 6);
   std::list<int> l(4, 2);
   EXPECT_TRUE(cxx14::distance(l.begin(), l.end()) == 4);
@@ -174,10 +184,10 @@ TEST(HuntR2IteratorOps, DistanceAdvance) {
   std::istreambuf_iterator<char> sb(sin), sbe;
   EXPECT_TRUE(cxx14::distance(sb, sbe) == 3);
   // 宿主 bidi 负向 advance
-  std::list<int>::iterator li = l.end();
+  host_list_iterator li = l.end();
   cxx14::advance(li, -2);
   EXPECT_TRUE(*li == 2);
-  std::vector<int>::iterator vi = v.begin();
+  host_vector_iterator vi = v.begin();
   cxx14::advance(vi, 5);
   EXPECT_TRUE(vi == v.begin() + 5);
 
@@ -200,15 +210,15 @@ TEST(HuntR2IteratorOps, DistanceAdvance) {
 
 TEST(HuntR2IteratorOps, NormalizeEntries) {
   // exact 宿主 tag → 本库 tag
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::input_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_input_category>::type,
                         cxx14::input_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::forward_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_forward_category>::type,
                         cxx14::forward_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::bidirectional_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_bidirectional_category>::type,
                         cxx14::bidirectional_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::random_access_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_random_access_category>::type,
                         cxx14::random_access_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<std::output_iterator_tag>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<host_output_category>::type,
                         cxx14::output_iterator_tag>::value));
   // 派生宿主 tag → 最派生类别
   EXPECT_TRUE((cxx14::is_same<cxx14::normalize_iterator_tag<MyRaTag>::type,
@@ -229,7 +239,7 @@ TEST(HuntR2IteratorOps, NormalizeEntries) {
                         cxx14::input_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<DerivedTagIt>::type,
                         cxx14::random_access_iterator_tag>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<std::vector<int>::iterator>::type,
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<host_vector_iterator>::type,
                         cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_category_t<cxx14::vector<int>::iterator>::type,
                         cxx14::random_access_iterator_tag>::value));
@@ -241,7 +251,7 @@ TEST(HuntR2IteratorOps, NormalizeEntries) {
   RaIt r(a);
   cxx14::random_access_iterator_tag t1 = cxx14::normalize_iterator_category(r);
   (void)t1;
-  std::vector<int> v;
+  host_int_vector v;
   cxx14::random_access_iterator_tag t2 = cxx14::normalize_iterator_category(v.begin());
   (void)t2;
   DerivedTagIt d(a);
@@ -251,7 +261,7 @@ TEST(HuntR2IteratorOps, NormalizeEntries) {
 
 TEST(HuntR2IteratorOps, TraitsMatrix) {
   // 指针
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<int*>::difference_type, std::ptrdiff_t>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<int*>::difference_type, cxx14::ptrdiff_t>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<int*>::reference, int&>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<const int*>::reference, const int&>::value));
   // 适配器五件套
@@ -259,14 +269,14 @@ TEST(HuntR2IteratorOps, TraitsMatrix) {
                         cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::reverse_iterator<int*> >::pointer, int*>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::move_iterator<int*> >::pointer, int*>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::back_insert_iterator<std::vector<int> > >::difference_type, void>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::back_insert_iterator<host_int_vector > >::difference_type, void>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::istream_iterator<int> >::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::ostream_iterator<int> >::difference_type, void>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::istreambuf_iterator<char> >::value_type, char>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<cxx14::ostreambuf_iterator<char> >::value_type, void>::value));
   // 宿主转发
-  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<std::list<int>::iterator>::iterator_category,
-                        std::bidirectional_iterator_tag>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::iterator_traits<host_list_iterator>::iterator_category,
+                        host_bidirectional_category>::value));
 }
 
 TEST(HuntR2IteratorOps, MixedAdapters) {

@@ -27,6 +27,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -240,7 +241,7 @@ TEST(RefBoundary, RefQualifiedMemberBoundary)
   // 插入/流迭代器的非 const 成员在临时对象上同样可调用（无 ref 限定）。
   std::vector<int> container;
   *cxx14::back_inserter(container) = 5;
-  EXPECT_EQ(static_cast<std::size_t>(1), container.size());
+  EXPECT_EQ(static_cast<cxx14::size_t>(1), container.size());
   EXPECT_EQ(5, container[0]);
 
   std::ostringstream output;

@@ -63,7 +63,7 @@ TEST(RangeAccess, ContainerBeginEnd)
   std::string text("ab");
   EXPECT_EQ('a', *cxx14::begin(text));
   *cxx14::begin(text) = 'z';
-  EXPECT_EQ(std::string("zb"), text);
+  EXPECT_EQ("zb", text);
   EXPECT_EQ(2, cxx14::distance(cxx14::begin(text), cxx14::end(text)));
 }
 

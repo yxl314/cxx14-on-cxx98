@@ -6,14 +6,14 @@
 
 // iterator 单元测试 · 1.1.5 异常规范审计（纯 C++98）。
 //
-// 契约：`docs/test-contract/iterator.md`；证据与分档见
+// 契约：`docs/test-contract/iterator.md`；证据见
 // `docs/验证/1.1.5/iterator.md`。本 TU 只锁跨档稳定值：
-//   * `istreambuf_iterator` 默认构造/`istream&`/`streambuf*` 构造、拷贝构造、
-//     析构宣称为不抛；类类型 trait 精确断言受 `CXX14_TEST_TT_TRAIT_EXACT`
-//     门控（旧编译器近似档跳过，现代档逐值精确）；
-//   * `ostreambuf_iterator` `ostream&`/`streambuf*` 构造、拷贝构造、析构不抛，
-//     `failed()` 不抛；该类无默认构造（`is_nothrow_default_constructible` 假）；
+//   * `istreambuf_iterator` 拷贝构造、析构宣称为不抛；
+//   * `ostreambuf_iterator` 拷贝构造、析构不抛，`failed()` 不抛；
+//     该类无默认构造（`is_nothrow_default_constructible` 假）；
 //   * 行为不因异常规范标注而改变（streambuf 迭代器读写、数组/容器 range 访问）。
+// 默认/流/缓冲构造的类类型 trait 精确值（is_nothrow_*）由 C++14 精确档 TU
+// tests/cxx14/iterator/iterator_cxx14_exact_traits_test.cpp 无条件断言。
 // 只使用公开接口；纯 C++98，无平台/编译器/语言标准分支。
 
 #include <gtest/gtest.h>
@@ -27,8 +27,6 @@
 #include <string>
 #include <vector>
 
-#include "support/cxx14_trait_exact.hpp"
-
 namespace
 {
 
@@ -39,22 +37,13 @@ typedef cxx14::ostreambuf_iterator<char> unit_ostreambuf;
 
 TEST(IteratorNoexceptSpec, StreambufIteratorNothrowTraits)
 {
-	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_default_constructible<unit_istreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<unit_istreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<unit_istreambuf>::value));
-	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
-	                                                        std::istream&>::value));
-	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
-	                                                        std::streambuf*>::value));
 
 	EXPECT_FALSE(
 	    (cxx14::is_nothrow_default_constructible<unit_ostreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<unit_ostreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<unit_ostreambuf>::value));
-	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
-	                                                        std::ostream&>::value));
-	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
-	                                                        std::streambuf*>::value));
 }
 
 TEST(IteratorNoexceptSpec, StreambufIteratorBehavior)

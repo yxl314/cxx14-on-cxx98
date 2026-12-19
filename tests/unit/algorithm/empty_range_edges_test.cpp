@@ -14,6 +14,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 #include <cxx14/functional/functional.hpp>
@@ -101,9 +102,9 @@ TEST(AlgorithmEmptyRangeEdges, StablePartitionLargeRangeRecursiveSplit)
       cxx14::stable_partition(values.begin(), values.end(), is_even);
   EXPECT_EQ(200, static_cast<int>(split - values.begin()));
   for (int i = 0; i < 200; ++i)
-    EXPECT_EQ(i * 2, values[static_cast<std::size_t>(i)]);
+    EXPECT_EQ(i * 2, values[static_cast<cxx14::size_t>(i)]);
   for (int i = 0; i < 200; ++i)
-    EXPECT_EQ(i * 2 + 1, values[static_cast<std::size_t>(200 + i)]);
+    EXPECT_EQ(i * 2 + 1, values[static_cast<cxx14::size_t>(200 + i)]);
 
   // 空区间与全真区间（两侧边界）。
   cxx14::vector<int> empty;

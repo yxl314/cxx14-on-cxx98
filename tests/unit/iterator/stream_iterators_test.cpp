@@ -109,7 +109,7 @@ TEST(StreamIterators, OstreamIteratorWrites)
   std::ostringstream plain;
   cxx14::ostream_iterator<int> plain_it(plain);
   *plain_it = 42;
-  EXPECT_EQ(std::string("42"), plain.str());
+  EXPECT_EQ("42", plain.str());
 
   // 带分隔串：每个值后追加分隔串。
   std::ostringstream delimited;
@@ -118,14 +118,14 @@ TEST(StreamIterators, OstreamIteratorWrites)
   *delimited_it = 2;
   *delimited_it = 3;
   // 分隔串在每次 operator= 后追加（含最后一个值之后）。
-  EXPECT_EQ(std::string("1,2,3,"), delimited.str());
+  EXPECT_EQ("1,2,3,", delimited.str());
 
   // 链式 `*out++ = v`；* 与 ++ 均返回自身。
   std::ostringstream chained;
   cxx14::ostream_iterator<int> chained_it(chained);
   *chained_it++ = 5;
   *chained_it++ = 6;
-  EXPECT_EQ(std::string("56"), chained.str());
+  EXPECT_EQ("56", chained.str());
   EXPECT_TRUE(&*chained_it == &chained_it);
   EXPECT_TRUE(&(++chained_it) == &chained_it);
   EXPECT_TRUE(&(chained_it++) == &chained_it);
@@ -135,14 +135,14 @@ TEST(StreamIterators, OstreamIteratorWrites)
   cxx14::ostream_iterator<int> copied_source(copied, ";");
   cxx14::ostream_iterator<int> copied_it(copied_source);
   *copied_it = 9;
-  EXPECT_EQ(std::string("9;"), copied.str());
+  EXPECT_EQ("9;", copied.str());
 
   // 宽字符实例化。
   std::wostringstream wide;
   cxx14::ostream_iterator<int, wchar_t> wide_it(wide, L"|");
   *wide_it = 7;
   *wide_it = 8;
-  EXPECT_TRUE(std::wstring(L"7|8|") == wide.str());
+  EXPECT_TRUE(wide.str() == L"7|8|");
 }
 
 // CONTRACT: iterator:26
@@ -213,20 +213,20 @@ TEST(StreamIterators, OstreambufIteratorWrites)
   it = 'a';
   it = 'b';
   EXPECT_FALSE(it.failed());
-  EXPECT_EQ(std::string("ab"), out.str());
+  EXPECT_EQ("ab", out.str());
 
   // * / ++ / ++(int) 均返回自身（no-op）。
   EXPECT_TRUE(&*it == &it);
   EXPECT_TRUE(&(++it) == &it);
   EXPECT_TRUE(&(it++) == &it);
-  EXPECT_EQ(std::string("ab"), out.str());
+  EXPECT_EQ("ab", out.str());
 
   // 从 streambuf 直接构造。
   std::ostringstream raw_stream;
   cxx14::ostreambuf_iterator<char> raw(raw_stream.rdbuf());
   raw = 'z';
   EXPECT_FALSE(raw.failed());
-  EXPECT_EQ(std::string("z"), raw_stream.str());
+  EXPECT_EQ("z", raw_stream.str());
 
   // 失败路径：sputc 返回 eof → failed() 置位；之后写入被短路（不再触碰缓冲）。
   iterator_test_support::failing_write_streambuf failing;
@@ -247,5 +247,5 @@ TEST(StreamIterators, OstreambufIteratorWrites)
   cxx14::ostreambuf_iterator<wchar_t> wide_it(wide);
   wide_it = L'q';
   EXPECT_FALSE(wide_it.failed());
-  EXPECT_TRUE(std::wstring(L"q") == wide.str());
+  EXPECT_TRUE(wide.str() == L"q");
 }
