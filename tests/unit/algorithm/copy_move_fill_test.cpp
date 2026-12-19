@@ -11,7 +11,6 @@
 // move/move_backward 的 B 类边界（C++98 用 tag<T> 载体移动类元素）单独锁定。
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <sstream>
 
 #include "unit/algorithm/support_algorithm_fixtures.hpp"
