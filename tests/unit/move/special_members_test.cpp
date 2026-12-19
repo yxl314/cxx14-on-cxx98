@@ -195,7 +195,8 @@ TEST(MoveSpecialMembers, RvalueCopyTransfersOwnershipAndSelfAssignNoop)
     EXPECT_FALSE(third.empty());
     EXPECT_EQ(1, third.get().value);
 
-    third = third; /* 自赋值无操作 */
+    cxx14::rvalue<movable>& self_alias = third;
+    third = self_alias; /* 自赋值无操作（经别名避免编译器自赋值告警） */
     EXPECT_FALSE(third.empty());
     EXPECT_EQ(1, third.get().value);
 

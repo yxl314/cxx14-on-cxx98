@@ -270,8 +270,6 @@ TEST(FunctionalNoexceptRuntime, HashOps)
   const void* cp = &x;
 
   EXPECT_EQ(cxx14::hash<int>()(42), cxx14::hash<int>()(42));
-  EXPECT_EQ(cxx14::hash<long long>()(42LL),
-            cxx14::hash<long long>()(42LL));
   EXPECT_EQ(cxx14::hash<unsigned long>()(42UL),
             cxx14::hash<unsigned long>()(42UL));
   EXPECT_EQ(cxx14::hash<bool>()(true), cxx14::hash<bool>()(true));

@@ -67,9 +67,13 @@ TEST(UtilityRefValue, IndexRvalueGetReferenceElements)
   // const 引用元素：返回 const int&（只读），地址指向同一 referent。
   const int z = 5;
   cxx14::pair<const int &, int> r(z, 6);
-  const int &const_reference = cxx14::get<0>(cxx14::move(r));
-  EXPECT_EQ(&z, &const_reference);
-  EXPECT_EQ(0, ref_kind(&const_reference));
+  // 取址验证返回的是引用（C++98 不可对纯右值取址），指针类型区分 const/非 const；
+  // 直接绑定 const 引用会触发 GCC 13 -Wdangling-reference 对 move(pair) 临时量的
+  // 误报（实际引用指向 z，不指向临时量）。
+  const int *const_reference = &cxx14::get<0>(cxx14::move(r));
+  EXPECT_EQ(&z, const_reference);
+  EXPECT_EQ(5, *const_reference);
+  EXPECT_EQ(0, ref_kind(const_reference));
 }
 
 // CONTRACT: utility:19
@@ -147,9 +151,10 @@ TEST(UtilityRefValue, ByTypeRvalueGetReferenceElements)
   // const 引用元素：返回 const int&，只读。
   const int z = 5;
   cxx14::pair<const int &, int> r(z, 6);
-  const int &const_reference = cxx14::get<const int &>(cxx14::move(r));
-  EXPECT_EQ(&z, &const_reference);
-  EXPECT_EQ(0, ref_kind(&const_reference));
+  const int *const_reference = &cxx14::get<const int &>(cxx14::move(r));
+  EXPECT_EQ(&z, const_reference);
+  EXPECT_EQ(5, *const_reference);
+  EXPECT_EQ(0, ref_kind(const_reference));
 }
 
 // CONTRACT: utility:17

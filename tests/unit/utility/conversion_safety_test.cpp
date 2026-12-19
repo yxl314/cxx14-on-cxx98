@@ -228,8 +228,10 @@ TEST(UtilityConversions, PairImplicitAndExplicitConversions)
   EXPECT_EQ(7, explicit_built.first.value);
   EXPECT_EQ(8, explicit_built.second);
 
-  // 二参构造的实参标准转换（double -> int 等）。
-  cxx14::pair<int, int> rounded(1.5, 2.5);
+  // 二参构造的实参标准转换（double -> int 等）；运行期变量避免字面量转换告警。
+  const double one_and_a_half = 1.5;
+  const double two_and_a_half = 2.5;
+  cxx14::pair<int, int> rounded(one_and_a_half, two_and_a_half);
   EXPECT_EQ(1, rounded.first);
   EXPECT_EQ(2, rounded.second);
   cxx14::pair<long, long> from_two_args(1, 2);

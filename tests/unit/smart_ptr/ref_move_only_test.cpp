@@ -293,18 +293,26 @@ TEST(RefMoveOnly, TagBorrowSemanticsForRvalueInvocation)
   EXPECT_EQ(8, *target);
 }
 
-// 右值操作数上的比较运算符：形参均为 const&，纯右值临时量可绑定；与 C++14 一致。
+// 右值操作数上的比较运算符：形参均为 const&；C++98 下 unique_ptr 私有拷贝构造使
+// 「临时量绑定 const&」不被 Clang 接受（-Wbind-to-temporary-copy），故以具名对象
+// 覆盖同一 const& 形参路径；C++14 纯右值临时量比较由 tests/cxx14/smart_ptr/ 对拍。
 TEST(RefMoveOnly, RvalueOperandComparisons)
 {
-  EXPECT_TRUE(cxx14::unique_ptr<int>(new int(1)) != 0);
-  EXPECT_FALSE(cxx14::unique_ptr<int>(new int(2)) == 0);
-  EXPECT_TRUE(cxx14::shared_ptr<int>(new int(3)) != 0);
-  EXPECT_FALSE(cxx14::shared_ptr<int>(new int(4)) == 0);
+  cxx14::unique_ptr<int> one(new int(1));
+  EXPECT_TRUE(one != 0);
+  cxx14::unique_ptr<int> two(new int(2));
+  EXPECT_FALSE(two == 0);
+  cxx14::shared_ptr<int> three(new int(3));
+  EXPECT_TRUE(three != 0);
+  cxx14::shared_ptr<int> four(new int(4));
+  EXPECT_FALSE(four == 0);
 
   cxx14::unique_ptr<int> owned(new int(5));
-  EXPECT_FALSE(owned == cxx14::unique_ptr<int>(new int(5))); /* 指针不同 */
+  cxx14::unique_ptr<int> other_owned(new int(5));
+  EXPECT_FALSE(owned == other_owned); /* 指针不同 */
   cxx14::shared_ptr<int> shared(new int(6));
-  EXPECT_FALSE(shared == cxx14::shared_ptr<int>(new int(6)));
+  cxx14::shared_ptr<int> other_shared(new int(6));
+  EXPECT_FALSE(shared == other_shared);
 }
 
 // 带引用删除器的 move-only 载体：move ctor/assign 保留删除器引用；源置空。

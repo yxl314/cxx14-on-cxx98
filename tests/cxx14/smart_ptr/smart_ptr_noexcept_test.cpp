@@ -186,6 +186,11 @@ TEST(SmartPtrNoexcept, UniquePtrComparisonsHashFactory)
   ASSERT_EQ(0, a.get());
   ASSERT_NE(static_cast<int*>(0), b.get());
   EXPECT_EQ(11, *b);
+  // C++14 纯右值临时量操作数比较（C++98 测试因私有拷贝构造无法等价绑定 const&）。
+  EXPECT_TRUE(cxx14::unique_ptr<int>(new int(7)) != 0);
+  EXPECT_FALSE(cxx14::unique_ptr<int>(new int(8)) == 0);
+  EXPECT_TRUE(cxx14::shared_ptr<int>(new int(9)) != 0);
+  EXPECT_FALSE(cxx14::shared_ptr<int>(new int(10)) == 0);
 }
 
 TEST(SmartPtrNoexcept, UniquePtrArray)

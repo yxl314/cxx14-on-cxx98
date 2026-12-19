@@ -45,11 +45,8 @@ namespace
 inline int element_ptr_kind(const int*) { return 0; }
 inline int element_ptr_kind(int*) { return 1; }
 inline int element_ptr_kind(const long*) { return 0; }
-inline int element_ptr_kind(long*) { return 1; }
 inline int element_ptr_kind(const std::string*) { return 0; }
-inline int element_ptr_kind(std::string*) { return 1; }
 inline int element_ptr_kind(const utility_test::counted_movable*) { return 0; }
-inline int element_ptr_kind(utility_test::counted_movable*) { return 1; }
 
 } // namespace
 
@@ -257,10 +254,13 @@ TEST(UtilityConst, TagGetConstPropagation)
   // tag<const int&>），指向同一 referent 且只读。
   int x = 5;
   cxx14::pair<const int&, int> const_reference_pair(x, 6);
-  const int& const_reference_ref = cxx14::get<0>(
+  // 取址验证返回 const int&（const 归属由指针重载探针区分）；直接绑定引用会被
+  // GCC 13 -Wdangling-reference 对临时 tag 包装误报（referrent 是 x）。
+  const int* const_reference_ref = &cxx14::get<0>(
     cxx14::tag<cxx14::pair<const int&, int> >(const_reference_pair));
-  EXPECT_EQ(&x, &const_reference_ref);
-  EXPECT_EQ(0, element_ptr_kind(&const_reference_ref));
+  EXPECT_EQ(&x, const_reference_ref);
+  EXPECT_EQ(5, *const_reference_ref);
+  EXPECT_EQ(0, element_ptr_kind(const_reference_ref));
 
   // 非 const 引用元素：经引用折叠返回 int&，写穿 referent。
   cxx14::pair<int&, int> reference_pair(x, 7);

@@ -139,6 +139,10 @@ TEST(FunctionalNoexcept, FunctionNonNoexceptControls)
   nullary_function g;
   Nullary n;
 
+  // 函数指针构造的真实运行期调用（同时使 gfun 被使用）。
+  nullary_function from_function_pointer(gfun);
+  EXPECT_EQ(11, from_function_pointer());
+
   // 需调用用户可调用体：复制/模板构造/模板赋值/operator()。
   EXPECT_FALSE(noexcept(nullary_function(g)));
   EXPECT_FALSE(noexcept(f = g));
@@ -345,6 +349,8 @@ TEST(FunctionalNoexcept, HashNoexcept)
   // 运行行为：同值同散列，且不因 throw() 改变返回值。
   EXPECT_EQ(cxx14::hash<int>()(42), cxx14::hash<int>()(42));
   EXPECT_EQ(cxx14::hash<long long>()(42LL), cxx14::hash<long long>()(42LL));
+  EXPECT_EQ(cxx14::hash<unsigned long long>()(42ULL),
+            cxx14::hash<unsigned long long>()(42ULL));
   EXPECT_EQ(cxx14::hash<E>()(E0), cxx14::hash<E>()(E0));
   EXPECT_EQ(cxx14::hash<float>()(1.0f), cxx14::hash<float>()(1.0f));
   EXPECT_EQ(cxx14::hash<int*>()(p), cxx14::hash<int*>()(p));

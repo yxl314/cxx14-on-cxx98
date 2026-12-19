@@ -105,7 +105,8 @@ TEST(UtilitySpecialMembers, PairCopyAndAssignment)
   EXPECT_EQ(6, b.second);
 
   // 自赋值保持值不变。
-  a = a;
+  cxx14::pair<int, int>& self_pair = a;
+  a = self_pair;
   EXPECT_EQ(5, a.first);
   EXPECT_EQ(6, a.second);
 

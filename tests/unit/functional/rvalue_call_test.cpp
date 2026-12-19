@@ -222,10 +222,13 @@ TEST(FunctionalRValueCall, BindNestedRvalueArguments)
 TEST(FunctionalRValueCall, BindMemberDataConstObject)
 {
   const Widget widget;
-  const int &read_only = cxx14::bind(&Widget::value,
-                                     cxx14::placeholders::_1)(widget);
-  EXPECT_EQ(20, read_only);
-  EXPECT_TRUE(&read_only == &widget.value);
+  // 用指针接收返回引用（取地址要求实参为左值引用返回；地址即成员地址），
+  // 避免 GCC 13 -Wdangling-reference 对「临时 binder 调用的 const 引用返回」
+  // 误判（成员地址本身来自 const widget，不来自 binder 临时量）。
+  const int *read_only = &cxx14::bind(&Widget::value,
+                                      cxx14::placeholders::_1)(widget);
+  EXPECT_EQ(20, *read_only);
+  EXPECT_TRUE(read_only == &widget.value);
 
   // 非 const 对象仍返回可写引用。
   Widget mutable_widget;
