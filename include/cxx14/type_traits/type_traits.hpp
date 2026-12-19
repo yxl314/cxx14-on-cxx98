@@ -4624,11 +4624,41 @@ struct trivial_construct_1_standard_source
 	};
 };
 
+/* 引用目标的平凡构造（1.1.5 铁面矩阵发现的假阴性）：
+   `T t(declval<A1>())` 是引用绑定时，只有绑定所需的转换序列属于标准转换
+   （同型/派生/限定/标量等）才平凡；类源经用户定义转换（如转换函数）绑定到
+   标量或其它类引用属非平凡操作。旧实现把任何类源都当成非平凡，导致
+   `const MutableBox&` ← `MutableBox&`、`const Base&` ← `Derived&` 误判为假
+   （GCC/Clang 的 std 均为真）。此处仅对非类目标分支的引用 T 使用。 */
+template <typename T, typename A1>
+struct trivial_construct_ref_binding
+{
+	typedef typename remove_cv<
+	    typename remove_reference<T>::type>::type target_type;
+	typedef typename remove_cv<
+	    typename remove_reference<A1>::type>::type source_type;
+
+	enum
+	{
+		value = ((is_class<target_type>::value || is_union<target_type>::value)
+		             ? ((is_same<target_type, source_type>::value
+		                 || is_base_of<target_type, source_type>::value)
+		                    ? 1
+		                    : 0)
+		             : ((!is_class<source_type>::value
+		                 && !is_union<source_type>::value)
+		                    ? 1
+		                    : 0))
+	};
+};
+
 template <typename T, typename A1>
 struct trivial_construct_impl_1_nonclass<T, A1, false>
 	: integral_constant<bool,
 	    construct_impl_1<T, A1>::value
-	        && trivial_construct_1_standard_source<A1>::value>
+	        && (is_reference<T>::value
+	                ? trivial_construct_ref_binding<T, A1>::value
+	                : trivial_construct_1_standard_source<A1>::value)>
 {
 };
 
