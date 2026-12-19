@@ -21,7 +21,6 @@
 #include <cxx14/cxx14.hpp>
 
 #include <cstddef>
-#include <cstring>
 
 namespace
 {
@@ -274,7 +273,7 @@ TEST(DailyTypeRegistry, RegisterFactoriesAndResolveByRttiType)
             cxx14::hash<cxx14::type_index>()(alpha_key_again));
   EXPECT_TRUE(alpha_key < beta_key || beta_key < alpha_key); // 全序
   ASSERT_TRUE(alpha_key.name() != 0);
-  EXPECT_GT(std::strlen(alpha_key.name()), 0u);
+  EXPECT_STRNE("", alpha_key.name());
 
   // 以 type_index 为键的有序容器（map 用 operator<）与无序容器键等价性。
   cxx14::map<cxx14::type_index, int> ordered;
