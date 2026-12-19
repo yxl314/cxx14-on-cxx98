@@ -217,7 +217,7 @@ STALE_DOC_TOKENS = tuple(PROF.test("stale_doc_tokens", (
 # R2：预处理分支 / pragma / 编译器与平台探测标识符。
 BRANCH_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif|else|endif)\b")
-DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)[ \t]*$")
+DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?:[ \t]+.*)?$")
 PRAGMA_RE = re.compile(r"^[ \t]*#[ \t]*pragma\b", re.M)
 PLATFORM_IDENT_RE = re.compile(
     r"\b(?:__cplusplus|_MSVC_LANG|_MSC_VER|_MSC_FULL_VER|__GNUC__|"
@@ -270,6 +270,19 @@ TAUTOLOGY_PATTERNS = (
 TEST_MACRO_RE = re.compile(r"\bTEST(?:_F|_P)?\s*\(")
 ASSERT_CALL_RE = re.compile(
     r"\b(?:EXPECT|ASSERT)_[A-Z0-9_]+\s*\(|\b(?:ADD_FAILURE|FAIL)\s*\(")
+_STATIC_ASSERT_RE = re.compile(r"\bstatic_assert\s*\(")
+_CALL_RE = re.compile(
+    r"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*(?:<[^;{}()]*>\s*)?\(")
+# R6 helper 分析：函数定义头（返回类型/限定符可在左，参数表不含 ;{}）+ 函数体。
+_FUNC_HEAD_RE = re.compile(
+    r"(?<![A-Za-z0-9_])([A-Za-z_]\w*)\s*\([^;{}]*\)\s*"
+    r"(?:(?:const|volatile|mutable|noexcept(?:\s*\([^)]*\))?|override|final|"
+    r"&&?)\s*)*\{")
+_CTRL_WORDS = frozenset((
+    "if", "for", "while", "switch", "catch", "sizeof", "decltype", "alignof",
+    "noexcept", "return", "throw", "TEST", "TEST_F", "TEST_P", "ASSERT",
+    "EXPECT",
+))
 
 # R7：负向用例 NEG-EXPECT / NEG-LINE 与措辞无关守卫。
 NEG_EXPECT_RE = re.compile(r"^[ \t]*//[ \t]*NEG-EXPECT:[ \t]*(.+?)[ \t]*$", re.M)
@@ -311,7 +324,11 @@ BANNED_TEST_MACRO_RE = re.compile(
     r"CXX14_ARCH_[A-Za-z0-9_]*|CXX14_CHRONO_HAS_[A-Za-z0-9_]*|"
     r"CXX14_HAS_[A-Za-z0-9_]*|CXX14_GTHREAD_[A-Za-z0-9_]*)\b")
 CONST_IF_RE = re.compile(
-    r"\b(?:if|while)\s*\(\s*!?\s*(?:false|true|[01])\s*\)")
+    r"\bif\s*\(\s*!?\s*(?:false|true|[01])\s*\)")
+# `do { ... } while (0)` 是标准宏/语句惯用法：由 `_const_while_matches` 排除；
+# 其余 `while (常量)`（真实跳过循环/块）判违规。
+CONST_WHILE_RE = re.compile(
+    r"\bwhile\s*\(\s*!?\s*(?:false|true|[01])\s*\)")
 WEAK_BOOL_RE = re.compile(
     r"\|\|\s*true\b|&&\s*false\b|&&\s*true\b|!\s*\([^()\n]*\)\s*\|\|")
 EMPTY_ASSERT_RE = re.compile(
@@ -465,6 +482,24 @@ def check_includes(res, rel, raw):
                             quote)
 
 
+def _include_guard_name(stripped):
+    """取文件唯一标准 include guard 名（首行非空 #ifndef X 后紧跟 #define X）。"""
+    lines = stripped.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(r"^[ \t]*#[ \t]*ifndef[ \t]+([A-Za-z_]\w*)[ \t]*$", line)
+        if not m:
+            continue
+        j = i + 1
+        while j < len(lines) and not lines[j].strip():
+            j += 1
+        if (j < len(lines)
+                and re.match(r"^[ \t]*#[ \t]*define[ \t]+"
+                             + re.escape(m.group(1)) + r"(?:[ \t]|$)",
+                             lines[j])):
+            return m.group(1)
+    return None
+
+
 def _include_guard_ok(stripped):
     """识别唯一允许的预处理条件：include guard（#ifndef X + 次行 #define X + 末 #endif）。"""
     lines = stripped.splitlines()
@@ -538,17 +573,55 @@ def _extract_test_bodies(stripped):
     return out
 
 
+def _const_while_matches(text):
+    """`while (常量)` 中排除 `do { ... } while (常量)` 的闭合 do-while。"""
+    out = []
+    for m in CONST_WHILE_RE.finditer(text):
+        k = m.start() - 1
+        while k >= 0 and text[k] in " \t\r\n\\":
+            k -= 1
+        if k >= 0 and text[k] == "}":
+            depth = 0
+            j = k
+            while j >= 0:
+                if text[j] == "}":
+                    depth += 1
+                elif text[j] == "{":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                j -= 1
+            if j > 0 and re.search(r"\bdo\s*\\?\s*$",
+                                   text[:j].rstrip(" \t\r\n\\")):
+                continue
+        out.append(m)
+    return out
+
+
 def _check_weakening_patterns(res, rel, stripped):
+    guard = _include_guard_name(stripped)
     for m in BANNED_TEST_MACRO_RE.finditer(stripped):
+        # include guard 合法：文件自身 guard 名允许出现在 #ifndef/#define/#endif
+        # 预处理行上（不得作为测试代码里的宏使用）。
+        if guard and m.group(0) == guard:
+            ls = stripped.rfind("\n", 0, m.start()) + 1
+            le = stripped.find("\n", m.start())
+            line = stripped[ls:le if le >= 0 else len(stripped)].lstrip()
+            if line.startswith("#"):
+                continue
         res.add("R9", rel, line_of(stripped, m.start()),
                 "禁止测试侧分档/能力/配置宏：%s（测试不得按编译器/平台/能力"
                 "分档或自注入；C++14 对拍走 tests/cxx14 独立目录）" % m.group(0))
     for pattern, why in (
-            (CONST_IF_RE, "禁常量条件 if/while（false/0/true/1 包裹断言 = 静默跳过）"),
+            (CONST_IF_RE, "禁常量条件 if（false/0/true/1 包裹断言 = 静默跳过）"),
             (WEAK_BOOL_RE, "禁弱化布尔式（`|| true`/`&& false`/`&& true`/`!(...) ||`）"),
             (EMPTY_ASSERT_RE, "禁空断言（EXPECT_*/ASSERT_* 无参数）")):
         for m in pattern.finditer(stripped):
             res.add("R9", rel, line_of(stripped, m.start()), why)
+    for m in _const_while_matches(stripped):
+        res.add("R9", rel, line_of(stripped, m.start()),
+                "禁常量条件 while（false/true/0/1 真实跳过块；"
+                "do{}while(0) 宏/语句惯用法除外）")
 
 
 def _next_define_line(raw_lines, i):
@@ -579,42 +652,199 @@ def _check_define_weakening(res, rel, stripped):
         # include guard 形态：#define X 无 body
         if not body and not is_func:
             continue
-        if HIDDEN_ASSERT_RE.search(body):
-            res.add("R9", rel, start + 1,
-                    "断言藏在宏里（#define %s 含断言/负向标记；断言须直接写在"
-                    "TEST 内）" % name)
-            continue
         if is_func and body in NOOP_BODIES:
             res.add("R9", rel, start + 1,
                     "空宏/无操作宏（#define %s(...) 无实际断言或操作）" % name)
+            continue
+        if not HIDDEN_ASSERT_RE.search(body):
+            continue
+        # 无条件断言 helper 宏允许（如 STRICT_VALUE_EQ：所有机器执行同一断言集）；
+        # 但宏内按常量条件执行/弱化/跳过/提前 return 一律禁止（= 隐藏裁剪）。
+        bad = []
+        if CONST_IF_RE.search(body) or _const_while_matches(body):
+            bad.append("常量条件")
+        if WEAK_BOOL_RE.search(body):
+            bad.append("弱化布尔")
+        if re.search(r"\breturn\b", body):
+            bad.append("提前 return")
+        if re.search(r"\b(?:GTEST_SKIP|DISABLED_)", body):
+            bad.append("运行时跳过")
+        if bad:
+            res.add("R9", rel, start + 1,
+                    "宏藏条件/弱化断言（#define %s 含 %s；断言宏不得按条件执行、"
+                    "跳过或弱化）" % (name, "/".join(bad)))
+
+
+_TRAILING_QUAL_RE = re.compile(
+    r"(?:\b(?:const|volatile|mutable|override|final)\b|&&?)\s*$")
+_TRAILING_NOEXCEPT_RE = re.compile(
+    r"\bnoexcept(?:\s*\([^()]*\))?\s*$")
+
+
+def _brace_kind(prev):
+    """按 `{` 之前文本判定块类别：fn（lambda/函数体）、class（局部类）、
+    block（TEST 体/控制块/初始化块）。用于区分真正的 TEST 提前 return 与
+    lambda/局部类方法内部 return。"""
+    text = prev.rstrip()
+    while True:
+        m = _TRAILING_QUAL_RE.search(text)
+        if m and m.start() < len(text):
+            text = text[:m.start()].rstrip()
+            continue
+        m = _TRAILING_NOEXCEPT_RE.search(text)
+        if m and m.start() < len(text):
+            text = text[:m.start()].rstrip()
+            continue
+        break
+    if not text:
+        return "block"
+    if text.endswith("]"):
+        return "fn"
+    if text.endswith(")"):
+        depth = 0
+        k = len(text) - 1
+        while k >= 0:
+            ch = text[k]
+            if ch == ")":
+                depth += 1
+            elif ch == "(":
+                depth -= 1
+                if depth == 0:
+                    break
+            k -= 1
+        before = text[:k].rstrip() if k >= 0 else ""
+        wm = re.search(r"([A-Za-z_]\w*)$", before)
+        word = wm.group(1) if wm else ""
+        if word in _CTRL_WORDS:
+            return "block"
+        if before.endswith("]"):
+            return "fn"
+        if word == "throw" and before.endswith(")"):
+            return "fn"
+        if word in ("sizeof", "decltype", "alignof", "noexcept", "static_assert",
+                    "return", "throw"):
+            return "block"
+        return "fn"
+    if re.search(r"\b(?:struct|class|union)\b[^{};]*$", text):
+        return "class"
+    return "block"
 
 
 def _check_early_returns(res, rel, stripped, test_bodies):
-    for lineno, off, body in test_bodies:
-        for m in re.finditer(r"\breturn\b", body):
-            res.add("R9", rel, line_of(stripped, off + m.start()),
-                    "TEST 内禁止提前 return 跳过断言")
-            break
+    for _lineno, off, body in test_bodies:
+        stack = ["test"]
+        n = len(body)
+        i = 0
+        while i < n:
+            ch = body[i]
+            if ch == "{":
+                stack.append(_brace_kind(body[:i]))
+                i += 1
+                continue
+            if ch == "}":
+                if len(stack) > 1:
+                    stack.pop()
+                i += 1
+                continue
+            if (body.startswith("return", i)
+                    and (i == 0 or not (body[i - 1].isalnum()
+                                        or body[i - 1] == "_"))
+                    and (i + 6 >= n or not (body[i + 6].isalnum()
+                                            or body[i + 6] == "_"))):
+                if "fn" not in stack and "class" not in stack:
+                    res.add("R9", rel, line_of(stripped, off + i),
+                            "TEST 内禁止提前 return 跳过断言")
+                i += 6
+                continue
+            i += 1
 
 
 def check_weakening(res, rel, stripped, test_bodies):
-    """R9 测试侧分档/能力/配置宏与静默弱化（常量 if / ||true / 宏藏断言 / 提前 return）。"""
+    """R9 测试侧分档/能力/配置宏与静默弱化（常量 if / ||true / 宏藏条件断言 /
+    提前 return）；无条件断言 helper 宏与 guard 名合法。"""
     _check_weakening_patterns(res, rel, stripped)
     _check_define_weakening(res, rel, stripped)
     _check_early_returns(res, rel, stripped, test_bodies)
 
 
-def check_gtest(res, rel, raw, stripped):
+def _iter_define_defs(stripped):
+    """产出 (宏名, 宏体)：合并续行；用于 R6 helper 断言传递分析。"""
+    raw_lines = stripped.splitlines()
+    i = 0
+    while i < len(raw_lines):
+        _start, line, i = _next_define_line(raw_lines, i)
+        md = re.match(
+            r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)"
+            r"(?:\(([^)]*)\))?[ \t]*(.*)$", line)
+        if md:
+            yield md.group(1), (md.group(3) or "")
+
+
+def _collect_asserting_symbols(root):
+    """收集「无条件断言 helper」符号：函数体/函数宏直接含断言或 static_assert，
+    或传递调用此类符号（本地 helper 函数/宏）。仅用于 R6：TEST 可以通过调用
+    本地 helper 获得断言；R9 仍禁止条件/弱化/空操作宏。"""
+    defs = []
+    for path in _walk_tests(root):
+        stripped = strip_code(read_text(path))
+        for m in _FUNC_HEAD_RE.finditer(stripped):
+            name = m.group(1)
+            if name in _CTRL_WORDS:
+                continue
+            i = m.end() - 1
+            depth = 0
+            j = i
+            n = len(stripped)
+            while j < n:
+                c = stripped[j]
+                if c == "{":
+                    depth += 1
+                elif c == "}":
+                    depth -= 1
+                    if depth == 0:
+                        j += 1
+                        break
+                j += 1
+            defs.append((name, stripped[i:j]))
+        for name, body in _iter_define_defs(stripped):
+            defs.append((name, body))
+    symbols = set()
+    changed = True
+    while changed:
+        changed = False
+        for name, body in defs:
+            if name in symbols:
+                continue
+            if (ASSERT_CALL_RE.search(body) or _STATIC_ASSERT_RE.search(body)
+                    or any(cm.group(1) in symbols
+                           for cm in _CALL_RE.finditer(body))):
+                symbols.add(name)
+                changed = True
+    return symbols
+
+
+def _body_has_assertion(body, asserting):
+    """TEST 体是否直接断言，或调用/展开含断言的无条件 helper。"""
+    if ASSERT_CALL_RE.search(body) or _STATIC_ASSERT_RE.search(body):
+        return True
+    for m in _CALL_RE.finditer(body):
+        if m.group(1) in asserting:
+            return True
+    return False
+
+
+def check_gtest(res, rel, raw, stripped, asserting=None):
     """R5 gtest TU 纪律、R6 每个 TEST 必须非空且有断言。"""
     tests = _extract_test_bodies(stripped)
+    asserting = asserting or set()
     if not tests:
         res.add("R6", rel, None,
                 "没有任何 TEST()/TEST_F()/TEST_P()（空测试 = 假 PASS）")
     for lineno, _off, body in tests:
-        if not ASSERT_CALL_RE.search(body):
+        if not _body_has_assertion(body, asserting):
             res.add("R6", rel, lineno,
-                    "TEST 体内没有任何 EXPECT_*/ASSERT_* 断言（空/无断言测试 = "
-                    "假 PASS）")
+                    "TEST 体内没有任何断言（含本地 helper 传递断言；空/无断言"
+                    "测试 = 假 PASS）")
     m = MAIN_RE.search(stripped)
     if m:
         res.add("R5", rel, line_of(stripped, m.start()),
@@ -855,6 +1085,7 @@ def scan(root, modules=None):
     CMake、profile 始终检查。
     """
     res = ScanResult()
+    asserting = _collect_asserting_symbols(root)
     for path in _walk_tests(root):
         rel = rel_posix(path, root)
         if not _in_scope(rel, modules):
@@ -880,7 +1111,7 @@ def scan(root, modules=None):
             if kind == "std14":
                 res.std14.append(rel)
             if is_gtest:
-                test_bodies = check_gtest(res, rel, raw, stripped)
+                test_bodies = check_gtest(res, rel, raw, stripped, asserting)
         check_includes(res, rel, raw)
         check_platform_branch(res, rel, stripped)
         check_weakening(res, rel, stripped, test_bodies)
@@ -952,6 +1183,18 @@ _CLEAN_GTEST = """\
 #include "support/timing_handshake.hpp"
 #include "unit/move/support_move_types.hpp"
 
+namespace {
+
+bool clean_helper(int value)
+{
+    EXPECT_GT(value, 0);
+    return value > 0;
+}
+
+#define CLEAN_CHECK(value) do { EXPECT_TRUE(clean_helper(value)); } while (0)
+
+} // namespace
+
 TEST(MoveSmoke, Basic)
 {
     std::string label("move");
@@ -962,6 +1205,14 @@ TEST(MoveSmoke, Basic)
 TEST(MoveSmoke, ThrowsRuntimeErrorAsData)
 {
     EXPECT_THROW(throw std::runtime_error("x"), std::runtime_error);
+}
+
+TEST(MoveSmoke, HelperMacroDoWhileAndLambdaReturn)
+{
+    CLEAN_CHECK(2);
+    do { EXPECT_TRUE(clean_helper(2)); } while (0);
+    int (*fn)() = []() { return 1; };
+    EXPECT_EQ(1, fn());
 }
 """
 
@@ -1251,6 +1502,23 @@ TEST(MoveNoAssert, Bad)
     value += 1;
 }
 """),
+    ("tests/unit/move/helper_no_assert_test.cpp", """\
+#include <cxx14/move/move.hpp>
+#include <gtest/gtest.h>
+
+namespace {
+void move_helper_no_assert(int value)
+{
+    value += 1;
+    (void)value;
+}
+}
+
+TEST(MoveHelperNoAssert, Bad)
+{
+    move_helper_no_assert(1);
+}
+"""),
     # 辅助 TU：只受 R1–R4/R8–R12/R14 约束，不要求 TEST/断言。
     ("tests/unit/move/aux_detail_tu1.cpp", """\
 #include <cxx14/move/detail/impl.hpp>
@@ -1300,6 +1568,7 @@ TEST(MoveDeletedAsset, Bad)
 #include <gtest/gtest.h>
 
 #define CHECK_ALWAYS(x) EXPECT_TRUE(x)
+#define CHECK_COND(x) if (false) EXPECT_TRUE(x)
 #define MY_NOOP(x) do { } while (0)
 
 TEST(MoveWeakening, Bad)
@@ -1307,10 +1576,13 @@ TEST(MoveWeakening, Bad)
     int value = 1;
     if (false)
         EXPECT_EQ(value, 2);
+    while (false)
+        EXPECT_TRUE(value == 1);
     if (value == 1)
         return;
     EXPECT_TRUE(value == 1 || true);
     CHECK_ALWAYS(value == 1);
+    CHECK_COND(value == 1);
     MY_NOOP(value);
     EXPECT_EQ(CXX14_TEST_STD_LEVEL, 0);
     EXPECT_TRUE(CXX14_CHRONO_HAS_STEADY_CLOCK);
@@ -1526,11 +1798,16 @@ def _selftest_bad_scan(bad, checks):
                   any("test_without_assert" in x
                       for x in bad_res.violations["R6"]),
                   "；".join(bad_res.violations["R6"][:3]))
+    checks.expect("R6 helper 无断言仍判空（helper_no_assert 命中）",
+                  any("helper_no_assert" in x
+                      for x in bad_res.violations["R6"]),
+                  "；".join(bad_res.violations["R6"][:3]))
     r9 = "；".join(bad_res.violations["R9"])
     checks.expect("R9 命中 CXX14_TEST_*/CXX14_CHRONO_HAS_* 宏与 if(false)/return/宏藏断言",
                   all(tok in r9 for tok in ("CXX14_TEST_STD_LEVEL",
                                             "CXX14_CHRONO_HAS_STEADY_CLOCK",
-                                            "weakening_test")),
+                                            "weakening_test", "CHECK_COND",
+                                            "常量条件 while")),
                   r9[:200])
     r10 = "；".join(bad_res.violations["R10"])
     checks.expect("R10 命中 std::is_same / std::strlen / 续行 std::distance / std::less",
