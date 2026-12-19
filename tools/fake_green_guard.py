@@ -26,7 +26,19 @@
   D. infra 打开时（CMakeCache `test.infra_cache_option`），profile
      `test.infra_gate_tests`（negative_tests / test_purity_guard …）必须登记，
      否则「检查被静默摘除」。
-  E. 不再做 oracle 配对/`-std=c++14` 真编译检查（资产已删除）。
+  E. 源全归属：`tests/{unit,integration,regression}/**/*.cpp`（C++14 目录仅在
+     构建目录报告 C++14 已启用时纳入）每个源都必须归属测试目标：
+       - `*_test.cpp` = 用例（期望已登记，B）；
+       - 其它 `.cpp` 必须是同目录 `<stem>_test.cpp` 的辅助 TU（文件名以
+         `<stem>_test_` 开头）；目录无 `*_test.cpp` 或前缀不匹配 = 孤立源
+         FAIL（被构建静默忽略的测试代码）。
+  F. 禁测试侧注入：CMakeCache 不得出现 CXX14_TEST_*/CXX14_TT_*/
+     CXX14_EXPECT_TRAIT_*/CXX14_STD14_A*/MOVE_*/NOTHROW_*/VALUE_* 或
+     CXX14_CHRONO_HAS_*/CXX14_HAS_*/CXX14_GTHREAD_* 变量（测试侧分档/能力宏
+     注入已废除；C++14 注册只按语言能力，cache 只允许注册开关
+     `test.std14_cache_option`）。
+  G. 不再有 --exclude（不再容忍按 sanitizer/编译器裁剪测试 TU）；不再做
+     oracle 配对/`-std=c++14` 真编译检查（资产已删除）。
 
 CLI 契约（tests/CMakeLists.txt 调用）：--repo/--build-dir/--cxx/--gate/
 --no-compile/--selftest 保持不变；--build-dir 缺省是环境错误（退出 2）——本工具
@@ -81,8 +93,7 @@ _GATE_MODE = True
 class Guard(Checker):
     """CTest 登记集合 ↔ 源码期望集合对账。"""
 
-    def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True,
-                 excludes=None):
+    def __init__(self, repo, build_dir=None, cxx="g++", do_compile=True):
         Checker.__init__(self)
         layout = resolve_repo(repo, PROF.package, tool="fake_green_guard")
         self.repo_root = layout.root
@@ -94,12 +105,9 @@ class Guard(Checker):
         self.do_compile = do_compile        # --no-compile 兼容保留（无副作用）
         self.expected = set()
         self.registered = set()
-        # 显式排除的 TU（相对 tests/ 的 POSIX 路径）：sanitizer 构建下
-        # CXX14_SANITIZER_SAFE=ON 在注册层排除了与 runtime 冲突的 TU，
-        # tests/CMakeLists.txt 用 --exclude 同步给本门禁，避免误报“未登记”。
-        self.excludes = set(excludes or [])
         self.infra = False
         self.std14 = False
+        self._cache_text = ""
 
     # -- 源 → 目标名（与 tests/CMakeLists.txt cxx14_add_test_exe 同算法） ------
     @staticmethod
@@ -129,10 +137,41 @@ class Guard(Checker):
             for path in glob.glob(pattern, recursive=True):
                 rel = os.path.relpath(path, self.tests_root).replace(os.sep, "/")
                 rel = re.sub(r"/+", "/", rel)
-                if rel in self.excludes:
-                    continue
                 out.add(self.target_name(rel))
         return out
+
+    def stray_sources(self):
+        """源全归属：返回 (孤立目录/无匹配测试的辅助 TU, 无同目录测试的 .cpp)。
+
+        目录 = tests/{unit,integration,regression}（C++14 目录仅在
+        `self.std14` 为真时纳入）；`*_test.cpp` 是目标，其它 .cpp 必须名为
+        `<stem>_<xxx>.cpp` 且同目录存在 `<stem>_test.cpp`。
+        """
+        bad = []
+        subs = [UNIT_DIR, INTEGRATION_DIR, REGRESSION_DIR]
+        if self.std14 and STD14_DIR:
+            subs.append(STD14_DIR)
+        for sub in subs:
+            base = os.path.join(self.src, sub)
+            for dirpath, dirnames, filenames in os.walk(base):
+                dirnames.sort()
+                cpp = sorted(f for f in filenames if f.endswith(".cpp"))
+                if not cpp:
+                    continue
+                tests = [f[:-len(GTEST_SUFFIX)] for f in cpp if f.endswith(GTEST_SUFFIX)]
+                if not tests:
+                    today = os.path.relpath(dirpath, self.src).replace(
+                        os.sep, "/") + "/"
+                    bad.append((today, ", ".join(cpp)))
+                    continue
+                for f in cpp:
+                    if f.endswith(GTEST_SUFFIX):
+                        continue
+                    if not any(f.startswith(t + "_") for t in tests):
+                        bad.append((os.path.relpath(
+                            os.path.join(dirpath, f), self.src).replace(
+                                os.sep, "/"), "同目录无同名 *_test.cpp"))
+        return bad
 
     # -- CTest 登记解析 ------------------------------------------------------
     def parse_ctest_files(self):
@@ -187,10 +226,20 @@ class Guard(Checker):
             return self._env_error(
                 "构建目录缺少根 CTestTestfile.cmake（ctest 无法发现任何用例）：%s"
                 % self.build_dir)
-        self.infra = self.read_cache()
-        if self.infra is None:
+        cache_path = os.path.join(self.build_dir or "", "CMakeCache.txt")
+        if not os.path.isfile(cache_path):
             return self._env_error("构建目录缺少 CMakeCache.txt：%s"
                                    % self.build_dir)
+        self._cache_text = read_text(cache_path, default="") or ""
+        self.infra = self.read_cache()
+        # F. 禁测试侧宏注入：旧 CXX14_TEST_*/TT_*/STD14_A*… 变量不得出现在构建 cache。
+        injected = sorted(set(re.findall(
+            r"(?m)^(CXX14_(?:TEST_|TT_|EXPECT_TRAIT_|STD14_(?:A\d|MOVE_|"
+            r"NOTHROW_|VALUE_)|CHRONO_HAS_|HAS_|GTHREAD_|ARCH_|PLATFORM_)"
+            r"[A-Za-z0-9_]*):[A-Za-z]+=", self._cache_text)))
+        self.check(not injected,
+                   "构建 cache 出现测试侧分档/能力/注入变量（已废除；C++14 注册"
+                   "只按语言能力）：seen=%s" % ", ".join(injected[:8]))
         self.std14 = bool(self.read_cache_flag(STD14_CACHE_OPTION))
 
         self.registered = self.parse_ctest_files()
@@ -214,6 +263,14 @@ class Guard(Checker):
                    "CTest 登记了不存在的测试目标（幽灵/陈旧登记）%d 个：%s"
                    % (len(phantom), ", ".join(phantom[:10])))
 
+        # E. 源全归属：每个 .cpp 要么是已登记用例（B），要么是某测试目标的
+        # 辅助 TU；孤立源/错前缀 aux = 被构建静默忽略的测试代码。
+        stray = self.stray_sources()
+        self.check(not stray,
+                   "测试源未归属任何测试目标（孤立源/无同目录 *_test.cpp 的"
+                   "辅助 TU）%d 处：%s"
+                   % (len(stray), "; ".join("%s[%s]" % x for x in stray[:8])))
+
         if self.infra:
             for gate in INFRA_GATE_TESTS:
                 self.check(gate in self.registered,
@@ -225,8 +282,8 @@ class Guard(Checker):
         inf = "ON" if self.infra else "OFF"
         s14 = "已注册" if self.std14 else "未注册"
         return self.report(
-            "fake_green_guard（CTest 登记 ↔ 测试源对账；infra=%s；C++14 标准模式测试%s）"
-            % (inf, s14),
+            "fake_green_guard（CTest 登记 ↔ 测试源对账；infra=%s；C++14 标准模式"
+            "测试%s；源全归属/无测试侧注入）" % (inf, s14),
             _GATE_MODE,
             "预期登记 %d / 实际登记 %d / 源对账一致"
             % (len(self.expected), len(self.registered)),
@@ -265,7 +322,8 @@ def _fixture_sources(root, with_unit, aux_tu, with_regression,
             "#include <cxx14/cxx14.hpp>\n")
 
 
-def _fixture_build(build, tests, testfile, infra, infra_gates, std14=None):
+def _fixture_build(build, tests, testfile, infra, infra_gates, std14=None,
+                   cache_extra=""):
     """写合成构建目录（CTest 登记 + CMakeCache infra / C++14 开关）。"""
     if testfile:
         write_text(os.path.join(build, "CTestTestfile.cmake"),
@@ -275,6 +333,7 @@ def _fixture_build(build, tests, testfile, infra, infra_gates, std14=None):
         cache += "%s:INTERNAL=%s\n" % (
             STD14_CACHE_OPTION or "CXX14_STD14_TESTS_ENABLED",
             "TRUE" if std14 else "FALSE")
+    cache += cache_extra
     write_text(os.path.join(build, "CMakeCache.txt"), cache)
     if infra and infra_gates:
         extra = ['add_test(negative_tests "x")',
@@ -287,7 +346,8 @@ def _fixture_build(build, tests, testfile, infra, infra_gates, std14=None):
 def _fixture(base, name, with_unit=True, register=True, testfile=True,
              infra=False, infra_gates=True, phantom=None, aux_tu=True,
              with_build=True, with_regression=False, register_regression=None,
-             with_std14=False, register_std14=None, std14=None):
+             with_std14=False, register_std14=None, std14=None,
+             cache_extra=""):
     """合成树：include/cxx14 + cmake 标记 + 一个单元测试（可选辅助 TU / 回归用例 /
     C++14 标准模式用例）。
 
@@ -314,7 +374,8 @@ def _fixture(base, name, with_unit=True, register=True, testfile=True,
         tests.append('add_test(cxx14_test_cxx14_demo_std14_demo_test "x")')
     if phantom:
         tests.append('add_test(%s "x")' % phantom)
-    _fixture_build(build, tests, testfile, infra, infra_gates, std14)
+    _fixture_build(build, tests, testfile, infra, infra_gates, std14,
+                   cache_extra=cache_extra)
     return root, build
 
 
@@ -401,22 +462,37 @@ def _selftest_std14(base, checks):
                   "rc=%d violations=%s" % (rc, bad[:3]))
 
 
-def _selftest_exclude(base, checks):
-    """--exclude：只排除显式登记的 TU，不掩盖其它「源未登记」。"""
-    root, build = _fixture(base, "exclude_ok")
-    write_text(os.path.join(root, "tests/unit/demo/demo_extra_test.cpp"),
+def _selftest_isolated(base, checks):
+    """源全归属：孤立源（目录无 *_test.cpp）与无匹配测试的辅助 TU 必须 FAIL；
+    测试侧宏注入 cache 变量必须 FAIL（不再有 --exclude 豁免）。"""
+    root, build = _fixture(base, "isolated_orphan")
+    write_text(os.path.join(root, "tests/unit/demo/orphan_probe.cpp"),
+               "int orphan = 0;\n")
+    checks.expect("无同目录 *_test.cpp 的孤立 .cpp 被判 FAIL",
+                  _run_guard(root, build)[0] == 1
+                  and any("未归属" in x for x in _run_guard(root, build)[1]),
+                  "rc=%d violations=%s" % _run_guard(root, build))
+    root, build = _fixture(base, "aux_wrong_prefix")
+    write_text(os.path.join(root, "tests/unit/demo/demo_other_test.cpp"),
                "#include <cxx14/cxx14.hpp>\n")
-    guard = Guard(root, build, excludes=["unit/demo/demo_extra_test.cpp"])
-    rc = guard.run()
-    checks.expect("--exclude 的 TU 不进入期望集合（不误报未登记）",
-                  rc == 0 and not guard.violations,
-                  "rc=%d violations=%s" % (rc, guard.violations[:3]))
-    guard = Guard(root, build)
-    rc = guard.run()
-    checks.expect("--exclude 不掩盖未排除的“源未登记”",
-                  rc == 1 and any("未登记" in x or "静默丢弃" in x
-                                  for x in guard.violations),
-                  "rc=%d violations=%s" % (rc, guard.violations[:3]))
+    write_text(os.path.join(root, "tests/unit/demo/other_smoke_tu1.cpp"),
+               "int other_aux = 0;\n")
+    rc, bad = _run_guard(root, build)
+    checks.expect("辅助 TU 前缀不匹配同目录测试目标被判 FAIL",
+                  rc == 1 and any("未归属" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "old_inject_cache",
+                           cache_extra="CXX14_TEST_STD_LEVEL:INTERNAL=201402L\n"
+                                       "CXX14_TT_TRAIT_EXACT:INTERNAL=1\n"
+                                       "CXX14_STD14_A3_EXACT:INTERNAL=1\n")
+    rc, bad = _run_guard(root, build)
+    checks.expect("构建 cache 旧测试侧注入变量被判 FAIL",
+                  rc == 1 and any("注入变量" in x for x in bad),
+                  "rc=%d violations=%s" % (rc, bad[:3]))
+    root, build = _fixture(base, "aux_ok", aux_tu=True)
+    rc, bad = _run_guard(root, build)
+    checks.expect("辅助 TU 归属同目录 *_test.cpp 不误报 PASS",
+                  rc == 0 and not bad, "rc=%d violations=%s" % (rc, bad[:3]))
 
 
 def run_selftest():
@@ -428,32 +504,30 @@ def run_selftest():
         _selftest_missing(base, checks)
         _selftest_env(base, checks)
         _selftest_std14(base, checks)
-        _selftest_exclude(base, checks)
+        _selftest_isolated(base, checks)
     finally:
         shutil.rmtree(base, ignore_errors=True)
     return checks.report("合规树 PASS；源未登记/回归用例未登记/幽灵登记/0 源/"
-                         "infra 缺登记/C++14 标准模式条件对账均真实判定；"
-                         "缺 build-dir/CTestTestfile 报 2")
+                         "infra 缺登记/C++14 标准模式条件对账/孤立源/辅助 TU 错"
+                         "前缀/cache 旧注入变量均真实判定；缺 build-dir/"
+                         "CTestTestfile 报 2；不再提供 --exclude 豁免")
 
 
 def main():
     def setup(parser):
         parser.add_argument("--no-compile", action="store_true",
                             help="兼容保留：新架构不再做 oracle 真编译检查")
-        parser.add_argument("--exclude", action="append", default=[],
-                            metavar="TU",
-                            help="排除的测试 TU（相对 tests/ 的路径，可重复）："
-                                 "与 CXX14_SANITIZER_SAFE=ON 的注册层排除同步")
 
     def make_guard(repo, args):
         global _GATE_MODE
         _GATE_MODE = bool(args.gate)
         return Guard(repo, args.build_dir, args.cxx,
-                     do_compile=not args.no_compile, excludes=args.exclude)
+                     do_compile=not args.no_compile)
 
     return guard_main(
-        "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration|regression "
-        "测试源对账（infra 打开时校验门禁用例已登记）",
+        "反假绿自检：构建目录 CTest 登记数 ↔ tests/unit|integration|regression|"
+        "cxx14 测试源对账（源全归属；infra 打开时校验门禁用例已登记；禁测试侧"
+        "注入变量）",
         make_guard, run_selftest, setup)
 
 
