@@ -18,11 +18,10 @@
 //   A-CONTAINER-1.1.5-002 _Hashtable 及 unordered_* 的 tag 移动构造 noexcept；
 //   A-CONTAINER-1.1.5-003 list/forward_list 分配器构造与 tag 移动构造 noexcept；
 //   A-CONTAINER-1.1.5-004 array/vector/vector<bool>/deque/list/forward_list/
-//     map/set/unordered_* 的无条件观察器/访问器/clear/容量查询等 noexcept；
-//   A-CONTAINER-1.1.5-005 detail/container/allocated_ptr.hpp 构造 noexcept。
+//     map/set/unordered_* 的无条件观察器/访问器/clear/容量查询等 noexcept。
 //
 // 编译标准：-std=c++14（tests/CMakeLists.txt 源文件级 COMPILE_FLAGS）。只经公开
-// 聚合头（allocated_ptr 经 container.hpp 传递可见，不直接包含 detail 头）。
+// 聚合头；不直接引用内部实现命名空间（内部实现缺陷登记见报告，不在 tests 断言）。
 
 #include <cxx14/container/container.hpp>
 #include <cxx14/move/move.hpp>
@@ -417,23 +416,6 @@ static_assert(!noexcept(declval<cxx14::queue<int>&>().swap(
 static_assert(!noexcept(declval<cxx14::priority_queue<int>&>().swap(
                   declval<cxx14::priority_queue<int>&>())),
               "priority_queue::swap must stay potentially-throwing (conditional)");
-
-// allocated_ptr：1.1.5 P0 A-005，契约无条件 noexcept。
-// （经 container.hpp 传递可见；不直接包含 detail 头。）
-typedef cxx14::detail::container::__allocated_ptr<
-    cxx14::container::allocator<int> >
-    AllocatedPtr;
-static_assert(noexcept(AllocatedPtr(declval<cxx14::container::allocator<int>&>(),
-                                    static_cast<int*>(0))),
-              "allocated_ptr raw ctor");
-static_assert(std::is_nothrow_constructible<AllocatedPtr, const AllocatedPtr&>::value,
-              "allocated_ptr takeover copy ctor");
-// 模板 `_Ptr` 构造非无条件 noexcept（pointer_traits::pointer_to 可能抛）→
-// 保持潜在可抛（负向守卫，A-005 说明）。
-static_assert(!std::is_nothrow_constructible<
-                  AllocatedPtr, cxx14::container::allocator<int>&,
-                  const AllocatedPtr&>::value,
-              "allocated_ptr template _Ptr ctor must stay potentially-throwing");
 
 // ===========================================================================
 // 2. 运行期：无条件 throw() 体内不得有可抛用户操作（异常传播/吞异常语义）

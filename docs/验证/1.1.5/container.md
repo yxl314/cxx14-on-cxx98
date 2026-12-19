@@ -9,7 +9,7 @@
 | 审计维度 | `throw()`（无条件 noexcept）对拍；条件 noexcept（`noexcept(expr)`/`_GLIBCXX_NOEXCEPT_IF`）登记；`throw()` 内可抛操作（用户 T 拷贝/移动/构造、分配器、比较器/hash/谓词、`swap` 用户 swap）；trait/is_nothrow 与容器操作一致性；`move_if_noexcept`/强保证路径 |
 | 结论 | **P0 = 7 类 / 243 处声明（15 文件，已修复）**：公开面无条件 noexcept 面（`array`、`vector`/`vector<bool>`、`deque`、`list`、`forward_list`、`map`/`multimap`/`set`/`multiset`、4 个 `unordered_*`）补 `throw()`；`deque::shrink_to_fit` 补异常吞吐语义；`list`/`forward_list` 分配器构造与 tag 移动构造补 `throw()`；4 个 `unordered_*` 的 tag 移动构造改 O(1) 窃取并标 `throw()`（新增 `_Hashtable` tag 移动构造）；跨模块 `detail/container/allocated_ptr.hpp` 的 raw/takeover 构造补 `throw()`。修复后 C++14 `noexcept` 对拍矩阵 357 case 仅余 **12 项 DIFF（全部为 GCC 6.4 条件 noexcept 的 `swap`，B 类）**；构造/trait 矩阵 222 case 由 94→**88 项 DIFF**（全部为 tag 移动模型 trait 假阴性或条件构造，B 类，§5） |
 | 源码改动 | 15 个头：`container/array.hpp`、`vector.hpp`、`deque.hpp`、`list.hpp`、`forward_list.hpp`、`map.hpp`、`multimap.hpp`、`set.hpp`、`multiset.hpp`、`unordered_map.hpp`、`unordered_multimap.hpp`、`unordered_set.hpp`、`unordered_multiset.hpp`、`detail/container/allocated_ptr.hpp`、`detail/container/hashtable.hpp`（未改 `pair.hpp`/`allocator.hpp`/`functional_hash.hpp`） |
-| 测试 | 新增 `tests/unit/container/container_noexcept_cxx14_a_review_test.cpp`（C++98，13 TEST / 100 EXPECT，正/负向 + 运行期异常传播）；新增 `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`（C++14 模式，159 `static_assert` + 4 TEST）；负向编译用例 0 新增（载体原因，§6.2）；探针 4 个（不入库） |
+| 测试 | 新增 `tests/unit/container/container_noexcept_cxx14_a_review_test.cpp`（C++98，13 TEST / 100 EXPECT，正/负向 + 运行期异常传播）；新增 `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`（C++14 模式，156 `static_assert` + 4 TEST；R14 整改删 3 条内部实现断言，§10.8）；负向编译用例 0 新增（载体原因，§6.2）；探针 4 个（不入库） |
 | 结果 | container 相关 ctest **52/52 PASS**（36 unit + 15 regression + 1 cxx14）；container 负向 **37/37 PASS**；purity 8/8、契约 6/6、include 粒度/license/layer/layout 全绿；17 头在 g++13 / clang18 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror` 与 `-std=c++14 -Wall -Wextra -Werror` 0 告警 |
 
 ## 1. 审计口径
@@ -208,12 +208,12 @@
 ### 6.1 测试补齐
 
 - 新增 `tests/unit/container/container_noexcept_cxx14_a_review_test.cpp`（C++98 gtest，13 TEST / 100 EXPECT）：
-  - 正向编译期：成员指针 `ret (Cls::*p)(params) throw() = &Cls::name` 锁定全部 P0 修复面（array 观察器/`operator[]`；vector/vbool c 族；deque 全套含 `shrink_to_fit`；list/fwd 观察器、`clear`、`pop`、`splice` 族、`reverse`、`swap`、`get_allocator`、默认/分配器构造、tag 移动构造；4×assoc 观察器/`get_allocator`/`clear`；4×unordered 观察器/`clear`/`get_allocator`/桶与负载观察器；`allocated_ptr` raw+takeover 构造；`hashtable` tag 移动构造不直接测，由容器 tag 移动覆盖）。
+  - 正向编译期：成员指针 `ret (Cls::*p)(params) throw() = &Cls::name` 锁定公开面 P0 修复面（array 观察器/`operator[]`；vector/vbool c 族；deque 全套含 `shrink_to_fit`；list/fwd 观察器、`clear`、`pop`、`splice` 族、`reverse`、`swap`、`get_allocator`、默认/分配器构造、tag 移动构造；4×assoc 观察器/`get_allocator`/`clear`；4×unordered 观察器/`clear`/`get_allocator`/桶与负载观察器；`hashtable` tag 移动构造不直接测，由容器 tag 移动覆盖）。`allocated_ptr` 为 detail 内部类型，不在 tests 引用（内部实现缺陷登记见 §4.7/§5.4）。
   - 负向运行期（`throw()`/无 `throw()` 下用户操作抛异常必须传播、不得 terminate）：`ThrowingComparatorInMapInsertPropagates`、`ThrowingComparatorInMapSwapPropagates`、`ThrowingHashInUnorderedInsertPropagates`、`ThrowingElementInArraySwapPropagates`（`array::swap` 无 `throw()`，元素抛异常可传播；B-1 形态）、`ThrowingElementInListPushBackPropagates`、`DequeShrinkToFitSwallowsThrowingCopy`。
   - 行为正向：`DequeShrinkToFitActuallyShrinks`、`UnconditionalOpsDoNotTouchThrowingElements`、`ListTagMoveStealsNodes`、`ForwardListTagMoveStealsNodes`、`UnorderedMapTagMoveStealsBucketsAndNodes`、`UnorderedMapTagMoveEmptySingleBucketSource`。
-- 新增 `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`（C++14 模式，159 `static_assert` + 4 TEST）：
-  - 静态断言修复面：`array`（观察器/`front/back/data`/`operator[]` 及 const）、`vector`/`vector<bool>`（`cbegin` 族 + 既有 `swap`/`clear`/`operator[]`）、`deque`（全套 + `shrink_to_fit`）、`list`/`forward_list`（全套 + 默认/分配器/tag 构造）、`map`/`set`/`unordered_*`（观察器、`get_allocator`、`clear`、桶/负载、tag 移动/赋值）、`allocated_ptr`（raw ctor `noexcept`、takeover copy `is_nothrow_constructible`、模板 ctor 负向）。
-  - 静态断言 B 类形态：12 个 `swap` 的 `!noexcept`；`at` 的 `!noexcept`；`map`/`set` tag 移动 ctor `!noexcept`；`deque` tag 移动 ctor `!noexcept`；`list`/`forward_list` 默认构造 `!noexcept`；`allocated_ptr` 模板 `_Ptr` ctor `!is_nothrow_constructible`。
+- 新增 `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`（C++14 模式，156 `static_assert` + 4 TEST）：
+  - 静态断言修复面：`array`（观察器/`front/back/data`/`operator[]` 及 const）、`vector`/`vector<bool>`（`cbegin` 族 + 既有 `swap`/`clear`/`operator[]`）、`deque`（全套 + `shrink_to_fit`）、`list`/`forward_list`（全套 + 默认/分配器/tag 构造）、`map`/`set`/`unordered_*`（观察器、`get_allocator`、`clear`、桶/负载、tag 移动/赋值）。`allocated_ptr` 属 detail 内部实现，R14 整改后不在 tests 断言（缺陷登记保留在 §4.7/§5.4，测试只测公开 API）。
+  - 静态断言 B 类形态：12 个 `swap` 的 `!noexcept`；`at` 的 `!noexcept`；`map`/`set` tag 移动 ctor `!noexcept`；`deque` tag 移动 ctor `!noexcept`；`list`/`forward_list` 默认构造 `!noexcept`。
   - 运行期（C++14 模式）：`ThrowingComparatorInMapInsertPropagates`、`ThrowingHashInUnorderedInsertPropagates`（用户比较器/hash 抛异常经 `insert` 传播）；`ThrowingElementSwapInArrayPropagates`（`array::swap` 元素抛异常传播）；`TagMoveStealsNodesAndBucketsCxx14Mode`（tag 移动在 C++14 模式下窃取节点/桶且源复位）。
 
 ### 6.2 负向编译用例 0 新增（载体原因）
@@ -246,7 +246,7 @@
 | `include/cxx14/detail/container/hashtable.hpp` | 新增 `_Hashtable(const tag<_Hashtable>&) throw()`（O(1) 窃取 + `__ht._M_reset()`） | 1（+27 行实现） |
 | `include/cxx14/detail/container/allocated_ptr.hpp` | raw ctor、takeover copy ctor 补 `throw()` | 2 |
 | `tests/unit/container/container_noexcept_cxx14_a_review_test.cpp` | 新增（C++98 13 TEST） | 新文件 |
-| `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp` | 新增（C++14 159 static_assert + 4 TEST） | 新文件 |
+| `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp` | 新增（C++14 156 static_assert + 4 TEST；R14 整改后） | 新文件 |
 | `docs/验证/1.1.5/container.md` | 本报告 | 新文件 |
 
 > 合计 15 个源码头、243 处 `throw()` 标注（含 1 处 `__shrink_to_fit_aux`、1 处 `_Hashtable` tag 移动构造、2 处 `allocated_ptr` 构造）+ `hashtable.hpp` 27 行新构造实现 + `deque::shrink_to_fit` 异常吞吐 + 4 个 `unordered_*` tag 移动实现调整。未触碰共享归属文件 `detail/container/pair.hpp`（utility）、`allocator.hpp`（memory）、`functional_hash.hpp`（functional），亦未改 `stack.hpp`/`queue.hpp`/`priority_queue.hpp`。
@@ -258,7 +258,7 @@
 | 构建目录 | `cmake -S . -B /home/honor/桌面/tmp/cxx14-115-container-build -G Ninja -DCMAKE_BUILD_TYPE=Release`（含 `CXX14_ENABLE_CXX14_TESTS=TRUE`）；`ninja -j2 <52 个 container 目标>` | 配置成功；**100/100 目标构建成功**（`build_container_after.log`） |
 | container ctest | `ctest --test-dir <build> -R "unit_container|regression_container|cxx14_container" --output-on-failure` | **52/52 PASS**（36 unit + 15 regression + 1 cxx14；`ctest_container.log`） |
 | 新 C++98 TU | 同上目标 `cxx14_test_unit_container_container_noexcept_cxx14_a_review_test` | **13/13 PASS**（100 EXPECT） |
-| 新 C++14 TU | 同上目标 `cxx14_test_cxx14_container_container_noexcept_cxx14_a_review_test` | **4/4 PASS**（159 static_assert 编译期通过） |
+| 新 C++14 TU | 同上目标 `cxx14_test_cxx14_container_container_noexcept_cxx14_a_review_test` | **4/4 PASS**（156 static_assert 编译期通过；R14 整改后） |
 | 负向用例 | `python3 tools/run_negative_tests.py --repo . --cxx g++ --module container --jobs 4` | **37/37 PASS**（`negative_container.log`） |
 | 守卫 | `tools/test_purity.py --module container --gate` / `tools/check_contract_refs.py --module container` / `tools/check_test_includes.py` / `tools/check_license_headers.py` / `tools/layer_guard.py --gate` / `tools/check_layout.py` | purity 8 项 FAIL 0；契约 6 项 FAIL 0；include 粒度 PASS（1052 条 cxx14 include，允许 21 头）；license total=854 bad=0；layer PASS（158 头，违规 0，悬空 0）；layout 合规 |
 | C++98 严格头编译 | 17 公开头 ×（g++ 13.3、clang 18）`-std=c++98 -pedantic-errors -Wall -Wextra -Werror -fsyntax-only` | 4 组合全部通过（0 告警/0 错误） |
@@ -321,15 +321,17 @@ python3 tools/check_layout.py --repo .
 
 1. **trait 精确性闸门**：本模块 C++98 单测原本 0 处使用 `CXX14_EXPECT_TRAIT_*`/`cxx14_trait_exact.hpp`（无需删除）。
 2. **注释中性化**：`tests/unit/container`、`tests/regression/container`、`tests/cxx14/container`、`tests/negative/container` 全量去除对具体标准库/编译器/参考实现/实现差异的依赖措辞（改为标准条款与契约描述）；断言未删未弱化。`tests/negative/container` 7 项与 `tests/regression/container` 15 项仅改注释。
-3. **C++14 标准对拍保留并复核**（`tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`，159 `static_assert` + 4 TEST）：
-   - 修复面（array/vector/deque/list/forward_list/4×assoc/4×unordered/`allocated_ptr` 的无条件 `throw()` 面）为直接 `static_assert(noexcept(...))`，与 C++14 标准强制项一致；
-   - 条件形态（12 个 `swap`、`at`、tag 移动 ctor、默认构造、`allocated_ptr` 模板 ctor）以 `!noexcept` / `!std::is_nothrow_*` 锁定，与 `std::` 对拍口径一致；
+3. **C++14 标准对拍保留并复核**（`tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp`，156 `static_assert` + 4 TEST）：
+   - 修复面（array/vector/deque/list/forward_list/4×assoc/4×unordered 的无条件 `throw()` 面）为直接 `static_assert(noexcept(...))`，与 C++14 标准强制项一致；
+   - 条件形态（12 个 `swap`、`at`、tag 移动 ctor、默认构造）以 `!noexcept` / `!std::is_nothrow_*` 锁定，与 `std::` 对拍口径一致；
    - C++98 侧成员指针正向断言（`ret (Cls::*p)(params) throw() = &Cls::name`）保留，运行期异常传播断言保留（`ThrowingComparatorInMapInsertPropagates` 等）。
 4. **标准强制项直接断言登记**：`array`/`vector`/`deque`/`list`/`forward_list` 及关联容器观察器、`get_allocator`、`clear`、`pop`、`splice`、`reverse` 等 cxx14 与标准库实现/标准文本一致，已由 `static_assert` 逐项锁定。
 5. **既有实现缺陷登记（非本轮引入，未改库）**：`vector<bool>::get_allocator()` 在 C++14 [vector.bool] 概要中为无条件 `noexcept`，但 cxx14 1.1.5 与对照 `std::vector<bool>` 实测均为 false（`operator[]` 亦非 noexcept，标准未强制）；`container_noexcept_cxx14_a_review_test.cpp` 的 vbool 区段已按「标准要求 vs 实测」注明并保留 `!noexcept` 断言，本报告登记并回报 lead 协调归属轮修复。`allocator_traits::construct/destroy` 等 GCC 6.4→13 参考漂移项不进入本模块断言。
 6. **验证**（两编译器串行 `-j2`）：GCC 13.3 与 Clang 18.1 构建全部 102 个 G5 模块目标（container 52 / tuple 21 / memory 13 / variadic 16）**RC=0**（211 步）；`ctest -R container` **52/52 PASS**（两编译器）；negative container **37/37 PASS**（GCC 口径 runner）；严格头编译与既有门禁不变。
 
 7. **历史删除项复核**：1.1.5 五机适配提交（`37bdfde3c`/`870d6eaf3`/`d74c9f92e`）未触及 `tests/{unit,cxx14,regression,negative}/container/**`（`git show --stat` 核对），即本模块不存在被平台适配删掉的 `std::` 对拍；`vector<bool>` 相关 `get_allocator`/`operator[]` 口径按 §3.3/§5.9 复核并登记（`get_allocator` 标准强制项不因参考实现/本机 std 同为 0 而写成 A）。
+
+8. **R11/R14 铁面门禁整改（2026-12-19 补）**：删除 `tests/unit/container/assoc_unordered_test.cpp` 未使用的 `<algorithm>` 头（R11，非 C++14 测试禁 oracle 标准头）；删除 `tests/cxx14/container/container_noexcept_cxx14_a_review_test.cpp` 中引用 `cxx14::detail::container::__allocated_ptr` 的 3 条 `static_assert`（raw/takeover 构造与模板 ctor 负向，R14「tests 不得引用内部实现」），静态断言 159→156；`allocated_ptr` 缺陷登记保留在 §4.7/§5.4/§6.1（库修复不变），测试侧只保留公开 API 断言。其余公开 API noexcept 断言与运行期异常传播测试不变。
 
 ### 10.1 G5 复核结果（2026-12-19）
 

@@ -20,7 +20,6 @@
 #include <cxx14/move/move.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
-#include <algorithm>
 #include <cstddef>
 #include <utility>
 
