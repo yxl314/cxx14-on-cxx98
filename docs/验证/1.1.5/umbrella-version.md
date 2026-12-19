@@ -188,3 +188,5 @@ python3 tools/check_license_headers.py --repo .       # PASS（853 文件，bad=
 
 - **结论**：`umbrella/version` 在 1.1.5 第一轮（noexcept / throw / 异常规范）**P0 = 0**；平台层 53 处 `throw()` 声明与语义自洽、无 `throw()` 内可抛调用；伞头聚合导出的异常规范面与 C++14/GCC 6.4 对齐；关键字宏窗口不泄漏；新增 4 TEST 锁定不抛/可抛两侧可观察行为；P1/B = 5、P2 = 3。
 - **残余风险**：① MSVC/win32 分支（`msvc.hpp` 11 处 `throw()`、C4290 告警、MSVC `noexcept` 用户宏恢复）仅静态核对，需 win11 严格验证（B-4）；② 全量 ctest 未在本 worktree 执行，需 lead 合并后跑全量 + 负向用例；③ `smart_ptr_module_version()` 是否加 `throw()` 待 lead 在 bump 时决策（P2-2）；④ `cv.wait` 与 GCC 6.4/本机 g++13 的规范漂移需 concurrency/lead 确认对拍口径（§7-1）。
+
+> **五机汇总轮补充（2026-12-19）**：① MSVC 五机严格验证（x64/x86）实测暴露平台层 `detail/platform/compiler/msvc_atomic.hpp` 指针原子 ops 的 `reinterpret_cast` 不支持 `atomic<const T*>`（C2440/C2660）；已由 lead 在 integration 改为安全 `void*` 转换（`_to_void_ptr`/`_from_void_ptr`/`_as_void_ptr_to_ptr`，GCC/Clang 路径不变），win11 四配置复验通过。② P2-2 决策：`smart_ptr_module_version()`（`version.hpp:47`/`src/libs.cpp:19`）保持无 `throw()`——它是本库扩展接口，无 C++14/参考对应面，发布前不做签名变更。③ B-4 残余风险①随 win11 MSVC 实测关闭；B-3/B-4 其余登记不变。

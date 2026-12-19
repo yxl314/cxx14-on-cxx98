@@ -18,6 +18,7 @@
 - `typeindex`：构造/六比较/`hash_code`/`name`/`hash` 共 10 处补 `throw()`，并修复 3 项派生 nothrow trait 误判。
 - `utility`：`utility.hpp` 22 处（`piecewise_construct_t()`、`__pair_get`、右值辅助与公开 `get`）补 `throw()`。
 - `atomic`：`CXX14_ATOMIC_BASE<T*>` volatile `compare_exchange_weak` 修正委派目标（改为 `compare_exchange_strong`），并为 `pointer_safety` 载体转换补 `throw()`。
+- `atomic`（MSVC 平台层）：`msvc_atomic.hpp` 指针原子 ops 改用安全 `void*` 转换，支持 `atomic<const T*>` 等 cv 限定指针（五机 MSVC x64/x86 严格档暴露的 C2440；GCC/Clang 路径不变）。
 - 其余模块（`algorithm`/`chrono`/`cstddef`/`cstdint`/`error`/`umbrella-version`/`variadic`）P0=0，审计结论已登记。
 
 ### 旧编译器与测试侧
@@ -25,6 +26,7 @@
 - GCC 4.4.7 / Clang 3.4.2 兼容：`type_traits` 访问风险同型判定修正、`pair`/`tuple` 直接初始化探针限定类目标与非同型源、`_Bind` tag 构造判别改用 `has_tag_ctor`、`reference_wrapper` 移除私有 const 构造并改由 `shared_ptr_base` 显式构造引用删除器载体、`stdint_limits` 旧 glibc 回退、`callable_store`/`tuple` 适配；旧 Clang 启用直接初始化表达式探针。
 - 新增 `tests/support/cxx14_trait_exact.hpp` 与 configure 期能力探针 `CXX14_TEST_TT_TRAIT_EXACT`：旧编译器类类型 trait 近似档（0）下跳过 242 条精确断言，现代编译器（1）保持精确断言；旧 GNU（<4.6）测试目标追加 `-fno-strict-aliasing`。
 - `tests/README.md` 增补旧编译器精确性边界说明。
+- 宿主 std 漂移适配（五机严格档）：`concurrency`/`chrono` 对 `launch` 位运算、`timed_mutex::try_lock` 的 noexcept 只断言本库侧（GCC 6.4 与 libc++ 未标、libstdc++ 13/15 标）；`error` 对 `std::exception_ptr` 成员 swap、`std::system_error()` 默认构造（libstdc++ 扩展，libc++ 未提供）只断言本库侧。详见各模块报告。
 
 ### 测试与验证
 

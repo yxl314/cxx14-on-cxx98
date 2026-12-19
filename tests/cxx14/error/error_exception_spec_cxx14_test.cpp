@@ -22,6 +22,9 @@
 //     断言 ADL 自由 swap（`cxx14::__exception_ptr::swap`，契约 #8）与宿主同为非 noexcept。
 //   * `make_exception_ptr` 内部拷贝抛出（R22 旧编译器边界，契约 #13 B）：不在此断言。
 //   * 消息文本、errc→errno 映射等语义面（契约 #17/#20 B）由 `unit/error/` 既有测试覆盖。
+//   * `std::exception_ptr` 成员 `swap` 与 `std::system_error()` 默认构造非 C++14 标准
+//     API（libstdc++ 扩展；libc++ 未提供，MSVC 视版本而异）→ 对应断言只校验本库侧，
+//     不与宿主 std 对拍（五机 macOS 汇总轮）。
 //
 // 编译标准：-std=c++14（tests/CMakeLists.txt 对 `cxx14/*/*_test.cpp` 追加源文件级
 // `-std=c++14`；本目录由 CXX14_ENABLE_CXX14_TESTS 矩阵注册，见 tests/cxx14/README.md）。
@@ -298,9 +301,11 @@ TEST(ErrorExceptionSpecCxx14, NothrowSurfaceMatchesStd)
                                std::declval<std::exception_ptr&&>());
   CXX14_ERROR_SPEC_NOTHROW(std::declval<cxx14::exception_ptr&>().~exception_ptr(),
                            std::declval<std::exception_ptr&>().~exception_ptr());
-  CXX14_ERROR_SPEC_NOTHROW(
-      std::declval<cxx14::exception_ptr&>().swap(std::declval<cxx14::exception_ptr&>()),
-      std::declval<std::exception_ptr&>().swap(std::declval<std::exception_ptr&>()));
+  // cxx14::exception_ptr 成员 swap 为契约 #8 的 throw() 面；宿主 std::exception_ptr
+  // 成员 swap 非 C++14 标准 API（libstdc++ 扩展，libc++ 未提供）→ 只断言本库侧。
+  EXPECT_TRUE(noexcept(std::declval<cxx14::exception_ptr&>().swap(
+      std::declval<cxx14::exception_ptr&>())))
+      << "cxx14::exception_ptr 成员 swap 应为无条件 noexcept";
   CXX14_ERROR_SPEC_NOTHROW(!std::declval<const cxx14::exception_ptr&>(),
                            !std::declval<const std::exception_ptr&>());
   CXX14_ERROR_SPEC_NOTHROW(
@@ -367,7 +372,10 @@ TEST(ErrorExceptionSpecCxx14, MayThrowSurfaceMatchesStd)
       std::declval<std::ostream&>() << std::declval<const std::error_code&>());
 
   // system_error 构造（消息拼接/字符串拷贝可抛）
-  CXX14_ERROR_SPEC_MAY_THROW(cxx14::system_error(), std::system_error());
+  // cxx14::system_error() 默认构造为 C++98 兼容扩展且可抛；std 默认构造非 C++14
+  // 标准 API（libstdc++ 扩展，libc++ 未提供）→ 只断言本库侧。
+  EXPECT_FALSE(noexcept(cxx14::system_error()))
+      << "cxx14::system_error 默认构造应可抛（不标 throw()）";
   CXX14_ERROR_SPEC_MAY_THROW(cxx14::system_error(cxx14::error_code()),
                              std::system_error(std::error_code()));
   CXX14_ERROR_SPEC_MAY_THROW(cxx14::system_error(cxx14::error_code(), "x"),

@@ -149,3 +149,5 @@ python3 tools/test_purity.py             # 8 项，FAIL 0
 - **1.1.6 交接**：atomic 的异常规范面（noexcept/throw、`is_nothrow_*`、成员指针 cv 形态、D 类初始化族）已闭环；后续轮次若涉及 `atomic_futex` 公开化、`explicit`/constexpr 或 `memory_order` 扩展，请先核对 B1（D 类）/B2（单一 cv 转换）与契约编号差异；负向 atomic 计数现为 16（新增 1 条），契约 §3 需同步。
 
 > **五机汇总轮补充（2026-12-19）**：`tests/unit/atomic/atomic_exception_spec_test.cpp` 中 19 条类类型 `is_nothrow_*` 精确断言（311–314、316–318、328–333、348–352、355–360）改用 `CXX14_EXPECT_TRAIT_TRUE`（`tests/support/cxx14_trait_exact.hpp`）：现代编译器（`CXX14_TEST_TT_TRAIT_EXACT=1`）逐值精确不变；旧编译器近似档（GCC 4.4.7 / Clang 3.4.2，0）跳过，由 `tests/regression/` 既有回归锁定近似语义。其余断言与验证不变。
+
+> **五机汇总轮补充 2（2026-12-19，MSVC）**：新增 C++14 测试 `check_pointer_ops<const int*>` 在 MSVC x64/x86 触发 `msvc_atomic.hpp` 既有指针 ops 的 `reinterpret_cast` 失败（`void* volatile*`/`void*` 无法承接 cv 限定指针）。已由 lead 在 `include/cxx14/detail/platform/compiler/msvc_atomic.hpp` 的 `ops<_Tp*>` 中用 `_to_void_ptr`/`_from_void_ptr`/`_as_void_ptr_to_ptr` 安全转换修复（支持 `atomic<const int*>`，不改语义/布局；GCC/Clang 路径不变）；该文件归 umbrella-version 共享平台层，umbrella-version 报告已同步登记。
