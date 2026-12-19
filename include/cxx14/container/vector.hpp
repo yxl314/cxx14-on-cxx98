@@ -2990,7 +2990,7 @@ template<typename _Alloc>
     typedef cxx14::reverse_iterator<iterator>              reverse_iterator;
     typedef _Alloc                        		 allocator_type;
 
-    allocator_type get_allocator() const
+    allocator_type get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return _Base::get_allocator(); }
 
   protected:
