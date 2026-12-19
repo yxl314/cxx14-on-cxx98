@@ -185,15 +185,13 @@ static_assert(!noexcept(std::declval<std::ostream&>() << std::declval<const B8&>
               "流输出不得 noexcept");
 static_assert(!noexcept(std::declval<std::istream&>() >> std::declval<B8&>()),
               "流输入不得 noexcept");
-// 与 std 对拍负向面。
+// 与 std 对拍负向面（set/test）。to_ulong/operator[] 的 std 对拍移除：MSVC STL 对
+// 这两个成员标 noexcept（libstdc++/libc++ 未标），属宿主 std 漂移；本库侧
+// to_ulong/operator[] 非 noexcept 由上方静态断言独立锁定。
 static_assert(noexcept(std::declval<B8&>().set(0)) == noexcept(std::declval<SB8&>().set(0)),
               "set(pos) 与 std 对拍（均非 noexcept）");
 static_assert(noexcept(std::declval<const B8&>().test(0)) == noexcept(std::declval<const SB8&>().test(0)),
               "test(pos) 与 std 对拍（均非 noexcept）");
-static_assert(noexcept(std::declval<const B8&>().to_ulong()) == noexcept(std::declval<const SB8&>().to_ulong()),
-              "to_ulong 与 std 对拍（均非 noexcept）");
-static_assert(noexcept(std::declval<B8&>()[0]) == noexcept(std::declval<SB8&>()[0]),
-              "operator[] 与 std 对拍（均非 noexcept）");
 
 // ---------------------------------------------------------------------------
 // 三、运行期：正向语义与可抛面传播（不 terminate）。

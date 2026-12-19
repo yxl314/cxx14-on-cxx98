@@ -26,7 +26,7 @@
 - GCC 4.4.7 / Clang 3.4.2 兼容：`type_traits` 访问风险同型判定修正、`pair`/`tuple` 直接初始化探针限定类目标与非同型源、`_Bind` tag 构造判别改用 `has_tag_ctor`、`reference_wrapper` 移除私有 const 构造并改由 `shared_ptr_base` 显式构造引用删除器载体、`stdint_limits` 旧 glibc 回退、`callable_store`/`tuple` 适配；旧 Clang 启用直接初始化表达式探针。
 - 新增 `tests/support/cxx14_trait_exact.hpp` 与 configure 期能力探针 `CXX14_TEST_TT_TRAIT_EXACT`：旧编译器类类型 trait 近似档（0）下跳过 242 条精确断言，现代编译器（1）保持精确断言；旧 GNU（<4.6）测试目标追加 `-fno-strict-aliasing`。
 - `tests/README.md` 增补旧编译器精确性边界说明。
-- 宿主 std 漂移适配（五机严格档）：`concurrency`/`chrono` 对 `launch` 位运算、`timed_mutex::try_lock` 的 noexcept 只断言本库侧（GCC 6.4 与 libc++ 未标、libstdc++ 13/15 标）；`error` 对 `std::exception_ptr` 成员 swap、`std::system_error()` 默认构造（libstdc++ 扩展，libc++ 未提供）只断言本库侧。详见各模块报告。
+- 宿主 std / 标准库差异适配（五机严格档）：`concurrency`/`chrono` 对 `launch` 位运算、`timed_mutex::try_lock` 的 noexcept 只断言本库侧（GCC 6.4 与 libc++ 未标、libstdc++ 13/15 标）；`error` 对 `std::exception_ptr` 成员 swap、`std::system_error()` 默认构造（libstdc++ 扩展，libc++ 未提供）只断言本库侧；`memory` C++14 测试移除 libstdc++ 专属 `<ext/new_allocator.h>` 对照（libc++/MSVC 无该头，真值断言保留）；`bitset` 对 `to_ulong`/`operator[]` 移除 std 对拍（MSVC STL 标 noexcept，libstdc++/libc++ 未标，本库侧非 noexcept 断言保留）。详见各模块报告。
 
 ### 测试与验证
 

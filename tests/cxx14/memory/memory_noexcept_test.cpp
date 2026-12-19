@@ -27,7 +27,6 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <ext/new_allocator.h>
 #include <limits>
 #include <memory>
 #include <type_traits>
@@ -160,10 +159,9 @@ TEST(MemoryNoexcept, AllocatorAndNewAllocatorMembers)
   EXPECT_TRUE(noexcept(na.max_size()));
   EXPECT_TRUE(noexcept(static_cast<const cxx14::new_allocator<int>&>(na).max_size()));
   EXPECT_FALSE(noexcept(na.allocate(1)));
-  // 与参考实现（__gnu_cxx::new_allocator）真值一致
-  __gnu_cxx::new_allocator<int> gna;
-  EXPECT_EQ(noexcept(gna.address(value)), noexcept(na.address(value)));
-  EXPECT_EQ(noexcept(gna.max_size()), noexcept(na.max_size()));
+  // 参考实现：GCC 6.4 `ext/new_allocator.h` 的 address/max_size 均为
+  // `_GLIBCXX_NOEXCEPT`（见 memory.md §2）；`<ext/new_allocator.h>` 是 libstdc++
+  // 专属头，libc++/MSVC 没有，不能直接包含对照；真值已由上方 EXPECT_TRUE 断言。
 }
 
 TEST(MemoryNoexcept, UsesAllocatorAndArg)

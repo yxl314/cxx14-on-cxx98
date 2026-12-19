@@ -127,3 +127,5 @@ ctest --test-dir $B -j2 -R bitset --output-on-failure                           
 2. `_Base_bitset<0>::_M_getword` 漂移保持；`_Unchecked_*` 在 `bitset<0>` 越界调用 terminate（与 GCC 同）。
 3. 未新增负向编译失败用例（访问控制/接口未变）；既有 `tests/negative/bitset/` 3 项未重跑，建议模块门禁全量时确认。
 4. API 文档同步（P2-4）与 `reference` 显式 default（P2-3）留待文档轮/后续版本。
+
+> **五机汇总轮补充（2026-12-19，MSVC）**：`tests/cxx14/bitset/bitset_cxx14_noexcept_test.cpp` 原对 `to_ulong`/`operator[]` 做 std 对拍（断言与 std 同为非 noexcept）。MSVC STL 对这两个成员标 `noexcept`（libstdc++/libc++ 未标），win11 MSVC x64/x86 报 C2338；已移除该两项 std 对拍，保留本库侧 `static_assert(!noexcept(...))`（第 176/177/179 行）与 `set`/`test` 的 std 对拍。属宿主 std 漂移，bitset 库实现无需改动。

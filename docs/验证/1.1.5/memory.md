@@ -186,3 +186,5 @@ python3 tools/run_negative_tests.py --repo . --filter memory --jobs 2
 - **container（task-43，hunter-container）**：B10——`__allocated_ptr` 构造/接管拷贝构造补 `throw()`（GCC 6.4 `bits/allocated_ptr.h:52/65`）；A2——`__alloc_swap` 的 `throw()` 体内可抛（参考同源），容器 `swap`/移动赋值路径需按 container 口径核对；另 `detail/container/memory.hpp` 的 `uninitialized_*`/`destroy` 无 noexcept 与 GCC 6.4 一致，无需改。
 - **汇总轮**：§5 文档/契约同步；B1–B8 延续；A1 参考漂移（GCC13 vs GCC 6.4 的 `construct/destroy` 条件 noexcept）若未来切换 oracle 需复核。
 - **后续轮（1.1.6+）**：`rebind_alloc`（C 类）、`pointer_traits::rebind` 别名形态（B）、`uses_allocator` 分派（B5）等 C++98 结构限制保持登记，不因 noexcept 轮改变。
+
+> **五机汇总轮补充（2026-12-19）**：`tests/cxx14/memory/memory_noexcept_test.cpp` 原包含 libstdc++ 专属 `<ext/new_allocator.h>` 并与 `__gnu_cxx::new_allocator` 对照；macOS AppleClang/libc++ 构建失败（fatal error: 'ext/new_allocator.h' file not found）。已移除该 include 与 `__gnu_cxx` 对照块；`cxx14::allocator`/`cxx14::new_allocator` 的 address/max_size noexcept 真值仍由本文件既有 `EXPECT_TRUE` 断言覆盖，GCC 6.4 参考真值保留在本报告 §2/§4。其余不变。
