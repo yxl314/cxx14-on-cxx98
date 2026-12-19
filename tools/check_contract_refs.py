@@ -20,8 +20,11 @@
      * 兼容同一小节里「无表头续接表」的写法（第一行直接是数据行）；
      * 类列（`类`/`分类`/`判定`/`A/B/C/D`）缺失时按行标识前缀
        （`A1`/`B3`/`C1`/`D2`）或小节标题（`A 类`/`B 类边界`/`C/D`）判定。
-  2. 扫描 `tests/unit/**`、`tests/integration/**` 中的 `// CONTRACT:` 标记
-     （一行一个，可多行；`.cpp`/`.hpp` 都扫）。
+  2. 扫描 `tests/unit/**`、`tests/integration/**`、`tests/cxx14/**` 中的
+     `// CONTRACT:` 标记（一行一个，可多行；`.cpp`/`.hpp` 都扫）。
+     `tests/cxx14/**` 是 C++14 标准模式对拍目录：其中带 `TEST()` 的标记文件
+     可覆盖真实 A/B 行（如 chrono 契约行的 C++14 模式证据），但标记仍须贴在
+     含 `TEST()`/`TEST_F()` 的文件上；负向/回归/辅助 TU 不纳入本门禁。
   3. 判定：
      * 每条 A/B「接口契约行」必须至少被一个标记覆盖，否则 FAIL（列出未覆盖行）；
      * 每个标记必须指向真实存在的 A/B 契约行（未知契约文件/未知行号/指向 C/D
@@ -75,9 +78,10 @@ PROF = profile.load()
 CONTRACT_DIR = PROF.contract_dir
 UNIT_DIR = PROF.test("unit_dir", "tests/unit")
 INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
+STD14_DIR = PROF.test("std14_dir", "tests/cxx14")
 # 注意：tests/regression（回归测试）刻意不纳入本门禁。回归用例用
 # `// REGRESSION: HUNT-...` 标记固化已修复缺陷的行为，不承接 §1 契约行的覆盖
-# 证据（契约覆盖仍只由 unit/integration 的 `// CONTRACT:` 标记承担）。
+# 证据（契约覆盖由 unit/integration/cxx14 的 `// CONTRACT:` 标记承担）。
 # 详见 tests/regression/README.md 与 tests/README.md「回归测试」小节。
 
 # ---------------------------------------------------------------- 契约行解析 --
@@ -325,14 +329,14 @@ def _scan_marker_file(path, root):
 
 
 def scan_markers(root, layout, stems=None):
-    """扫描 tests/unit/** 与 tests/integration/** 的契约标记。
+    """扫描 tests/unit/**、tests/integration/**、tests/cxx14/** 的契约标记。
 
     始终扫描整棵测试树（契约 stem 与测试目录不保证同名：如 stem
     `container-associative` 的测试在 `tests/unit/container/`），再按 stems
     过滤（None = 不过滤）。返回 (markers, malformed, marker_files)。
     """
     scan_roots = []
-    for sub in (UNIT_DIR, INTEGRATION_DIR):
+    for sub in (UNIT_DIR, INTEGRATION_DIR, STD14_DIR):
         base = os.path.join(layout.src, sub)
         if os.path.isdir(base):
             scan_roots.append(base)
@@ -584,9 +588,6 @@ TEST(Demo, F) { EXPECT_EQ(2, 1 + 1); }
 // CONTRACT: demo:A2
 TEST(Demo, G) { EXPECT_EQ(3, 1 + 2); }
 
-// CONTRACT: demo:A3
-TEST(Demo, H) { EXPECT_TRUE(true == true); }
-
 // CONTRACT: demo:B1 —— 边界一（B 边界行允许被标记，不强制）
 TEST(Demo, Boundary) { EXPECT_EQ(4, 2 + 2); }
 """
@@ -600,6 +601,10 @@ _FIXTURE_CLEAN_FILES = {
     "tests/unit/demo/demo_test_tu1.cpp": "int demo_aux = 0;\n",
     "tests/integration/demo_flow_test.cpp":
         "// CONTRACT: demo:B1\nTEST(DemoFlow, Flow) { EXPECT_EQ(1, 1); }\n",
+    # C++14 标准模式对拍目录：A3 仅由 cxx14 标记覆盖（证明纳入扫描）。
+    "tests/cxx14/demo/demo_cxx14_test.cpp":
+        "// CONTRACT: demo:A3\n"
+        "TEST(DemoCxx14, H) { EXPECT_TRUE(true == true); }\n",
 }
 
 
@@ -625,7 +630,7 @@ def _selftest_clean(checks):
         checks.expect(
             "B 边界行不强制覆盖（B2 未标记仍 PASS）",
             any(not c["uncovered"] for c in payload.get("contracts", [])))
-        checks.expect("合规树覆盖 A/B 接口行 3/3",
+        checks.expect("tests/cxx14 的契约标记纳入扫描并覆盖 A3（A/B 3/3）",
                       bool(payload.get("contracts"))
                       and len(payload["contracts"][0]["covered"]) == 3)
         checks.expect("未知 --module 报用法错误",
@@ -677,6 +682,15 @@ def _selftest_failures(checks):
         checks.expect("非法标记格式被判 FAIL",
                       got.get("ok") is False and bool(got.get("malformed")),
                       str(got.get("malformed")))
+
+        # C++14 目录同样要求标记贴在含 TEST() 的文件上（无 TEST 仍报错）。
+        cxx14_notest = mutate("cxx14_notest",
+                              "tests/cxx14/demo/demo_cxx14_aux.cpp",
+                              "// CONTRACT: demo:A3\nint demo_aux = 0;\n")
+        got = evaluate(cxx14_notest)
+        checks.expect("tests/cxx14 标记落在无 TEST() 文件上被判 FAIL",
+                      got.get("ok") is False and bool(got.get("testless")),
+                      str(got.get("testless")))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

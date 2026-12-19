@@ -9,19 +9,21 @@ from __future__ import print_function
 
 import json
 import os
+import shutil
 from support import load_profile as _profile
 from support import write_text as _write
 
+import test_purity
+
 
 def _clean_repo(tmp_path, prof, with_tests=True):
-    """CLI 可定位的合成仓库：include/<pkg>/ + cmake 标记 + 必需测试目录。"""
+    """CLI 可定位的铁面合规合成仓库（含文档/CMake/profile/各测试类）。"""
     root = str(tmp_path / "repo")
     os.makedirs(os.path.join(root, "cmake"))
     _write(os.path.join(root, "include", prof["package"], "cxx14.hpp"), "")
-    if with_tests:
-        test = prof["test"]
-        for key in ("unit_dir", "negative_dir", "regression_dir"):
-            os.makedirs(os.path.join(root, test[key]), exist_ok=True)
+    test_purity._build_clean_tree(root)
+    if not with_tests:
+        shutil.rmtree(os.path.join(root, "tests"), ignore_errors=True)
     return root
 
 
@@ -31,8 +33,8 @@ def test_cli_clean_repo_passes(run_cli, tmp_path, repo_root):
     result = run_cli(["tools/test_purity.py", "--repo", root, "--gate"])
     assert result.returncode == 0
     assert result.stderr == ""
-    assert "测试纯净度门禁（新测试架构；profile=" in result.stdout
-    assert "白名单：无（零 allowlist；违规只能改测试）" in result.stdout
+    assert "测试纯净度门禁（铁面规则；profile=" in result.stdout
+    assert "白名单：公开聚合头/标准头/gtest/本地 helper" in result.stdout
     assert "门禁模式：--gate" in result.stdout
 
 

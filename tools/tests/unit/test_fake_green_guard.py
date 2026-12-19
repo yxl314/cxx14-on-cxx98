@@ -120,16 +120,29 @@ def test_expected_targets_three_subdirs_aux_and_std14_gate(tmp_path,
             not in guard.expected_targets())
 
 
-def test_expected_targets_excludes_are_skipped(tmp_path):
-    root = _mk_repo(tmp_path, extra=[
-        ("tests/unit/demo/demo_extra_test.cpp", "// extra\n")])
-    exp = fgg.Guard(
-        root, excludes=["unit/demo/demo_extra_test.cpp"]).expected_targets()
-    assert "cxx14_test_unit_demo_demo_extra_test" not in exp
-    assert "cxx14_test_unit_demo_demo_smoke_test" in exp
-    # 未排除时进入期望集合
-    assert ("cxx14_test_unit_demo_demo_extra_test"
-            in fgg.Guard(root).expected_targets())
+def test_stray_sources_detects_orphans_and_bad_aux(tmp_path):
+    root = _mk_repo(tmp_path, aux=False, extra=[
+        ("tests/unit/demo/demo_smoke_tu1.cpp", "int aux = 0;\n"),
+        ("tests/unit/orphan/only_probe.cpp", "int orphan = 0;\n"),
+        ("tests/unit/demo/demo_other_tu1.cpp", "int other = 0;\n"),
+        ("tests/integration/flow_flow_tu1.cpp", "int flow = 0;\n"),
+    ])
+    bad = fgg.Guard(root).stray_sources()
+    text = "; ".join("%s[%s]" % item for item in bad)
+    assert "tests/unit/orphan/" in text
+    assert "tests/unit/demo/demo_other_tu1.cpp" in text
+    assert "tests/integration/" in text and "flow_flow_tu1.cpp" in text
+    assert "demo_smoke_tu1.cpp" not in text
+    # C++14 目录只在 std14 注册时纳入源全归属
+    root2 = _mk_repo(tmp_path, name="repo2", std14=True)
+    _write(os.path.join(root2, "tests/cxx14/demo/std14_orphan.cpp"),
+           "int orphan = 0;\n")
+    assert all("std14_orphan" not in item[0]
+               for item in fgg.Guard(root2).stray_sources())
+    guard_on = fgg.Guard(root2)
+    guard_on.std14 = True
+    assert any("std14_orphan" in item[0]
+               for item in guard_on.stray_sources())
 
 
 # ---------------------------------------------------------------------------
@@ -344,7 +357,7 @@ def test_main_guard_pass_path(tmp_path, monkeypatch):
         "cxx14_test_unit_demo_demo_smoke_test"))
     monkeypatch.setattr(sys, "argv", [
         "fake_green_guard.py", "--repo", root, "--build-dir", build, "--gate",
-        "--no-compile", "--exclude", "unit/demo/demo_extra_test.cpp"])
+        "--no-compile"])
     assert fgg.main() == 0
 
 

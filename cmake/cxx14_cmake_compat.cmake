@@ -156,3 +156,103 @@ function(cxx14_set_test_labels name labels)
     set_tests_properties(${name} PROPERTIES LABELS "${labels}")
   endif()
 endfunction()
+
+# ---------------------------------------------------------------------------
+# 构建层基线（铁面测试规则：测试源码与 tests/CMakeLists.txt 不得写编译器/平台
+# 条件、测试专用旗标或宏注入；必要的基线旗标/能力探测集中在构建层 helper）。
+# ---------------------------------------------------------------------------
+
+# cxx14_apply_test_baseline(<test-target>)
+# 测试目标级编译器基线（只影响测试 TU，不改变库/测试源码、不按测试内容分支）：
+#   * MSVC：C++98 动态异常规范（operator new(...) throw(std::bad_alloc)）在
+#     /std:c++14 下被忽略 → C4290，/WX 升级为 C2220；C++98 标准语义是测试输入，
+#     故基线关 C4290；
+#   * GNU < 4.6：-O2 下旧 GCC 对测试里的 std::list 节点指针强转 + 库算法内联误报
+#     strict-aliasing，基线关该优化（GCC 4.9+/Clang/MSVC 不复现）；
+#   * Clang（含 Windows LLP64 目标）：C99 定宽 64 位宏在 C++98 严格档下展开
+#     long long 触发 -Wc++11-long-long；基线关该告警；
+#   * Clang >= 16：用户提供拷贝赋值 + 隐式拷贝构造触发
+#     -Wdeprecated-copy-with-user-provided-copy（库头以私有 operator= 近似 C++11
+#     =delete，属既有 C++98 表达边界）；基线关该告警。
+# 这些是构建层基线，与测试内容/断言无关；记录见 docs/验证 1.1.5 与 tests/README。
+function(cxx14_apply_test_baseline target)
+  if(MSVC)
+    cxx14_target_compile_options(${target} /wd4290)
+  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+         AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 4.6)
+    cxx14_target_compile_options(${target} -fno-strict-aliasing)
+  elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    cxx14_target_compile_options(${target} -Wno-c++11-long-long)
+    if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
+      cxx14_target_compile_options(${target}
+        -Wno-deprecated-copy-with-user-provided-copy)
+    endif()
+  endif()
+endfunction()
+
+# cxx14_detect_cxx14_language(<outvar>)
+# C++14 语法能力探测（唯一的测试注册能力门）：真编译 C++14 语法片段，
+# 非 MSVC 走 -std=c++14 且要求 __cplusplus >= 201402L；MSVC 无 -std 旗标
+#（/std:c++14 由顶层统一给）。探测失败不报错，只决定是否注册 tests/cxx14/。
+# 本函数属构建层；tests/CMakeLists.txt 只读取结果做语言模式注册。
+function(cxx14_detect_cxx14_language outvar)
+  set(_ok FALSE)
+  include(CheckCXXSourceCompiles)
+  set(_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+  set(_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  if(MSVC)
+    set(_probe "
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  else()
+    set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+    set(_probe "
+#if __cplusplus < 201402L
+#error \"C++14 standard mode required\"
+#endif
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  endif()
+  check_cxx_source_compiles("${_probe}" CXX14_STD14_LANGUAGE_PROBE_RESULT)
+  if(CXX14_STD14_LANGUAGE_PROBE_RESULT)
+    set(_ok TRUE)
+  endif()
+  set(CMAKE_REQUIRED_FLAGS "${_saved_required_flags}")
+  set(CMAKE_REQUIRED_QUIET "${_saved_quiet}")
+  unset(_probe)
+  set(${outvar} ${_ok} PARENT_SCOPE)
+endfunction()
+
+# cxx14_python_gate_env(<outvar>)
+# 门禁测试子进程的 UTF-8 环境（仓库路径含中文 / CTest 默认 LC_CTYPE=C 时，
+# Python 3 文件系统编码退化为 ascii 会在临时 TU 路径上抛 UnicodeEncodeError）。
+# 逐个候选 locale 用真实 Python 实测 sys.getfilesystemencoding()，只采用真
+# UTF-8；不修改构建产物，只设置门禁测试进程环境。
+function(cxx14_python_gate_env outvar)
+  set(_env "PYTHONIOENCODING=utf-8")
+  if(UNIX AND Python3_EXECUTABLE)
+    foreach(_loc C.UTF-8 C.utf8 en_US.utf8 en_US.UTF-8)
+      execute_process(
+        COMMAND sh -c "LC_ALL=${_loc} '${Python3_EXECUTABLE}' -c 'import sys;sys.stdout.write(sys.getfilesystemencoding())'"
+        OUTPUT_VARIABLE _fsenc ERROR_QUIET RESULT_VARIABLE _fsenc_rc)
+      if(_fsenc MATCHES "^[Uu][Tt][Ff]-8$")
+        list(APPEND _env "LC_ALL=${_loc}")
+        break()
+      endif()
+    endforeach()
+  endif()
+  set(${outvar} "${_env}" PARENT_SCOPE)
+endfunction()
