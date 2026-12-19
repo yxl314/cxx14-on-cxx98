@@ -164,11 +164,11 @@ TEST(ChronoRatio, StaticMemberDefinitionsAreOdrUsable)
 // CONTRACT: chrono:3 —— 16 个 SI 前缀别名 num/den 与标准表逐项一致
 TEST(ChronoRatio, SiPrefixes)
 {
-  const std::size_t count = sizeof(si_table) / sizeof(si_table[0]);
-  ASSERT_EQ(static_cast<std::size_t>(16), count);
-  ASSERT_EQ(count, sizeof(si_actuals) / sizeof(si_actuals[0]));
+  const unsigned count = static_cast<unsigned>(sizeof(si_table) / sizeof(si_table[0]));
+  ASSERT_EQ(16u, count);
+  ASSERT_EQ(count, static_cast<unsigned>(sizeof(si_actuals) / sizeof(si_actuals[0])));
 
-  for (std::size_t i = 0; i < count; ++i)
+  for (unsigned i = 0; i < count; ++i)
     {
       SCOPED_TRACE(si_table[i].name);
       EXPECT_EQ(si_table[i].num, si_actuals[i].num);

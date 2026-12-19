@@ -8,7 +8,7 @@
 //
 // 覆盖目标（只 include 公开模块聚合头，黑盒、纯 C++98）：
 //   * 成员函数指针精确签名：锁住 duration/time_point 的成员**没有** `&`/`&&`
-//     ref 限定（C++14 的 GCC 6.4 <chrono> 本身也没有）；同时锁住 const 性、
+//     ref 限定（C++14 标准 <chrono> 本身也没有）；同时锁住 const 性、
 //     返回类型（observer 按值返回 rep/duration、mutator 返回左值引用）；
 //   * 右值对象上的成员调用（C++14 合法：非 ref 限定成员可在右值上调用）：
 //     observer、一元/二元算术、比较、复合赋值、自增自减、拷贝赋值；
@@ -19,7 +19,7 @@
 //   * rvalue/move 相关 traits（C++98 档 cxx14 traits 与 C++14 语义对齐）。
 //
 // 说明（对照见 docs/验证/1.1.2/chrono.md）：
-//   * GCC 6.4 <chrono>/<ratio> 公开面无任何 `T&&` 形参、无 ref-qualified 成员
+//   * C++14 <chrono>/<ratio> 公开面无任何 `T&&` 形参、无 ref-qualified 成员
 //     （`grep '&&'` 命中全部为逻辑与）；C++98 不可表达 ref 限定，因而本模块
 //     没有「可近似实现的 ref 限定」需要补——本文件固化右值调用可用性与
 //     「无 ref 限定」事实，防后续改动引入 ref 限定而破坏右值调用。
@@ -233,23 +233,21 @@ TEST(ChronoRef, RvalueTimePointCalls)
 // 右值时钟函数调用：now() 结果直接进成员/时钟转换，from_time_t 结果直接取成员。
 TEST(ChronoRef, RvalueClockFunctions)
 {
-  const std::time_t whole = system_clock::to_time_t(
-      system_clock::from_time_t(static_cast<std::time_t>(1234567890)));
-  EXPECT_EQ(static_cast<std::time_t>(1234567890), whole);
+  const cxx14::int64_t whole = system_clock::to_time_t(
+      system_clock::from_time_t(1234567890));
+  EXPECT_EQ(cxx14::int64_t(1234567890), whole);
 
   EXPECT_TRUE(system_clock::now().time_since_epoch().count() >= 0);
   EXPECT_TRUE(cxx14::chrono::high_resolution_clock::now()
                   .time_since_epoch()
                   .count() >= 0);
 
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
   const cxx14::chrono::steady_clock::time_point steady_sample =
       cxx14::chrono::steady_clock::now();
   const cxx14::chrono::steady_clock::duration elapsed =
       steady_sample - cxx14::chrono::steady_clock::now();
   (void)elapsed;
   EXPECT_TRUE(cxx14::chrono::steady_clock::now().time_since_epoch().count() >= 0);
-#endif
 }
 
 // 静态 const 成员是左值（可取地址、可绑定 const 引用）；右值不能绑定非 const 引用。

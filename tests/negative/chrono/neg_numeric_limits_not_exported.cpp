@@ -4,7 +4,7 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 公开面收缩（1.0.3，extra-audit A1）：chrono 头不再把宿主
+/* 公开面收缩（1.0.3，extra-audit A1）：chrono 头不再把
  * std::numeric_limits 注入 cxx14 命名空间；本库没有 <limits> 模块。 */
 // NEG-EXPECT: no member named|is not a member|has not been declared|does not name a type
 #include <cxx14/chrono/chrono.hpp>

@@ -17,7 +17,6 @@
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/move/move.hpp>
 
-#include <stdexcept>
 
 #include "unit/concurrency/support_concurrency.hpp"
 
@@ -61,7 +60,7 @@ struct VoidMark
 struct ThrowAsync
 {
   typedef void result_type;
-  void operator()() const { throw std::runtime_error("async boom"); }
+  void operator()() const { throw 1; }
 };
 
 // 0~8 元可调用体：返回实参之和（提供 result_type，async 弱结果类型推导所需）。
@@ -89,7 +88,7 @@ struct AddAll
 struct ThrowIntAsync
 {
   typedef int result_type;
-  int operator()() const { throw std::runtime_error("async int boom"); }
+  int operator()() const { throw 1; }
 };
 
 // deferred 的阻塞执行体：进入后等 release，用于让第二个等待者进入完成路径。
@@ -247,9 +246,9 @@ TEST(Async, PassesArguments)
 TEST(Async, ExceptionPropagatesThroughGet)
 {
   cxx14::future<void> f = cxx14::async(cxx14::launch::async, ThrowAsync());
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
   cxx14::future<void> f2 = cxx14::async(cxx14::launch::deferred, ThrowAsync());
-  EXPECT_THROW(f2.get(), std::runtime_error);
+  EXPECT_THROW(f2.get(), int);
 }
 
 // CONTRACT: concurrency:19
@@ -602,10 +601,10 @@ TEST(Async, NonVoidExceptionPropagatesThroughGet)
 {
   cxx14::future<int> f =
       cxx14::async(cxx14::launch::async, ThrowIntAsync());
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
   cxx14::future<int> f2 =
       cxx14::async(cxx14::launch::deferred, ThrowIntAsync());
-  EXPECT_THROW(f2.get(), std::runtime_error);
+  EXPECT_THROW(f2.get(), int);
 }
 
 // CONTRACT: concurrency:19

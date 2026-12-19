@@ -16,12 +16,23 @@
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/error/error.hpp>
 
-#include <cstring>
 #include <stdexcept>
-#include <string>
 
 namespace
 {
+
+// 前缀判断（纯 C++98，不引入 std 字符串对拍）。
+bool starts_with(const char *s, const char *prefix)
+{
+  while (*prefix != '\0')
+    {
+      if (*s != *prefix)
+        return false;
+      ++s;
+      ++prefix;
+    }
+  return true;
+}
 
 bool code_is(const cxx14::future_error &__e, cxx14::future_errc __errc)
 {
@@ -34,7 +45,7 @@ void set_current_exception(_Promise &__p)
 {
   try
     {
-      throw std::runtime_error("promise boom");
+      throw 1;
     }
   catch (...)
     {
@@ -109,7 +120,7 @@ TEST(Promise, SetExceptionTwiceThrows)
     {
       EXPECT_TRUE(code_is(e, cxx14::future_errc::promise_already_satisfied));
     }
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
 }
 
 // CONTRACT: concurrency:17
@@ -189,7 +200,7 @@ TEST(Promise, SetExceptionPropagatesOriginalType)
   cxx14::promise<int> p;
   cxx14::future<int> f = p.get_future();
   set_current_exception(p);
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
 }
 
 // CONTRACT: concurrency:17
@@ -323,17 +334,13 @@ TEST(FutureError, CategoryNameAndErrorCodeFactories)
 TEST(FutureError, CategoryMessages)
 {
   const cxx14::error_category &cat = cxx14::future_category();
-  EXPECT_EQ(std::string("future already retrieved"),
-            cat.message(static_cast<int>(
-                cxx14::future_errc::future_already_retrieved)));
-  EXPECT_EQ(std::string("promise already satisfied"),
-            cat.message(static_cast<int>(
-                cxx14::future_errc::promise_already_satisfied)));
-  EXPECT_EQ(std::string("no state"),
-            cat.message(static_cast<int>(cxx14::future_errc::no_state)));
-  EXPECT_EQ(std::string("broken promise"),
-            cat.message(static_cast<int>(cxx14::future_errc::broken_promise)));
-  EXPECT_EQ(std::string("unknown future error"), cat.message(99));
+  EXPECT_STREQ("future already retrieved", cat.message(static_cast<int>(
+                cxx14::future_errc::future_already_retrieved)).c_str());
+  EXPECT_STREQ("promise already satisfied", cat.message(static_cast<int>(
+                cxx14::future_errc::promise_already_satisfied)).c_str());
+  EXPECT_STREQ("no state", cat.message(static_cast<int>(cxx14::future_errc::no_state)).c_str());
+  EXPECT_STREQ("broken promise", cat.message(static_cast<int>(cxx14::future_errc::broken_promise)).c_str());
+  EXPECT_STREQ("unknown future error", cat.message(99).c_str());
 }
 
 // CONTRACT: concurrency:20
@@ -345,7 +352,7 @@ TEST(FutureError, WhatPrefixAndCode)
       cxx14::make_error_code(cxx14::future_errc::broken_promise));
   const char *w = err.what();
   ASSERT_TRUE(w != 0);
-  EXPECT_EQ(std::string(prefix), std::string(w, std::strlen(prefix)));
+  EXPECT_TRUE(starts_with(w, prefix));
   EXPECT_TRUE(err.code()
               == cxx14::make_error_code(cxx14::future_errc::broken_promise));
 }
@@ -354,9 +361,7 @@ TEST(FutureError, WhatPrefixAndCode)
 // future_error 派生自 logic_error，可按 logic_error 捕获。
 TEST(FutureError, CaughtAsLogicError)
 {
-  // throw 在 try 内、catch 内 return 的写法在 MSVC /Od + /W4 下会让 try/catch
-  // 之后的 FAIL() 被判为 C4702 不可达代码（/WX 下构建失败）。改用「catch 命中
-  // 置位 + try/catch 之后统一断言」形态，断言强度不变。
+  // 采用「catch 命中置位 + try/catch 之后统一断言」形态，断言强度不变。
   bool caught = false;
   try
     {
@@ -366,8 +371,7 @@ TEST(FutureError, CaughtAsLogicError)
   catch (const std::logic_error &e)
     {
       caught = true;
-      EXPECT_TRUE(std::string(e.what()).find("std::future_error: ")
-                  == 0u);
+      EXPECT_TRUE(starts_with(e.what(), "std::future_error: "));
     }
   EXPECT_TRUE(caught) << "future_error 未按 logic_error 捕获";
 }

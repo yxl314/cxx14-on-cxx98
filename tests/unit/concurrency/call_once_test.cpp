@@ -15,7 +15,6 @@
 
 #include <cxx14/concurrency/concurrency.hpp>
 
-#include <stdexcept>
 
 #include "unit/concurrency/support_concurrency.hpp"
 
@@ -395,7 +394,7 @@ struct F1ThrowBody
     if (*fail_left > 0)
       {
 	--*fail_left;
-	throw std::runtime_error("call_once f1 throw");
+	throw 1;
       }
   }
 };
@@ -443,7 +442,7 @@ TEST(CallOnce, ExceptionLeavesFlagUnsetAndRetrySucceeds)
   F1ThrowBody body(&calls, &fail_left);
   cxx14::once_flag flag;
 
-  EXPECT_THROW(cxx14::call_once(flag, body), std::runtime_error);
+  EXPECT_THROW(cxx14::call_once(flag, body), int);
   EXPECT_EQ(1, calls);
   EXPECT_EQ(0, fail_left);
 

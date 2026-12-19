@@ -5,14 +5,13 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // chrono · C++14 标准模式测试（1.1.5 noexcept / throw / 异常规范审查）：
-//   1) 可观察 noexcept(expr) 对拍：GCC 6.4 <chrono> 为参照（C++14 N4140 条款）；
-//      宿主 libstdc++ 13 在 duration_values / duration / time_point 的
-//      zero/min/max 上新增 noexcept（GCC 6.4 与 N4140 均无），属宿主漂移，
-//      本库按参照不跟随（仅断言 cxx14 侧 false，不断言宿主值）；
+//   1) 可观察 noexcept(expr) 对拍：以 C++14 标准（N4140）与参照实现为基准；
+//      标准未规定 noexcept 的项（duration_values 的 zero/min/max 等）只断言本库
+//      侧 false（本库按参照实现不标），不与 std 实现对拍；
 //   2) trait 层：std::is_nothrow_* 与 cxx14::is_nothrow_* 对同一 cxx14 类型一致；
 //   3) 已登记 B 边界复现：
 //      - B #11（duration 用户提供零初始化默认构造）：nothrow-default 与 std 不同；
-//      - B（1.1.5 新登记）：GCC 6.4/std 的 duration 以 `= default` 拷贝/析构/赋值
+//      - B（1.1.5 新登记）：参照实现/std 的 duration 以 `= default` 拷贝/析构/赋值
 //        抑制隐式 move；C++98 不能写 `= default`（且 `__cplusplus` 分支全仓禁止），
 //        本库 C++14 模式下 duration 含隐式 move → 奇异 rep 的 move/nothrow 语义不同；
 //   4) clock 的 noexcept 真实可观察（system/steady now、to_time_t/from_time_t）。
@@ -39,7 +38,7 @@ int g_move_count = 0;
 int g_assign_copy_count = 0;
 int g_assign_move_count = 0;
 
-// (1) nothrow copy + throwing move：GCC 6.4/std 抑制 move → 走拷贝且 nothrow；
+// (1) nothrow copy + throwing move：参照实现/std 抑制 move → 走拷贝且 nothrow；
 //     cxx14 隐式 move 被选中 → 可抛。
 struct MoveThrow
 {
@@ -77,7 +76,7 @@ struct NoMove
   NoMove& operator=(NoMove&&) = delete;
 };
 
-// (3) move-only rep：GCC 6.4/std 的 duration 拷贝 `= default` 被删除且无 move →
+// (3) move-only rep：参照实现/std 的 duration 拷贝 `= default` 被删除且无 move →
 //     不可移动；cxx14 隐式 move 可用。
 struct MoveOnly
 {
@@ -118,7 +117,7 @@ typedef sch::duration<NothrowDefault> StdNothrowDefaultDur;
 
 } // namespace
 
-// --- 1) clock noexcept：GCC 6.4 与 N4140 [time.clock.system]/[time.clock.steady]
+// --- 1) clock noexcept：参照实现与 N4140 [time.clock.system]/[time.clock.steady]
 //        均为无条件 noexcept；本库在 C++98 正文写 `throw()`，C++14 标准模式下
 //        可观察为 noexcept(true)。 ---
 TEST(ChronoNoexceptCxx14, ClockNoexceptTrue)
@@ -140,24 +139,22 @@ TEST(ChronoNoexceptCxx14, ClockNoexceptTrue)
   EXPECT_TRUE(noexcept(ch::high_resolution_clock::now()));
 }
 
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
 TEST(ChronoNoexceptCxx14, SteadyClockNoexceptTrue)
 {
   EXPECT_TRUE(noexcept(ch::steady_clock::now()));
   EXPECT_TRUE(noexcept(::std::chrono::steady_clock::now()));
 }
-#endif
 
-// --- 2) duration / time_point 的 GCC 6.4 / N4140 口径：除 clock 的 4 个函数外
+// --- 2) duration / time_point 的 参照实现 / N4140 口径：除 clock 的 4 个函数外
 //        均无 noexcept；cxx14 不写 throw()（与参照一致）。 ---
-TEST(ChronoNoexceptCxx14, DurationAndTimePointMatchGcc64)
+TEST(ChronoNoexceptCxx14, DurationAndTimePointMatchReference)
 {
   ch::seconds a(3);
   ch::seconds b(1);
 
-  // 常规操作：cxx14 按 GCC 6.4/N4140 均无 noexcept（false）。宿主 MSVC STL 对
-  // duration 算术/比较/自增/转换等多标 noexcept（libstdc++ 13 未标）→
-  // 只断言本库侧，不与宿主 std 对拍。
+  // 常规操作：cxx14 按参照实现/N4140 均无 noexcept（false）；标准未规定 duration
+  // 算术/比较/自增/转换等的 noexcept，各 std 实现标注不一致 → 只断言本库侧，
+  // 不与 std 实现对拍。
   EXPECT_FALSE(noexcept(a.count()));
 
   EXPECT_FALSE(noexcept(a + b));
@@ -186,8 +183,8 @@ TEST(ChronoNoexceptCxx14, DurationAndTimePointMatchGcc64)
   EXPECT_FALSE(noexcept(t0 += a));
   EXPECT_FALSE(noexcept(ch::time_point_cast<ch::seconds>(t0)));
 
-  // zero/min/max 与 duration_values：GCC 6.4 与 N4140 均无 noexcept（宿主
-  // libstdc++ 13 为静默补 noexcept 的漂移，不跟随；见报告 B-2）。仅断言 cxx14 侧。
+  // zero/min/max 与 duration_values：参照实现与 N4140 均无 noexcept（较新 std
+  // 实现为静默补 noexcept，属 std 实现差异，不跟随；见报告 B-2）。仅断言 cxx14 侧。
   EXPECT_FALSE(noexcept(ch::seconds::zero()));
   EXPECT_FALSE(noexcept(ch::seconds::min()));
   EXPECT_FALSE(noexcept(ch::seconds::max()));
@@ -202,7 +199,7 @@ TEST(ChronoNoexceptCxx14, DurationAndTimePointMatchGcc64)
 
 // --- 3) B #11（既有登记）：duration 默认构造是用户提供的零初始化（C++98 不能
 //        `= default`，也不得删零初始化）；C++14 模式下恒 potentially-throwing，
-//        与 GCC 6.4 `constexpr duration() = default` 的条件 nothrow 不同。 ---
+//        与 参照实现 `constexpr duration() = default` 的条件 nothrow 不同。 ---
 TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)
 {
   EXPECT_FALSE(noexcept(ch::seconds()));
@@ -211,7 +208,7 @@ TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)
   EXPECT_FALSE(
       (cxx14::is_nothrow_default_constructible<ch::seconds>::value));
 
-  // GCC 6.4/std：nothrow 默认构造 rep 时 duration() = default → nothrow；
+  // 参照实现/std：nothrow 默认构造 rep 时 duration() = default → nothrow；
   // cxx14：用户提供 ctor 无 noexcept 规范 → false。
   EXPECT_TRUE((::std::is_nothrow_default_constructible<
                StdNothrowDefaultDur>::value));
@@ -224,7 +221,7 @@ TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)
   EXPECT_TRUE((::std::is_nothrow_destructible<ch::seconds>::value));
 }
 
-// --- 4) 新登记 B（1.1.5）：GCC 6.4/N4140 的 duration 显式 `= default` 拷贝构造/
+// --- 4) 新登记 B（1.1.5）：参照实现/N4140 的 duration 显式 `= default` 拷贝构造/
 //        析构/拷贝赋值（[time.duration] 类概要），故抑制隐式 move；C++98 正文
 //        不能写 `= default`，C++14 模式下本库 duration 有隐式 move。
 //        仅奇异 rep 可观察；标准算术 rep（long long/double 等）两侧一致。 ---
@@ -232,9 +229,9 @@ TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
 {
   // (1) nothrow copy + throwing move：本库 duration 在 C++98 正文下不能写 `= default`
   //     抑制隐式 move → C++14 模式下隐式 move 被选中且可抛。
-  //     GCC 6.4/N4140 的 std::chrono::duration 显式 `= default` 拷贝/赋值抑制隐式
-  //     move；但 libc++/MSVC STL 不同（宿主 std 实现漂移），故仅断言本库侧；宿主
-  //     差异见本报告 B 边界与五机报告。
+  //     参照实现/N4140 的 std::chrono::duration 显式 `= default` 拷贝/赋值抑制隐式
+  //     move；但不同 std 实现并不一致（std 实现差异），故仅断言本库侧；
+  //     差异见 docs/验证/1.1.5/chrono.md 的 B 边界登记。
   EXPECT_FALSE((::std::is_nothrow_move_constructible<CxxMoveThrowDur>::value));
   EXPECT_FALSE(noexcept(
       CxxMoveThrowDur(::std::declval<CxxMoveThrowDur&&>())));
@@ -279,7 +276,7 @@ TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)
     (void)t;
   }
 
-  // (4) 标准算术 rep：本库 move/nothrow 与宿主 std 一致
+  // (4) 标准算术 rep：本库 move/nothrow 与 std 实现一致
   EXPECT_TRUE((::std::is_nothrow_move_constructible<sch::seconds>::value));
   EXPECT_TRUE((::std::is_nothrow_move_constructible<ch::seconds>::value));
   EXPECT_TRUE((::std::is_nothrow_move_assignable<ch::seconds>::value));
