@@ -102,15 +102,15 @@
 ### P0-3 `launch` 位运算 17 个重载缺 `throw()`（future.hpp:214-310）
 
 - 7 个 `(launch, launch)`：`& | ^ ~ &= |= ^=`；10 个 `_enum`/混合：`&(launch,_enum)`、`|(launch,_enum)`、`&(_enum,_enum)`、`|(_enum,_enum)`、`&(_enum,launch)`、`|(_enum,launch)`、`^(launch,_enum)`、`^(_enum,launch)`、`^(_enum,_enum)`、`~(_enum)`。
-- **根因**：std::launch 为枚举，内建位运算恒 `noexcept`；载体重载未标。`noexcept(std::launch::async | std::launch::deferred)`、`noexcept(~std::launch::any)`、`noexcept(l |= std::launch::deferred)` 在 std 为 true、基线 cxx14 为 false。
+- **根因（五机汇总轮修正）**：GCC 6.4 原文（`third_party/gcc-6.4/include/c++/6/future:133-160`）的 `launch` 位运算与比较**未标 `noexcept`**，Apple libc++（C++14 档）同样未标；libstdc++ 13/15 标 `noexcept`（std::launch 为枚举，内建位运算恒 true）——属**宿主 std 漂移**。本库按标准允许强化且不违背 GCC 6.4（1.1.4 口径），统一以 `throw()` 对齐 libstdc++ 13/15/标准，不随 libc++ 回退。修复前基线 `noexcept(cxx14::launch::async | cxx14::launch::deferred)`、`noexcept(~cxx14::launch::async)`、`noexcept(l |= cxx14::launch::deferred)` 等为 false。
 - **修复**：17 处补 `throw()`（体内仅 `_M_e` 整型/枚举转换，恒不抛）。
-- **证据**：baseline DIFF 18 项中 10 项属此面；修复后 0；C++14 gtest static_assert 对拍 `_enum | _enum`、`~`、`|=` 等与 std 相等。
+- **证据**：baseline DIFF 18 项中 10 项属此面；修复后 0；C++14 gtest 直接断言 cxx14 侧 `noexcept` 为真，**不与宿主 std 对拍**（见 §4 #7；macOS libc++ 的 std 位运算非 noexcept）。
 
 ## 4. P1 / B 登记、参考漂移与跨模块发现
 
 - **既有 B 组不变**（1.1.4 已登记）：B1 tag 移动载体（探针 14 行，其中 12 项 `is_nothrow_move_*` 与 std 不同）；B2 safe-bool；B3 scoped-enum 载体可转换性差异。本次**未新增 P1/B**。
 - **载体比较歧义（1.1.4 B3 家族，非 1.1.5 回归，未改）**：`future_errc a, b; a == b` 报 `ambiguous overload for 'operator=='`（内建经 `operator _enum` 与 `cxx14::operator==(const error_code&, const error_code&)` 经 `error_code` 模板构造两条路）；`ec == future_errc::x` 可用。属 error/system_error 载体设计面；若后续统一清理建议归 error 模块。
-- **参考漂移（以 GCC 6.4 为准保留，登记 6 项）**：
+- **参考漂移（以 GCC 6.4 为准保留，登记 8 项）**：
   1. `future::share`：GCC 6.4 无 noexcept（C++14 原文同），GCC 13 标 `noexcept`（LWG 2556，GCC13 `future:1064` 注释）；保持不标（`noexcept(f.share())` false = GCC 6.4）。
   2. `condition_variable::wait(unique_lock&)`：GCC 6.4 noexcept（cxx14 `throw()` 同），GCC 13 移除；保持 `throw()`。
   3. `mutex::native_handle`：GCC 6.4 无、GCC 13 noexcept；保持无。
@@ -118,6 +118,8 @@
   5. `lock_guard(m, adopt_lock)`：GCC 6.4 无、GCC 13 noexcept；保持无。
   6. `recursive_timed_mutex::try_lock`：GCC 6.4 无、GCC 13/标准 noexcept；cxx14 `throw()`（体内仅 `native_recursive_mutex_trylock`，恒不抛）——=GCC13/标准，**合法强化**，保留。
   - 另 `shared_future(const shared_future&)` cxx14 标 `throw()`（GCC 6.4 无、GCC 13 noexcept）；引用计数拷贝恒不抛，标准允许强化，保留并在此记录。
+  7. `std::launch` 位运算 `& | ^ ~ &= |= ^=` 与比较 noexcept：GCC 6.4 原文（`future:133-160`）**无** noexcept，Apple libc++ C++14 档亦无；libstdc++ 13/15 与标准标 `noexcept`（std::launch 为枚举，内建运算恒 true）。cxx14 统一 `throw()` 强化（标准允许、与 GCC 6.4 不冲突），**不随宿主 libc++ 回退**；C++14 gtest 不再与宿主 std 对拍，改为直接断言 cxx14 为真。
+  8. `timed_mutex::try_lock` / `recursive_timed_mutex::try_lock`：GCC 6.4 与 libstdc++ 14 均无 noexcept，libstdc++ 13/15 与 libc++ 标；cxx14 保留 `throw()`（#6 为 recursive_timed_mutex 同项，此处覆盖 timed_mutex；体内仅 native trylock，恒不抛），C++14 gtest 同样改为直接断言 cxx14 为真。
 - **跨模块发现（只登记回报 lead，未改）**：
   1. **smart_ptr**：`shared_ptr` 拷贝/移动构造、拷贝/移动赋值、`swap` 及 `__shared_ptr` 对应操作在 GCC 6.4 为 `noexcept`（`bits/shared_ptr.h:107/229/271`、`bits/shared_ptr_base.h`），cxx14 均未标（仅 `bad_weak_ptr` 有）；C++14 `noexcept(shared_ptr<int>(sp))` 为 false vs std true，属「GCC 6.4 无条件 noexcept 缺失」类 P0 候选，建议转 smart_ptr 审计。concurrency 的 `throw()` 方法体内调用 shared_ptr 拷贝/tag 移动/swap（`_Future_ref`、cva `_M_mutex`、`_M_future` 状态共享），实际仅原子引用计数、恒不抛，**当前无 terminate 风险**，但跨模块属性不齐。
   2. **move**：algorithm 已报 `cxx14::move`/`move_if_noexcept` 缺无条件 noexcept；concurrency C++14 档 `noexcept(cxx14::move(x))` 同理为 false（属 B/跨模块，非本模块）；本模块 C++14 测试的对拍均用 `declval<const tag<T>&>` 规避载体调用，不依赖该修复。
@@ -187,3 +189,5 @@ ctest --test-dir "$B" -R concurrency -j1
   3. 若 lead 决定按 GCC 13 而非 GCC 6.4 对齐 `future::share`/`adopt_lock`/`cv::wait` 等 6 项漂移，需统一改口径并在 C++14 gtest 同步（当前按 1.1.4 报告 line 15「以 GCC 6.4 为准」执行）；
   4. 跨模块：smart_ptr `shared_ptr` 系列 noexcept 缺口建议尽快转交 smart_ptr 审计（本模块 throw() 方法依赖其实际不抛，当前无功能风险，但属性面未闭合）；
   5. 任务耗时约 80 分钟（起始 03:06），超出 25–35 分钟目标：主要花在 cva 丢失唤醒次序修正、两档探针/测试迭代与 23 项并发回归。
+
+> **五机汇总轮补充（2026-12-19）**：① P0-3 根因措辞修正为「GCC 6.4 原文与 libc++ C++14 档均未标 noexcept，属宿主 std 漂移，cxx14 按标准强化」；② `tests/cxx14/concurrency/concurrency_cxx14_noexcept_test.cpp` 中 4 条与宿主 std 的强对拍（launch 位运算 2 条、`timed_mutex`/`recursive_timed_mutex` 的 `try_lock` 2 条）改为直接断言 cxx14 为真；其余对拍不变；③ 五机其余结果见 `docs/验证/1.1.5-five-machine.md`。

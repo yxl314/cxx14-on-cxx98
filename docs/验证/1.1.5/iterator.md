@@ -171,3 +171,5 @@ python3 tools/check_contract_refs.py --repo . --module cxx14     # 5 项，FAIL 
 5. **B 类 `cbegin/cend` 条件 noexcept**：与 1.1.4 既有边界一致；使用 `cxx14::cbegin/cend` 做 nothrow 判定的模块/测试应知当前恒为假（GCC6.4 实现同样仅条件宣告，但实参为容器成员 `begin` 不抛时 std 为真，本库为保守）。C++14 TU 已断言 B 现状，后续若目标语言升级到支持 `decltype`+条件 `noexcept` 再转为 A。
 6. **C++14 目录自动注册**：新增 `tests/cxx14/iterator/` 由 GLOB_RECURSE 自动注册（GCC 4.4/4.8 等无 C++14 模式自动不注册，不引入新红）；unit 新 TU 自动注册。无需修改 `tests/CMakeLists.txt`。
 7. **负向/命名**：本版未新增负向测试文件（既有 7 项 iterator 负向全 PASS）；P0 为补声明类修复，不涉及禁止 API。若 lead 要求负向必须新增，可补“误加 noexcept 检测”运行期断言（当前已在 C++14 TU 以 35 条 `!noexcept(...)` 编译期断言覆盖等价面）。
+
+> **五机汇总轮补充（2026-12-19）**：`tests/unit/iterator/noexcept_spec_test.cpp` 5 条类类型 trait `EXPECT_TRUE`（40/44/46/53/55）改用 `CXX14_EXPECT_TRAIT_TRUE`（旧编译器近似档跳过；现代档精确）；其余 31 条 EXPECT 与 C++14 对拍不变。

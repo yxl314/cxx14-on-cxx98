@@ -4,13 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// iterator 单元测试 · 1.1.5 异常规范审计（纯 C++98，跨编译器档稳定值）。
+// iterator 单元测试 · 1.1.5 异常规范审计（纯 C++98）。
 //
 // 契约：`docs/test-contract/iterator.md`；证据与分档见
 // `docs/验证/1.1.5/iterator.md`。本 TU 只锁跨档稳定值：
 //   * `istreambuf_iterator` 默认构造/`istream&`/`streambuf*` 构造、拷贝构造、
-//     析构在全部编译器档宣称不抛（C++98 档经 `throw()` + `__has_nothrow_*` /
-//     探针近似可观测）；
+//     析构宣称为不抛；类类型 trait 精确断言受 `CXX14_TEST_TT_TRAIT_EXACT`
+//     门控（旧编译器近似档跳过，现代档逐值精确）；
 //   * `ostreambuf_iterator` `ostream&`/`streambuf*` 构造、拷贝构造、析构不抛，
 //     `failed()` 不抛；该类无默认构造（`is_nothrow_default_constructible` 假）；
 //   * 行为不因异常规范标注而改变（streambuf 迭代器读写、数组/容器 range 访问）。
@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+#include "support/cxx14_trait_exact.hpp"
+
 namespace
 {
 
@@ -37,22 +39,22 @@ typedef cxx14::ostreambuf_iterator<char> unit_ostreambuf;
 
 TEST(IteratorNoexceptSpec, StreambufIteratorNothrowTraits)
 {
-	EXPECT_TRUE((cxx14::is_nothrow_default_constructible<unit_istreambuf>::value));
+	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_default_constructible<unit_istreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<unit_istreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<unit_istreambuf>::value));
-	EXPECT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
-	                                             std::istream&>::value));
-	EXPECT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
-	                                             std::streambuf*>::value));
+	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
+	                                                        std::istream&>::value));
+	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_istreambuf,
+	                                                        std::streambuf*>::value));
 
 	EXPECT_FALSE(
 	    (cxx14::is_nothrow_default_constructible<unit_ostreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<unit_ostreambuf>::value));
 	EXPECT_TRUE((cxx14::is_nothrow_destructible<unit_ostreambuf>::value));
-	EXPECT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
-	                                             std::ostream&>::value));
-	EXPECT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
-	                                             std::streambuf*>::value));
+	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
+	                                                        std::ostream&>::value));
+	CXX14_EXPECT_TRAIT_TRUE((cxx14::is_nothrow_constructible<unit_ostreambuf,
+	                                                        std::streambuf*>::value));
 }
 
 TEST(IteratorNoexceptSpec, StreambufIteratorBehavior)

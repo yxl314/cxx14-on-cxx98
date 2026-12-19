@@ -93,7 +93,6 @@ struct CopyThrow
 	CopyThrow& operator=(const CopyThrow&)
 	{
 		throw boom();
-		return *this;
 	}
 };
 
@@ -123,7 +122,6 @@ struct TagThrow
 	TagThrow& operator=(const cxx14::tag<TagThrow>&)
 	{
 		throw boom();
-		return *this;
 	}
 };
 
@@ -148,7 +146,6 @@ struct TagAssignThrow
 	TagAssignThrow& operator=(const cxx14::tag<TagAssignThrow>&)
 	{
 		throw boom();
-		return *this;
 	}
 };
 
@@ -164,7 +161,6 @@ struct ThrowOnCopy
 	ThrowOnCopy& operator=(const ThrowOnCopy&)
 	{
 		throw boom();
-		return *this;
 	}
 };
 

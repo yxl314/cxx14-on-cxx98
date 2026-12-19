@@ -21,6 +21,7 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
+#include "support/cxx14_trait_exact.hpp"
 
 namespace
 {
@@ -308,14 +309,15 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   using cxx14::is_nothrow_destructible;
   using cxx14::is_nothrow_move_constructible;
 
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::atomic_int>::value));
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::atomic_bool>::value));
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::atomic<int *> >::value));
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::atomic_flag>::value));
+  // 类类型 trait 在旧编译器近似档（CXX14_TEST_TT_TRAIT_EXACT=0）跳过；现代档逐值精确。
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_bool>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic<int *> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::atomic_flag>::value));
 
-  EXPECT_TRUE((is_nothrow_constructible<cxx14::atomic_int, int>::value));
-  EXPECT_TRUE((is_nothrow_constructible<cxx14::atomic_bool, bool>::value));
-  EXPECT_TRUE((is_nothrow_constructible<cxx14::atomic<int *>, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic_int, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic_bool, bool>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::atomic<int *>, int *>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic_int, const cxx14::atomic_int &>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic_bool, const cxx14::atomic_bool &>::value));
   EXPECT_FALSE((is_nothrow_constructible<cxx14::atomic<int *>, const cxx14::atomic<int *> &>::value));
@@ -325,12 +327,12 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   EXPECT_TRUE((is_nothrow_destructible<cxx14::atomic<int *> >::value));
   EXPECT_TRUE((is_nothrow_destructible<cxx14::atomic_flag>::value));
 
-  EXPECT_TRUE((is_nothrow_assignable<cxx14::atomic_int &, int>::value));
-  EXPECT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_int &, int>::value));
-  EXPECT_TRUE((is_nothrow_assignable<cxx14::atomic_bool &, bool>::value));
-  EXPECT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_bool &, bool>::value));
-  EXPECT_TRUE((is_nothrow_assignable<cxx14::atomic<int *> &, int *>::value));
-  EXPECT_TRUE((is_nothrow_assignable<volatile cxx14::atomic<int *> &, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic_int &, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_int &, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic_bool &, bool>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic_bool &, bool>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::atomic<int *> &, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::atomic<int *> &, int *>::value));
   EXPECT_FALSE((is_nothrow_assignable<cxx14::atomic_int &, const cxx14::atomic_int &>::value));
   EXPECT_FALSE((is_nothrow_assignable<volatile cxx14::atomic_int &,
                                       const cxx14::atomic_int &>::value));
@@ -345,19 +347,19 @@ TEST(AtomicExceptionSpec, Cxx98NothrowTraitsMatchThrowSpec)
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::atomic_flag>::value));
 
   // 公开兼容基类（B 类非标准设施）：构造/赋值/析构 throw()，拷贝封印。
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  EXPECT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int>, int>::value));
-  EXPECT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
-  EXPECT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
-  EXPECT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int>, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int> &, int>::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int> >::value));
 
-  EXPECT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
-  EXPECT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int *>, int *>::value));
-  EXPECT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
-  EXPECT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int *> &, int *>::value));
-  EXPECT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int *> &,
-                                     int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_default_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_constructible<cxx14::CXX14_ATOMIC_BASE<int *>, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_destructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<cxx14::CXX14_ATOMIC_BASE<int *> &, int *>::value));
+  CXX14_EXPECT_TRAIT_TRUE((is_nothrow_assignable<volatile cxx14::CXX14_ATOMIC_BASE<int *> &,
+                                                int *>::value));
   EXPECT_FALSE((is_nothrow_copy_constructible<cxx14::CXX14_ATOMIC_BASE<int *> >::value));
 }
 

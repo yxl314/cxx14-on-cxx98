@@ -255,3 +255,5 @@ C++14 N4140：`move(T&&)` / `forward` 两载 / `move_if_noexcept(T&)` 均为**�
 - **参考漂移**：宿主 libstdc++ 13 的 `std::exchange` 条件 `noexcept` 与 GCC 6.4/标准不同；本模块按标准+GCC 6.4 保持无规范；对拍矩阵中 `exchange`/tag-as-U 4 项为 documented diff（P2-3）。
 - **扩展面**：`tag` 载体构造 3 处已按 X-1 同源补 `throw()`；`tag<void>` 不可构造不加；`rvalue`/`move_traits`/`make_rvalue*` 等无 std 对应，未新增规范；`rvalue`/`move_traits` 的异常边界维持 1.1.4（契约 #4–#8）未改；用户自定义 tag 构造若实际抛出属契约违约（非本轮 P0）。
 - **未做**：未改其它模块文件、未改契约/API 分析/负向/测试基建（`functional` 头文件未动，由 functional 分支 `610eb51f4` 自行修复）、未跑全量/五机；algorithm 报告 §6 的 X-1/X-2/X-3 与 functional 报告 X-1/B-2 的汇总状态由 lead 统一处理（本报告 §3.5/§6 已给证据与结论）。
+
+> **五机汇总轮补充（2026-12-19）**：`tests/unit/move/exception_propagation_test.cpp` 与 `tests/cxx14/move/move_cxx14_noexcept_test.cpp` 中 4 处 `throw boom(); return *this;` 的不可达 `return *this;` 已删除（MSVC `/W4 /WX` C4702 → C2220；C++98 尾 throw 合法，无行为/断言变化）。其余验证不变。

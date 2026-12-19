@@ -21,6 +21,8 @@
 #include <cxx14/utility/utility.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
+#include "support/cxx14_trait_exact.hpp"
+
 namespace
 {
 
@@ -227,8 +229,9 @@ TEST(UtilityNoexcept, PiecewiseConstructTypeNoexceptCtor)
   // is_nothrow_default_constructible 对该类型为真（修复前为假）。
   cxx14::piecewise_construct_t pc;
   (void)pc;
-  EXPECT_TRUE(cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value);
-  EXPECT_TRUE(cxx14::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value);
+  // 旧编译器近似档（CXX14_TEST_TT_TRAIT_EXACT=0）跳过类类型 trait 精确断言。
+  CXX14_EXPECT_TRAIT_TRUE(cxx14::is_default_constructible<cxx14::piecewise_construct_t>::value);
+  CXX14_EXPECT_TRAIT_TRUE(cxx14::is_nothrow_default_constructible<cxx14::piecewise_construct_t>::value);
   EXPECT_FALSE((cxx14::is_nothrow_constructible<cxx14::piecewise_construct_t, int>::value));
 
   // 常量对象可用（与 std::piecewise_construct 同形态）。

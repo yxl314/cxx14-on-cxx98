@@ -261,3 +261,5 @@ TOTAL=46 DIFF=8
 - `base_head/`、`base_tree/`（基线头快照）；`logs/`（构建/门禁/负向日志）。
 - 入库测试即正/负探针载体：`tests/unit/utility/utility_noexcept_test.cpp`、`tests/cxx14/utility/utility_cxx14_noexcept_test.cpp`；负向 `tests/negative/utility/make_integer_sequence_out_of_range.cpp`（follow-up 后 `signed char,200`）。
 - 合并顺序验证（task-61）：`probes/tuple/tie_break_probe*.cpp`（伞头/先 tuple/先 utility 三顺序 + C++98 trait）与模拟合并树 `probes/tuple/merged_include/`；结果见 §8.2。
+
+> **五机汇总轮补充（2026-12-19）**：`tests/unit/utility/utility_noexcept_test.cpp` 230/231 两条 `piecewise_construct_t` 默认构造 trait 断言改用 `CXX14_EXPECT_TRAIT_TRUE/FALSE`（旧编译器近似档跳过；现代档精确，C++14 对拍/探针不变）。

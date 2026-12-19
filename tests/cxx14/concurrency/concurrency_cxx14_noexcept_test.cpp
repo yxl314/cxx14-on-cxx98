@@ -113,14 +113,14 @@ static_assert(
     "launch | launch::_enum 应为无条件 noexcept");
 static_assert(noexcept(cxx14::launch::async == std::declval<const cxx14::launch&>()),
               "launch::_enum == launch 应为无条件 noexcept");
-static_assert(
-    noexcept(cxx14::launch::async | cxx14::launch::deferred)
-        == noexcept(std::launch::async | std::launch::deferred),
-    "launch 位运算的 noexcept 应与 std 一致");
-static_assert(
-    noexcept(~cxx14::launch::async)
-        == noexcept(~std::launch::async),
-    "~launch 的 noexcept 应与 std 一致");
+/* 宿主 std 漂移（五机验证登记）：std::launch 位运算的 noexcept 随标准库实现
+   变化——GCC 6.4 libstdc++ 原文与 Apple libc++（macOS AppleClang 17，C++14 档）
+   未标，libstdc++ 13/15 已标；本库统一以 throw() 强化，不随宿主漂移，故只做
+   cxx14 侧直接断言，不与宿主 std 比较。 */
+static_assert(noexcept(cxx14::launch::async | cxx14::launch::deferred),
+              "launch 位运算应为无条件 noexcept（不随宿主 std 漂移）");
+static_assert(noexcept(~cxx14::launch::async),
+              "~launch 应为无条件 noexcept（不随宿主 std 漂移）");
 
 /* future_status 载体 */
 static_assert(noexcept(cxx14::future_status(cxx14::future_status::ready)),
@@ -288,12 +288,14 @@ static_assert(noexcept(std::declval<cxx14::mutex&>().try_lock())
 static_assert(noexcept(std::declval<cxx14::recursive_mutex&>().try_lock())
                   == noexcept(std::declval<std::recursive_mutex&>().try_lock()),
               "recursive_mutex::try_lock 的 noexcept 应与 std 一致");
-static_assert(noexcept(std::declval<cxx14::timed_mutex&>().try_lock())
-                  == noexcept(std::declval<std::timed_mutex&>().try_lock()),
-              "timed_mutex::try_lock 的 noexcept 应与 std 一致");
-static_assert(noexcept(std::declval<cxx14::recursive_timed_mutex&>().try_lock())
-                  == noexcept(std::declval<std::recursive_timed_mutex&>().try_lock()),
-              "recursive_timed_mutex::try_lock 的 noexcept 应与 std 一致");
+/* 宿主 std 漂移（五机验证登记）：libstdc++ 14 的 timed_mutex::try_lock /
+   recursive_timed_mutex::try_lock 未标 noexcept（GCC 13/15 与 libc++ 已标，
+   GCC 6.4 原文亦未标）；本库统一以 throw() 强化，不随宿主漂移，故只做 cxx14
+   侧直接断言，不与宿主 std 比较。 */
+static_assert(noexcept(std::declval<cxx14::timed_mutex&>().try_lock()),
+              "timed_mutex::try_lock 应为 noexcept（本库强化，不随宿主 std 漂移）");
+static_assert(noexcept(std::declval<cxx14::recursive_timed_mutex&>().try_lock()),
+              "recursive_timed_mutex::try_lock 应为 noexcept（本库强化，不随宿主 std 漂移）");
 
 static_assert(
     noexcept(cxx14::unique_lock<cxx14::mutex>(

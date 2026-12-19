@@ -193,3 +193,5 @@ python3 tools/check_contract_refs.py --repo . --module chrono  # 5 项 PASS
 - 任务板：`task-50`（claim 后完成、`complete`）；本报告与提交同批交付。
 
 > 说明：新增测试代码行数不含本报告；`ctest` 中 `cxx14_module_chrono` 14 = 12 既有 unit + 2 新增；`cxx14_std14` 1 为 C++14 标准模式新增测试。
+
+> **五机汇总轮补充（2026-12-19）**：`tests/unit/chrono/noexcept_throw_test.cpp:127` 的 `is_nothrow_copy_constructible<DurThrowDtor>` false 断言（旧编译器类类型 trait 近似档实际为 true）改用 `CXX14_EXPECT_TRAIT_FALSE`：现代档保持精确，旧档跳过；其余断言与 C++14 对拍不变。

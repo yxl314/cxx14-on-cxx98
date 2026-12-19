@@ -21,6 +21,7 @@
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <gtest/gtest.h>
+#include "support/cxx14_trait_exact.hpp"
 
 namespace
 {
@@ -124,7 +125,9 @@ TEST(ChronoNoexceptCxx98, ThrowingRepresentationsAreHonest)
   EXPECT_FALSE((cxx14::is_nothrow_move_assignable<DurThrowAssign>::value));
 
   EXPECT_FALSE((cxx14::is_nothrow_destructible<DurThrowDtor>::value));
-  EXPECT_FALSE((cxx14::is_nothrow_copy_constructible<DurThrowDtor>::value));
+  // 旧编译器近似档（CXX14_TEST_TT_TRAIT_EXACT=0）跳过：私有拷贝构造的
+  // is_nothrow_copy_constructible 在无访问检查内建的旧档为假阳性。
+  CXX14_EXPECT_TRAIT_FALSE((cxx14::is_nothrow_copy_constructible<DurThrowDtor>::value));
 
   int caught = 0;
   try
