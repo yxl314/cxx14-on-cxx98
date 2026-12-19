@@ -27,6 +27,9 @@
 //
 #define CXX14_DETAIL_SMART_PTR_DEFAULT_DELETE_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/smart_ptr/detail/default_delete.hpp —— default_delete 唯一实现源
 //
 // 来源：GCC 6.4 libstdc++ bits/unique_ptr.h 的 default_delete（C++14 分支）。
@@ -51,7 +54,7 @@ namespace memory
     struct default_delete
     {
       /// Default constructor
-      default_delete() throw() { }
+      default_delete() CXX14_DETAIL_NOEXCEPT { }
 
       /** @brief Converting constructor.
        *
@@ -67,7 +70,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up>&,
-		       typename _Conv_enable<_Up>::type* = 0) throw() { }
+		       typename _Conv_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT { }
 
       /// Calls @c delete @p __ptr
       void
@@ -87,7 +90,7 @@ namespace memory
     {
     public:
       /// Default constructor
-      default_delete() throw() { }
+      default_delete() CXX14_DETAIL_NOEXCEPT { }
 
       /** @brief Converting constructor.
        *
@@ -106,7 +109,7 @@ namespace memory
 
       template<typename _Up>
         default_delete(const default_delete<_Up[]>&,
-		       typename _Conv_enable<_Up>::type* = 0) throw() { }
+		       typename _Conv_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT { }
 
       /// Calls @c delete[] @p __ptr
       template<typename _Up>

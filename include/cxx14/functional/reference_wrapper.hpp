@@ -41,11 +41,11 @@
 // C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；operator() 变参 +
 // forward -> 0~8 元定长重载（实参按值，与 invoke 一致）；std::invoke ->
 // cxx14::invoke。
-// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `throw()` 恢复——
+// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `CXX14_DETAIL_NOEXCEPT` 恢复——
 // 左值构造、包装到包装转换构造、`operator _Tp&()`、`get()`、`ref`/`cref`
 // 四个重载（GCC 6.4 functional:443/454/458/473/479/491/497）。`operator()`
 // 不加异常规范：GCC 6.4 该重载无 noexcept，转发用户可调用体可能抛（加
-// throw() 会 terminate）；隐式拷贝构造/拷贝赋值本已平凡不抛。
+// CXX14_DETAIL_NOEXCEPT 会 terminate）；隐式拷贝构造/拷贝赋值本已平凡不抛。
 //
 // 本类为全库唯一 reference_wrapper 定义（smart_ptr/functional 共享）。
 //
@@ -58,6 +58,9 @@
 // is_constructible）不会再撞私有构造硬错误。
 #ifndef CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -306,7 +309,7 @@ public:
       _Up& __indata,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0) throw()
+          int>::type = 0) CXX14_DETAIL_NOEXCEPT
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
   {
   }
@@ -323,7 +326,7 @@ public:
       const reference_wrapper<_Up>& __other,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0) throw()
+          int>::type = 0) CXX14_DETAIL_NOEXCEPT
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__other.get()))
   {
   }
@@ -336,10 +339,10 @@ public:
   // 一致的平凡拷贝（trivially copyable）属性；语义与手写逐成员拷贝相同。
   // 注意：用户声明模板构造不会抑制隐式拷贝构造/拷贝赋值。
 
-  operator _Tp&() const throw() { return this->get(); }
+  operator _Tp&() const CXX14_DETAIL_NOEXCEPT { return this->get(); }
 
   _Tp&
-  get() const throw()
+  get() const CXX14_DETAIL_NOEXCEPT
   {
     return *_M_data;
   }
@@ -399,14 +402,14 @@ public:
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(_Tp& __t) throw()
+ref(_Tp& __t) CXX14_DETAIL_NOEXCEPT
 {
   return reference_wrapper<_Tp>(__t);
 }
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(const _Tp& __t) throw()
+cref(const _Tp& __t) CXX14_DETAIL_NOEXCEPT
 {
   return reference_wrapper<const _Tp>(__t);
 }
@@ -414,7 +417,7 @@ cref(const _Tp& __t) throw()
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(reference_wrapper<_Tp> __t) throw()
+ref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
 {
   return __t;
 }
@@ -422,7 +425,7 @@ ref(reference_wrapper<_Tp> __t) throw()
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(reference_wrapper<_Tp> __t) throw()
+cref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
 {
   return cref(__t.get());
 }

@@ -14,7 +14,7 @@
 //   third_party/gcc-6.4/include/c++/6/bits/nested_exception.h
 //
 // 改造口径：保留 exception_ptr / nested_exception 的类名、成员名、函数名、注释与
-// 控制流；C++11 设施 C++98 化——`noexcept`→`throw()`、`[[noreturn]]`→
+// 控制流；C++11 设施 C++98 化——`noexcept`→`CXX14_DETAIL_NOEXCEPT`、`[[noreturn]]`→
 // CXX14_NORETURN、`explicit operator bool`→安全 bool 惯用法（`__safe_bool`
 // 成员指针）、移动构造/赋值→`cxx14::tag<exception_ptr>` 载体、`std::forward/_Tp&&`
 // →按值/`const&` 拷贝语义（异常对象本身可拷贝）、traits 走 cxx14 type_traits、
@@ -32,6 +32,9 @@
 
 #ifndef CXX14_ERROR_EXCEPTION_HPP
 #define CXX14_ERROR_EXCEPTION_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <cstdlib>
@@ -133,7 +136,7 @@ using __exception_ptr::exception_ptr;
  *  is none, or the currently handled exception is foreign, return the null
  *  value.
  */
-exception_ptr current_exception() throw();
+exception_ptr current_exception() CXX14_DETAIL_NOEXCEPT;
 
 /// Throw the object pointed to by the exception_ptr.
 CXX14_NORETURN void rethrow_exception(exception_ptr);
@@ -158,51 +161,51 @@ class exception_ptr
   typedef ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>
     _M_ops;
 
-  void _M_safe_bool_dummy() throw() { }
+  void _M_safe_bool_dummy() CXX14_DETAIL_NOEXCEPT { }
 
-  friend exception_ptr cxx14::current_exception() throw();
+  friend exception_ptr cxx14::current_exception() CXX14_DETAIL_NOEXCEPT;
   friend void cxx14::rethrow_exception(exception_ptr);
 
  public:
-  exception_ptr() throw();
+  exception_ptr() CXX14_DETAIL_NOEXCEPT;
 
-  exception_ptr(const exception_ptr &) throw();
+  exception_ptr(const exception_ptr &) CXX14_DETAIL_NOEXCEPT;
 
-  exception_ptr(const cxx14::tag<exception_ptr> &__o) throw();
+  exception_ptr(const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT;
 
   typedef void (exception_ptr::*__safe_bool)();
 
   // For construction from nullptr or 0.
-  exception_ptr(__safe_bool) throw();
+  exception_ptr(__safe_bool) CXX14_DETAIL_NOEXCEPT;
 
   exception_ptr &
-  operator=(const exception_ptr &) throw();
+  operator=(const exception_ptr &) CXX14_DETAIL_NOEXCEPT;
 
   exception_ptr &
-  operator=(const cxx14::tag<exception_ptr> &__o) throw();
+  operator=(const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT;
 
-  ~exception_ptr() throw();
+  ~exception_ptr() CXX14_DETAIL_NOEXCEPT;
 
   void
-  swap(exception_ptr &) throw();
+  swap(exception_ptr &) CXX14_DETAIL_NOEXCEPT;
 
-  bool operator!() const throw() CXX14_PURE;
-  operator __safe_bool() const throw();
+  bool operator!() const CXX14_DETAIL_NOEXCEPT CXX14_PURE;
+  operator __safe_bool() const CXX14_DETAIL_NOEXCEPT;
 
   friend bool
-  operator==(const exception_ptr &, const exception_ptr &) throw()
+  operator==(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
     CXX14_PURE;
 
   const class ::std::type_info *
-  CXX14_EXCEPTION_TYPE_CXA() const throw() CXX14_PURE;
+  CXX14_EXCEPTION_TYPE_CXA() const CXX14_DETAIL_NOEXCEPT CXX14_PURE;
 };
 
 bool
-operator==(const exception_ptr &, const exception_ptr &) throw()
+operator==(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 bool
-operator!=(const exception_ptr &, const exception_ptr &) throw()
+operator!=(const exception_ptr &, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 /* 与空指针常量的比较（HUNT-R1-C7-01）。
@@ -220,19 +223,19 @@ operator!=(const exception_ptr &, const exception_ptr &) throw()
  * 定义：p == 空指针值 ⇔ p 为空；非空实参恒不相等。四个方向对称；
  * `!p`、`bool b = p`、`p == exception_ptr()` 的既有语义不受影响。 */
 bool
-operator==(const exception_ptr &, void *) throw()
+operator==(const exception_ptr &, void *) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 bool
-operator==(void *, const exception_ptr &) throw()
+operator==(void *, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 bool
-operator!=(const exception_ptr &, void *) throw()
+operator!=(const exception_ptr &, void *) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 bool
-operator!=(void *, const exception_ptr &) throw()
+operator!=(void *, const exception_ptr &) CXX14_DETAIL_NOEXCEPT
   CXX14_PURE;
 
 inline void
@@ -247,14 +250,14 @@ swap(exception_ptr &__lhs, exception_ptr &__rhs)
 // exception_ptr_ops，再按 ABI 无关的 C++98 公开面返回。具体 ABI 语义
 // （引用计数、宿主委托、SEH 解码）全部在 detail/platform/abi/ 后端。
 inline
-__exception_ptr::exception_ptr::exception_ptr() throw()
+__exception_ptr::exception_ptr::exception_ptr() CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::create(static_cast<void *>(&_M_storage));
 }
 
 inline
 __exception_ptr::exception_ptr::exception_ptr(
-  const exception_ptr &__other) throw()
+  const exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::copy(static_cast<void *>(&_M_storage),
                static_cast<const void *>(&__other._M_storage));
@@ -262,7 +265,7 @@ __exception_ptr::exception_ptr::exception_ptr(
 
 inline
 __exception_ptr::exception_ptr::exception_ptr(
-  const cxx14::tag<exception_ptr> &__o) throw()
+  const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT
 {
   // C++14 的 exception_ptr(exception_ptr&&) 语义：把源搬空（tag<T> 是本库的
   // “右值引用”载体，见 <cxx14/move/move.hpp>）；移动原语不改变引用计数。
@@ -271,13 +274,13 @@ __exception_ptr::exception_ptr::exception_ptr(
 }
 
 inline
-__exception_ptr::exception_ptr::exception_ptr(__safe_bool) throw()
+__exception_ptr::exception_ptr::exception_ptr(__safe_bool) CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::create(static_cast<void *>(&_M_storage));
 }
 
 inline
-__exception_ptr::exception_ptr::~exception_ptr() throw()
+__exception_ptr::exception_ptr::~exception_ptr() CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::destroy(static_cast<void *>(&_M_storage));
 }
@@ -285,7 +288,7 @@ __exception_ptr::exception_ptr::~exception_ptr() throw()
 inline
 __exception_ptr::exception_ptr &
 __exception_ptr::exception_ptr::operator=(
-  const exception_ptr &__other) throw()
+  const exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::assign(static_cast<void *>(&_M_storage),
                  static_cast<const void *>(&__other._M_storage));
@@ -295,14 +298,14 @@ __exception_ptr::exception_ptr::operator=(
 inline
 __exception_ptr::exception_ptr &
 __exception_ptr::exception_ptr::operator=(
-  const cxx14::tag<exception_ptr> &__o) throw()
+  const cxx14::tag<exception_ptr> &__o) CXX14_DETAIL_NOEXCEPT
 {
   exception_ptr(__o).swap(*this);
   return *this;
 }
 
 inline void
-__exception_ptr::exception_ptr::swap(exception_ptr &__other) throw()
+__exception_ptr::exception_ptr::swap(exception_ptr &__other) CXX14_DETAIL_NOEXCEPT
 {
   _M_ops::swap(static_cast<void *>(&_M_storage),
                static_cast<void *>(&__other._M_storage));
@@ -310,14 +313,14 @@ __exception_ptr::exception_ptr::swap(exception_ptr &__other) throw()
 
 // Retained for compatibility with CXXABI_1.3.
 inline bool
-__exception_ptr::exception_ptr::operator!() const throw()
+__exception_ptr::exception_ptr::operator!() const CXX14_DETAIL_NOEXCEPT
 {
   return !_M_ops::to_bool(static_cast<const void *>(&_M_storage));
 }
 
 // Retained for compatibility with CXXABI_1.3.
 inline
-__exception_ptr::exception_ptr::operator __safe_bool() const throw()
+__exception_ptr::exception_ptr::operator __safe_bool() const CXX14_DETAIL_NOEXCEPT
 {
   return _M_ops::to_bool(static_cast<const void *>(&_M_storage))
            ? &exception_ptr::_M_safe_bool_dummy : 0;
@@ -325,7 +328,7 @@ __exception_ptr::exception_ptr::operator __safe_bool() const throw()
 
 inline
 const ::std::type_info *
-__exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const throw()
+__exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const CXX14_DETAIL_NOEXCEPT
 {
   return static_cast<const ::std::type_info *>(
     _M_ops::type(static_cast<const void *>(&_M_storage)));
@@ -333,7 +336,7 @@ __exception_ptr::exception_ptr::CXX14_EXCEPTION_TYPE_CXA() const throw()
 
 inline bool
 __exception_ptr::operator==(const exception_ptr &__lhs,
-			    const exception_ptr &__rhs) throw()
+			    const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return ::cxx14::detail::platform::exception_ptr_ops<CXX14_PLATFORM_ID>
     ::equal(static_cast<const void *>(&__lhs._M_storage),
@@ -342,38 +345,38 @@ __exception_ptr::operator==(const exception_ptr &__lhs,
 
 inline bool
 __exception_ptr::operator!=(const exception_ptr &__lhs,
-			    const exception_ptr &__rhs) throw()
+			    const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return !(__lhs == __rhs);
 }
 
 /* 空指针值比较（声明见上；HUNT-R1-C7-01）：两侧为空值才相等。 */
 inline bool
-__exception_ptr::operator==(const exception_ptr &__lhs, void *__rhs) throw()
+__exception_ptr::operator==(const exception_ptr &__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return __rhs == 0 && !__lhs;
 }
 
 inline bool
-__exception_ptr::operator==(void *__lhs, const exception_ptr &__rhs) throw()
+__exception_ptr::operator==(void *__lhs, const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return __lhs == 0 && !__rhs;
 }
 
 inline bool
-__exception_ptr::operator!=(const exception_ptr &__lhs, void *__rhs) throw()
+__exception_ptr::operator!=(const exception_ptr &__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return !(__lhs == __rhs);
 }
 
 inline bool
-__exception_ptr::operator!=(void *__lhs, const exception_ptr &__rhs) throw()
+__exception_ptr::operator!=(void *__lhs, const exception_ptr &__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return !(__lhs == __rhs);
 }
 
 inline exception_ptr
-current_exception() throw()
+current_exception() CXX14_DETAIL_NOEXCEPT
 {
   // exception_ptr_ops::current：交给当前 ABI 后端（GNU 宿主委托 / 运行库
   // __cxa_get_globals 读取 / MSVC vcruntime current_exception 均可）。
@@ -405,7 +408,7 @@ rethrow_exception(exception_ptr __ep)
 // B 类环境限制记录。
 template <typename _Ex>
 exception_ptr
-make_exception_ptr(_Ex __ex) throw()
+make_exception_ptr(_Ex __ex) CXX14_DETAIL_NOEXCEPT
 {
   try
     {
@@ -427,15 +430,15 @@ class nested_exception
   exception_ptr _M_ptr;
 
  public:
-  nested_exception() throw() : _M_ptr(current_exception()) { }
+  nested_exception() CXX14_DETAIL_NOEXCEPT : _M_ptr(current_exception()) { }
 
-  nested_exception(const nested_exception &__o) throw()
+  nested_exception(const nested_exception &__o) CXX14_DETAIL_NOEXCEPT
     : _M_ptr(__o._M_ptr) { }
 
-  nested_exception &operator=(const nested_exception &__o) throw()
+  nested_exception &operator=(const nested_exception &__o) CXX14_DETAIL_NOEXCEPT
   { _M_ptr = __o._M_ptr; return *this; }
 
-  virtual ~nested_exception() throw() { }
+  virtual ~nested_exception() CXX14_DETAIL_NOEXCEPT { }
 
   CXX14_NORETURN void
   rethrow_nested() const
@@ -446,7 +449,7 @@ class nested_exception
   }
 
   exception_ptr
-  nested_ptr() const throw()
+  nested_ptr() const CXX14_DETAIL_NOEXCEPT
   { return _M_ptr; }
 };
 
@@ -460,12 +463,12 @@ struct _Nested_exception : public _Except, public nested_exception
   // cxx14 适配：GCC 6.4 原文在 C++11 下由隐式析构承担
   // 重写 nested_exception 的 virtual 析构；C++98 里"用户声明但未写异常规范"
   // 的析构被视为可抛（may-throw），隐式 ~_Nested_exception() 的异常规范成为
-  // 各基类析构的并集（更松），重写基类 `virtual ~nested_exception() throw()`
+  // 各基类析构的并集（更松），重写基类 `virtual ~nested_exception() CXX14_DETAIL_NOEXCEPT`
   // 直接非法（GCC: looser exception specification / Clang: more lax than
-  // base version）。此处显式声明 throw() 复现 C++11 语义：参考实现的隐式
-  // 析构同样只能覆盖 throw()，真正 may-throw 的基类析构在 C++11 参考实现中
+  // base version）。此处显式声明 CXX14_DETAIL_NOEXCEPT 复现 C++11 语义：参考实现的隐式
+  // 析构同样只能覆盖 CXX14_DETAIL_NOEXCEPT，真正 may-throw 的基类析构在 C++11 参考实现中
   // 亦非法。
-  ~_Nested_exception() throw() { }
+  ~_Nested_exception() CXX14_DETAIL_NOEXCEPT { }
 };
 
 // [except.nested]/8

@@ -75,6 +75,9 @@
 #ifndef CXX14_CONTAINER_SET_HPP
 #define CXX14_CONTAINER_SET_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <new>
 
@@ -290,7 +293,7 @@ namespace cxx14
       { return _M_t.key_comp(); }
       ///  Returns the allocator object with which the %set was constructed.
       allocator_type
-      get_allocator() const throw()
+      get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return allocator_type(_M_t.get_allocator()); }
 
       /**
@@ -299,7 +302,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      begin() const throw()
+      begin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.begin(); }
 
       /**
@@ -308,7 +311,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      end() const throw()
+      end() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.end(); }
 
       /**
@@ -317,7 +320,7 @@ namespace cxx14
        *  to the keys.
        */
       reverse_iterator
-      rbegin() const throw()
+      rbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rbegin(); }
 
       /**
@@ -326,7 +329,7 @@ namespace cxx14
        *  according to the keys.
        */
       reverse_iterator
-      rend() const throw()
+      rend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rend(); }
 
       /**
@@ -335,7 +338,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      cbegin() const throw()
+      cbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.begin(); }
 
       /**
@@ -344,7 +347,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      cend() const throw()
+      cend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.end(); }
 
       /**
@@ -353,7 +356,7 @@ namespace cxx14
        *  to the keys.
        */
       reverse_iterator
-      crbegin() const throw()
+      crbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rbegin(); }
 
       /**
@@ -362,22 +365,22 @@ namespace cxx14
        *  according to the keys.
        */
       reverse_iterator
-      crend() const throw()
+      crend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rend(); }
 
       ///  Returns true if the %set is empty.
       bool
-      empty() const throw()
+      empty() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.empty(); }
 
       ///  Returns the size of the %set.
       size_type
-      size() const throw()
+      size() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.size(); }
 
       ///  Returns the maximum size of the %set.
       size_type
-      max_size() const throw()
+      max_size() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.max_size(); }
 
       /**
@@ -789,7 +792,7 @@ namespace cxx14
        *  the user's responsibility.
        */
       void
-      clear() throw()
+      clear() CXX14_DETAIL_NOEXCEPT
       { _M_t.clear(); }
 
       // set operations:

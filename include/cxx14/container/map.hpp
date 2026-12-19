@@ -60,6 +60,9 @@
 #ifndef CXX14_CONTAINER_MAP_HPP
 #define CXX14_CONTAINER_MAP_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <stdexcept>
 
@@ -308,7 +311,7 @@ template<typename _Key, typename _Tp,
 
     /// Get a copy of the memory allocation object.
     allocator_type
-    get_allocator() const throw()
+    get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return allocator_type(_M_t.get_allocator()); }
 
     // iterators
@@ -318,7 +321,7 @@ template<typename _Key, typename _Tp,
      *  %map.  Iteration is done in ascending order according to the keys.
      */
     iterator
-    begin() throw()
+    begin() CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     /**
@@ -327,7 +330,7 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     iterator
-    end() throw()
+    end() CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     /**
@@ -336,7 +339,7 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     reverse_iterator
-    rbegin() throw()
+    rbegin() CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     /**
@@ -345,69 +348,69 @@ template<typename _Key, typename _Tp,
      *  according to the keys.
      */
     reverse_iterator
-    rend() throw()
+    rend() CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     /// Returns a read-only (constant) iterator that points to the first pair
     /// in the %map.  Iteration is done in ascending order according to the
     /// keys.
     const_iterator
-    begin() const throw()
+    begin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     /// Returns a read-only (constant) iterator that points one past the last
     /// pair in the %map.  Iteration is done in ascending order according to
     /// the keys.
     const_iterator
-    end() const throw()
+    end() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     /// Returns a read-only (constant) reverse iterator that points to the
     /// last pair in the %map.  Iteration is done in descending order
     /// according to the keys.
     const_reverse_iterator
-    rbegin() const throw()
+    rbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     /// Returns a read-only (constant) reverse iterator that points to the
     /// last pair in the %map.  Iteration is done in descending order
     /// according to the keys.
     const_reverse_iterator
-    rend() const throw()
+    rend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     // C++14 cbegin/cend/crbegin/crend（C++98 改造：对应 const 重载）。
     const_iterator
-    cbegin() const throw()
+    cbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     const_iterator
-    cend() const throw()
+    cend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     const_reverse_iterator
-    crbegin() const throw()
+    crbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    crend() const throw()
+    crend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     // capacity
 
     /// Returns true if the %map is empty.  (Thus begin() would equal end().)
     bool
-    empty() const throw()
+    empty() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.empty(); }
 
     /// Returns the size of the %map.
     size_type
-    size() const throw()
+    size() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.size(); }
 
     /// Returns the maximum size of the %map.
     size_type
-    max_size() const throw()
+    max_size() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.max_size(); }
 
     // [23.3.1.2] element access
@@ -983,7 +986,7 @@ template<typename _Key, typename _Tp,
      *  is the user's responsibility.
      */
     void
-    clear() throw()
+    clear() CXX14_DETAIL_NOEXCEPT
     { _M_t.clear(); }
 
     // observers

@@ -1,9 +1,12 @@
 #ifndef CXX14_CONCURRENCY_THREAD_HPP
 #define CXX14_CONCURRENCY_THREAD_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // 平台层宏必须在 system_header 判定前就位。本头可能作为**首个 include** 被单头
 // 自足编译；若 CXX14_COMPILER_* 尚未由平台层定义，下面的 system_header 判定不
-// 生效，clang 随后对 `#define noexcept throw()` 触发 -Wkeyword-macro（-Werror
+// 生效，clang 随后对 `#define noexcept CXX14_DETAIL_NOEXCEPT` 触发 -Wkeyword-macro（-Werror
 // 下 FAIL）。平台层是本库唯一允许系统头/原始宏的边界，提前包含不改变语义。
 // （F-1 / HUNT-EX-B13 审计：显式先包含平台薄入口；平台层 include guard 幂等，
 // 下方原有 platform.hpp 包含保留，不改变 include 面。）
@@ -49,7 +52,7 @@
 // （GCC 6.4 C++14 源码改造，纯 C++98 实现）
 //
 // 按 docs/cxx14差分-02-STL.md §0 的口径**逐段拷贝** GCC 6.4 libstdc++ `<thread>`
-// 的 C++14 分支，只做 C++98 词汇替换：noexcept→throw() 宏（源码逐字保留）、
+// 的 C++14 分支，只做 C++98 词汇替换：noexcept→CXX14_DETAIL_NOEXCEPT 宏（源码逐字保留）、
 // 移动构造→cxx14::tag<thread> 载体、变参→定长重载（callable + 最多 7 实参）、
 // unique_ptr<_State>→所有权手工转移的 _State*、std::forward/decay→const _Tp& +
 // cxx14::decay 拷贝语义、std::*→::std:: 全局限定、__gthread_*→
@@ -101,21 +104,21 @@
 #include <cxx14/concurrency/detail/callable_store_include.hpp>
 #include <cxx14/concurrency/detail/callable_invoke_include.hpp>
 
-// GCC 6.4 原文的 noexcept 在 C++98 不存在；与本库其它进/出宏窗口的
-// nullptr→0 / final→空 同一手法，用 throw() 宏逐字保留原文关键字
-// （本库纯 C++98 单一标准，恒覆盖 noexcept；无语言模式分支）。
+// GCC 6.4 原文的 noexcept 关键字在 C++98 模式不存在；与本库其它进/出宏窗口的
+// nullptr→0 / final→空 同一手法，把 noexcept 临时映射为 CXX14_DETAIL_NOEXCEPT 以逐字
+// 保留原文关键字（CXX14_DETAIL_NOEXCEPT：C++98 下 throw()，C++11+/MSVC 下 noexcept；
+// 见 detail/platform/compiler/noexcept_spec.hpp）。
 //
 // 用户可能已自带 `#define noexcept`（C++98 复用 C++11 源码的常见手法）。直接
 // 覆盖 + 文件末 #undef 会永久删除用户宏；故用 #pragma push_macro/pop_macro 配对
-// 恢复。仅 GNU/Clang 有该 pragma；平台判定走 CXX14_COMPILER_* 归一化宏。本库
-// 纯 C++98 单一标准，恒覆盖 noexcept（C++14 编译器下也按 C++98 语义）。
+// 恢复。仅 GNU/Clang 有该 pragma；平台判定走 CXX14_COMPILER_* 归一化宏。
 # if CXX14_COMPILER_HAS_PUSH_MACRO_PRAGMA
 #  pragma push_macro("noexcept")
 #  define CXX14_THREAD_NOEXCEPT_MACRO_PUSHED 1
 /* 先 #undef 再 #define：消除用户已定义 noexcept 时的 redefinition 告警。 */
 #  undef noexcept
 # endif
-# define noexcept throw()
+# define noexcept CXX14_DETAIL_NOEXCEPT
 
 namespace cxx14
 {

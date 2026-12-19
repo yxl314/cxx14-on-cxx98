@@ -40,14 +40,14 @@
 // 按元数定长函数指针；function(function&&) -> tag<function> 重载（O(1) 接管
 // _M_functor）；constexpr/=delete/std::forward 删除或改 tag/rvalue；RTTI 目标
 // 查询 target/target_type 保留（typeid 可用）。
-// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `throw()` 恢复——
+// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `CXX14_DETAIL_NOEXCEPT` 恢复——
 // 默认构造、tag 移动构造/赋值、成员/非成员 `swap`、安全 bool 转换、
 // `target_type`/`target`（RTTI 查询只调内部 manager 函数指针，不触用户代码）、
 // 专用 `operator=(reference_wrapper<F>)`（GCC 6.4 functional:1861/1888/
 // 1947/1999/2014/2042/2068/2079/2082/2231 及 2134/2150/2169 定义处）；`bad_function_call`
-// 析构/what 原已有 throw()。条件 noexcept（模板构造/赋值、复制、operator()）
+// 析构/what 原已有 CXX14_DETAIL_NOEXCEPT。条件 noexcept（模板构造/赋值、复制、operator()）
 // 与 C++98 不可表达项（function(function&&)/operator=(function&&)、nullptr_t
-// 重载、operator==(nullptr_t)）保留空缺并登记 B，不误加 throw()（避免 terminate）。
+// 重载、operator==(nullptr_t)）保留空缺并登记 B，不误加 CXX14_DETAIL_NOEXCEPT（避免 terminate）。
 //
 // B 边界：保留 GCC 的 _Any_data/_Manager_operation/_Function_handler 类型擦除
 // 结构，但 C++98 无 is_trivially_copyable，无法判定“可就地存储”，因此
@@ -57,6 +57,9 @@
 // bad_function_call 语义一致）。
 #ifndef CXX14_FUNCTIONAL_FUNCTION_HPP
 #define CXX14_FUNCTIONAL_FUNCTION_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 // GCC 4.4 的 -Wstrict-aliasing 对 _Any_data/_Nocopy_types 的类型双关会误报；
 // 仅在 GCC < 4.6 上把本文件标记为 system header 定点屏蔽该误报（GCC 4.6+ /
@@ -96,10 +99,10 @@ namespace cxx14
 class bad_function_call : public ::std::exception
 {
 public:
-  virtual ~bad_function_call() throw() { }
+  virtual ~bad_function_call() CXX14_DETAIL_NOEXCEPT { }
 
   virtual const char*
-  what() const throw()
+  what() const CXX14_DETAIL_NOEXCEPT
   {
     return "bad_function_call";
   }
@@ -2882,7 +2885,7 @@ class function<_Res()>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -2892,7 +2895,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -2932,7 +2935,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -2941,17 +2944,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -2970,7 +2973,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -2991,7 +2994,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3004,7 +3007,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3015,7 +3018,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3026,7 +3029,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3091,7 +3094,7 @@ class function<_Res(_A1)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3101,7 +3104,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3141,7 +3144,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3150,17 +3153,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -3179,7 +3182,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3200,7 +3203,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3213,7 +3216,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3224,7 +3227,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3235,7 +3238,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3300,7 +3303,7 @@ class function<_Res(_A1, _A2)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3310,7 +3313,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3350,7 +3353,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3359,17 +3362,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -3388,7 +3391,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3409,7 +3412,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3422,7 +3425,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3433,7 +3436,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3444,7 +3447,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3509,7 +3512,7 @@ class function<_Res(_A1, _A2, _A3)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3519,7 +3522,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3559,7 +3562,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3568,17 +3571,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -3597,7 +3600,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3618,7 +3621,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3631,7 +3634,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3642,7 +3645,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3653,7 +3656,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3718,7 +3721,7 @@ class function<_Res(_A1, _A2, _A3, _A4)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3728,7 +3731,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3768,7 +3771,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3777,17 +3780,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -3806,7 +3809,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -3827,7 +3830,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -3840,7 +3843,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -3851,7 +3854,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3862,7 +3865,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -3927,7 +3930,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -3937,7 +3940,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -3977,7 +3980,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -3986,17 +3989,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -4015,7 +4018,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4036,7 +4039,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4049,7 +4052,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4060,7 +4063,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4071,7 +4074,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4136,7 +4139,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -4146,7 +4149,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -4186,7 +4189,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -4195,17 +4198,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -4224,7 +4227,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4245,7 +4248,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4258,7 +4261,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4269,7 +4272,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4280,7 +4283,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4345,7 +4348,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -4355,7 +4358,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -4395,7 +4398,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -4404,17 +4407,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -4433,7 +4436,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4454,7 +4457,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4467,7 +4470,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4478,7 +4481,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4489,7 +4492,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4554,7 +4557,7 @@ class function<_Res(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
 public:
   typedef _Res result_type;
 
-  function() throw() : _Function_base(), _M_invoker(0) { }
+  function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
   function(const function& __f)
       : _Function_base(), _M_invoker(__f._M_invoker)
@@ -4564,7 +4567,7 @@ public:
     this->_M_manager = __f._M_manager;
   }
 
-  function(const cxx14::tag<function>& __f) throw()
+  function(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
       : _Function_base(), _M_invoker(__f.get()._M_invoker)
   {
     this->_M_functor = __f.get()._M_functor;
@@ -4604,7 +4607,7 @@ public:
   }
 
   function&
-  operator=(const cxx14::tag<function>& __f) throw()
+  operator=(const cxx14::tag<function>& __f) CXX14_DETAIL_NOEXCEPT
   {
     function __tmp(__f);
     this->swap(__tmp);
@@ -4613,17 +4616,17 @@ public:
 
   // 1.1.5（noexcept/异常规范）：C++14 `template<class F> function&
   // operator=(reference_wrapper<F>) noexcept`；C++98 无 noexcept 关键字，
-  // 按项目约定以无条件 `throw()` 表达（GCC 6.4 functional:1999 无约束）。
+  // 按项目约定以无条件 `CXX14_DETAIL_NOEXCEPT` 表达（GCC 6.4 functional:1999 无约束）。
   // 专用重载优先于 `operator=(const _Functor&)` 模板。与 GCC 6.4 一致，搬运
   // 包装本身不调用用户代码；但本实现的 reference_wrapper handler 走
   // `_Base_manager<reference_wrapper<F>>` 堆分配新包装（GCC 6.4 用
-  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 throw() 内
+  // `_Ref_manager` 内联存 F*，无分配），分配失败时 bad_alloc 在 CXX14_DETAIL_NOEXCEPT 内
   // 会 terminate（1.1.4 既有 refwrap 存储语义，本轮不改）。旧目标析构在此
   // 执行：C++14 析构默认 noexcept，声明 noexcept(false) 的用户析构按异常
   // 规范契约 terminate；C++98 载体下亦要求用户析构不抛。
   template <typename _Functor>
   function&
-  operator=(reference_wrapper<_Functor> __f) throw()
+  operator=(reference_wrapper<_Functor> __f) CXX14_DETAIL_NOEXCEPT
   {
     function(__f).swap(*this);
     return *this;
@@ -4642,7 +4645,7 @@ public:
   }
 
   void
-  swap(function& __f) throw()
+  swap(function& __f) CXX14_DETAIL_NOEXCEPT
   {
     _Any_data __tmp_functor = this->_M_functor;
     _Manager_type __tmp_manager = this->_M_manager;
@@ -4663,7 +4666,7 @@ public:
   // 仍可编译（契约 #43 B）。
   typedef void (function::*_Bool_type)() const;
   void _Bool_dummy() const { }
-  operator _Bool_type() const throw()
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return !this->_M_empty() ? &function::_Bool_dummy : 0; }
 
   _Res
@@ -4676,7 +4679,7 @@ public:
 
 #if CXX14_HAS_RTTI
   const ::std::type_info&
-  target_type() const throw()
+  target_type() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty())
       return typeid(void);
@@ -4687,7 +4690,7 @@ public:
 
   template <typename _Tp>
   _Tp*
-  target() throw()
+  target() CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -4698,7 +4701,7 @@ public:
 
   template <typename _Tp>
   const _Tp*
-  target() const throw()
+  target() const CXX14_DETAIL_NOEXCEPT
   {
     if (this->_M_empty() || target_type() != typeid(_Tp))
       return 0;
@@ -5660,7 +5663,7 @@ public:
 
 template <typename _Signature>
 inline void
-swap(function<_Signature>& __x, function<_Signature>& __y) throw()
+swap(function<_Signature>& __x, function<_Signature>& __y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }

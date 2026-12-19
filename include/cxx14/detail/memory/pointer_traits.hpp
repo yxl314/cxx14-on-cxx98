@@ -27,6 +27,9 @@
 //
 #define CXX14_DETAIL_MEMORY_POINTER_TRAITS_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/detail/memory/pointer_traits.hpp —— pointer_traits（公共 <memory> 面）
 //
 // 来源：GCC 6.4 libstdc++ `bits/ptr_traits.h`（C++14 分支），保留
@@ -118,11 +121,11 @@ struct pointer_traits<_Tp*>
   { typedef _Up* other; };
 
   // 1.1.5 P0：GCC 6.4 `bits/ptr_traits.h:141` 的 `pointer_to` 声明为
-  // noexcept；体内只做 cxx14::addressof（本身 throw()），如实补 throw()
+  // noexcept；体内只做 cxx14::addressof（本身 CXX14_DETAIL_NOEXCEPT），如实补 CXX14_DETAIL_NOEXCEPT
   // （C++11+ 下等价 noexcept(true)）。主模板 pointer_to 在 GCC 6.4 中
   // 无 noexcept，保持不标。
   static pointer
-  pointer_to(typename __make_not_void<element_type>::type& __r) throw()
+  pointer_to(typename __make_not_void<element_type>::type& __r) CXX14_DETAIL_NOEXCEPT
   { return cxx14::addressof(__r); }
 };
 

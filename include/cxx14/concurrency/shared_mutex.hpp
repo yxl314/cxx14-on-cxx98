@@ -37,7 +37,7 @@
 // 单线程退化后端（CXX14_GTHREAD_SINGLE）下所有加锁恒成功、超时立即成功（语义诚实）。
 //
 // C++98 词汇替换（与 mutex.hpp/condition_variable.hpp 同口径）：namespace std→cxx14；
-// noexcept→throw()；constexpr 删除；`= delete`→私有未声明定义；nullptr→0；移动用
+// noexcept→CXX14_DETAIL_NOEXCEPT；constexpr 删除；`= delete`→私有未声明定义；nullptr→0；移动用
 // move 模块的 tag 载体（O(1) 接管）；`std::swap`→逐成员临时变量交换；平台原语收在
 // detail/concurrency/gthread.hpp 的 __gthread_rwlock_*/native_rwlock_*（公共头不直接
 // 写平台 API，红线 §12-6）；超时接口用 cxx14::chrono 表达——try_lock_for/
@@ -57,6 +57,9 @@
 //   4) 公平性由平台 rwlock 决定（pthread 默认实现可能读者饿死写者），标准不要求。
 #ifndef CXX14_CONCURRENCY_SHARED_MUTEX_HPP
 #define CXX14_CONCURRENCY_SHARED_MUTEX_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -203,8 +206,8 @@ class shared_timed_mutex
 #endif
 
 public:
-  shared_timed_mutex() throw() { }
-  ~shared_timed_mutex() throw() { }
+  shared_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  ~shared_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
 
   // 独占所有权
   void
@@ -280,7 +283,7 @@ class shared_lock
 public:
   typedef _Mutex mutex_type;
 
-  shared_lock() throw()
+  shared_lock() CXX14_DETAIL_NOEXCEPT
     : _M_pm(0), _M_owns(false)
   { }
 
@@ -289,7 +292,7 @@ public:
     : _M_pm(&__m), _M_owns(true)
   { __m.lock_shared(); }
 
-  shared_lock(mutex_type &__m, defer_lock_t) throw()
+  shared_lock(mutex_type &__m, defer_lock_t) CXX14_DETAIL_NOEXCEPT
     : _M_pm(&__m), _M_owns(false)
   { }
 
@@ -323,7 +326,7 @@ public:
   }
 
   // C++14 shared_lock(shared_lock&&) → tag 载体（O(1) 接管）。
-  shared_lock(const cxx14::tag<shared_lock> &__sl) throw()
+  shared_lock(const cxx14::tag<shared_lock> &__sl) CXX14_DETAIL_NOEXCEPT
     : _M_pm(__sl.get()._M_pm), _M_owns(__sl.get()._M_owns)
   {
     __sl.get()._M_pm = 0;
@@ -332,7 +335,7 @@ public:
 
   // C++14 shared_lock& operator=(shared_lock&&) → tag 载体。
   shared_lock &
-  operator=(const cxx14::tag<shared_lock> &__sl) throw()
+  operator=(const cxx14::tag<shared_lock> &__sl) CXX14_DETAIL_NOEXCEPT
   {
     if (_M_owns)
       unlock();
@@ -346,7 +349,7 @@ public:
   }
 
   shared_lock &
-  operator=(cxx14::rvalue<shared_lock> __sl) throw()
+  operator=(cxx14::rvalue<shared_lock> __sl) CXX14_DETAIL_NOEXCEPT
   { return *this = __sl.get(); }
 
   void
@@ -409,7 +412,7 @@ public:
   }
 
   void
-  swap(shared_lock &__u) throw()
+  swap(shared_lock &__u) CXX14_DETAIL_NOEXCEPT
   {
     mutex_type *__tmp_pm = _M_pm;
     _M_pm = __u._M_pm;
@@ -420,7 +423,7 @@ public:
   }
 
   mutex_type *
-  release() throw()
+  release() CXX14_DETAIL_NOEXCEPT
   {
     mutex_type *__ret = _M_pm;
     _M_pm = 0;
@@ -429,17 +432,17 @@ public:
   }
 
   bool
-  owns_lock() const throw()
+  owns_lock() const CXX14_DETAIL_NOEXCEPT
   { return _M_owns; }
 
   // C++11 explicit operator bool → C++98 安全 bool（与 unique_lock 同形）。
   typedef void (shared_lock::*_Bool_type)() const;
-  void _Bool_dummy() const throw() { }
-  operator _Bool_type() const throw()
+  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return _M_owns ? &shared_lock::_Bool_dummy : 0; }
 
   mutex_type *
-  mutex() const throw()
+  mutex() const CXX14_DETAIL_NOEXCEPT
   { return _M_pm; }
 
 private:
@@ -464,7 +467,7 @@ private:
 /// Swap overload for shared_lock objects（GCC 原文同形）。
 template <typename _Mutex>
 inline void
-swap(shared_lock<_Mutex> &__x, shared_lock<_Mutex> &__y) throw()
+swap(shared_lock<_Mutex> &__x, shared_lock<_Mutex> &__y) CXX14_DETAIL_NOEXCEPT
 { __x.swap(__y); }
 
 } // namespace cxx14

@@ -1,6 +1,9 @@
 #ifndef CXX14_DETAIL_CONTAINER_TREE_HPP
 #define CXX14_DETAIL_CONTAINER_TREE_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_tree.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -38,7 +41,7 @@
 // 保留 _Rb_tree/_Rb_tree_node/_Rb_tree_iterator 等类名、成员名与算法原文。
 // C++98 化：variadic 构造 → 0~8 元定长重载（节点就地构造）；右值引用/完美
 // 转发/移动语义 → cxx14::tag<T> 载体（O(1) 接管，分配器扩展移动按相等性分派）；
-// constexpr/noexcept/using/=delete/nullptr → throw()/私有声明/0；allocator 传播
+// constexpr/noexcept/using/=delete/nullptr → CXX14_DETAIL_NOEXCEPT/私有声明/0；allocator 传播
 // 固定不传播（死代码，等价省略）。
 // C++14 子分支的透明查找已移植（C++98 用 sizeof 探针替代 __void_t；公共
 // map/set 的透明重载用 __assoc_is_transparent + enable_if 收窄，B 类边界）。
@@ -458,28 +461,28 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
     _Base_ptr		_M_right;
 
     static _Base_ptr
-    _S_minimum(_Base_ptr __x) throw()
+    _S_minimum(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
     {
       while (__x->_M_left != 0) __x = __x->_M_left;
       return __x;
     }
 
     static _Const_Base_ptr
-    _S_minimum(_Const_Base_ptr __x) throw()
+    _S_minimum(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
     {
       while (__x->_M_left != 0) __x = __x->_M_left;
       return __x;
     }
 
     static _Base_ptr
-    _S_maximum(_Base_ptr __x) throw()
+    _S_maximum(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
     {
       while (__x->_M_right != 0) __x = __x->_M_right;
       return __x;
     }
 
     static _Const_Base_ptr
-    _S_maximum(_Const_Base_ptr __x) throw()
+    _S_maximum(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
     {
       while (__x->_M_right != 0) __x = __x->_M_right;
       return __x;
@@ -945,30 +948,30 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       typedef _Rb_tree_node_base::_Base_ptr _Base_ptr;
       typedef _Rb_tree_node<_Tp>*           _Link_type;
 
-      _Rb_tree_iterator() throw()
+      _Rb_tree_iterator() CXX14_DETAIL_NOEXCEPT
       : _M_node() { }
 
       explicit
-      _Rb_tree_iterator(_Base_ptr __x) throw()
+      _Rb_tree_iterator(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       : _M_node(__x) { }
 
       reference
-      operator*() const throw()
+      operator*() const CXX14_DETAIL_NOEXCEPT
       { return *static_cast<_Link_type>(_M_node)->_M_valptr(); }
 
       pointer
-      operator->() const throw()
+      operator->() const CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Link_type> (_M_node)->_M_valptr(); }
 
       _Self&
-      operator++() throw()
+      operator++() CXX14_DETAIL_NOEXCEPT
       {
 	_M_node = _Rb_tree_increment(_M_node);
 	return *this;
       }
 
       _Self
-      operator++(int) throw()
+      operator++(int) CXX14_DETAIL_NOEXCEPT
       {
 	_Self __tmp = *this;
 	_M_node = _Rb_tree_increment(_M_node);
@@ -976,14 +979,14 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       }
 
       _Self&
-      operator--() throw()
+      operator--() CXX14_DETAIL_NOEXCEPT
       {
 	_M_node = _Rb_tree_decrement(_M_node);
 	return *this;
       }
 
       _Self
-      operator--(int) throw()
+      operator--(int) CXX14_DETAIL_NOEXCEPT
       {
 	_Self __tmp = *this;
 	_M_node = _Rb_tree_decrement(_M_node);
@@ -991,11 +994,11 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       }
 
       bool
-      operator==(const _Self& __x) const throw()
+      operator==(const _Self& __x) const CXX14_DETAIL_NOEXCEPT
       { return _M_node == __x._M_node; }
 
       bool
-      operator!=(const _Self& __x) const throw()
+      operator!=(const _Self& __x) const CXX14_DETAIL_NOEXCEPT
       { return _M_node != __x._M_node; }
 
       _Base_ptr _M_node;
@@ -1017,37 +1020,37 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       typedef _Rb_tree_node_base::_Const_Base_ptr _Base_ptr;
       typedef const _Rb_tree_node<_Tp>*           _Link_type;
 
-      _Rb_tree_const_iterator() throw()
+      _Rb_tree_const_iterator() CXX14_DETAIL_NOEXCEPT
       : _M_node() { }
 
       explicit
-      _Rb_tree_const_iterator(_Base_ptr __x) throw()
+      _Rb_tree_const_iterator(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       : _M_node(__x) { }
 
-      _Rb_tree_const_iterator(const iterator& __it) throw()
+      _Rb_tree_const_iterator(const iterator& __it) CXX14_DETAIL_NOEXCEPT
       : _M_node(__it._M_node) { }
 
       iterator
-      _M_const_cast() const throw()
+      _M_const_cast() const CXX14_DETAIL_NOEXCEPT
       { return iterator(const_cast<typename iterator::_Base_ptr>(_M_node)); }
 
       reference
-      operator*() const throw()
+      operator*() const CXX14_DETAIL_NOEXCEPT
       { return *static_cast<_Link_type>(_M_node)->_M_valptr(); }
 
       pointer
-      operator->() const throw()
+      operator->() const CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Link_type>(_M_node)->_M_valptr(); }
 
       _Self&
-      operator++() throw()
+      operator++() CXX14_DETAIL_NOEXCEPT
       {
 	_M_node = _Rb_tree_increment(_M_node);
 	return *this;
       }
 
       _Self
-      operator++(int) throw()
+      operator++(int) CXX14_DETAIL_NOEXCEPT
       {
 	_Self __tmp = *this;
 	_M_node = _Rb_tree_increment(_M_node);
@@ -1055,14 +1058,14 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       }
 
       _Self&
-      operator--() throw()
+      operator--() CXX14_DETAIL_NOEXCEPT
       {
 	_M_node = _Rb_tree_decrement(_M_node);
 	return *this;
       }
 
       _Self
-      operator--(int) throw()
+      operator--(int) CXX14_DETAIL_NOEXCEPT
       {
 	_Self __tmp = *this;
 	_M_node = _Rb_tree_decrement(_M_node);
@@ -1070,11 +1073,11 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       }
 
       bool
-      operator==(const _Self& __x) const throw()
+      operator==(const _Self& __x) const CXX14_DETAIL_NOEXCEPT
       { return _M_node == __x._M_node; }
 
       bool
-      operator!=(const _Self& __x) const throw()
+      operator!=(const _Self& __x) const CXX14_DETAIL_NOEXCEPT
       { return _M_node != __x._M_node; }
 
       _Base_ptr _M_node;
@@ -1083,13 +1086,13 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
   template<typename _Val>
     inline bool
     operator==(const _Rb_tree_iterator<_Val>& __x,
-               const _Rb_tree_const_iterator<_Val>& __y) throw()
+               const _Rb_tree_const_iterator<_Val>& __y) CXX14_DETAIL_NOEXCEPT
     { return __x._M_node == __y._M_node; }
 
   template<typename _Val>
     inline bool
     operator!=(const _Rb_tree_iterator<_Val>& __x,
-               const _Rb_tree_const_iterator<_Val>& __y) throw()
+               const _Rb_tree_const_iterator<_Val>& __y) CXX14_DETAIL_NOEXCEPT
     { return __x._M_node != __y._M_node; }
 
   void
@@ -1270,15 +1273,15 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       typedef _Alloc 				allocator_type;
 
       _Node_allocator&
-      _M_get_Node_allocator() throw()
+      _M_get_Node_allocator() CXX14_DETAIL_NOEXCEPT
       { return *static_cast<_Node_allocator*>(&this->_M_impl); }
       
       const _Node_allocator&
-      _M_get_Node_allocator() const throw()
+      _M_get_Node_allocator() const CXX14_DETAIL_NOEXCEPT
       { return *static_cast<const _Node_allocator*>(&this->_M_impl); }
 
       allocator_type
-      get_allocator() const throw()
+      get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return allocator_type(_M_get_Node_allocator()); }
 
     protected:
@@ -1287,7 +1290,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       { return _Alloc_traits::allocate(_M_get_Node_allocator(), 1); }
 
       void
-      _M_put_node(_Link_type __p) throw()
+      _M_put_node(_Link_type __p) CXX14_DETAIL_NOEXCEPT
       { _Alloc_traits::deallocate(_M_get_Node_allocator(), __p, 1); }
 
       // C++14 分支（源 L511-570 的 #else 支）：variadic `_M_construct_node`/
@@ -1314,7 +1317,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       { _Alloc_traits::destroy(_M_get_Node_allocator(), __p->_M_valptr()); }
 
       void
-      _M_drop_node(_Link_type __p) throw()
+      _M_drop_node(_Link_type __p) CXX14_DETAIL_NOEXCEPT
       {
 	_M_destroy_node(__p);
 	_M_put_node(__p);
@@ -1384,46 +1387,46 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 
     protected:
       _Base_ptr&
-      _M_root() throw()
+      _M_root() CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_parent; }
 
       _Const_Base_ptr
-      _M_root() const throw()
+      _M_root() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_parent; }
 
       _Base_ptr&
-      _M_leftmost() throw()
+      _M_leftmost() CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_left; }
 
       _Const_Base_ptr
-      _M_leftmost() const throw()
+      _M_leftmost() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_left; }
 
       _Base_ptr&
-      _M_rightmost() throw()
+      _M_rightmost() CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_right; }
 
       _Const_Base_ptr
-      _M_rightmost() const throw()
+      _M_rightmost() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_header._M_right; }
 
       _Link_type
-      _M_begin() throw()
+      _M_begin() CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Link_type>(this->_M_impl._M_header._M_parent); }
 
       _Const_Link_type
-      _M_begin() const throw()
+      _M_begin() const CXX14_DETAIL_NOEXCEPT
       {
 	return static_cast<_Const_Link_type>
 	  (this->_M_impl._M_header._M_parent);
       }
 
       _Base_ptr
-      _M_end() throw()
+      _M_end() CXX14_DETAIL_NOEXCEPT
       { return &this->_M_impl._M_header; }
 
       _Const_Base_ptr
-      _M_end() const throw()
+      _M_end() const CXX14_DETAIL_NOEXCEPT
       { return &this->_M_impl._M_header; }
 
       static const_reference
@@ -1435,19 +1438,19 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       { return _KeyOfValue()(_S_value(__x)); }
 
       static _Link_type
-      _S_left(_Base_ptr __x) throw()
+      _S_left(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Link_type>(__x->_M_left); }
 
       static _Const_Link_type
-      _S_left(_Const_Base_ptr __x) throw()
+      _S_left(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Const_Link_type>(__x->_M_left); }
 
       static _Link_type
-      _S_right(_Base_ptr __x) throw()
+      _S_right(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Link_type>(__x->_M_right); }
 
       static _Const_Link_type
-      _S_right(_Const_Base_ptr __x) throw()
+      _S_right(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Const_Link_type>(__x->_M_right); }
 
       static const_reference
@@ -1459,19 +1462,19 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       { return _KeyOfValue()(_S_value(__x)); }
 
       static _Base_ptr
-      _S_minimum(_Base_ptr __x) throw()
+      _S_minimum(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return _Rb_tree_node_base::_S_minimum(__x); }
 
       static _Const_Base_ptr
-      _S_minimum(_Const_Base_ptr __x) throw()
+      _S_minimum(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return _Rb_tree_node_base::_S_minimum(__x); }
 
       static _Base_ptr
-      _S_maximum(_Base_ptr __x) throw()
+      _S_maximum(_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return _Rb_tree_node_base::_S_maximum(__x); }
 
       static _Const_Base_ptr
-      _S_maximum(_Const_Base_ptr __x) throw()
+      _S_maximum(_Const_Base_ptr __x) CXX14_DETAIL_NOEXCEPT
       { return _Rb_tree_node_base::_S_maximum(__x); }
 
     public:
@@ -1730,7 +1733,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
 	  _M_move_data(__x.get(), __eq());
       }
 
-      ~_Rb_tree() throw()
+      ~_Rb_tree() CXX14_DETAIL_NOEXCEPT
       { _M_erase(_M_begin()); }
 
       _Rb_tree&
@@ -1742,47 +1745,47 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       { return _M_impl._M_key_compare; }
 
       iterator
-      begin() throw()
+      begin() CXX14_DETAIL_NOEXCEPT
       { return iterator(this->_M_impl._M_header._M_left); }
 
       const_iterator
-      begin() const throw()
+      begin() const CXX14_DETAIL_NOEXCEPT
       { return const_iterator(this->_M_impl._M_header._M_left); }
 
       iterator
-      end() throw()
+      end() CXX14_DETAIL_NOEXCEPT
       { return iterator(&this->_M_impl._M_header); }
 
       const_iterator
-      end() const throw()
+      end() const CXX14_DETAIL_NOEXCEPT
       { return const_iterator(&this->_M_impl._M_header); }
 
       reverse_iterator
-      rbegin() throw()
+      rbegin() CXX14_DETAIL_NOEXCEPT
       { return reverse_iterator(end()); }
 
       const_reverse_iterator
-      rbegin() const throw()
+      rbegin() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(end()); }
 
       reverse_iterator
-      rend() throw()
+      rend() CXX14_DETAIL_NOEXCEPT
       { return reverse_iterator(begin()); }
 
       const_reverse_iterator
-      rend() const throw()
+      rend() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(begin()); }
 
       bool
-      empty() const throw()
+      empty() const CXX14_DETAIL_NOEXCEPT
       { return _M_impl._M_node_count == 0; }
 
       size_type
-      size() const throw() 
+      size() const CXX14_DETAIL_NOEXCEPT 
       { return _M_impl._M_node_count; }
 
       size_type
-      max_size() const throw()
+      max_size() const CXX14_DETAIL_NOEXCEPT
       { return _Alloc_traits::max_size(_M_get_Node_allocator()); }
 
       void
@@ -1896,7 +1899,7 @@ _Rb_tree_swap(_Tp& __a, _Tp& __b)
       erase(const key_type* __first, const key_type* __last);
 
       void
-      clear() throw()
+      clear() CXX14_DETAIL_NOEXCEPT
       {
         _M_erase(_M_begin());
 	_M_impl._M_reset();

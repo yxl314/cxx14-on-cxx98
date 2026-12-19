@@ -7,6 +7,9 @@
 #ifndef CXX14_DETAIL_PLATFORM_SUPPORT_ADDRESSOF_HPP
 #define CXX14_DETAIL_PLATFORM_SUPPORT_ADDRESSOF_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/detail/platform/support/addressof.hpp —— addressof 唯一实现
 //
 // 公开实体是 cxx14::addressof，其余名字都是薄转发：
@@ -30,7 +33,7 @@ namespace cxx14
 // GCC: bits/move.h 的 std::addressof（C++11 起 std::addressof）。
 template <typename _Tp>
 inline _Tp *
-addressof(_Tp &__r) throw()
+addressof(_Tp &__r) CXX14_DETAIL_NOEXCEPT
 {
 	return reinterpret_cast<_Tp *>(
 		&const_cast<char &>(reinterpret_cast<const volatile char &>(__r)));

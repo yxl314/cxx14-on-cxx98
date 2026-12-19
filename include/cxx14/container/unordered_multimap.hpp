@@ -69,6 +69,9 @@
 #ifndef CXX14_CONTAINER_UNORDERED_MULTIMAP_HPP
 #define CXX14_CONTAINER_UNORDERED_MULTIMAP_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <stdexcept>
 
@@ -194,7 +197,7 @@ template<typename _Key, typename _Tp,
     /// GCC 6.4 `unordered_multimap(unordered_multimap&&) = default`，其唯一成员
     /// _Hashtable 的移动构造为无条件 noexcept（hashtable.h:1118），故本构造也
     /// 无条件 noexcept；源容器变为空的有效容器。A-CONTAINER-1.1.5-002。
-    unordered_multimap(const cxx14::tag<unordered_multimap>& __x) throw()
+    unordered_multimap(const cxx14::tag<unordered_multimap>& __x) CXX14_DETAIL_NOEXCEPT
     : _M_h(cxx14::move(__x.get()._M_h)) { }
 
     /**
@@ -293,7 +296,7 @@ template<typename _Key, typename _Tp,
 
     /// Get a copy of the memory allocation object.
     allocator_type
-    get_allocator() const throw()
+    get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.get_allocator(); }
 
   public:
@@ -304,7 +307,7 @@ template<typename _Key, typename _Tp,
      *  %unordered_multimap.
      */
     iterator
-    begin() throw()
+    begin() CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /**
@@ -312,7 +315,7 @@ template<typename _Key, typename _Tp,
      *  element in the %unordered_multimap.
      */
     const_iterator
-    begin() const throw()
+    begin() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /**
@@ -320,7 +323,7 @@ template<typename _Key, typename _Tp,
      *  the %unordered_multimap.
      */
     iterator
-    end() throw()
+    end() CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     /**
@@ -328,34 +331,34 @@ template<typename _Key, typename _Tp,
      *  element in the %unordered_multimap.
      */
     const_iterator
-    end() const throw()
+    end() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     /// C++14 cbegin().
     const_iterator
-    cbegin() const throw()
+    cbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /// C++14 cend().
     const_iterator
-    cend() const throw()
+    cend() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     // capacity
 
     /// Returns true if the %unordered_multimap is empty.
     bool
-    empty() const throw()
+    empty() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.empty(); }
 
     /// Returns the size of the %unordered_multimap.
     size_type
-    size() const throw()
+    size() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.size(); }
 
     /// Returns the maximum size of the %unordered_multimap.
     size_type
-    max_size() const throw()
+    max_size() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.get_allocator().max_size(); }
 
     // modifiers
@@ -704,7 +707,7 @@ template<typename _Key, typename _Tp,
      *  @brief Erases all elements in an %unordered_multimap.
      */
     void
-    clear() throw()
+    clear() CXX14_DETAIL_NOEXCEPT
     { _M_h.clear(); }
 
     // observers
@@ -764,12 +767,12 @@ template<typename _Key, typename _Tp,
 
     /// Returns the number of buckets of the %unordered_multimap.
     size_type
-    bucket_count() const throw()
+    bucket_count() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.bucket_count(); }
 
     /// Returns the maximum number of buckets of the %unordered_multimap.
     size_type
-    max_bucket_count() const throw()
+    max_bucket_count() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.max_bucket_count(); }
 
     /**
@@ -826,12 +829,12 @@ template<typename _Key, typename _Tp,
 
     /// Returns the average number of elements per bucket.
     float
-    load_factor() const throw()
+    load_factor() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.load_factor(); }
 
     /// Returns the current maximum load factor.
     float
-    max_load_factor() const throw()
+    max_load_factor() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.max_load_factor(); }
 
     /// Sets the maximum load factor.

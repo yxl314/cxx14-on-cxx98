@@ -1,6 +1,9 @@
 #ifndef CXX14_CONTAINER_FUNCTIONAL_HASH_HPP
 #define CXX14_CONTAINER_FUNCTIONAL_HASH_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/functional_hash.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -44,7 +47,7 @@
 // C++98 改造约定：
 //   - namespace std → cxx14；__hash_base 放 detail::container（顶层
 //     cxx14::__hash_base 已被 smart_ptr 兼容层占用）。
-//   - 无条件 noexcept 以 C++98 `throw()` 表达（1.1.5）：hash 主模板的枚举/
+//   - 无条件 noexcept 以 C++98 `CXX14_DETAIL_NOEXCEPT` 表达（1.1.5）：hash 主模板的枚举/
 //     整型路径（`__hash_primary`）、`hash<_Tp*>`、11 个整型特化、float/double/
 //     long double 的 `operator()` 均对齐 GCC 6.4 bits/functional_hash.h
 //     （75/93/103/212/224/237 行）；_Hash_impl 等辅助函数按 GCC 保持无规范。
@@ -165,7 +168,7 @@ template <typename _Tp>
 struct __hash_primary<_Tp, true>
 {
 	::std::size_t
-	operator()(_Tp __val) const throw()
+	operator()(_Tp __val) const CXX14_DETAIL_NOEXCEPT
 	{
 		return static_cast< ::std::size_t>(__val);
 	}
@@ -184,7 +187,7 @@ template <typename _Tp>
 struct hash<_Tp*> : public detail::container::__hash_base< ::std::size_t, _Tp*>
 {
 	::std::size_t
-	operator()(_Tp* __p) const throw()
+	operator()(_Tp* __p) const CXX14_DETAIL_NOEXCEPT
 	{
 		return reinterpret_cast< ::std::size_t>(__p);
 	}
@@ -197,7 +200,7 @@ struct hash<_Tp*> : public detail::container::__hash_base< ::std::size_t, _Tp*>
 						  ::std::size_t, _Tp>                          \
 	{                                                                 \
 		::std::size_t                                                   \
-		operator()(_Tp __val) const throw()                                   \
+		operator()(_Tp __val) const CXX14_DETAIL_NOEXCEPT                                   \
 		{                                                             \
 			return static_cast< ::std::size_t>(__val);                   \
 		}                                                             \
@@ -222,7 +225,7 @@ template <>
 struct hash<float> : public detail::container::__hash_base< ::std::size_t, float>
 {
 	::std::size_t
-	operator()(float __val) const throw()
+	operator()(float __val) const CXX14_DETAIL_NOEXCEPT
 	{
 		return __val != 0.0f ? detail::container::_Hash_impl::hash(__val) : 0;
 	}
@@ -233,7 +236,7 @@ struct hash<double>
 	: public detail::container::__hash_base< ::std::size_t, double>
 {
 	::std::size_t
-	operator()(double __val) const throw()
+	operator()(double __val) const CXX14_DETAIL_NOEXCEPT
 	{
 		return __val != 0.0 ? detail::container::_Hash_impl::hash(__val) : 0;
 	}
@@ -244,7 +247,7 @@ struct hash<long double>
 	: public detail::container::__hash_base< ::std::size_t, long double>
 {
 	::std::size_t
-	operator()(long double __val) const throw()
+	operator()(long double __val) const CXX14_DETAIL_NOEXCEPT
 	{
 		return __val != 0.0L ? detail::container::_Hash_impl::hash(__val) : 0;
 	}

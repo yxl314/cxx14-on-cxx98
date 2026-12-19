@@ -7,6 +7,9 @@
 #ifndef CXX14_VARIADIC_HPP
 #define CXX14_VARIADIC_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 /** @file cxx14/variadic/variadic.hpp
     @brief 可变参数模块聚合头：类型表 + 固定元数构造分派 + 元数宏。
 
@@ -34,7 +37,7 @@
     异常规范（1.1.5 审计）：本模块为纯扩展模块（std 无 variadic 对应头），
     类型表/宏/元信息是纯类型层 → 异常规范 N/A（无运行期函数声明）；运行期面
     仅 construct 的 apply/in_place：apply 等价 `new T(args...)`、in_place 等价
-    placement `new (storage) T(...)`，二者均不写 noexcept/throw()——分配与
+    placement `new (storage) T(...)`，二者均不写 noexcept/CXX14_DETAIL_NOEXCEPT——分配与
     构造异常必须原样透传，加无条件规范会把异常传播变成 terminate（P0 红线）；
     与 C++14 条件 noexcept `is_nothrow_constructible` 的差异登记为 B-1
     （C++98 无等价条件规范载体，按审查范围 §3.1 默认策略省略；`noexcept(in_place)`

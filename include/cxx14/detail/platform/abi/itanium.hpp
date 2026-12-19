@@ -43,6 +43,9 @@
 #ifndef CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP
 #define CXX14_DETAIL_PLATFORM_ABI_ITANIUM_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在 ABI 布局
 // 声明（位宽 typedef、__extension__ long long）上的诊断噪音。
 #if defined(__GNUC__)
@@ -95,10 +98,10 @@ struct __cxa_eh_globals;
 extern "C"
 {
   void *
-  __cxa_allocate_exception(::std::size_t) throw();
+  __cxa_allocate_exception(::std::size_t) CXX14_DETAIL_NOEXCEPT;
 
   void
-  __cxa_free_exception(void *) throw();
+  __cxa_free_exception(void *) CXX14_DETAIL_NOEXCEPT;
 
   /* R1：Always 自声明（不 include <cxxabi.h>）；MinGW32 的第三参按宿主
    * GCC 宿主头的 thiscall 调用约定宏（__thiscall）原型声明，避免与宿主头冲突。 */
@@ -108,13 +111,13 @@ extern "C"
     __attribute__ ((__noreturn__));
 
   __cxa_eh_globals *
-  __cxa_get_globals() throw() __attribute__ ((__const__));
+  __cxa_get_globals() CXX14_DETAIL_NOEXCEPT __attribute__ ((__const__));
 
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_LIBCXXABI
   // libc++abi 的异常对象引用计数原语（Apple 扩展，libc++abi 导出）：
   // 由运行库维护 __cxa_exception::referenceCount，并在归零时析构/释放对象。
-  void __cxa_increment_exception_refcount(void *) throw();
-  void __cxa_decrement_exception_refcount(void *) throw();
+  void __cxa_increment_exception_refcount(void *) CXX14_DETAIL_NOEXCEPT;
+  void __cxa_decrement_exception_refcount(void *) CXX14_DETAIL_NOEXCEPT;
   // 按 Itanium ABI 语义重抛 primary 异常对象（引用计数 +1、构造 dependent
   // 异常、清理由运行库负责）。P1：Apple 默认链接不导出该符号，故 rethrow
   // 改走宿主 std::rethrow_exception（见上文 CXX14_EP_LIBCXX_ABI_ID）。
@@ -122,7 +125,7 @@ extern "C"
   // BUG-ERROR-001：libc++abi 导出稳定入口，返回当前 primary 异常对象
   // （对 dependent exception 也返回其 primary 对象）并**自行 addref**；
   // 无异常在途时返回空指针。Linux libc++abi 21 / Apple libc++abi 均导出。
-  void *__cxa_current_primary_exception() throw();
+  void *__cxa_current_primary_exception() CXX14_DETAIL_NOEXCEPT;
 #endif
 }
 
@@ -277,13 +280,13 @@ __get_exception_header_from_obj (void *ptr)
 }
 
 static inline void *
-__get_object_from_ue(_Unwind_Exception *eo) throw()
+__get_object_from_ue(_Unwind_Exception *eo) CXX14_DETAIL_NOEXCEPT
 {
   return eo + 1;
 }
 
 static inline void *
-__get_object_from_ambiguous_exception(__cxa_exception *p_or_d) throw()
+__get_object_from_ambiguous_exception(__cxa_exception *p_or_d) CXX14_DETAIL_NOEXCEPT
 {
   return __get_object_from_ue (&p_or_d->unwindHeader);
 }
@@ -292,13 +295,13 @@ __get_object_from_ambiguous_exception(__cxa_exception *p_or_d) throw()
 // libc++abi 档的引用计数操作：运行库维护 __cxa_exception 的引用计数并在归零
 // 时释放；host_libstdcxx 档不使用本节（直接委托宿主 libstdc++ ABI 入口）。
 inline void
-__exception_refcount_addref(void *__obj) throw()
+__exception_refcount_addref(void *__obj) CXX14_DETAIL_NOEXCEPT
 {
   ::__cxxabiv1::__cxa_increment_exception_refcount(__obj);
 }
 
 inline bool
-__exception_refcount_release(void *__obj) throw()
+__exception_refcount_release(void *__obj) CXX14_DETAIL_NOEXCEPT
 {
   ::__cxxabiv1::__cxa_decrement_exception_refcount(__obj);
   return false; // 释放由运行库在归零时完成
@@ -307,7 +310,7 @@ __exception_refcount_release(void *__obj) throw()
 
 // 取异常对象的 type_info（两 ABI 的 __cxa_exception 都以此字段名/位置存）。
 inline ::std::type_info *
-__exception_type_of(void *__obj) throw()
+__exception_type_of(void *__obj) CXX14_DETAIL_NOEXCEPT
 {
   return __get_exception_header_from_obj (__obj)->exceptionType;
 }
@@ -454,7 +457,7 @@ typedef void *exception_ptr_abi_storage;
 
 /* 置空（不释放旧值；storage 视为尚未持有引用）。 */
 inline void
-exception_ptr_abi_create(void *__storage) throw()
+exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast<void **>(__storage) = 0;
 }
@@ -463,7 +466,7 @@ exception_ptr_abi_create(void *__storage) throw()
  * host_libstdcxx 档委托宿主 libstdc++ 的拷贝构造（它自己按其内部布局加引用
  * 计数）；libcxxabi 档复制对象指针并做引用计数 +1。 */
 inline void
-exception_ptr_abi_copy(void *__dst, const void *__src) throw()
+exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_HOST_LIBSTDCXX
   ::cxx14::detail::exception::__host_exception_ptr_copy_construct(__dst, __src);
@@ -477,7 +480,7 @@ exception_ptr_abi_copy(void *__dst, const void *__src) throw()
 
 /* 拷贝赋值语义：先释放旧引用再拷贝（自赋值安全）。 */
 inline void
-exception_ptr_abi_assign(void *__dst, const void *__src) throw()
+exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
   if (__dst == __src)
     return;
@@ -489,7 +492,7 @@ exception_ptr_abi_assign(void *__dst, const void *__src) throw()
  * Itanium 存储是单指针：移动即指针搬运 + 源存储清零（与宿主 libstdc++
  * exception_ptr 的移动构造等价）。 */
 inline void
-exception_ptr_abi_move(void *__dst, const void *__src) throw()
+exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast<void **>(__dst) = *static_cast<void *const *>(__src);
   *static_cast<void **>(const_cast<void *>(__src)) = 0;
@@ -497,7 +500,7 @@ exception_ptr_abi_move(void *__dst, const void *__src) throw()
 
 /* 析构/释放语义：释放所持引用并把存储置空。 */
 inline void
-exception_ptr_abi_destroy(void *__storage) throw()
+exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   void *__obj = *static_cast<void *const *>(__storage);
   if (!__obj)
@@ -512,7 +515,7 @@ exception_ptr_abi_destroy(void *__storage) throw()
 
 /* swap：交换两个存储（不改变引用计数归属）。 */
 inline void
-exception_ptr_abi_swap(void *__lhs, void *__rhs) throw()
+exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   void *__tmp = *static_cast<void **>(__lhs);
   *static_cast<void **>(__lhs) = *static_cast<void **>(__rhs);
@@ -520,21 +523,21 @@ exception_ptr_abi_swap(void *__lhs, void *__rhs) throw()
 }
 
 inline bool
-exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw()
+exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return *static_cast<void *const *>(__lhs)
          == *static_cast<void *const *>(__rhs);
 }
 
 inline bool
-exception_ptr_abi_to_bool(const void *__storage) throw()
+exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   return *static_cast<void *const *>(__storage) != 0;
 }
 
 /* 捕获当前异常到 storage（current_exception 语义）。 */
 inline void
-exception_ptr_abi_current(void *__storage) throw()
+exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
 #if CXX14_EP_BACKEND_ID == CXX14_EP_BACKEND_LIBCXXABI
   // BUG-ERROR-001：libc++abi 的 __cxa_rethrow_primary_exception 产生的是
@@ -593,7 +596,7 @@ exception_ptr_abi_rethrow(const void *__storage)
 
 /* 动态类型查询（CXX14_EXCEPTION_TYPE_CXA 语义）；空指针返回 0。 */
 inline const void *
-exception_ptr_abi_type(const void *__storage) throw()
+exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   if (!*static_cast<void *const *>(__storage))
     return 0;

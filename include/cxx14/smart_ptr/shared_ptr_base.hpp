@@ -86,6 +86,9 @@
 
 #ifndef CXX14_SHARED_PTR_BASE_H
 #define CXX14_SHARED_PTR_BASE_H 1
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <algorithm>
 #include <cstddef>
 #include <exception>
@@ -303,10 +306,10 @@ template<typename _Alloc, typename _Up>
   class bad_weak_ptr : public ::std::exception
   {
   public:
-    virtual char const* what() const throw()
+    virtual char const* what() const CXX14_DETAIL_NOEXCEPT
     { return "bad_weak_ptr"; }
 
-    virtual ~bad_weak_ptr() throw()
+    virtual ~bad_weak_ptr() CXX14_DETAIL_NOEXCEPT
     { }
   };
 
@@ -341,25 +344,25 @@ template<typename _Alloc, typename _Up>
     : public _Mutex_base<_Lp>
     {
     public:  
-      _Sp_counted_base() throw()
+      _Sp_counted_base() CXX14_DETAIL_NOEXCEPT
       : _M_use_count(1), _M_weak_count(1) { }
       
       virtual
-      ~_Sp_counted_base() throw()
+      ~_Sp_counted_base() CXX14_DETAIL_NOEXCEPT
       { }
   
       // Called when _M_use_count drops to zero, to release the resources
       // managed by *this.
       virtual void
-      _M_dispose() throw() = 0;
+      _M_dispose() CXX14_DETAIL_NOEXCEPT = 0;
       
       // Called when _M_weak_count drops to zero.
       virtual void
-      _M_destroy() throw()
+      _M_destroy() CXX14_DETAIL_NOEXCEPT
       { delete this; }
       
       virtual void*
-      _M_get_deleter(const ::std::type_info&) throw() = 0;
+      _M_get_deleter(const ::std::type_info&) CXX14_DETAIL_NOEXCEPT = 0;
 
       // GCC 6.4 shared_ptr_base.h:134 未标 noexcept（原子加不会抛；保持与参考一致）。
       void
@@ -373,7 +376,7 @@ template<typename _Alloc, typename _Up>
       _M_add_ref_lock_nothrow();
 
       void
-      _M_release() throw()
+      _M_release() CXX14_DETAIL_NOEXCEPT
       {
         // Be race-detector-friendly.  For more info see bits/c++config.
 	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_use_count, -1) == 1)
@@ -398,11 +401,11 @@ template<typename _Alloc, typename _Up>
       }
   
       void
-      _M_weak_add_ref() throw()
+      _M_weak_add_ref() CXX14_DETAIL_NOEXCEPT
       { ::cxx14::atomic_contract::atomic_ref_add(&_M_weak_count, 1); }
 
       void
-      _M_weak_release() throw()
+      _M_weak_release() CXX14_DETAIL_NOEXCEPT
       {
         // Be race-detector-friendly. For more info see bits/c++config.
 	if (::cxx14::atomic_contract::atomic_ref_exchange_add(&_M_weak_count, -1) == 1)
@@ -418,7 +421,7 @@ template<typename _Alloc, typename _Up>
       }
   
       long
-      _M_get_use_count() const throw()
+      _M_get_use_count() const CXX14_DETAIL_NOEXCEPT
       {
         // No memory barrier is used here so there is no synchronization
         // with other threads.
@@ -527,7 +530,7 @@ template<typename _Alloc, typename _Up>
 
   template<>
     inline void
-    _Sp_counted_base<_S_single>::_M_release() throw()
+    _Sp_counted_base<_S_single>::_M_release() CXX14_DETAIL_NOEXCEPT
     {
       if (--_M_use_count == 0)
         {
@@ -539,12 +542,12 @@ template<typename _Alloc, typename _Up>
 
   template<>
     inline void
-    _Sp_counted_base<_S_single>::_M_weak_add_ref() throw()
+    _Sp_counted_base<_S_single>::_M_weak_add_ref() CXX14_DETAIL_NOEXCEPT
     { ++_M_weak_count; }
 
   template<>
     inline void
-    _Sp_counted_base<_S_single>::_M_weak_release() throw()
+    _Sp_counted_base<_S_single>::_M_weak_release() CXX14_DETAIL_NOEXCEPT
     {
       if (--_M_weak_count == 0)
         _M_destroy();
@@ -552,7 +555,7 @@ template<typename _Alloc, typename _Up>
 
   template<>
     inline long
-    _Sp_counted_base<_S_single>::_M_get_use_count() const throw()
+    _Sp_counted_base<_S_single>::_M_get_use_count() const CXX14_DETAIL_NOEXCEPT
     { return _M_use_count; }
 
 
@@ -591,19 +594,19 @@ template<typename _Alloc, typename _Up>
     {
     public:
       explicit
-      _Sp_counted_ptr(_Ptr __p) throw()
+      _Sp_counted_ptr(_Ptr __p) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__p) { }
 
       virtual void
-      _M_dispose() throw()
+      _M_dispose() CXX14_DETAIL_NOEXCEPT
       { delete _M_ptr; }
 
       virtual void
-      _M_destroy() throw()
+      _M_destroy() CXX14_DETAIL_NOEXCEPT
       { delete this; }
 
       virtual void*
-      _M_get_deleter(const ::std::type_info&) throw()
+      _M_get_deleter(const ::std::type_info&) CXX14_DETAIL_NOEXCEPT
       { return 0; }
 
     private:
@@ -619,15 +622,15 @@ template<typename _Alloc, typename _Up>
 
   template<>
     inline void
-    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_single>::_M_dispose() throw() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_single>::_M_dispose() CXX14_DETAIL_NOEXCEPT { }
 
   template<>
     inline void
-    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_mutex>::_M_dispose() throw() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_mutex>::_M_dispose() CXX14_DETAIL_NOEXCEPT { }
 
   template<>
     inline void
-    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_atomic>::_M_dispose() throw() { }
+    _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_atomic>::_M_dispose() CXX14_DETAIL_NOEXCEPT { }
 
   template<int _Nm, typename _Tp,
 	   bool __use_ebo = !__is_final(_Tp) && __is_empty(_Tp)>
@@ -667,12 +670,12 @@ template<typename _Alloc, typename _Up>
 	typedef _Sp_ebo_helper<1, _Alloc>	_Alloc_base;
 
       public:
-	_Impl(_Ptr __p, _Deleter __d, const _Alloc& __a) throw()
+	_Impl(_Ptr __p, _Deleter __d, const _Alloc& __a) CXX14_DETAIL_NOEXCEPT
 	: _Del_base(__d), _Alloc_base(__a), _M_ptr(__p)
 	{ }
 
-	_Deleter& _M_del() throw() { return _Del_base::_S_get(*this); }
-	_Alloc& _M_alloc() throw() { return _Alloc_base::_S_get(*this); }
+	_Deleter& _M_del() CXX14_DETAIL_NOEXCEPT { return _Del_base::_S_get(*this); }
+	_Alloc& _M_alloc() CXX14_DETAIL_NOEXCEPT { return _Alloc_base::_S_get(*this); }
 
 	_Ptr _M_ptr;
       };
@@ -681,21 +684,21 @@ template<typename _Alloc, typename _Up>
       typedef _Sp_alloc_rebind<_Alloc, _Sp_counted_deleter> __allocator_type;
 
       // __d(__p) must not throw.
-      _Sp_counted_deleter(_Ptr __p, _Deleter __d) throw()
+      _Sp_counted_deleter(_Ptr __p, _Deleter __d) CXX14_DETAIL_NOEXCEPT
       : _M_impl(__p, __d, _Alloc()) { }
 
       // __d(__p) must not throw.
-      _Sp_counted_deleter(_Ptr __p, _Deleter __d, const _Alloc& __a) throw()
+      _Sp_counted_deleter(_Ptr __p, _Deleter __d, const _Alloc& __a) CXX14_DETAIL_NOEXCEPT
       : _M_impl(__p, __d, __a) { }
 
-      ~_Sp_counted_deleter() throw() { }
+      ~_Sp_counted_deleter() CXX14_DETAIL_NOEXCEPT { }
 
       virtual void
-      _M_dispose() throw()
+      _M_dispose() CXX14_DETAIL_NOEXCEPT
       { _M_impl._M_del()(_M_impl._M_ptr); }
 
       virtual void
-      _M_destroy() throw()
+      _M_destroy() CXX14_DETAIL_NOEXCEPT
       {
 	__allocator_type __a(_M_impl._M_alloc());
 	__allocated_ptr<__allocator_type> __guard_ptr(__a, this);
@@ -703,7 +706,7 @@ template<typename _Alloc, typename _Up>
       }
 
       virtual void*
-      _M_get_deleter(const ::std::type_info& __ti) throw()
+      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT
       {
 #if CXX14_HAS_RTTI
 	// LWG 缺陷
@@ -735,9 +738,9 @@ template<typename _Alloc, typename _Up>
 	typedef _Sp_ebo_helper<0, _Alloc>	_A_base;
 
       public:
-	explicit _Impl(_Alloc __a) throw() : _A_base(__a) { }
+	explicit _Impl(_Alloc __a) CXX14_DETAIL_NOEXCEPT : _A_base(__a) { }
 
-	_Alloc& _M_alloc() throw() { return _A_base::_S_get(*this); }
+	_Alloc& _M_alloc() CXX14_DETAIL_NOEXCEPT { return _A_base::_S_get(*this); }
 
 	::cxx14::detail::aligned_buffer<_Tp> _M_storage;
       };
@@ -800,17 +803,17 @@ template<typename _Alloc, typename _Up>
       CXX14_GEN_SP_INPLACE_CTOR(8)
 
 
-      ~_Sp_counted_ptr_inplace() throw() { }
+      ~_Sp_counted_ptr_inplace() CXX14_DETAIL_NOEXCEPT { }
 
       virtual void
-      _M_dispose() throw()
+      _M_dispose() CXX14_DETAIL_NOEXCEPT
       {
 	allocator_traits<_Alloc>::destroy(_M_impl._M_alloc(), _M_ptr());
       }
 
       // Override because the allocator needs to know the dynamic type
       virtual void
-      _M_destroy() throw()
+      _M_destroy() CXX14_DETAIL_NOEXCEPT
       {
 	__allocator_type __a(_M_impl._M_alloc());
 	__allocated_ptr<__allocator_type> __guard_ptr(__a, this);
@@ -819,7 +822,7 @@ template<typename _Alloc, typename _Up>
 
       // Sneaky trick so __shared_ptr can get the managed pointer
       virtual void*
-      _M_get_deleter(const ::std::type_info& __ti) throw()
+      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT
       {
 #if CXX14_HAS_RTTI
 	if (__ti == typeid(_Sp_make_shared_tag))
@@ -831,7 +834,7 @@ template<typename _Alloc, typename _Up>
       }
 
     private:
-      _Tp* _M_ptr() throw() { return _M_impl._M_storage._M_ptr(); }
+      _Tp* _M_ptr() CXX14_DETAIL_NOEXCEPT { return _M_impl._M_storage._M_ptr(); }
 
       _Impl _M_impl;
     };
@@ -878,7 +881,7 @@ template<typename _Alloc, typename _Up>
     class __shared_count
     {
     public:
-      __shared_count() throw() : _M_pi(0)
+      __shared_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
       { }
 
       template<typename _Ptr>
@@ -1035,13 +1038,13 @@ template<typename _Alloc, typename _Up>
       // Does not throw if __r._M_get_use_count() == 0, caller must check.
       explicit __shared_count(const __weak_count<_Lp>& __r, ::std::nothrow_t);
 
-      ~__shared_count() throw()
+      ~__shared_count() CXX14_DETAIL_NOEXCEPT
       {
 	if (_M_pi != 0)
 	  _M_pi->_M_release();
       }
 
-      __shared_count(const __shared_count& __r) throw()
+      __shared_count(const __shared_count& __r) CXX14_DETAIL_NOEXCEPT
       : _M_pi(__r._M_pi)
       {
 	if (_M_pi != 0)
@@ -1049,7 +1052,7 @@ template<typename _Alloc, typename _Up>
       }
 
       __shared_count&
-      operator=(const __shared_count& __r) throw()
+      operator=(const __shared_count& __r) CXX14_DETAIL_NOEXCEPT
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
 	if (__tmp != _M_pi)
@@ -1064,7 +1067,7 @@ template<typename _Alloc, typename _Up>
       }
 
       void
-      _M_swap(__shared_count& __r) throw()
+      _M_swap(__shared_count& __r) CXX14_DETAIL_NOEXCEPT
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
 	__r._M_pi = _M_pi;
@@ -1072,26 +1075,26 @@ template<typename _Alloc, typename _Up>
       }
 
       long
-      _M_get_use_count() const throw()
+      _M_get_use_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_pi != 0 ? _M_pi->_M_get_use_count() : 0; }
 
       // 随 __shared_ptr::unique() 一并删除的内部辅助（D 类，见上）。
 
       void*
-      _M_get_deleter(const ::std::type_info& __ti) const throw()
+      _M_get_deleter(const ::std::type_info& __ti) const CXX14_DETAIL_NOEXCEPT
       { return _M_pi ? _M_pi->_M_get_deleter(__ti) : 0; }
 
       bool
-      _M_less(const __shared_count& __rhs) const throw()
+      _M_less(const __shared_count& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       bool
-      _M_less(const __weak_count<_Lp>& __rhs) const throw()
+      _M_less(const __weak_count<_Lp>& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       // Friend function injected into enclosing namespace and found by ADL
       friend inline bool
-      operator==(const __shared_count& __a, const __shared_count& __b) throw()
+      operator==(const __shared_count& __a, const __shared_count& __b) CXX14_DETAIL_NOEXCEPT
       { return __a._M_pi == __b._M_pi; }
 
     private:
@@ -1146,47 +1149,35 @@ template<typename _Alloc, typename _Up>
     class __weak_count
     {
     public:
-      __weak_count() throw() : _M_pi(0)
+      __weak_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
       { }
 
-      __weak_count(const __shared_count<_Lp>& __r) throw()
+      __weak_count(const __shared_count<_Lp>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_pi(__r._M_pi)
       {
 	if (_M_pi != 0)
 	  _M_pi->_M_weak_add_ref();
       }
 
-      __weak_count(const __weak_count& __r) throw()
+      __weak_count(const __weak_count& __r) CXX14_DETAIL_NOEXCEPT
       : _M_pi(__r._M_pi)
       {
 	if (_M_pi != 0)
 	  _M_pi->_M_weak_add_ref();
       }
 
-      __weak_count(const cxx14::tag<__weak_count>& __r) throw()
+      __weak_count(const cxx14::tag<__weak_count>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_pi(__r.get()._M_pi)
       { __r.get()._M_pi = 0; }
 
-      ~__weak_count() throw()
+      ~__weak_count() CXX14_DETAIL_NOEXCEPT
       {
 	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
       }
 
       __weak_count&
-      operator=(const __shared_count<_Lp>& __r) throw()
-      {
-	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
-	if (__tmp != 0)
-	  __tmp->_M_weak_add_ref();
-	if (_M_pi != 0)
-	  _M_pi->_M_weak_release();
-	_M_pi = __tmp;
-	return *this;
-      }
-
-      __weak_count&
-      operator=(const __weak_count& __r) throw()
+      operator=(const __shared_count<_Lp>& __r) CXX14_DETAIL_NOEXCEPT
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
 	if (__tmp != 0)
@@ -1198,7 +1189,19 @@ template<typename _Alloc, typename _Up>
       }
 
       __weak_count&
-      operator=(const cxx14::tag<__weak_count>& __r) throw()
+      operator=(const __weak_count& __r) CXX14_DETAIL_NOEXCEPT
+      {
+	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
+	if (__tmp != 0)
+	  __tmp->_M_weak_add_ref();
+	if (_M_pi != 0)
+	  _M_pi->_M_weak_release();
+	_M_pi = __tmp;
+	return *this;
+      }
+
+      __weak_count&
+      operator=(const cxx14::tag<__weak_count>& __r) CXX14_DETAIL_NOEXCEPT
       {
 	if (_M_pi != 0)
 	  _M_pi->_M_weak_release();
@@ -1208,7 +1211,7 @@ template<typename _Alloc, typename _Up>
       }
 
       void
-      _M_swap(__weak_count& __r) throw()
+      _M_swap(__weak_count& __r) CXX14_DETAIL_NOEXCEPT
       {
 	_Sp_counted_base<_Lp>* __tmp = __r._M_pi;
 	__r._M_pi = _M_pi;
@@ -1216,20 +1219,20 @@ template<typename _Alloc, typename _Up>
       }
 
       long
-      _M_get_use_count() const throw()
+      _M_get_use_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_pi != 0 ? _M_pi->_M_get_use_count() : 0; }
 
       bool
-      _M_less(const __weak_count& __rhs) const throw()
+      _M_less(const __weak_count& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       bool
-      _M_less(const __shared_count<_Lp>& __rhs) const throw()
+      _M_less(const __shared_count<_Lp>& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return ::std::less<_Sp_counted_base<_Lp>*>()(this->_M_pi, __rhs._M_pi); }
 
       // Friend function injected into enclosing namespace and found by ADL
       friend inline bool
-      operator==(const __weak_count& __a, const __weak_count& __b) throw()
+      operator==(const __weak_count& __a, const __weak_count& __b) CXX14_DETAIL_NOEXCEPT
       { return __a._M_pi == __b._M_pi; }
 
     private:
@@ -1269,18 +1272,18 @@ template<typename _Alloc, typename _Up>
     void
     __enable_shared_from_this_helper(const __shared_count<_Lp>&,
 				     const __enable_shared_from_this<_Tp1,
-				     _Lp>*, const _Tp2*) throw();
+				     _Lp>*, const _Tp2*) CXX14_DETAIL_NOEXCEPT;
 
   // Friend of enable_shared_from_this.
   template<typename _Tp1, typename _Tp2>
     void
     __enable_shared_from_this_helper(const __shared_count<>&,
 				     const enable_shared_from_this<_Tp1>*,
-				     const _Tp2*) throw();
+				     const _Tp2*) CXX14_DETAIL_NOEXCEPT;
 
   template<_Lock_policy _Lp>
     inline void
-    __enable_shared_from_this_helper(const __shared_count<_Lp>&, ...) throw()
+    __enable_shared_from_this_helper(const __shared_count<_Lp>&, ...) CXX14_DETAIL_NOEXCEPT
     { }
 
   // C++98 等价于 GCC 6.4 __shared_ptr(_Tp1*) 里的
@@ -1306,7 +1309,7 @@ template<typename _Alloc, typename _Up>
     public:
       typedef typename remove_extent<_Tp>::type element_type;
 
-      __shared_ptr() throw()
+      __shared_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_ptr(0), _M_refcount()
       { }
 
@@ -1356,7 +1359,7 @@ template<typename _Alloc, typename _Up>
 	{ (void)__p; }
 
       template<typename _Tp1>
-	__shared_ptr(const __shared_ptr<_Tp1, _Lp>& __r, _Tp* __p) throw()
+	__shared_ptr(const __shared_ptr<_Tp1, _Lp>& __r, _Tp* __p) CXX14_DETAIL_NOEXCEPT
 	: _M_ptr(__p), _M_refcount(__r._M_refcount) // never throws
 	{ }
 
@@ -1368,11 +1371,11 @@ template<typename _Alloc, typename _Up>
       // C++98 不能给函数模板写默认模板实参：约束去掉，非法转换会在
       // _M_ptr(__r._M_ptr) 成员初始化处自然报错。
       template<typename _Tp1>
-	__shared_ptr(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+	__shared_ptr(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
 	: _M_ptr(__r._M_ptr), _M_refcount(__r._M_refcount)
 	{ }
 
-      __shared_ptr(const cxx14::tag<__shared_ptr>& __r) throw()
+      __shared_ptr(const cxx14::tag<__shared_ptr>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__r.get()._M_ptr), _M_refcount()
       {
 	_M_refcount._M_swap(__r.get()._M_refcount);
@@ -1380,7 +1383,7 @@ template<typename _Alloc, typename _Up>
       }
 
       template<typename _Tp1>
-	__shared_ptr(const cxx14::tag<__shared_ptr<_Tp1, _Lp> >& __r) throw()
+	__shared_ptr(const cxx14::tag<__shared_ptr<_Tp1, _Lp> >& __r) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__r.get()._M_ptr), _M_refcount()
       {
 	_M_refcount._M_swap(__r.get()._M_refcount);
@@ -1409,11 +1412,11 @@ template<typename _Alloc, typename _Up>
 
 
       // GCC: __shared_ptr(nullptr_t) : __shared_ptr() { }
-      __shared_ptr(detail::smart_ptr::nullptr_t) throw() : _M_ptr(0), _M_refcount() { }
+      __shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : _M_ptr(0), _M_refcount() { }
 
       template<typename _Tp1>
 	__shared_ptr&
-	operator=(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+	operator=(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
 	{
 	  _M_ptr = __r._M_ptr;
 	  _M_refcount = __r._M_refcount; // __shared_count::op= doesn't throw
@@ -1422,7 +1425,7 @@ template<typename _Alloc, typename _Up>
 
 
       __shared_ptr&
-      operator=(const cxx14::tag<__shared_ptr>& __r) throw()
+      operator=(const cxx14::tag<__shared_ptr>& __r) CXX14_DETAIL_NOEXCEPT
       {
 	__shared_ptr(cxx14::move(__r)).swap(*this);
 	return *this;
@@ -1430,7 +1433,7 @@ template<typename _Alloc, typename _Up>
 
       template<class _Tp1>
 	__shared_ptr&
-	operator=(const cxx14::tag<__shared_ptr<_Tp1, _Lp> >& __r) throw()
+	operator=(const cxx14::tag<__shared_ptr<_Tp1, _Lp> >& __r) CXX14_DETAIL_NOEXCEPT
 	{
 	  __shared_ptr(cxx14::move(__r)).swap(*this);
 	  return *this;
@@ -1445,7 +1448,7 @@ template<typename _Alloc, typename _Up>
 	}
 
       void
-      reset() throw()
+      reset() CXX14_DETAIL_NOEXCEPT
       { __shared_ptr().swap(*this); }
 
       template<typename _Tp1>
@@ -1468,19 +1471,19 @@ template<typename _Alloc, typename _Up>
 
       // Allow class instantiation when _Tp is [cv-qual] void.
       typename ::cxx14::add_lvalue_reference<element_type>::type
-      operator*() const throw()
+      operator*() const CXX14_DETAIL_NOEXCEPT
       {
 	return *_M_ptr;
       }
 
       element_type*
-      operator->() const throw()
+      operator->() const CXX14_DETAIL_NOEXCEPT
       {
 	return _M_ptr;
       }
 
       element_type*
-      get() const throw()
+      get() const CXX14_DETAIL_NOEXCEPT
       { return _M_ptr; }
 
       // GCC: explicit operator bool() const // never throws
@@ -1488,7 +1491,7 @@ template<typename _Alloc, typename _Up>
       typedef void (__shared_ptr::*_UnspecifiedBoolType_)() const;
       void _M_bool_dummy() const { }
 
-      operator _UnspecifiedBoolType_() const throw() // never throws
+      operator _UnspecifiedBoolType_() const CXX14_DETAIL_NOEXCEPT // never throws
       { return _M_ptr == 0 ? 0 : &__shared_ptr::_M_bool_dummy; }
 
       // D 类删除说明（docs/cxx14差分-03-智能指针.md §4）：
@@ -1497,11 +1500,11 @@ template<typename _Alloc, typename _Up>
       // 不存在性由负向用例 tests/negative/neg_smart_ptr_unique.cpp 固化。
 
       long
-      use_count() const throw()
+      use_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_refcount._M_get_use_count(); }
 
       void
-      swap(__shared_ptr<_Tp, _Lp>& __other) throw()
+      swap(__shared_ptr<_Tp, _Lp>& __other) CXX14_DETAIL_NOEXCEPT
       {
 	::std::swap(_M_ptr, __other._M_ptr);
 	_M_refcount._M_swap(__other._M_refcount);
@@ -1509,12 +1512,12 @@ template<typename _Alloc, typename _Up>
 
       template<typename _Tp1>
 	bool
-	owner_before(__shared_ptr<_Tp1, _Lp> const& __rhs) const throw()
+	owner_before(__shared_ptr<_Tp1, _Lp> const& __rhs) const CXX14_DETAIL_NOEXCEPT
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
       template<typename _Tp1>
 	bool
-	owner_before(__weak_ptr<_Tp1, _Lp> const& __rhs) const throw()
+	owner_before(__weak_ptr<_Tp1, _Lp> const& __rhs) const CXX14_DETAIL_NOEXCEPT
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
 #if CXX14_HAS_RTTI
@@ -1764,7 +1767,7 @@ template<typename _Alloc, typename _Up>
 
     private:
       void*
-      _M_get_deleter(const ::std::type_info& __ti) const throw()
+      _M_get_deleter(const ::std::type_info& __ti) const CXX14_DETAIL_NOEXCEPT
       { return _M_refcount._M_get_deleter(__ti); }
 
       template<typename _Tp1>
@@ -1783,7 +1786,7 @@ template<typename _Alloc, typename _Up>
       template<typename _Tp1, _Lock_policy _Lp1> friend class __weak_ptr;
 
       template<typename _Del, typename _Tp1, _Lock_policy _Lp1>
-	friend _Del* get_deleter(const __shared_ptr<_Tp1, _Lp1>&) throw();
+	friend _Del* get_deleter(const __shared_ptr<_Tp1, _Lp1>&) CXX14_DETAIL_NOEXCEPT;
 
       element_type*	   	   _M_ptr;         // Contained pointer.
       __shared_count<_Lp>  _M_refcount;    // Reference counter.
@@ -1794,104 +1797,104 @@ template<typename _Alloc, typename _Up>
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator==(const __shared_ptr<_Tp1, _Lp>& __a,
-	       const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	       const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::eq(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator==(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator==(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator==(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator==(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::eq_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator!=(const __shared_ptr<_Tp1, _Lp>& __a,
-	       const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	       const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ne(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator!=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator!=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator!=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator!=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ne_null(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator<(const __shared_ptr<_Tp1, _Lp>& __a,
-	      const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	      const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::lt_common(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator<(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::lt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator<(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::lt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator<=(const __shared_ptr<_Tp1, _Lp>& __a,
-	       const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	       const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::le(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator<=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::le_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator<=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator<=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::le_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator>(const __shared_ptr<_Tp1, _Lp>& __a,
-	      const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	      const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::gt(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator>(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::gt_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator>(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::gt_null_rev(__a.get(), 0); }
 
   template<typename _Tp1, typename _Tp2, _Lock_policy _Lp>
     inline bool
     operator>=(const __shared_ptr<_Tp1, _Lp>& __a,
-	       const __shared_ptr<_Tp2, _Lp>& __b) throw()
+	       const __shared_ptr<_Tp2, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ge(__a, __b); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) throw()
+    operator>=(const __shared_ptr<_Tp, _Lp>& __a, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ge_null(__a.get(), 0); }
 
   template<typename _Tp, _Lock_policy _Lp>
     inline bool
-    operator>=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) throw()
+    operator>=(detail::smart_ptr::nullptr_t, const __shared_ptr<_Tp, _Lp>& __a) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ge_null_rev(__a.get(), 0); }
 
   template<typename _Sp>
     struct _Sp_less : public binary_function<_Sp, _Sp, bool>
     {
       bool
-      operator()(const _Sp& __lhs, const _Sp& __rhs) const throw()
+      operator()(const _Sp& __lhs, const _Sp& __rhs) const CXX14_DETAIL_NOEXCEPT
       {
 	typedef typename _Sp::element_type element_type;
 	return ::std::less<element_type*>()(__lhs.get(), __rhs.get());
@@ -1906,7 +1909,7 @@ template<typename _Alloc, typename _Up>
   // 20.7.2.2.8 shared_ptr specialized algorithms.
   template<typename _Tp, _Lock_policy _Lp>
     inline void
-    swap(__shared_ptr<_Tp, _Lp>& __a, __shared_ptr<_Tp, _Lp>& __b) throw()
+    swap(__shared_ptr<_Tp, _Lp>& __a, __shared_ptr<_Tp, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { __a.swap(__b); }
 
   // 20.7.2.2.9 shared_ptr casts
@@ -1918,7 +1921,7 @@ template<typename _Alloc, typename _Up>
   /// static_pointer_cast
   template<typename _Tp, typename _Tp1, _Lock_policy _Lp>
     inline __shared_ptr<_Tp, _Lp>
-    static_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+    static_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
     { return __shared_ptr<_Tp, _Lp>(__r, static_cast<_Tp*>(__r.get())); }
 
   // The seemingly equivalent code:
@@ -1928,7 +1931,7 @@ template<typename _Alloc, typename _Up>
   /// const_pointer_cast
   template<typename _Tp, typename _Tp1, _Lock_policy _Lp>
     inline __shared_ptr<_Tp, _Lp>
-    const_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+    const_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
     { return __shared_ptr<_Tp, _Lp>(__r, const_cast<_Tp*>(__r.get())); }
 
   // The seemingly equivalent code:
@@ -1938,7 +1941,7 @@ template<typename _Alloc, typename _Up>
   /// dynamic_pointer_cast
   template<typename _Tp, typename _Tp1, _Lock_policy _Lp>
     inline __shared_ptr<_Tp, _Lp>
-    dynamic_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+    dynamic_pointer_cast(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
     {
       if (_Tp* __p = dynamic_cast<_Tp*>(__r.get()))
 	return __shared_ptr<_Tp, _Lp>(__r, __p);
@@ -1953,7 +1956,7 @@ template<typename _Alloc, typename _Up>
     public:
       typedef typename remove_extent<_Tp>::type element_type;
 
-      __weak_ptr() throw()
+      __weak_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_ptr(0), _M_refcount()
       { }
 
@@ -1976,21 +1979,21 @@ template<typename _Alloc, typename _Up>
       // It is not possible to avoid spurious access violations since
       // in multithreaded programs __r._M_ptr may be invalidated at any point.
       template<typename _Tp1>
-	__weak_ptr(const __weak_ptr<_Tp1, _Lp>& __r) throw()
+	__weak_ptr(const __weak_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_refcount(__r._M_refcount)
         { _M_ptr = __r.lock().get(); }
 
       template<typename _Tp1>
-	__weak_ptr(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+	__weak_ptr(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__r._M_ptr), _M_refcount(__r._M_refcount)
       { }
 
-      __weak_ptr(const cxx14::tag<__weak_ptr>& __r) throw()
+      __weak_ptr(const cxx14::tag<__weak_ptr>& __r) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__r.get()._M_ptr), _M_refcount(cxx14::move(__r.get()._M_refcount))
       { __r.get()._M_ptr = 0; }
 
       template<typename _Tp1>
-	__weak_ptr(const cxx14::tag<__weak_ptr<_Tp1, _Lp> >& __r) throw()
+	__weak_ptr(const cxx14::tag<__weak_ptr<_Tp1, _Lp> >& __r) CXX14_DETAIL_NOEXCEPT
       : _M_ptr(__r.get().lock().get()), _M_refcount(cxx14::move(__r.get()._M_refcount))
         { __r.get()._M_ptr = 0; }
 
@@ -1999,7 +2002,7 @@ template<typename _Alloc, typename _Up>
 
       template<typename _Tp1>
 	__weak_ptr&
-	operator=(const __weak_ptr<_Tp1, _Lp>& __r) throw()
+	operator=(const __weak_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
 	{
 	  _M_ptr = __r.lock().get();
 	  _M_refcount = __r._M_refcount;
@@ -2008,7 +2011,7 @@ template<typename _Alloc, typename _Up>
 
       template<typename _Tp1>
 	__weak_ptr&
-	operator=(const __shared_ptr<_Tp1, _Lp>& __r) throw()
+	operator=(const __shared_ptr<_Tp1, _Lp>& __r) CXX14_DETAIL_NOEXCEPT
 	{
 	  _M_ptr = __r._M_ptr;
 	  _M_refcount = __r._M_refcount;
@@ -2016,7 +2019,7 @@ template<typename _Alloc, typename _Up>
 	}
 
       __weak_ptr&
-      operator=(const cxx14::tag<__weak_ptr>& __r) throw()
+      operator=(const cxx14::tag<__weak_ptr>& __r) CXX14_DETAIL_NOEXCEPT
       {
 	_M_ptr = __r.get()._M_ptr;
 	_M_refcount = cxx14::move(__r.get()._M_refcount);
@@ -2026,7 +2029,7 @@ template<typename _Alloc, typename _Up>
 
       template<typename _Tp1>
 	__weak_ptr&
-	operator=(const cxx14::tag<__weak_ptr<_Tp1, _Lp> >& __r) throw()
+	operator=(const cxx14::tag<__weak_ptr<_Tp1, _Lp> >& __r) CXX14_DETAIL_NOEXCEPT
 	{
 	  _M_ptr = __r.get().lock().get();
 	  _M_refcount = cxx14::move(__r.get()._M_refcount);
@@ -2035,33 +2038,33 @@ template<typename _Alloc, typename _Up>
 	}
 
       __shared_ptr<_Tp, _Lp>
-      lock() const throw()
+      lock() const CXX14_DETAIL_NOEXCEPT
       { return __shared_ptr<element_type, _Lp>(*this, ::std::nothrow); }
 
       long
-      use_count() const throw()
+      use_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_refcount._M_get_use_count(); }
 
       bool
-      expired() const throw()
+      expired() const CXX14_DETAIL_NOEXCEPT
       { return _M_refcount._M_get_use_count() == 0; }
 
       template<typename _Tp1>
 	bool
-	owner_before(const __shared_ptr<_Tp1, _Lp>& __rhs) const throw()
+	owner_before(const __shared_ptr<_Tp1, _Lp>& __rhs) const CXX14_DETAIL_NOEXCEPT
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
       template<typename _Tp1>
 	bool
-	owner_before(const __weak_ptr<_Tp1, _Lp>& __rhs) const throw()
+	owner_before(const __weak_ptr<_Tp1, _Lp>& __rhs) const CXX14_DETAIL_NOEXCEPT
 	{ return _M_refcount._M_less(__rhs._M_refcount); }
 
       void
-      reset() throw()
+      reset() CXX14_DETAIL_NOEXCEPT
       { __weak_ptr().swap(*this); }
 
       void
-      swap(__weak_ptr& __s) throw()
+      swap(__weak_ptr& __s) CXX14_DETAIL_NOEXCEPT
       {
 	::std::swap(_M_ptr, __s._M_ptr);
 	_M_refcount._M_swap(__s._M_refcount);
@@ -2070,7 +2073,7 @@ template<typename _Alloc, typename _Up>
     private:
       // Used by __enable_shared_from_this.
       void
-      _M_assign(element_type* __ptr, const __shared_count<_Lp>& __refcount) throw()
+      _M_assign(element_type* __ptr, const __shared_count<_Lp>& __refcount) CXX14_DETAIL_NOEXCEPT
       {
 	if (use_count() == 0)
 	  {
@@ -2091,22 +2094,22 @@ template<typename _Alloc, typename _Up>
   // 20.7.2.3.6 weak_ptr specialized algorithms.
   template<typename _Tp, _Lock_policy _Lp>
     inline void
-    swap(__weak_ptr<_Tp, _Lp>& __a, __weak_ptr<_Tp, _Lp>& __b) throw()
+    swap(__weak_ptr<_Tp, _Lp>& __a, __weak_ptr<_Tp, _Lp>& __b) CXX14_DETAIL_NOEXCEPT
     { __a.swap(__b); }
 
   template<typename _Tp, typename _Tp1>
     struct _Sp_owner_less : public binary_function<_Tp, _Tp, bool>
     {
       bool
-      operator()(const _Tp& __lhs, const _Tp& __rhs) const throw()
+      operator()(const _Tp& __lhs, const _Tp& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return __lhs.owner_before(__rhs); }
 
       bool
-      operator()(const _Tp& __lhs, const _Tp1& __rhs) const throw()
+      operator()(const _Tp& __lhs, const _Tp1& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return __lhs.owner_before(__rhs); }
 
       bool
-      operator()(const _Tp1& __lhs, const _Tp& __rhs) const throw()
+      operator()(const _Tp1& __lhs, const _Tp& __rhs) const CXX14_DETAIL_NOEXCEPT
       { return __lhs.owner_before(__rhs); }
     };
 
@@ -2125,12 +2128,12 @@ template<typename _Alloc, typename _Up>
     class __enable_shared_from_this
     {
     protected:
-      __enable_shared_from_this() throw() { }
+      __enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
 
-      __enable_shared_from_this(const __enable_shared_from_this&) throw() { }
+      __enable_shared_from_this(const __enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT { }
 
       __enable_shared_from_this&
-      operator=(const __enable_shared_from_this&) throw()
+      operator=(const __enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT
       { return *this; }
 
       ~__enable_shared_from_this() { }
@@ -2147,14 +2150,14 @@ template<typename _Alloc, typename _Up>
     private:
       template<typename _Tp1>
 	void
-	_M_weak_assign(_Tp1* __p, const __shared_count<_Lp>& __n) const throw()
+	_M_weak_assign(_Tp1* __p, const __shared_count<_Lp>& __n) const CXX14_DETAIL_NOEXCEPT
 	{ _M_weak_this._M_assign(__p, __n); }
 
       template<_Lock_policy _Lp1, typename _Tp1, typename _Tp2>
 	friend void
 	__enable_shared_from_this_helper(const __shared_count<_Lp1>&,
 					 const __enable_shared_from_this<_Tp1,
-					 _Lp1>*, const _Tp2*) throw();
+					 _Lp1>*, const _Tp2*) CXX14_DETAIL_NOEXCEPT;
 
       mutable __weak_ptr<_Tp, _Lp>  _M_weak_this;
     };
@@ -2164,7 +2167,7 @@ template<typename _Alloc, typename _Up>
     __enable_shared_from_this_helper(const __shared_count<_Lp1>& __pn,
 				     const __enable_shared_from_this<_Tp1,
 				     _Lp1>* __pe,
-				     const _Tp2* __px) throw()
+				     const _Tp2* __px) CXX14_DETAIL_NOEXCEPT
     {
       if (__pe != 0)
 	__pe->_M_weak_assign(const_cast<_Tp2*>(__px), __pn);
@@ -2282,7 +2285,7 @@ template<typename _Alloc, typename _Up>
     : public __hash_base<size_t, __shared_ptr<_Tp, _Lp> >
     {
       size_t
-      operator()(const __shared_ptr<_Tp, _Lp>& __s) const throw()
+      operator()(const __shared_ptr<_Tp, _Lp>& __s) const CXX14_DETAIL_NOEXCEPT
       { return ::cxx14::hash<
 	  typename __shared_ptr<_Tp, _Lp>::element_type*>()(__s.get()); }
     };

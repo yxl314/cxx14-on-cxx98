@@ -30,7 +30,7 @@
 //
 // 参考源（只读，GCC 6.4 libstdc++ C++14 分支）：third_party/gcc-6.4 的
 // <mutex> 与 bits/std_mutex.h；保留类名、成员名、语句顺序与异常结构。
-// C++98 化：noexcept→throw()、constexpr 删除、=delete→私有声明、explicit
+// C++98 化：noexcept→CXX14_DETAIL_NOEXCEPT、constexpr 删除、=delete→私有声明、explicit
 // operator bool→安全 bool、auto→显式类型、using→typedef、nullptr→0；
 // 右值/移动 → cxx14::tag（O(1) 接管）；变参 lock/try_lock/call_once → 0~8 元
 // 定长重载；错误路径 → cxx14::__throw_system_error；超时 → cxx14::chrono。
@@ -45,6 +45,9 @@
 
 #ifndef CXX14_CONCURRENCY_MUTEX_HPP
 #define CXX14_CONCURRENCY_MUTEX_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -82,13 +85,13 @@ class __mutex_base
 
   __native_type _M_mutex;
 
-  __mutex_base() throw()
+  __mutex_base() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
     detail::concurrency::native_backend::mutex_init(&_M_mutex);
   }
 
-  ~__mutex_base() throw()
+  ~__mutex_base() CXX14_DETAIL_NOEXCEPT
   { detail::concurrency::native_backend::mutex_destroy(&_M_mutex); }
 
  private:
@@ -103,8 +106,8 @@ class mutex : private __mutex_base
  public:
   typedef __native_type *native_handle_type;
 
-  mutex() throw() { }
-  ~mutex() throw() { }
+  mutex() CXX14_DETAIL_NOEXCEPT { }
+  ~mutex() CXX14_DETAIL_NOEXCEPT { }
 
   void
   lock()
@@ -117,7 +120,7 @@ class mutex : private __mutex_base
   }
 
   bool
-  try_lock() throw()
+  try_lock() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EINVAL, EAGAIN, EBUSY
     return !detail::concurrency::native_mutex_trylock(&_M_mutex);
@@ -173,8 +176,8 @@ class recursive_mutex : private __recursive_mutex_base
  public:
   typedef __native_type *native_handle_type;
 
-  recursive_mutex() throw() { }
-  ~recursive_mutex() throw() { }
+  recursive_mutex() CXX14_DETAIL_NOEXCEPT { }
+  ~recursive_mutex() CXX14_DETAIL_NOEXCEPT { }
 
   void
   lock()
@@ -187,7 +190,7 @@ class recursive_mutex : private __recursive_mutex_base
   }
 
   bool
-  try_lock() throw()
+  try_lock() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EINVAL, EAGAIN, EBUSY
     return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
@@ -264,8 +267,8 @@ class timed_mutex
  public:
   typedef __native_type *native_handle_type;
 
-  timed_mutex() throw() { }
-  ~timed_mutex() throw() { }
+  timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  ~timed_mutex() CXX14_DETAIL_NOEXCEPT { }
 
   void
   lock()
@@ -278,7 +281,7 @@ class timed_mutex
   }
 
   bool
-  try_lock() throw()
+  try_lock() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EINVAL, EAGAIN, EBUSY
     return !detail::concurrency::native_mutex_trylock(&_M_mutex);
@@ -332,8 +335,8 @@ class recursive_timed_mutex
  public:
   typedef __native_type *native_handle_type;
 
-  recursive_timed_mutex() throw() { }
-  ~recursive_timed_mutex() throw() { }
+  recursive_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
+  ~recursive_timed_mutex() CXX14_DETAIL_NOEXCEPT { }
 
   void
   lock()
@@ -346,7 +349,7 @@ class recursive_timed_mutex
   }
 
   bool
-  try_lock() throw()
+  try_lock() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EINVAL, EAGAIN, EBUSY
     return !detail::concurrency::native_recursive_mutex_trylock(&_M_mutex);
@@ -461,7 +464,7 @@ class unique_lock
  public:
   typedef _Mutex mutex_type;
 
-  unique_lock() throw()
+  unique_lock() CXX14_DETAIL_NOEXCEPT
     : _M_device(0), _M_owns(false)
   { }
 
@@ -472,7 +475,7 @@ class unique_lock
     _M_owns = true;
   }
 
-  unique_lock(mutex_type &__m, defer_lock_t) throw()
+  unique_lock(mutex_type &__m, defer_lock_t) CXX14_DETAIL_NOEXCEPT
     : _M_device(&__m), _M_owns(false)
   { }
 
@@ -501,7 +504,7 @@ class unique_lock
   { }
 
   // C++14 unique_lock(unique_lock&&) → tag 载体（O(1) 接管）。
-  unique_lock(const cxx14::tag<unique_lock> &__u) throw()
+  unique_lock(const cxx14::tag<unique_lock> &__u) CXX14_DETAIL_NOEXCEPT
     : _M_device(__u.get()._M_device), _M_owns(__u.get()._M_owns)
   {
     __u.get()._M_device = 0;
@@ -516,7 +519,7 @@ class unique_lock
 
   // C++14 unique_lock& operator=(unique_lock&&) → tag 载体。
   unique_lock &
-  operator=(const cxx14::tag<unique_lock> &__u) throw()
+  operator=(const cxx14::tag<unique_lock> &__u) CXX14_DETAIL_NOEXCEPT
   {
     if (_M_owns)
       unlock();
@@ -530,7 +533,7 @@ class unique_lock
   }
 
   unique_lock &
-  operator=(cxx14::rvalue<unique_lock> __u) throw()
+  operator=(cxx14::rvalue<unique_lock> __u) CXX14_DETAIL_NOEXCEPT
   { return *this = __u.get(); }
 
   void
@@ -604,7 +607,7 @@ class unique_lock
   }
 
   void
-  swap(unique_lock &__u) throw()
+  swap(unique_lock &__u) CXX14_DETAIL_NOEXCEPT
   {
     mutex_type *__tmp_device = _M_device;
     _M_device = __u._M_device;
@@ -615,7 +618,7 @@ class unique_lock
   }
 
   mutex_type *
-  release() throw()
+  release() CXX14_DETAIL_NOEXCEPT
   {
     mutex_type *__ret = _M_device;
     _M_device = 0;
@@ -624,17 +627,17 @@ class unique_lock
   }
 
   bool
-  owns_lock() const throw()
+  owns_lock() const CXX14_DETAIL_NOEXCEPT
   { return _M_owns; }
 
   // C++11 explicit operator bool → C++98 安全 bool。
   typedef void (unique_lock::*_Bool_type)() const;
-  void _Bool_dummy() const throw() { }
-  operator _Bool_type() const throw()
+  void _Bool_dummy() const CXX14_DETAIL_NOEXCEPT { }
+  operator _Bool_type() const CXX14_DETAIL_NOEXCEPT
   { return _M_owns ? &unique_lock::_Bool_dummy : 0; }
 
   mutex_type *
-  mutex() const throw()
+  mutex() const CXX14_DETAIL_NOEXCEPT
   { return _M_device; }
 
  private:
@@ -650,7 +653,7 @@ class unique_lock
 /// Swap overload for unique_lock objects.
 template <typename _Mutex>
 inline void
-swap(unique_lock<_Mutex> &__x, unique_lock<_Mutex> &__y) throw()
+swap(unique_lock<_Mutex> &__x, unique_lock<_Mutex> &__y) CXX14_DETAIL_NOEXCEPT
 { __x.swap(__y); }
 
 // lock(...) / try_lock(...)：GCC <mutex> C++14 的分派算法（0~8 元定长重载）
@@ -1075,7 +1078,7 @@ struct once_flag
   once_flag &operator=(const once_flag &);
 
  public:
-  once_flag() throw()
+  once_flag() CXX14_DETAIL_NOEXCEPT
     : _M_state(0)
   {
     detail::concurrency::native_backend::mutex_init(&_M_mutex);

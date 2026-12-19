@@ -10,6 +10,9 @@
 #ifndef CXX14_CONTAINER_ARRAY_HPP
 #define CXX14_CONTAINER_ARRAY_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <array>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -153,105 +156,105 @@ struct array
 
 	// Iterators.
 	iterator
-	begin() throw()
+	begin() CXX14_DETAIL_NOEXCEPT
 	{
 		return iterator(data());
 	}
 
 	const_iterator
-	begin() const throw()
+	begin() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_iterator(data());
 	}
 
 	iterator
-	end() throw()
+	end() CXX14_DETAIL_NOEXCEPT
 	{
 		return iterator(data() + _Nm);
 	}
 
 	const_iterator
-	end() const throw()
+	end() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	reverse_iterator
-	rbegin() throw()
+	rbegin() CXX14_DETAIL_NOEXCEPT
 	{
 		return reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	rbegin() const throw()
+	rbegin() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_reverse_iterator(end());
 	}
 
 	reverse_iterator
-	rend() throw()
+	rend() CXX14_DETAIL_NOEXCEPT
 	{
 		return reverse_iterator(begin());
 	}
 
 	const_reverse_iterator
-	rend() const throw()
+	rend() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_reverse_iterator(begin());
 	}
 
 	const_iterator
-	cbegin() const throw()
+	cbegin() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_iterator(data());
 	}
 
 	const_iterator
-	cend() const throw()
+	cend() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_iterator(data() + _Nm);
 	}
 
 	const_reverse_iterator
-	crbegin() const throw()
+	crbegin() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_reverse_iterator(end());
 	}
 
 	const_reverse_iterator
-	crend() const throw()
+	crend() const CXX14_DETAIL_NOEXCEPT
 	{
 		return const_reverse_iterator(begin());
 	}
 
 	// Capacity.
 	size_type
-	size() const throw()
+	size() const CXX14_DETAIL_NOEXCEPT
 	{
 		return _Nm;
 	}
 
 	size_type
-	max_size() const throw()
+	max_size() const CXX14_DETAIL_NOEXCEPT
 	{
 		return _Nm;
 	}
 
 	bool
-	empty() const throw()
+	empty() const CXX14_DETAIL_NOEXCEPT
 	{
 		return size() == 0;
 	}
 
 	// Element access.
 	reference
-	operator[](size_type __n) throw()
+	operator[](size_type __n) CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
 
 	const_reference
-	operator[](size_type __n) const throw()
+	operator[](size_type __n) const CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, __n);
 	}
@@ -273,37 +276,37 @@ struct array
 	}
 
 	reference
-	front() throw()
+	front() CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
 	const_reference
-	front() const throw()
+	front() const CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, 0);
 	}
 
 	reference
-	back() throw()
+	back() CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
 	const_reference
-	back() const throw()
+	back() const CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ref(_M_elems, _Nm - 1);
 	}
 
 	pointer
-	data() throw()
+	data() CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}
 
 	const_pointer
-	data() const throw()
+	data() const CXX14_DETAIL_NOEXCEPT
 	{
 		return _AT_Type::_S_ptr(_M_elems);
 	}

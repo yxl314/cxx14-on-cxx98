@@ -27,14 +27,17 @@
 //
 #define CXX14_TYPEINDEX_TYPEINDEX_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/typeindex/typeindex.hpp —— <typeindex> 的 C++98 改造版
 //
 // 源：GCC 6.4 libstdc++ typeindex（C++11 新增接口），按 C++14 语义逐段落地：
 //   - struct type_index：构造自 std::type_info、hash_code()、name()、全部比较
-//     运算符（C++14 的无条件 noexcept 映射为 C++98 throw()；结构/命名/顺序一致）；
+//     运算符（C++14 的无条件 noexcept 映射为 C++98 CXX14_DETAIL_NOEXCEPT；结构/命名/顺序一致）；
 //   - hash<type_index> 特化。
 // C++98 词汇替换：namespace std → cxx14；type_info/size_t 用宿主 C++98 标准库；
-// 无条件 noexcept 写为 throw()（构造/六比较/hash_code/name 与
+// 无条件 noexcept 写为 CXX14_DETAIL_NOEXCEPT（构造/六比较/hash_code/name 与
 // hash::operator() 共 10 处，函数体只做指针操作、宿主 type_info 委托与
 // _Hash_impl 算术哈希，确实不抛）；hash 主模板前向声明保留。
 // cxx14 适配（hash_code 单一定义）：GCC 原文在 C++11+ 消费方下委托宿主
@@ -59,35 +62,35 @@ namespace cxx14
    */
   struct type_index
   {
-    type_index(const ::std::type_info& __rhs) throw()
+    type_index(const ::std::type_info& __rhs) CXX14_DETAIL_NOEXCEPT
     : _M_target(&__rhs) { }
 
     bool
-    operator==(const type_index& __rhs) const throw()
+    operator==(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return *_M_target == *__rhs._M_target; }
 
     bool
-    operator!=(const type_index& __rhs) const throw()
+    operator!=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return *_M_target != *__rhs._M_target; }
 
     bool
-    operator<(const type_index& __rhs) const throw()
+    operator<(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return _M_target->before(*__rhs._M_target); }
 
     bool
-    operator<=(const type_index& __rhs) const throw()
+    operator<=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return !__rhs._M_target->before(*_M_target); }
 
     bool
-    operator>(const type_index& __rhs) const throw()
+    operator>(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return __rhs._M_target->before(*_M_target); }
 
     bool
-    operator>=(const type_index& __rhs) const throw()
+    operator>=(const type_index& __rhs) const CXX14_DETAIL_NOEXCEPT
     { return !_M_target->before(*__rhs._M_target); }
 
     ::std::size_t
-    hash_code() const throw()
+    hash_code() const CXX14_DETAIL_NOEXCEPT
     {
       // cxx14 适配：统一用 name() 字节哈希（GCC 原文按标准版本分支委托宿主
       // type_info::hash_code()）。原因：hash_code() 是类内隐式 inline 成员，
@@ -104,7 +107,7 @@ namespace cxx14
     }
 
     const char*
-    name() const throw()
+    name() const CXX14_DETAIL_NOEXCEPT
     { return _M_target->name(); }
 
   private:
@@ -121,7 +124,7 @@ namespace cxx14
       typedef type_index  argument_type;
 
       ::std::size_t
-      operator()(const type_index& __ti) const throw()
+      operator()(const type_index& __ti) const CXX14_DETAIL_NOEXCEPT
       { return __ti.hash_code(); }
     };
 

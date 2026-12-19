@@ -7,6 +7,9 @@
 #ifndef CXX14_MOVE_H
 #define CXX14_MOVE_H 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // ===========================================================================
 // cxx14/move/move.hpp —— 纯 C++98 的“移动语义”三件套（tag / rvalue / move）
 //
@@ -27,7 +30,7 @@
 // B 类边界（docs/cxx14兼容说明.md §4 / docs/cxx14模拟-02-STL.md §4）：移动必须显式
 // （tag 构造 explicit，普通左值不会隐式移动）；不伪造 T&&、无引用折叠与完美转发
 // （fwd/forward 只做单跳保类别转发）；跨 std 边界只能拷贝；const/volatile 左值降级为
-// 引用（不窃取）；C++14 无条件 noexcept 以 C++98 throw() 对齐（move/move_if_noexcept/
+// 引用（不窃取）；C++14 无条件 noexcept 以 C++98 CXX14_DETAIL_NOEXCEPT 对齐（move/move_if_noexcept/
 // fwd/forward 与 tag 载体构造）；条件 noexcept 不模拟（swap 省略并登记 B）；exchange 按 C++14 无规范；
 // constexpr 不模拟；move_if_noexcept 的分支判定用公开定制点近似。
 // 已知局限：裸临时量/字面量不能作 move 实参；派生类移动构造需对基类子对象重新打标；
@@ -434,8 +437,8 @@ public:
 	// 由 move() 显式调用；explicit 保证不会有人靠隐式转换“顺手移动”。
 // 取真实地址：裸 &v 会被用户重载的 operator& 劫持（对象类型走 addressof）；
 	// 函数类型没有对象地址且不可能重载 operator&，由 tag_address_of 走 &v
-	// （1.1.2 ref 边界：函数引用/函数类型标签）；只取址，标 throw()（X-1：tag 载体链无抛）。
-	explicit tag(_M_value_type& v) throw()
+	// （1.1.2 ref 边界：函数引用/函数类型标签）；只取址，标 CXX14_DETAIL_NOEXCEPT（X-1：tag 载体链无抛）。
+	explicit tag(_M_value_type& v) CXX14_DETAIL_NOEXCEPT
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(v)) { }
 
 	// 1.1.4（explicit/隐式转换版）：C++14 的 `T&&` 在调用点执行标准的
@@ -447,13 +450,13 @@ public:
 	// 非 explicit：与 std 派生→基类/cv 转换的隐式方向一致；普通左值仍不能隐式
 	// 变 tag（值构造 explicit 不变，契约 #28），故不会放宽「移动必须显式」。
 	// 注：`const Base& r = cxx14::move(derived)` 仍需 tag→Base 的第二重转换
-	// （C++98 copy-init 只允许一次用户定义转换），不在本入口能力内，见 B 边界；取址无抛，标 throw()（X-1）。
+	// （C++98 copy-init 只允许一次用户定义转换），不在本入口能力内，见 B 边界；取址无抛，标 CXX14_DETAIL_NOEXCEPT（X-1）。
 	template<typename _Up>
 	tag(const tag<_Up>& __o,
 	    typename move_detail::enable_if<
 	      ::cxx14::is_convertible<
 	        typename move_detail::tag_value<_Up>::type*,
-	        _M_value_type*>::value>::type* = 0) throw()
+	        _M_value_type*>::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(__o.get())) { }
 
 	// 注意返回引用（不是 const 引用）：即使拿到的是 const tag<T>&，
@@ -462,8 +465,8 @@ public:
 
 protected:
 	// 供载体（rvalue<T>）指向自己的内部存储；tag_storage_tag 首参把本构造
-	// 从 tag(T&) 的单参重载集分离（函数引用实参下否则二义，1.1.2 P0）；仅存指针，标 throw()。
-	explicit tag(move_detail::tag_storage_tag, _M_value_type* p) throw() : _M_ptr(p) { }
+	// 从 tag(T&) 的单参重载集分离（函数引用实参下否则二义，1.1.2 P0）；仅存指针，标 CXX14_DETAIL_NOEXCEPT。
+	explicit tag(move_detail::tag_storage_tag, _M_value_type* p) CXX14_DETAIL_NOEXCEPT : _M_ptr(p) { }
 
 	// mutable：载体的“复制即转移”需要在 const 形参上把源载体置空；
 	// 对普通 tag 而言本字段只读不写。
@@ -474,7 +477,7 @@ protected:
 // _Func=void，从而实例化形参类型 tag<void>；主模板会为 void 形成 void& 硬错误
 // （move_detail::tag_value<void>，非立即上下文、无法在 functional 侧 SFINAE 淘汰）。
 // void 没有可标记对象，本特化只提供“类型良构但不可构造”的占位：该候选在重载决议中
-// 因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误；私有构造有意不可构造，不标 throw()。
+// 因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误；私有构造有意不可构造，不标 CXX14_DETAIL_NOEXCEPT。
 template<>
 class tag<void>
 {
@@ -720,7 +723,7 @@ inline typename move_detail::enable_if<
 	&& !move_detail::is_const<T>::value
 	&& !move_detail::is_volatile<T>::value,
 	T>::type
-move(T& x) throw()
+move(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return x;
 }
@@ -741,7 +744,7 @@ inline typename move_detail::enable_if<
 	&& !move_detail::is_volatile<T>::value
 	&& !move_detail::is_tag_impl<T>::value,
 	tag<T> >::type
-move(T& x) throw()
+move(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return tag<T>(x);
 }
@@ -750,7 +753,7 @@ move(T& x) throw()
 // （例如 : __base(std::move(__r))）改造后就是 cxx14::move(__r)，此时 __r 已是
 // const cxx14::tag<T>&，这里原样返回 tag<T>。
 template<typename T>
-inline tag<T> move(const tag<T>& t) throw()
+inline tag<T> move(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 {
 	return t;
 }
@@ -758,7 +761,7 @@ inline tag<T> move(const tag<T>& t) throw()
 // ④ move(rvalue<T>)：载体 -> 基类标记。只记录引用、零副作用，转移仍发生在
 // 消费点；因此“载体临时量经 move() 再消费”与“直接消费载体”等价。
 template<typename T>
-inline tag<T> move(const rvalue<T>& r) throw()
+inline tag<T> move(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 {
 	return tag<T>(r.get());
 }
@@ -767,16 +770,16 @@ inline tag<T> move(const rvalue<T>& r) throw()
 // 数组不是“可窃取的资源对象”（没有搬走整个数组的语义），C++11 的 std::move
 // 对数组也只是返回右值引用；这里等价地返回引用本身。
 template<typename T, ::std::size_t N>
-inline T (&move(T (&x)[N]) throw())[N] { return x; }
+inline T (&move(T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline const T (&move(const T (&x)[N]) throw())[N] { return x; }
+inline const T (&move(const T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline volatile T (&move(volatile T (&x)[N]) throw())[N] { return x; }
+inline volatile T (&move(volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline const volatile T (&move(const volatile T (&x)[N]) throw())[N] { return x; }
+inline const volatile T (&move(const volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 // ⑥ const 左值降级：C++14 std::move(const T&) 返回 const T&&（可绑定到
 // const 引用，也可被拷贝构造消费）；C++98 没有右值引用，这里等价地返回
@@ -790,7 +793,7 @@ inline typename move_detail::enable_if<
 	&& !move_detail::is_tag_form<T>::value
 	&& move_detail::is_const<T>::value,
 	const T&>::type
-move(T& x) throw()
+move(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return x;
 }
@@ -806,7 +809,7 @@ inline typename move_detail::enable_if<
 	&& move_detail::is_volatile<T>::value
 	&& !move_detail::is_const<T>::value,
 	volatile T&>::type
-move(T& x) throw()
+move(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return x;
 }
@@ -819,7 +822,7 @@ move(T& x) throw()
 template<typename T>
 inline typename move_detail::enable_if<
 	move_detail::is_function<T>::value, T&>::type
-move(T& x) throw()
+move(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return x;
 }
@@ -838,7 +841,7 @@ move(T& x) throw()
 // 判定 —— 本模块契约规定 tag 移动构造/赋值不得抛出，因此它等价于“按契约的
 // is_nothrow_move_constructible”。移动实际可能抛、或想强制回退拷贝的类型，特化
 // move_traits 并令 nothrow_move = 0（可派生 move_traits_base<T>，见该节注释）。
-// 与 C++14 的差异（B 边界；本函数自身无条件 `throw()`，与 C++14 一致）：
+// 与 C++14 的差异（B 边界；本函数自身无条件 `CXX14_DETAIL_NOEXCEPT`，与 C++14 一致）：
 //   * 无 noexcept 运算符，只能人工申报；默认值对“违反不抛契约”的 tag 移动构造
 //     会给出乐观结论（契约之外的行为不在保证范围）；
 //   * 不探测“是否可拷贝”：C++98 无法可靠探测私有拷贝构造（Clang 上是硬错误，
@@ -870,7 +873,7 @@ struct move_if_noexcept_impl<false>
 template<typename T>
 inline typename move_detail::conditional<
 	move_traits<T>::nothrow_move, tag<T>, const T&>::type
-move_if_noexcept(T& x) throw()
+move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
 {
 	return move_detail::move_if_noexcept_impl<
 		(move_traits<T>::nothrow_move != 0)>::apply(x);
@@ -889,40 +892,40 @@ move_if_noexcept(T& x) throw()
 //   * 不能保持实参的 cv/引用组合，也没有引用折叠；
 //   * `forward<T>(...)` 的显式模板实参形态只提供 tag/rvalue 两个受限入口
 //     （C++14 中 forward<T> 的 T 可以是任意类型/引用组合，这里做不到）。
-// 异常规范：三个重载体内只做取址/返回引用/委托 fwd，均声明 throw()（对齐
+// 异常规范：三个重载体内只做取址/返回引用/委托 fwd，均声明 CXX14_DETAIL_NOEXCEPT（对齐
 // C++14 std::forward 的无条件 noexcept；能力边界仍见上）。
 template<typename T>
-inline tag<T> fwd(const tag<T>& t) throw()
+inline tag<T> fwd(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 {
 	return tag<T>(t.get());
 }
 
 template<typename T>
-inline tag<T> fwd(const rvalue<T>& r) throw()
+inline tag<T> fwd(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 {
 	return tag<T>(r.get());
 }
 
 template<typename P>
-inline const P& fwd(const P& p) throw()
+inline const P& fwd(const P& p) CXX14_DETAIL_NOEXCEPT
 {
 	return p;
 }
 
 template<typename T>
-inline tag<T> forward(const tag<T>& t) throw()
+inline tag<T> forward(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 {
 	return fwd(t);
 }
 
 template<typename T>
-inline tag<T> forward(const rvalue<T>& r) throw()
+inline tag<T> forward(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 {
 	return fwd(r);
 }
 
 template<typename P>
-inline const P& forward(const P& p) throw()
+inline const P& forward(const P& p) CXX14_DETAIL_NOEXCEPT
 {
 	return p;
 }

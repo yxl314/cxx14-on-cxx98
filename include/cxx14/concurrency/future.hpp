@@ -1,6 +1,9 @@
 #ifndef CXX14_CONCURRENCY_FUTURE_HPP
 #define CXX14_CONCURRENCY_FUTURE_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <future>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -105,8 +108,8 @@ struct future_errc
     broken_promise
   };
 
-  future_errc(_enum __e = future_already_retrieved) throw() : _M_e(__e) { }
-  operator _enum() const throw() { return _M_e; }
+  future_errc(_enum __e = future_already_retrieved) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
@@ -128,16 +131,16 @@ struct is_error_code_enum<future_errc::_enum> : public true_type
 {
 };
 
-const error_category &future_category() throw();
+const error_category &future_category() CXX14_DETAIL_NOEXCEPT;
 
 namespace __future_category_detail
 {
 class __future_category : public cxx14::error_category
 {
 public:
-  __future_category() throw() { }
+  __future_category() CXX14_DETAIL_NOEXCEPT { }
 
-  virtual const char *name() const throw() { return "future"; }
+  virtual const char *name() const CXX14_DETAIL_NOEXCEPT { return "future"; }
 
   virtual ::std::string message(int __i) const
   {
@@ -158,18 +161,18 @@ public:
 };
 } // namespace __future_category_detail
 
-inline const error_category &future_category() throw()
+inline const error_category &future_category() CXX14_DETAIL_NOEXCEPT
 {
   static __future_category_detail::__future_category __cat;
   return __cat;
 }
 
-inline error_code make_error_code(future_errc __errc) throw()
+inline error_code make_error_code(future_errc __errc) CXX14_DETAIL_NOEXCEPT
 {
   return error_code(static_cast<int>(__errc._M_e), future_category());
 }
 
-inline error_condition make_error_condition(future_errc __errc) throw()
+inline error_condition make_error_condition(future_errc __errc) CXX14_DETAIL_NOEXCEPT
 {
   return error_condition(static_cast<int>(__errc._M_e), future_category());
 }
@@ -184,14 +187,14 @@ public:
   {
   }
 
-  virtual ~future_error() throw() { }
+  virtual ~future_error() CXX14_DETAIL_NOEXCEPT { }
 
-  virtual const char *what() const throw()
+  virtual const char *what() const CXX14_DETAIL_NOEXCEPT
   {
     return ::std::logic_error::what();
   }
 
-  const error_code &code() const throw() { return _M_code; }
+  const error_code &code() const CXX14_DETAIL_NOEXCEPT { return _M_code; }
 };
 
 struct launch
@@ -203,71 +206,71 @@ struct launch
     any = 3
   };
 
-  launch(_enum __e = async) throw() : _M_e(__e) { }
-  operator _enum() const throw() { return _M_e; }
+  launch(_enum __e = async) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
 
-inline launch operator&(launch __x, launch __y) throw()
+inline launch operator&(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) &
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator|(launch __x, launch __y) throw()
+inline launch operator|(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) |
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator^(launch __x, launch __y) throw()
+inline launch operator^(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) ^
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator~(launch __x) throw()
+inline launch operator~(launch __x) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(~static_cast<int>(__x._M_e)));
 }
 
-inline launch &operator&=(launch &__x, launch __y) throw()
+inline launch &operator&=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return __x = __x & __y;
 }
 
-inline launch &operator|=(launch &__x, launch __y) throw()
+inline launch &operator|=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return __x = __x | __y;
 }
 
-inline launch &operator^=(launch &__x, launch __y) throw()
+inline launch &operator^=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return __x = __x ^ __y;
 }
 
 // C++98：launch::async 等是 struct 内未命名 enum 值，与内建 int 运算会二义；
 // 追加 _enum 参与的定长重载，保住 `launch::async | launch::deferred` 拼写。
-inline launch operator&(launch __x, launch::_enum __y) throw()
+inline launch operator&(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch __x, launch::_enum __y) throw()
+inline launch operator|(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            | static_cast<int>(__y)));
 }
 
-inline launch operator&(launch::_enum __x, launch::_enum __y) throw()
+inline launch operator&(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch::_enum __x, launch::_enum __y) throw()
+inline launch operator|(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            | static_cast<int>(__y)));
@@ -280,32 +283,32 @@ inline launch operator|(launch::_enum __x, launch::_enum __y) throw()
  * `&`/`|` 的 (_enum,launch) 与 `~(_enum)` 重载，这些拼写会因“用户定义运算 vs
  * 内建 int 位运算”二义或无匹配而编译失败（1.1.1 已登记，本轮修复）。
  * 实现复用既有 (launch,launch)/(launch) 重载，避免重复位运算逻辑。 */
-inline launch operator&(launch::_enum __x, launch __y) throw()
+inline launch operator&(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) & __y;
 }
 
-inline launch operator|(launch::_enum __x, launch __y) throw()
+inline launch operator|(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) | __y;
 }
 
-inline launch operator^(launch __x, launch::_enum __y) throw()
+inline launch operator^(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return __x ^ launch(__y);
 }
 
-inline launch operator^(launch::_enum __x, launch __y) throw()
+inline launch operator^(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) ^ __y;
 }
 
-inline launch operator^(launch::_enum __x, launch::_enum __y) throw()
+inline launch operator^(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) ^ launch(__y);
 }
 
-inline launch operator~(launch::_enum __x) throw()
+inline launch operator~(launch::_enum __x) CXX14_DETAIL_NOEXCEPT
 {
   return ~launch(__x);
 }
@@ -319,8 +322,8 @@ struct future_status
     deferred
   };
 
-  future_status(_enum __e = ready) throw() : _M_e(__e) { }
-  operator _enum() const throw() { return _M_e; }
+  future_status(_enum __e = ready) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
@@ -626,12 +629,12 @@ struct __future_base
     }
 
     // Return lvalue, future will add const or rvalue-reference.
-    _Res &_M_value() throw()
+    _Res &_M_value() CXX14_DETAIL_NOEXCEPT
     {
       return *reinterpret_cast<_Res *>(&_M_storage);
     }
 
-    const _Res &_M_value() const throw()
+    const _Res &_M_value() const CXX14_DETAIL_NOEXCEPT
     {
       return *reinterpret_cast<const _Res *>(&_M_storage);
     }
@@ -671,7 +674,7 @@ struct __future_base
     once_flag _M_once;
 
   public:
-    _State_baseV2() throw()
+    _State_baseV2() CXX14_DETAIL_NOEXCEPT
 	: _M_result(), _M_status(__not_ready), _M_retrieved(), _M_once()
     {
       _M_retrieved.clear();
@@ -852,11 +855,11 @@ struct __future_base::_Result<_Res &> : __future_base::_Result_base
 {
   typedef _Res &result_type;
 
-  _Result() throw() : _M_value_ptr() { }
+  _Result() CXX14_DETAIL_NOEXCEPT : _M_value_ptr() { }
 
-  void _M_set(_Res &__res) throw() { _M_value_ptr = &__res; }
+  void _M_set(_Res &__res) CXX14_DETAIL_NOEXCEPT { _M_value_ptr = &__res; }
 
-  _Res &_M_get() throw() { return *_M_value_ptr; }
+  _Res &_M_get() CXX14_DETAIL_NOEXCEPT { return *_M_value_ptr; }
 
 private:
   _Res *_M_value_ptr;
@@ -2323,7 +2326,7 @@ private:
   mutable __state_type _M_state;
 
 public:
-  bool valid() const throw() { return static_cast<bool>(_M_state); }
+  bool valid() const CXX14_DETAIL_NOEXCEPT { return static_cast<bool>(_M_state); }
 
   void wait() const
   {
@@ -2355,7 +2358,7 @@ protected:
     return static_cast<__result_type>(__res);
   }
 
-  void _M_swap(__basic_future &__that) throw()
+  void _M_swap(__basic_future &__that) CXX14_DETAIL_NOEXCEPT
   {
     _M_state.swap(__that._M_state);
   }
@@ -2367,21 +2370,21 @@ protected:
   }
 
   // C++98：future 拷贝构造/赋值用“共享状态 + 源清空”模拟移动（见 future）。
-  __basic_future(const __basic_future &__that) throw() : _M_state(__that._M_state) { }
+  __basic_future(const __basic_future &__that) CXX14_DETAIL_NOEXCEPT : _M_state(__that._M_state) { }
 
-  void _M_clear_state() const throw() { _M_state.reset(); }
+  void _M_clear_state() const CXX14_DETAIL_NOEXCEPT { _M_state.reset(); }
 
-  explicit __basic_future(const shared_future<_Res> &) throw();
+  explicit __basic_future(const shared_future<_Res> &) CXX14_DETAIL_NOEXCEPT;
 
-  explicit __basic_future(const tag<shared_future<_Res> > &) throw();
+  explicit __basic_future(const tag<shared_future<_Res> > &) CXX14_DETAIL_NOEXCEPT;
 
-  explicit __basic_future(const tag<future<_Res> > &) throw();
+  explicit __basic_future(const tag<future<_Res> > &) CXX14_DETAIL_NOEXCEPT;
 
-  __basic_future() throw() : _M_state() { }
+  __basic_future() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   struct _Reset
   {
-    explicit _Reset(__basic_future &__fut) throw() : _M_fut(__fut) { }
+    explicit _Reset(__basic_future &__fut) CXX14_DETAIL_NOEXCEPT : _M_fut(__fut) { }
     ~_Reset() { _M_fut._M_state.reset(); }
     __basic_future &_M_fut;
   };
@@ -2479,22 +2482,22 @@ public:
   class _Future_ref
   {
     friend class future;
-    explicit _Future_ref(future *__p) throw() : _M_p(__p) { }
+    explicit _Future_ref(future *__p) CXX14_DETAIL_NOEXCEPT : _M_p(__p) { }
     future *_M_p;
   };
 
   // 仅供非 const future 提取：const future 左值/右值没有该转换。
-  operator _Future_ref() throw() { return _Future_ref(this); }
+  operator _Future_ref() CXX14_DETAIL_NOEXCEPT { return _Future_ref(this); }
 
   // 载体构造：return-by-value / copy-init from prvalue 的转移入口。
-  future(_Future_ref __ref) throw() : _Base_type(*__ref._M_p)
+  future(_Future_ref __ref) CXX14_DETAIL_NOEXCEPT : _Base_type(*__ref._M_p)
   { __ref._M_p->_M_clear_state(); }
 
-  future() throw() : _Base_type() { }
+  future() CXX14_DETAIL_NOEXCEPT : _Base_type() { }
 
-  future(const tag<future> &__uf) throw() : _Base_type(__uf) { }
+  future(const tag<future> &__uf) CXX14_DETAIL_NOEXCEPT : _Base_type(__uf) { }
 
-  future &operator=(const tag<future> &__uf) throw()
+  future &operator=(const tag<future> &__uf) CXX14_DETAIL_NOEXCEPT
   {
     future(cxx14::move(__uf.get())).swap(*this);
     return *this;
@@ -2527,7 +2530,7 @@ public:
 
   shared_future<_Res> share();
 
-  void swap(future &__other) throw() { this->_M_swap(__other); }
+  void swap(future &__other) CXX14_DETAIL_NOEXCEPT { this->_M_swap(__other); }
 };
 
 /* 1.1.3：future 状态构造的内部工厂（async 各重载与其它持有共享状态的内部
@@ -2545,15 +2548,15 @@ class shared_future : public __basic_future<_Res>
   typedef __basic_future<_Res> _Base_type;
 
 public:
-  shared_future() throw() : _Base_type() { }
+  shared_future() CXX14_DETAIL_NOEXCEPT : _Base_type() { }
 
-  shared_future(const tag<future<_Res> > &__uf) throw() : _Base_type(__uf) { }
+  shared_future(const tag<future<_Res> > &__uf) CXX14_DETAIL_NOEXCEPT : _Base_type(__uf) { }
 
-  shared_future(const shared_future &__sf) throw() : _Base_type(__sf) { }
+  shared_future(const shared_future &__sf) CXX14_DETAIL_NOEXCEPT : _Base_type(__sf) { }
 
-  shared_future(const tag<shared_future> &__sf) throw() : _Base_type(__sf) { }
+  shared_future(const tag<shared_future> &__sf) CXX14_DETAIL_NOEXCEPT : _Base_type(__sf) { }
 
-  shared_future &operator=(const tag<shared_future> &__sf) throw()
+  shared_future &operator=(const tag<shared_future> &__sf) CXX14_DETAIL_NOEXCEPT
   {
     shared_future __tmp(cxx14::move(__sf.get()));
     this->swap(__tmp);
@@ -2566,7 +2569,7 @@ public:
         this->_M_get_result());
   }
 
-  void swap(shared_future &__other) throw() { this->_M_swap(__other); }
+  void swap(shared_future &__other) CXX14_DETAIL_NOEXCEPT { this->_M_swap(__other); }
 };
 
 namespace detail
@@ -2640,8 +2643,8 @@ template <typename _Derived, typename _State_ptr, typename _Storage_ptr>
 class _Promise_ops
 {
 protected:
-  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
-  const _Derived &_M_self() const throw()
+  _Derived &_M_self() CXX14_DETAIL_NOEXCEPT { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const CXX14_DETAIL_NOEXCEPT
   { return static_cast<const _Derived &>(*this); }
 
   void _M_check_state() const
@@ -2650,7 +2653,7 @@ protected:
   // GCC promise::~promise：共享状态还有其它持有者（future 尚未取走）时，
   // 把尚未就绪的结果标记为 broken_promise。由派生类析构函数转发调用
   // （此时派生类成员仍存活，不能放进基类析构）。
-  void _M_break_promise() throw()
+  void _M_break_promise() CXX14_DETAIL_NOEXCEPT
   {
     if (static_cast<bool>(_M_self()._M_future)
         && _M_self()._M_future.use_count() != 1)
@@ -2658,14 +2661,14 @@ protected:
   }
 
 public:
-  _Derived &operator=(const tag<_Derived> &__rhs) throw()
+  _Derived &operator=(const tag<_Derived> &__rhs) CXX14_DETAIL_NOEXCEPT
   {
     _Derived __tmp(cxx14::move(__rhs.get()));
     _M_self().swap(__tmp);
     return _M_self();
   }
 
-  void swap(_Derived &__rhs) throw()
+  void swap(_Derived &__rhs) CXX14_DETAIL_NOEXCEPT
   {
     _M_self()._M_future.swap(__rhs._M_future);
     _M_self()._M_storage.swap(__rhs._M_storage);
@@ -2692,7 +2695,7 @@ class promise
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) throw()
+  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2762,7 +2765,7 @@ public:
 };
 
 template <typename _Res>
-inline void swap(promise<_Res> &__x, promise<_Res> &__y) throw()
+inline void swap(promise<_Res> &__x, promise<_Res> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -2786,7 +2789,7 @@ class promise<_Res &>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) throw()
+  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2846,7 +2849,7 @@ public:
 };
 
 template <typename _Res>
-inline void swap(promise<_Res &> &__x, promise<_Res &> &__y) throw()
+inline void swap(promise<_Res &> &__x, promise<_Res &> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -2870,7 +2873,7 @@ class promise<void>
 public:
   promise() : _M_future(new _State()), _M_storage(new _Res_type()) { }
 
-  promise(const tag<promise> &__rhs) throw()
+  promise(const tag<promise> &__rhs) CXX14_DETAIL_NOEXCEPT
       : _M_future(cxx14::move(__rhs.get()._M_future)),
 	_M_storage(cxx14::move(__rhs.get()._M_storage))
   {
@@ -2928,7 +2931,7 @@ public:
 
 };
 
-inline void swap(promise<void> &__x, promise<void> &__y) throw()
+inline void swap(promise<void> &__x, promise<void> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -2948,8 +2951,8 @@ template <typename _Derived, typename _Res, typename _Task_state_base>
 class _Packaged_task_ops
 {
 protected:
-  _Derived &_M_self() throw() { return static_cast<_Derived &>(*this); }
-  const _Derived &_M_self() const throw()
+  _Derived &_M_self() CXX14_DETAIL_NOEXCEPT { return static_cast<_Derived &>(*this); }
+  const _Derived &_M_self() const CXX14_DETAIL_NOEXCEPT
   { return static_cast<const _Derived &>(*this); }
 
   void _M_check() const
@@ -2957,7 +2960,7 @@ protected:
 
   // 析构语义：还有其它持有者（future 尚未取走）时标记 broken_promise。
   // 由派生类析构函数转发调用（派生成员此时仍存活）。
-  void _M_break_promise() throw()
+  void _M_break_promise() CXX14_DETAIL_NOEXCEPT
   {
     if (static_cast<bool>(_M_self()._M_state)
         && _M_self()._M_state.use_count() != 1)
@@ -2965,17 +2968,17 @@ protected:
   }
 
 public:
-  _Derived &operator=(const tag<_Derived> &__t) throw()
+  _Derived &operator=(const tag<_Derived> &__t) CXX14_DETAIL_NOEXCEPT
   {
     _Derived __tmp(cxx14::move(__t.get()));
     _M_self().swap(__tmp);
     return _M_self();
   }
 
-  void swap(_Derived &__t) throw()
+  void swap(_Derived &__t) CXX14_DETAIL_NOEXCEPT
   { _M_self()._M_state.swap(__t._M_state); }
 
-  bool valid() const throw() { return static_cast<bool>(_M_self()._M_state); }
+  bool valid() const CXX14_DETAIL_NOEXCEPT { return static_cast<bool>(_M_self()._M_state); }
 
   future<_Res> get_future()
   {
@@ -3030,7 +3033,7 @@ class packaged_task<_Res()>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3052,7 +3055,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3076,12 +3079,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3113,7 +3116,7 @@ public:
 
 template <typename _Res>
 inline void swap(packaged_task<_Res()> &__x,
-               packaged_task<_Res()> &__y) throw()
+               packaged_task<_Res()> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3132,7 +3135,7 @@ class packaged_task<_Res(_A0)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3152,7 +3155,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3176,12 +3179,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3212,7 +3215,7 @@ public:
 
 template <typename _Res, typename _A0>
 inline void swap(packaged_task<_Res(_A0)> &__x,
-               packaged_task<_Res(_A0)> &__y) throw()
+               packaged_task<_Res(_A0)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3231,7 +3234,7 @@ class packaged_task<_Res(_A0, _A1)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3251,7 +3254,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3275,12 +3278,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3311,7 +3314,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1>
 inline void swap(packaged_task<_Res(_A0, _A1)> &__x,
-               packaged_task<_Res(_A0, _A1)> &__y) throw()
+               packaged_task<_Res(_A0, _A1)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3330,7 +3333,7 @@ class packaged_task<_Res(_A0, _A1, _A2)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3350,7 +3353,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3374,12 +3377,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3410,7 +3413,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3429,7 +3432,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3449,7 +3452,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3473,12 +3476,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3509,7 +3512,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2, _A3)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3528,7 +3531,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3548,7 +3551,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3572,12 +3575,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3608,7 +3611,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3627,7 +3630,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3647,7 +3650,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3671,12 +3674,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3707,7 +3710,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3726,7 +3729,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3746,7 +3749,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3770,12 +3773,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3806,7 +3809,7 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
@@ -3825,7 +3828,7 @@ class packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
   shared_ptr<_Task_state_base> _M_state;
 
 public:
-  packaged_task() throw() : _M_state() { }
+  packaged_task() CXX14_DETAIL_NOEXCEPT : _M_state() { }
 
   template <typename _Fn>
   explicit packaged_task(const _Fn &__fn)
@@ -3845,7 +3848,7 @@ public:
   // 共享状态（标准注记 “a is not used”，a 不参与）；拷贝+allocator 形式在标准中
   // 是 = delete（见下方 private 封印，不属于公开可用构造）。
   template <typename _Allocator>
-  packaged_task(allocator_arg_t, const _Allocator &) throw()
+  packaged_task(allocator_arg_t, const _Allocator &) CXX14_DETAIL_NOEXCEPT
       : _M_state()
   {
   }
@@ -3869,12 +3872,12 @@ public:
   // 状态与存储任务；__a 不参与（标准/DR 注记 “a is not used”，GCC 6.4 同形）。
   template <typename _Allocator>
   packaged_task(allocator_arg_t, const _Allocator &,
-		const tag<packaged_task> &__t) throw()
+		const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state))
   {
   }
 
-  packaged_task(const tag<packaged_task> &__t) throw()
+  packaged_task(const tag<packaged_task> &__t) CXX14_DETAIL_NOEXCEPT
       : _M_state(cxx14::move(__t.get()._M_state)) { }
 
 private:
@@ -3905,25 +3908,25 @@ public:
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
 inline void swap(packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__x,
-               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__y) throw()
+               packaged_task<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> &__y) CXX14_DETAIL_NOEXCEPT
 {
   __x.swap(__y);
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const shared_future<_Res> &__sf) throw()
+__basic_future<_Res>::__basic_future(const shared_future<_Res> &__sf) CXX14_DETAIL_NOEXCEPT
     : _M_state(__sf._M_state)
 {
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const tag<shared_future<_Res> > &__sf) throw()
+__basic_future<_Res>::__basic_future(const tag<shared_future<_Res> > &__sf) CXX14_DETAIL_NOEXCEPT
     : _M_state(cxx14::move(__sf.get()._M_state))
 {
 }
 
 template <typename _Res>
-__basic_future<_Res>::__basic_future(const tag<future<_Res> > &__uf) throw()
+__basic_future<_Res>::__basic_future(const tag<future<_Res> > &__uf) CXX14_DETAIL_NOEXCEPT
     : _M_state(cxx14::move(__uf.get()._M_state))
 {
 }

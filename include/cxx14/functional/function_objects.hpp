@@ -44,6 +44,9 @@
 #ifndef CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP
 #define CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/container/container.hpp>
 
@@ -167,7 +170,7 @@ struct logical_not<void>
 
 // 1.1.5（noexcept/异常规范）：C++14 透明（<void>）重载的异常规范是条件
 // `noexcept(noexcept(expr))`，C++98 无法表达，故保留无规范并登记 B（GCC 6.4
-// bits/stl_function.h:412-493/555-591；比较/逻辑运算可能抛，不可误加 throw()）。
+// bits/stl_function.h:412-493/555-591；比较/逻辑运算可能抛，不可误加 CXX14_DETAIL_NOEXCEPT）。
 // 非透明函数对象（less<T> 等）在 GCC 6.4 亦无 noexcept，本文件保持一致。
 
 // cxx14::less：GCC bits/stl_function.h 第 381-405 行主模板逐段改造。

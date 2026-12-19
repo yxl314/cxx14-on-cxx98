@@ -50,6 +50,9 @@
 #ifndef CXX14_CONTAINER_UNORDERED_SET_HPP
 #define CXX14_CONTAINER_UNORDERED_SET_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <new>
 
@@ -190,7 +193,7 @@ namespace cxx14
        *  O(1) 交换 `_M_h`（桶数组/节点链/哈希器/判等器）；不拷贝元素；
        *  源容器变为空的有效容器。
        */
-      unordered_set(const cxx14::tag<unordered_set>& __x) throw()
+      unordered_set(const cxx14::tag<unordered_set>& __x) CXX14_DETAIL_NOEXCEPT
       : _M_h(cxx14::move(__x.get()._M_h)) { }
 
       /**
@@ -274,19 +277,19 @@ namespace cxx14
       }
 
       allocator_type
-      get_allocator() const throw()
+      get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.get_allocator(); }
 
       bool
-      empty() const throw()
+      empty() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.empty(); }
 
       size_type
-      size() const throw()
+      size() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.size(); }
 
       size_type
-      max_size() const throw()
+      max_size() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.get_allocator().max_size(); }
 
       /**
@@ -294,11 +297,11 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       iterator
-      begin() throw()
+      begin() CXX14_DETAIL_NOEXCEPT
       { return _M_h.begin(); }
 
       const_iterator
-      begin() const throw()
+      begin() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.begin(); }
 
       /**
@@ -306,11 +309,11 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       iterator
-      end() throw()
+      end() CXX14_DETAIL_NOEXCEPT
       { return _M_h.end(); }
 
       const_iterator
-      end() const throw()
+      end() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.end(); }
 
       /**
@@ -318,7 +321,7 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       const_iterator
-      cbegin() const throw()
+      cbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.begin(); }
 
       /**
@@ -326,7 +329,7 @@ namespace cxx14
        *  element in the %unordered_set.
        */
       const_iterator
-      cend() const throw()
+      cend() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.end(); }
 
       /**
@@ -797,7 +800,7 @@ namespace cxx14
        *  is the user's responsibility.
        */
       void
-      clear() throw()
+      clear() CXX14_DETAIL_NOEXCEPT
       { _M_h.clear(); }
 
       /**
@@ -868,11 +871,11 @@ namespace cxx14
       { return _M_h.equal_range(__x); }
 
       size_type
-      bucket_count() const throw()
+      bucket_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.bucket_count(); }
 
       size_type
-      max_bucket_count() const throw()
+      max_bucket_count() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.max_bucket_count(); }
 
       /*
@@ -930,11 +933,11 @@ namespace cxx14
       { return _M_h.local_end(__n); }
 
       float
-      load_factor() const throw()
+      load_factor() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.load_factor(); }
 
       float
-      max_load_factor() const throw()
+      max_load_factor() const CXX14_DETAIL_NOEXCEPT
       { return _M_h.max_load_factor(); }
 
       /**

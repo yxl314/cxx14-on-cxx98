@@ -1,6 +1,9 @@
 #ifndef CXX14_DETAIL_CONTAINER_HASHTABLE_HPP
 #define CXX14_DETAIL_CONTAINER_HASHTABLE_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/hashtable.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -449,7 +452,7 @@ namespace container
       // C++14 `_Hashtable(_Hashtable&&) noexcept`（GCC 6.4 hashtable.h:1118）的
       // C++98 载体形态：O(1) 接管源桶/节点，哈希器/等价谓词/再散列策略从源复制，
       // 源回到单桶空表。哈希器/谓词/分配器的复制若抛出按 noexcept 语义 terminate。
-      _Hashtable(const cxx14::tag<_Hashtable>& __x) throw()
+      _Hashtable(const cxx14::tag<_Hashtable>& __x) CXX14_DETAIL_NOEXCEPT
       : __hashtable_base(__x.get()),
 	__hashtable_alloc(__x.get()),
 	_M_buckets(__x.get()._M_buckets),
@@ -829,7 +832,7 @@ namespace container
       // max_load_factor, if present, comes from _Rehash_base.
       float
       max_load_factor() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	const _Hashtable* __this = static_cast<const _Hashtable*>(this);
 	return __this->__rehash_policy().max_load_factor();
@@ -941,7 +944,7 @@ namespace container
       // Bucket index computation helpers.
       size_type
       _M_bucket_index(__node_type* __n) const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return __hash_code_base::_M_bucket_index(__n, _M_bucket_count); }
 
       size_type

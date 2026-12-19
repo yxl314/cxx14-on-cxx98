@@ -54,6 +54,9 @@
 #ifndef CXX14_ITERATOR_ITERATOR_HPP
 #define CXX14_ITERATOR_ITERATOR_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <iterator>
 #include <ios>
@@ -1632,15 +1635,15 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct end of input stream iterator.
-      istreambuf_iterator() throw()
+      istreambuf_iterator() CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(0), _M_c(traits_type::eof()) { }
 
       ///  Construct start of input stream iterator.
-      istreambuf_iterator(istream_type& __s) throw()
+      istreambuf_iterator(istream_type& __s) CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(__s.rdbuf()), _M_c(traits_type::eof()) { }
 
       ///  Construct start of streambuf iterator.
-      istreambuf_iterator(streambuf_type* __s) throw()
+      istreambuf_iterator(streambuf_type* __s) CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(__s), _M_c(traits_type::eof()) { }
 
       ///  Return the current character pointed to by iterator.  This returns
@@ -1758,11 +1761,11 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct output iterator from ostream.
-      ostreambuf_iterator(ostream_type& __s) throw()
+      ostreambuf_iterator(ostream_type& __s) CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(__s.rdbuf()), _M_failed(!_M_sbuf) { }
 
       ///  Construct output iterator from streambuf.
-      ostreambuf_iterator(streambuf_type* __s) throw()
+      ostreambuf_iterator(streambuf_type* __s) CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(__s), _M_failed(!_M_sbuf) { }
 
       ///  Write character to streambuf.  Calls streambuf.sputc().
@@ -1792,7 +1795,7 @@ __addressof(_Tp &__r)
 
       /// Return true if previous operator=() failed.
       bool
-      failed() const throw()
+      failed() const CXX14_DETAIL_NOEXCEPT
       { return _M_failed; }
 
       ostreambuf_iterator&
@@ -1996,7 +1999,7 @@ __addressof(_Tp &__r)
    */
   template<typename _Tp, ::std::size_t _Nm>
     inline _Tp*
-    begin(_Tp (&__arr)[_Nm]) throw()
+    begin(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr; }
 
   /**
@@ -2026,7 +2029,7 @@ __addressof(_Tp &__r)
    */
   template<typename _Tp, ::std::size_t _Nm>
     inline _Tp*
-    end(_Tp (&__arr)[_Nm]) throw()
+    end(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr + _Nm; }
 
   /**
@@ -2042,7 +2045,7 @@ __addressof(_Tp &__r)
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
-    cbegin(const _Tp (&__arr)[_Nm]) throw()
+    cbegin(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr; }
 
   /**
@@ -2057,7 +2060,7 @@ __addressof(_Tp &__r)
 
   template<typename _Tp, ::std::size_t _Nm>
     inline const _Tp*
-    cend(const _Tp (&__arr)[_Nm]) throw()
+    cend(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr + _Nm; }
 
   // 宿主 std::valarray 的 range access（GCC: bits/range_access.h 的

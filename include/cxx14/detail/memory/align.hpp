@@ -27,11 +27,14 @@
 //
 #define CXX14_DETAIL_MEMORY_ALIGN_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/detail/memory/align.hpp —— std::align（C++11，GCC 6.4 <memory>）
 //
 // 来源：GCC 6.4 libstdc++ `<memory>` 的 `align`（转发到 `std::__align`，
 // 定义在 bits/align.h；语义按 C++11 [ptr.align]）。
-// C++98 改写：noexcept 改写为等价的 throw()（C++11+ 下 throw() 即
+// C++98 改写：noexcept 改写为等价的 CXX14_DETAIL_NOEXCEPT（C++11+ 下 CXX14_DETAIL_NOEXCEPT 即
 // noexcept(true)，对齐 GCC 6.4 `<memory>:115` / bits/align.h 的
 // `align(...) noexcept`；1.1.5 P0 补回异常规范）；libstdc++ 内部 __align
 // 用 uintptr_t 化简，
@@ -50,7 +53,7 @@ namespace memory
 
 inline void*
 align(::std::size_t __alignment, ::std::size_t __size,
-      void*& __ptr, ::std::size_t& __space) throw()
+      void*& __ptr, ::std::size_t& __space) CXX14_DETAIL_NOEXCEPT
 {
   if (__alignment == 0 || (__alignment & (__alignment - 1)) != 0)
     return 0;

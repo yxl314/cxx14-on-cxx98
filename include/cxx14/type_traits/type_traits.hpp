@@ -7,6 +7,9 @@
 #ifndef CXX14_TYPE_TRAITS_HPP
 #define CXX14_TYPE_TRAITS_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 /**
  * @file type_traits.hpp
  * @brief 类型萃取模块：判定（is_*）、变换（remove_* / add_*）、
@@ -2104,11 +2107,11 @@ struct declval_result<const volatile void>
    C++98 里 `declval<T>()` 给的是左值引用（C++11 declval 是 xvalue）；该差异
    会影响"目标是引用"的判定，is_convertible 已对"非 const 左值引用目标"在
    内部改用"按值返回制造 prvalue"的探针修正（见 is_convertible 注释）。 */
-/* C++98 单一语义：declval 声明为 `throw()`（C++98 的“不抛”规格）。
-   更高版本编译器按语言规则把 throw() 视为 noexcept(true)，消费方的 noexcept
+/* C++98 单一语义：declval 声明为 `CXX14_DETAIL_NOEXCEPT`（C++98 的“不抛”规格）。
+   更高版本编译器按语言规则把 CXX14_DETAIL_NOEXCEPT 视为 noexcept(true)，消费方的 noexcept
    传播链同样可依赖「declval 不抛」这一性质（不改变库声明与语义）。 */
 template <typename T>
-typename detail::declval_result<T>::type declval() throw();
+typename detail::declval_result<T>::type declval() CXX14_DETAIL_NOEXCEPT;
 
 /* ────────────────────── common_type（B 项：1~8 元定长）──────────────────────
  *
@@ -3306,7 +3309,7 @@ struct has_virtual_destructor
  * 精度分档（CXX14_TT_*）：__is_constructible/_assignable 等（GCC 5+/Clang）
  * 精确；GCC 4.4–4.9 无内建也无表达式 SFINAE，按保守子集近似，误差以假阴性
  * 为主（宁可不判定，不返回误导性 true）。nothrow 族有现代内建时按 C++98 异常
- * 规格判定（隐式构造/析构无 throw() 规格 → 判 false，与 C++14 语义有差，属
+ * 规格判定（隐式构造/析构无 CXX14_DETAIL_NOEXCEPT 规格 → 判 false，与 C++14 语义有差，属
  * B 类近似）；析构族在 GCC 无内建时退化为保守近似（非 void/函数即真，类仅
  * 平凡析构判真——非平凡但可析构的类会误判 false）。
  * C++98 的「移动即拷贝」约定：无右值引用/移动构造，全部 *_move_* trait 与
@@ -3690,7 +3693,7 @@ struct nothrow_declval_result<const volatile void>
 };
 
 template <typename T>
-typename nothrow_declval_result<T>::type nothrow_declval() throw();
+typename nothrow_declval_result<T>::type nothrow_declval() CXX14_DETAIL_NOEXCEPT;
 
 template <typename T>
 auto nothrow_ctor0_expr_test(int) -> decltype(

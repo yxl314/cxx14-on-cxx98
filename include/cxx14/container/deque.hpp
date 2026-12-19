@@ -82,6 +82,9 @@
 #ifndef CXX14_CONTAINER_DEQUE_HPP
 #define CXX14_CONTAINER_DEQUE_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <new>
 #include <stdexcept>
@@ -531,7 +534,7 @@ struct __shrink_to_fit_aux
   // 分配/构造失败时保持原容器不变并返回 false；deque::shrink_to_fit() 因此可
   // 无条件 noexcept（GCC 6.4 stl_deque.h:1341）。A-CONTAINER-1.1.5-001。
   static bool
-  _S_do_it(_Deque& __c) throw()
+  _S_do_it(_Deque& __c) CXX14_DETAIL_NOEXCEPT
   {
     try
       {
@@ -1392,47 +1395,47 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
 	}
 
       allocator_type
-      get_allocator() const throw()
+      get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return _Base::get_allocator(); }
 
       iterator
-      begin() throw()
+      begin() CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_start; }
 
       const_iterator
-      begin() const throw()
+      begin() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_start; }
 
       iterator
-      end() throw()
+      end() CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_finish; }
 
       const_iterator
-      end() const throw()
+      end() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_finish; }
 
       reverse_iterator
-      rbegin() throw()
+      rbegin() CXX14_DETAIL_NOEXCEPT
       { return reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      rbegin() const throw()
+      rbegin() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       reverse_iterator
-      rend() throw()
+      rend() CXX14_DETAIL_NOEXCEPT
       { return reverse_iterator(this->_M_impl._M_start); }
 
       const_reverse_iterator
-      rend() const throw()
+      rend() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       size_type
-      size() const throw()
+      size() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_finish - this->_M_impl._M_start; }
 
       size_type
-      max_size() const throw()
+      max_size() const CXX14_DETAIL_NOEXCEPT
       { return _Alloc_traits::max_size(_M_get_Tp_allocator()); }
 
       void
@@ -1458,15 +1461,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       bool
-      empty() const throw()
+      empty() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_finish == this->_M_impl._M_start; }
 
       reference
-      operator[](size_type __n) throw()
+      operator[](size_type __n) CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
       const_reference
-      operator[](size_type __n) const throw()
+      operator[](size_type __n) const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_start[difference_type(__n)]; }
 
     protected:
@@ -1496,15 +1499,15 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       reference
-      front() throw()
+      front() CXX14_DETAIL_NOEXCEPT
       { return *begin(); }
 
       const_reference
-      front() const throw()
+      front() const CXX14_DETAIL_NOEXCEPT
       { return *begin(); }
 
       reference
-      back() throw()
+      back() CXX14_DETAIL_NOEXCEPT
       {
 	iterator __tmp = end();
 	--__tmp;
@@ -1512,7 +1515,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_reference
-      back() const throw()
+      back() const CXX14_DETAIL_NOEXCEPT
       {
 	const_iterator __tmp = end();
 	--__tmp;
@@ -1603,24 +1606,24 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       const_iterator
-      cbegin() const throw()
+      cbegin() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_start; }
 
       const_iterator
-      cend() const throw()
+      cend() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_impl._M_finish; }
 
       const_reverse_iterator
-      crbegin() const throw()
+      crbegin() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(this->_M_impl._M_finish); }
 
       const_reverse_iterator
-      crend() const throw()
+      crend() const CXX14_DETAIL_NOEXCEPT
       { return const_reverse_iterator(this->_M_impl._M_start); }
 
       /** C++11 shrink_to_fit（非绑定请求）的 C++98 等价实现。 */
       void
-      shrink_to_fit() throw()
+      shrink_to_fit() CXX14_DETAIL_NOEXCEPT
       { _M_shrink_to_fit(); }
 
       /** C++14 insert(pos, value_type&&) 的载体形态。
@@ -2544,7 +2547,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_front() throw()
+      pop_front() CXX14_DETAIL_NOEXCEPT
       {
 	if (this->_M_impl._M_start._M_cur
 	    != this->_M_impl._M_start._M_last - 1)
@@ -2558,7 +2561,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      pop_back() throw()
+      pop_back() CXX14_DETAIL_NOEXCEPT
       {
 	if (this->_M_impl._M_finish._M_cur
 	    != this->_M_impl._M_finish._M_first)
@@ -2602,7 +2605,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       { return _M_erase(__first._M_const_cast(), __last._M_const_cast()); }
 
       void
-      swap(deque& __x) throw()
+      swap(deque& __x) CXX14_DETAIL_NOEXCEPT
       {
 	_M_impl._M_swap_data(__x._M_impl);
 	__deque_detail::__alloc_on_swap(_M_get_Tp_allocator(),
@@ -2610,7 +2613,7 @@ __alloc_on_swap(_Alloc& __one, _Alloc& __two)
       }
 
       void
-      clear() throw()
+      clear() CXX14_DETAIL_NOEXCEPT
       { _M_erase_at_end(begin()); }
 
     protected:
