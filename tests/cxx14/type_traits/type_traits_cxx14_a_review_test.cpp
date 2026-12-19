@@ -9,7 +9,7 @@
 // 对拍口径：对同一组类型实参，cxx14::<trait> 与 std::<trait> 的 value/type 完全
 // 一致；覆盖 A01–A53 的全部 A 行（类别/属性/关系/变换/载体）。B 类（可构造/可
 // 赋值/trivial/对齐/underlying_type 等，带 C++98 边界）不进入等值矩阵，由
-// tests/regression/type_traits/ 与契约 §7 分档锁定。
+// tests/regression/type_traits/ 与契约 §7 锁定。
 //
 // 与既有 A1–A5/B5 对拍 TU 的分工：本 TU 是“A 行全矩阵”复核（更多类型 × 更多
 // trait），不替代既有按主题的精确性对拍。
@@ -167,26 +167,26 @@ typedef int* volatile Type51;
 typedef void (*Type52)();
 
 // 值对拍：value 或整型载体。
-#define CXX14_CHECK_VALUE(trait, ...)                                  \
+#define REVIEW_CHECK_VALUE(trait, ...)                                  \
   static_assert(::cxx14::trait<__VA_ARGS__>::value ==                  \
                     ::std::trait<__VA_ARGS__>::value,                  \
                 #trait " 与 std 不一致: " #__VA_ARGS__)
 
 // 类型对拍：::type 类型身份。
-#define CXX14_CHECK_TYPE(trait, ...)                                   \
+#define REVIEW_CHECK_TYPE(trait, ...)                                   \
   static_assert(::std::is_same<                                        \
                     ::cxx14::trait<__VA_ARGS__>::type,                 \
                     ::std::trait<__VA_ARGS__>::type>::value,           \
                 #trait "::type 与 std 不一致: " #__VA_ARGS__)
 
 // 逐 trait 展开类型矩阵：trait 先与类型拼接。
-#define CXX14_EXPAND_ONE(trait, index)                                 \
-  CXX14_CHECK_VALUE(trait, Type##index);
-#define CXX14_EXPAND_TYPE_ONE(trait, index)                            \
-  CXX14_CHECK_TYPE(trait, Type##index);
+#define REVIEW_EXPAND_ONE(trait, index)                                 \
+  REVIEW_CHECK_VALUE(trait, Type##index);
+#define REVIEW_EXPAND_TYPE_ONE(trait, index)                            \
+  REVIEW_CHECK_TYPE(trait, Type##index);
 
 // 类别/属性/关系（value）。
-#define CXX14_TRAIT_VALUE_LIST(F)                                      \
+#define REVIEW_TRAIT_VALUE_LIST(F)                                      \
   F(is_void) F(is_integral) F(is_floating_point) F(is_array)           \
   F(is_pointer) F(is_lvalue_reference) F(is_rvalue_reference)          \
   F(is_reference) F(is_enum) F(is_union) F(is_class) F(is_function)    \
@@ -196,14 +196,14 @@ typedef void (*Type52)();
   F(is_empty) F(is_signed) F(is_unsigned) F(has_virtual_destructor)
 
 // 变换（type）。
-#define CXX14_TRAIT_TYPE_LIST(F)                                       \
+#define REVIEW_TRAIT_TYPE_LIST(F)                                       \
   F(remove_const) F(remove_volatile) F(remove_cv) F(add_const)         \
   F(add_volatile) F(add_cv) F(remove_reference) F(add_lvalue_reference)\
   F(add_rvalue_reference) F(remove_pointer) F(add_pointer)             \
   F(remove_extent) F(remove_all_extents) F(decay)
 
 // 展开宏：trait 与 index 组合（先展开 index 列表）。
-#define CXX14_APPLY_ALL_TYPES(trait, check)                            \
+#define REVIEW_APPLY_ALL_TYPES(trait, check)                            \
   check(trait, 0) check(trait, 1) check(trait, 2) check(trait, 3)      \
   check(trait, 4) check(trait, 5) check(trait, 6) check(trait, 7)      \
   check(trait, 8) check(trait, 9) check(trait, 10) check(trait, 11)    \
@@ -218,28 +218,28 @@ typedef void (*Type52)();
   check(trait, 44) check(trait, 45) check(trait, 46) check(trait, 47)  \
   check(trait, 48) check(trait, 49) check(trait, 50) check(trait, 51)
 
-#define CXX14_EMIT_VALUE_TRAIT(trait) \
-  CXX14_APPLY_ALL_TYPES(trait, CXX14_EXPAND_ONE)
-#define CXX14_EMIT_TYPE_TRAIT(trait) \
-  CXX14_APPLY_ALL_TYPES(trait, CXX14_EXPAND_TYPE_ONE)
+#define REVIEW_EMIT_VALUE_TRAIT(trait) \
+  REVIEW_APPLY_ALL_TYPES(trait, REVIEW_EXPAND_ONE)
+#define REVIEW_EMIT_TYPE_TRAIT(trait) \
+  REVIEW_APPLY_ALL_TYPES(trait, REVIEW_EXPAND_TYPE_ONE)
 
 // 类别/属性/关系矩阵。
-CXX14_TRAIT_VALUE_LIST(CXX14_EMIT_VALUE_TRAIT)
+REVIEW_TRAIT_VALUE_LIST(REVIEW_EMIT_VALUE_TRAIT)
 // 变换矩阵。
-CXX14_TRAIT_TYPE_LIST(CXX14_EMIT_TYPE_TRAIT)
+REVIEW_TRAIT_TYPE_LIST(REVIEW_EMIT_TYPE_TRAIT)
 
 // rank/extent（数组维度载体）。
-CXX14_CHECK_VALUE(rank, Type37);
-CXX14_CHECK_VALUE(rank, Type38);
-CXX14_CHECK_VALUE(rank, Type39);
-CXX14_CHECK_VALUE(extent, Type37, 0);
-CXX14_CHECK_VALUE(extent, Type37, 1);
-CXX14_CHECK_VALUE(extent, Type38, 0);
-CXX14_CHECK_VALUE(extent, Type38, 1);
-CXX14_CHECK_VALUE(extent, Type38, 2);
-CXX14_CHECK_VALUE(extent, Type38, 3);
-CXX14_CHECK_VALUE(extent, Type39, 0);
-CXX14_CHECK_VALUE(extent, Type39, 1);
+REVIEW_CHECK_VALUE(rank, Type37);
+REVIEW_CHECK_VALUE(rank, Type38);
+REVIEW_CHECK_VALUE(rank, Type39);
+REVIEW_CHECK_VALUE(extent, Type37, 0);
+REVIEW_CHECK_VALUE(extent, Type37, 1);
+REVIEW_CHECK_VALUE(extent, Type38, 0);
+REVIEW_CHECK_VALUE(extent, Type38, 1);
+REVIEW_CHECK_VALUE(extent, Type38, 2);
+REVIEW_CHECK_VALUE(extent, Type38, 3);
+REVIEW_CHECK_VALUE(extent, Type39, 0);
+REVIEW_CHECK_VALUE(extent, Type39, 1);
 
 // make_signed/make_unsigned（标准合法域；bool 为 B 类拒绝边界，不入矩阵）。
 // wchar_t/char16_t/char32_t 六项按 GCC 6.4+ 基线（契约 §8 #15：char16_t→
@@ -247,19 +247,19 @@ CXX14_CHECK_VALUE(extent, Type39, 1);
 // 旧 libstdc++ 5.4 的旧 std 映射与基线不同（make_signed<wchar_t>=wchar_t 等），
 // 故这六项按基线显式断言（在现代 std/libc++/MSVC 上与 std 逐值相同）；其余
 // 整型项与 std 直接对拍。
-#define CXX14_CHECK_SIGN(trait, index) \
-  CXX14_CHECK_TYPE(trait, Type##index);
-#define CXX14_APPLY_SIGN_TYPES(trait, check)                           \
+#define REVIEW_CHECK_SIGN(trait, index) \
+  REVIEW_CHECK_TYPE(trait, Type##index);
+#define REVIEW_APPLY_SIGN_TYPES(trait, check)                           \
   check(trait, 3) check(trait, 4) check(trait, 5) check(trait, 6)      \
   check(trait, 7) check(trait, 8) check(trait, 9) check(trait, 10)     \
   check(trait, 11) check(trait, 12) check(trait, 13)                   \
   check(trait, 27) check(trait, 28) check(trait, 29)
-#define CXX14_EMIT_SIGN_TRAIT(trait) \
-  CXX14_APPLY_SIGN_TYPES(trait, CXX14_CHECK_SIGN)
-CXX14_EMIT_SIGN_TRAIT(make_signed)
-CXX14_EMIT_SIGN_TRAIT(make_unsigned)
+#define REVIEW_EMIT_SIGN_TRAIT(trait) \
+  REVIEW_APPLY_SIGN_TYPES(trait, REVIEW_CHECK_SIGN)
+REVIEW_EMIT_SIGN_TRAIT(make_signed)
+REVIEW_EMIT_SIGN_TRAIT(make_unsigned)
 
-#define CXX14_CHECK_SIGN_BASELINE(trait, T, Expected)                  \
+#define REVIEW_CHECK_SIGN_BASELINE(trait, T, Expected)                  \
   static_assert(::cxx14::is_same<::cxx14::trait<T>::type,              \
                                  Expected>::value,                     \
                 #trait "<" #T "> 与 GCC 6.4 基线映射不一致");
@@ -272,15 +272,15 @@ typedef typename ::std::conditional<
 typedef typename ::std::conditional<
     sizeof(wchar_t) == sizeof(int), unsigned int,
     unsigned short>::type WcharUnsignedBaseline;
-CXX14_CHECK_SIGN_BASELINE(make_signed, wchar_t, WcharSignedBaseline)
-CXX14_CHECK_SIGN_BASELINE(make_unsigned, wchar_t, WcharUnsignedBaseline)
-CXX14_CHECK_SIGN_BASELINE(make_signed, char16_t, short)
-CXX14_CHECK_SIGN_BASELINE(make_unsigned, char16_t, unsigned short)
-CXX14_CHECK_SIGN_BASELINE(make_signed, char32_t, int)
-CXX14_CHECK_SIGN_BASELINE(make_unsigned, char32_t, unsigned int)
+REVIEW_CHECK_SIGN_BASELINE(make_signed, wchar_t, WcharSignedBaseline)
+REVIEW_CHECK_SIGN_BASELINE(make_unsigned, wchar_t, WcharUnsignedBaseline)
+REVIEW_CHECK_SIGN_BASELINE(make_signed, char16_t, short)
+REVIEW_CHECK_SIGN_BASELINE(make_unsigned, char16_t, unsigned short)
+REVIEW_CHECK_SIGN_BASELINE(make_signed, char32_t, int)
+REVIEW_CHECK_SIGN_BASELINE(make_unsigned, char32_t, unsigned int)
 
 // is_same / is_base_of 对（含私有/歧义基类：标准语义忽略访问）。
-#define CXX14_CHECK_PAIR(A, B)                                         \
+#define REVIEW_CHECK_PAIR(A, B)                                         \
   static_assert(::cxx14::is_same<A, B>::value ==                       \
                     ::std::is_same<A, B>::value,                       \
                 "is_same 与 std 不一致");                              \
@@ -288,39 +288,39 @@ CXX14_CHECK_SIGN_BASELINE(make_unsigned, char32_t, unsigned int)
                     ::std::is_base_of<A, B>::value,                    \
                 "is_base_of 与 std 不一致");
 
-CXX14_CHECK_PAIR(Base, Derived)
-CXX14_CHECK_PAIR(Base, Derived2)
-CXX14_CHECK_PAIR(Derived, Base)
-CXX14_CHECK_PAIR(PrivateBase, DerivedPrivate)
-CXX14_CHECK_PAIR(Ambig1, DerivedAmbiguous)
-CXX14_CHECK_PAIR(Ambig2, DerivedAmbiguous)
-CXX14_CHECK_PAIR(Empty, NonEmpty)
-CXX14_CHECK_PAIR(int, int)
-CXX14_CHECK_PAIR(int, long)
-CXX14_CHECK_PAIR(const int, int)
-CXX14_CHECK_PAIR(int&, int)
-CXX14_CHECK_PAIR(void, void)
+REVIEW_CHECK_PAIR(Base, Derived)
+REVIEW_CHECK_PAIR(Base, Derived2)
+REVIEW_CHECK_PAIR(Derived, Base)
+REVIEW_CHECK_PAIR(PrivateBase, DerivedPrivate)
+REVIEW_CHECK_PAIR(Ambig1, DerivedAmbiguous)
+REVIEW_CHECK_PAIR(Ambig2, DerivedAmbiguous)
+REVIEW_CHECK_PAIR(Empty, NonEmpty)
+REVIEW_CHECK_PAIR(int, int)
+REVIEW_CHECK_PAIR(int, long)
+REVIEW_CHECK_PAIR(const int, int)
+REVIEW_CHECK_PAIR(int&, int)
+REVIEW_CHECK_PAIR(void, void)
 
 // common_type（2 元：decay 后按条件运算符规则；无公共类型属 B 边界不入矩阵）。
-#define CXX14_CHECK_COMMON_TYPE(A, B)                                  \
-  CXX14_CHECK_TYPE(common_type, A, B)
+#define REVIEW_CHECK_COMMON_TYPE(A, B)                                  \
+  REVIEW_CHECK_TYPE(common_type, A, B)
 
-CXX14_CHECK_COMMON_TYPE(int, long);
-CXX14_CHECK_COMMON_TYPE(int, double);
-CXX14_CHECK_COMMON_TYPE(Empty, Empty);
-CXX14_CHECK_COMMON_TYPE(const int, int);
-CXX14_CHECK_COMMON_TYPE(int&, int);
-CXX14_CHECK_COMMON_TYPE(const int&, int);
-CXX14_CHECK_COMMON_TYPE(int*, const int*);
-CXX14_CHECK_COMMON_TYPE(unsigned int, int);
-CXX14_CHECK_COMMON_TYPE(unsigned short, int);
-CXX14_CHECK_COMMON_TYPE(char, unsigned char);
+REVIEW_CHECK_COMMON_TYPE(int, long);
+REVIEW_CHECK_COMMON_TYPE(int, double);
+REVIEW_CHECK_COMMON_TYPE(Empty, Empty);
+REVIEW_CHECK_COMMON_TYPE(const int, int);
+REVIEW_CHECK_COMMON_TYPE(int&, int);
+REVIEW_CHECK_COMMON_TYPE(const int&, int);
+REVIEW_CHECK_COMMON_TYPE(int*, const int*);
+REVIEW_CHECK_COMMON_TYPE(unsigned int, int);
+REVIEW_CHECK_COMMON_TYPE(unsigned short, int);
+REVIEW_CHECK_COMMON_TYPE(char, unsigned char);
 
 // conditional / enable_if（A47/A48）。
-CXX14_CHECK_TYPE(conditional, true, int, long);
-CXX14_CHECK_TYPE(conditional, false, int, long);
-CXX14_CHECK_TYPE(enable_if, true, int);
-CXX14_CHECK_TYPE(enable_if, true, Base);
+REVIEW_CHECK_TYPE(conditional, true, int, long);
+REVIEW_CHECK_TYPE(conditional, false, int, long);
+REVIEW_CHECK_TYPE(enable_if, true, int);
+REVIEW_CHECK_TYPE(enable_if, true, Base);
 
 // integral_constant / true_type / false_type（A29–A31）。
 static_assert(cxx14::integral_constant<int, 42>::value ==

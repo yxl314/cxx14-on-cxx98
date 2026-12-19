@@ -14,7 +14,7 @@
 // （C++98/C++14 两档均复现；Clang/MSVC 无该告警）。
 //
 // 修复：在 type_traits.hpp 的条件表达式 typedef 定义处开最小 GCC 诊断窗
-// （能力宏 CXX14_TT_COMMON_TYPE_ENUM_EXTRA_DIAG；诊断 pragma 只对定义处生效）。
+// （平台层诊断 pragma 只对定义处生效）。
 //
 // 本用例由 CMake 以 -std=c++98 编译（回归目录同单元测试纪律）：
 //   * 编译期：上述实例化若重新触发告警，-Werror 使本 TU 构建失败（回归即红）；

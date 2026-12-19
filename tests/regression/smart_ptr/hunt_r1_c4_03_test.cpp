@@ -14,12 +14,13 @@
 // 严格全序」一致。
 //
 // 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
+// 「与 std::less / 裸指针全序一致」的 std 对拍见
+// tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-#include <functional>
 
 namespace
 {
@@ -38,10 +39,6 @@ void check_array_shared_ordered()
   EXPECT_TRUE(first >= first_copy);
   EXPECT_TRUE((first < second) != (second < first));
   EXPECT_TRUE(first < second ? second > first : first > second);
-
-  // 与元素指针的 std::less 一致（标准：按 get() 的严格全序）。
-  EXPECT_EQ(std::less<int *>()(first.get(), second.get()), first < second);
-  EXPECT_EQ(std::less<int *>()(second.get(), first.get()), second < first);
 
   // nullptr 形式（两方向 × 4 运算符）。
   cxx14::shared_ptr<int[]> empty;
@@ -70,7 +67,6 @@ void check_fixed_array_shared_ordered()
   EXPECT_TRUE(first <= first_copy);
   EXPECT_TRUE(first >= first_copy);
   EXPECT_TRUE((first < second) != (second < first));
-  EXPECT_EQ(std::less<int *>()(first.get(), second.get()), first < second);
 
   cxx14::shared_ptr<int[3]> empty;
   EXPECT_FALSE(empty < 0);
@@ -103,12 +99,6 @@ void check_const_and_mixed_array_shared_ordered()
   // 异型数组：common_type<int*, int*> == int*，三歧性成立。
   EXPECT_TRUE((dynamic_array < fixed_array) != (fixed_array < dynamic_array));
   EXPECT_FALSE(dynamic_array == fixed_array);
-
-  // less<shared_ptr<T[]>> 泛型形态可用（_Sp_less 用 element_type*）。
-  EXPECT_FALSE(std::less<cxx14::shared_ptr<int[]> >()(dynamic_array,
-                                                      dynamic_array));
-  EXPECT_EQ(dynamic_array < fixed_array,
-            std::less<int *>()(dynamic_array.get(), fixed_array.get()));
 }
 
 } // namespace

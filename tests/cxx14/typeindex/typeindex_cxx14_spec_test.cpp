@@ -40,8 +40,19 @@ namespace
 {
 
 // 标准档自检：本 TU 必须以 C++14 标准模式编译（tests/cxx14/README.md）。
-static_assert(CXX14_TEST_STD_LEVEL >= 201402L,
-              "tests/cxx14/typeindex 必须以 C++14 标准模式编译");
+namespace cxx14_std_mode_selfcheck
+{
+// 纯语言设施自检：循环体 constexpr 为 C++14 新增（C++11 不允许），
+// 不依赖任何配置宏；旧标准模式编译即失败。
+constexpr int sum_to_six()
+{
+  int total = 0;
+  for (int i = 1; i <= 3; ++i)
+    total += i;
+  return total;
+}
+static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
+} // namespace cxx14_std_mode_selfcheck
 
 typedef ::cxx14::type_index cxx14_ti;
 typedef ::std::type_index std_ti;

@@ -20,6 +20,8 @@
 #include <gtest/gtest.h>
 #include <type_traits>
 
+#include "support_strict_checks.hpp"
+
 namespace
 {
 
@@ -35,62 +37,48 @@ struct std14_same_type<A, A> : ::std::true_type
 
 } // namespace
 
-// 变换对拍宏：::type 不一致即编译失败。
-#define CXX14_STD14_CHECK_TYPE(TRAIT, ...)                               \
-  static_assert(                                                         \
-      std14_same_type<::cxx14::TRAIT<__VA_ARGS__>::type,                 \
-                      ::std::TRAIT<__VA_ARGS__>::type>::value,           \
-      #TRAIT "::type 与 std 在 C++14 标准模式下不一致")
-
-// 载体对拍宏：value 不一致即编译失败（extent/rank 等整型载体）。
-#define CXX14_STD14_CHECK_VALUE(TRAIT, ...)                              \
-  static_assert(                                                         \
-      ::cxx14::TRAIT<__VA_ARGS__>::value                                 \
-          == ::std::TRAIT<__VA_ARGS__>::value,                           \
-      #TRAIT " 与 std 在 C++14 标准模式下不一致")
-
 namespace
 {
 
 // ── remove_* ──
-CXX14_STD14_CHECK_TYPE(remove_reference, int&);
-CXX14_STD14_CHECK_TYPE(remove_reference, int);
-CXX14_STD14_CHECK_TYPE(remove_pointer, int**);
-CXX14_STD14_CHECK_TYPE(remove_pointer, int);
-CXX14_STD14_CHECK_TYPE(remove_const, const int);
-CXX14_STD14_CHECK_TYPE(remove_volatile, volatile int);
-CXX14_STD14_CHECK_TYPE(remove_cv, const volatile int);
-CXX14_STD14_CHECK_TYPE(remove_extent, int[3][4]);
-CXX14_STD14_CHECK_TYPE(remove_all_extents, int[3][4]);
+STRICT_TYPE_EQ(remove_reference, int&);
+STRICT_TYPE_EQ(remove_reference, int);
+STRICT_TYPE_EQ(remove_pointer, int**);
+STRICT_TYPE_EQ(remove_pointer, int);
+STRICT_TYPE_EQ(remove_const, const int);
+STRICT_TYPE_EQ(remove_volatile, volatile int);
+STRICT_TYPE_EQ(remove_cv, const volatile int);
+STRICT_TYPE_EQ(remove_extent, int[3][4]);
+STRICT_TYPE_EQ(remove_all_extents, int[3][4]);
 
 // ── extent / rank（整型载体） ──
-CXX14_STD14_CHECK_VALUE(extent, int[3][4], 0);
-CXX14_STD14_CHECK_VALUE(extent, int[3][4], 1);
-CXX14_STD14_CHECK_VALUE(extent, int, 0);
-CXX14_STD14_CHECK_VALUE(rank, int[3][4]);
-CXX14_STD14_CHECK_VALUE(rank, int);
-CXX14_STD14_CHECK_VALUE(rank, int[]);
+STRICT_VALUE_EQ(extent, int[3][4], 0);
+STRICT_VALUE_EQ(extent, int[3][4], 1);
+STRICT_VALUE_EQ(extent, int, 0);
+STRICT_VALUE_EQ(rank, int[3][4]);
+STRICT_VALUE_EQ(rank, int);
+STRICT_VALUE_EQ(rank, int[]);
 
 // ── add_*（add_rvalue_reference 的 T&& 形态属 A1 待补，不在初始对拍内） ──
-CXX14_STD14_CHECK_TYPE(add_pointer, int&);
-CXX14_STD14_CHECK_TYPE(add_pointer, void);
-CXX14_STD14_CHECK_TYPE(add_lvalue_reference, int);
-CXX14_STD14_CHECK_TYPE(add_lvalue_reference, int&);
-CXX14_STD14_CHECK_TYPE(add_lvalue_reference, void);
-CXX14_STD14_CHECK_TYPE(add_const, int&);
-CXX14_STD14_CHECK_TYPE(add_volatile, int&);
-CXX14_STD14_CHECK_TYPE(add_cv, int&);
+STRICT_TYPE_EQ(add_pointer, int&);
+STRICT_TYPE_EQ(add_pointer, void);
+STRICT_TYPE_EQ(add_lvalue_reference, int);
+STRICT_TYPE_EQ(add_lvalue_reference, int&);
+STRICT_TYPE_EQ(add_lvalue_reference, void);
+STRICT_TYPE_EQ(add_const, int&);
+STRICT_TYPE_EQ(add_volatile, int&);
+STRICT_TYPE_EQ(add_cv, int&);
 
 // ── make_signed / make_unsigned ──
-CXX14_STD14_CHECK_TYPE(make_signed, unsigned char);
-CXX14_STD14_CHECK_TYPE(make_unsigned, signed char);
+STRICT_TYPE_EQ(make_signed, unsigned char);
+STRICT_TYPE_EQ(make_unsigned, signed char);
 
 // ── decay（不含右值引用/函数引用形态：A1 待补） ──
-CXX14_STD14_CHECK_TYPE(decay, int);
-CXX14_STD14_CHECK_TYPE(decay, int[3]);
-CXX14_STD14_CHECK_TYPE(decay, int&);
-CXX14_STD14_CHECK_TYPE(decay, const int&);
-CXX14_STD14_CHECK_TYPE(decay, int (*)(int));
+STRICT_TYPE_EQ(decay, int);
+STRICT_TYPE_EQ(decay, int[3]);
+STRICT_TYPE_EQ(decay, int&);
+STRICT_TYPE_EQ(decay, const int&);
+STRICT_TYPE_EQ(decay, int (*)(int));
 
 // ── aligned_storage / aligned_union（尺寸/对齐对拍） ──
 static_assert(sizeof(::cxx14::aligned_storage<8, 8>::type)

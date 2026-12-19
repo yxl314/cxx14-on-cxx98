@@ -276,39 +276,20 @@ TEST(TypeTraitsCv, AddCvOnReferenceFunctionAndArray)
 // CONTRACT: type_traits:A22
 TEST(TypeTraitsCv, CvDataMembersAndMutableMember)
 {
-  // const/引用数据成员：类型本身的 cv 属性不受成员影响；含 const 成员的类
-  // 仍是可拷贝构造的（const 成员只影响隐式赋值，1.0.8 契约 B13 已登记
-  // 「C++98 无 deleted 函数」的赋值判定边界，这里只做跨档稳定的关系断言）。
+  // const/引用数据成员：类型本身的 cv 属性不受成员影响（A 类精确断言）。
+  // 类类型可拷贝/可赋值/可转换的精确矩阵已迁至
+  // tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp。
   ttfix::static_check<!cxx14::is_const<ttfix::ConstMember>::value>();
   ttfix::static_check<cxx14::is_const<const ttfix::ConstMember>::value>();
-  ttfix::static_check<cxx14::is_copy_constructible<
-      ttfix::ConstMember>::value>();
-  ttfix::static_check<
-      static_cast<bool>(
-          cxx14::is_copy_assignable<ttfix::ConstMember>::value)
-      == static_cast<bool>(
-             cxx14::is_assignable<ttfix::ConstMember&,
-                                  ttfix::ConstMember>::value)>();
 
-  // mutable 数据成员：不影响类类型 cv 属性；const 对象上不可赋值。
+  // mutable 数据成员：不影响类类型 cv 属性。
   ttfix::static_check<!cxx14::is_const<MutableBox>::value>();
   ttfix::static_check<cxx14::is_const<const MutableBox>::value>();
   ttfix::static_check<cxx14::is_volatile<volatile MutableBox>::value>();
   ttfix::static_check<cxx14::is_same<
       cxx14::remove_cv<const MutableBox>::type, MutableBox>::value>();
-  ttfix::static_check<!cxx14::is_assignable<
-      const MutableBox&, MutableBox&>::value>();
-  ttfix::static_check<cxx14::is_assignable<
-      MutableBox&, const MutableBox&>::value>();
-  ttfix::static_check<cxx14::is_convertible<
-      MutableBox&, const MutableBox&>::value>();
 
-  EXPECT_FALSE(cxx14::is_const<MutableBox>::value);
   EXPECT_TRUE(cxx14::is_const<const MutableBox>::value);
-  EXPECT_FALSE((cxx14::is_assignable<const MutableBox&,
-                                     MutableBox&>::value));
-  EXPECT_TRUE((cxx14::is_assignable<MutableBox&,
-                                    const MutableBox&>::value));
 }
 
 // CONTRACT: type_traits:A29

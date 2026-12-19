@@ -39,8 +39,6 @@
 
 #include <gtest/gtest.h>
 
-#include "support/cxx14_trait_exact.hpp"
-
 #include <cxx14/typeindex/typeindex.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -247,12 +245,10 @@ TEST(TypeIndexSpecialMembers, AccessControlAndDerivability)
   EXPECT_STREQ(alpha.name(), derived.name());
   EXPECT_EQ(derived.hash_code(), ti_type(alpha).hash_code());
 
-  // 访问控制：type_index 的私有成员 _M_target 与 type_info 的不可拷贝性
-  // （负向编译证据见 docs/验证/1.1.3/typeindex.md §5；既有 tests/negative/
+  // 访问控制：type_index 的私有成员 _M_target 与 type_info 的不可拷贝/
+  // 不可默认构造（类类型精确断言已迁至
+  // tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp 做严格 std
+  // 对拍；负向编译证据见 docs/验证/1.1.3/typeindex.md §5，既有 tests/negative/
   // typeindex 已锁定无默认构造/无 before/无 raw_name/无 operator<<）。
-  ttfix::static_check<CXX14_TT_EXACT_OR(
-      !cxx14::is_copy_constructible<std::type_info>::value)>();
-  ttfix::static_check<CXX14_TT_EXACT_OR(
-      !cxx14::is_default_constructible<std::type_info>::value)>();
   ttfix::static_check<cxx14::is_base_of<ti_type, ti_type>::value>();
 }
