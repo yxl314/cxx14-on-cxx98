@@ -10,7 +10,7 @@
 | 测试 | 新增 `tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`（1 TU / 5 TEST / 149 处 `static_assert`）；`tests/cxx14/concurrency/` 合计 3 TU / 24 TEST；`tests/unit/concurrency/` 18 TU / 219 TEST 未改动；`tests/regression/concurrency/` 3 TU / 11 TEST 未改动；负向 26 条未改动 |
 | 验证 | g++ 15.2.0、clang++ 22.1.2（Ubuntu 26.04.1 LTS x86_64）：新 TU 5/5 PASS（两编译器 0 告警）；基线 `constexpr` 测试 145 error 红 → 修复后 5/5 绿；`mutex`/`once_flag` 专项探针基线 6 error 红 → 修复后两编译器编译+运行 rc=0；C++98/C++11/C++14 × POSIX/SINGLE **12/12** 组合编译+运行通过（modes/include/carrier 三组各 12/12）；concurrency ctest 24/24 PASS（18 unit + 3 regression + 3 cxx14）；负向 26/26 PASS；契约/purity/include/license/layout/platform/api 门禁全 PASS（§6） |
 
-> 说明：本机为 Ubuntu 26.04.1 LTS x86_64（g++ 15.2.0 / clang++ 22.1.2；`uname -srm` = `Linux 7.0.0-31-generic x86_64`）；GCC 6.4 仅作仓库内只读源码对照（`third_party/gcc-6.4/`），未在本机编译运行；**本地 GCC 6.4 参考源码是唯一统一基准**（task-159）。**Win32 后端仅做静态初始化器零值语义的编译推理，未在本机运行**（POSIX 与 SINGLE 已实测）；Windows 多机数据留 lead 三机矩阵复测。**跨平台预验证状态（macOS/win/centos）**：本轮未重跑，统一记「待预验证/已知原因」——macOS 旧预验证曾暴露 libc++ `std::launch` 的 `~` 掩码差异，现已改按 GCC 6.4 唯一基准断言（不依赖宿主 stdlib 表示，待 macOS 重跑确认）；centos/旧编译器矩阵未重跑；不引用旧预验证结果作为本轮通过证据。本轮结论只基于本机真实执行的命令。另：约 15:00 本机 `/tmp`（tmpfs）被清理，旧 `/tmp/w4_*` 探针与 `/tmp/cxx14-116-worker4` 构建目录已不在；本报告全部证据已在持久路径 `/home/wpx/桌面/tmp/cxx14-116-worker4-probes/` 与 `/home/wpx/桌面/tmp/cxx14-116-worker4/` 重建并**重新实测**，下文只引用重建后的实测结果与日志。 |
+> 说明：本机为 Ubuntu 26.04.1 LTS x86_64（g++ 15.2.0 / clang++ 22.1.2；`uname -srm` = `Linux 7.0.0-31-generic x86_64`）；GCC 6.4 仅作仓库内只读源码对照（`third_party/gcc-6.4/`），未在本机编译运行；**本地 GCC 6.4 参考源码是唯一统一基准**（task-159）。**Win32 后端**已由三机矩阵在 win11 MSVC x64/x86 真机 ctest 验证（`concurrency_cxx14_constexpr_test` 5/5，`mutex()`/`once_flag()` 字面类型与运行期路径均通过）；POSIX 与 SINGLE 已在本机实测。**跨平台预验证状态（macOS/win/centos）**：已在 1.1.6 三机矩阵完成（见 `docs/验证/1.1.6-three-machine.md`）；本地结论仍只基于本机真实执行的命令，不把旧预验证结果作为本报告通过证据。另：约 15:00 本机 `/tmp`（tmpfs）被清理，旧 `/tmp/w4_*` 探针与 `/tmp/cxx14-116-worker4` 构建目录已不在；本报告全部证据已在持久路径 `/home/wpx/桌面/tmp/cxx14-116-worker4-probes/` 与 `/home/wpx/桌面/tmp/cxx14-116-worker4/` 重建并**重新实测**，下文只引用重建后的实测结果与日志。 |
 
 ## 1. 审计口径与范围
 
@@ -99,7 +99,7 @@
   - C++14 档：`std::is_literal_type<cxx14::mutex/once_flag>` 为真、`is_trivially_destructible` 为真、`noexcept(cxx14::mutex())`/`noexcept(cxx14::once_flag())` 符合标准 `noexcept` 要求，本机 `::std` 补充对照的 `noexcept(...) == noexcept(std::...)` 静态断言通过（非基准）；可声明 `constexpr cxx14::mutex`/`constexpr cxx14::once_flag` 对象；静态初始化由 OS 静态初始化器承担，不再运行期 init/destroy（与本地 GCC 6.4 的 `__GTHREAD_MUTEX_INIT` 路径同口径；pthread/SRWLOCK 静态初始化对象无需显式 destroy）。
   - C++98/C++11 档：行为/布局与改造前一致（运行期 init/destroy 路径），12 组合探针与 24 目标全量验证通过。
   - 规范门禁：业务头 `#if CXX14_TT_CXX14` 为 `platform_guard` R5+ 白名单的标准能力分支（非 OS/平台身份分支），`platform_guard --gate` 10 项 FAIL 0。
-  - **未跑边界**：Win32 仅按 `SRWLOCK_INIT`/`CONDITION_VARIABLE_INIT` 零值语义做编译推理，未在 Windows 实机运行，留 lead 三机矩阵复测；POSIX 与 SINGLE 已在本机 g++/clang++ 实测；macOS/win/centos 预验证本轮未重跑，统一记「待预验证/已知原因」（见 §7）。
+  - **未跑边界/闭环**：Win32 路径已由三机矩阵在 win11 MSVC x64/x86 真机 ctest 验证（5/5）；POSIX 与 SINGLE 已在本机 g++/clang++ 实测；macOS/win/centos 三机复测已完成，见 `docs/验证/1.1.6-three-machine.md`。
 - **证据**：`w4_b31_probe.cpp` 基线 6 error → 修复后 g++/clang++ C++14 编译+运行 rc=0（`b31 probe OK`）；`w4_b31_modes.cpp` 12/12 组合 build=0 run=0 fails=0；新测试第 5 个 TEST `MutexAndOnceFlagConstexprObjectsUsableAtRuntime` 两编译器 PASS；ctest 24/24（§6）。
 
 ### 3.3 其他 P0 判定
@@ -116,17 +116,17 @@
 | 项 | 内容 |
 |---|---|
 | 标准要求 | `mutex()`/`once_flag()` 的 C++14 `constexpr` 为标准要求（[thread.mutex.class]/[thread.once.onceflag]）；锁标签、`launch` 位运算与载体数值/运算按本地 GCC 6.4 参考源码（`future:127-152`、`future:65-71`、`future:164-169`、`condition_variable:62`）；`future()`/`shared_future()` 标准不要求 constexpr |
-| 实现处置 | 锁标签/`cv_status`/`future_errc`/`future_status`/`launch`（task-119）与 `mutex()`/`once_flag()`（task-130）均已恢复 C++14 `constexpr`；`future()`/`shared_future()` 不标；C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空；Win32 静态初始化仅编译推理 |
-| 剩余边界/影响 | ① `future()`/`shared_future()` 非字面（标准不要求 constexpr；本机 `::std` 补充对照在 C++14 同样不可声明 constexpr 变量、实测 2 error，非基准）；② C++11 档不可常量求值；③ `launch::_enum` 增 `_all_bits = -1`（值域补位）；④ Win32 实机矩阵未跑（POSIX/SINGLE 已实测）；⑤ macOS/win/centos 预验证本轮未重跑（待预验证/已知原因，见 §7）；其余常量面按 GCC 6.4 基准与 §2.1「载体数值基准表」一致（`launch` 的 `~` 为本库 int 按位取反，不依赖宿主 `std::launch` 表示），`#31` 由新增 constexpr TU 与契约 #31 行锁定 |
+| 实现处置 | 锁标签/`cv_status`/`future_errc`/`future_status`/`launch`（task-119）与 `mutex()`/`once_flag()`（task-130）均已恢复 C++14 `constexpr`；`future()`/`shared_future()` 不标；C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空；Win32 静态初始化已由 win11 MSVC x64/x86 真机 ctest 实测 |
+| 剩余边界/影响 | ① `future()`/`shared_future()` 非字面（标准不要求 constexpr；本机 `::std` 补充对照在 C++14 同样不可声明 constexpr 变量、实测 2 error，非基准）；② C++11 档不可常量求值；③ `launch::_enum` 增 `_all_bits = -1`（值域补位）；④ Win32 路径已由 win11 MSVC x64/x86 真机 ctest 实测（5/5；POSIX/SINGLE 本机实测）；⑤ macOS/win/centos 三机复测已完成（见 `docs/验证/1.1.6-three-machine.md`）；其余常量面按 GCC 6.4 基准与 §2.1「载体数值基准表」一致（`launch` 的 `~` 为本库 int 按位取反，不依赖宿主 `std::launch` 表示），`#31` 由新增 constexpr TU 与契约 #31 行锁定 |
 | 证据 | `w4_b31_probe.cpp`（基线 6 error → 修复后两编译器 rc=0）、`w4_b31_modes.cpp`（12/12）、`w4_conc_probe_fixed.cpp`（基线 51 error → 修复后 rc=0）、`w4_std_boundary.cpp`（`::std` 补充对照，非基准）、`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`（642 行/5 TEST/149 static_assert/46 EXPECT_，`:490` CONTRACT 标记，当前树实测） |
-| 后续 | 仅剩 Win32 实机矩阵与 macOS/win/centos 预验证复测（lead 协调）；1.1.7 不再需要平台层改造 |
+| 后续 | 三机矩阵已闭环（win11 MSVC x64/x86 实测、macOS/win/centos 复测通过）；1.1.7 不再需要平台层改造 |
 
 - 既有 B 边界复核未改：#8 锁标签 A 维持（恢复 constexpr 后 A 语义增强）；#10 `once_flag` B、#13 `cv_status` B（`struct` 模拟 scoped enum，`int` 隐式转换仍存在）、#20 `future_errc`/`error_code` B、#22 `launch` B（C++98 无 enum class，`_enum` 重载为兼容层）、#30 成员 swap B 等均保持不变。
 - 新增 `_all_bits = -1` 枚举值为 `launch::_enum` 公开面新增的常量（不改变既有枚举值/重载），是本轮唯一公开面增项；目的与边界见 §2.1「载体数值基准表」后段，已写入 B #31。
 
 ### 4.2 既有边界与参考漂移
 
-- 本地 GCC 6.4 参考源码的 `mutex`/`once_flag` constexpr 依赖其实现特定静态初始化（`bits/std_mutex.h:60-112`、`mutex:567`），本库 `task-130` 已在 POSIX/Win32/SINGLE 后端补齐同类静态初始化设施并落地（POSIX/SINGLE 实测，Win32 编译推理）；`future()`/`shared_future()` 的 constexpr 标准不要求，仍受 shared_ptr/状态机析构非平凡限制，本机 `::std` 补充对照亦不可作 constexpr 变量（非基准），维持 B 边界。
+- 本地 GCC 6.4 参考源码的 `mutex`/`once_flag` constexpr 依赖其实现特定静态初始化（`bits/std_mutex.h:60-112`、`mutex:567`），本库 `task-130` 已在 POSIX/Win32/SINGLE 后端补齐同类静态初始化设施并落地（POSIX/SINGLE 本机实测，Win32 已由 win11 MSVC x64/x86 真机 ctest 实测）；`future()`/`shared_future()` 的 constexpr 标准不要求，仍受 shared_ptr/状态机析构非平凡限制，本机 `::std` 补充对照亦不可作 constexpr 变量（非基准），维持 B 边界。
 - `shared_mutex.hpp:212/214` 内部 `static constexpr unsigned` 在 C++14 档直接写 `constexpr`（非 `CXX14_DETAIL_CONSTEXPR`），为 1.1.5 前既有写法；本轮仅只读确认其不在公开 API、未被本轮改动范围覆盖（1.1.6 其他模块/平台属主可另评），不改。
 
 ## 5. P2 与测试整改
@@ -140,8 +140,8 @@
   - `// CONTRACT: concurrency:31` 位于 `:490`；测试文件通过 `test_purity` 16 项（R1–R16 全 0）、`check_test_includes`（0 detail）、`check_contract_refs`（无幽灵标记）。
 - 契约同步（`docs/test-contract/concurrency.md`，**409 行，+78/−7**）：
   - 头部行数/测试计数/完成状态（mutex.hpp 1541、合计 8140；unit 18 TU/219 TEST、regression 3 TU/11 TEST、cxx14 3 TU/24 TEST；task-119 + task-130 B #31 收口 + task-159 口径/实测同步）；
-  - §1 行 31 改写为 B（明确 task-130 收口 + 三后端宏/`mutex_init_value`/`cond_init_value`/`CXX14_TT_CXX14` 分支 + 5 个 TEST `ConstexprTagsDriveScopedLocks`/`CarrierValuesMatchGcc64Reference`/`FutureStatusInObservableWait`/`FutureErrcValuesInObservableError`/`MutexAndOnceFlagConstexprObjectsUsableAtRuntime` + 边界 ①②③ + Win32 编译推理）；
-  - §7.5 改写（本地 GCC 6.4 唯一基准、平台依赖收口、POSIX/SINGLE 实测、Win32 仅编译推理、5 TEST/149 static_assert/642 行/`:490`、探针路径、跨平台预验证待重跑）；
+  - §1 行 31 改写为 B（明确 task-130 收口 + 三后端宏/`mutex_init_value`/`cond_init_value`/`CXX14_TT_CXX14` 分支 + 5 个 TEST `ConstexprTagsDriveScopedLocks`/`CarrierValuesMatchGcc64Reference`/`FutureStatusInObservableWait`/`FutureErrcValuesInObservableError`/`MutexAndOnceFlagConstexprObjectsUsableAtRuntime` + 边界 ①②③ + Win32 编译推理（后由三机矩阵更新为 win11 实测））；
+  - §7.5 改写（本地 GCC 6.4 唯一基准、平台依赖收口、POSIX/SINGLE 实测、Win32 编译推理（后由三机矩阵更新为 win11 实测）、5 TEST/149 static_assert/642 行/`:490`、探针路径、跨平台预验证（后由三机矩阵复测完成））；
   - §12.2/§12.3/§12.5 更新（测试 642 行/5 TEST/149/46、mutex 对拍 bullet、`:490` 标记、已收口项、载体数值基准）；新增 §12.6（task-159 口径/数值/当前实测/复跑证据/跨平台预验证）。
 - 未修改任何既有测试（unit/regression/cxx14 旧 TU/negative 均未动），未删弱化断言。
 - P2 文档事实核对：契约旧头部 7835 行/13 TU/183 TEST 已更新为实测 8140 行/18 TU/219 TEST + 3 TU/11 TEST + 3 TU/24 TEST；1.1.5 concurrency 报告实测 23/23（18 unit + 3 regression + 2 cxx14），本轮 task-119 新增 constexpr TU、task-130 追加第 5 个 TEST 后 cxx14 为 3 TU/24 TEST，unit/regression 未改动且全量 PASS（本轮 ctest 24/24）。
@@ -221,18 +221,18 @@ task-159（仅文档改动后）复跑：`test_purity` 16 项 FAIL 0、`check_te
 
 ## 7. 跨模块、风险与交接
 
-1. **共享平台层（B #31 收口）**：`task-130` 已在 `include/cxx14/detail/platform/os/{posix,win32,single}/gthread.hpp` 与 `concurrency_backend.hpp` 增加普通 `mutex`/`cond` 静态初始化宏与 `*_init_value()` 工厂，并让 `mutex`/`once_flag` 在 C++14 档走静态初始化 + 平凡析构。POSIX 与 SINGLE 已在本机实测；**Win32 仅按 `SRWLOCK_INIT`/`CONDITION_VARIABLE_INIT` 零值语义做编译推理，未在 Windows 实机运行**，需 lead 三机矩阵复测。若其他模块（如 `shared_mutex`/`condition_variable_any`/`thread`）后续要求类似 C++14 平凡/字面改造，可复用本次后端口径，但本轮未改其公开 API。
+1. **共享平台层（B #31 收口）**：`task-130` 已在 `include/cxx14/detail/platform/os/{posix,win32,single}/gthread.hpp` 与 `concurrency_backend.hpp` 增加普通 `mutex`/`cond` 静态初始化宏与 `*_init_value()` 工厂，并让 `mutex`/`once_flag` 在 C++14 档走静态初始化 + 平凡析构。POSIX 与 SINGLE 已在本机实测；**Win32 路径已由三机矩阵在 win11 MSVC x64/x86 真机 ctest 实测（5/5）**（此前仅编译推理，三机后已闭环）。若其他模块（如 `shared_mutex`/`condition_variable_any`/`thread`）后续要求类似 C++14 平凡/字面改造，可复用本次后端口径，但本轮未改其公开 API。
 2. **`future()`/`shared_future()` constexpr**：标准不要求；本机 `::std` 补充对照在 C++14 同样因非平凡析构不能声明 `constexpr` 变量（实测 2 error，非基准）；`future`/`shared_future` 析构非平凡，不标，保持 B 边界。
 3. **`launch::_enum` 新增 `_all_bits = -1`**：公开枚举值面增项（仅用于值域），对其他模块无影响；已登记 B #31。若后续允许 C++11 档不同的 enum 表示，可收回该补位。
 4. **C++11 档**：`CXX14_DETAIL_CONSTEXPR` 为空（1.1.6 全局设计），常量求值不可承诺；C++98/C++11 编译与运行语义零变化（12 组合探针 + 24 目标验证）。
 5. **契约计数**：concurrency 契约头部 1.1.5 遗留的 7835 行/13 TU/183 TEST 已按实测更新为 8140 行/18 TU/219 TEST + 3 TU/11 TEST + 3 TU/24 TEST；其他模块若有同类 stale 计数由对应 worker/lead 统一同步（`task-124` 等不在本 worker 写域）。
-6. **1.1.7 交接**：B #31 在 1.1.6 已收口，仅余 Win32 实机矩阵复测；`thread`/`shared_mutex` 的 `static constexpr` 内部常量与 `noexcept` 宏窗口保持 1.1.5 状态，无新增风险。
+6. **1.1.7 交接**：B #31 在 1.1.6 已收口，Win32 实机矩阵已由 win11 MSVC x64/x86 复测闭环；`thread`/`shared_mutex` 的 `static constexpr` 内部常量与 `noexcept` 宏窗口保持 1.1.5 状态，无新增风险。
 7. **证据路径提醒（lead）**：约 15:00 `/tmp`（tmpfs）被清理，旧 `/tmp/w4_*` 与 `/tmp/cxx14-116-worker4` 已不在；本报告证据均已在 `桌面/tmp/cxx14-116-worker4-probes/` 与 `桌面/tmp/cxx14-116-worker4/` 重建复跑。若其他 worker 报告仍引用 `/tmp/...` 证据路径，建议统一改为持久路径或在 lead 侧复跑确认。
 8. **跨平台预验证状态（task-159）**：macOS/win/centos 预验证本轮**未重跑**，统一记「待预验证/已知原因」（已知原因：macOS 旧预验证曾暴露 libc++ `std::launch` 的 `~` 掩码差异，现 oracle 统一为本地 GCC 6.4 参考源码 `future:151-152` 的 int 按位取反，测试不再依赖宿主 `std::launch` 表示，待 macOS 重跑确认；win/centos 矩阵未重跑）。本报告不引用旧预验证结果作为本轮通过证据，也不声称 macOS/win/centos 已通过。
 
 ## 8. 整改历史
 
 - 2026-12-21，worker-4：1.1.6 constexpr/auto/返回类型轮（`task-119`）。只读审计 6 个公开头（8106 行）→ 确认 `CXX14_DETAIL_CONSTEXPR` 在并发头 0 处使用、`launch`/标签/载体均不可常量求值 → 修改 `mutex.hpp`/`condition_variable.hpp`/`future.hpp`（28 处 constexpr 标注 + `launch::_enum::_all_bits`）→ 新增 `concurrency_cxx14_constexpr_test.cpp`（4 TEST/147 static_assert）→ 契约 #31/§7.5/§12 与计数同步 → 基线红→绿探针、6 组合多模式、24/24 ctest、26/26 负向、8 项门禁全 PASS → 登记 B #31 并上报 lead（`mutex`/`once_flag` 平台依赖未达）。
-- 2026-12-21，worker-4：`task-130`（lead 裁决 B #31 在 1.1.6 内收口）。三 OS gthread 增 `CXX14_GTHREAD_MUTEX_INIT`/`CXX14_GTHREAD_COND_INIT`，`concurrency_backend.hpp` 增 `mutex_init_value()`/`cond_init_value()`，`mutex.hpp` 增 `#if CXX14_TT_CXX14` 静态初始化 + 平凡析构分支（C++98/C++11 运行期路径保留）→ 测试追加第 5 个 TEST（635 行；task-148 复核时因并发断言更新为 638 行/5 TEST/149 static_assert）→ 契约 §1 行 31、§7.5、§12.2/§12.3/§12.5 与计数同步（399 行）→ 报告更新（本节；§2/§3/§4/§6/§7）→ `/tmp` 清理后于持久路径重建探针与构建并复跑：基线 145 error/51 error/6 error 红（当时 635 行 TU；当前 642 行 TU 复测 141 error）→ 修复后新 TU 5/5（g++/clang++）、b31 探针两编译器 rc=0、12/12 多模式、ctest 24/24、负向 26/26、门禁全 PASS；剩余 Win32 实机矩阵待 lead 复测。
+- 2026-12-21，worker-4：`task-130`（lead 裁决 B #31 在 1.1.6 内收口）。三 OS gthread 增 `CXX14_GTHREAD_MUTEX_INIT`/`CXX14_GTHREAD_COND_INIT`，`concurrency_backend.hpp` 增 `mutex_init_value()`/`cond_init_value()`，`mutex.hpp` 增 `#if CXX14_TT_CXX14` 静态初始化 + 平凡析构分支（C++98/C++11 运行期路径保留）→ 测试追加第 5 个 TEST（635 行；task-148 复核时因并发断言更新为 638 行/5 TEST/149 static_assert）→ 契约 §1 行 31、§7.5、§12.2/§12.3/§12.5 与计数同步（399 行）→ 报告更新（本节；§2/§3/§4/§6/§7）→ `/tmp` 清理后于持久路径重建探针与构建并复跑：基线 145 error/51 error/6 error 红（当时 635 行 TU；当前 642 行 TU 复测 141 error）→ 修复后新 TU 5/5（g++/clang++）、b31 探针两编译器 rc=0、12/12 多模式、ctest 24/24、负向 26/26、门禁全 PASS；Win32 实机矩阵已由 lead 三机矩阵复测（win11 MSVC x64/x86，5/5）。
 - 2026-12-21，worker-4（task-148 收尾复核）：同步跨平台预验证线程的并发更新——`future.hpp` 仅注释 +2 行（`~` 语义为 int 按位取反、libc++ 掩码到 3 位、测试不跨 stdlib 对拍），`concurrency_cxx14_constexpr_test.cpp` 的 `~` 断言改为本库 `-2/-3/-4` 与 `_enum` 自洽（635→638 行，5 TEST；static_assert 共 149 处，并发断言更新前后数量不变）；更新本报告/契约计数与行号（公开头 8140 行、`future.hpp` 4833、3 公开头 +70/−30、`_all_bits` `:214`、CONTRACT `:490`、`launch` `:217-218`/`:223-322`、`future_status` `:333-334`、`future()`/`shared_future()` `:2504`/`:2559`、`get()` 适配 `:2408-2447`、`mutex`/`once_flag` `#else` 分支 `:101-110`/`:1111-1124`），契约当时为 +66/−5/399 行（当前见下条）；在持久构建 `/home/wpx/桌面/tmp/cxx14-116-worker4` 重链并复跑三模块 58/58 PASS（chrono 18、bitset 16、concurrency 24；含并发更新后的 chrono/concurrency TU），`clang++` 严格编译+运行 concurrency 新 TU 5/5 与 chrono 新 TU 5/5，三模块 purity/contract/negative 与 repo-wide 门禁保持 PASS；`docs/验证/1.1.6/chrono.md` 同步 474 行与测试行号。
 - 2026-12-21，worker-4（`task-159`，lead 派发）：按「本地 GCC 6.4 参考源码为唯一基准」统一本报告与 `docs/test-contract/concurrency.md` 的 oracle 口径——删除/改写「宿主 `::std` 枚举值对拍」「libc++ 掩码差异」「`~` 跨 stdlib 差异」表述，改为 GCC 6.4 出处（`future:65-71`、`future:127-152`、`future:164-169`、`condition_variable:62`）与数值基准表（`launch` `async=1`/`deferred=2`、`any=3` 本库扩展、`~` int 取反 `-2/-3/-4`；`future_errc` 1/2/3/4；`future_status` 0/1/2；`cv_status` 0/1），宿主 `::std` 降为「标准强制可观察语义的补充对照（非基准）」；按当前树实测同步（测试 **642 行**/5 TEST/149 `static_assert`/46 `EXPECT_`/CONTRACT `:490`/`#include <chrono>` `:51`/TEST 行号 491/532/566/580/616、`CarrierValuesMatchGcc64Reference`、契约 **409 行/+78/−7**、`_all_bits` `:214`、`future()`/`shared_future()` `:2504`/`:2559`、`launch` `:217-218`/`:223-322`、`future_status` `:333-334`、`launch` 位运算 `:223-322`）；同步修改 `future_status` 取值基准（`ready=0,timeout=1,deferred=2`，按 GCC 6.4 `future:164-169`）与 `future_errc` 基准（1/2/3/4，按 `future:65-71`）；macOS/win/centos 预验证统一记「待预验证/已知原因」，不引用旧结果；复跑：当前 642 行 TU 重链 rc=0、直接运行 5/5、ctest 单目标 PASS、ctest 24/24（real 4.90s）、clang++ 严格编译+链接+运行 5/5、purity 16 项 FAIL 0、includes PASS、contract 5 项 FAIL 0、`git diff --check` rc=0；基线复测当前 642 行 TU → 141 error（48 not literal）。本轮仅改 2 个文档，未改代码/测试。

@@ -1,8 +1,8 @@
-## 1.1.6（开发中，未发布）
+## 1.1.6（2026-12-21）
 
-> 状态：开发中，未发布；发布日期、最终测试计数、三机严格验证结果与 tag 由 lead 在 release 冻结时补全（本机全量构建/ctest 已由 lead 于 2026-12-21 15:06 实跑：847/847 targets、416/416，1 skipped `api_inventory_guard`）。版本号仍以 `include/cxx14/version.hpp`（`1.1.5` / `10105`）为准。
+> 状态：已发布（2026-12-21）。发布源码提交 `5c568d4c`（在 `61cfd8c6` 之上修复 MSVC x86 atomic 8 字节 load 的只读对象访问违例）；`include/cxx14/version.hpp` = `1.1.6` / `10106`；tag `1.1.6`（annotated）指向 `main` 发布合并提交。三机八配置 **3072 项次全部通过**（`centos6` 二配置各 327，现代六配置各 403）；本机全量 `build-1.1.6-lead` **847/847 targets、ctest 416/416（1 skipped `api_inventory_guard`）**。
 
-接口属性审查第六轮：**`constexpr` / `auto` / 返回类型**，覆盖全部 20 个模块；当前在 `ver116/integration` 开发。20 模块报告已齐（`docs/验证/1.1.6/`，索引 `docs/验证/1.1.6/README.md`）；计划与审查范围见 `docs/1.1.6计划书.md`、`接口属性审查范围.md`。
+接口属性审查第六轮：**`constexpr` / `auto` / 返回类型**，覆盖全部 20 个模块；集成于 `ver116/integration`。20 模块报告已齐（`docs/验证/1.1.6/`，索引 `docs/验证/1.1.6/README.md`）；计划与审查范围见 `docs/1.1.6计划书.md`、`接口属性审查范围.md`。
 
 ### P0 修复
 
@@ -11,7 +11,7 @@
 - `atomic`：公开 atomic 特化的 `constexpr` 值构造整体缺失（A-ATOMIC-1.1.6-001），已修复并测试锁定；P1-B 新增 B-1（C++11 档宏为空）。
 - `bitset`：GCC 6.4 的 C++14 `constexpr` 站点 32 处被整体剥除（A-BITSET-1.1.6-001），已修复并由编译期/运行期测试锁定；B #56。
 - `chrono`：宏窗口 `#define constexpr` 在全部语言模式静默清空 `constexpr`，C++14 公开 API 无法常量求值（`chrono.hpp`/`ratio.hpp` 同源，2 头）→ 自指宏 + `CXX14_DETAIL_CONSTEXPR` 恢复；B3 登记 C++11 档边界。
-- `concurrency`：恢复 28 处 C++14 `constexpr`（锁标签 6、`cv_status` 2、`future_errc` 2、`launch` 16、`future_status` 2）并给 `launch::_enum` 增 `_all_bits = -1`；**`mutex()`/`once_flag()` 的 C++14 `constexpr`（平台依赖，B #31）已由 `task-130`（worker-4）在 1.1.6 内收口**：三 OS `gthread.hpp` 静态初始化宏 + `concurrency_backend` `mutex_init_value`/`cond_init_value` + `mutex.hpp` `#if CXX14_TT_CXX14` 分支 + 平凡析构；POSIX 与 SINGLE 后端已实测，Win32 路径仅静态编译推理；保留 3 项边界（锁标签 `noexcept`、C++11 档、Win32 实机），详见 `docs/验证/1.1.6/concurrency.md`。
+- `concurrency`：恢复 28 处 C++14 `constexpr`（锁标签 6、`cv_status` 2、`future_errc` 2、`launch` 16、`future_status` 2）并给 `launch::_enum` 增 `_all_bits = -1`；**`mutex()`/`once_flag()` 的 C++14 `constexpr`（平台依赖，B #31）已由 `task-130`（worker-4）在 1.1.6 内收口**：三 OS `gthread.hpp` 静态初始化宏 + `concurrency_backend` `mutex_init_value`/`cond_init_value` + `mutex.hpp` `#if CXX14_TT_CXX14` 分支 + 平凡析构；POSIX 与 SINGLE 后端已实测，Win32 路径经 win11 MSVC x64/x86 真机 ctest 验证（5/5）；保留 2 项边界（锁标签 `noexcept`、C++11 档），详见 `docs/验证/1.1.6/concurrency.md`。
 - `container`：`array` 的 C++14 `constexpr` 面整体缺失（A-CONTAINER-1.1.6-001）、`get` 三个重载缺 `noexcept`（1.1.5 补遗，A-CONTAINER-1.1.6-002）、`cxx14::min`/`max` 四载缺 `constexpr`（A-CONTAINER-1.1.6-003），均已修复并测试锁定。
 - `error`：`error_category()` 默认构造缺 `constexpr`（`system_error.hpp:258`）已恢复；`auto`/`decltype(auto)`/尾置返回/返回类型 0 偏离。
 - `functional`：28 个标准函数对象 `operator()` 的 `constexpr` 被静默去掉（9 透明 + 19 非透明；`function_objects.hpp` 10 处 + 跨写域 `detail/container/functional.hpp` 20 处，均已修复并通过常量求值探针）。
@@ -23,20 +23,28 @@
 - `type_traits`：`integral_constant<T, v>::value` 在 C++11+ 档补 `constexpr`（修复非整型字面非类型模板实参及 `value` 参与常量表达式的场景）；B-3 按 lead 裁决补 `noexcept`（C++11+ 档）；auto/尾置返回公开 API 0 处涉及。
 - 其余模块 `cstddef`/`cstdint`/`typeindex`/`umbrella-version`/`utility`/`variadic` P0 = 0，审计结论见各模块报告（`utility` 另补齐 42 处 C++14 常量表达式属性遗漏：`pair.hpp` 19 + `utility.hpp` 23，无 P0；`umbrella-version` 确认 1.1.5 chrono 宏窗口根因位于 chrono/ratio/concurrency 头，由对应 worker 修复）。
 
+### 跨平台严格验证修复
+
+- `cstdint` C++14 类型对拍（B4）：MSVC LLP64 上 `INT*_MAX` 宏类型与 `int64_t`/`uint64_t` 不一致；测试改用内部 `int64_t`/`uint64_t` 别名（`long long`/`unsigned long long`），按 GCC 6.4 参考语义登记实现定义边界，不改库 API。
+- `functional`/`smart_ptr`/`type_traits` 对拍校准：MSVC `has_is_transparent`、`unique_ptr` 可转换性断言、macOS GCC 14 非 const 引用 NTTP 按 GCC 6.4 参考语义与边界登记调整测试；未改公开接口。
+- `iterator`：MSVC x64 `back_insert_iterator` 别名赋值丢值（期望 7 实得 6），`back_insert_iterator::operator*` 改为别名安全写法（仍返回代理引用，行为不变）。
+- `atomic`（`5c568d4c`）：MSVC x86 8 字节 `load` 的 `_InterlockedCompareExchange64` 会写只读 `constexpr` 对象；改用 `__iso_volatile_load64` + `_ReadWriteBarrier()`，x64 分支不变；全量重建 x86 后 **403/403**。
+- GCC 6.4 统一参考基准（用户 m08568）：`chrono::high_resolution_clock::is_steady`、`future_errc` 枚举值、`launch` 位运算、`pointer_safety` 可选设施统一锁 `third_party/gcc-6.4/`；`launch::operator^` 对拍笔误 `3→2` 已修正。
+
 ### 测试、报告与门禁
 
 - 20/20 模块报告齐全（`docs/验证/1.1.6/`，索引 `docs/验证/1.1.6/README.md`）；各模块按 P0 补正/负向测试并新增 C++14 标准模式对拍 TU（`tests/cxx14/` 由 55 增至 76 个 TU，+21 个新文件；工作树实测，已随 lead 全量 `build-1.1.6-lead` 复核）；测试/负向用例的执行与新增明细见各模块报告 §6/§7。
-- 测试计数（独立 `/tmp` 配置 `ctest -N` 实测；lead 本地全量 `build-1.1.6-lead` 已实跑 847/847 targets、ctest 416/416、1 skipped `api_inventory_guard`，2026-12-21 15:06，与本计数口径一致）：**403** = 单元 269 + 集成 17 + 回归 41 + C++14 标准模式 76；旧编译器（CentOS 6）按语言能力裁减 76 个 C++14 TU，预计 **327**；`+13 infra = 416`；coverage 门禁追加 1 项 = **417**。
+- 测试计数（独立 `/tmp` 配置 `ctest -N` 实测；lead 本地全量 `build-1.1.6-lead` 已实跑 847/847 targets、ctest 416/416、1 skipped `api_inventory_guard`，2026-12-21 15:06，与本计数口径一致）：**403** = 单元 269 + 集成 17 + 回归 41 + C++14 标准模式 76；旧编译器（CentOS 6）按语言能力裁减 76 个 C++14 TU，**实测 327**（二配置各 327/327）；`+13 infra = 416`；coverage 独立配置 417（本轮未跑）。
 - 契约：`docs/test-contract/` 各模块已按 1.1.6 同步（task-124；`smart_ptr.md` 由 task-137 复核同步）；`check_contract_refs.py` 各模块对账结果见各报告/回执。
-- 门禁：各模块独立执行 `tools/test_purity.py --gate`（R1–R16）、`check_contract_refs.py`、负向用例、includes/license/layout/platform 等，结果见各模块报告 §6；收尾阶段 repo-wide 门禁复核记录（`docs/验证/1.1.6/umbrella-version.md` §4）：`test_purity.py --repo . --module cxx14 --gate` 16/16 PASS、`check_contract_refs.py --repo .` 23 项 FAIL 0、`check_license_headers.py --repo .` total=935/derived=68/self=867/bad=0、`check_layout.py` 通过（160 头）、`platform_guard.py` 10 项 FAIL 0；coverage 门禁与最终全仓门禁仍由 lead 集成冻结时统一执行（**待填**）。
+- 门禁：各模块独立执行 `tools/test_purity.py --gate`（R1–R16）、`check_contract_refs.py`、负向用例、includes/license/layout/platform 等，结果见各模块报告 §6；收尾与发布冻结 repo-wide 门禁复核记录：`test_purity.py --repo . --gate` 16/16 PASS、`check_contract_refs.py --repo .` 23 项 FAIL 0、`check_license_headers.py --repo .` total=935/derived=68/self=867/bad=0、`check_layout.py` 通过（160 头）、`platform_guard.py` 10 项 FAIL 0（2026-12-21 发布冻结复核）；coverage 门禁（417 配置）本轮未执行。
 
 ### 验证
 
 - 本机全量构建/ctest（lead `build-1.1.6-lead`，2026-12-21 15:06）：**847/847 targets、ctest 416/416（1 skipped `api_inventory_guard`）**；测试计数口径 403 = 269 单元 + 17 集成 + 41 回归 + 76 C++14，+13 infra = 416。
-- 三机严格验证（`centos6` GCC 4.4.7 / Clang 3.4.2、`win11` MSYS2 GCC / Clang / MSVC x64 / x86、`macos` AppleClang / Homebrew GCC；O2 + 全量 ctest）：**待填**；报告 `docs/验证/1.1.6-three-machine.md`（待生成）。
+- 三机严格验证（`centos6` GCC 4.4.7 / Clang 3.4.2、`win11` MSYS2 GCC / Clang / MSVC x64 / x86、`macos` AppleClang / Homebrew GCC；O2 + 全量 ctest）：**8/8 配置通过，合计 3072 项次全部通过、0 failed、0 skipped**；`centos6` 二配置各 327/327，现代六配置各 403/403；源码提交 `5c568d4c`。详见 `docs/验证/1.1.6-three-machine.md`。
 - 各模块独立轻量验证（红→绿探针、C++14 对拍 TU、unit/regression/negative、purity/契约/负向门禁）：已由各 worker 在本机真实执行并记录于 `docs/验证/1.1.6/<module>.md`（g++ 15.2.0 / clang++ 22.1.2，Ubuntu 26.04.1 LTS x86_64）；**不替代**全量构建/三机验证。
-- 未执行项：三机/MSVC/32 位/ARM 实机、GCC 6.4 实机（仅源码对照）、coverage 门禁、最终全仓门禁等（逐项见各模块报告 §6/§7；全量 `build-1.1.6`/ctest 已由 lead 于 `build-1.1.6-lead` 实跑，见上）。
-- 版本 bump / tag：**待填**（当前 `include/cxx14/version.hpp` 仍为 `1.1.5` / `10105`；tag `1.1.6` 待打）。
+- 未执行项：GCC 6.4 实机（仅源码对照）、coverage 门禁（417 配置）、Win32 并发后端逐路径独立审计、macOS 15/pad 历史五机、ARM 实机等（逐项见各模块报告 §6/§7 与 `docs/验证/1.1.6-three-machine.md` §4）。
+- 版本 bump / API 快照：`include/cxx14/version.hpp` 已 bump 至 `1.1.6` / `10106`；`docs/API分析/api-surface/**` 已按 1.1.6 源码重生成（reference 3973 行 / target 4639 行）；tag `1.1.6` 在发布合并提交上打 annotated tag。
 
 ## 1.1.5（2026-12-21）
 
