@@ -19,6 +19,8 @@
 #include <cstdlib>
 #include <new>
 
+#include "support/allocator_replacement_spec.hpp"
+
 namespace algorithm_test_allocation
 {
 
@@ -45,7 +47,7 @@ std::size_t& failure_min_bytes() { return failure_threshold(); }
 } // namespace algorithm_test_allocation
 
 // 全局分配器替换（C++98 标准签名）：守卫关闭时等价于 ::operator new/delete。
-void* operator new(std::size_t size) throw(std::bad_alloc)
+void* operator new(std::size_t size) CXX14_SUPPORT_ALLOCATION_THROW_SPEC
 {
   if (algorithm_test_allocation::failure_enabled()
       && size >= algorithm_test_allocation::failure_min_bytes())
@@ -60,7 +62,7 @@ void operator delete(void* memory) throw()
   std::free(memory);
 }
 
-void* operator new[](std::size_t size) throw(std::bad_alloc)
+void* operator new[](std::size_t size) CXX14_SUPPORT_ALLOCATION_THROW_SPEC
 {
   if (algorithm_test_allocation::failure_enabled()
       && size >= algorithm_test_allocation::failure_min_bytes())

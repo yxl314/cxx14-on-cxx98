@@ -56,7 +56,8 @@
       "cxx14_std14"
     ],
     "support_allowed_headers": [
-      "support/timing_handshake.hpp"
+      "support/timing_handshake.hpp",
+      "support/allocator_replacement_spec.hpp"
     ],
     "oracle_headers": [
       "algorithm",

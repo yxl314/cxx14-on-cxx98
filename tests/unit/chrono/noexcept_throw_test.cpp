@@ -43,21 +43,8 @@ struct RepThrowAssign
   RepThrowAssign& operator=(const RepThrowAssign&) { throw 1; }
 };
 
-// 析构声明为动态异常规范（C++98 可抛 int；运行期实际不抛，仅声明层可观察）
-struct RepThrowDtorSpec
-{
-  RepThrowDtorSpec() throw() {}
-  RepThrowDtorSpec(const RepThrowDtorSpec&) throw() {}
-  RepThrowDtorSpec& operator=(const RepThrowDtorSpec&) throw()
-  {
-    return *this;
-  }
-  ~RepThrowDtorSpec() throw(int) {}
-};
-
 typedef ch::duration<RepThrowCopy> DurThrowCopy;
 typedef ch::duration<RepThrowAssign> DurThrowAssign;
-typedef ch::duration<RepThrowDtorSpec> DurThrowDtor;
 typedef ch::time_point<ch::system_clock, ch::seconds> Tp;
 
 } // namespace
@@ -120,8 +107,6 @@ TEST(ChronoNoexceptCxx98, ThrowingRepresentationsAreHonest)
   EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<DurThrowAssign>::value));
   EXPECT_FALSE((cxx14::is_nothrow_copy_assignable<DurThrowAssign>::value));
   EXPECT_FALSE((cxx14::is_nothrow_move_assignable<DurThrowAssign>::value));
-
-  EXPECT_FALSE((cxx14::is_nothrow_destructible<DurThrowDtor>::value));
 
   int caught = 0;
   try

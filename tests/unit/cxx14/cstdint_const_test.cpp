@@ -169,10 +169,12 @@ TEST(CstdintConst, IntegralCategorySignAndWidthAttributes)
 TEST(CstdintConst, ConstAndVolatileObjectsAreUsable)
 {
   // const / volatile / const volatile 标量对象：可定义、可拷贝、可比较、可传参。
-  const cxx14::int64_t ci = INT64_MAX;
+  const cxx14::int64_t int64_max_value =
+      static_cast<cxx14::int64_t>(cxx14::uint64_t(-1) / 2);
+  const cxx14::int64_t ci = int64_max_value;
   cxx14::int64_t copy_of_ci = ci;
   EXPECT_TRUE(copy_of_ci == ci);
-  EXPECT_EQ(INT64_MAX, int64_echo(ci));
+  EXPECT_EQ(int64_max_value, int64_echo(ci));
   EXPECT_TRUE(ci > 0);
 
   volatile cxx14::uint32_t vu = UINT32_MAX;
@@ -181,8 +183,10 @@ TEST(CstdintConst, ConstAndVolatileObjectsAreUsable)
   vu = static_cast<cxx14::uint32_t>(0);
   EXPECT_EQ(static_cast<cxx14::uint32_t>(0), vu);
 
-  const volatile cxx14::intptr_t cvi = INTPTR_MIN;
-  EXPECT_EQ(INTPTR_MIN, static_cast<cxx14::intptr_t>(cvi));
+  const cxx14::intptr_t intptr_min_value =
+      static_cast<cxx14::intptr_t>(static_cast<cxx14::uintptr_t>(-1) / 2 + 1);
+  const volatile cxx14::intptr_t cvi = intptr_min_value;
+  EXPECT_EQ(intptr_min_value, static_cast<cxx14::intptr_t>(cvi));
 
   // 取址：地址类型携带对象的 cv 限定（编译期即验证）。
   const cxx14::int64_t *pci = &ci;
@@ -201,19 +205,11 @@ TEST(CstdintConst, ConstAndVolatileObjectsAreUsable)
 // CONTRACT: cxx14:18
 TEST(CstdintConst, LimitsMacrosMatchWidthsAndConstantTypes)
 {
-  // 边界值关系（与宽度一致，不依赖具体实现宽度）。
+  // 8/16/32 位边界值关系（32 位宏在 LLP64 不会展开 long long）；
+  // 64 位/最大宽度宏语义由 tests/cxx14/cstdint/cstdint_macro_cxx14_test.cpp 覆盖。
   EXPECT_EQ(-INT8_MAX - 1, INT8_MIN);
-  EXPECT_EQ(-INT64_MAX - 1, INT64_MIN);
   EXPECT_EQ(127, INT8_MAX);
   EXPECT_EQ(255, UINT8_MAX);
-  EXPECT_TRUE(UINT64_MAX == (cxx14::uint64_t)-1);
-  EXPECT_TRUE(INT64_MAX == (cxx14::int64_t)(((cxx14::uint64_t)-1) >> 1));
-  EXPECT_TRUE(UINTMAX_MAX == (cxx14::uintmax_t)-1);
-  EXPECT_TRUE(INTMAX_MAX == (cxx14::intmax_t)(((cxx14::uintmax_t)-1) >> 1));
-  EXPECT_TRUE(UINTPTR_MAX == (cxx14::uintptr_t)-1);
-  EXPECT_TRUE(INTPTR_MAX == (cxx14::intptr_t)(((cxx14::uintptr_t)-1) >> 1));
-  EXPECT_TRUE(SIZE_MAX == (cxx14::size_t)-1);
-  EXPECT_TRUE(PTRDIFF_MIN == -PTRDIFF_MAX - 1);
 
   // least/fast 宏至少覆盖 N 位范围。
   EXPECT_GE(INT_LEAST8_MAX, 127);
@@ -228,23 +224,15 @@ TEST(CstdintConst, LimitsMacrosMatchWidthsAndConstantTypes)
   EXPECT_GE(UINT_FAST16_MAX, 65535UL);
   EXPECT_GE(UINT_FAST32_MAX, 4294967295UL);
 
-  // 常量构造宏展开出的整型常量宽度与目标类型一致（LP64/ILP32/LLP64 均成立）。
-  EXPECT_EQ(sizeof(cxx14::int64_t), sizeof(INT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uint64_t), sizeof(UINT64_C(0)));
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(0)));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(0)));
+  // 64 位/最大宽度常量构造宏的宽度与符号性由 C++14 测试覆盖。
 }
 
 // CONTRACT: cxx14:18
 TEST(CstdintConst, CrossModuleSizeTypesMatchCstddef)
 {
   // cxx14::size_t / ptrdiff_t（cstddef 模块）与宿主类型同一；
-  // cstdint 的 SIZE_MAX / PTRDIFF_* 与之数值一致。
+  // SIZE_MAX/PTRDIFF_* 宏语义由 C++14 测试覆盖（LLP64 严格档不展开 64 位宏）。
   EXPECT_TRUE((bool)(same_type<cxx14::size_t, ::size_t>::value));
   EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, ::ptrdiff_t>::value));
   EXPECT_TRUE((bool)(same_type<const cxx14::size_t, const ::size_t>::value));
-  EXPECT_TRUE(SIZE_MAX == (cxx14::size_t)-1);
-  EXPECT_TRUE((cxx14::size_t)PTRDIFF_MAX == (((cxx14::size_t)-1) >> 1));
-  EXPECT_EQ(sizeof(cxx14::size_t), sizeof(SIZE_MAX));
-  EXPECT_EQ(sizeof(cxx14::ptrdiff_t), sizeof(PTRDIFF_MAX));
 }

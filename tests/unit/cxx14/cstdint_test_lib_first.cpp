@@ -47,12 +47,6 @@ int lib_header_first_probe()
     return 0;
   if (UINT32_MAX != 4294967295U)
     return 0;
-  if (SIZE_MAX != static_cast<std::size_t>(-1))
-    return 0;
-  if (PTRDIFF_MAX != static_cast<std::ptrdiff_t>(
-          static_cast<cxx14::uintptr_t>(-1) >> 1))
-    return 0;
-
   // 64 位/最大宽度族：只锁已定义（见文件头严格档口径）。
   if (!CSTDINT_TEST_MACRO_DEFINED((INT64_MAX)))
     return 0;

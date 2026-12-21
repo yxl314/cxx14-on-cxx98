@@ -19,7 +19,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
-#include <list>
+#include <deque>
 #include <vector>
 
 #include <cxx14/cstddef.hpp>
@@ -251,10 +251,10 @@ TEST(AlgorithmConstCv, HostStdConstIteratorInterop)
   EXPECT_EQ(11, cxx14::accumulate(chost.begin(), chost.end(), 0));
   EXPECT_FALSE(cxx14::is_sorted(chost.begin(), chost.end()));
 
-  std::list<int> host_list(host.begin(), host.end());
-  const std::list<int>& chost_list = host_list;
+  std::deque<int> host_list(host.begin(), host.end());
+  const std::deque<int>& chost_list = host_list;
   EXPECT_EQ(2, cxx14::count(chost_list.begin(), chost_list.end(), 1));
-  std::list<int>::const_iterator host_min =
+  std::deque<int>::const_iterator host_min =
       cxx14::min_element(chost_list.begin(), chost_list.end());
   EXPECT_EQ(1, *host_min);
   EXPECT_EQ(1, cxx14::distance(chost_list.begin(), host_min));

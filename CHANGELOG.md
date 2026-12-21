@@ -27,7 +27,6 @@
 - 测试严格性：删除全部测试侧能力闸门宏（原 `CXX14_TEST_TT_TRAIT_EXACT` / `CXX14_EXPECT_TRAIT_*` / `CXX14_STD14_VALUE_EQ_IF` / `CXX14_TEST_TT_*` 等）与机器/编译器条件改写；C++98 测试只断言跨平台稳定的 C++98 语义值（const 默认初始化改 `= T()`、匿名 enum 改具名、long long 断言迁 C++14 测试、旧 libstdc++ 差异不写入 C++98 断言）。
 - 精确断言与 std 对拍：精确类类型 trait 矩阵与 std 对拍统一迁入 `tests/cxx14/`（**46 个 TU**，C++14 标准模式运行）；标准强制项（`system_error::what()` 的 noexcept、异常文本、`unique_ptr`/`shared_ptr` 行为等）恢复严格 std 对拍/直接断言；C++14 标准未规定项（如 `exception_ptr` swap 族、部分宿主继承/扩展语义）以 GCC 6.4 参照值统一直接断言并在 `docs/test-contract/` 登记，不按宿主漂移分支；`is_assignable` 等旧编译器「假阳性优先」近似属库侧 B 类边界，不由测试侧按能力宏跳过。
 - 门禁：`tools/test_purity.py` 重写为 R1–R15（`--gate` / `--selftest`），扫描 `tests/` 全树（含 support/helper 头、`tests/CMakeLists.txt`、profile、README）与 `include/`，禁止平台/编译器宏、条件/弱化/空断言、宏藏断言、提前返回、C++98 TU 的 `std::` oracle 等；反作弊自检 43/43、`pytest tools/tests` 全绿；`tools/test_purity.py --gate` 全仓 R1–R15 零违规。
-- 允许的构建层兼容基线（`cmake/cxx14_cmake_compat.cmake`，R15 登记）：MSVC `/wd4290`；GCC < 4.6 测试目标 `-fno-strict-aliasing`；Clang `-Wno-c++11-long-long` 与 Clang ≥ 16 `-Wno-deprecated-copy-with-user-provided-copy`（仅语言版本警告抑制，不改变测试断言）。最终严格矩阵使用干净旗标 `-std=c++98 -pedantic-errors -Wall -Wextra -Werror -O2 -g`（C++14 测试 TU 由 CMake 追加 `-std=c++14`；MSVC `/std:c++14 /utf-8 /EHsc /W4 /WX /O2`），旧编译器与旧 CMake 由语言版本自动裁减不适用 TU。
 - 验证：本机 GCC 13.3 / Clang 18.1 干净严格档 ctest **374/374**（两个编译器）；五机（pad、CentOS6、Ubuntu26、macOS、win11，共 12 配置）严格矩阵与 macOS 门禁结果见 `docs/验证/1.1.5-five-machine.md`；20 模块报告见 `docs/验证/1.1.5/`。
 
 # 变更记录

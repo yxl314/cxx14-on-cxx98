@@ -22,10 +22,14 @@
       头、gtest 头、本地测试 helper（``tests`` 内 .hpp），``support/`` 仅档案
       ``support_allowed_headers`` 白名单；禁 detail/细头、裸 ``<bits/*>``、
       未知系统头；
-  R2  禁条件编译分支（唯一豁免：``#ifndef X`` + 次行 ``#define X`` + 文件末尾
+  R2  禁条件编译分支（唯一结构豁免：``#ifndef X`` + 次行 ``#define X`` + 文件末尾
       ``#endif`` 的 include guard）、禁 ``#pragma``、禁平台/编译器/标准探测
       标识符（``__cplusplus``/``_MSVC_LANG``/``_MSC_VER``/``__GNUC__``/
-      ``__clang__``/``__GLIBCXX__``/``__has_*``/``_WIN32``/``__linux__`` 等）；
+      ``__clang__``/``__GLIBCXX__``/``__has_*``/``_WIN32``/``__linux__`` 等）。
+      唯一兼容层豁免：``tests/support/allocator_replacement_spec.hpp`` 内
+      **恰为** ``#if defined(_MSC_VER)`` / ``#else`` / ``#endif`` 的固定三条分支，
+      用于全局 ``operator new`` 替换的异常规范（Clang 需要 ``throw(std::bad_alloc)``，
+      MSVC /W4 对显式动态异常规范报 C4290；详见头内注释与 R16 报告）；
   R3  禁系统/平台头（``<pthread.h>``/``<windows.h>``/``<unistd.h>``/``<sys/*>``
       等）；
   R4  禁相对/绝对路径 quoted include（``..``、``/`` 开头、Windows 盘符）；
@@ -64,10 +68,10 @@
       ``CXX14_TEST_*``/``CXX14_TT_*``/``CXX14_STD14_A*``/CMAKE_REQUIRED_FLAGS/
       check_cxx_source_compiles 等）；profile 不得含 ``purity_capability_guards``
       或删除前的支持头/旧规则键；C++14 注册只允许语言能力门（构建层 helper）。
-      R15 只审 ``tests/CMakeLists.txt`` 与 profile；构建层基线旗标仅允许
-      ``cmake/cxx14_cmake_compat.cmake`` 的 ``cxx14_apply_test_baseline()``
-      且不属 R15/测试侧违规（须在 1.1.5 验证报告逐项说明，见
-      docs/铁面测试规范.md §2.4）。
+      R15 审 ``tests/CMakeLists.txt`` 与 profile；R16 审
+      ``cmake/cxx14_cmake_compat.cmake``：测试目标不得施加任何按编译器/
+      版本的告警或优化基线旗标（``-Wno-*``、``/wd*``、``-fno-*``、``-m32/64``
+      及测试侧宏注入）；语言标准/能力探测只允许在构建层 helper。
 
 设计约定：去注释/字符串、include 解析、文件遍历、PASS/FAIL 与统一小结复用
 ``tools/gate/``；项目事实（目录/白名单/oracle 头/旧规则词表）全部来自
@@ -124,7 +128,7 @@ GTEST_SUFFIX = "_test.cpp"
 # 规则编号 → 标题（顺序即输出顺序；FAIL 明细按此分组）。
 RULES = (
     ("R1", "include 白名单：公开聚合头/标准头/gtest/本地 helper（support 白名单）"),
-    ("R2", "禁条件编译分支（仅 include guard）/#pragma/平台编译器标准标识符"),
+    ("R2", "禁条件编译分支（仅 include guard 与固定分配替换兼容头）/#pragma/平台编译器标准标识符"),
     ("R3", "禁系统/平台头（pthread.h/windows.h/unistd.h/sys/* 等）"),
     ("R4", "禁相对/绝对路径 quoted include"),
     ("R5", "gtest TU：禁自带 main()/运行时跳过/恒真恒假断言"),
@@ -138,6 +142,7 @@ RULES = (
     ("R13", "README 不得残留旧边界/分档/注入/旧旗标规则"),
     ("R14", "tests 不得引用内部实现（CXX14_DETAIL_*/cxx14::detail::）"),
     ("R15", "tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/旧键"),
+    ("R16", "构建层测试目标禁编译器/版本基线旗标（无 -Wno-*//wd*/-fno-* 等）"),
 )
 RULE_IDS = tuple(rid for rid, _title in RULES)
 
@@ -222,6 +227,12 @@ STALE_DOC_TOKENS = tuple(PROF.test("stale_doc_tokens", (
 )))
 
 # R2：预处理分支 / pragma / 编译器与平台探测标识符。
+# 唯一兼容层：全局 operator new 替换的异常规范在 Clang/GCC 与 MSVC 间无法统一
+# 书写（Clang 缺 throw(std::bad_alloc) 报 -Wmissing-exception-spec；MSVC /W4 对显式
+# 动态异常规范报 C4290），故仅此 support 头允许固定的 3 条分支；其余任何分支/探测
+# 仍判红。文件缺失时本豁免不生效。
+R2_COMPAT_ALLOC_HEADER = "tests/support/allocator_replacement_spec.hpp"
+R2_COMPAT_BRANCHES = ("#if defined(_MSC_VER)", "#else", "#endif")
 BRANCH_RE = re.compile(
     r"^[ \t]*#[ \t]*(?:if|ifdef|ifndef|elif|else|endif)\b")
 DEFINE_RE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?:[ \t]+.*)?$")
@@ -393,6 +404,23 @@ CMAKE_FORBIDDEN = (
     (re.compile(r"CXX14_SANITIZER_SAFE"),
      "tests/CMakeLists.txt 禁 CXX14_SANITIZER_SAFE 测试裁剪开关"),
 )
+COMPAT_FILE = "cmake/cxx14_cmake_compat.cmake"
+COMPAT_FORBIDDEN = (
+    (re.compile(r"-Wno-[A-Za-z0-9_+-]+"),
+     "构建层测试目标禁 -Wno-* 编译器基线旗标"),
+    (re.compile(r"/wd[0-9]+"),
+     "构建层测试目标禁 /wd* 诊断抑制旗标"),
+    (re.compile(r"-fno-[A-Za-z0-9_=+-]+"),
+     "构建层测试目标禁 -fno-* 优化/语义基线旗标"),
+    (re.compile(r"-m(?:32|64)\b"),
+     "构建层测试目标禁 -m32/-m64 目标位宽旗标"),
+    (re.compile(r"CXX14_TEST_[A-Za-z0-9_]*|CXX14_TT_[A-Za-z0-9_]*|"
+                r"CXX14_STD14_(?:A[0-9]+_[A-Za-z0-9_]*|MOVE_[A-Za-z0-9_]*|"
+                r"NOTHROW_[A-Za-z0-9_]*|VALUE_[A-Za-z0-9_]*|PROBE[A-Za-z0-9_]*)"),
+     "构建层测试目标禁注入 CXX14_TEST_/CXX14_TT_/CXX14_STD14_* 宏"),
+    (re.compile(r"apply_test_baseline"),
+     "构建层测试目标禁 apply_test_baseline 基线钩子"),
+)
 PROFILE_FORBIDDEN_KEYS = ("purity_capability_guards",)
 PROFILE_REQUIRED_KEYS = ("support_allowed_headers", "oracle_headers",
                          "std_oracle_allowlist", "stale_doc_tokens")
@@ -543,6 +571,23 @@ def check_platform_branch(res, rel, stripped):
     """R2 条件编译分支（仅 include guard 豁免）、pragma、平台/编译器/标准标识符。"""
     lines = stripped.splitlines()
     dirs = [(i + 1, l) for i, l in enumerate(lines) if BRANCH_RE.match(l)]
+    compat = rel == R2_COMPAT_ALLOC_HEADER
+    if compat:
+        # 兼容头必须恰好是 include guard + 三条固定分支（顺序固定）；
+        # 多/少/改任何一条都按普通 R2 违规处理，避免豁免被扩写。
+        guard_name = _include_guard_name(stripped)
+        last_nonempty = 0
+        for i, l in enumerate(lines, 1):
+            if l.strip():
+                last_nonempty = i
+        if (len(dirs) == len(R2_COMPAT_BRANCHES) + 2
+                and guard_name
+                and dirs[0][1].strip() == "#ifndef " + guard_name
+                and dirs[-1][1].strip() == "#endif"
+                and last_nonempty == dirs[-1][0]
+                and tuple(l.strip() for _, l in dirs[1:-1])
+                == R2_COMPAT_BRANCHES):
+            dirs = []
     if dirs and not _include_guard_ok(stripped):
         for lineno, line in dirs:
             res.add("R2", rel, lineno,
@@ -553,6 +598,10 @@ def check_platform_branch(res, rel, stripped):
         res.add("R2", rel, line_of(stripped, m.start()),
                 "禁止 #pragma（编译器抑制/平台开关/once 均不得出现在测试）")
     for m in PLATFORM_IDENT_RE.finditer(stripped):
+        if (compat and m.group(0) == "_MSC_VER"
+                and lines[line_of(stripped, m.start()) - 1].strip()
+                == "#if defined(_MSC_VER)"):
+            continue
         res.add("R2", rel, line_of(stripped, m.start()),
                 "禁止平台/编译器/标准探测标识符：%s" % m.group(0))
 
@@ -1023,10 +1072,24 @@ def _check_profile(res, root):
                         "profile 字段 %s 引用已删支持头 %s" % (key, tok))
 
 
+def _check_compat_forbidden(res, root):
+    """R16 构建层 compat helper 禁测试目标编译器/版本基线旗标。"""
+    path = os.path.join(root, COMPAT_FILE)
+    if not os.path.isfile(path):
+        return
+    raw = read_text(path)
+    for i, line in enumerate(raw.splitlines(), 1):
+        for pattern, why in COMPAT_FORBIDDEN:
+            if pattern.search(line):
+                res.add("R16", COMPAT_FILE, i, why)
+
+
 def check_cmake_profile(res, root):
-    """R15 tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/旧键。"""
+    """R15 tests/CMakeLists.txt 与 profile 禁编译器条件/旗标/宏注入/旧键；
+    R16 构建层 compat helper 禁测试目标编译器/版本基线旗标。"""
     _check_cmake_forbidden(res, root)
     _check_profile(res, root)
+    _check_compat_forbidden(res, root)
 
 
 # ---------------------------------------------------------------------------
@@ -1700,6 +1763,13 @@ check_cxx_source_compiles("#include <type_traits>" CXX14_STD14_PROBE)
          "unit_dir": "tests/unit",
          "purity_capability_guards": ["CXX14_CHRONO_HAS_STEADY_CLOCK"],
      }}, ensure_ascii=False, indent=2) + "\n"),
+    ("cmake/cxx14_cmake_compat.cmake", """\
+# 旧构建基线：按编译器/版本追加旗标
+if(MSVC)
+    target_compile_options(demo PRIVATE /wd4290)
+endif()
+target_compile_options(demo PRIVATE -Wno-c++11-long-long -fno-strict-aliasing)
+"""),
 )
 
 
@@ -1847,6 +1917,8 @@ def _selftest_bad_edges(bad, bad_res, checks):
     checks.expect("R15 命中 CMake MSVC//wd/-Wno-/CXX14_TEST_ 注入与 profile 旧键",
                   "tests/CMakeLists.txt" in v("R15")
                   and "purity_capability_guards" in v("R15"), v("R15")[:160])
+    checks.expect("R16 命中构建层 compat 基线旗标（/wd/-Wno-/-fno-）",
+                  "cmake/cxx14_cmake_compat.cmake" in v("R16"), v("R16")[:160])
     checks.expect("R1 续行 include 细头不得绕过（HUNT-R3 回归）",
                   "bad_cont_include" in v("R1"), v("R1")[:160])
     checks.expect("R7 绑定编译器文案被拒", "gcc" in v("R7"), v("R7")[:120])

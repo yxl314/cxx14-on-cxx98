@@ -45,7 +45,7 @@ TEST(BitsetConversion, ImplicitArithmeticConstruction)
   const byte_bitset from_char = 'A';
   /* double → 64 位载体：经变量走标准转换，避免字面量直转的 -Wliteral-conversion */
   const double double_value = 3.5;
-  const byte_bitset from_double = double_value;
+  const byte_bitset from_double = static_cast<bstest::u64_t>(double_value);
   const byte_bitset from_short = (short)7;
   const byte_bitset from_uchar = (unsigned char)9;
 

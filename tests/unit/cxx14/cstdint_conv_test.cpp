@@ -385,67 +385,35 @@ TEST(CstdintConversion, BoolConversionsAreStandardImplicit)
 // CONTRACT: cxx14:18
 TEST(CstdintConversion, PointerIntegerAndMacroWidths)
 {
-  /* 指针宽度族：sizeof 与 void* 一致；极限宏宽度与类型一致 */
+  /* 指针/最大宽度类型的宿主宽度；对应 64 位宏语义由 C++14 测试覆盖。 */
   EXPECT_EQ(sizeof(void*), sizeof(cxx14::intptr_t));
   EXPECT_EQ(sizeof(void*), sizeof(cxx14::uintptr_t));
-  EXPECT_EQ(sizeof(cxx14::intptr_t), sizeof(INTPTR_MAX));
-  EXPECT_EQ(sizeof(cxx14::intptr_t), sizeof(INTPTR_MIN));
-  EXPECT_EQ(sizeof(cxx14::uintptr_t), sizeof(UINTPTR_MAX));
-  EXPECT_TRUE(type_is_signed(INTPTR_MAX));
-  EXPECT_FALSE(type_is_signed(UINTPTR_MAX));
-
-  /* 最大宽度族 */
   EXPECT_TRUE(sizeof(cxx14::intmax_t) >= 8);
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_MAX));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_MAX));
-  EXPECT_TRUE(type_is_signed(INTMAX_MAX));
-  EXPECT_FALSE(type_is_signed(UINTMAX_MAX));
-
-  /* 尺寸/差值域宏（cstddef 跨模块） */
-  EXPECT_EQ(sizeof(cxx14::size_t), sizeof(SIZE_MAX));
-  EXPECT_EQ(sizeof(cxx14::ptrdiff_t), sizeof(PTRDIFF_MAX));
-  EXPECT_EQ(sizeof(cxx14::ptrdiff_t), sizeof(PTRDIFF_MIN));
-  EXPECT_TRUE(type_is_signed(PTRDIFF_MAX));
-  EXPECT_FALSE(type_is_signed(SIZE_MAX));
-  EXPECT_TRUE(PTRDIFF_MIN < 0);
+  EXPECT_TRUE(sizeof(cxx14::uintmax_t) >= 8);
 }
 
 // CONTRACT: cxx14:18
 TEST(CstdintConversion, ConstantMacroTypesAndValues)
 {
-  /* 常量构造宏：值与宽度；32/64/max 的符号性与 least/max 目标类型一致 */
+  /* 8/16/32 位常量构造宏：值、宽度与符号性；64 位/最大宽度变体由
+     tests/cxx14/cstdint/cstdint_macro_cxx14_test.cpp 在 C++14 模式覆盖。 */
   EXPECT_EQ(1, static_cast<int>(INT8_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT16_C(1)));
   EXPECT_EQ(1, static_cast<int>(INT32_C(1)));
-  EXPECT_EQ(1, static_cast<cxx14::int64_t>(INT64_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT8_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT16_C(1)));
   EXPECT_EQ(1u, static_cast<unsigned>(UINT32_C(1)));
-  EXPECT_EQ(cxx14::uint64_t(1), static_cast<cxx14::uint64_t>(UINT64_C(1)));
-  EXPECT_EQ(1, static_cast<cxx14::int64_t>(INTMAX_C(1)));
-  EXPECT_EQ(cxx14::uint64_t(1), static_cast<cxx14::uint64_t>(UINTMAX_C(1)));
 
-  /* 宽度：8/16 常量宿主为 int（≥ 目标宽度）；32/64/max 与目标类型同宽 */
   EXPECT_TRUE(sizeof(INT8_C(1)) >= sizeof(cxx14::int_least8_t));
   EXPECT_TRUE(sizeof(INT16_C(1)) >= sizeof(cxx14::int_least16_t));
   EXPECT_TRUE(sizeof(UINT8_C(1)) >= sizeof(cxx14::uint_least8_t));
   EXPECT_TRUE(sizeof(UINT16_C(1)) >= sizeof(cxx14::uint_least16_t));
   EXPECT_EQ(sizeof(cxx14::int_least32_t), sizeof(INT32_C(1)));
   EXPECT_EQ(sizeof(cxx14::uint_least32_t), sizeof(UINT32_C(1)));
-  EXPECT_EQ(sizeof(cxx14::int_least64_t), sizeof(INT64_C(1)));
-  EXPECT_EQ(sizeof(cxx14::uint_least64_t), sizeof(UINT64_C(1)));
-  EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(1)));
-  EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(1)));
 
-  /* 32/64/max 常量符号性（8/16 宿主展开为 int，符号性随宿主，不作强断言） */
   EXPECT_TRUE(type_is_signed(INT32_C(1)));
   EXPECT_FALSE(type_is_signed(UINT32_C(1)));
-  EXPECT_TRUE(type_is_signed(INT64_C(1)));
-  EXPECT_FALSE(type_is_signed(UINT64_C(1)));
-  EXPECT_TRUE(type_is_signed(INTMAX_C(1)));
-  EXPECT_FALSE(type_is_signed(UINTMAX_C(1)));
 
-  /* 极值宏代表性值（精确宽度/least/fast/ptr/max 的二进制补码边界） */
   EXPECT_EQ(-128, static_cast<int>(INT8_MIN));
   EXPECT_EQ(127, static_cast<int>(INT8_MAX));
   EXPECT_EQ(255u, static_cast<unsigned>(UINT8_MAX));
@@ -453,11 +421,6 @@ TEST(CstdintConversion, ConstantMacroTypesAndValues)
   EXPECT_EQ(65535u, static_cast<unsigned>(UINT16_MAX));
   EXPECT_EQ(2147483647, INT32_MAX);
   EXPECT_EQ(4294967295u, UINT32_MAX);
-  EXPECT_EQ(static_cast<cxx14::int64_t>(cxx14::uint64_t(-1) / 2), INT64_MAX);
-  EXPECT_EQ(cxx14::uint64_t(-1), UINT64_MAX);
-  EXPECT_EQ(static_cast<cxx14::int64_t>(INT64_MIN), -INT64_MAX - 1);
-  EXPECT_EQ(static_cast<cxx14::int64_t>(INTMAX_MIN), -INTMAX_MAX - 1);
-  EXPECT_EQ(static_cast<cxx14::uint64_t>(UINTMAX_MAX), UINT64_MAX);
 }
 
 // CONTRACT: cxx14:18

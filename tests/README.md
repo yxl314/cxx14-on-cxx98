@@ -10,13 +10,17 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 - **R1 include 白名单**：只许公开聚合头（伞头 `cxx14/cxx14.hpp`、顶层公开头
   `cxx14/{version,cstdint,cstddef}.hpp`、模块聚合头 `cxx14/<m>/<m>.hpp`）、
   标准 C++ 头、gtest 头与 `tests` 内本地 `.hpp` helper；`tests/support/` 只放
-  profile 白名单 helper（`timing_handshake.hpp`）。禁止 detail/细头、裸
+  profile 白名单 helper（`timing_handshake.hpp`、`allocator_replacement_spec.hpp`）。
+  禁止 detail/细头、裸
   `<bits/*>` 与未知系统头。
 - **R2 无条件分支**：任何 `#if/#ifdef/#ifndef/#elif/#else` 一律禁止——唯一
-  豁免是 `#ifndef X` + 次行 `#define X` + 文件末尾 `#endif` 的 include guard；
-  禁止 `#pragma`；禁止平台/编译器/标准探测标识符（`__cplusplus`、`_MSVC_LANG`、
-  `_MSC_VER`、`_WIN32`、`__GNUC__`、`__clang__`、`__GLIBCXX__`、`__has_*`、
-  `__linux__`、`__APPLE__`、`__SIZEOF_*` 等）。
+  结构豁免是 `#ifndef X` + 次行 `#define X` + 文件末尾 `#endif` 的 include guard；
+  另对 `tests/support/allocator_replacement_spec.hpp` 放行**恰为**
+  `#if defined(_MSC_VER)` / `#else` / `#endif` 的三条固定分支（全局 `operator new`
+  替换的异常规范：Clang 需 `throw(std::bad_alloc)`，MSVC `/W4` 报 C4290、只能留空；
+  多/少/改任一条仍判红）。禁止 `#pragma`；禁止平台/编译器/标准探测标识符
+  （`__cplusplus`、`_MSVC_LANG`、`_MSC_VER`、`_WIN32`、`__GNUC__`、`__clang__`、
+  `__GLIBCXX__`、`__has_*`、`__linux__`、`__APPLE__`、`__SIZEOF_*` 等）。
 - **R3 禁系统/平台头**：`<pthread.h>`、`<windows.h>`、`<unistd.h>`、`<sys/*>` 等。
 - **R4 禁相对/绝对路径 quoted include**（`..`、`/` 开头、Windows 盘符）。
 - **R5 gtest 纪律**：禁自带 `main()`、`GTEST_SKIP()`、`DISABLED_`、打印跳过
@@ -52,14 +56,13 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 - **R14 禁内部实现**：tests 不得引用 `CXX14_DETAIL_*` 宏或 `cxx14::detail::`
   命名空间（含新 `CXX14_DETAIL_NOEXCEPT` 等库内部宏）；测试只用公开 API。
 - **R15 CMake/profile**：`tests/CMakeLists.txt` 只登记 GLOB/目标/标签/语言模式
-  与门禁（语言能力探测、源文件级 C++14 标准旗标、构建层基线旗标均调用构建层
-  helper）；禁止编译器/平台条件（`MSVC`、`CMAKE_CXX_COMPILER_ID/VERSION`）、
-  测试专用告警抑制/优化关闭/位宽/诊断屏蔽旗标、测试侧宏注入、探测辅助命令与
-  已废裁剪开关；profile 不得含已废能力守卫键。**唯一构建层基线例外**：
-  `cmake/cxx14_cmake_compat.cmake` 的 `cxx14_apply_test_baseline()` 为测试目标
-  施加的编译器基线旗标（只影响测试 TU、不改变测试源码与断言；须在 1.1.5 验证
-  报告逐项说明用途与适用编译器/版本）；此外测试 CMake 与测试源码零编译器/平台
-  条件与旗标。
+  与门禁（语言能力探测、源文件级 C++14 标准旗标调用构建层 helper）；禁止
+  编译器/平台条件（`MSVC`、`CMAKE_CXX_COMPILER_ID/VERSION`）、测试专用告警
+  抑制/优化关闭/位宽/诊断屏蔽旗标、测试侧宏注入、探测辅助命令与已废裁剪开关；
+  profile 不得含已废能力守卫键。
+- **R16 构建层测试参数**：`cmake/cxx14_cmake_compat.cmake` 不得为测试目标施加
+  任何按编译器/版本的告警抑制、优化关闭、位宽、测试侧宏注入或 `apply_test_baseline`
+  基线钩子；测试 CMake、测试源码与 helper 零编译器/平台条件与旗标。
 
 ## 2. 测试资产与命名
 
@@ -70,7 +73,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 | `tests/regression/<module>/hunt_r*_<bugid>_test.cpp` | 已修缺陷回归 | 自动 GLOB；`cxx14_public;cxx14_regression;cxx14_module_<module>` |
 | `tests/cxx14/<module>/<topic>_test.cpp` | C++14 标准模式对拍 | 自动 GLOB；`cxx14_public;cxx14_std14;cxx14_module_<module>` |
 | `tests/negative/<module>/*.cpp` | 必须编译失败的负向用例 | `tools/run_negative_tests.py` 驱动 |
-| `tests/support/` | 共享 helper 头（白名单） | `timing_handshake.hpp` |
+| `tests/support/` | 共享 helper 头（白名单） | `timing_handshake.hpp`、`allocator_replacement_spec.hpp` |
 
 - 辅助 TU：`<stem>_<xxx>.cpp`（不匹配 `*_test.cpp`）自动链接进同目录
   `<stem>_test.cpp` 目标；**必须**有同目录同名 `*_test.cpp`，否则视为孤立源
@@ -102,12 +105,9 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 - 严格告警验证只通过构建层传入标准旗标（`-DCMAKE_CXX_FLAGS=...`），测试
   CMake 与测试源码不感知编译器身份；`tests/CMakeLists.txt` 无编译器/平台
   条件、无测试侧旗标与宏注入。
-- **构建层基线旗标（R15 唯一例外）**：仅 `cmake/cxx14_cmake_compat.cmake` 的
-  `cxx14_apply_test_baseline()` 为测试目标施加 4 类编译器基线兼容项（MSVC 的
-  C4290 屏蔽、GNU<4.6 的 strict-aliasing 优化关闭、Clang 的 C++11 long-long
-  告警关闭、Clang≥16 的 deprecated-copy 告警关闭）；只影响测试 TU，不改变
-  库/测试源码、断言或测试内容，且须在 1.1.5 验证报告逐项说明用途与适用
-  编译器/版本。除该构建层函数外，测试 CMake/源码/helper 零编译器/平台旗标。
+- **无构建层测试基线旗标（R16）**：测试目标不施加任何按编译器/版本的告警
+  抑制、优化关闭、位宽或基线钩子；严格档告警由测试源码自身消除，语言标准/
+  能力探测只留在构建层 helper。
 - 时序敏感用例打 `cxx14_timing` 标签，默认并行排除、单独 `-j1` 串行运行。
 
 ## 4. 断言与 oracle 口径

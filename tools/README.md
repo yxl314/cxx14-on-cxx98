@@ -34,7 +34,7 @@ tools/
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
 | `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，不判失败；`--cpd-missing-ok` 改为 0，供旧 CTest）；工具存在时严格判 FAIL。`--profile tests` 对 `tools/tests` 使用同阈值、无例外 | `--repo . --gate [--profile gate|report|tests] [--cpd-missing-ok] [--selftest]` |
-| `test_purity.py` | 测试纯净度（铁面规则机器化，详见 `docs/铁面测试规范.md` 与 `tests/README.md`）：R1 include 白名单（公开聚合头/标准头/gtest/本地 helper；`tests/support` 仅档案白名单）；R2 禁条件编译（仅 include guard 形态豁免）、`#pragma` 与平台/编译器/标准探测标识符；R3 禁系统/平台头；R4 禁相对/绝对 include；R5 gtest 纪律（无 main/跳过/恒真恒假断言）；R6 每个 gtest TU 至少 1 个 TEST 且每个 TEST 体内至少 1 条断言（直接断言或经本地无条件断言 helper 传递）；R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关；R8 禁已删资产；R9 禁测试侧分档/能力/配置宏与静默弱化（常量条件、弱化布尔、空断言/空操作宏、宏内条件/跳过/提前 return、TEST 内提前 return；无条件断言 helper 合法）；R10 非 `tests/cxx14` 断言禁 `std::` oracle（仅数据/异常类型白名单）；R11 非 `tests/cxx14` 禁 oracle 标准头；R12 using 规则；R13 测试 README 禁残留旧规则词；R14 禁内部实现引用（`CXX14_DETAIL_*`/`cxx14::detail::`）；R15 `tests/CMakeLists.txt` 禁编译器/平台条件、测试专用旗标/宏注入、探测辅助命令与已废裁剪开关，profile 禁旧键。扫描 `tests/**/*.cpp`、`tests/**/*.hpp`（含 support/本地 helper）、`tests/unit|integration|regression|cxx14|negative`、`tests/CMakeLists.txt`、`tests/README.md`、`tests/cxx14/README.md` 与 profile | `--repo . --gate [--module m] [--json] [--selftest]` |
+| `test_purity.py` | 测试纯净度（铁面规则机器化，详见 `docs/铁面测试规范.md` 与 `tests/README.md`）：R1 include 白名单（公开聚合头/标准头/gtest/本地 helper；`tests/support` 仅档案白名单）；R2 禁条件编译（仅 include guard 形态与 `allocator_replacement_spec.hpp` 固定 `_MSC_VER` 分配器兼容分支豁免）、`#pragma` 与平台/编译器/标准探测标识符；R3 禁系统/平台头；R4 禁相对/绝对 include；R5 gtest 纪律（无 main/跳过/恒真恒假断言）；R6 每个 gtest TU 至少 1 个 TEST 且每个 TEST 体内至少 1 条断言（直接断言或经本地无条件断言 helper 传递）；R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关；R8 禁已删资产；R9 禁测试侧分档/能力/配置宏与静默弱化（常量条件、弱化布尔、空断言/空操作宏、宏内条件/跳过/提前 return、TEST 内提前 return；无条件断言 helper 合法）；R10 非 `tests/cxx14` 断言禁 `std::` oracle（仅数据/异常类型白名单）；R11 非 `tests/cxx14` 禁 oracle 标准头；R12 using 规则；R13 测试 README 禁残留旧规则词；R14 禁内部实现引用（`CXX14_DETAIL_*`/`cxx14::detail::`）；R15 `tests/CMakeLists.txt` 禁编译器/平台条件、测试专用旗标/宏注入、探测辅助命令与已废裁剪开关，profile 禁旧键。扫描 `tests/**/*.cpp`、`tests/**/*.hpp`（含 support/本地 helper）、`tests/unit|integration|regression|cxx14|negative`、`tests/CMakeLists.txt`、`tests/README.md`、`tests/cxx14/README.md` 与 profile | `--repo . --gate [--module m] [--json] [--selftest]` |
 | `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/unit/**`、`tests/integration/**`、`tests/cxx14/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 的标记载体均 FAIL）。**刻意不扫** `tests/regression`：回归用例用 `// REGRESSION:` 标记，不参与契约行覆盖统计；`tests/cxx14/**` 标记可覆盖真实 A/B 行（C++14 标准模式对拍证据） | `--repo . [--module m] [--json] [--selftest]` |
 | `fake_green_guard.py` | 反假绿：构建目录 CTest 登记 ↔ 测试源预期集合（A 构建目录/登记数；B 源未登记 FAIL；C 幽灵登记 FAIL；D infra 门禁未登记 FAIL；E 源全归属——unit/integration/regression（及 C++14 启用时 cxx14）每个 `.cpp` 必须归属测试目标或同目录 `<stem>_test.cpp` 辅助 TU，孤立源 FAIL；F CMakeCache 禁 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_A*`/`MOVE_*`/`NOTHROW_*`/`VALUE_*`/`CXX14_CHRONO_HAS_*`/`CXX14_HAS_*`/`CXX14_GTHREAD_*` 测试侧注入；G 不再有 `--exclude`/按 sanitizer/编译器裁剪，不做 oracle 配对或真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 未启用时源存在不要求登记；启用时一对一，注册不一致均 FAIL） | `--repo . --build-dir <dir> --cxx <c++> --gate [--no-compile] [--selftest]` |
 | `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫。S7（`nm -u`）区分真实宿主符号泄漏（`__gnu_cxx`/`_GLIBCXX` 专有扩展，任何平台 FAIL[A]）与 MinGW 宿主 libstdc++ 实现差异（登记 FAIL[C] 未验证、默认不计 FAIL）；`--strict-c` 恢复 C 类计 FAIL | `--repo . [--strict-c] [--selftest]` |
@@ -142,7 +142,7 @@ C++14 标准模式」语言能力门决定是否注册：`-DCXX14_ENABLE_CXX14_T
   "std14_dir": "tests/cxx14",
   "std14_cache_option": "CXX14_STD14_TESTS_ENABLED",
   "std14_labels": ["cxx14_public", "cxx14_std14"],
-  "support_allowed_headers": ["support/timing_handshake.hpp"],
+  "support_allowed_headers": ["support/timing_handshake.hpp", "support/allocator_replacement_spec.hpp"],
   "oracle_headers": ["algorithm", "functional", "type_traits", "numeric", "..."],
   "std_oracle_allowlist": ["size_t", "string", "vector", "..."],
   "stale_doc_tokens": ["..."]
@@ -162,13 +162,10 @@ C++14 标准模式」语言能力门决定是否注册：`-DCXX14_ENABLE_CXX14_T
   `cmake/cxx14_cmake_compat.cmake`）与 `tests/cxx14/**` 的源文件级 `-std=c++14`
   均由构建层 helper 施加；`tests/CMakeLists.txt` 只读取注册结果、GLOB 目标、标签
   与门禁，无编译器/平台条件、无测试侧宏注入（R15）。
-- **R15 的构建层基线旗标例外**：仅 `cmake/cxx14_cmake_compat.cmake` 的
-  `cxx14_apply_test_baseline()` 可为测试目标施加 4 类编译器基线兼容旗标（MSVC
-  `/wd4290`；GNU < 4.6 `-fno-strict-aliasing`；Clang `-Wno-c++11-long-long`；
-  Clang ≥ 16 `-Wno-deprecated-copy-with-user-provided-copy`）。它们只影响测试 TU，
-  不改变库/测试源码、断言或测试内容，与测试分层无关，须在 1.1.5 验证报告逐项说明
-  用途与适用编译器/版本；测试 CMake、测试源码与 helper 零编译器/平台旗标，R15
-  门禁审 `tests/CMakeLists.txt` 与 profile。
+- **R16 构建层测试参数**：`cmake/cxx14_cmake_compat.cmake` 不得为测试目标施加
+  任何按编译器/版本的告警或优化基线旗标（`-Wno-*`、`/wd*`、`-fno-*`、
+  `-m32/-m64`、测试侧宏注入、`apply_test_baseline` 基线钩子）。R16 门禁审该
+  compat helper；测试 CMake、测试源码与 helper 零编译器/平台旗标。
 
 ## 设计约定（新增/修改工具时遵守）
 

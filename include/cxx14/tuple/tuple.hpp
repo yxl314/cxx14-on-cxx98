@@ -1139,6 +1139,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
+
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
@@ -1232,6 +1236,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     }
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
+
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
 
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
@@ -1332,6 +1340,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
+
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
@@ -1430,6 +1442,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
+
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
 
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
@@ -1530,6 +1546,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
+
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
@@ -1628,6 +1648,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
+
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
 
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
@@ -1728,6 +1752,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
+
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
@@ -1826,6 +1854,10 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     }
 
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
+
+#if CXX14_TT_CXX11
+    _Tuple_impl(const _Tuple_impl&) = default;
+#endif
 
     _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
@@ -1966,6 +1998,9 @@ class tuple
         _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type> _Inherited;
 
 public:
+#if CXX14_TT_CXX11
+    tuple(const tuple&) = default;
+#endif
     // GCC: constexpr tuple() : _Inherited() { }
     // HUNT-R2-E-02 边界（B 类）：C++14 默认构造按 is_default_constructible<
     // _Elements> 约束参与（GCC 6.4 _TC2），C++98 无法表达：
@@ -3309,6 +3344,10 @@ template <>
 class tuple<>
 {
 public:
+#if CXX14_TT_CXX11
+    tuple() = default;
+    tuple(const tuple&) = default;
+#endif
     void swap(tuple &) CXX14_DETAIL_NOEXCEPT {}
 };
 

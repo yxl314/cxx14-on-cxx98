@@ -158,37 +158,11 @@ function(cxx14_set_test_labels name labels)
 endfunction()
 
 # ---------------------------------------------------------------------------
-# 构建层基线（铁面测试规则：测试源码与 tests/CMakeLists.txt 不得写编译器/平台
-# 条件、测试专用旗标或宏注入；必要的基线旗标/能力探测集中在构建层 helper）。
+# 构建层能力探测（铁面测试规则：测试源码与 tests/CMakeLists.txt 不得写编译器/
+# 平台条件、测试专用旗标或宏注入；语言标准/能力探测集中在构建层 helper）。
+# 注意：测试目标不施加任何按编译器/版本的告警或优化基线旗标；严格档告警必须
+# 由测试源码自身消除，相关门禁见 tools/test_purity.py R16。
 # ---------------------------------------------------------------------------
-
-# cxx14_apply_test_baseline(<test-target>)
-# 测试目标级编译器基线（只影响测试 TU，不改变库/测试源码、不按测试内容分支）：
-#   * MSVC：C++98 动态异常规范（operator new(...) throw(std::bad_alloc)）在
-#     /std:c++14 下被忽略 → C4290，/WX 升级为 C2220；C++98 标准语义是测试输入，
-#     故基线关 C4290；
-#   * GNU < 4.6：-O2 下旧 GCC 对测试里的 std::list 节点指针强转 + 库算法内联误报
-#     strict-aliasing，基线关该优化（GCC 4.9+/Clang/MSVC 不复现）；
-#   * Clang（含 Windows LLP64 目标）：C99 定宽 64 位宏在 C++98 严格档下展开
-#     long long 触发 -Wc++11-long-long；基线关该告警；
-#   * Clang >= 16：用户提供拷贝赋值 + 隐式拷贝构造触发
-#     -Wdeprecated-copy-with-user-provided-copy（库头以私有 operator= 近似 C++11
-#     =delete，属既有 C++98 表达边界）；基线关该告警。
-# 这些是构建层基线，与测试内容/断言无关；记录见 docs/验证 1.1.5 与 tests/README。
-function(cxx14_apply_test_baseline target)
-  if(MSVC)
-    cxx14_target_compile_options(${target} /wd4290)
-  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
-         AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS 4.6)
-    cxx14_target_compile_options(${target} -fno-strict-aliasing)
-  elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-    cxx14_target_compile_options(${target} -Wno-c++11-long-long)
-    if(NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS 16)
-      cxx14_target_compile_options(${target}
-        -Wno-deprecated-copy-with-user-provided-copy)
-    endif()
-  endif()
-endfunction()
 
 # cxx14_detect_cxx14_language(<outvar>)
 # C++14 语法能力探测（唯一的测试注册能力门）：真编译 C++14 语法片段，

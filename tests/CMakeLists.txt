@@ -125,8 +125,6 @@ function(cxx14_add_test_exe src)
   else()
     cxx14_set_cxx_standard(${target} 98)
   endif()
-  # 测试目标构建层基线（编译器基线旗标集中在 cmake/cxx14_cmake_compat.cmake）。
-  cxx14_apply_test_baseline(${target})
   # 测试共享辅助头（tests/support/**）与本地 helper 以相对 tests/ 路径包含。
   target_include_directories(${target} PRIVATE "${CXX14_TESTS_DIR}")
   target_link_libraries(${target} PRIVATE cxx14_smart_ptr cxx14_gtest_main)

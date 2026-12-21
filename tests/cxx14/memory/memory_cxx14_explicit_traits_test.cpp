@@ -204,3 +204,14 @@ TEST(MemoryExplicit, AllocatorArgTagConversions)
   const cxx14::allocator_arg_t *p = &cxx14::allocator_arg;
   EXPECT_TRUE(p == &cxx14::allocator_arg);
 }
+
+// 析构计数探针：读取 destroyed，固化“探针确实被观察”，并避免未使用全局告警。
+TEST(MemoryExplicit, DtorProbeCountsDestruction)
+{
+  {
+    DtorProbe probe;
+    (void)probe;
+    EXPECT_EQ(0, DtorProbe::destroyed);
+  }
+  EXPECT_EQ(1, DtorProbe::destroyed);
+}
