@@ -11,7 +11,7 @@
 
 int main()
 {
-  // NEG-EXPECT: (forming reference to void|invalid parameter type|no matching function|not declared|no member)
+  // NEG-EXPECT: (forming reference to void|invalid parameter type|no matching function|not declared|no member|cannot form a reference to 'void')
   // NEG-LINE: 透明特化 cxx14::bit_not<void> 不可实例化（C 类不提供）
   cxx14::bit_not<void> __transparent;
   (void)__transparent;

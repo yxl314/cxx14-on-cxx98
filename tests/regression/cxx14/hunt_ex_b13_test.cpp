@@ -153,8 +153,10 @@ TEST(Cxx14Regression, HuntExB13MinMaxMacrosUsableUnderUmbrella)
   EXPECT_EQ(INT16_MIN, -32768);
   EXPECT_EQ(INT32_MAX, 2147483647);
   EXPECT_EQ(UINT32_MAX, 4294967295u);
-  EXPECT_EQ(static_cast<cxx14::size_t>(SIZE_MAX),
-            static_cast<cxx14::size_t>(-1));
+  // SIZE_MAX 在 LLP64（Windows）下展开为宿主头文件的 64 位字面量；与下面的
+  // INT64_MAX/UINTMAX_MAX 同属「C++98 -pedantic 下不可展开的宿主边界」。
+  // 此处只锁已定义（见上）；其值与 size_t(-1) 的一致性由
+  // tests/cxx14/cstdint/cstdint_macro_cxx14_test.cpp 在 C++14 模式覆盖。
 
   // 64 位/最大宽度族：只锁已定义（展开 64 位字面量在 ILP32 + C++98 -pedantic
   // 下与宿主 <stdint.h> 同源地产生 -Wlong-long，本 TU 保持严格档 0 告警）。

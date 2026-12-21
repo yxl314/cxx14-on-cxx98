@@ -809,7 +809,7 @@ def test_compile_msvc_header_frontends(monkeypatch, tmp_path):
     rc, nwarn, msg = probe._compile_msvc_header("/fake/cl", "/repo", "h.hpp",
                                                 str(tmp_path))
     assert (rc, nwarn) == (0, 0) and msg == ""
-    assert "/nologo" in calls[0]
+    assert "/nologo" in calls[0] and "/utf-8" in calls[0]
 
     rc, nwarn, msg = probe._compile_msvc_header("/fake/cl", "/repo", "h.hpp",
                                                 str(tmp_path))

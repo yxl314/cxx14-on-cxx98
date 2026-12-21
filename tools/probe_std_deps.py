@@ -972,7 +972,8 @@ def _compile_msvc_header(cxx, repo_root, rel, tmpdir):
     if base.startswith("cl"):
         # cl.exe / clang-cl：MSVC 前端
         obj = os.path.join(tmpdir, "msvc_head.obj")
-        cmd = [cxx, "/nologo", "/std:c++14", "/EHsc", "/W4", "/c",
+        # 与项目构建参数一致：源文件统一 UTF-8，避免 GBK 代码页触发 C4819。
+        cmd = [cxx, "/nologo", "/std:c++14", "/utf-8", "/EHsc", "/W4", "/c",
                "/I", inc, "/Fo" + obj, tu]
     else:
         cmd = [cxx, "-std=c++98", "-Wall", "-Wextra", "-pedantic",

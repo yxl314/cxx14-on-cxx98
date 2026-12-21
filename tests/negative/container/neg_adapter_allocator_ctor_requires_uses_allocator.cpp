@@ -60,4 +60,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: no matching function|no instance of constructor matches|no viable
+// NEG-EXPECT: no matching function|no instance of constructor matches|no viable|no matching constructor

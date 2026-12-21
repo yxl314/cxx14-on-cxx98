@@ -10,7 +10,7 @@
 
 int main()
 {
-  // NEG-EXPECT: (incomplete type|incomplete|no type named)
+  // NEG-EXPECT: (incomplete type|incomplete|no type named|implicit instantiation of undefined template)
   // NEG-LINE: function<int(int*9)> 无 9 元偏特化，实例化即编译失败
   cxx14::function<int(int, int, int, int, int, int, int, int, int)> __f;
   (void)__f;

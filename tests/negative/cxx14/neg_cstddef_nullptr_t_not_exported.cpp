@@ -8,7 +8,7 @@
  * cxx14::nullptr_t（cstddef 契约 #20；C++11 关键字 nullptr 对应的类型，
  * 仅由宿主 std::nullptr_t 在 C++11+ 标准模式提供，C class）。
  * C 类不提供是登记决策；本负向用例把「不导出该名」固化为编译失败。 */
-// NEG-EXPECT: no member named|is not a member|has not been declared|does not name a type|not declared in this scope
+// NEG-EXPECT: no member named|is not a member|has not been declared|does not name a type|not declared in this scope|no type named
 #include <cxx14/cstddef.hpp>
 
 void case_cstddef_nullptr_t_not_at_cxx14_scope()
