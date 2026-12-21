@@ -27,16 +27,16 @@ using cxx14_test::OtherThreadTryLock;
 using cxx14_test::RetryProbe;
 
 // lock(...) 的实参展开（2..8 元，与定长重载一一对应）。
-#define CXX14_LOCK_RETRY_ARGS_2 , __ps[1]
-#define CXX14_LOCK_RETRY_ARGS_3 , __ps[1], __ps[2]
-#define CXX14_LOCK_RETRY_ARGS_4 , __ps[1], __ps[2], __ps[3]
-#define CXX14_LOCK_RETRY_ARGS_5 , __ps[1], __ps[2], __ps[3], __ps[4]
-#define CXX14_LOCK_RETRY_ARGS_6 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5]
-#define CXX14_LOCK_RETRY_ARGS_7 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6]
-#define CXX14_LOCK_RETRY_ARGS_8 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6], __ps[7]
+#define LOCK_RETRY_ARGS_2 , __ps[1]
+#define LOCK_RETRY_ARGS_3 , __ps[1], __ps[2]
+#define LOCK_RETRY_ARGS_4 , __ps[1], __ps[2], __ps[3]
+#define LOCK_RETRY_ARGS_5 , __ps[1], __ps[2], __ps[3], __ps[4]
+#define LOCK_RETRY_ARGS_6 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5]
+#define LOCK_RETRY_ARGS_7 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6]
+#define LOCK_RETRY_ARGS_8 , __ps[1], __ps[2], __ps[3], __ps[4], __ps[5], __ps[6], __ps[7]
 
 // try_lock(...) 失败下标用例：让后台线程确定性持有 ms[POS]。
-#define CXX14_TRY_FAIL_CASE(N, POS, CALL)                                     \
+#define TRY_FAIL_CASE(N, POS, CALL)                                     \
   do                                                                          \
     {                                                                         \
       cxx14::mutex ms[N];                                                     \
@@ -60,14 +60,14 @@ using cxx14_test::RetryProbe;
   while (0)
 
 // lock(...) 重试路径：自定义 Lockable 的 try_lock 首次失败，必然经过回滚与重试。
-#define CXX14_LOCK_RETRY_CASE(N)                                              \
+#define LOCK_RETRY_CASE(N)                                              \
   do                                                                          \
     {                                                                         \
       for (int __pos = 1; __pos < (N); ++__pos)                               \
         {                                                                     \
           RetryProbe __ps[(N)];                                               \
           __ps[__pos].fail_next = 1;                                          \
-          cxx14::lock(__ps[0] CXX14_LOCK_RETRY_ARGS_##N);                     \
+          cxx14::lock(__ps[0] LOCK_RETRY_ARGS_##N);                     \
           for (int __i = 0; __i < (N); ++__i)                                 \
             EXPECT_EQ(1, __ps[__i].held);                                     \
           EXPECT_GE(__ps[__pos].attempts, 2)                                  \
@@ -80,7 +80,7 @@ using cxx14_test::RetryProbe;
       RetryProbe __ps[(N)];                                                   \
       for (int __i = 1; __i < (N); ++__i)                                     \
         __ps[__i].fail_next = 1;                                              \
-      cxx14::lock(__ps[0] CXX14_LOCK_RETRY_ARGS_##N);                         \
+      cxx14::lock(__ps[0] LOCK_RETRY_ARGS_##N);                         \
       for (int __i = 0; __i < (N); ++__i)                                     \
         EXPECT_EQ(1, __ps[__i].held);                                         \
       EXPECT_EQ(__ps[0].lock_calls - 1, __ps[0].unlock_calls);                \
@@ -433,36 +433,141 @@ TEST(UniqueLock, WorksWithAllMutexFamilies)
 }
 
 // CONTRACT: concurrency:9
-// lock(...) 2..8 元：全部取得后逐把解锁（成功路径）。
+// lock(...) 2..8 元：全部取得后已被当前线程持有（异线程 try_lock 必失败），逐把解锁。
 TEST(LockAlgorithm, LockTwoToEightMutexes)
 {
   cxx14::mutex m2[2];
   cxx14::lock(m2[0], m2[1]);
-  for (int i = 0; i < 2; ++i) m2[i].unlock();
+  for (int i = 0; i < 2; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m2[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m2[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 2; ++i)
+    {
+      m2[i].unlock();
+    }
+  for (int i = 0; i < 2; ++i)
+    {
+      EXPECT_TRUE(m2[i].try_lock())
+          << "unlock 后 m2[" << i << "] 应可重新获取";
+      m2[i].unlock();
+    }
 
   cxx14::mutex m3[3];
   cxx14::lock(m3[0], m3[1], m3[2]);
-  for (int i = 0; i < 3; ++i) m3[i].unlock();
+  for (int i = 0; i < 3; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m3[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m3[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 3; ++i)
+    {
+      m3[i].unlock();
+    }
+  for (int i = 0; i < 3; ++i)
+    {
+      EXPECT_TRUE(m3[i].try_lock())
+          << "unlock 后 m3[" << i << "] 应可重新获取";
+      m3[i].unlock();
+    }
 
   cxx14::mutex m4[4];
   cxx14::lock(m4[0], m4[1], m4[2], m4[3]);
-  for (int i = 0; i < 4; ++i) m4[i].unlock();
+  for (int i = 0; i < 4; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m4[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m4[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 4; ++i)
+    {
+      m4[i].unlock();
+    }
+  for (int i = 0; i < 4; ++i)
+    {
+      EXPECT_TRUE(m4[i].try_lock())
+          << "unlock 后 m4[" << i << "] 应可重新获取";
+      m4[i].unlock();
+    }
 
   cxx14::mutex m5[5];
   cxx14::lock(m5[0], m5[1], m5[2], m5[3], m5[4]);
-  for (int i = 0; i < 5; ++i) m5[i].unlock();
+  for (int i = 0; i < 5; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m5[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m5[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 5; ++i)
+    {
+      m5[i].unlock();
+    }
+  for (int i = 0; i < 5; ++i)
+    {
+      EXPECT_TRUE(m5[i].try_lock())
+          << "unlock 后 m5[" << i << "] 应可重新获取";
+      m5[i].unlock();
+    }
 
   cxx14::mutex m6[6];
   cxx14::lock(m6[0], m6[1], m6[2], m6[3], m6[4], m6[5]);
-  for (int i = 0; i < 6; ++i) m6[i].unlock();
+  for (int i = 0; i < 6; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m6[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m6[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 6; ++i)
+    {
+      m6[i].unlock();
+    }
+  for (int i = 0; i < 6; ++i)
+    {
+      EXPECT_TRUE(m6[i].try_lock())
+          << "unlock 后 m6[" << i << "] 应可重新获取";
+      m6[i].unlock();
+    }
 
   cxx14::mutex m7[7];
   cxx14::lock(m7[0], m7[1], m7[2], m7[3], m7[4], m7[5], m7[6]);
-  for (int i = 0; i < 7; ++i) m7[i].unlock();
+  for (int i = 0; i < 7; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m7[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m7[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 7; ++i)
+    {
+      m7[i].unlock();
+    }
+  for (int i = 0; i < 7; ++i)
+    {
+      EXPECT_TRUE(m7[i].try_lock())
+          << "unlock 后 m7[" << i << "] 应可重新获取";
+      m7[i].unlock();
+    }
 
   cxx14::mutex m8[8];
   cxx14::lock(m8[0], m8[1], m8[2], m8[3], m8[4], m8[5], m8[6], m8[7]);
-  for (int i = 0; i < 8; ++i) m8[i].unlock();
+  for (int i = 0; i < 8; ++i)
+    {
+      OtherThreadTryLock<cxx14::mutex> probe(m8[i]);
+      EXPECT_FALSE(probe.got())
+          << "lock 后 m8[" << i << "] 应已被当前线程持有";
+    }
+  for (int i = 0; i < 8; ++i)
+    {
+      m8[i].unlock();
+    }
+  for (int i = 0; i < 8; ++i)
+    {
+      EXPECT_TRUE(m8[i].try_lock())
+          << "unlock 后 m8[" << i << "] 应可重新获取";
+      m8[i].unlock();
+    }
 }
 
 // CONTRACT: concurrency:9
@@ -504,72 +609,72 @@ TEST(LockAlgorithm, TryLockTwoToEightSucceeds)
 // try_lock(...) 失败下标矩阵：每个失败位置返回对应下标，且此前取得的锁全部回滚。
 TEST(LockAlgorithm, TryLockFailureIndexMatrix)
 {
-  CXX14_TRY_FAIL_CASE(2, 0, cxx14::try_lock(ms[0], ms[1]));
-  CXX14_TRY_FAIL_CASE(2, 1, cxx14::try_lock(ms[0], ms[1]));
+  TRY_FAIL_CASE(2, 0, cxx14::try_lock(ms[0], ms[1]));
+  TRY_FAIL_CASE(2, 1, cxx14::try_lock(ms[0], ms[1]));
 
-  CXX14_TRY_FAIL_CASE(3, 0, cxx14::try_lock(ms[0], ms[1], ms[2]));
-  CXX14_TRY_FAIL_CASE(3, 1, cxx14::try_lock(ms[0], ms[1], ms[2]));
-  CXX14_TRY_FAIL_CASE(3, 2, cxx14::try_lock(ms[0], ms[1], ms[2]));
+  TRY_FAIL_CASE(3, 0, cxx14::try_lock(ms[0], ms[1], ms[2]));
+  TRY_FAIL_CASE(3, 1, cxx14::try_lock(ms[0], ms[1], ms[2]));
+  TRY_FAIL_CASE(3, 2, cxx14::try_lock(ms[0], ms[1], ms[2]));
 
-  CXX14_TRY_FAIL_CASE(4, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
-  CXX14_TRY_FAIL_CASE(4, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
-  CXX14_TRY_FAIL_CASE(4, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
-  CXX14_TRY_FAIL_CASE(4, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
+  TRY_FAIL_CASE(4, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
+  TRY_FAIL_CASE(4, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
+  TRY_FAIL_CASE(4, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
+  TRY_FAIL_CASE(4, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3]));
 
-  CXX14_TRY_FAIL_CASE(5, 0,
+  TRY_FAIL_CASE(5, 0,
                        cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]));
-  CXX14_TRY_FAIL_CASE(5, 1,
+  TRY_FAIL_CASE(5, 1,
                        cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]));
-  CXX14_TRY_FAIL_CASE(5, 2,
+  TRY_FAIL_CASE(5, 2,
                        cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]));
-  CXX14_TRY_FAIL_CASE(5, 3,
+  TRY_FAIL_CASE(5, 3,
                        cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]));
-  CXX14_TRY_FAIL_CASE(5, 4,
+  TRY_FAIL_CASE(5, 4,
                        cxx14::try_lock(ms[0], ms[1], ms[2], ms[3], ms[4]));
 
-  CXX14_TRY_FAIL_CASE(6, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
-  CXX14_TRY_FAIL_CASE(6, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
-  CXX14_TRY_FAIL_CASE(6, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
-  CXX14_TRY_FAIL_CASE(6, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
-  CXX14_TRY_FAIL_CASE(6, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
-  CXX14_TRY_FAIL_CASE(6, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(6, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5]));
 
-  CXX14_TRY_FAIL_CASE(7, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
-  CXX14_TRY_FAIL_CASE(7, 6, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(7, 6, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6]));
 
-  CXX14_TRY_FAIL_CASE(8, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 0, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 1, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 2, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 3, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 5, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 6, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 6, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 4, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
-  CXX14_TRY_FAIL_CASE(8, 7, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
+  TRY_FAIL_CASE(8, 7, cxx14::try_lock(ms[0], ms[1], ms[2], ms[3],
                                              ms[4], ms[5], ms[6], ms[7]));
 }
 
@@ -577,13 +682,13 @@ TEST(LockAlgorithm, TryLockFailureIndexMatrix)
 // lock(...) 重试路径：暂时不可锁定对象必须被重试直到全部取得（2..8 元）。
 TEST(LockAlgorithm, LockRetriesUntilAllAcquired)
 {
-  CXX14_LOCK_RETRY_CASE(2);
-  CXX14_LOCK_RETRY_CASE(3);
-  CXX14_LOCK_RETRY_CASE(4);
-  CXX14_LOCK_RETRY_CASE(5);
-  CXX14_LOCK_RETRY_CASE(6);
-  CXX14_LOCK_RETRY_CASE(7);
-  CXX14_LOCK_RETRY_CASE(8);
+  LOCK_RETRY_CASE(2);
+  LOCK_RETRY_CASE(3);
+  LOCK_RETRY_CASE(4);
+  LOCK_RETRY_CASE(5);
+  LOCK_RETRY_CASE(6);
+  LOCK_RETRY_CASE(7);
+  LOCK_RETRY_CASE(8);
 }
 
 // CONTRACT: concurrency:9

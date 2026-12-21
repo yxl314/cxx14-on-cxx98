@@ -100,6 +100,9 @@
 #ifndef CXX14_CONTAINER_MULTISET_HPP
 #define CXX14_CONTAINER_MULTISET_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <new>
 
@@ -320,7 +323,7 @@ namespace cxx14
       { return _M_t.key_comp(); }
       ///  Returns the allocator object with which the %multiset was constructed.
       allocator_type
-      get_allocator() const
+      get_allocator() const CXX14_DETAIL_NOEXCEPT
       { return allocator_type(_M_t.get_allocator()); }
 
       /**
@@ -329,7 +332,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      begin() const
+      begin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.begin(); }
 
       /**
@@ -338,7 +341,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      end() const
+      end() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.end(); }
 
       /**
@@ -347,7 +350,7 @@ namespace cxx14
        *  to the keys.
        */
       reverse_iterator
-      rbegin() const
+      rbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rbegin(); }
 
       /**
@@ -356,7 +359,7 @@ namespace cxx14
        *  according to the keys.
        */
       reverse_iterator
-      rend() const
+      rend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rend(); }
 
       /**
@@ -365,7 +368,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      cbegin() const
+      cbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.begin(); }
 
       /**
@@ -374,7 +377,7 @@ namespace cxx14
        *  to the keys.
        */
       iterator
-      cend() const
+      cend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.end(); }
 
       /**
@@ -383,7 +386,7 @@ namespace cxx14
        *  to the keys.
        */
       reverse_iterator
-      crbegin() const
+      crbegin() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rbegin(); }
 
       /**
@@ -392,22 +395,22 @@ namespace cxx14
        *  according to the keys.
        */
       reverse_iterator
-      crend() const
+      crend() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.rend(); }
 
       ///  Returns true if the %multiset is empty.
       bool
-      empty() const
+      empty() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.empty(); }
 
       ///  Returns the size of the %multiset.
       size_type
-      size() const
+      size() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.size(); }
 
       ///  Returns the maximum size of the %multiset.
       size_type
-      max_size() const
+      max_size() const CXX14_DETAIL_NOEXCEPT
       { return _M_t.max_size(); }
 
       /**
@@ -817,7 +820,7 @@ namespace cxx14
        *  the user's responsibility.
        */
       void
-      clear()
+      clear() CXX14_DETAIL_NOEXCEPT
       { _M_t.clear(); }
 
       // multiset operations:

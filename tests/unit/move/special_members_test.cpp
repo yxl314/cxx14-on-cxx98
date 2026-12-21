@@ -195,7 +195,8 @@ TEST(MoveSpecialMembers, RvalueCopyTransfersOwnershipAndSelfAssignNoop)
     EXPECT_FALSE(third.empty());
     EXPECT_EQ(1, third.get().value);
 
-    third = third; /* 自赋值无操作 */
+    cxx14::rvalue<movable>& self_alias = third;
+    third = self_alias; /* 自赋值无操作（经别名避免编译器自赋值告警） */
     EXPECT_FALSE(third.empty());
     EXPECT_EQ(1, third.get().value);
 
@@ -283,9 +284,9 @@ TEST(MoveSpecialMembers, MoveTraitsSpecialMembersAndCustomization)
   cxx14::move_traits<movable> first;
   cxx14::move_traits<movable> copied(first);
   copied = first;
-  EXPECT_EQ(1, cxx14::move_traits<movable>::nothrow_move);
-  EXPECT_EQ(0, cxx14::move_traits<int>::nothrow_move);
-  EXPECT_EQ(0, cxx14::move_traits<custom_traits_resource>::nothrow_move);
+  EXPECT_EQ(1, static_cast<int>(cxx14::move_traits<movable>::nothrow_move));
+  EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<int>::nothrow_move));
+  EXPECT_EQ(0, static_cast<int>(cxx14::move_traits<custom_traits_resource>::nothrow_move));
 
   movable::reset();
   {

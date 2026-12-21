@@ -150,7 +150,7 @@ TEST(TypeIndexValueCategory, RvalueNameAndHashCode)
 TEST(TypeIndexValueCategory, HashFunctorConstRefArgumentBoundary)
 {
   const value_category_index value(typeid(ValueCategoryAlpha));
-  const value_category_hash hasher;
+  const value_category_hash hasher = value_category_hash();
 
   // const 函子 + 左值/右值实参；临时函子调用（const operator() 可在右值上调用）。
   EXPECT_EQ(value.hash_code(), hasher(value));

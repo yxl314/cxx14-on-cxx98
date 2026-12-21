@@ -231,30 +231,16 @@ TEST(DailyClockTimeout, TimedWaitTimeoutAndCompletionHandshake)
 // CONTRACT: chrono:16 —— duration::zero 与 since_epoch 比较
 // CONTRACT: chrono:29 —— time_since_epoch 单调不减
 // CONTRACT: chrono:34 —— time_point 比较（<=）
-// CONTRACT: chrono:36 —— steady_clock 条件提供（B/C 边界）
-// CONTRACT: chrono:39 —— CXX14_CHRONO_HAS_STEADY_CLOCK 公开特性宏
-TEST(DailyClockTimeout, SteadyClockIsMonotonicWhenProvided)
+TEST(DailyClockTimeout, SystemClockTimestampAndComparison)
 {
-  // 规范允许的唯一条件编译：公开能力宏的精确守卫形态。
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
-  EXPECT_TRUE(cxx14::chrono::steady_clock::is_steady);
-
-  cxx14::chrono::steady_clock::time_point previous =
-    cxx14::chrono::steady_clock::now();
-  for (int i = 0; i < 64; ++i)
-    {
-      const cxx14::chrono::steady_clock::time_point current =
-        cxx14::chrono::steady_clock::now();
-      EXPECT_TRUE(previous <= current); // 单调不减
-      previous = current;
-    }
-  EXPECT_GE(cxx14::chrono::steady_clock::now().time_since_epoch().count(), 0);
-#else
-  // 无单调时钟平台：仍验证 system_clock 时间戳自洽（同一时钟源）。
+  // 测试不含平台/编译器条件分支：只断言所有平台都保证的公开契约
+  // （system_clock 的 time_point 比较与 time_since_epoch 非负；steady_clock
+  //  的平台条件提供与特性宏由独立的 C++14 标准模式契约测试覆盖）。
   const cxx14::chrono::system_clock::time_point first =
     cxx14::chrono::system_clock::now();
   const cxx14::chrono::system_clock::time_point second =
     cxx14::chrono::system_clock::now();
+  EXPECT_TRUE(first <= first);
   EXPECT_TRUE(first <= second);
-#endif
+  EXPECT_GE(second.time_since_epoch().count(), 0);
 }

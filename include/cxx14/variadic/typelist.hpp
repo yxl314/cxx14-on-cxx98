@@ -18,7 +18,8 @@
     cxx14::reverse 算法函数不能同名共存）。
 
     “按类型表构造对象”（construct）在 <cxx14/variadic/variadic.hpp>；一般使用包含
-    模块聚合头即可，不建议单独包含本细头。本头自足：只依赖 <cstddef>。
+    模块聚合头即可，不建议单独包含本细头。本头自足：依赖 <cstddef> 与公开
+    type_traits 的 add_const/add_volatile/add_cv（函数类型元素按标准保持原样）。
 
     B 类边界：类型表本身**没有元数上限**（递归算法只受编译器模板实例化深度限制）；
     “0~8 元”是 variadic::construct 与变参公共 API 的上限，不要把它误当成类型表
@@ -26,6 +27,7 @@
 */
 
 #include <cstddef>
+#include <cxx14/type_traits/type_traits.hpp>
 
 namespace cxx14
 {
@@ -48,8 +50,8 @@ namespace detail
 {
 
 /** 最小 is_same 语义：同型判真、异型判假。contains / index_of 只需要这一点，
-    本模块刻意不依赖 type_traits 模块，故自带一份（契约：same<A, B>::value 是
-    true/false 的编译期常量，可换成 cxx14::is_same）。 */
+    这里保留一份最小实现（契约：same<A, B>::value 是 true/false 的编译期常量，
+    与 cxx14::is_same 等价）。 */
 template <typename A, typename B>
 struct same
 {
@@ -62,61 +64,24 @@ struct same<A, A>
 	static const bool value = true;
 };
 
-/* 最小 add_const / add_volatile / add_cv：只服务“cv 限定类型表的转发”
-   （可换成 cxx14::add_const 等，语义一致）。已知覆盖边界：函数类型元素不支持
-   （C++98 无法给函数类型加 cv），类型表本来就不宜放函数类型。 */
+/* add_const / add_volatile / add_cv：服务“cv 限定类型表的转发”，沿用公开
+   type_traits 的标准语义（函数类型元素不加 cv、保持原样；引用类型由语言忽略）。 */
 template <typename T>
 struct add_const
 {
-	typedef const T type;
-};
-
-template <typename T>
-struct add_const<T const>
-{
-	typedef T const type;
-};
-
-template <typename T>
-struct add_const<T volatile>
-{
-	typedef T const volatile type;
-};
-
-template <typename T>
-struct add_const<T const volatile>
-{
-	typedef T const volatile type;
+	typedef typename ::cxx14::add_const<T>::type type;
 };
 
 template <typename T>
 struct add_volatile
 {
-	typedef volatile T type;
-};
-
-template <typename T>
-struct add_volatile<T volatile>
-{
-	typedef T volatile type;
-};
-
-template <typename T>
-struct add_volatile<T const>
-{
-	typedef T const volatile type;
-};
-
-template <typename T>
-struct add_volatile<T const volatile>
-{
-	typedef T const volatile type;
+	typedef typename ::cxx14::add_volatile<T>::type type;
 };
 
 template <typename T>
 struct add_cv
 {
-	typedef typename add_const<typename add_volatile<T>::type>::type type;
+	typedef typename ::cxx14::add_cv<T>::type type;
 };
 
 } // namespace detail

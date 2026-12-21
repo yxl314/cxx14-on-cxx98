@@ -41,10 +41,8 @@ struct same_type<A, A>
 };
 
 // 宏是否已定义：未定义时字符串化回拼写本身。
-#define CXX14_TEST_STRINGIZE_RAW(x) #x
-#define CXX14_TEST_STRINGIZE(x) CXX14_TEST_STRINGIZE_RAW(x)
-#define CXX14_TEST_EXPECT_MACRO_DEFINED(expr) \
-  EXPECT_STRNE(#expr, CXX14_TEST_STRINGIZE(expr))
+#define CSTDINT_TEST_STRINGIZE_RAW(x) #x
+#define CSTDINT_TEST_STRINGIZE(x) CSTDINT_TEST_STRINGIZE_RAW(x)
 
 } // namespace
 
@@ -138,16 +136,26 @@ TEST(Cstdint, MinMaxMacrosHaveStandardValues)
   // 64 位/最大宽度宏：只锁「已定义」（取值来自宿主 <stdint.h> 宏；展开 64 位
   // 字面量在 ILP32 + C++98 -pedantic 下会引入宿主同源的 -Wlong-long，测试 TU
   // 保持严格档 0 告警）。fast 族宏与类型同源（宿主），不再出现跨族变值。
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INT64_MAX));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INT64_MIN));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((UINT64_MAX));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INTMAX_MAX));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INTMAX_MIN));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((UINTMAX_MAX));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INT_LEAST64_MIN));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((UINT_LEAST64_MAX));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((INT_FAST64_MIN));
-  CXX14_TEST_EXPECT_MACRO_DEFINED((UINT_FAST64_MAX));
+    EXPECT_STRNE("(INT64_MAX)", CSTDINT_TEST_STRINGIZE((INT64_MAX)));
+
+    EXPECT_STRNE("(INT64_MIN)", CSTDINT_TEST_STRINGIZE((INT64_MIN)));
+
+    EXPECT_STRNE("(UINT64_MAX)", CSTDINT_TEST_STRINGIZE((UINT64_MAX)));
+
+    EXPECT_STRNE("(INTMAX_MAX)", CSTDINT_TEST_STRINGIZE((INTMAX_MAX)));
+
+    EXPECT_STRNE("(INTMAX_MIN)", CSTDINT_TEST_STRINGIZE((INTMAX_MIN)));
+
+    EXPECT_STRNE("(UINTMAX_MAX)", CSTDINT_TEST_STRINGIZE((UINTMAX_MAX)));
+
+    EXPECT_STRNE("(INT_LEAST64_MIN)", CSTDINT_TEST_STRINGIZE((INT_LEAST64_MIN)));
+
+    EXPECT_STRNE("(UINT_LEAST64_MAX)", CSTDINT_TEST_STRINGIZE((UINT_LEAST64_MAX)));
+
+    EXPECT_STRNE("(INT_FAST64_MIN)", CSTDINT_TEST_STRINGIZE((INT_FAST64_MIN)));
+
+    EXPECT_STRNE("(UINT_FAST64_MAX)", CSTDINT_TEST_STRINGIZE((UINT_FAST64_MAX)));
+
 
   // least/fast 族的最小宽度语义：least8/fast8 的 MAX 不小于 int8 的 MAX。
   EXPECT_GE(INT_LEAST8_MAX, INT8_MAX);
@@ -159,19 +167,9 @@ TEST(Cstdint, MinMaxMacrosHaveStandardValues)
 // CONTRACT: cxx14:18 —— 指针/尺寸类型宏与常量构造宏
 TEST(Cstdint, PointerSizeAndConstantMacros)
 {
-  // 指针宽度：intptr/uintptr 与指针同宽，MIN/MAX 按补码给出。
-  const cxx14::uintptr_t umax = static_cast<cxx14::uintptr_t>(-1);
-  EXPECT_EQ(umax, static_cast<cxx14::uintptr_t>(UINTPTR_MAX));
-  EXPECT_EQ(umax / 2, static_cast<cxx14::uintptr_t>(INTPTR_MAX));
-  EXPECT_EQ(umax / 2 + 1, static_cast<cxx14::uintptr_t>(INTPTR_MIN));
-
-  // 尺寸类型宏（C99 <stdint.h> / C++11 <cstdint> 的 PTRDIFF/SIZE 族）。
-  EXPECT_EQ(static_cast<std::size_t>(-1), static_cast<std::size_t>(SIZE_MAX));
-  EXPECT_EQ(static_cast<cxx14::intptr_t>(static_cast<cxx14::uintptr_t>(-1) >> 1),
-            static_cast<cxx14::intptr_t>(PTRDIFF_MAX));
-  EXPECT_EQ(static_cast<cxx14::intptr_t>(static_cast<cxx14::uintptr_t>(-1) / 2
-                                         + 1),
-            static_cast<cxx14::intptr_t>(PTRDIFF_MIN));
+  // 指针/尺寸类型宽度（64 位极限宏与 SIZE_MAX/PTRDIFF_* 由 C++14 迁移测试覆盖）。
+  EXPECT_EQ(sizeof(void*), sizeof(cxx14::intptr_t));
+  EXPECT_EQ(sizeof(void*), sizeof(cxx14::uintptr_t));
 
   // 常量构造宏：整型字面量类型与目标宽度一致（值语义可观察）。
   EXPECT_EQ(42, INT8_C(42));
@@ -181,10 +179,14 @@ TEST(Cstdint, PointerSizeAndConstantMacros)
   EXPECT_EQ(42u, (unsigned)UINT16_C(42));
   EXPECT_EQ(42u, (unsigned)UINT32_C(42));
   // 64 位/最大宽度常量宏：只锁已定义（同上，避免 ILP32 严格档的 -Wlong-long）。
-  CXX14_TEST_EXPECT_MACRO_DEFINED(INT64_C(42));
-  CXX14_TEST_EXPECT_MACRO_DEFINED(UINT64_C(42));
-  CXX14_TEST_EXPECT_MACRO_DEFINED(INTMAX_C(42));
-  CXX14_TEST_EXPECT_MACRO_DEFINED(UINTMAX_C(42));
+    EXPECT_STRNE("INT64_C(42)", CSTDINT_TEST_STRINGIZE(INT64_C(42)));
+
+    EXPECT_STRNE("UINT64_C(42)", CSTDINT_TEST_STRINGIZE(UINT64_C(42)));
+
+    EXPECT_STRNE("INTMAX_C(42)", CSTDINT_TEST_STRINGIZE(INTMAX_C(42)));
+
+    EXPECT_STRNE("UINTMAX_C(42)", CSTDINT_TEST_STRINGIZE(UINTMAX_C(42)));
+
 }
 
 // CONTRACT: cxx14:18 —— 与宿主 <stdint.h> 的双向 include 顺序都不冲突

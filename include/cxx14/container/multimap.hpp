@@ -40,6 +40,9 @@
 #ifndef CXX14_CONTAINER_MULTIMAP_HPP
 #define CXX14_CONTAINER_MULTIMAP_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -243,71 +246,71 @@ template<typename _Key, typename _Tp,
     }
 
     allocator_type
-    get_allocator() const
+    get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return allocator_type(_M_t.get_allocator()); }
 
     // iterators
 
     iterator
-    begin()
+    begin() CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     iterator
-    end()
+    end() CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     reverse_iterator
-    rbegin()
+    rbegin() CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     reverse_iterator
-    rend()
+    rend() CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     const_iterator
-    begin() const
+    begin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     const_iterator
-    end() const
+    end() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     const_reverse_iterator
-    rbegin() const
+    rbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    rend() const
+    rend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     const_iterator
-    cbegin() const
+    cbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.begin(); }
 
     const_iterator
-    cend() const
+    cend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.end(); }
 
     const_reverse_iterator
-    crbegin() const
+    crbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rbegin(); }
 
     const_reverse_iterator
-    crend() const
+    crend() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.rend(); }
 
     // capacity
 
     bool
-    empty() const
+    empty() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.empty(); }
 
     size_type
-    size() const
+    size() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.size(); }
 
     size_type
-    max_size() const
+    max_size() const CXX14_DETAIL_NOEXCEPT
     { return _M_t.max_size(); }
 
     // modifiers
@@ -716,7 +719,7 @@ template<typename _Key, typename _Tp,
      *  @brief Erases all elements in a %multimap.
      */
     void
-    clear()
+    clear() CXX14_DETAIL_NOEXCEPT
     { _M_t.clear(); }
 
     // observers

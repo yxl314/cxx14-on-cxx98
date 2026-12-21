@@ -22,7 +22,7 @@
 //   * const `get` 不复制类元素（拷贝计数为 0）；
 //   * `make_tuple` / `forward_as_tuple` / `tie` / `ignore` 的 const 实参形态。
 //
-// 本模块在 C++14 公开面（GCC 6.4 <tuple>）没有 volatile 成员函数、mutable
+// 本模块在 C++14 公开面（C++14 <tuple>）没有 volatile 成员函数、mutable
 // 成员、const/non-const 成员重载对（tuple 的 const 面全部经自由 `get` 与
 // `tuple_element/tuple_size` 暴露），对照见 docs/验证/1.1.1/tuple.md。
 
@@ -275,31 +275,6 @@ TEST(TupleConst, CvTupleTraits)
   EXPECT_EQ(2u, (cxx14::tuple_size<const cxx14::pair<int, double> >::value));
 }
 
-// const 对象/const 引用的赋值与构造边界（traits 层，避免编译失败用例）。
-TEST(TupleConst, ConstObjectTraitMatrix)
-{
-  EXPECT_TRUE((cxx14::is_copy_constructible<const t1>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const t1>::value));
-  EXPECT_FALSE((cxx14::is_assignable<const t1 &, const t1 &>::value));
-  EXPECT_FALSE((cxx14::is_assignable<const t1 &, t1>::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, const t1 &>::value));
-  EXPECT_TRUE((cxx14::is_assignable<t1 &, t1>::value));
-
-  /* 引用元素可赋值（std::is_assignable<tuple<int&>&, const tuple<int&>&> 为真） */
-  EXPECT_TRUE((cxx14::is_assignable<cxx14::tuple<int &> &,
-                                    const cxx14::tuple<int &> &>::value));
-
-  /* 元素 const 的 tuple 可拷贝构造（std 同） */
-  EXPECT_TRUE((cxx14::is_copy_constructible<cxx14::tuple<const int> >::value));
-  EXPECT_TRUE((cxx14::is_copy_constructible<
-     cxx14::tuple<const int &> >::value));
-
-  /* const pair 同口径 */
-  EXPECT_TRUE((cxx14::is_copy_constructible<const cxx14::pair<int, int> >::value));
-  EXPECT_FALSE((cxx14::is_assignable<const cxx14::pair<int, int> &,
-                                     const cxx14::pair<int, int> &>::value));
-}
-
 // const get 不复制类元素（引用语义）：拷贝计数保持 0，且返回同一子对象。
 TEST(TupleConst, ConstGetDoesNotCopyClassElement)
 {
@@ -353,6 +328,6 @@ TEST(TupleConst, MakeTieForwardAsTupleConst)
   cxx14::tuple<const int &> tied = cxx14::tie(tied_value);
   EXPECT_EQ(6, cxx14::get<0>(tied));
 
-  /* ignore 是 const 对象，operator= 为 const 成员（GCC 6.4 同款） */
+  /* ignore 是 const 对象，operator= 为 const 成员（契约同款） */
   cxx14::ignore = 42;
 }

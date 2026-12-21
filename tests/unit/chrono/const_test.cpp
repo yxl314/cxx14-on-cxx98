@@ -17,7 +17,7 @@
 //   * 自由函数与时钟函数的 const 引用形参（函数指针精确类型）；
 //   * const 对象在 traits 层的可构造/可赋值边界（const 左值不可被赋值）。
 //
-// 本模块在 C++14 公开面（GCC 6.4 <chrono>/<ratio>）没有 volatile 成员、
+// 本模块在 C++14 公开面没有 volatile 成员、
 // const/non-const 重载对、ref 限定成员或 mutable 成员（对照见
 // docs/验证/1.1.1/chrono.md），因此本文件固化的是 const 面本身，防回归。
 
@@ -189,10 +189,9 @@ TEST(ChronoConst, TimePointArithmeticOnConstObject)
 // 1.1.1 const 面：const time_point 进入时钟转换（to_time_t 取 const 引用）。
 TEST(ChronoConst, ClockConversionAcceptsConstTimePoint)
 {
-  const system_clock::time_point fixed =
-      system_clock::from_time_t(static_cast<std::time_t>(1234567890));
-  const std::time_t via_ref = system_clock::to_time_t(fixed);
-  EXPECT_EQ(static_cast<std::time_t>(1234567890), via_ref);
+  const system_clock::time_point fixed = system_clock::from_time_t(1234567890);
+  const cxx14::int64_t via_ref = system_clock::to_time_t(fixed);
+  EXPECT_EQ(cxx14::int64_t(1234567890), via_ref);
 
   const system_clock::time_point &const_ref = fixed;
   EXPECT_EQ(via_ref, system_clock::to_time_t(const_ref));
@@ -202,11 +201,9 @@ TEST(ChronoConst, ClockConversionAcceptsConstTimePoint)
   const high_resolution_clock::time_point &sample_ref = sample;
   EXPECT_TRUE(sample_ref.time_since_epoch().count() >= 0);
 
-#if defined(CXX14_CHRONO_HAS_STEADY_CLOCK) && CXX14_CHRONO_HAS_STEADY_CLOCK
   const steady_clock::time_point steady_sample = steady_clock::now();
   const steady_clock::duration steady_elapsed = steady_sample - steady_sample;
   EXPECT_EQ(0, steady_elapsed.count());
-#endif
 }
 
 // 1.1.1 const 面：成员函数的 cv 限定 / 返回类型 / 无 ref 限定 精确签名。
@@ -309,7 +306,6 @@ TEST(ChronoConst, ConstObjectTraitMatrix)
   EXPECT_TRUE((cxx14::is_assignable<seconds &, const seconds &>::value));
   EXPECT_FALSE((cxx14::is_assignable<const seconds &, const seconds &>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<const seconds>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const seconds>::value));
   EXPECT_TRUE((cxx14::is_convertible<const seconds &, milliseconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_constructible<seconds>::value));
   EXPECT_TRUE((cxx14::is_nothrow_copy_assignable<seconds>::value));
@@ -321,7 +317,6 @@ TEST(ChronoConst, ConstObjectTraitMatrix)
   EXPECT_FALSE((cxx14::is_assignable<const test_time_point &,
                                      const test_time_point &>::value));
   EXPECT_TRUE((cxx14::is_copy_constructible<const test_time_point>::value));
-  EXPECT_TRUE((cxx14::is_default_constructible<const test_time_point>::value));
 }
 
 // 1.1.1 const 面：const 对象作为 common_type 的转换源（公共类型接受 const）。

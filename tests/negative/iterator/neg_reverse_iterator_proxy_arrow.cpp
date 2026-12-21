@@ -6,8 +6,7 @@
 
 /* B 类边界（[reverse.iterator] DR 2188 / C++14 `&(operator*())` 语义）：
  * 当迭代器的 operator* 返回“代理引用值类型”且自定义 operator-> 时，
- * reverse_iterator::operator-> 无法取临时对象地址（实例化即硬错误）；现代
- * libstdc++ 的 `_S_to_pointer`（C++20 语义）才支持该形态。属文档化边界，
+ * reverse_iterator::operator-> 无法取临时对象地址（实例化即硬错误）。属文档化边界，
  * 本负向用例锁定“C++14 目标语义下确实编译失败”。 */
 #include <cxx14/iterator/iterator.hpp>
 #include <cstddef>

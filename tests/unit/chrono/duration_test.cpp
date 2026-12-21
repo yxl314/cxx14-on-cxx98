@@ -229,19 +229,24 @@ TEST(ChronoDuration, NarrowRepTypeContract)
 // CONTRACT: chrono:16 —— zero()/min()/max()：整型 min=最低值、浮点 min=-max
 TEST(ChronoDuration, SpecialValues)
 {
+  const int int_max = static_cast<int>(~0u >> 1);
+  const int int_min = -int_max - 1;
+  const unsigned unsigned_max = static_cast<unsigned>(-1);
+  const cxx14::int64_t int64_max =
+    static_cast<cxx14::int64_t>(((cxx14::int64_t(1) << 62) - 1) * 2 + 1);
+
   EXPECT_EQ(0, duration<int>::zero().count());
-  EXPECT_EQ((std::numeric_limits<int>::max)(), duration<int>::max().count());
-  EXPECT_EQ((std::numeric_limits<int>::min)(), duration<int>::min().count());
+  EXPECT_EQ(int_max, duration<int>::max().count());
+  EXPECT_EQ(int_min, duration<int>::min().count());
 
   EXPECT_EQ(0u, duration<unsigned>::zero().count());
-  EXPECT_EQ((std::numeric_limits<unsigned>::max)(),
-            duration<unsigned>::max().count());
+  EXPECT_EQ(unsigned_max, duration<unsigned>::max().count());
   EXPECT_EQ(0u, duration<unsigned>::min().count());
 
+  // 浮点 min=-max（契约 #16）：只断言符号与量级，精确边界值见 C++14 对拍。
   EXPECT_EQ(0.0, duration<double>::zero().count());
-  EXPECT_EQ((std::numeric_limits<double>::max)(),
-            duration<double>::max().count());
-  EXPECT_EQ(-(std::numeric_limits<double>::max)(),
+  EXPECT_TRUE(duration<double>::max().count() > 1.0e308);
+  EXPECT_EQ(-duration<double>::max().count(),
             duration<double>::min().count());
 
   EXPECT_TRUE(duration<int>::min() < duration<int>::zero());
@@ -249,25 +254,26 @@ TEST(ChronoDuration, SpecialValues)
 
   const duration<cxx14::int64_t, cxx14::milli> wide_max =
     duration<cxx14::int64_t, cxx14::milli>::max();
-  EXPECT_EQ((std::numeric_limits<cxx14::int64_t>::max)(),
-            static_cast<cxx14::int64_t>(wide_max.count()));
+  EXPECT_EQ(int64_max, static_cast<cxx14::int64_t>(wide_max.count()));
 }
 
 // CONTRACT: chrono:17 —— duration_values<Rep>::zero/max/min 与 duration 的特殊值同值
 TEST(ChronoDuration, DurationValues)
 {
+  const int int_max = static_cast<int>(~0u >> 1);
+  const int int_min = -int_max - 1;
+  const unsigned unsigned_max = static_cast<unsigned>(-1);
+
   EXPECT_EQ(0, duration_values<int>::zero());
-  EXPECT_EQ((std::numeric_limits<int>::max)(), (duration_values<int>::max)());
-  EXPECT_EQ((std::numeric_limits<int>::min)(), (duration_values<int>::min)());
+  EXPECT_EQ(int_max, (duration_values<int>::max)());
+  EXPECT_EQ(int_min, (duration_values<int>::min)());
 
   EXPECT_EQ(0u, duration_values<unsigned>::zero());
-  EXPECT_EQ((std::numeric_limits<unsigned>::max)(),
-            (duration_values<unsigned>::max)());
+  EXPECT_EQ(unsigned_max, (duration_values<unsigned>::max)());
   EXPECT_EQ(0u, (duration_values<unsigned>::min)());
 
   EXPECT_EQ(0.0, duration_values<double>::zero());
-  EXPECT_EQ((std::numeric_limits<double>::max)(),
-            (duration_values<double>::max)());
+  EXPECT_TRUE((duration_values<double>::max)() > 1.0e308);
   EXPECT_EQ(-(duration_values<double>::max)(),
             (duration_values<double>::min)());
 
@@ -443,8 +449,8 @@ TEST(ChronoDuration, ModAssignRepBoundary)
   value %= duration<int>(1);
   EXPECT_EQ(0, value.count());
 
-  // 整型 rep 的 %=(rep) 接受可转换为 rep 的实参；显式转换避免 MSVC /W4
-  // 的 C4244（double→int 可能丢数据）在 /WX 下升错。
+  // 整型 rep 的 %=(rep) 接受可转换为 rep 的实参；显式转换避免
+  // double→int 窄化告警。
   duration<int> converted(10);
   double operand = 3.7;
   converted %= static_cast<int>(operand);

@@ -34,7 +34,6 @@
 // 顶层公开基础头（契约 #8 的版本入口；与伞头包含等价）。
 #include <cxx14/version.hpp>
 
-#include <cstring>
 #include <sstream>
 #include <string>
 #include <typeinfo>
@@ -108,9 +107,12 @@ TEST(UmbrellaConst, VersionFunctionReturnsConstCString)
 {
   const char *version = cxx14::smart_ptr_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strlen(version) > 0);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
-  EXPECT_TRUE(std::strstr(version, "cxx14") != 0);
+  EXPECT_TRUE(version[0] != '\0');
+  // 精确期望常量（src/libs.cpp 唯一实现）：模块名 + 编译期版本串 + 构建标识；
+  // 同时覆盖「非空」「含 CXX14_VERSION_STRING」「含 cxx14」。
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 
   const char *const const_version = version;
   EXPECT_STREQ(const_version, cxx14::smart_ptr_module_version());
@@ -195,11 +197,11 @@ TEST(UmbrellaConst, ConstObjectsAcrossAggregatedModules)
   EXPECT_EQ(4L, cxx14::get<1>(pair_value));
 
   // functional：const 函数对象。
-  const cxx14::less<int> less_function;
+  const cxx14::less<int> less_function = cxx14::less<int>();
   EXPECT_TRUE(less_function(1, 2));
-  const cxx14::plus<int> plus_function;
+  const cxx14::plus<int> plus_function = cxx14::plus<int>();
   EXPECT_EQ(5, plus_function(2, 3));
-  const cxx14::hash<int *> hash_function;
+  const cxx14::hash<int *> hash_function = cxx14::hash<int *>();
   int hash_target = 0;
   EXPECT_EQ(hash_function(&hash_target), hash_function(&hash_target));
 
@@ -255,7 +257,7 @@ TEST(UmbrellaConst, ConstObjectsAcrossAggregatedModules)
   const cxx14::vector<int> &const_search = search_values;
   EXPECT_TRUE(cxx14::find(const_search.begin(), const_search.end(), 2)
               != const_search.end());
-  const cxx14::less<int> algorithm_less;
+  const cxx14::less<int> algorithm_less = cxx14::less<int>();
   EXPECT_TRUE(algorithm_less(const_search[0], const_search[1]));
 }
 
@@ -267,7 +269,9 @@ TEST(UmbrellaConst, RepeatedUmbrellaIncludeKeepsConstSemantics)
   EXPECT_EQ(CXX14_VERSION, version_static_holder::value);
   const char *version = cxx14::smart_ptr_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
   const cxx14::shared_ptr<const int> const_shared(new int(4));
   EXPECT_EQ(4, *const_shared);
 }

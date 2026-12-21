@@ -145,7 +145,7 @@ TEST(SmartPtrSpecialMembers, WeakPtrDefaultedSpecialMembers)
 // default：bad_weak_ptr 隐式特殊成员（默认构造/拷贝构造/拷贝赋值）+ what()。
 TEST(SmartPtrSpecialMembers, BadWeakPtrSpecialMembers)
 {
-  const cxx14::bad_weak_ptr error;
+  const cxx14::bad_weak_ptr error = cxx14::bad_weak_ptr();
   cxx14::bad_weak_ptr copied(error);
   cxx14::bad_weak_ptr assigned;
   assigned = copied;

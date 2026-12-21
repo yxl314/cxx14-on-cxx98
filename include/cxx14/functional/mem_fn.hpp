@@ -38,12 +38,19 @@
 // 消费者，按「不可模拟项」跳过，见 docs/cxx14差分-02-STL.md）；引用限定符
 // &/&& 的成员函数指针只生成无/const/volatile/const volatile 四种 cv 形态；
 // auto/decltype 返回类型 -> _Mem_fn_traits::__result_type；
-// std::__invoke -> cxx14::invoke；noexcept/constexpr 删除。
+// std::__invoke -> cxx14::invoke；constexpr 删除。
+// 1.1.5（noexcept/异常规范版）：`_Mem_fn_base` 两个构造、`_Mem_fn` explicit
+// 构造、`mem_fn` 以 C++98 `CXX14_DETAIL_NOEXCEPT` 恢复无条件 noexcept（GCC 6.4
+// functional:596/621/647）；`operator()` 的 `noexcept(noexcept(__invoke(...)))`
+// 是条件规范且 GCC 6.4 `__invoke` 无 noexcept，C++98 不可表达，保留空缺并登记 B。
 // operator() 的实参不匹配按 SFINAE 处理（A5）：返回类型的门禁 = 对象形态 +
 // 元数 + 调用表达式探针，detection idiom（decltype(declval<Fn&>()(Args...))）
 // 与 std::mem_fn 一致判不可调用。
 #ifndef CXX14_FUNCTIONAL_MEM_FN_HPP
 #define CXX14_FUNCTIONAL_MEM_FN_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -1250,7 +1257,7 @@ class _Mem_fn_base
 public:
   typedef typename _Traits::__result_type result_type;
 
-  explicit _Mem_fn_base(_MemFunPtr __pmf) : _M_pmf(__pmf) { }
+  explicit _Mem_fn_base(_MemFunPtr __pmf) CXX14_DETAIL_NOEXCEPT : _M_pmf(__pmf) { }
 
 #define CXX14_FUNCTIONAL_MEMFN_OP(n)                                          \
   template <CXX14_FUNCTIONAL_TEMPLATE_PARAMS_##n>                             \
@@ -1736,7 +1743,7 @@ public:
   // （此时返回类型不符，属已知限制）。
   typedef typename _Memobj_result<_MemObjPtr>::type result_type;
 
-  explicit _Mem_fn_base(_MemObjPtr __pm) : _M_pm(__pm) { }
+  explicit _Mem_fn_base(_MemObjPtr __pm) CXX14_DETAIL_NOEXCEPT : _M_pm(__pm) { }
 
   template <typename _Tp>
   typename enable_if<
@@ -1788,7 +1795,8 @@ class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
   // 1.1.4（explicit）：C++14 `_Mem_fn` 继承 `_Mem_fn_base` 的 explicit 构造
   // （GCC 6.4 `functional:595/620/1368`），成员指针到 `_Mem_fn` 的隐式转换被
   // 禁止；`mem_fn(pm)` 内部 direct-init 不受影响。
-  explicit _Mem_fn(_Res _Class::*__pm) : _Mem_fn_base<_Res _Class::*>(__pm) { }
+  explicit _Mem_fn(_Res _Class::*__pm) CXX14_DETAIL_NOEXCEPT
+      : _Mem_fn_base<_Res _Class::*>(__pm) { }
 };
 
 #undef CXX14_MEMFN_CALLABLE_0
@@ -1807,7 +1815,7 @@ class _Mem_fn<_Res _Class::*> : public _Mem_fn_base<_Res _Class::*>
 
 template <typename _Tp, typename _Class>
 inline detail::functional::_Mem_fn<_Tp _Class::*>
-mem_fn(_Tp _Class::*__pm)
+mem_fn(_Tp _Class::*__pm) CXX14_DETAIL_NOEXCEPT
 {
   return detail::functional::_Mem_fn<_Tp _Class::*>(__pm);
 }

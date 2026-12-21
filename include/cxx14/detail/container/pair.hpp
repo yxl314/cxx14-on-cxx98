@@ -167,9 +167,38 @@ struct __pair_probe_source
     typedef typename remove_reference<_Arg>::type type;
 };
 
+/* 直接初始化表达式探针的适用范围（旧编译器兼容）：
+   * 仅对**类/联合**目标启用：标量/指针/函数指针/引用目标不会从跨类型构造
+     获益，反而在旧 Clang 上把整型常量/函数指针转换编成扩展告警或硬错误
+     （pair.hpp 旧版在 tuple_make_tie/ref 测试的 int→指针路径）；
+   * 同型源（含 `const T&` → T）不走表达式：那是拷贝构造路径，旧编译器上
+     私有 copy 构造是硬错误（GCC 4.4.7：tuple/conversions_test.cpp:87、
+     tuple_construct_test.cpp:250、tuple_layout_test.cpp:73）。同型判真由
+     is_constructible 近似给出（旧编译器保守为真；可拷贝类型真、私有拷贝在
+     运行期/其它探针处拒——与 C++14 真实约束的差异按 B 类登记）；
+   * 跨类型类构造仍用表达式：GCC 4.4.7 可识别公有 explicit 标签/转换构造，
+     私有**转换**构造的访问错误在 GCC 上按替换失败处理（B 类近似）。 */
 template <typename _To, typename _Arg>
+struct __pair_direct_init_ok
+{
+    typedef typename remove_cv<_To>::type _To0;
+    typedef typename remove_cv<
+        typename __pair_probe_source<_Arg>::type>::type _Arg0;
+    static const bool value =
+        (is_class<_To0>::value || is_union<_To0>::value) &&
+        !is_same<_To0, _Arg0>::value;
+};
+
+template <typename _To, typename _Arg,
+          bool = __pair_direct_init_ok<_To, _Arg>::value>
 struct __pair_direct_init
+    : is_constructible<_To, _Arg>
+{
+};
+
 #if defined(CXX14_TT_DIRECT_INIT_EXPR_SFINAE)
+template <typename _To, typename _Arg>
+struct __pair_direct_init<_To, _Arg, true>
 {
     template <typename _T2, typename _A2>
     static char test(typename __pair_expr_id<
@@ -181,13 +210,14 @@ struct __pair_direct_init
 
     static const bool value = sizeof(test<_To, _Arg>(0)) == 1;
 };
-#else
-    : is_constructible<_To, _Arg>
-{
-};
 #endif
 
-/* 可赋值（对应 GCC 的 is_copy_assignable<_T1>；引用元素按“引用可赋值”）。 */
+/* 可赋值（对应 GCC 的 is_copy_assignable<_T1>；引用元素按“引用可赋值”）。
+   旧编译器（GCC 4.4–4.9 / Clang 3.x 无 __is_assignable 内建）的 is_assignable
+   对同型类采用乐观近似：私有/删除的拷贝赋值仍判真。**不能**用赋值表达式探针
+   替代——GCC 4.4 / Clang 3.4 在 `sizeof` 形参替换中遇到私有 operator= 会硬错
+   而非 SFINAE。这里保留 is_assignable 近似；是否真正调用 pair 赋值由实际
+   实例化决定（不可赋值类型一旦调用仍按语言规则编译失败）。 */
 template <typename _Tp>
 struct __pair_assignable : is_assignable<_Tp &, const _Tp &>
 {
@@ -424,14 +454,19 @@ __pair_tag_assign_element(_Tp &__a, _Tp &__b)
     __pair_tag_assign_dispatch<_Tp>::apply(__a, __b);
 }
 
-/* pair 的 tag 赋值可行性（元素 tag 赋值或拷贝赋值任一可用即可）。 */
+/* pair 的 tag 赋值可行性（元素 tag 赋值或拷贝赋值任一可用即可）。
+   惰性分派：拷贝赋值可行时不再实例化 __pair_has_tag_assign 的表达式探针——
+   旧编译器对“私有拷贝赋值、无 tag 赋值”的元素（如 explicit_moveonly 的
+   MoveOnly）会在探针里硬错，而这类元素只需在真正调用 tag 赋值时才报错；
+   pair 类型声明/构造/emplace 不应因此被误杀。 */
+template <typename _Tp, bool _Copy = __pair_assignable<_Tp>::value>
+struct __pair_tag_assign_ok : true_type
+{
+};
+
 template <typename _Tp>
-struct __pair_tag_assign_ok
-    : integral_constant<
-          bool,
-          __pair_assignable<_Tp>::value
-              || __pair_has_tag_assign<
-                     typename remove_reference<_Tp>::type>::value>
+struct __pair_tag_assign_ok<_Tp, false>
+    : __pair_has_tag_assign<typename remove_reference<_Tp>::type>
 {
 };
 

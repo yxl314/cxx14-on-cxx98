@@ -22,6 +22,9 @@
 #ifndef CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP
 #define CXX14_DETAIL_PLATFORM_ABI_MSVC_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // 平台守卫：先做「直接包含」时的明确诊断（公共路径不会在这种情况下选本头），
 // 再决定是否展开实现。
 #if defined(_MSC_VER) && (_MSC_VER < 1900)
@@ -182,7 +185,7 @@ struct throw_info
 // 校验失败（非 C++ 异常 / magic 不符 / 参数数不符 / 首 CatchableType 缺失）
 // 一律返回 0，绝不读未验证的偏移。
 inline const ::std::type_info *
-exception_type_of(const ::std::exception_ptr &__ep) throw()
+exception_type_of(const ::std::exception_ptr &__ep) CXX14_DETAIL_NOEXCEPT
 {
   if (!__ep)
     return 0;
@@ -265,20 +268,20 @@ typedef ::std::exception_ptr exception_ptr_abi_storage;
 // 存储契约：storage 指向公开壳的 exception_ptr_abi_storage（= 宿主 std::exception_ptr）；
 // 生命周期/引用计数/重抛全部委托 vcruntime，本库不碰 SEH 内部状态。
 inline void
-exception_ptr_abi_create(void *__storage) throw()
+exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::exception_ptr();
 }
 
 inline void
-exception_ptr_abi_copy(void *__dst, const void *__src) throw()
+exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast< ::std::exception_ptr *>(__dst)
     = *static_cast<const ::std::exception_ptr *>(__src);
 }
 
 inline void
-exception_ptr_abi_assign(void *__dst, const void *__src) throw()
+exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
   if (__dst == __src)
     return;
@@ -290,7 +293,7 @@ exception_ptr_abi_assign(void *__dst, const void *__src) throw()
  * 宿主 std::exception_ptr 移动 = 两指针搬运 + 源清空；用拷贝赋值 + 源置空
  * 表达同一语义（不依赖 std::move）。 */
 inline void
-exception_ptr_abi_move(void *__dst, const void *__src) throw()
+exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast< ::std::exception_ptr *>(__dst)
     = *static_cast<const ::std::exception_ptr *>(__src);
@@ -301,34 +304,34 @@ exception_ptr_abi_move(void *__dst, const void *__src) throw()
 /* 释放所持引用并把存储置空（等价于 std::exception_ptr 析构 + 空值；成员本体
  * 的自动析构仍由公开壳负责，故这里不真正销毁对象）。 */
 inline void
-exception_ptr_abi_destroy(void *__storage) throw()
+exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::exception_ptr();
 }
 
 inline void
-exception_ptr_abi_swap(void *__lhs, void *__rhs) throw()
+exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   ::std::swap(*static_cast< ::std::exception_ptr *>(__lhs),
               *static_cast< ::std::exception_ptr *>(__rhs));
 }
 
 inline bool
-exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw()
+exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
 {
   return *static_cast<const ::std::exception_ptr *>(__lhs)
          == *static_cast<const ::std::exception_ptr *>(__rhs);
 }
 
 inline bool
-exception_ptr_abi_to_bool(const void *__storage) throw()
+exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   return static_cast<bool>(
     *static_cast<const ::std::exception_ptr *>(__storage));
 }
 
 inline void
-exception_ptr_abi_current(void *__storage) throw()
+exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   *static_cast< ::std::exception_ptr *>(__storage) = ::std::current_exception();
 }
@@ -341,7 +344,7 @@ exception_ptr_abi_rethrow(const void *__storage)
 }
 
 inline const void *
-exception_ptr_abi_type(const void *__storage) throw()
+exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT
 {
   return ::cxx14::detail::platform::abi::msvc::exception_type_of(
     *static_cast<const ::std::exception_ptr *>(__storage));

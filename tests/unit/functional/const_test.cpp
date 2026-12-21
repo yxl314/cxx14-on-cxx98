@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -24,7 +24,7 @@ namespace
 template <typename _A, typename _B>
 struct same_type
 {
-  enum
+  enum result
   {
     value = 0
   };
@@ -33,7 +33,7 @@ struct same_type
 template <typename _A>
 struct same_type<_A, _A>
 {
-  enum
+  enum result
   {
     value = 1
   };
@@ -44,7 +44,7 @@ struct same_type<_A, _A>
 template <typename _T>
 struct is_const_ref
 {
-  enum
+  enum result
   {
     value = 0
   };
@@ -53,7 +53,7 @@ struct is_const_ref
 template <typename _T>
 struct is_const_ref<const _T&>
 {
-  enum
+  enum result
   {
     value = 1
   };
@@ -137,7 +137,7 @@ struct Octonary
   }
 };
 
-// 非 const 可调用体：const function 对象经 libstdc++ 语义仍可调用（function
+// 非 const 可调用体：const function 对象经 std 实现 语义仍可调用（function
 // 的 const 是包装器 const，不要求目标 const 可调用）；用于锁定 const function
 // 的调用路径。
 struct MutableTarget
@@ -307,7 +307,7 @@ TEST(ConstFunctional, ConstFunctionCallOperator)
   const cxx14::function<int(int)> &const_ref = f1;
   EXPECT_EQ(2, const_ref(a1));
 
-  // libstdc++ 语义：const function 的 const 是包装器 const，非 const 目标仍可调用
+  // std 实现 语义：const function 的 const 是包装器 const，非 const 目标仍可调用
   //（目标对象本身非 const，内部以非 const 方式访问；与 C++14 std::function 一致）。
   const cxx14::function<int()> mutable_target = MutableTarget();
   EXPECT_EQ(1, mutable_target());
@@ -537,13 +537,13 @@ TEST(ConstFunctional, ConstBindConstCallOperator)
 // CONTRACT: functional:4
 TEST(ConstFunctional, ConstFunctionObjects)
 {
-  const cxx14::less<int> less_int;
-  const cxx14::less<void> less_void;
-  const cxx14::greater<void> greater_void;
-  const cxx14::equal_to<void> equal_void;
-  const cxx14::logical_and<void> logical_and_void;
-  const cxx14::plus<int> plus_int;
-  const cxx14::hash<int> hash_int;
+  const cxx14::less<int> less_int = cxx14::less<int>();
+  const cxx14::less<void> less_void = cxx14::less<void>();
+  const cxx14::greater<void> greater_void = cxx14::greater<void>();
+  const cxx14::equal_to<void> equal_void = cxx14::equal_to<void>();
+  const cxx14::logical_and<void> logical_and_void = cxx14::logical_and<void>();
+  const cxx14::plus<int> plus_int = cxx14::plus<int>();
+  const cxx14::hash<int> hash_int = cxx14::hash<int>();
 
   EXPECT_TRUE(less_int(1, 2));
   EXPECT_TRUE(less_void(1, 2.5));
@@ -559,7 +559,7 @@ TEST(ConstFunctional, ConstFunctionObjects)
 // CONTRACT: functional:12
 TEST(ConstFunctional, ConstInvoke)
 {
-  const Nullary nullary;
+  const Nullary nullary = Nullary();
   EXPECT_EQ(5, cxx14::invoke(nullary));
 
   Widget widget;

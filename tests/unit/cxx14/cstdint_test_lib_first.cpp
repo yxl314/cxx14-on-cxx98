@@ -25,10 +25,10 @@ namespace
 {
 
 // 宏是否已定义：未定义时字符串化回拼写本身。
-#define CXX14_TEST_STRINGIZE_RAW(x) #x
-#define CXX14_TEST_STRINGIZE(x) CXX14_TEST_STRINGIZE_RAW(x)
-#define CXX14_TEST_MACRO_DEFINED(expr) \
-  (std::strcmp(#expr, CXX14_TEST_STRINGIZE(expr)) != 0)
+#define CSTDINT_TEST_STRINGIZE_RAW(x) #x
+#define CSTDINT_TEST_STRINGIZE(x) CSTDINT_TEST_STRINGIZE_RAW(x)
+#define CSTDINT_TEST_MACRO_DEFINED(expr) \
+  (std::strcmp(#expr, CSTDINT_TEST_STRINGIZE(expr)) != 0)
 
 } // namespace
 
@@ -47,22 +47,16 @@ int lib_header_first_probe()
     return 0;
   if (UINT32_MAX != 4294967295U)
     return 0;
-  if (SIZE_MAX != static_cast<std::size_t>(-1))
-    return 0;
-  if (PTRDIFF_MAX != static_cast<std::ptrdiff_t>(
-          static_cast<cxx14::uintptr_t>(-1) >> 1))
-    return 0;
-
   // 64 位/最大宽度族：只锁已定义（见文件头严格档口径）。
-  if (!CXX14_TEST_MACRO_DEFINED((INT64_MAX)))
+  if (!CSTDINT_TEST_MACRO_DEFINED((INT64_MAX)))
     return 0;
-  if (!CXX14_TEST_MACRO_DEFINED((INT64_MIN)))
+  if (!CSTDINT_TEST_MACRO_DEFINED((INT64_MIN)))
     return 0;
-  if (!CXX14_TEST_MACRO_DEFINED((UINT64_MAX)))
+  if (!CSTDINT_TEST_MACRO_DEFINED((UINT64_MAX)))
     return 0;
-  if (!CXX14_TEST_MACRO_DEFINED((INTMAX_MAX)))
+  if (!CSTDINT_TEST_MACRO_DEFINED((INTMAX_MAX)))
     return 0;
-  if (!CXX14_TEST_MACRO_DEFINED((UINTMAX_MAX)))
+  if (!CSTDINT_TEST_MACRO_DEFINED((UINTMAX_MAX)))
     return 0;
   return 1;
 }

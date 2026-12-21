@@ -12,7 +12,7 @@
 // 随后 size()/析构解引用已释放内存（段错误）。库已修复（补 _M_init()）。
 // 本文件同时把 vector/deque/forward_list 的同类空源边界一并锁定。
 //
-// 只使用公开接口：<cxx14/container/container.hpp>；纯 C++98、gtest；无平台/编译器分支。
+// 只使用公开接口：<cxx14/container/container.hpp>；纯 C++98、gtest。
 
 #include <gtest/gtest.h>
 

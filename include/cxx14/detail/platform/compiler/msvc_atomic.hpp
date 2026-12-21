@@ -454,31 +454,29 @@ struct ops<_Tp*>
 	static void store(ptr_t* _p, ptr_t _v)
 	{
 		_ReadWriteBarrier();
-		_InterlockedExchangePointer(reinterpret_cast<void* volatile*>(_p),
-		                            reinterpret_cast<void*>(_v));
+		_InterlockedExchangePointer(_as_void_ptr_to_ptr(_p), _to_void_ptr(_v));
 		_ReadWriteBarrier();
 	}
 
 	static ptr_t exchange(ptr_t* _p, ptr_t _v)
 	{
 		_ReadWriteBarrier();
-		void* _r = _InterlockedExchangePointer(
-		    reinterpret_cast<void* volatile*>(_p), reinterpret_cast<void*>(_v));
+		void* _r = _InterlockedExchangePointer(_as_void_ptr_to_ptr(_p),
+		                                       _to_void_ptr(_v));
 		_ReadWriteBarrier();
-		return reinterpret_cast<ptr_t>(_r);
+		return _from_void_ptr(_r);
 	}
 
 	static bool compare_exchange(ptr_t* _p, ptr_t& _expected, ptr_t _desired)
 	{
-		void* _e = reinterpret_cast<void*>(_expected);
+		void* _e = _to_void_ptr(_expected);
 		_ReadWriteBarrier();
 		void* _old = _InterlockedCompareExchangePointer(
-		    reinterpret_cast<void* volatile*>(_p),
-		    reinterpret_cast<void*>(_desired), _e);
+		    _as_void_ptr_to_ptr(_p), _to_void_ptr(_desired), _e);
 		_ReadWriteBarrier();
 		if (_old == _e)
 			return true;
-		_expected = reinterpret_cast<ptr_t>(_old);
+		_expected = _from_void_ptr(_old);
 		return false;
 	}
 
@@ -493,6 +491,24 @@ struct ops<_Tp*>
 	}
 
 private:
+	// 指针值/存储的 void* 转换：支持 `atomic<const T*>` 等 cv 限定指针（原
+	// reinterpret_cast<void*>(const T*) / <void* volatile*>(const T**) 在 MSVC
+	// 报 C2440；`_Interlocked*Pointer` 形参为 `void* volatile*` / `void*`）。
+	static void* _to_void_ptr(ptr_t _v)
+	{
+		return const_cast<void*>(static_cast<const volatile void*>(_v));
+	}
+
+	static ptr_t _from_void_ptr(void* _v)
+	{
+		return static_cast<ptr_t>(_v);
+	}
+
+	static void* volatile* _as_void_ptr_to_ptr(ptr_t* _p)
+	{
+		return reinterpret_cast<void* volatile*>(reinterpret_cast<char*>(_p));
+	}
+
 	static ptr_t cas_add(ptr_t* _p, std::ptrdiff_t _byte_offset)
 	{
 		ptr_t _old = load(_p);

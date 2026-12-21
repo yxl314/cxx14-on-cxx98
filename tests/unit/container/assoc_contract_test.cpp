@@ -14,7 +14,7 @@
 //     find 命中 ≤2 / 未命中 ≤3 次哈希）；
 //   * 异常保证：单元素 insert 失败容器不变（元素构造抛出 / 分配失败）、erase 不抛；
 //   * #6 erase(cbegin())（CONTAINER-003）、自 tag 赋值、#26 type_index 键。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -147,7 +147,7 @@ TEST(AssocContract, SelfTagAssignmentMatrix)
 }
 
 // CONTRACT: container-associative:26
-// type_index 键作无序容器键：单 TU 内判等正确；成员/自由/宿主 swap 均可用。
+// type_index 键作无序容器键：单 TU 内判等正确；成员/自由/泛型 swap 均可用。
 TEST(AssocContract, TypeIndexKeySwapAdl)
 {
   typedef cxx14::type_index Key;
@@ -174,7 +174,7 @@ TEST(AssocContract, TypeIndexKeySwapAdl)
   cxx14::swap(us, other); // ADL 非成员 swap
   EXPECT_EQ(static_cast<std::size_t>(2), us.size());
   EXPECT_EQ(static_cast<std::size_t>(1), other.size());
-  std::swap(us, other); // 宿主 std::swap
+  std::swap(us, other); // std::swap 泛型算法
   EXPECT_EQ(static_cast<std::size_t>(1), us.size());
   EXPECT_EQ(static_cast<std::size_t>(2), other.size());
 

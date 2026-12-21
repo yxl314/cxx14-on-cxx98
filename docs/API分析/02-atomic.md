@@ -13,7 +13,8 @@
 
 - C++11 新增头，本库提供：`atomic_flag`、整型/指针/`bool` 的 `atomic<T>` 特化、`atomic_*` 类型别名（43 个；含定宽 int8/16/32/64 与 least/fast 族）、自由函数（`atomic_load/store/exchange/compare_exchange_weak/strong/fetch_*`、`atomic_flag_test_and_set/clear`、`atomic_is_lock_free`）与 `ATOMIC_*_LOCK_FREE` 宏。
 - **不提供（C）**：`memory_order` 及弱序家族、`*_explicit` 变体、`atomic_thread_fence`/`atomic_signal_fence`、`kill_dependency`、任意 trivially-copyable 的泛型 `atomic<T>`、`atomic_char16_t`/`atomic_char32_t` 等 C++98 不存在的类型别名、`*_at_thread_exit` 系列。
-- **废弃（D）**：`atomic_init`、`ATOMIC_VAR_INIT`、`ATOMIC_FLAG_INIT`、`memory_order_consume`、`atomic` 的 `volatile` 操作（C++20 废弃）。
+- **提供（A）**：`volatile`/`const volatile` 原子成员与非成员重载（1.1.1 补齐；C++14 要求，C++20 才废弃）。
+- **废弃（D）**：`atomic_init`、`ATOMIC_VAR_INIT`、`ATOMIC_FLAG_INIT`、`memory_order_consume`。
 - C++14 对原子设施无新接口（本模块无 C++14 增量）。
 
 ## 2 模拟判定与边界
@@ -26,12 +27,12 @@
 | 弱内存序、`*_explicit`、fence、`kill_dependency` | **C** | C++98 编译器无弱序指令；提供枚举却只做全屏障属语义谎报 |
 | 泛型 `atomic<T>`（任意 trivially-copyable） | **C** | C++98 无法判定 trivially-copyable，泛化会破坏原子性保证 |
 | `*_at_thread_exit` 系列 | **C** | 需线程退出钩子，退化为“立即就绪”即语义谎言 |
-| `atomic_init`/`ATOMIC_*_INIT`/volatile 操作/`memory_order_consume` | **D** | 按 C++20 废弃口径不提供 |
+| `atomic_init`/`ATOMIC_*_INIT`/`memory_order_consume` | **D** | 按 C++20 废弃口径不提供 |
 
 ## 3 实现要点
 
 - 平台原语隔离在 `detail/atomic/` 与 `detail/platform/`：GCC `__sync_*`/`__atomic_*`、MSVC interlocked；无原生支持时退化为平台锁后端。
-- **零 `volatile`**：`atomic` 层不使用 volatile 语义，语言层 cv traits 仍保留。
+- **volatile 重载**：`atomic` 的 C++14 volatile/const volatile 重载去 cv 后委托同一 seq_cst 后端；语言层 cv traits 保留。
 - 仅提供 `seq_cst`；不暴露 `memory_order`，避免“枚举存在但语义不全”的假模拟。
 - `ATOMIC_*_LOCK_FREE` 与后端同源；老编译器保守值在契约中登记。
 

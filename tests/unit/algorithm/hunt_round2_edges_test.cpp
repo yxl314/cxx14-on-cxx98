@@ -154,10 +154,8 @@ TEST(AlgorithmHuntRound2, NonPositiveCountsDoNotWrite)
 
 TEST(AlgorithmHuntRound2, EmptyRangeAlgorithmsAreNoOps)
 {
-  /* R2b：数组至少 _S_threshold+1 个元素——空区间 sort 的分支表达式
-     `__first + _S_threshold` 在 GCC5.4/-O2 会被 -Warray-bounds 判为越界
-     （libstdc++ 因系统头不告警；本库头是用户头，故测试用足够大的数组，
-     空区间语义不变）。 */
+  /* R2b：空区间 sort 的边界指针算术仍按实现路径求值；测试用足够大的数组
+     承载该指针（不越界访问），空区间语义不变。 */
   int storage[32] = {0};
   int* first = storage;
   int* last = storage;
@@ -239,10 +237,10 @@ TEST(AlgorithmHuntRound2, VectorBoolProxyThroughSortHeapAndBackInserter)
   int source[10] = {0, 1, 0, 1, 1, 0, 0, 1, 0, 1};
   cxx14::vector<bool> copied;
   cxx14::copy(source, source + 10, cxx14::back_inserter(copied));
-  ASSERT_EQ(std::size_t(10), copied.size());
+  ASSERT_EQ(cxx14::size_t(10), copied.size());
   for (int i = 0; i < 10; ++i)
     EXPECT_EQ(source[i] != 0, static_cast<bool>(copied[i]));
   cxx14::vector<bool> filtered;
   cxx14::copy_if(source, source + 10, cxx14::back_inserter(filtered), is_nonzero());
-  EXPECT_EQ(std::size_t(5), filtered.size());
+  EXPECT_EQ(cxx14::size_t(5), filtered.size());
 }

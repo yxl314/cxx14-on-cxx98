@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -10,11 +10,12 @@
 // 旧实现 O(N) 实例化深度，默认 -ftemplate-depth 下大 N 硬错；现惰性区间 O(1)）。
 // 只使用公开接口：<cxx14/utility/utility.hpp> + <cxx14/type_traits/type_traits.hpp>。
 // N=16384 与 std 同规模；不在测试里调编译器模板深度（跨编译器语义一致）。
-// 无平台/编译器分支。
+// 不依赖实现差异。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 #include <cstddef>
@@ -22,7 +23,7 @@
 namespace
 {
 
-const ::std::size_t large_size = 16384u;
+const cxx14::size_t large_size = 16384u;
 
 } // namespace
 
@@ -48,14 +49,14 @@ TEST(UtilityIndexSequenceLarge, WrappedSequence16384)
 
   EXPECT_EQ(large_size, large_index_sequence::size);
   EXPECT_TRUE((cxx14::is_same<large_index_sequence::value_type,
-                              ::std::size_t>::value));
+                              cxx14::size_t>::value));
 
-  typedef cxx14::integer_sequence< ::std::size_t, large_encoding>
+  typedef cxx14::integer_sequence< cxx14::size_t, large_encoding>
     large_integer_sequence;
   EXPECT_EQ(large_size, large_integer_sequence::size);
 
   // 静态成员可 ODR 使用（定义存在）。
-  const ::std::size_t* size_address = &large_integer_sequence::size;
+  const cxx14::size_t* size_address = &large_integer_sequence::size;
   EXPECT_EQ(large_size, *size_address);
 }
 

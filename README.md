@@ -1,13 +1,13 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.4-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.1.5-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **1.1.4 快照（2026-12-18）**：API 查缺补漏后的里程碑版本；完整机器验证与门禁结果见根目录 `九机验证报告.md`。
+> **1.1.5 快照（2026-12-21）**：异常规范（`noexcept` / `throw()`）审查版本；本轮严格复验（Ubuntu 26、Windows 11、CentOS 6）及 macOS/pad 历史快照见 `docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -98,8 +98,8 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 - **集成测试**：`tests/integration/`（跨模块调用线与日常场景）；
 - **回归测试**：`tests/regression/<module>/`（历史缺陷/宏白名单回归，`// REGRESSION:` 标记）；
 - **负向用例**：`tests/negative/<module>/`，规格是「必须编译失败」且诊断命中 `NEG-EXPECT` 正则；
-- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`，仅 type_traits 标准版本分支；
-  旧编译器自动不注册）；
+- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动/异常规范与 std 对拍；
+  旧编译器按语言能力自动不注册）；
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
 
@@ -107,7 +107,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
 （布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
-247 公开 + 13 infra = 260，coverage 门禁追加 1 项 = 261），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+ctest 382（含 55 项 C++14 标准模式；旧编译器按语言能力裁减 55 个 C++14 TU，CentOS 6 实测 327 = 382 − 55）+ 13 infra = 395，coverage 门禁追加 1 项 = 396），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器

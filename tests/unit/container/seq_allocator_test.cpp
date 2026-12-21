@@ -11,7 +11,7 @@
 //     **运行期 allocator 相等性**分派；禁止跨 allocator deallocate；
 //   * 行 54/55（deque）、70/71（list）、93/94（forward_list）同族契约。
 // 断言方式：按 allocator id 分账的分配/释放配平（跨 allocator 释放会失衡）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

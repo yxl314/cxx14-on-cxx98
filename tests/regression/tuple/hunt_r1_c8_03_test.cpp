@@ -8,7 +8,7 @@
 // 自定义 swap + 私有拷贝构造/拷贝赋值）作为 tuple 元素时，tuple::swap 必须可编译
 // 并调用自定义 swap（与 C++14 std::tuple 对等价类型的行为一致）。
 //
-// 只用公开聚合头；纯 C++98；无平台/编译器/语言标准分支。
+// 只用公开聚合头；纯 C++98。
 //
 // 缺陷形态（修复前）：该类型无 tag 赋值入口，元素分派落入
 // `swap_dispatch<true,false>` 的拷贝赋值混合路径，实例化到私有
@@ -36,13 +36,9 @@ public:
     marker.get().value = -1;
   }
 
-  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。
-  // 放在 public 区是为兼容旧编译器（g++ 4.4/5.4、clang 3.4/3.8）的 C++98 语义：
-  // 访问检查不参与 SFINAE，私有成员会让库内 is_assignable 探针变成硬错误
-  // （现代编译器 C++98 档与 C++11+ 均已修正为 SFINAE 友好）。这与契约
-  // tuple.md/utility.md 的 B 类旧编译器边界登记一致：本用例在旧编译器上
-  // 验证「不可用赋值 + 自定义 ADL swap」路径，私有赋值形态仅在支持访问检查
-  // 参与 SFINAE 的编译器上可用。
+  // 拷贝构造/拷贝赋值：在 C++98 下声明为 public 但不定义（C++14 等价类型为
+  // deleted）。这是 C++98 语言下表达不可赋值载体、同时保留 ADL 定制 swap 路径的
+  // 契约形态；见契约 tuple.md/utility.md 的 B 类登记。
   swap_only(const swap_only &);
   swap_only &operator=(const swap_only &);
 

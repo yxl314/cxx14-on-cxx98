@@ -20,7 +20,6 @@
 // 重复包含幂等（契约 #3 的包含面部分，也覆盖伞头 include guard）。
 #include <cxx14/cxx14.hpp>
 
-#include <cstring>
 #include <sstream>
 #include <string>
 
@@ -79,8 +78,9 @@ TEST(UmbrellaVersion, RuntimeVersionFunctionReflectsCompileTimeVersion)
 {
   const char *version = cxx14::smart_ptr_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strlen(version) > 0);
-  // 运行期串必须嵌入编译期版本串（本头抽取出的发布版本）。
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
-  EXPECT_TRUE(std::strstr(version, "cxx14") != 0);
+  EXPECT_TRUE(version[0] != '\0');
+  // 运行期串与模块名 + 编译期版本串 + 构建标识精确一致（编译期/运行期不漂移）。
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 }

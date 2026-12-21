@@ -1,10 +1,10 @@
 {
-  "machine": "vivi",
-  "compiler": "C:\\Program Files\\Microsoft Visual Studio\\18\\Community\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.EXE",
-  "recorded_at": "2026-12-12T14:46:34+0800",
+  "machine": "tipray",
+  "compiler": "D:\\Program Files\\Microsoft Visual Studio\\VC\\Tools\\MSVC\\14.52.37025\\bin\\HostX64\\x64\\cl.EXE",
+  "recorded_at": "2026-12-21T12:03:29+0800",
   "headers": {
     "cxx14/detail/platform/compiler/msvc_atomic.hpp": {
-      "sha256": "f8e28965af14bf92fd563c6db23b35ba8ffb714dc2d3150208a7d72316653c29",
+      "sha256": "d403dd997915d32c5e85299aae6fa141ce3c49b87753a29dcbcfe11c0262b34e",
       "result": "pass",
       "rc": 0,
       "warnings": 0,

@@ -7,7 +7,7 @@
 // container 序列容器半区：`vector<bool>` 单元测试（位代理 / 位迭代器 / flip）。
 //
 // 契约来源：docs/test-contract/container-sequences.md §1.2（行 48–52，A 类）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>
@@ -161,7 +161,8 @@ TEST(SeqVectorBool, Flip)
 }
 
 // CONTRACT: container-sequences:51
-// data()：按 GCC 源忠实桩返回 void（无指针语义），经成员函数指针锁定签名。
+// data()：契约载体返回 void（无指针语义；C++14 未定义 vector<bool> 数据指针），
+// 经成员函数指针锁定签名。
 TEST(SeqVectorBool, DataReturnsVoid)
 {
   typedef void (BoolVector::*DataMember)();

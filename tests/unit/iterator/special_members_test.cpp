@@ -11,7 +11,7 @@
 //   * 适配器特殊成员：默认构造（可默认构造者）/拷贝构造/拷贝赋值/析构，及跨
 //     const 类型转换构造（reverse_iterator/move_iterator）；
 //   * 特殊成员边界：C++14 迭代器适配器全部可拷贝、无 move-only / deleted 拷贝
-//     （1.1.3 审计结论：与 GCC 6.4 std 的 delete/default 面一致，无 P0）；
+//     （1.1.3 审计结论：与 C++14 参考语义的 delete/default 面一致，无 P0）；
 //   * 访问控制：protected 数据成员（reverse_iterator::current、
 //     move_iterator::_M_current、插入迭代器 container/iter）可由派生类访问；
 //     公开实现成员（istream_iterator::_M_equal、istreambuf_iterator::equal、
@@ -27,6 +27,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
@@ -37,6 +38,8 @@
 
 namespace
 {
+
+typedef ::std::vector<int> host_int_vector;
 
 // 访问控制探针：派生类访问各适配器的 protected 数据成员（C++14 同访问级）。
 class derived_reverse_access : public cxx14::reverse_iterator<int *>
@@ -62,10 +65,10 @@ public:
 };
 
 class derived_back_insert_access
-  : public cxx14::back_insert_iterator< ::std::vector<int> >
+  : public cxx14::back_insert_iterator< host_int_vector >
 {
 public:
-  typedef ::std::vector<int> container_type;
+  typedef host_int_vector container_type;
   typedef cxx14::back_insert_iterator<container_type> base_type;
 
   explicit derived_back_insert_access(container_type &container)
@@ -91,10 +94,10 @@ public:
   container_type *container_address() const { return this->container; }
 };
 
-class derived_insert_access : public cxx14::insert_iterator< ::std::vector<int> >
+class derived_insert_access : public cxx14::insert_iterator< host_int_vector >
 {
 public:
-  typedef ::std::vector<int> container_type;
+  typedef host_int_vector container_type;
   typedef cxx14::insert_iterator<container_type> base_type;
 
   typedef container_type::iterator iterator_type;
@@ -142,13 +145,13 @@ TEST(SpecialMembers, AdapterCopyDefaultAssignment)
   EXPECT_TRUE(default_move.base() == values);
 
   // 插入迭代器：拷贝构造/拷贝赋值保留容器（写穿原容器）。
-  ::std::vector<int> container;
-  cxx14::back_insert_iterator< ::std::vector<int> > back_first(container);
-  cxx14::back_insert_iterator< ::std::vector<int> > back_copy(back_first);
+  host_int_vector container;
+  cxx14::back_insert_iterator< host_int_vector > back_first(container);
+  cxx14::back_insert_iterator< host_int_vector > back_copy(back_first);
   *back_copy = 7;
-  EXPECT_EQ(static_cast< ::std::size_t>(1), container.size());
+  EXPECT_EQ(static_cast< cxx14::size_t>(1), container.size());
   EXPECT_EQ(7, container[0]);
-  cxx14::back_insert_iterator< ::std::vector<int> > back_assigned(container);
+  cxx14::back_insert_iterator< host_int_vector > back_assigned(container);
   back_assigned = back_first;
   *back_assigned = 8;
   EXPECT_EQ(8, container[1]);
@@ -159,10 +162,10 @@ TEST(SpecialMembers, AdapterCopyDefaultAssignment)
   *front_copy = 9;
   EXPECT_EQ(9, front_container.front());
 
-  cxx14::insert_iterator< ::std::vector<int> > insert_first(container,
+  cxx14::insert_iterator< host_int_vector > insert_first(container,
                                                             container.begin());
-  cxx14::insert_iterator< ::std::vector<int> > insert_copy(insert_first);
-  cxx14::insert_iterator< ::std::vector<int> > insert_assigned(container,
+  cxx14::insert_iterator< host_int_vector > insert_copy(insert_first);
+  cxx14::insert_iterator< host_int_vector > insert_assigned(container,
                                                                container.begin());
   insert_assigned = insert_first;
   insert_copy = 10;
@@ -212,7 +215,7 @@ TEST(SpecialMembers, StreamIteratorCopySemantics)
 // CONTRACT: iterator:21
 TEST(SpecialMembers, ProtectedDataAccessibleToDerived)
 {
-  // protected 数据成员访问级与 GCC 6.4 std 一致：派生类可读写。
+  // protected 数据成员访问级与 C++14 参考语义一致：派生类可读写。
   int values[3] = {10, 20, 30};
   derived_reverse_access reverse_probe(values + 3);
   EXPECT_TRUE(reverse_probe.current_address() == values + 3);
@@ -224,7 +227,7 @@ TEST(SpecialMembers, ProtectedDataAccessibleToDerived)
   move_probe.rebase(values + 1);
   EXPECT_TRUE(move_probe.base() == values + 1);
 
-  ::std::vector<int> container;
+  host_int_vector container;
   derived_back_insert_access back_probe(container);
   EXPECT_TRUE(back_probe.container_address() == &container);
   ::std::list<int> list_container;
@@ -241,7 +244,7 @@ TEST(SpecialMembers, ProtectedDataAccessibleToDerived)
 TEST(SpecialMembers, PublicImplementationSurface)
 {
   // 公开实现成员：istream_iterator::_M_equal / istreambuf_iterator::equal /
-  // ostreambuf_iterator::failed / _M_put 均为 public（与 GCC 6.4 一致）。
+  // ostreambuf_iterator::failed / _M_put 均为 public（与 C++14 参考实现一致）。
   ::std::istringstream input("1");
   cxx14::istream_iterator<int> first(input);
   cxx14::istream_iterator<int> end;
@@ -303,13 +306,13 @@ TEST(SpecialMembers, CopyableNoDeletedMembers)
     (cxx14::is_copy_constructible<cxx14::move_iterator<int *> >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<
-        cxx14::back_insert_iterator< ::std::vector<int> > >::value));
+        cxx14::back_insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<
-        cxx14::front_insert_iterator< ::std::vector<int> > >::value));
+        cxx14::front_insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<
-        cxx14::insert_iterator< ::std::vector<int> > >::value));
+        cxx14::insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_constructible<cxx14::istream_iterator<int> >::value));
   EXPECT_TRUE(
@@ -325,10 +328,10 @@ TEST(SpecialMembers, CopyableNoDeletedMembers)
     (cxx14::is_copy_assignable<cxx14::move_iterator<int *> >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<
-        cxx14::back_insert_iterator< ::std::vector<int> > >::value));
+        cxx14::back_insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<
-        cxx14::insert_iterator< ::std::vector<int> > >::value));
+        cxx14::insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<cxx14::istream_iterator<int> >::value));
   EXPECT_TRUE(
@@ -352,9 +355,9 @@ TEST(SpecialMembers, CrossConstConversionConstructors)
   EXPECT_EQ(1, *const_move);
 
   // 插入迭代器拷贝构造也接受 const 源（拷贝构造形参为 const&）。
-  ::std::vector<int> container;
-  const cxx14::back_insert_iterator< ::std::vector<int> > const_back(container);
-  cxx14::back_insert_iterator< ::std::vector<int> > back_from_const(const_back);
+  host_int_vector container;
+  const cxx14::back_insert_iterator< host_int_vector > const_back(container);
+  cxx14::back_insert_iterator< host_int_vector > back_from_const(const_back);
   *back_from_const = 13;
   EXPECT_EQ(13, container[0]);
 }

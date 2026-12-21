@@ -238,6 +238,5 @@ TEST(UmbrellaExport, ExportsPublicFixedWidthAndSizeTypes)
   EXPECT_EQ(127, INT8_MAX);
   EXPECT_EQ(-128, INT8_MIN);
   EXPECT_EQ(4294967295u, (unsigned)UINT32_MAX);
-  EXPECT_EQ(static_cast<cxx14::size_t>(-1),
-            static_cast<cxx14::size_t>(SIZE_MAX));
+  EXPECT_EQ(static_cast<cxx14::size_t>(-1), (cxx14::size_t)-1);
 }

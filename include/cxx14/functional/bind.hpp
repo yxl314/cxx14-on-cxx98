@@ -920,6 +920,11 @@ private:
   _Functor _M_f;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f)
+  {
+  }
   explicit _Bind(_Functor __f)
       : _M_f(__f)
   {
@@ -1348,6 +1353,11 @@ private:
   _B0 _M_b0;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0)
       : _M_f(__f), _M_b0(__b0)
   {
@@ -1764,6 +1774,11 @@ private:
   _B1 _M_b1;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1)
   {
@@ -2181,6 +2196,11 @@ private:
   _B2 _M_b2;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
@@ -2599,6 +2619,11 @@ private:
   _B3 _M_b3;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
@@ -3018,6 +3043,11 @@ private:
   _B4 _M_b4;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
@@ -3438,6 +3468,11 @@ private:
   _B5 _M_b5;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
@@ -3859,6 +3894,11 @@ private:
   _B6 _M_b6;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5), _M_b6(__o._M_b6)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
@@ -4281,6 +4321,11 @@ private:
   _B7 _M_b7;
 
 public:
+
+  _Bind(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5), _M_b6(__o._M_b6), _M_b7(__o._M_b7)
+  {
+  }
   explicit _Bind(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {
@@ -4698,6 +4743,11 @@ private:
   _Functor _M_f;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f)
+  {
+  }
   explicit _Bind_result(_Functor __f)
       : _M_f(__f)
   {
@@ -5106,6 +5156,11 @@ private:
   _B0 _M_b0;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0)
       : _M_f(__f), _M_b0(__b0)
   {
@@ -5515,6 +5570,11 @@ private:
   _B1 _M_b1;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1)
   {
@@ -5925,6 +5985,11 @@ private:
   _B2 _M_b2;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2)
   {
@@ -6336,6 +6401,11 @@ private:
   _B3 _M_b3;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3)
   {
@@ -6748,6 +6818,11 @@ private:
   _B4 _M_b4;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4)
   {
@@ -7161,6 +7236,11 @@ private:
   _B5 _M_b5;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5)
   {
@@ -7575,6 +7655,11 @@ private:
   _B6 _M_b6;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5), _M_b6(__o._M_b6)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6)
   {
@@ -7990,6 +8075,11 @@ private:
   _B7 _M_b7;
 
 public:
+
+  _Bind_result(const __self_type& __o)
+      : _M_f(__o._M_f), _M_b0(__o._M_b0), _M_b1(__o._M_b1), _M_b2(__o._M_b2), _M_b3(__o._M_b3), _M_b4(__o._M_b4), _M_b5(__o._M_b5), _M_b6(__o._M_b6), _M_b7(__o._M_b7)
+  {
+  }
   explicit _Bind_result(_Functor __f, const _B0& __b0, const _B1& __b1, const _B2& __b2, const _B3& __b3, const _B4& __b4, const _B5& __b5, const _B6& __b6, const _B7& __b7)
       : _M_f(__f), _M_b0(__b0), _M_b1(__b1), _M_b2(__b2), _M_b3(__b3), _M_b4(__b4), _M_b5(__b5), _M_b6(__b6), _M_b7(__b7)
   {

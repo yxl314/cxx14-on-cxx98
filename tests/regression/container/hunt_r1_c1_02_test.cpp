@@ -11,10 +11,9 @@
 //
 // 缺陷：C++14 std 对区间形式 splice 的前置条件只有「position 不在
 // [first, last)」，因此 `pos == last` 是合法形态（把 [first,last) 搬到 last
-// 之前 = no-op）。GCC 6.4 基线的 `_List_node_base::_M_transfer` 没有
+// 之前 = no-op）。本库基线的 `_M_transfer` 没有
 // `this != last` 守卫：pos == last 时被搬区间被从主链接成自环、主链跳过该
-// 区间 → 元素静默消失、节点泄漏，且 list 迭代器/引用悬空。libstdc++ 15 的
-// `_M_transfer` 已有 `if (this != __last)` 守卫。
+// 区间 → 元素静默消失、节点泄漏，且 list 迭代器/引用悬空。
 //
 // 修复：`_M_transfer` 对齐 std 实现，`this == __last` 时不改链（no-op）；
 // 调用方 splice 的 size 记账对自身 splice 是 inc+dec，净变化为 0。
@@ -26,7 +25,7 @@
 //   * 其它 splice 重载（整表自 splice、单元素 no-op）与跨容器区间 splice
 //     仍保持既有语义。
 //
-// 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
+// 纯 C++98、只用 gtest 断言。
 
 #include <gtest/gtest.h>
 

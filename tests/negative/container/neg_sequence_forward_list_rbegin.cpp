@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // 负向用例：forward_list 无 rbegin()/rend()（单向链表标准无反向迭代器；
-// 与参考实现一致）。
+// 与标准一致）。
 #include <cxx14/container/container.hpp>
 
 int main()

@@ -9,7 +9,7 @@
 // （主模板只有前向声明 → 不完整类型），不得静默接受。
 #include <cxx14/concurrency/concurrency.hpp>
 
-// NEG-EXPECT: incomplete type|invalid use of incomplete|aggregate
+// NEG-EXPECT: incomplete type|invalid use of incomplete|aggregate|implicit instantiation of undefined template
 int main()
 {
   cxx14::packaged_task<int(int, int, int, int, int, int, int, int, int)> t; // NEG-LINE

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -24,12 +24,13 @@
 // 载体）、#22（piecewise 常量）、#32/#37（integer_sequence 载体）、#41（按类型 get）。
 //
 // 只使用公开接口：<cxx14/utility/utility.hpp>、<cxx14/type_traits/type_traits.hpp>。
-// 无平台/编译器/语言标准分支。
+// 不依赖实现差异。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/utility/utility.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <cstddef>
 #include <string>
@@ -44,11 +45,8 @@ namespace
 inline int element_ptr_kind(const int*) { return 0; }
 inline int element_ptr_kind(int*) { return 1; }
 inline int element_ptr_kind(const long*) { return 0; }
-inline int element_ptr_kind(long*) { return 1; }
 inline int element_ptr_kind(const std::string*) { return 0; }
-inline int element_ptr_kind(std::string*) { return 1; }
 inline int element_ptr_kind(const utility_test::counted_movable*) { return 0; }
-inline int element_ptr_kind(utility_test::counted_movable*) { return 1; }
 
 } // namespace
 
@@ -171,14 +169,14 @@ TEST(UtilityConst, CvTupleTraits)
   typedef cxx14::pair<int, long> plain_pair;
 
   // tuple_size 的 const / volatile / const volatile 转发（C++14 [tuple.helper]）。
-  EXPECT_EQ(static_cast<std::size_t>(2), cxx14::tuple_size<plain_pair>::value);
-  EXPECT_EQ(static_cast<std::size_t>(2),
+  EXPECT_EQ(static_cast<cxx14::size_t>(2), cxx14::tuple_size<plain_pair>::value);
+  EXPECT_EQ(static_cast<cxx14::size_t>(2),
             cxx14::tuple_size<const plain_pair>::value);
-  EXPECT_EQ(static_cast<std::size_t>(2),
+  EXPECT_EQ(static_cast<cxx14::size_t>(2),
             cxx14::tuple_size<volatile plain_pair>::value);
-  EXPECT_EQ(static_cast<std::size_t>(2),
+  EXPECT_EQ(static_cast<cxx14::size_t>(2),
             cxx14::tuple_size<const volatile plain_pair>::value);
-  EXPECT_TRUE((cxx14::is_base_of<cxx14::integral_constant<std::size_t, 2>,
+  EXPECT_TRUE((cxx14::is_base_of<cxx14::integral_constant<cxx14::size_t, 2>,
                                  cxx14::tuple_size<const plain_pair> >::value));
 
   // tuple_element 的 cv 转发：元素类型带相同顶层 cv。
@@ -256,10 +254,13 @@ TEST(UtilityConst, TagGetConstPropagation)
   // tag<const int&>），指向同一 referent 且只读。
   int x = 5;
   cxx14::pair<const int&, int> const_reference_pair(x, 6);
-  const int& const_reference_ref = cxx14::get<0>(
+  // 取址验证返回 const int&（const 归属由指针重载探针区分）；直接绑定引用会被
+  // GCC 13 -Wdangling-reference 对临时 tag 包装误报（referrent 是 x）。
+  const int* const_reference_ref = &cxx14::get<0>(
     cxx14::tag<cxx14::pair<const int&, int> >(const_reference_pair));
-  EXPECT_EQ(&x, &const_reference_ref);
-  EXPECT_EQ(0, element_ptr_kind(&const_reference_ref));
+  EXPECT_EQ(&x, const_reference_ref);
+  EXPECT_EQ(5, *const_reference_ref);
+  EXPECT_EQ(0, element_ptr_kind(const_reference_ref));
 
   // 非 const 引用元素：经引用折叠返回 int&，写穿 referent。
   cxx14::pair<int&, int> reference_pair(x, 7);
@@ -275,7 +276,8 @@ TEST(UtilityConst, TagGetConstPropagation)
 TEST(UtilityConst, ConstStaticAndConstants)
 {
   // piecewise_construct_t：C++14 explicit 默认构造；无 int 隐式转换。
-  EXPECT_TRUE((cxx14::is_constructible<cxx14::piecewise_construct_t>::value));
+  cxx14::piecewise_construct_t piecewise_defaulted;
+  (void)piecewise_defaulted;
   EXPECT_FALSE(
     (cxx14::is_convertible<int, cxx14::piecewise_construct_t>::value));
   // const 常量对象可按值拷贝（C++14 constexpr 对象的可用性）。
@@ -285,17 +287,18 @@ TEST(UtilityConst, ConstStaticAndConstants)
 
   // integer_sequence::size 是静态 const（契约 #32 的 C++98 载体），可作常量表达式。
   typedef cxx14::make_index_sequence<4>::__type sequence;
-  EXPECT_EQ(static_cast<std::size_t>(4),
-            (cxx14::integer_sequence<std::size_t, sequence>::size));
-  int constant_bound[cxx14::integer_sequence<std::size_t, sequence>::size];
+  EXPECT_EQ(static_cast<cxx14::size_t>(4),
+            (cxx14::integer_sequence<cxx14::size_t, sequence>::size));
+  int constant_bound[cxx14::integer_sequence<cxx14::size_t, sequence>::size];
   EXPECT_EQ(4u, sizeof(constant_bound) / sizeof(constant_bound[0]));
 
   // 静态 const 成员经 const 对象读取（C++14 size() 的载体形态）。
-  const cxx14::integer_sequence<std::size_t, sequence> const_sequence;
-  EXPECT_EQ(static_cast<std::size_t>(4), const_sequence.size);
+  const cxx14::integer_sequence<cxx14::size_t, sequence> const_sequence =
+      cxx14::integer_sequence<cxx14::size_t, sequence>();
+  EXPECT_EQ(static_cast<cxx14::size_t>(4), const_sequence.size);
 
   // seq_at<I>::value 是常量表达式。
-  EXPECT_EQ(static_cast<std::size_t>(0), (cxx14::seq_at<sequence, 0>::value));
-  EXPECT_EQ(static_cast<std::size_t>(2), (cxx14::seq_at<sequence, 2>::value));
-  EXPECT_EQ(static_cast<std::size_t>(3), (cxx14::seq_at<sequence, 3>::value));
+  EXPECT_EQ(static_cast<cxx14::size_t>(0), (cxx14::seq_at<sequence, 0>::value));
+  EXPECT_EQ(static_cast<cxx14::size_t>(2), (cxx14::seq_at<sequence, 2>::value));
+  EXPECT_EQ(static_cast<cxx14::size_t>(3), (cxx14::seq_at<sequence, 3>::value));
 }

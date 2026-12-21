@@ -53,6 +53,9 @@
 
 #ifndef CXX14_SHARED_PTR_ATOMIC_H
 #define CXX14_SHARED_PTR_ATOMIC_H 1
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 
 #include "shared_ptr.hpp"
@@ -90,8 +93,8 @@ _Sp_lock(unsigned char __key)
   struct _Sp_locker
   {
     explicit
-    _Sp_locker(const void*) ;
-    _Sp_locker(const void*, const void*) ;
+    _Sp_locker(const void*) CXX14_DETAIL_NOEXCEPT ;
+    _Sp_locker(const void*, const void*) CXX14_DETAIL_NOEXCEPT ;
     ~_Sp_locker();
 
   private:
@@ -110,7 +113,7 @@ _Sp_lock(unsigned char __key)
 // 本移植是头文件实现：按对象地址取 cxx14 自旋锁池中的一把，双对象时按锁地址
 // 定序加锁（避免死锁），析构时逆序解锁。
 inline
-_Sp_locker::_Sp_locker(const void* __p)
+_Sp_locker::_Sp_locker(const void* __p) CXX14_DETAIL_NOEXCEPT
 {
   _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
   _M_key2 = _M_key1;
@@ -118,7 +121,7 @@ _Sp_locker::_Sp_locker(const void* __p)
 }
 
 inline
-_Sp_locker::_Sp_locker(const void* __p, const void* __q)
+_Sp_locker::_Sp_locker(const void* __p, const void* __q) CXX14_DETAIL_NOEXCEPT
 {
   _M_key1 = _Sp_lock_pool_impl::_Sp_key(__p);
   _M_key2 = _Sp_lock_pool_impl::_Sp_key(__q);

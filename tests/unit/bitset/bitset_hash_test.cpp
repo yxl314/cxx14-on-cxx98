@@ -14,6 +14,7 @@
 // 探针实现（support_bitset_macro_probe.hpp），不使用 #ifdef/#error。
 
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/container/container.hpp>
 
 #include <gtest/gtest.h>
@@ -43,7 +44,7 @@ TEST(BitsetHash, HashOfBitset)
   EXPECT_EQ(h(a), h_copy(b));
 
   // 返回 size_t
-  EXPECT_EQ(sizeof(std::size_t), sizeof(h(a)));
+  EXPECT_EQ(sizeof(cxx14::size_t), sizeof(h(a)));
 
   // 跨字 N=65 / N=100 / N=128：相等对象同值
   cxx14::hash< cxx14::bitset<65> > h65;

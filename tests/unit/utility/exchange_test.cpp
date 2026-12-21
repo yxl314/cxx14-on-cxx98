@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 // forward、declval、泛型 swap（类/联合 + 数组）。
 //
 // 来源：docs/test-contract/utility.md §1 的 A/B 契约行（#24–#31）。
-// 只使用公开接口：<cxx14/utility/utility.hpp>。无平台/编译器分支。
+// 只使用公开接口：<cxx14/utility/utility.hpp>。不依赖实现差异。
 
 #include <gtest/gtest.h>
 
@@ -321,8 +321,9 @@ TEST(UtilityExchange, ReferenceCollapsing)
             sizeof(utility_test::probe_int_lref(cxx14::declval<int&>())));
 
   // 与对象尺寸一致（未求值上下文，只做类型推导）。
-  EXPECT_EQ(sizeof(std::string),
-            sizeof(cxx14::declval<std::string>()));
+  typedef ::std::string host_string;
+  EXPECT_EQ(sizeof(host_string),
+            sizeof(cxx14::declval<host_string>()));
 
   // #29 declval<void>() 是良构的 void 表达式；逗号表达式可放进 sizeof。
   EXPECT_EQ(sizeof(int), sizeof((cxx14::declval<void>(), 0)));

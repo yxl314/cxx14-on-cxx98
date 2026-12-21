@@ -16,10 +16,9 @@
 #include <gtest/gtest.h>
 
 #include <cxx14/atomic/atomic.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/cstdint.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
-
-#include <cstddef>
 
 #include "unit/atomic/support_atomic_traits.hpp"
 
@@ -191,6 +190,8 @@ TEST(AtomicTypes, IntegralSpecializationsRoundtrip)
   exercise_integral_specialization<cxx14::atomic_llong>();
   exercise_integral_specialization<cxx14::atomic_ullong>();
   exercise_integral_specialization<cxx14::atomic_wchar_t>();
+  cxx14::atomic_int probe(9);
+  EXPECT_EQ(9, probe.load());
 }
 
 // CONTRACT: atomic:A10 —— value_type / difference_type 兼容成员。
@@ -209,6 +210,7 @@ TEST(AtomicTypes, ValueTypeAndDifferenceType)
 
   check_difference_type_matches_value<cxx14::atomic_llong>();
   check_difference_type_matches_value<cxx14::atomic_ullong>();
+  EXPECT_TRUE((cxx14::is_same<cxx14::atomic_int::value_type, int>::value));
 }
 
 // CONTRACT: atomic:A11
@@ -326,9 +328,9 @@ TEST(AtomicTypes, FortyThreeAliasesMapToExpectedSpecializations)
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_uintptr_t,
                               cxx14::atomic<cxx14::uintptr_t> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_size_t,
-                              cxx14::atomic<std::size_t> >::value));
+                              cxx14::atomic<cxx14::size_t> >::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic_ptrdiff_t,
-                              cxx14::atomic<std::ptrdiff_t> >::value));
+                              cxx14::atomic<cxx14::ptrdiff_t> >::value));
 
   // intmax/uintmax 的底座类型不在公开面可命名（detail 形制），只验证别名可用。
   cxx14::atomic_intmax_t intmax_atomic;

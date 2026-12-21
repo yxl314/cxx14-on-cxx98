@@ -27,6 +27,9 @@
 //
 #define CXX14_DETAIL_MEMORY_USES_ALLOCATOR_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/detail/memory/uses_allocator.hpp —— uses_allocator / allocator_arg
 //
 // 来源：GCC 6.4 libstdc++ bits/uses_allocator.h（C++14 分支）；保留其名字与分派
@@ -89,9 +92,9 @@ struct allocator_arg_t
 {
   // 1.1.3 特殊成员：GCC 6.4 为 `explicit allocator_arg_t() = default;`（显式且
   // 不抛）。C++98 无法写 `= default`，保留显式用户构造（阻断 `allocator_arg_t
-  // x = {};` 的 C++14 禁止写法），补 throw() 使 is_nothrow_default_constructible
+  // x = {};` 的 C++14 禁止写法），补 CXX14_DETAIL_NOEXCEPT 使 is_nothrow_default_constructible
   // 对齐；trivial/POD/literal 差异为 C++98 载体边界（见 docs/验证/1.1.3/memory.md）。
-  explicit allocator_arg_t() throw() { }
+  explicit allocator_arg_t() CXX14_DETAIL_NOEXCEPT { }
 };
 
 // GCC: constexpr allocator_arg_t allocator_arg = allocator_arg_t();

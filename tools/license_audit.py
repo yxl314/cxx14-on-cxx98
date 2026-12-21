@@ -107,10 +107,16 @@ rows.sort(key=lambda x: (order[x['bucket']], x['file']))
 json.dump(rows, open('/tmp/opencode/buckets_final.json', 'w'), ensure_ascii=False, indent=1)
 
 buckets = collections.Counter(x['bucket'] for x in rows)
-boost = [x['file'] for x in rows
-         if re.search(r'Boost Software License|Peter Dimov',
-                      open(os.path.join(INC, 'cxx14', x['file']), encoding='utf8', errors='replace').read())]
-over_wide = [x['file'] for x in rows if x['bucket'] == 'A1' and x['longest'] <= 2 and x['big5'] <= 1]
+boost = [
+    x['file'] for x in rows
+    if re.search(r'Boost Software License|Peter Dimov',
+                 open(os.path.join(INC, 'cxx14', x['file']),
+                      encoding='utf8', errors='replace').read())
+]
+over_wide = [
+    x['file'] for x in rows
+    if x['bucket'] == 'A1' and x['longest'] <= 2 and x['big5'] <= 1
+]
 
 L = []
 w = L.append
@@ -130,7 +136,11 @@ w(f"| A3 | 自述来源但无可比对代码（薄封装/深度重写） | {buck
 w(f"| B | 未检出 GCC 痕迹，自研 | {buckets['B']} | 署自研版权 + SPDX |")
 w('')
 if buckets['A2'] == 0 and buckets['A3'] == 0:
-    spdx_n = sum(1 for x in rows if 'yxl' in open(os.path.join(INC, 'cxx14', x['file'].replace('cxx14/', '')), encoding='utf8', errors='replace').read())
+    spdx_n = sum(
+        1 for x in rows
+        if 'yxl' in open(os.path.join(INC, 'cxx14',
+                                      x['file'].replace('cxx14/', '')),
+                         encoding='utf8', errors='replace').read())
     w('**改造后状态（批次 1-4 已执行）**：A2/A3 已清零——原 68 个派生文件均带 FSF + GPLv3 + RLE + SPDX；')
     w(f'**{spdx_n} 个文件带自研版权行**（88 个纯自研 + 2 个混合文件），其余为纯派生。')
     w('许可门禁：`python3 tools/check_license_headers.py`。')
@@ -142,8 +152,11 @@ for key, title in [('A2', 'A2 必须补头'), ('A3', 'A3 需人工裁决'),
     w('| 文件 | 最长相同块 | ≥5 行块 | 最相近 GCC 文件 | 文件头自述 |')
     w('|---|---|---|---|---|')
     for x in [y for y in rows if y['bucket'] == key]:
+        decl = x['decl'][0] if x['decl'] else '—'
+        if len(decl) > 60:
+            decl = decl[:60] + '…'
         w(f"| `{x['file']}` | {x['longest']} | {x['big5']} | {x['gcc'] or '—'} | "
-          f"{(x['decl'][0][:60] + '…') if x['decl'] and len(x['decl'][0]) > 60 else (x['decl'][0] if x['decl'] else '—')} |")
+          f"{decl} |")
     w('')
 w('## 权属（版权人）')
 w('')
@@ -162,9 +175,13 @@ w('- 版权行格式（自研文件用）：`Copyright (C) 2026 yxl <yxl3.14@qq.
 w('')
 w('## 需特别注意')
 w('')
-w(f'- 含第三方宽松声明（Boost/BSL，Peter Dimov 等）的文件：{", ".join("`"+b+"`" for b in boost)} —— 上游声明必须原样保留，不得改成自研署名。')
-w(f'- A1 中 {len(over_wide)} 个文件与参考树零代码重合（`chrono/*`、`tuple`、`utility/*`、`concurrency/future|thread`、'
-  '`detail/container/{iterator,memory,string_hash,throw_helpers,allocated_ptr,functional}`、`detail/platform/abi/itanium`）：'
+boost_list = ", ".join("`" + b + "`" for b in boost)
+w(f'- 含第三方宽松声明（Boost/BSL，Peter Dimov 等）的文件：{boost_list} '
+  '—— 上游声明必须原样保留，不得改成自研署名。')
+w(f'- A1 中 {len(over_wide)} 个文件与参考树零代码重合（`chrono/*`、`tuple`、'
+  '`utility/*`、`concurrency/future|thread`、'
+  '`detail/container/{iterator,memory,string_hash,throw_helpers,'
+  'allocated_ptr,functional}`、`detail/platform/abi/itanium`）：'
   '保留 FSF 声明只有好处（不会让下游更严），但 LICENSE 派生表要如实记录其改写程度。')
 w('- 范围外同样缺逐文件声明：`tests/`（599 个源文件）、`src/libs.cpp`。`example/`、`third_party/` 各带自身许可，不要统一改写。')
 w('')

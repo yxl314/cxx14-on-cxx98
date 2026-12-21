@@ -12,12 +12,13 @@
 // 策略下断言 8 个重载可实例化，且与「按空指针值比较的严格全序」一致。
 //
 // 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
+// 「与 std::less / 裸指针全序一致」的 std 对拍见
+// tests/cxx14/smart_ptr/smart_ptr_compare_order_test.cpp。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
-#include <functional>
 
 namespace
 {
@@ -53,10 +54,6 @@ void check_internal_shared_null_ordered()
   EXPECT_EQ(!(nonnull < 0), nonnull >= 0);
   EXPECT_EQ(!(0 < nonnull), 0 >= nonnull);
 
-  // 与元素指针的 std::less 一致（nullptr 形式即 get() 与空指针值比较）。
-  EXPECT_EQ(std::less<int *>()(nonnull.get(), 0), nonnull < 0);
-  EXPECT_EQ(std::less<int *>()(0, nonnull.get()), 0 < nonnull);
-  EXPECT_EQ(std::less<int *>()(empty.get(), 0), empty < 0);
 }
 
 } // namespace

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -9,7 +9,7 @@
 //
 // 契约行：docs/test-contract/error.md 的 #1、#2、#3、#33（A 类）。
 // 只包含模块聚合头 <cxx14/error/error.hpp>（外加 type_traits 聚合头做类型
-// 同一性断言）；不含平台/编译器分支。
+// 同一性断言）；不依赖实现差异。
 
 #include <gtest/gtest.h>
 
@@ -23,6 +23,9 @@
 
 namespace
 {
+
+typedef ::std::exception host_exception;
+typedef ::std::bad_exception host_bad_exception;
 
 // #1：以 cxx14::exception 为基类的用户异常（A 等价：它直接就是宿主 std::exception）。
 struct user_exception : public cxx14::exception
@@ -49,7 +52,7 @@ void terminate_through_custom_handler()
 // CONTRACT: error:1 —— cxx14::exception 与宿主 std::exception 同一类型（直接 using）
 TEST(ErrorSmoke, ExceptionAliasIsHostException)
 {
-  EXPECT_TRUE((cxx14::is_same<cxx14::exception, std::exception>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::exception, host_exception>::value));
 
   user_exception error;
   cxx14::exception *base = &error;
@@ -68,7 +71,7 @@ TEST(ErrorSmoke, ExceptionAliasIsHostException)
 // CONTRACT: error:2 —— cxx14::bad_exception 与宿主 std::bad_exception 同一类型
 TEST(ErrorSmoke, BadExceptionAliasIsHostBadException)
 {
-  EXPECT_TRUE((cxx14::is_same<cxx14::bad_exception, std::bad_exception>::value));
+  EXPECT_TRUE((cxx14::is_same<cxx14::bad_exception, host_bad_exception>::value));
 
   try
     {

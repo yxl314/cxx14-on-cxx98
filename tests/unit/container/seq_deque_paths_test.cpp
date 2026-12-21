@@ -7,12 +7,12 @@
 // container 序列容器半区：`deque` 覆盖率缺口（多节点 + 异常回滚臂）单元测试。
 //
 // 契约来源：docs/test-contract/container-sequences.md §1.3（行 53–68，A/B 类）
-// 的异常保证与分块边界承诺；测试只经公开聚合头调用公开接口，无平台/编译器分支，
-// 纯 C++98 + gtest 1.8.1。
+// 的异常保证与分块边界承诺；测试只经公开聚合头调用公开接口，
+// 纯 C++98 + gtest。
 //
 // 本 TU 只补 seq_deque_test.cpp 尚未触发的「多节点常规路径」与「元素构造抛出的
 // destroy/landing-pad 回滚臂」：抛出型元素的预算、上限分配器、节点分配失败注入
-// 全部在文件内定义，不使用平台 API、不修改库。
+// 全部在文件内定义，不依赖外部设施、不修改库。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

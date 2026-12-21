@@ -4,11 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// memory 单元测试：allocator_traits / rebind 载体 / GNU 兼容名（契约 docs/test-contract/memory.md）。
+// memory 单元测试：allocator_traits / rebind 载体 / 兼容扩展名（契约 docs/test-contract/memory.md）。
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 覆盖行：#11 #12 #13 #14 #15 #16 #17 #19 #20 #21 #22 #23 #24 #25。
 

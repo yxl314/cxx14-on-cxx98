@@ -35,9 +35,7 @@ cxx14::intmax_t ratio_num_value();
 const bool *system_clock_steady_address();
 bool system_clock_steady_value();
 
-// 契约 #36/#38：steady_clock 的 is_steady 只在有单调时钟源的平台存在，
-// 辅助 TU 仅在 CXX14_CHRONO_HAS_STEADY_CLOCK 为真时定义该函数；
-// 不提供该类型的平台上测试不会引用它（不会产生未定义符号）。
+// 契约 #36/#38：steady_clock 默认提供，辅助 TU 无条件定义该函数。
 const bool *steady_clock_steady_address();
 bool steady_clock_steady_value();
 

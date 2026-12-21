@@ -41,14 +41,26 @@
 // C++98 词汇替换：构造/赋值 = default 删除 -> 普通成员；operator() 变参 +
 // forward -> 0~8 元定长重载（实参按值，与 invoke 一致）；std::invoke ->
 // cxx14::invoke。
+// 1.1.5（noexcept/异常规范版）：无条件 noexcept 以 C++98 `CXX14_DETAIL_NOEXCEPT` 恢复——
+// 左值构造、包装到包装转换构造、`operator _Tp&()`、`get()`、`ref`/`cref`
+// 四个重载（GCC 6.4 functional:443/454/458/473/479/491/497）。`operator()`
+// 不加异常规范：GCC 6.4 该重载无 noexcept，转发用户可调用体可能抛（加
+// CXX14_DETAIL_NOEXCEPT 会 terminate）；隐式拷贝构造/拷贝赋值本已平凡不抛。
 //
 // 本类为全库唯一 reference_wrapper 定义（smart_ptr/functional 共享）。
 //
 // C++14 [refwrap] 的 `reference_wrapper(_Tp&&) = delete`（构造要求左值）与
 // `reference_wrapper<T>(const T&)` 拒绝在 C++98 用「只绑定左值的 `_Up&` 形参 +
 // cv 门禁」表达（C6-01，见类内构造与 detail::functional::_Refwrap_ctor_ok）。
+// 1.1.5 旧编译器兼容：类内不再设 private const 左值构造入口；smart_ptr 的引用
+// 删除器控制块改为显式构造 reference_wrapper<D> 后按值拷贝传给变参 construct
+//（见 shared_ptr_base.hpp 的 __sp_deleter_arg），故探针（is_convertible /
+// is_constructible）不会再撞私有构造硬错误。
 #ifndef CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP
 #define CXX14_FUNCTIONAL_REFERENCE_WRAPPER_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cxx14/iterator/iterator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -279,16 +291,6 @@ struct _Refwrap_ctor_ok
 } // namespace functional
 } // namespace detail
 
-// 内部 allocator construct 路径（smart_ptr 的 shared_ptr(unique_ptr) 引用删除器
-// 控制块）前向声明：该路径经 variadic::construct 就地构造控制块，删除器实参按
-// const 引用转交，需要 reference_wrapper 的内部 const 左值构造入口（见类内
-// private 构造与 friend）。只做前向声明，不引入 variadic 头依赖。
-namespace variadic
-{
-template <typename _T, typename _TL>
-struct construct;
-}
-
 template <typename _Tp>
 class reference_wrapper
     : public detail::functional::_Reference_wrapper_base<typename remove_cv<_Tp>::type>
@@ -307,7 +309,7 @@ public:
       _Up& __indata,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0)
+          int>::type = 0) CXX14_DETAIL_NOEXCEPT
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__indata))
   {
   }
@@ -324,7 +326,7 @@ public:
       const reference_wrapper<_Up>& __other,
       typename enable_if<
           detail::functional::_Refwrap_ctor_ok<_Tp, _Up>::value,
-          int>::type = 0)
+          int>::type = 0) CXX14_DETAIL_NOEXCEPT
       : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(__other.get()))
   {
   }
@@ -337,10 +339,10 @@ public:
   // 一致的平凡拷贝（trivially copyable）属性；语义与手写逐成员拷贝相同。
   // 注意：用户声明模板构造不会抑制隐式拷贝构造/拷贝赋值。
 
-  operator _Tp&() const { return this->get(); }
+  operator _Tp&() const CXX14_DETAIL_NOEXCEPT { return this->get(); }
 
   _Tp&
-  get() const
+  get() const CXX14_DETAIL_NOEXCEPT
   {
     return *_M_data;
   }
@@ -396,41 +398,18 @@ public:
 
 #undef CXX14_FUNCTIONAL_REFWRAP_OPC
 
-private:
-  // C6-01 门禁的受控例外（内部路径专用）：smart_ptr 的
-  // shared_ptr(unique_ptr<T, D&>) 引用删除器控制块经 variadic::construct 就地
-  // 构造，删除器实参在 C++98 定长 construct 里按 const 引用转交，而底层对象
-  // 本身非 const（unique_ptr 持有的删除器）。该构造只在 variadic::construct 的
-  // 就地构造点可用（friend）；普通用户代码的 const 左值构造会命中 private 访问
-  // 错误（编译期拒绝），不会得到 const_cast 写 const 对象的入口。
-  // 单独模板 + `is_const<_Up>` 约束：不与非 const 左值的公开构造形成歧义。
-  template <typename _Up>
-  reference_wrapper(
-      _Up& __indata,
-      typename enable_if<
-          is_const<_Up>::value &&
-              is_same<_Tp, typename remove_const<_Up>::type>::value &&
-              !is_function<_Tp>::value,
-          int>::type = 0)
-      : _M_data(detail::functional::_Refwrap_addressof<_Tp>::get(
-            const_cast<_Tp&>(__indata)))
-  {
-  }
-
-  template <typename _T, typename _TL>
-  friend struct ::cxx14::variadic::construct;
 };
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(_Tp& __t)
+ref(_Tp& __t) CXX14_DETAIL_NOEXCEPT
 {
   return reference_wrapper<_Tp>(__t);
 }
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(const _Tp& __t)
+cref(const _Tp& __t) CXX14_DETAIL_NOEXCEPT
 {
   return reference_wrapper<const _Tp>(__t);
 }
@@ -438,7 +417,7 @@ cref(const _Tp& __t)
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>
-ref(reference_wrapper<_Tp> __t)
+ref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
 {
   return __t;
 }
@@ -446,7 +425,7 @@ ref(reference_wrapper<_Tp> __t)
 
 template <typename _Tp>
 inline reference_wrapper<const _Tp>
-cref(reference_wrapper<_Tp> __t)
+cref(reference_wrapper<_Tp> __t) CXX14_DETAIL_NOEXCEPT
 {
   return cref(__t.get());
 }

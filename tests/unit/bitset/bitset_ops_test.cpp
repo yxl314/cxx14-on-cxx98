@@ -17,6 +17,7 @@
 // 本库同样不提供自由移位运算符（契约 #48/#49 的更正说明）。
 
 #include <cxx14/bitset/bitset.hpp>
+#include <cxx14/cstddef.hpp>
 
 #include <gtest/gtest.h>
 
@@ -28,19 +29,19 @@ namespace
 {
 
 // 逐位计算左移期望值：result bit i+pos = src bit i（i+pos < Nb）。
-template <std::size_t Nb>
+template <cxx14::size_t Nb>
 void check_left_shift_for(const cxx14::bitset<Nb>& src)
 {
-  const std::size_t positions[] = { 0, 1, 2, 31, 32, 33, 63, 64, 65,
+  const cxx14::size_t positions[] = { 0, 1, 2, 31, 32, 33, 63, 64, 65,
                                     127, 128, 129 };
-  const std::size_t npos = sizeof(positions) / sizeof(positions[0]);
+  const cxx14::size_t npos = sizeof(positions) / sizeof(positions[0]);
 
-  for (std::size_t k = 0; k < npos; ++k)
+  for (cxx14::size_t k = 0; k < npos; ++k)
     {
-      const std::size_t pos = positions[k];
+      const cxx14::size_t pos = positions[k];
 
       cxx14::bitset<Nb> expected;
-      for (std::size_t i = 0; i < Nb; ++i)
+      for (cxx14::size_t i = 0; i < Nb; ++i)
         if (src.test(i) && i + pos < Nb)
           expected.set(i + pos);
 
@@ -63,19 +64,19 @@ void check_left_shift_for(const cxx14::bitset<Nb>& src)
 }
 
 // 逐位计算右移期望值：result bit i-pos = src bit i（i >= pos）。
-template <std::size_t Nb>
+template <cxx14::size_t Nb>
 void check_right_shift_for(const cxx14::bitset<Nb>& src)
 {
-  const std::size_t positions[] = { 0, 1, 2, 31, 32, 33, 63, 64, 65,
+  const cxx14::size_t positions[] = { 0, 1, 2, 31, 32, 33, 63, 64, 65,
                                     127, 128, 129 };
-  const std::size_t npos = sizeof(positions) / sizeof(positions[0]);
+  const cxx14::size_t npos = sizeof(positions) / sizeof(positions[0]);
 
-  for (std::size_t k = 0; k < npos; ++k)
+  for (cxx14::size_t k = 0; k < npos; ++k)
     {
-      const std::size_t pos = positions[k];
+      const cxx14::size_t pos = positions[k];
 
       cxx14::bitset<Nb> expected;
-      for (std::size_t i = 0; i < Nb; ++i)
+      for (cxx14::size_t i = 0; i < Nb; ++i)
         if (src.test(i) && i >= pos)
           expected.set(i - pos);
 
@@ -95,14 +96,14 @@ void check_right_shift_for(const cxx14::bitset<Nb>& src)
 }
 
 // 逐位核对 & | ^ 的自由/复合形态。
-template <std::size_t Nb>
+template <cxx14::size_t Nb>
 void check_bitwise_for(const cxx14::bitset<Nb>& x,
                        const cxx14::bitset<Nb>& y)
 {
   cxx14::bitset<Nb> e_and;
   cxx14::bitset<Nb> e_or;
   cxx14::bitset<Nb> e_xor;
-  for (std::size_t i = 0; i < Nb; ++i)
+  for (cxx14::size_t i = 0; i < Nb; ++i)
     {
       const bool xi = x.test(i);
       const bool yi = y.test(i);

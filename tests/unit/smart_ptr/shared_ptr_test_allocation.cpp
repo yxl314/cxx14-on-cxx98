@@ -21,6 +21,8 @@
 #include <cstdlib>
 #include <new>
 
+#include "support/allocator_replacement_spec.hpp"
+
 namespace
 {
   bool& allocation_failure_armed_impl()
@@ -35,7 +37,7 @@ bool& allocation_failure_armed()
   return allocation_failure_armed_impl();
 }
 
-void* operator new(std::size_t size) throw(std::bad_alloc)
+void* operator new(std::size_t size) CXX14_SUPPORT_ALLOCATION_THROW_SPEC
 {
   if (allocation_failure_armed())
     {

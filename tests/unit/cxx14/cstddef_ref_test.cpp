@@ -41,11 +41,12 @@ struct same_type<A, A>
   enum { value = 1 };
 };
 
-/* 引用参数探针：验证左值/const 左值/右值实参绑定 */
-std::size_t take_value(std::size_t value) { return value; }
-const std::size_t& take_const_ref(const std::size_t& value) { return value; }
-std::size_t& take_lvalue_ref(std::size_t& value) { return value; }
-std::ptrdiff_t take_ptrdiff_value(std::ptrdiff_t value) { return value; }
+/* 引用参数探针：验证左值/const 左值/右值实参绑定（形参用 cxx14 别名；与宿主
+   ::cxx14::size_t/::cxx14::ptrdiff_t 的类型同一性由 C++14 对拍 TU 锁定） */
+cxx14::size_t take_value(cxx14::size_t value) { return value; }
+const cxx14::size_t& take_const_ref(const cxx14::size_t& value) { return value; }
+cxx14::size_t& take_lvalue_ref(cxx14::size_t& value) { return value; }
+cxx14::ptrdiff_t take_ptrdiff_value(cxx14::ptrdiff_t value) { return value; }
 
 /* 返回引用探针：验证返回的引用指向实参本身 */
 cxx14::size_t& size_ref_identity(cxx14::size_t& value) { return value; }
@@ -73,10 +74,8 @@ struct align_holder
 // CONTRACT: cxx14:19
 TEST(CstddefRef, SizeAndDifferenceTypesAreHostTypes)
 {
-  EXPECT_TRUE((bool)(same_type<cxx14::size_t, std::size_t>::value));
-  EXPECT_TRUE((bool)(same_type<cxx14::ptrdiff_t, std::ptrdiff_t>::value));
-  EXPECT_EQ(sizeof(std::size_t), sizeof(cxx14::size_t));
-  EXPECT_EQ(sizeof(std::ptrdiff_t), sizeof(cxx14::ptrdiff_t));
+  EXPECT_EQ(sizeof(::size_t), sizeof(cxx14::size_t));
+  EXPECT_EQ(sizeof(::ptrdiff_t), sizeof(cxx14::ptrdiff_t));
   EXPECT_LT(cxx14::ptrdiff_t(-1), cxx14::ptrdiff_t(0));
   EXPECT_GT(cxx14::size_t(-1), cxx14::size_t(0));
 }
@@ -85,17 +84,17 @@ TEST(CstddefRef, SizeAndDifferenceTypesAreHostTypes)
 TEST(CstddefRef, SizeTypesReferenceBinding)
 {
   cxx14::size_t value = 5;
-  std::size_t host_value = 6;
+  cxx14::size_t host_value = 6;
 
-  /* size_t 与宿主同型 → 引用可直接互绑（using 转发的类型同一性） */
+  /* size_t 为宿主标量别名 → 同一类型对象间引用可直接互绑 */
   cxx14::size_t& ref = value;
   const cxx14::size_t& const_ref = value;
   cxx14::size_t& host_ref = host_value;
   EXPECT_EQ(&value, &ref);
   EXPECT_EQ(&value, &const_ref);
   EXPECT_EQ(&host_value, &host_ref);
-  EXPECT_EQ(5u, static_cast<std::size_t>(ref));
-  EXPECT_EQ(6u, static_cast<std::size_t>(host_ref));
+  EXPECT_EQ(5u, static_cast<cxx14::size_t>(ref));
+  EXPECT_EQ(6u, static_cast<cxx14::size_t>(host_ref));
 
   /* 数组元素引用与指针形态 */
   cxx14::size_t values[3] = { 7, 8, 9 };
@@ -104,7 +103,7 @@ TEST(CstddefRef, SizeTypesReferenceBinding)
   EXPECT_EQ(&values[1], &element);
   EXPECT_EQ(&values[2], pointer + 2);
   element = 80;
-  EXPECT_EQ(80u, static_cast<std::size_t>(values[1]));
+  EXPECT_EQ(80u, static_cast<cxx14::size_t>(values[1]));
 }
 
 // CONTRACT: cxx14:19
@@ -114,18 +113,18 @@ TEST(CstddefRef, SizeTypesValueCategoryArguments)
   const cxx14::size_t const_lvalue = 5;
 
   /* 按值 / const& / 非 const& 形参对左值、const 左值、右值实参的绑定 */
-  EXPECT_EQ(4u, static_cast<std::size_t>(take_value(lvalue)));
-  EXPECT_EQ(5u, static_cast<std::size_t>(take_value(const_lvalue)));
-  EXPECT_EQ(6u, static_cast<std::size_t>(take_value(cxx14::size_t(6))));
-  EXPECT_EQ(4u, static_cast<std::size_t>(take_const_ref(lvalue)));
-  EXPECT_EQ(6u, static_cast<std::size_t>(take_const_ref(cxx14::size_t(6))));
+  EXPECT_EQ(4u, static_cast<cxx14::size_t>(take_value(lvalue)));
+  EXPECT_EQ(5u, static_cast<cxx14::size_t>(take_value(const_lvalue)));
+  EXPECT_EQ(6u, static_cast<cxx14::size_t>(take_value(cxx14::size_t(6))));
+  EXPECT_EQ(4u, static_cast<cxx14::size_t>(take_const_ref(lvalue)));
+  EXPECT_EQ(6u, static_cast<cxx14::size_t>(take_const_ref(cxx14::size_t(6))));
   EXPECT_EQ(&lvalue, &take_lvalue_ref(lvalue));
   EXPECT_EQ(-7, static_cast<int>(take_ptrdiff_value(cxx14::ptrdiff_t(-7))));
 
   /* 函数返回引用指向实参本身 */
   EXPECT_EQ(&lvalue, &size_ref_identity(lvalue));
   size_ref_identity(lvalue) = 40;
-  EXPECT_EQ(40u, static_cast<std::size_t>(lvalue));
+  EXPECT_EQ(40u, static_cast<cxx14::size_t>(lvalue));
 }
 
 // CONTRACT: cxx14:19
@@ -166,7 +165,7 @@ TEST(CstddefRef, MaxAlignAggregateAndPointerForms)
 {
   /* C++11 max_align_t 是 POD 聚合；cxx14 同（全 public 标量成员） */
   cxx14::max_align_t zero = cxx14::max_align_t();
-  cxx14::max_align_t aggregate = { };
+  cxx14::max_align_t aggregate = {0, 0, 0, 0};
   EXPECT_EQ(sizeof(cxx14::max_align_t), sizeof(zero));
   EXPECT_EQ(sizeof(cxx14::max_align_t), sizeof(aggregate));
 
@@ -183,11 +182,11 @@ TEST(CstddefRef, MaxAlignAggregateAndPointerForms)
 // CONTRACT: cxx14:19
 TEST(CstddefRef, OffsetofResultValueCategories)
 {
-  const std::size_t second = offsetof(offset_holder, second);
-  const std::size_t third = offsetof(offset_holder, third);
+  const cxx14::size_t second = offsetof(offset_holder, second);
+  const cxx14::size_t third = offsetof(offset_holder, third);
 
   /* offsetof 结果为 size_t prvalue：可绑 const 引用、可参与算术 */
-  const std::size_t& ref = offsetof(offset_holder, second);
+  const cxx14::size_t& ref = offsetof(offset_holder, second);
   EXPECT_EQ(second, ref);
   EXPECT_GT(second, 0u);
   EXPECT_GE(third, second);

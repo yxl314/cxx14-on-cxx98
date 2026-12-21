@@ -5,7 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // D 类（[tuple.apply] 20.4.2.9 是 C++17 接口；docs/cxx14差分-02-STL.md
-// 明确“apply 是 C++17 且 GCC 6.4 无，不提供”）。
+// 明确“apply 是 C++17 接口，不提供”）。
 // NEG-EXPECT: is not a member|has not been declared|no member named|no matching
 #include <cxx14/tuple/tuple.hpp>
 

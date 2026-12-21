@@ -28,7 +28,7 @@
 // 契约行：container-sequences #1/#2/#9/#10/#11/#14、container-associative
 // #4/#5/#9/#13/#14/#18/#20；证据矩阵见 docs/验证/1.1.1/container.md。
 // 只使用公开聚合头 <cxx14/container/container.hpp> 与
-// <cxx14/type_traits/type_traits.hpp>；无平台/编译器/语言标准分支。
+// <cxx14/type_traits/type_traits.hpp>。
 
 #include <gtest/gtest.h>
 

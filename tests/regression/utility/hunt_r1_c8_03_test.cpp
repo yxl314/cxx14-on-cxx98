@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -8,7 +8,7 @@
 // 自定义 swap + 私有拷贝构造/拷贝赋值）作为 pair 元素时，pair::swap 必须可编译
 // 并调用自定义 swap（与 C++14 std::pair 对等价类型的行为一致）。
 //
-// 只用公开聚合头；纯 C++98；无平台/编译器/语言标准分支。
+// 只用公开聚合头；纯 C++98；不依赖实现差异。
 //
 // 缺陷形态（修复前）：该类型无 tag 赋值入口，元素分派落入
 // `swap_dispatch<true,false>` 的拷贝赋值混合路径，实例化到私有
@@ -36,13 +36,9 @@ public:
     marker.get().value = -1;
   }
 
-  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。
-  // 放在 public 区是为兼容旧编译器（g++ 4.4/5.4、clang 3.4/3.8）的 C++98 语义：
-  // 访问检查不参与 SFINAE，私有成员会让库内 is_assignable 探针变成硬错误
-  // （现代编译器 C++98 档与 C++11+ 均已修正为 SFINAE 友好）。这与契约
-  // tuple.md/utility.md 的 B 类旧编译器边界登记一致：本用例在旧编译器上
-  // 验证「不可用赋值 + 自定义 ADL swap」路径，私有赋值形态仅在支持访问检查
-  // 参与 SFINAE 的编译器上可用。
+  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted），用于验证
+  // 「不可用赋值 + 自定义 ADL swap」路径；形态与
+  // tests/regression/utility/hunt_example_n1_pair_swap_test.cpp 一致。
   swap_only(const swap_only &);
   swap_only &operator=(const swap_only &);
 

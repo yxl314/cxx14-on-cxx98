@@ -22,8 +22,8 @@
 //   * 极值等待改走 tests/support/timing_handshake.hpp 的有界确定性握手：等待方
 //     在独立线程发布「即将阻塞」状态→通知方确认后延迟置值→有界轮询兜底等待方
 //     返回（超界判红，不把整机 ctest 拖到 300s TIMEOUT）；
-//   * CPU 忙等检测改为「CPU 时钟能力分档 + 宽窗口」：先探测 std::clock() 是否
-//     CPU 时间（Windows 的 clock() 是墙钟，不可测即只做语义断言），可测时用
+//   * CPU 忙等检测改为「std::clock() 语义探测 + 宽窗口」：先探测 std::clock()
+//     是否为 CPU 时间（若为墙钟则不可测，只做语义断言），可测时用
 //     300ms 窗口、阈值取窗口一半（150ms），既保留「近 100% CPU 自旋」检出能力，
 //     又对调度/覆盖率/高负载噪声留出余量；
 //   * 100ms「置值延迟」只是检测窗口（缺陷在 wait 入口换算时才暴露），不参与
@@ -183,9 +183,9 @@ TEST(ConcurrencyRegression, HuntR2D02WaitUntilSteadyMaxReturnsReady)
 // 不能占满 CPU 忙等（缺陷实现 ≈ 100% 一个核；修复后 ≈ 0）。
 TEST(ConcurrencyRegression, HuntR2D02HugeWaitForDoesNotBusySpin)
 {
-  // CPU 时钟能力分档：先做一次「无忙线程的睡眠窗口」探测——CPU 时钟（POSIX）
-  // 在睡眠期间几乎不前进，墙钟（Windows MSVC/MinGW 的 clock()）会前进 ≈睡眠
-  // 时长。不可测时只做语义断言（不引入平台/编译器分支）。
+  // CPU 时钟语义探测：先做一次「无忙线程的睡眠窗口」探测——CPU 时钟在睡眠
+  // 期间几乎不前进，墙钟会前进 ≈睡眠时长。不可测时只做语义断言
+  // （不引入平台/编译器分支）。
   const long wall_ticks_80ms
       = static_cast<long>(CLOCKS_PER_SEC) * 80L / 1000L;
   const ::std::clock_t probe_begin = ::std::clock();

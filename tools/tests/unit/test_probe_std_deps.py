@@ -541,15 +541,36 @@ def test_single_order_check_static_negative_positive(tmp_path, monkeypatch):
     results = _results()
     probe.single_order_check(str(root), "/fake/g++", results, str(tmp_path))
     rows = _rows(results)
-    s12a = rows["S12a 静态扫描（memory_order/explicit/fence/volatile=0）"]
+    s12a = rows["S12a 静态扫描（memory_order/explicit/fence=0）"]
     assert s12a["ok"] is False
-    assert "volatile" in s12a["hint"]
+    assert "volatile" not in s12a["hint"]
     assert "remove_volatile" not in s12a["hint"]
-    # S12b has: two wrong negatives, then one right-reason negative.
-    s12b = rows["S12b 负向编译（order/volatile/explicit/fence 必须失败）"]
+    # S12b has: two passed negatives, then one wrong-reason negative.
+    s12b = rows["S12b 负向编译（order/explicit/fence 必须失败）"]
     assert s12b["ok"] is False
     s12c = rows["S12c 新 API 正向冒烟（原子/flag/指针）"]
     assert s12c["ok"] is True
+
+
+def test_single_order_volatile_is_supported_not_a_static_violation(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    inc = root / "include" / "cxx14"
+    _write(inc / "atomic" / "atomic.hpp",
+           "namespace cxx14 { volatile int v; }\n")
+
+    def handler(cmd):
+        if "-fsyntax-only" in cmd:
+            return (1, "error: not supported\n")
+        if "-o" in cmd:
+            return (0, "")
+        return (0, "SINGLE_ORDER_OK 4\n")
+
+    monkeypatch.setattr(probe, "run", handler)
+    results = _results()
+    probe.single_order_check(str(root), "/fake/g++", results, str(tmp_path))
+    rows = _rows(results)
+    assert rows["S12a 静态扫描（memory_order/explicit/fence=0）"]["ok"] is True
+    assert rows["S12c 新 API 正向冒烟（原子/flag/指针）"]["ok"] is True
 
 
 def test_single_order_check_positive_compile_failure(tmp_path, monkeypatch):
@@ -788,7 +809,7 @@ def test_compile_msvc_header_frontends(monkeypatch, tmp_path):
     rc, nwarn, msg = probe._compile_msvc_header("/fake/cl", "/repo", "h.hpp",
                                                 str(tmp_path))
     assert (rc, nwarn) == (0, 0) and msg == ""
-    assert "/nologo" in calls[0]
+    assert "/nologo" in calls[0] and "/utf-8" in calls[0]
 
     rc, nwarn, msg = probe._compile_msvc_header("/fake/cl", "/repo", "h.hpp",
                                                 str(tmp_path))

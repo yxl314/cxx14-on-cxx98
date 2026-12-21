@@ -1,3 +1,41 @@
+## 1.1.5（2026-12-21）
+
+接口属性审查第五轮：**`noexcept` / `throw()` / 动态异常规范**，覆盖全部 20 个模块；同步完成旧编译器（GCC 4.4.7 / Clang 3.4.2）兼容修复、异常规范统一映射与铁面测试（严格、无平台/编译器分支）整改。
+
+### P0 修复
+
+- 跨模块异常规范映射：新增 `include/cxx14/detail/platform/compiler/noexcept_spec.hpp`，库内统一以 `CXX14_DETAIL_NOEXCEPT` 声明无条件不抛（C++11/14 标准模式与 MSVC `/std:c++14` 展开为 `noexcept`，纯 C++98 为 `throw()`；55 头 1665 处替换）；下列各模块 P0 均按该宏落地。
+- `atomic`：`CXX14_ATOMIC_BASE<T*>` volatile `compare_exchange_weak` 修正委派目标（改 `compare_exchange_strong`）；`msvc_atomic.hpp` 指针原子 ops 改用安全 `void*` 转换，支持 `atomic<const T*>` 等 cv 限定指针（MSVC x64/x86 严格档暴露的 C2440；GCC/Clang 路径不变）。
+- `bitset`：`bitset()` / `bitset(uint64)` 等 4 类无条件不抛接口补齐。
+- `container`：`array`、`vector`/`vector<bool>`、`deque`、`list`、`forward_list`、有序/无序关联容器与 `allocated_ptr` 共 7 类 / 243 处补齐；`deque::shrink_to_fit` 异常吞吐修正；`_Hashtable` 补 tag 移动构造（O(1) 窃取）；`vector<bool>::get_allocator` 补 `noexcept`（铁面矩阵 G5 发现的库缺陷；C++14 [vector.bool]）。
+- `concurrency`：`condition_variable_any` 内部 `_Unlock` 析构改条件异常规范，避免重取用户锁抛异常时 terminate；`future_errc`/`launch`/`future_status`/`cv_status` 枚举载体与位运算异常规范补齐。
+- `functional`：`function`/`_Bind`/`_Mem_fn`/`reference_wrapper`/`function_hash` 等 6 类 / 100 处补齐；`detail/container/string_hash.hpp` 的 `hash<string>`/`hash<wstring>::operator()` 补规范（关闭 1.1.4 X-2）。
+- `iterator`：`istreambuf_iterator`/`ostreambuf_iterator` 构造与数组 range 访问补齐。
+- `memory`：`align`、`pointer_traits<T*>::pointer_to`、`get_pointer_safety`、`allocator_traits::max_size` 与 `pointer_safety` 载体转换补齐。
+- `move`：`move`/`move_if_noexcept`/`fwd`/`forward` 18 处与 `tag` 载体构造 3 处共 21 处补齐（关闭 1.1.4 X-1）。
+- `smart_ptr`：`default_delete`、`unique_ptr` 主模板/数组、`shared_ptr`/`weak_ptr`、`enable_shared_from_this` 与内部计数/控制块 6 类补齐；`shared_ptr`/`weak_ptr` 异型转换构造补 C++14 可转换性约束（`shared_ptr<Derived>`→`shared_ptr<Base>` 等；赋值按 [util.smartptr.shared.assign] 保持不约束，与 GCC 6.4 参照一致）；`unique_ptr::reset` 改「取旧指针并清空→删除→写入新指针」，避免 MSVC 在 `throw()` 边界先展开调用方栈导致删除器二次调用。
+- `tuple`：5 类 / 67 处补；`piecewise_construct_t` 默认构造补规范（对齐 utility）。
+- `type_traits`：GCC 5–12 C++11+ 档补齐 `is_nothrow_*` 表达式探针；引用目标 `is_trivially_constructible` 按标准绑定/转换判定（铁面矩阵 C 组 P0）；`is_convertible` 访问风险同型判定修正（同型/派生私有基不再误报）；旧编译器 `is_assignable`/`has_tag_*` 访问安全回退。
+- `typeindex`：构造/六比较/`hash_code`/`name`/`hash` 共 10 处补齐，并修复 3 项派生 nothrow trait 误判。
+- `utility`：`utility.hpp` 22 处（`piecewise_construct_t()`、`__pair_get`、右值辅助与公开 `get`）补齐。
+- `error`：`system_error::what()` 显式覆写对齐 `noexcept`（隔离宿主 `runtime_error` 继承差异；标准强制项恢复严格 std 对拍）。
+- 其余模块（`algorithm`/`chrono`/`cstddef`/`cstdint`/`error` 其余项/`umbrella-version`/`variadic`）P0=0，审计结论见各模块报告。
+
+### 构建参数公平化与跨平台严格档收尾
+
+- **测试目标零基线旗标**：删除 `cmake/cxx14_cmake_compat.cmake` 的 `cxx14_apply_test_baseline()` 及 `tests/CMakeLists.txt` 中的调用。测试目标不再获得 MSVC `/wd4290`、GNU<4.6 `-fno-strict-aliasing`、Clang `-Wno-c++11-long-long` / `-Wno-deprecated-copy-with-user-provided-copy` 等按编译器/版本差异的基线旗标；`/W4 /WX`、`-Wall -Wextra -Werror -pedantic-errors` 下测试源码自行零告警。
+- **MSVC 严格档**：`functional::bind` 的 18 个 `_Bind`/`_Bind_result` 显式拷贝构造；`tuple` 的 `_Tuple_impl`/`tuple`/`tuple<>` 默认拷贝构造、`__tuple_hybrid_first_ok` 的 `__pair_param` cv 处理与 `pair_traits` cv 匹配；`typelist` 委派公开 `add_const`/`add_volatile`/`add_cv`（函数类型保持原样）；`noexcept_spec.hpp` 改按 `CXX14_TT_CXX11` 选择 `noexcept`/`throw()`；`bitset`、`iterator`、`cstdint`/`typeindex`/`utility` 与 `const_volatile`/`transform_cv_ref` 等测试的窄化/距离/整型显式转换；`probe_std_deps.py` 的 MSVC 证据编译命令补 `/utf-8`。
+- **Clang 22 负向诊断兼容**：`tests/negative/**` 14 处 `NEG-EXPECT` 增补标准诊断措辞备选（未改 `NEG-LINE` 与断言意图），Clang 22.1 下负向 301 项全通过。
+- **门禁 R16**：`tools/test_purity.py` 新增 R16（构建层 compat helper/测试目标禁止编译器/版本基线旗标，含合成树自检），规则 R1–R16；`--selftest` 45/45、`pytest tools/tests` 1322 passed；`tools/license_audit.py`/`check_license_headers.py`/`test_purity.py` 的复杂度与行宽问题一并收尾（`tools_audit_guard` 全绿）。
+
+### 旧编译器兼容与铁面测试整合
+
+- 旧编译器兼容（GCC 4.4.7 / Clang 3.4.2）：`type_traits_probe.hpp` 排除旧 Clang 直接初始化表达式探针；`pair`/`tuple` 直接初始化探针限定类目标与非同型源；`_Bind` tag 构造判别改用 `has_tag_ctor`；`reference_wrapper` 移除私有 const 构造并改由 `shared_ptr_base` 显式构造引用删除器载体；`stdint_limits` 旧 glibc 回退；`callable_store`/`tuple` 适配；旧 Clang 启用直接初始化表达式探针。
+- 测试严格性：删除全部测试侧能力闸门宏（原 `CXX14_TEST_TT_TRAIT_EXACT` / `CXX14_EXPECT_TRAIT_*` / `CXX14_STD14_VALUE_EQ_IF` / `CXX14_TEST_TT_*` 等）与机器/编译器条件改写；C++98 测试只断言跨平台稳定的 C++98 语义值（const 默认初始化改 `= T()`、匿名 enum 改具名、long long 断言迁 C++14 测试、旧 libstdc++ 差异不写入 C++98 断言）。
+- 精确断言与 std 对拍：精确类类型 trait 矩阵与 std 对拍统一迁入 `tests/cxx14/`（**55 个 TU**，C++14 标准模式运行）；标准强制项（`system_error::what()` 的 noexcept、异常文本、`unique_ptr`/`shared_ptr` 行为等）恢复严格 std 对拍/直接断言；C++14 标准未规定项（如 `exception_ptr` swap 族、部分宿主继承/扩展语义）以 GCC 6.4 参照值统一直接断言并在 `docs/test-contract/` 登记，不按宿主漂移分支；`is_assignable` 等旧编译器「假阳性优先」近似属库侧 B 类边界，不由测试侧按能力宏跳过。
+- 门禁：`tools/test_purity.py` 重写为 R1–R16（`--gate` / `--selftest`），扫描 `tests/` 全树（含 support/helper 头、`tests/CMakeLists.txt`、profile、README）与 `include/`，禁止平台/编译器宏、条件/弱化/空断言、宏藏断言、提前返回、C++98 TU 的 `std::` oracle 等；R16 审构建层测试目标无编译器/版本基线旗标；反作弊自检 45/45、`pytest tools/tests` 1322 passed；`tools/test_purity.py --gate` 全仓 R1–R16 零违规。
+- 验证（2026-12-21，分支 `ver115/build-fair` 最终工作树）：Ubuntu 26 GCC 15.2 / Clang 22.1 **395/395**（382 C++ + 13 infra；`api_inventory_guard` 按设计 skipped）；Windows 11 MSVC x64/x86 各 **382/382**、MSYS2 GCC 16.2 **382/382**、MSYS2 Clang 23.1 **382/382**；CentOS 6 GCC 4.4.7 / Clang 3.4.2 各 **327/327**（旧编译器裁减 55 个 C++14 TU，327 + 55 = 382）。三机八配置合计 **2972 项次全部通过、0 failed**；macOS / pad 本轮未重跑，历史快照见 `docs/验证/1.1.5-five-machine.md`；20 模块报告见 `docs/验证/1.1.5/`。
+
 # 变更记录
 
 ## 1.1.4（2026-12-18）

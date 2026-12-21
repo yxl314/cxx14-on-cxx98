@@ -18,7 +18,7 @@
 // 只包含公开聚合头；无平台或编译器分支（不用任何编译器内建/探测宏）。
 
 #ifndef CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_TRAITS_HPP
-#define CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_TRAITS_HPP 1
+#define CXX14_TESTS_UNIT_ATOMIC_SUPPORT_ATOMIC_TRAITS_HPP
 
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/type_traits/type_traits.hpp>

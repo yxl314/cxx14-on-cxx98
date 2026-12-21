@@ -60,6 +60,9 @@
 #ifndef CXX14_UNIQUE_PTR_H
 #define CXX14_UNIQUE_PTR_H 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 // cxx14::hash 唯一实体（主模板 + 全部特化，含 hash<_Tp*> 指针偏特化）经本模块私有
 // 顶层 detail adapter（detail/smart_ptr/hash_include.hpp）引入：公共头不直接 include
@@ -340,15 +343,18 @@ using std::size_t;
 	__ptr = pointer();
       }
 
-      // reset(pointer)：先交换再删除；删除器抛出时新指针已在对象里（与 GCC
-      // 原文同序，调用方 reset 的异常语义不变）。
+      // reset(pointer)：先取出并清空旧指针，再删除旧指针，最后写入新指针。
+      // 删除器抛出（reset 无条件 CXX14_DETAIL_NOEXCEPT → terminate）时对象已置空：GCC/Clang
+      // 立即 terminate；MSVC 在 terminate 前可能展开调用方栈，此时析构不再二次
+      // 删除（避免删除器被调用两次）。删除正常时语义与 GCC 原文一致。
       static void
       reset(__tuple_type& __t, pointer __p)
       {
-	using std::swap;
-	swap(cxx14::get<0>(__t), __p);
-	if (__p != pointer())
-	  cxx14::get<1>(__t)(__p);
+	pointer __old = cxx14::get<0>(__t);
+	cxx14::get<0>(__t) = pointer();
+	if (__old != pointer())
+	  cxx14::get<1>(__t)(__old);
+	cxx14::get<0>(__t) = __p;
       }
 
       static void
@@ -447,7 +453,7 @@ using std::size_t;
       // Constructors.
 
       /// Default constructor, creates a unique_ptr that owns nothing.
-      unique_ptr()
+      unique_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_no_fn_ptr,
 		     "constructed with null function pointer deleter"); }
@@ -459,7 +465,7 @@ using std::size_t;
        * The deleter will be value-initialized.
        */
       explicit
-      unique_ptr(pointer __p)
+      unique_ptr(pointer __p) CXX14_DETAIL_NOEXCEPT
       : _M_t()
       {
 	cxx14::get<0>(_M_t) = __p;
@@ -475,7 +481,7 @@ using std::size_t;
        * The deleter will be initialized with @p __d
        */
       unique_ptr(pointer __p,
-	  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d)
+	  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d) CXX14_DETAIL_NOEXCEPT
       : _M_t(__p, __d) { }
 
       /** Takes ownership of a pointer.
@@ -486,7 +492,7 @@ using std::size_t;
        * The deleter will be initialized with @p std::move(__d)
        */
       unique_ptr(pointer __p,
-	  const cxx14::tag<typename remove_reference<deleter_type>::type>& __d)
+	  const cxx14::tag<typename remove_reference<deleter_type>::type>& __d) CXX14_DETAIL_NOEXCEPT
       : _M_t(__p, __d.get())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_rvalue_del,
 		      "rvalue deleter bound to reference"); }
@@ -502,7 +508,7 @@ using std::size_t;
       // 异常安全：GCC 原文是 noexcept 移动构造（release() 后直接构造 tuple），
       // C++98 没有 noexcept；这里改为“先用空指针 + 拷贝删除器构造存储，再搬运
       // 指针并置空源”。删除器拷贝抛出时源对象尚未被改动（不泄漏、源仍可用）。
-      unique_ptr(const cxx14::tag<unique_ptr>& __u)
+      unique_ptr(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
       : _M_t(pointer(), __u.get().get_deleter())
       {
 	_Ops::move_from(_M_t, __u.get()._M_t);
@@ -522,7 +528,7 @@ using std::size_t;
 		       typename conditional<is_reference<_Dp>::value,
 					    is_same<_Ep, _Dp>,
 					    is_convertible<_Ep, _Dp> >::type
-		     >::value>::type* = 0)
+		     >::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  // 同移动构造：删除器（转换/拷贝）先于取指针求值，抛出时源对象未动。
@@ -531,7 +537,7 @@ using std::size_t;
 
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
-      ~unique_ptr()
+      ~unique_ptr() CXX14_DETAIL_NOEXCEPT
       {
 	_Ops::destroy(_M_t);
       }
@@ -545,7 +551,7 @@ using std::size_t;
        * Invokes the deleter first if this object owns a pointer.
        */
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u)
+      operator=(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -564,7 +570,7 @@ using std::size_t;
           is_convertible<_Ep, deleter_type>
           >::value,
           unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) CXX14_DETAIL_NOEXCEPT
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
@@ -572,7 +578,7 @@ using std::size_t;
 
       /// Reset the %unique_ptr to empty, invoking the deleter if necessary.
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t)
+      operator=(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
       {
 	reset();
 	return *this;
@@ -581,6 +587,8 @@ using std::size_t;
       // Observers.
 
       /// Dereference the stored pointer.
+      // GCC 6.4 unique_ptr.h:285 未标 noexcept（宿主 libstdc++ 13 后加）；对自定义
+      // pointer 的 operator* 可能抛出，标 CXX14_DETAIL_NOEXCEPT 属伪 noexcept，故不标。
       typename add_lvalue_reference<element_type>::type
       operator*() const
       {
@@ -590,38 +598,38 @@ using std::size_t;
 
       /// Return the stored pointer.
       pointer
-      operator->() const
+      operator->() const CXX14_DETAIL_NOEXCEPT
       {
 	return get();
       }
 
       /// Return the stored pointer.
       pointer
-      get() const
+      get() const CXX14_DETAIL_NOEXCEPT
       { return _Ops::get(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename add_lvalue_reference<deleter_type>::type
-      get_deleter()
+      get_deleter() CXX14_DETAIL_NOEXCEPT
       { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
-      get_deleter() const
+      get_deleter() const CXX14_DETAIL_NOEXCEPT
       { return _Ops::get_deleter(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：改用安全布尔惯用法（成员函数指针）。
       // 判定表达式原样保留在类尾的 _M_bool() 里。
       typedef void (unique_ptr::*_UnspecifiedBoolType)() const;
-      operator _UnspecifiedBoolType() const
+      operator _UnspecifiedBoolType() const CXX14_DETAIL_NOEXCEPT
       { return _M_bool() ? &unique_ptr::_M_bool_dummy : 0; }
 
       // Modifiers.
 
       /// Release ownership of any stored pointer.
       pointer
-      release()
+      release() CXX14_DETAIL_NOEXCEPT
       { return _Ops::release(_M_t); }
 
       /** @brief Replace the stored pointer.
@@ -631,12 +639,12 @@ using std::size_t;
        * The deleter will be invoked if a pointer is already owned.
        */
       void
-      reset(pointer __p = pointer())
+      reset(pointer __p = pointer()) CXX14_DETAIL_NOEXCEPT
       { _Ops::reset(_M_t, __p); }
 
       /// Exchange the pointer and deleter with another object.
       void
-      swap(unique_ptr& __u)
+      swap(unique_ptr& __u) CXX14_DETAIL_NOEXCEPT
       { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
@@ -752,7 +760,7 @@ using std::size_t;
       // Constructors.
 
       /// Default constructor, creates a unique_ptr that owns nothing.
-      unique_ptr()
+      unique_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_no_fn_ptr,
 		      "constructed with null function pointer deleter"); }
@@ -775,7 +783,7 @@ using std::size_t;
       /// 构造：以下三个构造函数都用 _Raw_enable 做 SFINAE。
       template<typename _Up>
       explicit
-      unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0)
+      unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       : _M_t(_S_to_pointer(__p), deleter_type())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_ptr_ctor,
 		      "constructed with null function pointer deleter"); }
@@ -791,7 +799,7 @@ using std::size_t;
       template<typename _Up>
       unique_ptr(_Up __p,
                  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d,
-		 typename _Raw_enable<_Up>::type* = 0)
+		 typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       : _M_t(_S_to_pointer(__p), __d) { }
 
       /** Takes ownership of a pointer.
@@ -805,7 +813,7 @@ using std::size_t;
       template<typename _Up>
       unique_ptr(_Up __p, typename
 		 cxx14::tag<typename remove_reference<deleter_type>::type> const& __d,
-		 typename _Raw_enable<_Up>::type* = 0)
+		 typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       : _M_t(_S_to_pointer(__p), __d.get())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_arr_rvalue2,
 		      "rvalue deleter bound to reference"); }
@@ -814,7 +822,7 @@ using std::size_t;
       // 异常安全：GCC 原文是 noexcept 移动构造（release() 后直接构造 tuple），
       // C++98 没有 noexcept；这里改为“先用空指针 + 拷贝删除器构造存储，再搬运
       // 指针并置空源”。删除器拷贝抛出时源对象尚未被改动（不泄漏、源仍可用）。
-      unique_ptr(const cxx14::tag<unique_ptr>& __u)
+      unique_ptr(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
       : _M_t(pointer(), __u.get().get_deleter())
       {
 	_Ops::move_from(_M_t, __u.get()._M_t);
@@ -828,7 +836,7 @@ using std::size_t;
       template<typename _Up, typename _Ep>
 	unique_ptr(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u,
 		   typename enable_if<
-		     __safe_conversion_up<_Up, _Ep>::value>::type* = 0)
+		     __safe_conversion_up<_Up, _Ep>::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
 	: _M_t(pointer(), __u.get().get_deleter())
 	{
 	  // 同主模板：删除器转换/拷贝抛出时源对象未被改动。
@@ -836,6 +844,8 @@ using std::size_t;
 	}
 
       /// Destructor, invokes the deleter if the stored pointer is not null.
+      // GCC 6.4 unique_ptr.h:498 的数组特化析构未显式 noexcept（隐式规范仍随成员，
+      // 普通删除器下为 noexcept(true)）；主模板 230 行才显式 noexcept。
       ~unique_ptr()
       {
 	_Ops::destroy(_M_t);
@@ -850,7 +860,7 @@ using std::size_t;
        * Invokes the deleter first if this object owns a pointer.
        */
       unique_ptr&
-      operator=(const cxx14::tag<unique_ptr>& __u)
+      operator=(const cxx14::tag<unique_ptr>& __u) CXX14_DETAIL_NOEXCEPT
       {
 	_Ops::assign_from(_M_t, __u.get()._M_t);
 	return *this;
@@ -869,7 +879,7 @@ using std::size_t;
                          is_convertible<_Ep, deleter_type>
                   >::value,
                   unique_ptr&>::type
-	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u)
+	operator=(const cxx14::tag<unique_ptr<_Up, _Ep> >& __u) CXX14_DETAIL_NOEXCEPT
 	{
 	  _Ops::adopt_from(_M_t, __u.get());
 	  return *this;
@@ -877,7 +887,7 @@ using std::size_t;
 
       /// Reset the %unique_ptr to empty, invoking the deleter if necessary.
       unique_ptr&
-      operator=(detail::smart_ptr::nullptr_t)
+      operator=(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
       {
 	reset();
 	return *this;
@@ -895,30 +905,30 @@ using std::size_t;
 
       /// Return the stored pointer.
       pointer
-      get() const
+      get() const CXX14_DETAIL_NOEXCEPT
       { return _Ops::get(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename add_lvalue_reference<deleter_type>::type
-      get_deleter()
+      get_deleter() CXX14_DETAIL_NOEXCEPT
       { return _Ops::get_deleter(_M_t); }
 
       /// Return a reference to the stored deleter.
       typename detail::smart_ptr::_Const_deleter_ref<deleter_type>::type
-      get_deleter() const
+      get_deleter() const CXX14_DETAIL_NOEXCEPT
       { return _Ops::get_deleter(_M_t); }
 
       /// Return @c true if the stored pointer is not null.
       // C++98 无 explicit 转换函数：安全布尔惯用法（同主模板）。
       typedef void (unique_ptr::*_UnspecifiedBoolType)() const;
-      operator _UnspecifiedBoolType() const
+      operator _UnspecifiedBoolType() const CXX14_DETAIL_NOEXCEPT
       { return _M_bool() ? &unique_ptr::_M_bool_dummy : 0; }
 
       // Modifiers.
 
       /// Release ownership of any stored pointer.
       pointer
-      release()
+      release() CXX14_DETAIL_NOEXCEPT
       { return _Ops::release(_M_t); }
 
       /** @brief Replace the stored pointer.
@@ -947,17 +957,17 @@ using std::size_t;
 
       template <typename _Up>
       void
-      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0)
+      reset(_Up __p, typename _Reset_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       { _Ops::reset(_M_t, pointer(__p)); }
 
-      void reset(detail::smart_ptr::nullptr_t = 0)
+      void reset(detail::smart_ptr::nullptr_t = 0) CXX14_DETAIL_NOEXCEPT
       {
         reset(pointer());
       }
 
       /// Exchange the pointer and deleter with another object.
       void
-      swap(unique_ptr& __u)
+      swap(unique_ptr& __u) CXX14_DETAIL_NOEXCEPT
       { _Ops::swap_storage(_M_t, __u._M_t); }
 
     private:
@@ -977,7 +987,7 @@ using std::size_t;
   template<typename _Tp, typename _Dp>
     inline void
     swap(unique_ptr<_Tp, _Dp>& __x,
-	 unique_ptr<_Tp, _Dp>& __y)
+	 unique_ptr<_Tp, _Dp>& __y) CXX14_DETAIL_NOEXCEPT
     { __x.swap(__y); }
 
   template<typename _Tp, typename _Dp,
@@ -989,12 +999,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
+    operator==(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator==(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator==(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::eq_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1006,12 +1016,12 @@ using std::size_t;
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t)
+    operator!=(const unique_ptr<_Tp, _Dp>& __x, detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp>
     inline bool
-    operator!=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x)
+    operator!=(detail::smart_ptr::nullptr_t, const unique_ptr<_Tp, _Dp>& __x) CXX14_DETAIL_NOEXCEPT
     { return detail::smart_ptr_compare::ne_null_ptr(__x.get(), 0); }
 
   template<typename _Tp, typename _Dp,
@@ -1091,7 +1101,7 @@ using std::size_t;
       // 本库 hash 特化不依赖该基类成员 typedef，故不继承。
     {
       size_t
-      operator()(const unique_ptr<_Tp, _Dp>& __u) const
+      operator()(const unique_ptr<_Tp, _Dp>& __u) const CXX14_DETAIL_NOEXCEPT
       {
 	typedef unique_ptr<_Tp, _Dp> _UP;
 	return cxx14::hash<typename _UP::pointer>()(__u.get());

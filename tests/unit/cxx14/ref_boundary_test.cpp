@@ -32,15 +32,12 @@
 // 重复包含幂等（契约 #3 的包含面部分）。
 #include <cxx14/cxx14.hpp>
 
-#include <cstring>
 #include <string>
 
 namespace
 {
 
-int reference_invoked = 0;
-
-void reference_function() { reference_invoked = 1; }
+void reference_function() {}
 
 struct exchange_value
 {
@@ -83,7 +80,10 @@ TEST(UmbrellaRef, VersionFunctionPointerConstAndRefBinding)
   const char *const const_pointer = text;
   const char *const &pointer_reference = cxx14::smart_ptr_module_version();
   EXPECT_STREQ(const_pointer, pointer_reference);
-  EXPECT_TRUE(std::strstr(pointer_reference, CXX14_VERSION_STRING) != 0);
+  /* 运行期串与模块名 + 编译期版本串 + 构建标识精确一致。 */
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               pointer_reference);
   /* 同一实现返回同一字符串字面量：指针相等（只读，不复制）。 */
   EXPECT_TRUE(cxx14::smart_ptr_module_version()
               == cxx14::smart_ptr_module_version());
@@ -236,7 +236,9 @@ TEST(UmbrellaRef, RefSemanticsAfterModuleFirstAndRepeatedInclude)
                                                 CXX14_VERSION_PATCH));
   const char *version = cxx14::smart_ptr_module_version();
   ASSERT_TRUE(version != 0);
-  EXPECT_TRUE(std::strstr(version, CXX14_VERSION_STRING) != 0);
+  EXPECT_STREQ("cxx14::smart_ptr " CXX14_VERSION_STRING
+               " (pure C++98, ported from GCC 6.4 libstdc++)",
+               version);
 
   int value = 9;
   cxx14::vector<int> vector_value;
@@ -250,19 +252,21 @@ TEST(UmbrellaRef, RefSemanticsAfterModuleFirstAndRepeatedInclude)
   EXPECT_EQ(1, pair_value.first);
 }
 
-// CONTRACT: cxx14:3 —— 标准惯用法 `using std::swap; swap(a, b)` 对 cxx14 类左值
-// 可用（ADL 命中 cxx14::swap，不产生与 std::swap 的二义）。
-TEST(UmbrellaRef, UsingStdSwapIdiomOnCxx14Lvalues)
+// CONTRACT: cxx14:3 —— cxx14 类左值经 cxx14::swap 交换（vector / unique_ptr）；
+// `std::swap` ADL 惯用法对拍迁至
+// tests/cxx14/move/move_cxx14_std_swap_test.cpp（C++98 测试不引入 std 交换惯用法）。
+TEST(UmbrellaRef, Cxx14SwapOnLvalueContainersAndUniquePtr)
 {
   cxx14::vector<int> left_vector(2, 1);
   cxx14::vector<int> right_vector(2, 2);
-  using std::swap;
-  swap(left_vector, right_vector);
+  cxx14::swap(left_vector, right_vector);
   EXPECT_EQ(2, left_vector[0]);
+  EXPECT_EQ(1, right_vector[0]);
 
   cxx14::unique_ptr<int> left_pointer(new int(3));
   cxx14::unique_ptr<int> right_pointer(new int(4));
-  swap(left_pointer, right_pointer);
+  cxx14::swap(left_pointer, right_pointer);
   ASSERT_TRUE(left_pointer.get() != 0);
   EXPECT_EQ(4, *left_pointer);
+  EXPECT_EQ(3, *right_pointer);
 }

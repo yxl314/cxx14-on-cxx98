@@ -22,6 +22,23 @@ def source_files(repo):
                     yield os.path.join(dirpath, name)
 
 
+def classify(text):
+    spdx = 'SPDX-License-Identifier:' in text
+    fsf = 'Free Software Foundation' in text
+    rle = 'Runtime Library' in text
+    own = 'Copyright (C) 2026 yxl' in text
+    if spdx and fsf and rle:
+        return 'derived', None
+    if spdx and own:
+        return 'self', None
+    missing = []
+    if not spdx:
+        missing.append('SPDX')
+    if not ((fsf and rle) or own):
+        missing.append('FSF+RLE 或自研版权')
+    return 'bad', '、'.join(missing)
+
+
 def main():
     parser = argparse.ArgumentParser(description='逐文件许可声明门禁')
     parser.add_argument('--repo', default='.', help='仓库根目录（默认当前目录）')
@@ -38,21 +55,13 @@ def main():
         except OSError as exc:
             bad.append((path, '读取失败: %s' % exc))
             continue
-        spdx = 'SPDX-License-Identifier:' in text
-        fsf = 'Free Software Foundation' in text
-        rle = 'Runtime Library' in text
-        own = 'Copyright (C) 2026 yxl' in text
-        if spdx and fsf and rle:
+        kind, why = classify(text)
+        if kind == 'derived':
             derived += 1
-        elif spdx and own:
+        elif kind == 'self':
             self_authored += 1
         else:
-            missing = []
-            if not spdx:
-                missing.append('SPDX')
-            if not ((fsf and rle) or own):
-                missing.append('FSF+RLE 或自研版权')
-            bad.append((path, '、'.join(missing)))
+            bad.append((path, why))
     print('license headers: total=%d derived=%d self=%d bad=%d' %
           (total, derived, self_authored, len(bad)))
     for path, why in bad[:20]:

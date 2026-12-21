@@ -156,3 +156,77 @@ function(cxx14_set_test_labels name labels)
     set_tests_properties(${name} PROPERTIES LABELS "${labels}")
   endif()
 endfunction()
+
+# ---------------------------------------------------------------------------
+# 构建层能力探测（铁面测试规则：测试源码与 tests/CMakeLists.txt 不得写编译器/
+# 平台条件、测试专用旗标或宏注入；语言标准/能力探测集中在构建层 helper）。
+# 注意：测试目标不施加任何按编译器/版本的告警或优化基线旗标；严格档告警必须
+# 由测试源码自身消除，相关门禁见 tools/test_purity.py R16。
+# ---------------------------------------------------------------------------
+
+# cxx14_detect_cxx14_language(<outvar>)
+# C++14 语法能力探测（唯一的测试注册能力门）：真编译 C++14 语法片段，
+# 非 MSVC 走 -std=c++14 且要求 __cplusplus >= 201402L；MSVC 无 -std 旗标
+#（/std:c++14 由顶层统一给）。探测失败不报错，只决定是否注册 tests/cxx14/。
+# 本函数属构建层；tests/CMakeLists.txt 只读取结果做语言模式注册。
+function(cxx14_detect_cxx14_language outvar)
+  set(_ok FALSE)
+  include(CheckCXXSourceCompiles)
+  set(_saved_required_flags "${CMAKE_REQUIRED_FLAGS}")
+  set(_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+  set(CMAKE_REQUIRED_QUIET TRUE)
+  if(MSVC)
+    set(_probe "
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  else()
+    set(CMAKE_REQUIRED_FLAGS "-std=c++14")
+    set(_probe "
+#if __cplusplus < 201402L
+#error \"C++14 standard mode required\"
+#endif
+template <typename T>
+constexpr T std14_probe_value = T(3);
+int main()
+{
+    auto identity = [](auto value) { return value; };
+    return identity(std14_probe_value<int>) - 3;
+}
+")
+  endif()
+  check_cxx_source_compiles("${_probe}" CXX14_STD14_LANGUAGE_PROBE_RESULT)
+  if(CXX14_STD14_LANGUAGE_PROBE_RESULT)
+    set(_ok TRUE)
+  endif()
+  set(CMAKE_REQUIRED_FLAGS "${_saved_required_flags}")
+  set(CMAKE_REQUIRED_QUIET "${_saved_quiet}")
+  unset(_probe)
+  set(${outvar} ${_ok} PARENT_SCOPE)
+endfunction()
+
+# cxx14_python_gate_env(<outvar>)
+# 门禁测试子进程的 UTF-8 环境（仓库路径含中文 / CTest 默认 LC_CTYPE=C 时，
+# Python 3 文件系统编码退化为 ascii 会在临时 TU 路径上抛 UnicodeEncodeError）。
+# 逐个候选 locale 用真实 Python 实测 sys.getfilesystemencoding()，只采用真
+# UTF-8；不修改构建产物，只设置门禁测试进程环境。
+function(cxx14_python_gate_env outvar)
+  set(_env "PYTHONIOENCODING=utf-8")
+  if(UNIX AND Python3_EXECUTABLE)
+    foreach(_loc C.UTF-8 C.utf8 en_US.utf8 en_US.UTF-8)
+      execute_process(
+        COMMAND sh -c "LC_ALL=${_loc} '${Python3_EXECUTABLE}' -c 'import sys;sys.stdout.write(sys.getfilesystemencoding())'"
+        OUTPUT_VARIABLE _fsenc ERROR_QUIET RESULT_VARIABLE _fsenc_rc)
+      if(_fsenc MATCHES "^[Uu][Tt][Ff]-8$")
+        list(APPEND _env "LC_ALL=${_loc}")
+        break()
+      endif()
+    endforeach()
+  endif()
+  set(${outvar} "${_env}" PARENT_SCOPE)
+endfunction()

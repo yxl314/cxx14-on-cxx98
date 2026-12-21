@@ -10,7 +10,7 @@
 //
 // 覆盖：enum class cv_status（C++98 用 struct + 未命名 enum 模拟 scoped 拼写）；
 //   condition_variable（notify_*/wait(lock)/wait(lock,pred)/wait_until 4 形态/wait_for 2 形态/
-//   native_handle）；condition_variable_any（shared_ptr<mutex> + _Unlock RAII）；
+//   native_handle）；condition_variable_any（shared_ptr<mutex> + 显式解锁/重取用户锁）；
 //   notify_all_at_thread_exit（C++98 用 pthread key 析构器实现）。
 // C++98 词汇替换：namespace std→cxx14；noexcept/constexpr 去除；`= delete`→私有声明；
 //   超时用本库 cxx14::chrono、锁用 cxx14::mutex/unique_lock、共享状态用 cxx14::shared_ptr；
@@ -22,6 +22,9 @@
 //   退化为立即解锁并通知（POSIX/Win32 为真实线程退出时通知）。
 #ifndef CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP
 #define CXX14_CONCURRENCY_CONDITION_VARIABLE_HPP 1
+
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cstddef>
 #include <ctime>
@@ -53,8 +56,8 @@ struct cv_status
 {
   enum _enum { no_timeout, timeout };
 
-  cv_status(_enum __e = no_timeout) : _M_e(__e) { }
-  operator _enum() const { return _M_e; }
+  cv_status(_enum __e = no_timeout) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
@@ -102,17 +105,17 @@ class condition_variable
 public:
   typedef __native_type* 		native_handle_type;
 
-  condition_variable() throw();
-  ~condition_variable() throw();
+  condition_variable() CXX14_DETAIL_NOEXCEPT;
+  ~condition_variable() CXX14_DETAIL_NOEXCEPT;
 
   void
-  notify_one() throw();
+  notify_one() CXX14_DETAIL_NOEXCEPT;
 
   void
-  notify_all() throw();
+  notify_all() CXX14_DETAIL_NOEXCEPT;
 
   void
-  wait(unique_lock<mutex>& __lock) throw();
+  wait(unique_lock<mutex>& __lock) CXX14_DETAIL_NOEXCEPT;
 
   template<typename _Predicate>
     void
@@ -200,7 +203,7 @@ private:
 // condition_variable 成员定义（GCC: src/c++11/condition_variable.cc；参考树
 // 未收录 .cc，按 GCC 6.4 同版本实现逐段补 inline 定义）
 inline
-condition_variable::condition_variable() throw()
+condition_variable::condition_variable() CXX14_DETAIL_NOEXCEPT
 {
   // GCC: 在 pthread/Win32 原生后端 _M_cond 用静态初始化（类内初始化器为
   // C++11 语法），C++98 改为构造期初始化，语义等价（见 __cv_detail 注释）。
@@ -208,13 +211,13 @@ condition_variable::condition_variable() throw()
 }
 
 inline
-condition_variable::~condition_variable() throw()
+condition_variable::~condition_variable() CXX14_DETAIL_NOEXCEPT
 {
   __cv_detail::__cond_destroy(&_M_cond);
 }
 
 inline void
-condition_variable::notify_one() throw()
+condition_variable::notify_one() CXX14_DETAIL_NOEXCEPT
 {
   int __e = detail::concurrency::native_cond_signal(&_M_cond);
   if (__e)
@@ -222,7 +225,7 @@ condition_variable::notify_one() throw()
 }
 
 inline void
-condition_variable::notify_all() throw()
+condition_variable::notify_all() CXX14_DETAIL_NOEXCEPT
 {
   int __e = detail::concurrency::native_cond_broadcast(&_M_cond);
   if (__e)
@@ -230,7 +233,7 @@ condition_variable::notify_all() throw()
 }
 
 inline void
-condition_variable::wait(unique_lock<mutex>& __lock) throw()
+condition_variable::wait(unique_lock<mutex>& __lock) CXX14_DETAIL_NOEXCEPT
 {
   int __e = detail::concurrency::native_cond_wait(
     &_M_cond, __lock.mutex()->native_handle());
@@ -355,47 +358,19 @@ class condition_variable_any
   condition_variable			_M_cond;
   shared_ptr<mutex>			_M_mutex;
 
-  // scoped unlock - unlocks in ctor, re-locks in dtor
-  template<typename _Lock>
-    struct _Unlock
-    {
-      explicit _Unlock(_Lock& __lk) : _M_lock(__lk) { __lk.unlock(); }
-
-      ~_Unlock()
-      {
-	// C++98 无 ABI 的“强制展开”异常类型，按是否正在展开区分：展开中 catch(...) 吞掉
-	// lock() 失败避免 terminate；正常路径不吞、向外传播（标准要求；GCC 统一吞掉为 B 差异）。
-	// 固定用 std::uncaught_exception()（C++17 弃用，消费者需自行处理告警）。
-	if (::std::uncaught_exception())
-	  {
-	    try
-	    { _M_lock.lock(); }
-	    catch (...)
-	    { }
-	  }
-	else
-	  _M_lock.lock();
-      }
-
-      _Unlock(const _Unlock&);
-      _Unlock& operator=(const _Unlock&);
-
-      _Lock& _M_lock;
-    };
-
 public:
   condition_variable_any() : _M_mutex(make_shared<mutex>()) { }
   ~condition_variable_any() { }
 
   void
-  notify_one() throw()
+  notify_one() CXX14_DETAIL_NOEXCEPT
   {
     lock_guard<mutex> __lock(*_M_mutex);
     _M_cond.notify_one();
   }
 
   void
-  notify_all() throw()
+  notify_all() CXX14_DETAIL_NOEXCEPT
   {
     lock_guard<mutex> __lock(*_M_mutex);
     _M_cond.notify_all();
@@ -407,12 +382,35 @@ public:
     {
       shared_ptr<mutex> __mutex = _M_mutex;
       unique_lock<mutex> __my_lock(*__mutex);
-      _Unlock<_Lock> __unlock(__lock);
-      // *__mutex must be unlocked before re-locking __lock so move
-      // ownership of *__mutex lock to an object with shorter lifetime.
+      // 先把内部互斥量所有权交给生命周期更短的 __my_lock2，再释放用户锁：
+      // 保持“持有内部互斥量时释放用户锁”的次序（与 GCC 6.4 _Unlock 一致）。
+      // 这样持用户锁置状态后 notify_one 的唤醒方会阻塞在内部互斥量上，直到
+      // 本线程进入 _M_cond.wait 将其释放，不会丢失唤醒。
       // C++14: unique_lock<mutex> __my_lock2(std::move(__my_lock));
       unique_lock<mutex> __my_lock2(cxx14::move(__my_lock));
-      _M_cond.wait(__my_lock2);
+      __lock.unlock();
+      try
+	{
+	  _M_cond.wait(__my_lock2);
+	}
+      catch (...)
+	{
+	  // 异常路径：先释放内部互斥量，再重取用户锁；lock() 失败需吞掉以保留
+	  // 原异常（GCC 6.4 ~_Unlock noexcept(false) 在展开路径 catch(...) 吞掉）。
+	  __my_lock2.unlock();
+	  try
+	  { __lock.lock(); }
+	  catch (...)
+	  { }
+	  throw;
+	}
+      // 正常路径：先释放内部互斥量再重取用户锁（与 GCC 6.4 析构次序一致）；
+      // lock() 失败时异常向外传播（标准要求 wait 可抛；GCC 6.4 ~_Unlock
+      // noexcept(false) 同样传播）。显式重取而非放进析构函数：C++14 档析构
+      // 函数默认隐式 noexcept(true)，析构中抛异常会直接 terminate，与
+      // std::condition_variable_any（GCC/标准实现）行为不一致（1.1.5 P0）。
+      __my_lock2.unlock();
+      __lock.lock();
     }
 
   template<typename _Lock, typename _Predicate>
@@ -430,11 +428,29 @@ public:
     {
       shared_ptr<mutex> __mutex = _M_mutex;
       unique_lock<mutex> __my_lock(*__mutex);
-      _Unlock<_Lock> __unlock(__lock);
-      // *__mutex must be unlocked before re-locking __lock so move
-      // ownership of *__mutex lock to an object with shorter lifetime.
+      // 同 wait：先移交内部互斥量所有权再释放用户锁，避免丢失唤醒。
       unique_lock<mutex> __my_lock2(cxx14::move(__my_lock));
-      return _M_cond.wait_until(__my_lock2, __atime);
+      __lock.unlock();
+      cv_status __status;
+      try
+	{
+	  __status = _M_cond.wait_until(__my_lock2, __atime);
+	}
+      catch (...)
+	{
+	  // 同 wait：异常路径先释放内部互斥量，吞掉重取用户锁的失败，保留原异常。
+	  __my_lock2.unlock();
+	  try
+	  { __lock.lock(); }
+	  catch (...)
+	  { }
+	  throw;
+	}
+      // 同 wait：先释放内部互斥量再显式重取用户锁，lock() 失败异常向外传播
+      // （不经过 C++14 隐式 noexcept(true) 的析构函数，避免 terminate）。
+      __my_lock2.unlock();
+      __lock.lock();
+      return __status;
     }
 
   template<typename _Lock, typename _Clock,

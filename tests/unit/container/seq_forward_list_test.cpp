@@ -7,7 +7,7 @@
 // container 序列容器半区：`forward_list` 单元测试。
 //
 // 契约来源：docs/test-contract/container-sequences.md §1.5（行 92–114，A/B 类）。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

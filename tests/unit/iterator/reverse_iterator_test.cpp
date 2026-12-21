@@ -15,6 +15,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cxx14/cstddef.hpp>
 #include <cxx14/iterator/iterator.hpp>
 
 #include <cstddef>
@@ -22,6 +23,11 @@
 #include <list>
 
 #include "unit/iterator/support_iterator_fixtures.hpp"
+
+namespace
+{
+typedef ::std::bidirectional_iterator_tag host_bidirectional_category;
+} // namespace
 
 // CONTRACT: iterator:12
 TEST(ReverseIterator, TypedefsAndConstruction)
@@ -35,7 +41,7 @@ TEST(ReverseIterator, TypedefsAndConstruction)
                               cxx14::random_access_iterator_tag>::value));
   EXPECT_TRUE((cxx14::is_same<reverse_type::value_type, int>::value));
   EXPECT_TRUE((cxx14::is_same<reverse_type::difference_type,
-                              ::std::ptrdiff_t>::value));
+                              cxx14::ptrdiff_t>::value));
   EXPECT_TRUE((cxx14::is_same<reverse_type::pointer, int*>::value));
   EXPECT_TRUE((cxx14::is_same<reverse_type::reference, int&>::value));
 
@@ -66,7 +72,7 @@ TEST(ReverseIterator, TypedefsAndConstruction)
   typedef cxx14::reverse_iterator<std::list<int>::iterator> list_reverse_type;
   // 底层是宿主 std 迭代器：category 原样转发宿主 tag（::std::bidirectional）。
   EXPECT_TRUE((cxx14::is_same<list_reverse_type::iterator_category,
-                              ::std::bidirectional_iterator_tag>::value));
+                              host_bidirectional_category>::value));
   EXPECT_TRUE((cxx14::is_same<list_reverse_type::value_type, int>::value));
   list_reverse_type list_reverse(list_values.end());
   EXPECT_EQ(3, *list_reverse);

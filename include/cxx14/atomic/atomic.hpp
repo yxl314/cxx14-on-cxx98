@@ -30,6 +30,9 @@
 #ifndef CXX14_ATOMIC_HPP
 #define CXX14_ATOMIC_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 atomic_base.h 的指针类型双关
 // （CXX14_ATOMIC_RAW_FETCH_ADD 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
 // 本身如此（其头作为系统头屏蔽该告警）。本移植头是用户头，故仅在 GCC < 4.6 上
@@ -61,7 +64,7 @@ CXX14_SYSTEM_HEADER
  *   GCC 6.4 volatile 重载把 volatile 指针交给同一原子内建的可观察语义一致）。
  * 后端（detail 层）：__atomic_*（GCC>=4.7/Clang）> __sync_*（GCC>=4.1）> MSVC
  *   _Interlocked* > 锁池；无内建时同名 shim 路由，见「后端原语」「B 边界」注释。
- * C++98 词汇映射：noexcept->throw()、constexpr->inline、alignas(...) 删除；
+ * C++98 词汇映射：noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->inline、alignas(...) 删除；
  *   `= delete` 改私有未定义、`= default` 改显式初始化（文件内逐处标注）。
  */
 
@@ -77,7 +80,7 @@ CXX14_SYSTEM_HEADER
 #include <cxx14/detail/platform/platform.hpp>
 
 /* 纯 C++98 词汇适配：上游 GCC 6.4 源码里的 C++11 关键字 token 已在代码中无条件改写
- * （noexcept->throw()、constexpr->inline、alignas(...) 删除、alignof 无使用），头内不再宏化关键字。 */
+ * （noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->inline、alignas(...) 删除、alignof 无使用），头内不再宏化关键字。 */
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
 /* C 类不提供 atomic_char16_t/atomic_char32_t：C++98 无该类型，也不用宏伪造标准类型名。 */
 
@@ -1223,16 +1226,16 @@ using namespace detail::atomic_builtin_shim;
   // 故 `atomic_flag f;` 可直接 test_and_set/clear（有意偏离 C++14，文档化差异）。
   struct atomic_flag : public CXX14_ATOMIC_FLAG_BASE
   {
-    atomic_flag() throw() : CXX14_ATOMIC_FLAG_BASE() { }
+    atomic_flag() CXX14_DETAIL_NOEXCEPT : CXX14_ATOMIC_FLAG_BASE() { }
 
     CXX14_FORCE_INLINE bool
-    test_and_set() throw()
+    test_and_set() CXX14_DETAIL_NOEXCEPT
     {
       return detail::atomic_flag_test_and_set_impl(&_M_i);
     }
 
     CXX14_FORCE_INLINE void
-    clear() throw()
+    clear() CXX14_DETAIL_NOEXCEPT
     {
       detail::atomic_flag_clear_impl(&_M_i);
     }
@@ -1240,13 +1243,13 @@ using namespace detail::atomic_builtin_shim;
     /* C++14 volatile 重载（[atomics.flag]；C++20 移除）：去 cv 后复用同一
      * seq_cst 实现（原子序/原子性不由 volatile 限定决定，见文件头说明）。 */
     CXX14_FORCE_INLINE bool
-    test_and_set() volatile throw()
+    test_and_set() volatile CXX14_DETAIL_NOEXCEPT
     {
       return const_cast<atomic_flag*>(this)->test_and_set();
     }
 
     CXX14_FORCE_INLINE void
-    clear() volatile throw()
+    clear() volatile CXX14_DETAIL_NOEXCEPT
     {
       const_cast<atomic_flag*>(this)->clear();
     }
@@ -1295,10 +1298,10 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：`= default` → 显式值初始化（本库默认零初始化，文档化差异）；
       // `= delete` 的拷贝封印下移到 atomic<> 特化（C++98 的 using-declaration
       // 不能取私有基类成员，故基类不封印）。
-      CXX14_ATOMIC_BASE() throw() : _M_i() { }
+      CXX14_ATOMIC_BASE() CXX14_DETAIL_NOEXCEPT : _M_i() { }
 
       // Requires __int_type convertible to _M_i.
-      inline CXX14_ATOMIC_BASE(__int_type __i) throw() : _M_i (__i) { }
+      inline CXX14_ATOMIC_BASE(__int_type __i) CXX14_DETAIL_NOEXCEPT : _M_i (__i) { }
 
       /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（见 volatile 区）。
        * C++98 [stmt.switch]/2 要求“恰有一个到整型/枚举的转换函数”；双份
@@ -1308,108 +1311,108 @@ using namespace detail::atomic_builtin_shim;
        * 1.1.1 的 volatile 转换语义保持不变。 */
 
       __int_type
-      operator=(__int_type __i) throw()
+      operator=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       {
 	store(__i);
 	return __i;
       }
 
       __int_type
-      operator++(int) throw()
+      operator++(int) CXX14_DETAIL_NOEXCEPT
       { return fetch_add(1); }
 
       __int_type
-      operator--(int) throw()
+      operator--(int) CXX14_DETAIL_NOEXCEPT
       { return fetch_sub(1); }
 
       /* GCC 6.4 原文即 __atomic_add_fetch 语义（返回新值）；用 add/sub_fetch 避免有符号溢出 UB。 */
       __int_type
-      operator++() throw()
+      operator++() CXX14_DETAIL_NOEXCEPT
       { return _M_ops::add_fetch(&_M_i, 1); }
 
       __int_type
-      operator--() throw()
+      operator--() CXX14_DETAIL_NOEXCEPT
       { return _M_ops::sub_fetch(&_M_i, 1); }
 
       __int_type
-      operator+=(__int_type __i) throw()
+      operator+=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::add_fetch(&_M_i, __i); }
 
       __int_type
-      operator-=(__int_type __i) throw()
+      operator-=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::sub_fetch(&_M_i, __i); }
 
       __int_type
-      operator&=(__int_type __i) throw()
+      operator&=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return (_M_ops::fetch_and(&_M_i, __i) & __i); }
 
       __int_type
-      operator|=(__int_type __i) throw()
+      operator|=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return (_M_ops::fetch_or(&_M_i, __i) | __i); }
 
       __int_type
-      operator^=(__int_type __i) throw()
+      operator^=(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return (_M_ops::fetch_xor(&_M_i, __i) ^ __i); }
 
       bool
-      is_lock_free() const throw()
+      is_lock_free() const CXX14_DETAIL_NOEXCEPT
       {
 
 	return detail::lock_free_check<__int_type>::value != 0;
       }
 
       CXX14_FORCE_INLINE void
-      store(__int_type __i) throw()
+      store(__int_type __i) CXX14_DETAIL_NOEXCEPT
       {
 
 	_M_ops::store(&_M_i, __i);
       }
 
       CXX14_FORCE_INLINE __int_type
-      load() const throw()
+      load() const CXX14_DETAIL_NOEXCEPT
       {
 
 	return _M_ops::load(&_M_i);
       }
 
       CXX14_FORCE_INLINE __int_type
-      exchange(__int_type __i) throw()
+      exchange(__int_type __i) CXX14_DETAIL_NOEXCEPT
       {
 	return _M_ops::exchange(&_M_i, __i);
       }
 
       CXX14_FORCE_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2) throw()
+      compare_exchange_weak(__int_type& __i1, __int_type __i2) CXX14_DETAIL_NOEXCEPT
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
       CXX14_FORCE_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2) throw()
+      compare_exchange_strong(__int_type& __i1, __int_type __i2) CXX14_DETAIL_NOEXCEPT
       {
 
 	return _M_ops::compare_exchange(&_M_i, __i1, __i2);
       }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_add(__int_type __i) throw()
+      fetch_add(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::fetch_add(&_M_i, __i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_sub(__int_type __i) throw()
+      fetch_sub(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::fetch_sub(&_M_i, __i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_and(__int_type __i) throw()
+      fetch_and(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::fetch_and(&_M_i, __i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_or(__int_type __i) throw()
+      fetch_or(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::fetch_or(&_M_i, __i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_xor(__int_type __i) throw()
+      fetch_xor(__int_type __i) CXX14_DETAIL_NOEXCEPT
       { return _M_ops::fetch_xor(&_M_i, __i); }
 
       /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
@@ -1417,91 +1420,91 @@ using namespace detail::atomic_builtin_shim;
        * seq_cst 成员实现（见文件头「C++14 volatile 重载」说明）。
        * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态（非 volatile
        * 对象亦可调用；C++98 单转换函数规则下 switch 等语境可用）。 */
-      operator __int_type() const volatile throw()
+      operator __int_type() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
       __int_type
-      operator=(__int_type __i) volatile throw()
+      operator=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator=(__i); }
 
       __int_type
-      operator++(int) volatile throw()
+      operator++(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(0); }
 
       __int_type
-      operator--(int) volatile throw()
+      operator--(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(0); }
 
       __int_type
-      operator++() volatile throw()
+      operator++() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(); }
 
       __int_type
-      operator--() volatile throw()
+      operator--() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(); }
 
       __int_type
-      operator+=(__int_type __i) volatile throw()
+      operator+=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator+=(__i); }
 
       __int_type
-      operator-=(__int_type __i) volatile throw()
+      operator-=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator-=(__i); }
 
       __int_type
-      operator&=(__int_type __i) volatile throw()
+      operator&=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator&=(__i); }
 
       __int_type
-      operator|=(__int_type __i) volatile throw()
+      operator|=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator|=(__i); }
 
       __int_type
-      operator^=(__int_type __i) volatile throw()
+      operator^=(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator^=(__i); }
 
       bool
-      is_lock_free() const volatile throw()
+      is_lock_free() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->is_lock_free(); }
 
       CXX14_FORCE_INLINE void
-      store(__int_type __i) volatile throw()
+      store(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { const_cast<CXX14_ATOMIC_BASE*>(this)->store(__i); }
 
       CXX14_FORCE_INLINE __int_type
-      load() const volatile throw()
+      load() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
       CXX14_FORCE_INLINE __int_type
-      exchange(__int_type __i) volatile throw()
+      exchange(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->exchange(__i); }
 
       CXX14_FORCE_INLINE bool
-      compare_exchange_weak(__int_type& __i1, __int_type __i2) volatile throw()
+      compare_exchange_weak(__int_type& __i1, __int_type __i2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->compare_exchange_weak(__i1, __i2); }
 
       CXX14_FORCE_INLINE bool
-      compare_exchange_strong(__int_type& __i1, __int_type __i2) volatile throw()
+      compare_exchange_strong(__int_type& __i1, __int_type __i2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->compare_exchange_strong(__i1, __i2); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_add(__int_type __i) volatile throw()
+      fetch_add(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_add(__i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_sub(__int_type __i) volatile throw()
+      fetch_sub(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_sub(__i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_and(__int_type __i) volatile throw()
+      fetch_and(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_and(__i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_or(__int_type __i) volatile throw()
+      fetch_or(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_or(__i); }
 
       CXX14_FORCE_INLINE __int_type
-      fetch_xor(__int_type __i) volatile throw()
+      fetch_xor(__int_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_xor(__i); }
 
     private:
@@ -1556,151 +1559,156 @@ using namespace detail::atomic_builtin_shim;
 
     public:
       // cxx14 适配：同整型基类——`= default` 改显式值初始化、拷贝封印下移。
-      CXX14_ATOMIC_BASE() throw() : _M_p() { }
+      CXX14_ATOMIC_BASE() CXX14_DETAIL_NOEXCEPT : _M_p() { }
 
       // Requires __pointer_type convertible to _M_p.
-      inline CXX14_ATOMIC_BASE(__pointer_type __p) throw() : _M_p (__p) { }
+      inline CXX14_ATOMIC_BASE(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_p (__p) { }
 
       /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
        * 规则；非 volatile 对象亦可调用；见整型基类同名说明）。 */
 
       __pointer_type
-      operator=(__pointer_type __p) throw()
+      operator=(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       {
 	store(__p);
 	return __p;
       }
 
       __pointer_type
-      operator++(int) throw()
+      operator++(int) CXX14_DETAIL_NOEXCEPT
       { return fetch_add(1); }
 
       __pointer_type
-      operator--(int) throw()
+      operator--(int) CXX14_DETAIL_NOEXCEPT
       { return fetch_sub(1); }
 
       __pointer_type
-      operator++() throw()
+      operator++() CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::add_fetch(&_M_p, 1, _M_type_size(1)); }
 
       __pointer_type
-      operator--() throw()
+      operator--() CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::sub_fetch(&_M_p, 1, _M_type_size(1)); }
 
       __pointer_type
-      operator+=(ptrdiff_t __d) throw()
+      operator+=(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::add_fetch(&_M_p, __d, _M_type_size(__d)); }
 
       __pointer_type
-      operator-=(ptrdiff_t __d) throw()
+      operator-=(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::sub_fetch(&_M_p, __d, _M_type_size(__d)); }
 
       bool
-      is_lock_free() const throw()
+      is_lock_free() const CXX14_DETAIL_NOEXCEPT
       {
 
 	return detail::lock_free_check<__pointer_type>::value != 0;
       }
 
       CXX14_FORCE_INLINE void
-      store(__pointer_type __p) throw()
+      store(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       {
 	_M_ops::store(&_M_p, __p);
       }
 
       CXX14_FORCE_INLINE __pointer_type
-      load() const throw()
+      load() const CXX14_DETAIL_NOEXCEPT
       {
 	return _M_ops::load(&_M_p);
       }
 
       CXX14_FORCE_INLINE __pointer_type
-      exchange(__pointer_type __p) throw()
+      exchange(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       {
 	return _M_ops::exchange(&_M_p, __p);
       }
 
       CXX14_FORCE_INLINE bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) throw()
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) CXX14_DETAIL_NOEXCEPT
       {
 	return _M_ops::compare_exchange(&_M_p, __p1, __p2);
       }
 
       CXX14_FORCE_INLINE __pointer_type
-      fetch_add(ptrdiff_t __d) throw()
+      fetch_add(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::fetch_add(&_M_p, __d, _M_type_size(__d)); }
 
       CXX14_FORCE_INLINE __pointer_type
-      fetch_sub(ptrdiff_t __d) throw()
+      fetch_sub(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_fetch_ops::fetch_sub(&_M_p, __d, _M_type_size(__d)); }
 
       /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
        * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
-      operator __pointer_type() const volatile throw()
+      operator __pointer_type() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
       __pointer_type
-      operator=(__pointer_type __p) volatile throw()
+      operator=(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator=(__p); }
 
       __pointer_type
-      operator++(int) volatile throw()
+      operator++(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(0); }
 
       __pointer_type
-      operator--(int) volatile throw()
+      operator--(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(0); }
 
       __pointer_type
-      operator++() volatile throw()
+      operator++() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator++(); }
 
       __pointer_type
-      operator--() volatile throw()
+      operator--() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator--(); }
 
       __pointer_type
-      operator+=(ptrdiff_t __d) volatile throw()
+      operator+=(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator+=(__d); }
 
       __pointer_type
-      operator-=(ptrdiff_t __d) volatile throw()
+      operator-=(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->operator-=(__d); }
 
       bool
-      is_lock_free() const volatile throw()
+      is_lock_free() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->is_lock_free(); }
 
       CXX14_FORCE_INLINE void
-      store(__pointer_type __p) volatile throw()
+      store(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { const_cast<CXX14_ATOMIC_BASE*>(this)->store(__p); }
 
       CXX14_FORCE_INLINE __pointer_type
-      load() const volatile throw()
+      load() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->load(); }
 
       CXX14_FORCE_INLINE __pointer_type
-      exchange(__pointer_type __p) volatile throw()
+      exchange(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->exchange(__p); }
 
+      /* 1.1.5：GCC 6.4 的 `__atomic_base<_Tp*>` 不提供 weak（指针 atomic 的
+       * weak 由 `atomic<T*>` 提供并委托 strong）。1.1.1 补 volatile 重载时本
+       * 函数误委托给基类不存在的非 volatile weak，一经调用即编译失败；现委托
+       * `compare_exchange_strong`（与 `atomic<T*>::compare_exchange_weak` 的
+       * weak-as-strong 口径一致），保留已公开的 volatile 重载形态。 */
       CXX14_FORCE_INLINE bool
       compare_exchange_weak(__pointer_type& __p1,
-			    __pointer_type __p2) volatile throw()
+			    __pointer_type __p2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->
-	  compare_exchange_weak(__p1, __p2); }
+	  compare_exchange_strong(__p1, __p2); }
 
       CXX14_FORCE_INLINE bool
       compare_exchange_strong(__pointer_type& __p1,
-			      __pointer_type __p2) volatile throw()
+			      __pointer_type __p2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->
 	  compare_exchange_strong(__p1, __p2); }
 
       CXX14_FORCE_INLINE __pointer_type
-      fetch_add(ptrdiff_t __d) volatile throw()
+      fetch_add(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_add(__d); }
 
       CXX14_FORCE_INLINE __pointer_type
-      fetch_sub(ptrdiff_t __d) volatile throw()
+      fetch_sub(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<CXX14_ATOMIC_BASE*>(this)->fetch_sub(__d); }
 
     private:
@@ -1721,74 +1729,74 @@ using namespace detail::atomic_builtin_shim;
 
   public:
     // cxx14 适配：= default → 显式值初始化（本库默认零初始化）；
-    atomic() throw() : _M_base() { }
+    atomic() CXX14_DETAIL_NOEXCEPT : _M_base() { }
 
-    inline atomic(bool __i) throw() : _M_base(__i) { }
+    inline atomic(bool __i) CXX14_DETAIL_NOEXCEPT : _M_base(__i) { }
 
     // 非 GCC 6.4 原文：C++17 才给 value_type；旧自研版已公开，测试依赖。
     typedef bool value_type;
 
     bool
-    operator=(bool __i) throw()
+    operator=(bool __i) CXX14_DETAIL_NOEXCEPT
     { return _M_base.operator=(__i); }
 
     /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
      * 规则；非 volatile 对象亦可调用）。 */
 
     bool
-    is_lock_free() const throw() { return _M_base.is_lock_free(); }
+    is_lock_free() const CXX14_DETAIL_NOEXCEPT { return _M_base.is_lock_free(); }
 
     void
-    store(bool __i) throw()
+    store(bool __i) CXX14_DETAIL_NOEXCEPT
     { _M_base.store(__i); }
 
     bool
-    load() const throw()
+    load() const CXX14_DETAIL_NOEXCEPT
     { return _M_base.load(); }
 
     bool
-    exchange(bool __i) throw()
+    exchange(bool __i) CXX14_DETAIL_NOEXCEPT
     { return _M_base.exchange(__i); }
 
     bool
-    compare_exchange_weak(bool& __i1, bool __i2) throw()
+    compare_exchange_weak(bool& __i1, bool __i2) CXX14_DETAIL_NOEXCEPT
     { return _M_base.compare_exchange_weak(__i1, __i2); }
 
     bool
-    compare_exchange_strong(bool& __i1, bool __i2) throw()
+    compare_exchange_strong(bool& __i1, bool __i2) CXX14_DETAIL_NOEXCEPT
     { return _M_base.compare_exchange_strong(__i1, __i2); }
 
     /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）---- */
     bool
-    operator=(bool __i) volatile throw()
+    operator=(bool __i) volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->operator=(__i); }
 
     /* 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
-    operator bool() const volatile throw()
+    operator bool() const volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->load(); }
 
     bool
-    is_lock_free() const volatile throw()
+    is_lock_free() const volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->is_lock_free(); }
 
     void
-    store(bool __i) volatile throw()
+    store(bool __i) volatile CXX14_DETAIL_NOEXCEPT
     { const_cast<atomic*>(this)->store(__i); }
 
     bool
-    load() const volatile throw()
+    load() const volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->load(); }
 
     bool
-    exchange(bool __i) volatile throw()
+    exchange(bool __i) volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->exchange(__i); }
 
     bool
-    compare_exchange_weak(bool& __i1, bool __i2) volatile throw()
+    compare_exchange_weak(bool& __i1, bool __i2) volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->compare_exchange_weak(__i1, __i2); }
 
     bool
-    compare_exchange_strong(bool& __i1, bool __i2) volatile throw()
+    compare_exchange_strong(bool& __i1, bool __i2) volatile CXX14_DETAIL_NOEXCEPT
     { return const_cast<atomic*>(this)->compare_exchange_strong(__i1, __i2); }
 
   private:
@@ -1810,9 +1818,9 @@ using namespace detail::atomic_builtin_shim;
       __base_type			_M_b;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : _M_b() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : _M_b() { }
 
-      inline atomic(__pointer_type __p) throw() : _M_b(__p) { }
+      inline atomic(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_b(__p) { }
 
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧版已公开。
       typedef _Tp* value_type;
@@ -1822,131 +1830,131 @@ using namespace detail::atomic_builtin_shim;
        * 规则；非 volatile 对象亦可调用）。 */
 
       __pointer_type
-      operator=(__pointer_type __p) throw()
+      operator=(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       { return _M_b.operator=(__p); }
 
       __pointer_type
-      operator++(int) throw()
+      operator++(int) CXX14_DETAIL_NOEXCEPT
       { return _M_b++; }
 
       __pointer_type
-      operator--(int) throw()
+      operator--(int) CXX14_DETAIL_NOEXCEPT
       { return _M_b--; }
 
       __pointer_type
-      operator++() throw()
+      operator++() CXX14_DETAIL_NOEXCEPT
       { return ++_M_b; }
 
       __pointer_type
-      operator--() throw()
+      operator--() CXX14_DETAIL_NOEXCEPT
       { return --_M_b; }
 
       __pointer_type
-      operator+=(ptrdiff_t __d) throw()
+      operator+=(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_b.operator+=(__d); }
 
       __pointer_type
-      operator-=(ptrdiff_t __d) throw()
+      operator-=(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_b.operator-=(__d); }
 
       bool
-      is_lock_free() const throw()
+      is_lock_free() const CXX14_DETAIL_NOEXCEPT
       { return _M_b.is_lock_free(); }
 
       void
-      store(__pointer_type __p) throw()
+      store(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       { return _M_b.store(__p); }
 
       __pointer_type
-      load() const throw()
+      load() const CXX14_DETAIL_NOEXCEPT
       { return _M_b.load(); }
 
       __pointer_type
-      exchange(__pointer_type __p) throw()
+      exchange(__pointer_type __p) CXX14_DETAIL_NOEXCEPT
       { return _M_b.exchange(__p); }
 
       bool
-      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2) throw()
+      compare_exchange_weak(__pointer_type& __p1, __pointer_type __p2) CXX14_DETAIL_NOEXCEPT
       { return _M_b.compare_exchange_strong(__p1, __p2); }
 
       bool
-      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) throw()
+      compare_exchange_strong(__pointer_type& __p1, __pointer_type __p2) CXX14_DETAIL_NOEXCEPT
       { return _M_b.compare_exchange_strong(__p1, __p2); }
 
       __pointer_type
-      fetch_add(ptrdiff_t __d) throw()
+      fetch_add(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_b.fetch_add(__d); }
 
       __pointer_type
-      fetch_sub(ptrdiff_t __d) throw()
+      fetch_sub(ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
       { return _M_b.fetch_sub(__d); }
 
       /* ---- C++14 volatile 重载（[atomics.types.operations]；C++20 移除）----
        * 1.1.4：转换运算符为全类唯一的 `const volatile` 形态。 */
-      operator __pointer_type() const volatile throw()
+      operator __pointer_type() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->load(); }
 
       __pointer_type
-      operator=(__pointer_type __p) volatile throw()
+      operator=(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator=(__p); }
 
       __pointer_type
-      operator++(int) volatile throw()
+      operator++(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator++(0); }
 
       __pointer_type
-      operator--(int) volatile throw()
+      operator--(int) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator--(0); }
 
       __pointer_type
-      operator++() volatile throw()
+      operator++() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator++(); }
 
       __pointer_type
-      operator--() volatile throw()
+      operator--() volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator--(); }
 
       __pointer_type
-      operator+=(ptrdiff_t __d) volatile throw()
+      operator+=(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator+=(__d); }
 
       __pointer_type
-      operator-=(ptrdiff_t __d) volatile throw()
+      operator-=(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->operator-=(__d); }
 
       bool
-      is_lock_free() const volatile throw()
+      is_lock_free() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->is_lock_free(); }
 
       void
-      store(__pointer_type __p) volatile throw()
+      store(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { const_cast<atomic*>(this)->store(__p); }
 
       __pointer_type
-      load() const volatile throw()
+      load() const volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->load(); }
 
       __pointer_type
-      exchange(__pointer_type __p) volatile throw()
+      exchange(__pointer_type __p) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->exchange(__p); }
 
       bool
       compare_exchange_weak(__pointer_type& __p1,
-			    __pointer_type __p2) volatile throw()
+			    __pointer_type __p2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->compare_exchange_weak(__p1, __p2); }
 
       bool
       compare_exchange_strong(__pointer_type& __p1,
-			      __pointer_type __p2) volatile throw()
+			      __pointer_type __p2) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->
 	  compare_exchange_strong(__p1, __p2); }
 
       __pointer_type
-      fetch_add(ptrdiff_t __d) volatile throw()
+      fetch_add(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->fetch_add(__d); }
 
       __pointer_type
-      fetch_sub(ptrdiff_t __d) volatile throw()
+      fetch_sub(ptrdiff_t __d) volatile CXX14_DETAIL_NOEXCEPT
       { return const_cast<atomic*>(this)->fetch_sub(__d); }
 
     private:
@@ -1961,9 +1969,9 @@ using namespace detail::atomic_builtin_shim;
       typedef char 			__integral_type;
       typedef CXX14_ATOMIC_BASE<char> 	__base_type;
 
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -1972,11 +1980,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -1992,9 +2000,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<signed char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2003,11 +2011,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2023,9 +2031,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned char> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2034,11 +2042,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2054,9 +2062,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2065,11 +2073,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2085,9 +2093,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned short> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2096,11 +2104,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2116,9 +2124,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2127,11 +2135,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2147,9 +2155,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned int> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2158,11 +2166,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2178,9 +2186,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2189,11 +2197,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2209,9 +2217,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<unsigned long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2220,11 +2228,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2242,9 +2250,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<detail::cxx14_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2253,11 +2261,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2274,9 +2282,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<detail::cxx14_unsigned_long_long> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2285,11 +2293,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2305,9 +2313,9 @@ using namespace detail::atomic_builtin_shim;
       typedef CXX14_ATOMIC_BASE<wchar_t> 	__base_type;
 
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
-      atomic() throw() : __base_type() { }
+      atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) throw() : __base_type(__i) { }
+      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2316,11 +2324,11 @@ using namespace detail::atomic_builtin_shim;
        * 非 volatile / volatile 两档与 GCC 6.4 `using __base_type::operator=;`
        * 的可观察行为一致（返回新值）。拷贝赋值仍由下方 private 声明封印。 */
       __integral_type
-      operator=(__integral_type __i) throw()
+      operator=(__integral_type __i) CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
       __integral_type
-      operator=(__integral_type __i) volatile throw()
+      operator=(__integral_type __i) volatile CXX14_DETAIL_NOEXCEPT
       { return __base_type::operator=(__i); }
 
     private:
@@ -2420,86 +2428,86 @@ using namespace detail::atomic_builtin_shim;
   // 类成员（成员实现自身即 seq_cst），不再像 GCC 原文那样转调 explicit 版本。
 
   inline bool
-  atomic_flag_test_and_set(atomic_flag* __a) throw()
+  atomic_flag_test_and_set(atomic_flag* __a) CXX14_DETAIL_NOEXCEPT
   { return __a->test_and_set(); }
 
   inline void
-  atomic_flag_clear(atomic_flag* __a) throw()
+  atomic_flag_clear(atomic_flag* __a) CXX14_DETAIL_NOEXCEPT
   { __a->clear(); }
 
   /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
   inline bool
-  atomic_flag_test_and_set(volatile atomic_flag* __a) throw()
+  atomic_flag_test_and_set(volatile atomic_flag* __a) CXX14_DETAIL_NOEXCEPT
   { return __a->test_and_set(); }
 
   inline void
-  atomic_flag_clear(volatile atomic_flag* __a) throw()
+  atomic_flag_clear(volatile atomic_flag* __a) CXX14_DETAIL_NOEXCEPT
   { __a->clear(); }
 
   // Function templates generally applicable to atomic types.
   template<typename _ITp>
     inline bool
-    atomic_is_lock_free(const atomic<_ITp>* __a) throw()
+    atomic_is_lock_free(const atomic<_ITp>* __a) CXX14_DETAIL_NOEXCEPT
     { return __a->is_lock_free(); }
 
   template<typename _ITp>
     inline void
-    atomic_store(atomic<_ITp>* __a, _ITp __i) throw()
+    atomic_store(atomic<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { __a->store(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_load(const atomic<_ITp>* __a) throw()
+    atomic_load(const atomic<_ITp>* __a) CXX14_DETAIL_NOEXCEPT
     { return __a->load(); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_exchange(atomic<_ITp>* __a, _ITp __i) throw()
+    atomic_exchange(atomic<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->exchange(__i); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_weak(atomic<_ITp>* __a,
-				 _ITp* __i1, _ITp __i2) throw()
+				 _ITp* __i1, _ITp __i2) CXX14_DETAIL_NOEXCEPT
     { return __a->compare_exchange_weak(*__i1, __i2); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_strong(atomic<_ITp>* __a,
-				   _ITp* __i1, _ITp __i2) throw()
+				   _ITp* __i1, _ITp __i2) CXX14_DETAIL_NOEXCEPT
     { return __a->compare_exchange_strong(*__i1, __i2); }
 
   /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
   template<typename _ITp>
     inline bool
-    atomic_is_lock_free(const volatile atomic<_ITp>* __a) throw()
+    atomic_is_lock_free(const volatile atomic<_ITp>* __a) CXX14_DETAIL_NOEXCEPT
     { return __a->is_lock_free(); }
 
   template<typename _ITp>
     inline void
-    atomic_store(volatile atomic<_ITp>* __a, _ITp __i) throw()
+    atomic_store(volatile atomic<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { __a->store(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_load(const volatile atomic<_ITp>* __a) throw()
+    atomic_load(const volatile atomic<_ITp>* __a) CXX14_DETAIL_NOEXCEPT
     { return __a->load(); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_exchange(volatile atomic<_ITp>* __a, _ITp __i) throw()
+    atomic_exchange(volatile atomic<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->exchange(__i); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_weak(volatile atomic<_ITp>* __a,
-				 _ITp* __i1, _ITp __i2) throw()
+				 _ITp* __i1, _ITp __i2) CXX14_DETAIL_NOEXCEPT
     { return __a->compare_exchange_weak(*__i1, __i2); }
 
   template<typename _ITp>
     inline bool
     atomic_compare_exchange_strong(volatile atomic<_ITp>* __a,
-				   _ITp* __i1, _ITp __i2) throw()
+				   _ITp* __i1, _ITp __i2) CXX14_DETAIL_NOEXCEPT
     { return __a->compare_exchange_strong(*__i1, __i2); }
 
   // Function templates for atomic_integral operations only, using
@@ -2509,76 +2517,76 @@ using namespace detail::atomic_builtin_shim;
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_add(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_add(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_add(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_sub(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_sub(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_sub(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_and(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_and(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_and(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_or(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_or(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_or(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_xor(CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_xor(__i); }
 
   /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_add(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_add(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_add(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_sub(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_sub(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_sub(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_and(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_and(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_and(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_or(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_or(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_or(__i); }
 
   template<typename _ITp>
     inline _ITp
-    atomic_fetch_xor(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) throw()
+    atomic_fetch_xor(volatile CXX14_ATOMIC_BASE<_ITp>* __a, _ITp __i) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_xor(__i); }
 
   // Partial specializations for pointers.
 
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_add(atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    atomic_fetch_add(atomic<_ITp*>* __a, ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_add(__d); }
 
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_sub(atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    atomic_fetch_sub(atomic<_ITp*>* __a, ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_sub(__d); }
 
   /* C++14 volatile 指针重载（C++20 移除；见文件头说明）。 */
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_add(volatile atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    atomic_fetch_add(volatile atomic<_ITp*>* __a, ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_add(__d); }
 
   template<typename _ITp>
     inline _ITp*
-    atomic_fetch_sub(volatile atomic<_ITp*>* __a, ptrdiff_t __d) throw()
+    atomic_fetch_sub(volatile atomic<_ITp*>* __a, ptrdiff_t __d) CXX14_DETAIL_NOEXCEPT
     { return __a->fetch_sub(__d); }
 
 /* ---- 6. shared_ptr 控制块底层接口（detail；非 GCC 原文，旧版公开面） ----

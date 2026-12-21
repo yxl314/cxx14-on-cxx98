@@ -19,7 +19,7 @@
 #include <cxx14/atomic/atomic.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
-#include <cstddef>
+#include <cxx14/cstddef.hpp>
 
 #include "unit/atomic/support_atomic_traits.hpp"
 
@@ -84,11 +84,11 @@ TEST(AtomicPointer, ValueTypeAndDifferenceType)
 {
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic<int *>::value_type, int *>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic<int *>::difference_type,
-                              std::ptrdiff_t>::value));
+                              cxx14::ptrdiff_t>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic<wide_element *>::value_type,
                               wide_element *>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::atomic<wide_element *>::difference_type,
-                              std::ptrdiff_t>::value));
+                              cxx14::ptrdiff_t>::value));
 }
 
 // CONTRACT: atomic:A14 —— fetch_add/fetch_sub 以元素为单位，返回旧指针。

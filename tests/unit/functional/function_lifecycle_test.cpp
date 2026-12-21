@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -14,7 +14,7 @@
 //          #41（tag 移动赋值，B 类）、#42（swap）、#43（operator bool，B 类）、
 //          #48（result_type）、#55（空指针判空门禁）、#56（构造 SFINAE 约束）。
 // 只使用公开接口：<cxx14/functional/functional.hpp>。
-// 无平台/编译器分支：空态、目标类型、深浅拷贝与异常保证全部按公开可观察量断言。
+// 不依赖实现差异：空态、目标类型、深浅拷贝与异常保证全部按公开可观察量断言。
 
 #include <gtest/gtest.h>
 
@@ -45,7 +45,7 @@ TEST(FunctionalFunction, EmptyCallThrowsBadFunctionCall)
       caught_as_derived = true;
       const char* what = __error.what();
       EXPECT_TRUE(what != 0);
-      EXPECT_TRUE(std::string(what).size() > 0u);
+      EXPECT_TRUE(what[0] != '\0');
     }
   EXPECT_TRUE(caught_as_derived);
 

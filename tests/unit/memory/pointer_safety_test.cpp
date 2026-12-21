@@ -9,7 +9,7 @@
 //
 // 输入只有契约文档的 A/B 契约行与公开聚合头 <cxx14/memory/memory.hpp>；每个 TEST
 // 上方用 `// CONTRACT` 标记（一行一个行号）标明它锁定的契约行。纯 C++98、只用 gtest
-// 断言、无平台/编译器/标准分支。
+// 断言。
 //
 // 覆盖行：#45（pointer_safety / get_pointer_safety / declare_reachable /
 // undeclare_reachable / declare_no_pointers / undeclare_no_pointers）。
@@ -23,7 +23,7 @@
 // CONTRACT: memory:45
 TEST(PointerSafety, EnumConstantsAndComparison)
 {
-  // 枚举值 0/1/2 与 GCC 6.4 参考实现一致（scoped enum 的 C++98 载体）。
+  // 枚举值 0/1/2 与契约约定一致（scoped enum 的 C++98 载体）。
   EXPECT_EQ(0, static_cast<int>(cxx14::pointer_safety::relaxed));
   EXPECT_EQ(1, static_cast<int>(cxx14::pointer_safety::preferred));
   EXPECT_EQ(2, static_cast<int>(cxx14::pointer_safety::strict));

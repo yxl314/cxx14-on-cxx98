@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -44,8 +44,8 @@ inline cxx14::error_condition make_error_condition(condition_enum __value)
   return cxx14::error_condition(static_cast<int>(__value), cxx14::generic_category());
 }
 
-// 无平台分支地覆盖 errc 常量：这里只列公开头**无条件**定义的成员
-// （条件编译成员只在定义了对应 errno 宏的平台存在，跨平台测试无法在不写
+// 无环境分支地覆盖 errc 常量：这里只列公开头**无条件**定义的成员
+// （条件编译成员只在定义了对应 errno 宏的环境存在，跨环境测试无法在不写
 // #ifdef 的前提下引用，契约 #17 的「条件编译项保留」边界即此）。
 struct errc_mapping
 {
@@ -157,7 +157,7 @@ TEST(ErrorCode, TraitsAndCustomEnumConversion)
 {
   EXPECT_FALSE((cxx14::is_error_code_enum<int>::value));
   EXPECT_FALSE((cxx14::is_error_condition_enum<int>::value));
-  // 1.0.5 B-UP1（task-27）：libstdc++ 只特化 `is_error_condition_enum<errc>`；
+  // 1.0.5 B-UP1（task-27）：std 实现 只特化 `is_error_condition_enum<errc>`；
   // 本库 errc 是 scoped enum 模拟（值类型 errc::_enum），双特化使
   // `is_error_condition_enum<errc>` 取到与 std 相同的 true，同时保留
   // `error_condition ec = errc::x;` 的可用性。

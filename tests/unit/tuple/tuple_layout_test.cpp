@@ -7,17 +7,16 @@
 // tuple 单元测试：布局 / EBO（空 tuple 尺寸、空元素 EBO、嵌套 tuple）。
 // 从 docs/test-contract/tuple.md 的 A/B 契约行出发（#22）。
 //
-// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>。纯 C++98；无平台/编译器分支。
-// 布局断言只断契约明确承诺、且 GCC/Clang/MSVC 共同成立的可观察量
-//（不硬编码编译器 sizeof 巧合）：
+// 只使用公开聚合头：<cxx14/tuple/tuple.hpp>。纯 C++98。
+// 布局断言只断契约明确承诺、且标准与各实现共同成立的可观察量
+//（不硬编码实现 sizeof 巧合）：
 //   * 空 tuple 尺寸 1；
 //   * 空元素 EBO（tuple<Empty,int> 与 sizeof(int) 相同）；
 //   * 嵌套空 tuple<> 元素同样吃 EBO。
 //
-// 不在跨平台测试中断言「同类型空元素地址互异」：该形态依赖 Itanium/GNU 布局，
-// 传统 MSVC 布局会把同类型空基址合并（1 字节），属契约文档 §7.2 登记的已知
-// 平台差异 K4，不是实现缺陷。同类型空元素的构造/访问行为仍由其它 tuple 测试
-// 覆盖（此处只锁可移植的 EBO 形态）。
+// 不在本测试中断言「同类型空元素地址互异」：该形态依赖实现布局（部分实现会
+// 合并同类型空基址），属契约文档 §7.2 登记的已知布局差异 K4，不是实现缺陷。
+// 同类型空元素的构造/访问行为仍由其它 tuple 测试覆盖（此处只锁可移植的 EBO 形态）。
 
 #include <gtest/gtest.h>
 
@@ -54,8 +53,8 @@ TEST(TupleLayout, NestedEmptyTupleEbo)
 }
 
 // CONTRACT: tuple:22 —— 同类型空元素：只锁可移植可观察量（可构造、逐元素可读写、
-// 取地址可用）。「同类型空元素地址互异」依赖 Itanium/GNU 布局，传统 MSVC 布局会
-// 合并同类型空基址（契约 §7.2 K4），不在跨平台测试硬断言。
+// 取地址可用）。「同类型空元素地址互异」依赖实现布局（契约 §7.2 K4），
+// 不在本测试硬断言。
 TEST(TupleLayout, SameTypeEmptyElementsAreUsable)
 {
   typedef cxx14::tuple<tuple_test_support::empty1,

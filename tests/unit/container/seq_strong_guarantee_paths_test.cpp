@@ -18,7 +18,7 @@
 //     销毁 + 重抛），容器保持有效、无泄漏。
 //   * list::merge 自定义比较器为真的合并臂；list::splice 区间形式 pos==last
 //     的合法边界（_M_transfer 的 this != __last 假臂）为 no-op。
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/container/container.hpp>

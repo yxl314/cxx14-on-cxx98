@@ -26,4 +26,4 @@ int main()
   return 0;
 }
 
-// NEG-EXPECT: is private|within this context|calling a private|private constructor|inaccessible|cannot access|deleted
+// NEG-EXPECT: is private|within this context|calling a private|private constructor|inaccessible|cannot access|deleted|has private copy constructor

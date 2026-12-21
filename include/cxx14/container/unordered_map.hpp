@@ -69,6 +69,9 @@
 #ifndef CXX14_CONTAINER_UNORDERED_MAP_HPP
 #define CXX14_CONTAINER_UNORDERED_MAP_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 #include <cstddef>
 #include <stdexcept>
 
@@ -192,13 +195,11 @@ template<typename _Key, typename _Tp,
     : _M_h(__x._M_h) { }
 
     /// C++14 unordered_map(unordered_map&&) 的 C++98 载体形态（O(1) 接管）。
-    /// _Hashtable::swap 已按 GCC C++14 语义同时交换桶/节点/哈希器/相等谓词/分配器；
-    /// 这里按源容器的哈希器/谓词/分配器初始化以支持哈希器不可默认构造的类型
-    /// （swap 后两边状态一致）。
-    unordered_map(const cxx14::tag<unordered_map>& __x)
-    : _M_h(0, __x.get()._M_h.hash_function(), __x.get()._M_h.key_eq(),
-	   __x.get()._M_h.get_allocator())
-    { _M_h.swap(__x.get()._M_h); }
+    /// GCC 6.4 `unordered_map(unordered_map&&) = default`，其唯一成员
+    /// _Hashtable 的移动构造为无条件 noexcept（hashtable.h:1118），故本构造也
+    /// 无条件 noexcept；源容器变为空的有效容器。A-CONTAINER-1.1.5-002。
+    unordered_map(const cxx14::tag<unordered_map>& __x) CXX14_DETAIL_NOEXCEPT
+    : _M_h(cxx14::move(__x.get()._M_h)) { }
 
     /**
      *  @brief Creates an %unordered_map with no elements.
@@ -297,7 +298,7 @@ template<typename _Key, typename _Tp,
 
     /// Get a copy of the memory allocation object.
     allocator_type
-    get_allocator() const
+    get_allocator() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.get_allocator(); }
 
   public:
@@ -308,7 +309,7 @@ template<typename _Key, typename _Tp,
      *  %unordered_map.
      */
     iterator
-    begin()
+    begin() CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /**
@@ -316,7 +317,7 @@ template<typename _Key, typename _Tp,
      *  element in the %unordered_map.
      */
     const_iterator
-    begin() const
+    begin() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /**
@@ -324,7 +325,7 @@ template<typename _Key, typename _Tp,
      *  the %unordered_map.
      */
     iterator
-    end()
+    end() CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     /**
@@ -332,34 +333,34 @@ template<typename _Key, typename _Tp,
      *  element in the %unordered_map.
      */
     const_iterator
-    end() const
+    end() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     /// C++14 cbegin().
     const_iterator
-    cbegin() const
+    cbegin() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.begin(); }
 
     /// C++14 cend().
     const_iterator
-    cend() const
+    cend() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.end(); }
 
     // capacity
 
     /// Returns true if the %unordered_map is empty.
     bool
-    empty() const
+    empty() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.empty(); }
 
     /// Returns the size of the %unordered_map.
     size_type
-    size() const
+    size() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.size(); }
 
     /// Returns the maximum size of the %unordered_map.
     size_type
-    max_size() const
+    max_size() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.get_allocator().max_size(); }
 
     // modifiers
@@ -713,7 +714,7 @@ template<typename _Key, typename _Tp,
      *  @brief Erases all elements in an %unordered_map.
      */
     void
-    clear()
+    clear() CXX14_DETAIL_NOEXCEPT
     { _M_h.clear(); }
 
     // observers
@@ -773,12 +774,12 @@ template<typename _Key, typename _Tp,
 
     /// Returns the number of buckets of the %unordered_map.
     size_type
-    bucket_count() const
+    bucket_count() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.bucket_count(); }
 
     /// Returns the maximum number of buckets of the %unordered_map.
     size_type
-    max_bucket_count() const
+    max_bucket_count() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.max_bucket_count(); }
 
     /**
@@ -835,12 +836,12 @@ template<typename _Key, typename _Tp,
 
     /// Returns the average number of elements per bucket.
     float
-    load_factor() const
+    load_factor() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.load_factor(); }
 
     /// Returns the current maximum load factor.
     float
-    max_load_factor() const
+    max_load_factor() const CXX14_DETAIL_NOEXCEPT
     { return _M_h.max_load_factor(); }
 
     /// Sets the maximum load factor.

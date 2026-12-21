@@ -19,8 +19,9 @@
 //      同值、与 hash<type_index>() 一致；name() 非空且与宿主一致；
 //      before 顺序委托一致性；hash 数值不与宿主 std::type_index 比较。
 //
-// 纯 C++98：无标准版本分支；noexcept 属性差异见 docs/验证/1.1.1/typeindex.md
-// 的 P1 登记（C++98 不声明异常规范，行为等价）。
+// 纯 C++98：无标准版本分支；1.1.5 已将 10 处无条件 noexcept 映射为 C++98
+// `throw()`（契约 §1 A1–A12/A16 异常保证列）；C++14 标准模式对拍见
+// tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp。
 
 #include <gtest/gtest.h>
 
@@ -135,7 +136,7 @@ TEST(TypeIndexConst, ConstMemberFunctionPointers)
 // CONTRACT: typeindex:B2
 TEST(TypeIndexConst, ConstHashFunctorAndHasherCopy)
 {
-  const cxx_type_index_hash hasher;
+  const cxx_type_index_hash hasher = cxx_type_index_hash();
   const cxx_type_index alpha(typeid(ConstAlpha));
   const cxx_type_index beta(typeid(ConstBeta));
 

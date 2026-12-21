@@ -11,13 +11,15 @@
 // 的访问器开关「分配失败」注入。
 //
 // 替换成对保持标准形态：operator new / new[] 用 std::malloc，operator delete /
-// delete[] 用 std::free（C++98 标准签名）。定义与测试体分属不同 TU 后，GCC 14+
-// 无法把 delete 内联到 new 调用点，-Wmismatched-new-delete 不再误报；守卫语义
-// 与原先同 TU 版本逐字一致（仅在守卫作用域内按字节阈值抛 std::bad_alloc）。
+// delete[] 用 std::free（C++98 标准签名）。定义与测试体分属不同 TU，替换版
+// 分配/释放函数不会被内联到调用点；守卫语义与原先同 TU 版本逐字一致（仅在
+// 守卫作用域内按字节阈值抛 std::bad_alloc）。
 #include "unit/algorithm/exception_fallback_test_allocation.hpp"
 
 #include <cstdlib>
 #include <new>
+
+#include "support/allocator_replacement_spec.hpp"
 
 namespace algorithm_test_allocation
 {
@@ -45,7 +47,7 @@ std::size_t& failure_min_bytes() { return failure_threshold(); }
 } // namespace algorithm_test_allocation
 
 // 全局分配器替换（C++98 标准签名）：守卫关闭时等价于 ::operator new/delete。
-void* operator new(std::size_t size) throw(std::bad_alloc)
+void* operator new(std::size_t size) CXX14_SUPPORT_ALLOCATION_THROW_SPEC
 {
   if (algorithm_test_allocation::failure_enabled()
       && size >= algorithm_test_allocation::failure_min_bytes())
@@ -60,7 +62,7 @@ void operator delete(void* memory) throw()
   std::free(memory);
 }
 
-void* operator new[](std::size_t size) throw(std::bad_alloc)
+void* operator new[](std::size_t size) CXX14_SUPPORT_ALLOCATION_THROW_SPEC
 {
   if (algorithm_test_allocation::failure_enabled()
       && size >= algorithm_test_allocation::failure_min_bytes())

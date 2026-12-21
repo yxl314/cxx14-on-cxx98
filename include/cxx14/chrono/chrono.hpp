@@ -1,6 +1,9 @@
 #ifndef CXX14_CHRONO_HPP
 #define CXX14_CHRONO_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // 与 GCC 6.4 原文一致：库头声明为 system header，抑制编译器在库内部
 // 实现细节（如模板 enable_if 条件、long long 扩展类型）上的诊断噪音；
 // C++14 libstdc++ 的每个公共头都有这一行。
@@ -39,7 +42,7 @@ CXX14_SYSTEM_HEADER
 // cxx14/chrono/chrono.hpp —— 时间库（GCC 6.4 C++14 源码改造，C++98 实现）
 //
 // 来源：GCC 6.4 libstdc++ `<chrono>`（C++14 分支）逐段改造，只做 C++98 词汇替换：
-//   constexpr -> 去掉；noexcept -> throw()；static_assert -> 未定义 type 的断言模板
+//   constexpr -> 去掉；noexcept -> CXX14_DETAIL_NOEXCEPT；static_assert -> 未定义 type 的断言模板
 //   （错误文本 "invalid use of incomplete type"）；common_type -> 内部
 //   __duration_common_type / __rep_common_type（条件表达式 + decay，同类型不提升），
 //   公开 cxx14::common_type 特化在本头末尾（20.11.4.3 的 1~8 元）；
@@ -81,10 +84,12 @@ CXX14_SYSTEM_HEADER
 # error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
-/* GCC 6.4 原文的 constexpr/noexcept 在 C++98 不存在；用空宏 / throw() 逐字保留
- * 原文关键字。用户 TU 可能自带同名兼容宏，本头**恒临时覆盖**这两个名字（本库纯
- * C++98 单一标准），并用 push_macro/pop_macro 成对保存/恢复（与本库其它宏窗口同一
- * 手法），保证 #include 本头前后用户宏状态不变——不能无条件 #undef 用户宏。 */
+/* GCC 6.4 原文的 constexpr/noexcept 关键字在 C++98 模式不存在；本头用空宏 /
+ * CXX14_DETAIL_NOEXCEPT 逐字保留原文关键字（CXX14_DETAIL_NOEXCEPT 在 C++98 下为 throw()，
+ * 在 C++11+/MSVC 下为 noexcept；见 detail/platform/compiler/noexcept_spec.hpp）。
+ * 用户 TU 可能自带同名兼容宏，本头临时覆盖这两个名字，并用 push_macro/pop_macro
+ * 成对保存/恢复（与本库其它宏窗口同一手法），保证 #include 本头前后用户宏状态
+ * 不变——不能无条件 #undef 用户宏。 */
 # if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
@@ -92,7 +97,7 @@ CXX14_SYSTEM_HEADER
 # undef constexpr
 # undef noexcept
 # define constexpr
-# define noexcept throw()
+# define noexcept CXX14_DETAIL_NOEXCEPT
 
 namespace cxx14
 {

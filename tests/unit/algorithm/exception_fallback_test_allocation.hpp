@@ -9,9 +9,8 @@
 // 本头不属于 CTest 用例；它只声明「分配失败注入」状态访问器。operator
 // new/delete 的替换与状态定义放在 exception_fallback_test_allocation.cpp
 // （CMake 按 `<stem>_*.cpp` 自动链入 exception_fallback_test 目标）。
-// 拆分理由：分配器替换若与测试体同 TU，GCC 14+ 在 -O1+ 会把替换版
-// operator delete 内联到 `new` 调用点并误报 -Wmismatched-new-delete；
-// 定义在独立 TU 后调用点无法内联，同时保持 new/delete 成对替换的标准形态。
+// 拆分理由：把替换版 `operator new`/`operator delete` 定义在独立 TU，避免
+// 被内联到测试体的 `new` 调用点；同时保持 new/delete 成对替换的标准形态。
 #ifndef CXX14_TESTS_UNIT_ALGORITHM_EXCEPTION_FALLBACK_TEST_ALLOCATION_HPP
 #define CXX14_TESTS_UNIT_ALGORITHM_EXCEPTION_FALLBACK_TEST_ALLOCATION_HPP 1
 

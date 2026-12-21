@@ -7,6 +7,9 @@
 #ifndef CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP
 #define CXX14_DETAIL_PLATFORM_SELECT_EXCEPTION_OPS_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 // cxx14/detail/platform/select/exception_ops.hpp —— exception_ptr_ops<id>
 //
 // 异常 ABI 的操作分发：本头只声明「ABI 操作原语接口」+ 按 platform_id 的转发，
@@ -36,17 +39,17 @@ namespace platform
  * 只依赖本接口，不依赖具体 ABI 布局；语义见 abi/ 下各后端头的「exception_ptr
  * ABI 原语」一节。
  * ------------------------------------------------------------------------- */
-void exception_ptr_abi_create(void *__storage) throw();
-void exception_ptr_abi_copy(void *__dst, const void *__src) throw();
-void exception_ptr_abi_assign(void *__dst, const void *__src) throw();
-void exception_ptr_abi_move(void *__dst, const void *__src) throw();
-void exception_ptr_abi_destroy(void *__storage) throw();
-void exception_ptr_abi_swap(void *__lhs, void *__rhs) throw();
-bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) throw();
-bool exception_ptr_abi_to_bool(const void *__storage) throw();
-void exception_ptr_abi_current(void *__storage) throw();
+void exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT;
+bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT;
+bool exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT;
+void exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT;
 void exception_ptr_abi_rethrow(const void *__storage);
-const void *exception_ptr_abi_type(const void *__storage) throw();
+const void *exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT;
 
 /* ---------------------------------------------------------------------------
  * 二、exception_ptr_ops<platform_id>
@@ -61,37 +64,37 @@ const void *exception_ptr_abi_type(const void *__storage) throw();
  *  在对应特化里覆盖即可。） */
 struct exception_ptr_ops_abi_forward
 {
-  static void create(void *__storage) throw()
+  static void create(void *__storage) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_create(__storage); }
 
-  static void copy(void *__dst, const void *__src) throw()
+  static void copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_copy(__dst, __src); }
 
-  static void assign(void *__dst, const void *__src) throw()
+  static void assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_assign(__dst, __src); }
 
-  static void move(void *__dst, const void *__src) throw()
+  static void move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_move(__dst, __src); }
 
-  static void destroy(void *__storage) throw()
+  static void destroy(void *__storage) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_destroy(__storage); }
 
-  static void swap(void *__lhs, void *__rhs) throw()
+  static void swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_swap(__lhs, __rhs); }
 
-  static bool equal(const void *__lhs, const void *__rhs) throw()
+  static bool equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT
   { return exception_ptr_abi_equal(__lhs, __rhs); }
 
-  static bool to_bool(const void *__storage) throw()
+  static bool to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT
   { return exception_ptr_abi_to_bool(__storage); }
 
-  static void current(void *__storage) throw()
+  static void current(void *__storage) CXX14_DETAIL_NOEXCEPT
   { exception_ptr_abi_current(__storage); }
 
   static void rethrow(const void *__storage)
   { exception_ptr_abi_rethrow(__storage); }
 
-  static const void *type(const void *__storage) throw()
+  static const void *type(const void *__storage) CXX14_DETAIL_NOEXCEPT
   { return exception_ptr_abi_type(__storage); }
 };
 

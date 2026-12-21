@@ -31,9 +31,11 @@
 // 表达式与 `type_index&&` 构造由 docs/验证/1.1.3/typeindex.md 的标准模式探针
 // （145 项：132 项与 std 一致 + 13 项 noexcept 族 P1 登记）承担。
 //
-// 已知 P1（继承 1.1.1/1.1.2 登记，本轮不锁死）：type_index 的构造/六个比较/
-// hash_code/name 与 hash::operator() 缺 `noexcept`（C++14 std 均 noexcept）；
-// 本单元测试**不**断言这些成员的 nothrow 表达式值，避免把 P1 边界固化成期望。
+// 1.1.5 已修复 noexcept 族 P0：type_index 的构造/六个比较/hash_code/name 与
+// hash::operator() 共 10 处无条件 noexcept 已映射为 C++98 `throw()`（异常保证
+// 见契约 §1 A1–A12/A16）；C++14 标准模式对拍见
+// tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp。本 C++98 测试仍不直接
+// 断言这些成员的 nothrow 表达式值（旧编译器 nothrow trait 近似，B 边界）。
 
 #include <gtest/gtest.h>
 
@@ -197,7 +199,7 @@ TEST(TypeIndexSpecialMembers, HashFunctorSpecialMembers)
       cxx14::is_same<ti_hash::argument_type, ti_type>::value>();
 
   // 运行期：默认构造的函子可调用；拷贝后仍可用。
-  const ti_hash hasher;
+  const ti_hash hasher = ti_hash();
   const ti_type value(typeid(ti_alpha));
   EXPECT_EQ(value.hash_code(), hasher(value));
   ti_hash copied(hasher);
@@ -243,10 +245,10 @@ TEST(TypeIndexSpecialMembers, AccessControlAndDerivability)
   EXPECT_STREQ(alpha.name(), derived.name());
   EXPECT_EQ(derived.hash_code(), ti_type(alpha).hash_code());
 
-  // 访问控制：type_index 的私有成员 _M_target 与 type_info 的不可拷贝性
-  // （负向编译证据见 docs/验证/1.1.3/typeindex.md §5；既有 tests/negative/
+  // 访问控制：type_index 的私有成员 _M_target 与 type_info 的不可拷贝/
+  // 不可默认构造（类类型精确断言已迁至
+  // tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp 做严格 std
+  // 对拍；负向编译证据见 docs/验证/1.1.3/typeindex.md §5，既有 tests/negative/
   // typeindex 已锁定无默认构造/无 before/无 raw_name/无 operator<<）。
-  ttfix::static_check<!cxx14::is_copy_constructible<std::type_info>::value>();
-  ttfix::static_check<!cxx14::is_default_constructible<std::type_info>::value>();
   ttfix::static_check<cxx14::is_base_of<ti_type, ti_type>::value>();
 }

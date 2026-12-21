@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -18,7 +18,7 @@
 // swap」元素解析到 std::swap 泛型的等价表达）；「探测到元素 ADL 定制 swap」的
 // 分支仍走无限定两阶段查找，定制 swap 必须被调用（R1-C8-01/02/03 语义不变）。
 //
-// 只使用公开接口；纯 C++98、gtest；无平台/编译器分支。
+// 只使用公开接口；纯 C++98、gtest；不依赖实现差异。
 
 #include <gtest/gtest.h>
 
@@ -45,10 +45,9 @@ struct AdlOnly
     marker.get().value = -1;
   }
 
-  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。放在 public
-  // 区是为兼容旧编译器（g++ 4.4 等）的 C++98 语义：访问检查不参与 SFINAE，
-  // private 成员会让库内 `has_tag_assign`/ADL swap 探针变成硬错误；这与
-  // tests/regression/tuple(|utility)/hunt_r1_c8_03_test.cpp 的旧编译器边界同因同治。
+  // 拷贝构造/拷贝赋值：声明但不定义（C++14 等价类型为 deleted）。公开声明
+  // 与 tests/regression/utility/hunt_r1_c8_03_test.cpp 的同形类型一致，用于验证
+  // 不可用赋值路径下自定义 ADL swap 被优先选中。
   AdlOnly(const AdlOnly &);
   AdlOnly &operator=(const AdlOnly &);
 };

@@ -23,19 +23,9 @@
 #include <cstddef>
 #include <type_traits>
 
-// 判定对拍宏：值不一致即编译失败。
-#define CXX14_STD14_CHECK_VALUE(TRAIT, ...)                              \
-	static_assert(                                                       \
-	    ::cxx14::TRAIT<__VA_ARGS__>::value                                 \
-	        == ::std::TRAIT<__VA_ARGS__>::value,                         \
-	    #TRAIT " 与 std 在 C++14 标准模式下不一致")
+#include "support_strict_checks.hpp"
 
 // common_type 的枚举/非枚举组合（同 BUG-TT-R2-001 的 C++14 档编译覆盖）。
-#define CXX14_STD14_CHECK_SAME_CXX14_STD14(TRAIT, A, B)                  \
-	static_assert(                                                       \
-	    ::std::is_same<::cxx14::TRAIT<A, B>::type,                        \
-	                   ::std::TRAIT<A, B>::type>::value,                  \
-	    #TRAIT "<" #A "," #B "> 与 std 在 C++14 标准模式下不一致")
 
 namespace
 {
@@ -46,25 +36,25 @@ enum std14_nullptr_enum
 };
 
 // std::nullptr_t 及其 cv 形态的复合分类（[meta.unary.comp]/[basic.types]）。
-CXX14_STD14_CHECK_VALUE(is_fundamental, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_fundamental, const std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_fundamental, volatile std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_fundamental, const volatile std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_scalar, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_scalar, const std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_scalar, const volatile std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_compound, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_compound, const std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_object, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_object, const std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_arithmetic, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_integral, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_pointer, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_enum, std::nullptr_t);
-CXX14_STD14_CHECK_VALUE(is_void, std::nullptr_t);
+STRICT_VALUE_EQ(is_fundamental, std::nullptr_t);
+STRICT_VALUE_EQ(is_fundamental, const std::nullptr_t);
+STRICT_VALUE_EQ(is_fundamental, volatile std::nullptr_t);
+STRICT_VALUE_EQ(is_fundamental, const volatile std::nullptr_t);
+STRICT_VALUE_EQ(is_scalar, std::nullptr_t);
+STRICT_VALUE_EQ(is_scalar, const std::nullptr_t);
+STRICT_VALUE_EQ(is_scalar, const volatile std::nullptr_t);
+STRICT_VALUE_EQ(is_compound, std::nullptr_t);
+STRICT_VALUE_EQ(is_compound, const std::nullptr_t);
+STRICT_VALUE_EQ(is_object, std::nullptr_t);
+STRICT_VALUE_EQ(is_object, const std::nullptr_t);
+STRICT_VALUE_EQ(is_arithmetic, std::nullptr_t);
+STRICT_VALUE_EQ(is_integral, std::nullptr_t);
+STRICT_VALUE_EQ(is_pointer, std::nullptr_t);
+STRICT_VALUE_EQ(is_enum, std::nullptr_t);
+STRICT_VALUE_EQ(is_void, std::nullptr_t);
 
 // BUG-TT-R2-001 的 C++14 档编译覆盖：非 GCC 档也不得产生告警/错误。
-CXX14_STD14_CHECK_SAME_CXX14_STD14(common_type, std14_nullptr_enum, long);
+STRICT_TYPE_EQ(common_type, std14_nullptr_enum, long);
 
 // TT-002 修复后 GCC 严格档下本 TU 的 -Wextra 编译不得失败 → 文件可编译即证据；
 // 运行期再断言一次实际可读值（防止测试被误裁）。

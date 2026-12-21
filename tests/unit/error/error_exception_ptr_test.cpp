@@ -1,22 +1,21 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // cxx14 error 模块 exception_ptr 族单元测试。
 //
 // 契约行：docs/test-contract/error.md 的 #4–#13（#4/#5/#8/#9/#11/#12 为 A 类
-// 语义；#6/#7/#10 为 B 类 C++98 载体边界；#13 为 B 类旧编译器环境边界，只测
-// 现代 GCC/libstdc++ 行为）。只包含公开聚合头 <cxx14/error/error.hpp> 与
-// <cxx14/move/move.hpp>（tag 移动载体）；无平台/编译器分支。
+// 语义；#6/#7/#10 为 B 类 C++98 载体边界；#13 为 B 类C++98 编译器环境边界，只测
+// 现代 参考实现/std 实现 行为）。只包含公开聚合头 <cxx14/error/error.hpp> 与
+// <cxx14/move/move.hpp>（tag 移动载体）；不依赖实现差异。
 
 #include <gtest/gtest.h>
 
 #include <cxx14/error/error.hpp>
 #include <cxx14/move/move.hpp>
 
-#include <algorithm>
 #include <string>
 #include <typeinfo>
 
@@ -172,7 +171,7 @@ TEST(ErrorExceptionPtr, SafeBoolDummyCallableThroughPointer)
   EXPECT_FALSE(!value);
 }
 
-// CONTRACT: error:8 —— 成员 swap 与 __exception_ptr 命名空间自由 swap（ADL）
+// CONTRACT: error:8 —— 成员 swap（自由 swap 的 ADL 断言见 C++14 对拍 TU）
 TEST(ErrorExceptionPtr, SwapKeepsIdentity)
 {
   cxx14::exception_ptr a = cxx14::make_exception_ptr(81);
@@ -185,10 +184,9 @@ TEST(ErrorExceptionPtr, SwapKeepsIdentity)
   EXPECT_TRUE(b == a_origin);
   EXPECT_TRUE(a != b);
 
-  {
-    using std::swap;
-    swap(a, b); // ADL 找到 cxx14::__exception_ptr::swap
-  }
+  // 再以成员 swap 还原；ADL 自由 swap 的精确身份子断言已迁至
+  // tests/cxx14/error/error_exception_spec_cxx14_test.cpp。
+  a.swap(b);
   EXPECT_TRUE(a == a_origin);
   EXPECT_TRUE(b == b_origin);
 

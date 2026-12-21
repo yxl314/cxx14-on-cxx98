@@ -97,9 +97,8 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 36 | `steady_clock`（条件提供）：`duration/rep/period/time_point`、`is_steady`、`now()` | B/C | [time.clock.steady] 20.11.7.2 | 单调不倒退；`is_steady==true`；`now()` 单调 | **B**：仅在有单调时钟源平台提供；无源平台 **C 类不提供**（`CXX14_CHRONO_HAS_STEADY_CLOCK==0`，显式 `#error` 拒绝假实现）；epoch 未指定；不保证跨 suspend/重启连续；**单调源取时失败时 fail-fast（POSIX `abort()`、win32 QPC 频率异常同样 abort），不静默返回 0/不倒退**（BUG-CHRONO-005） | `noexcept` | O(1) | `unit/chrono/clock_test.cpp:TEST(ChronoClock, SteadyClockMonotonicAndOdr)` | `[x]` |
 | 37 | `high_resolution_clock` | A | [time.clock.hires] 20.11.7.3 | 最短 tick 时钟；标准允许 alias | 本库 = `system_clock`（libstdc++ 同款；实现定义，登记为 B 边界：允许为 system 或 steady） | — | O(1) | `unit/chrono/clock_test.cpp:TEST(ChronoClock, HighResolutionClock)` | `[x]` |
 | 38 | `is_steady` 的 **ODR 定义**（类模板基类方案） | A | [time.clock.general] 20.11.7/2；[basic.def.odr] | `&system_clock::is_steady`、`&steady_clock::is_steady` 在 `-O0` 多 TU 下必须链接通过且值正确；`sizeof/is_empty` 不变 | 历史 BUG-CHRONO-002 回归面：非模板 static 成员在 MinGW PE/COFF 上 weak 不可靠 → 用类模板基类 COMDAT；取址类型仍 `const bool*` | — | O(1) | `unit/chrono/clock_test.cpp:TEST(ChronoClock, SteadyFlagIsOdrUsable)`；`unit/chrono/clock_test.cpp:TEST(ChronoClock, SteadyClockMonotonicAndOdr)` | `[x]` |
-| 39 | `CXX14_CHRONO_HAS_STEADY_CLOCK` 公开特性宏 | A | —（实现提供） | 值为 0/1；可 `-D...=0` 强制关闭复现无单调时钟平台；`=1` 而无源时 `#error` 诚实拒绝 | 源码内 `#define` 与 `-D` 等价（测试两档） | — | O(1) | `unit/chrono/clock_test.cpp:TEST(ChronoClock, CapabilityMacroValue)`；`unit/chrono/steady_disabled_test.cpp:TEST(ChronoConfig, SteadyClockExplicitlyDisabled)` | `[x]` |
-| 40 | POSIX 文档化钩子 `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` | B | —（平台层文档化钩子） | POSIX 上定义该钩子后 `<chrono>` 必须可编译；能力宏归零（`CXX14_CHRONO_HAS_MONOTONIC_CLOCK==0`、steady 不提供）且不假实现 | 历史 BUG-CHRONO-003 回归面；非 POSIX 平台钩子无效（条件编译分档） | — | O(1) | `unit/chrono/hooks_test.cpp:TEST(ChronoHooks, ForceGettimeofdayHeaderCompilesAndCapabilitiesStayHonest)` | `[x]` |
-| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（纯 C++98 单一标准：库头**恒**临时覆盖后恢复，无语言模式分支） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏；跨平台测试锁**正向可移植子集**（普通用户宏快照 + 语义，`hooks_test.cpp`），`constexpr`/`noexcept` 关键字宏形态在 MSVC `<xkeycheck.h>` 下不可建立、且依赖宿主 STL 包含顺序，不做跨编译器断言 | — | O(1) | `unit/chrono/hooks_test.cpp:TEST(ChronoHooks, UserMacrosPreservedAcrossInclude)` | `[x]` |
+| 39 | `steady_clock` 默认能力档（`CXX14_CHRONO_HAS_STEADY_CLOCK` 默认 1） | A | [time.clock.steady] 20.11.7.2；—（实现提供） | 默认测试矩阵中 `steady_clock` 可用且 `is_steady==true`、`now()` 单调不倒退；`CXX14_CHRONO_HAS_STEADY_CLOCK` 默认 1（无单调源平台不伪装，平台层 `#error` 诚实拒绝） | 特性宏的可配置关闭档（`#define ... 0` 复现无源平台）属**平台/构建配置边界**，不属跨平台测试契约；测试矩阵不引用该能力宏（默认宏存在性由 API 清单/宏残留门禁锁定，行为由 C++14 测试直接断言 `steady_clock`） | — | O(1) | `tests/cxx14/chrono/chrono_cxx14_steady_contract_test.cpp:TEST(ChronoSteadyContract, DefaultSteadyClockAvailableAndMonotonic)` | `[x]` |
+| 41 | 用户宏保留（`push_macro/pop_macro`） | A | [cpp.replace] 16.3 | `#include <cxx14/chrono/chrono.hpp>` 前后用户自定义的 `constexpr`/`noexcept` 宏状态不变（纯 C++98 单一标准：库头**恒**临时覆盖后恢复，无语言模式分支） | 历史 BUG-CXX14-002（chrono 部分）回归面：禁止公共头无条件 `#undef` 用户宏；跨平台测试锁**正向可移植子集**（普通用户宏快照 + 语义，`const_test.cpp` 等），关键字宏形态依赖宿主 STL 包含顺序与语言模式，不属跨平台测试契约（平台边界由库头 push/pop 实现评审保证） | — | O(1) | `unit/chrono/const_test.cpp`（用户宏普通快照/语义）；原 `hooks_test.cpp` 已随铁面测试整改移除 | `[x]` |
 
 ### 1.5 `common_type` 特化（`[time.duration]` 20.11.5.1 / `[meta.trans.other]`）
 
@@ -120,7 +119,7 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 49 | `time_point_cast<非duration>` | C（拒绝） | [time.point.cast] | 同 #47 | `neg_time_point_cast_to_nonduration.cpp` | [x] |
 | 50 | `ratio<…,0>` / `ratio_add`/`subtract`/`multiply`/`divide` 溢出 / `ratio_divide` 除零 | C（拒绝） | [ratio] 20.4/1、[ratio.arithmetic] 20.4/3 | 编译期诊断（标准要求 ill-formed） | `neg_ratio_zero_den.cpp`、`neg_ratio_add_overflow.cpp`、`neg_ratio_multiply_overflow.cpp`、`neg_ratio_divide_zero.cpp` | [x] |
 | 51 | `duration<Rep>::operator%=(rep)` 对浮点 rep | B | [time.duration.arithmetic] DR 934 | 标准：SFINAE 无此重载（软失败）；本库：普通成员，调用时函数体实例化错误（硬错误） | `unit/chrono/duration_test.cpp:TEST(ChronoDuration, ModAssignRepBoundary)` | `[x]` |
-| 52 | 无单调时钟平台上的 `steady_clock` | C（不提供） | [time.clock.steady] 20.11.7.2 | 平台无单调源时不提供该类型（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`），不拿墙钟冒充 | `neg_steady_clock_absent.cpp`；`hooks_test.cpp` | [x] |
+| 52 | 无单调时钟平台上的 `steady_clock` | C（不提供） | [time.clock.steady] 20.11.7.2 | 平台无单调源时不提供该类型（`CXX14_CHRONO_HAS_STEADY_CLOCK=0`），不拿墙钟冒充 | 平台/构建配置边界，不属跨平台测试矩阵（不写能力宏/负向用例）；默认档行为由 #39 C++14 测试覆盖 | [x] |
 | 53 | `chrono_literals`（`operator""ns/s/ms…`） | C（不提供） | [time.suffix] 20.11.8 | C++98 无用户定义字面量语法 → 不提供 | `neg_chrono_literals_absent.cpp` | [x] |
 | 54 | `common_type` 无公共 rep / 9 元以上 | C（不提供） | [meta.trans.other]/3 | 无公共 rep 时标准为无 `type` 成员（SFINAE）；本库为硬错误；9 元超出实现上限（C++98 模拟面） | `neg_common_type_no_common_rep.cpp`、`neg_common_type_nine_durations.cpp` | [x] |
 | 55 | C++17 及以后：`floor/ceil/round`、calendar、tzdb、`duration::rep` 转换函数、`time_of_day` 等 | D（不提供） | C++17 [time] | 不在 C++14 口径内，**不实现**（本库只承诺 C++98、按 C++14 设施移植；不提供即 D 类“明确不模拟”） | `tests/negative/chrono/neg_cpp17_chrono_absent.cpp`（NEG-EXPECT：floor/calendar/tzdb 等未声明） | [x] |
@@ -153,9 +152,14 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 属平台实现边界而非库缺陷；极值等待（`wait_until`/`wait_for`）语义见 `concurrency.md`
 §7.2，且 32 位下**宿主 std 的极值等待行为不是合格差分 oracle**（同报告 §3-S2）。
 
-> A 类 41 行 / B 类 5 行（#9、#11、#36、#40、#51、#56 合并计为 B 行）/ C 类 9 行 / D 类 1 行；
-> 合计 56 条接口行。与 `docs/API分析/04-chrono.md` 的 57 项矩阵一一对应（另加本库实现提供项：
-> ODR 定义、能力宏、钩子、用户宏保留），C++17 项单列为 D 行。
+> A 类 40 行 / B 类 5 行（#9、#11、#36、#51、#56；其中 #36 为 B/C）/ C 类 9 行 / D 类 1 行；
+> 合计 55 条接口行。与 `docs/API分析/04-chrono.md` 的 57 项矩阵一一对应（另加本库实现提供项：
+> ODR 定义、能力宏、用户宏保留），C++17 项单列为 D 行。
+>
+> **平台层内部注记（不属公开契约/跨平台测试矩阵）**：`CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY`
+> 为 POSIX 平台层内部 detail 钩子（BUG-CHRONO-003 历史回归面），非公开接口；按铁面测试规范
+> 不进入 `tests/`（无平台/能力宏测试），由平台层实现评审保证。`CXX14_CHRONO_HAS_STEADY_CLOCK=0`
+> 的裁剪档同理属平台/构建配置边界，不属跨平台测试矩阵。
 
 ## 2. oracle 双标准差分清单
 
@@ -174,10 +178,8 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | `time_point_test.cpp` | #26~#34 | 类型别名、默认/duration/转换构造、`time_since_epoch`、`+=/-=`、`±` 自由算符（四种参数顺序）、`tp-tp`、比较六种、`time_point_cast`、`min/max` |
 | `clock_test.cpp` | #35~#37 | 类型面、`is_steady`、`now()` 的**非时间依赖**断言（`now() >= epoch`、多次 `now()` 差值 ≥0、`to_time_t/from_time_t` 往返 ≤1s、`duration_cast` 差值界）、steady 单调采样（条件编译）、hires 别名 |
 | `common_type_test.cpp` | #42~#44 | 2 元 duration/time_point 类型、3~8 元逐级类型与**值不截断**（1e6s vs 1/3000s 的 3e9 计数）、窄 rep 2/3 元、time_point 3 元 |
-| `odr_test.cpp` | #2、#38、#39 | 取 `&ratio<1,2>::num/den`、`&ratio_add<…>::num`、`&system_clock::is_steady`、`&steady_clock::is_steady`、绑定 const 引用、多 TU 链接（本 TU 即多 TU 链接面之一）；`-O0` 证据见 §5 |
-| `hooks_test.cpp` | #36、#39、#40 | 源码内 `#define CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` + 聚合头编译通过；能力宏归零；steady 不存在；`CXX14_CHRONO_HAS_STEADY_CLOCK=0` 档下类型不存在（`#if` 分档） |
+| `odr_test.cpp` | #2、#36、#38 | 取 `&ratio<1,2>::num/den`、`&ratio_add<…>::num`、`&system_clock::is_steady`、`&steady_clock::is_steady`、绑定 const 引用、多 TU 链接（本 TU 即多 TU 链接面之一）；`-O0` 证据见 §5 |
 | `user_macro_test.cpp` | #41 | 用户 `#define noexcept throw()`/`#define constexpr const` → include 聚合头后宏仍可用（`#ifdef` 断言 + 宏语义可用性编译）；未定义时 include 后不残留 |
-| `steady_disabled_test.cpp` | #36、#39（C 类降级档） | `#define CXX14_CHRONO_HAS_STEADY_CLOCK 0` 后编译通过、宏为 0、system_clock/hires 完好；steady_clock 不存在由负向用例证明 |
 | `headers_hygiene_test.cpp` | #41（无用户宏分支）+ 聚合头自足性 | 先 include 聚合头再 include gtest；`constexpr`/`noexcept` 无残留；ratio/duration/time_point/clock 公开面单头可用 |
 | `oracle_contract_test.cpp` | §2 组 1（跨契约） | 124 项 oracle 逐项名/值比对（表规模哨兵 ≥100）+ 4 个关键点显式双向核对 |
 
@@ -199,16 +201,15 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 | 11 | `ratio_multiply` 溢出（#50） | `neg_ratio_multiply_overflow.cpp` | `overflow in multiplication\|incomplete type\|invalid use of incomplete` |
 | 12 | `ratio_divide` 除零（#50） | `neg_ratio_divide_zero.cpp` | `division by zero\|incomplete type\|invalid use of incomplete` |
 | 13 | 浮点 rep `%=`（#51，B 类边界） | `neg_duration_mod_float_rep.cpp` | `invalid operands\|no match for .*%\|no member named` |
-| 14 | 无单调时钟平台 `steady_clock`（#52） | `neg_steady_clock_absent.cpp` | `no type named .?steady_clock\|not a member\|has not been declared` |
 | 15 | `chrono_literals` 不提供（#53） | `neg_chrono_literals_absent.cpp` | `no type named\|not a member\|has not been declared` |
 | 16 | `common_type` 9 元 duration（#54） | `neg_common_type_nine_durations.cpp` | `no type named .type.\|has no member\|incomplete` |
 
 > `neg_duration_mod_float_rep.cpp` 与 `neg_common_type_*` 属登记边界（B/C），拒绝原因不是
 > “本库没实现”，而是 C++98 的 SFINAE/硬错误差异；正则同时接受诊断路径。
-> 本任务共 **17 条**负向用例，全部 `run_negative_tests.py --module chrono` PASS（见 §9）。
-> `#error` 型拒绝（`-DCXX14_CHRONO_HAS_STEADY_CLOCK=1` 且无单调源）**不放进负向目录**：
-> 负向运行器先做 `-E` 预检，把预处理期 `#error` 判为 MISCONFIG；该路径改由
-> `hooks_test.cpp`（钩子 + 宏一致性）与头文件 `#error` 文本本身登记，见契约 #39。
+> 本任务共 **16 条**负向用例，全部 `run_negative_tests.py --module chrono` PASS（见 §9）。
+> `CXX14_CHRONO_HAS_STEADY_CLOCK=0` 裁剪档、`#error` 型拒绝（`=1` 且无单调源）与
+> `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` 钩子均属平台/构建配置边界，按铁面测试规范
+> 不进入 `tests/`（不写能力宏/平台宏测试）；`#error` 文本由平台层实现评审保证。
 
 ### 3.3 先红后绿（mutation）证据
 
@@ -313,3 +314,16 @@ libstdc++/libc++/MSVC STL 三实现一致；实测（本机 g++ 15.2 `-std=c++14
 - 闭合：chrono B（1.0.7 口径）= **15 = 0 升级 + 15 保留 B**（14 行 1.0.5 keep-B + 1 行 1.0.7 降 B）。
 - **不冒充 A**：`duration()` 的 value-init/default-init 二选一约束不可在 C++98 同时消除 → 保留 B；ratio 类型身份/`%=` 拒绝形态同理。
 - 1.0.8 chrono **无代码改动**（原拟改 `duration() { }` 经复核撤回：会破坏 value-init 等价）。
+
+## 12. 1.1.5 noexcept/throw 异常规范审查（task-50）
+
+> 参照：GCC 6.4 `<chrono>`（`third_party/gcc-6.4/include/c++/6/chrono`，890 行；`[time.*]` 对齐 C++14 N4140）；宿主 libstdc++ 13 仅作漂移旁证，不跟随。探针：`/home/honor/桌面/tmp/cxx14-115-probes/chrono/`（不入库）；报告：`docs/验证/1.1.5/chrono.md`。
+
+- **声明面**：`chrono.hpp` 源文本含 6 处 `noexcept`（888/892/899/929 声明、959/968 定义；即 `system_clock::now`、`to_time_t`、`from_time_t` 与 `steady_clock::now`），经 90–95 宏窗口映射为 `throw()`（C++98 等价；C++14 标准模式下 `throw()` 亦等价 `noexcept(true)`，`noexcept(...)` 真实可观察）；`ratio.hpp` 无函数。未新增/删改任何声明。
+- **对照结论**：**P0 = 0**。duration / time_point / ratio 的构造、观察、算术、比较、`swap`/`hash`（本库未定义 chrono 自由 swap/hash）在 GCC 6.4 与 N4140 均无 noexcept，本库不写 `throw()`，与参照一致；coverage 探针 `probe_noexcept.cpp` 126 行、`probe_noexcept2.cpp` 含 clock/custom-rep/swap trait、`probe_traits.cpp`、`probe98.cpp`、`probe98_traits.cpp` 均无「声明误标可抛/漏标」的 P0。
+- **B 项补充**：
+  - **B #11（既有登记：1.0.8 B、1.1.3 P2①）**：`duration()` 用户提供零初始化（C++98 不能 `= default`）→ C++14 模式下 nothrow-default 恒 false；GCC 6.4 `constexpr duration() = default` 对 nothrow-default rep 为 true。保留零初始化不改（契约 #11 口径）；探针 `probe_noexcept.cpp` d01/d02、`probe_noexcept2.cpp` u01/U01/U06；测试 `cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp:TEST(ChronoNoexceptCxx14, B11DefaultCtorNothrowBoundary)`。
+  - **B（1.1.2 P2③ / 1.1.3 P2② 已登记「C++14 模式隐式 move 特殊成员」；本轮补 noexcept/trait 可观察差异与探针/测试）**：GCC 6.4/N4140 `[time.duration]` 类概要要求 `constexpr duration() = default; ~duration() = default; duration(const duration&) = default; duration& operator=(const duration&) = default;`（显式 defaulted 拷贝/析构/赋值抑制隐式 move）。C++98 不能写 `= default`（用户拷贝会破坏 `is_trivially_copyable`，见 §1.2 #10/#11 边界），且全仓禁止 `__cplusplus` 分支 → 本库 C++14 模式下 `duration` 含隐式 move。仅奇异 rep 可观察：nothrow-copy + throwing-move rep 的 `is_nothrow_move_constructible/assignable`（std=1 / 本库=0，运行期 std 拷贝 / 本库搬移）；move-only rep（std 不可移动 / 本库可移动）；`NoMove`（deleted move + nothrow copy）两侧均可拷贝移动。标准算术 rep 与 `time_point`（两方均隐式 move）两侧一致。测试 `cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp:TEST(ChronoNoexceptCxx14, ImplicitMoveBoundaryForExoticReps)`；探针 `probe_weird.cpp`。
+  - **宿主漂移（不跟）**：libstdc++ 13 给 `duration_values::zero/min/max`、`duration::zero/min/max`、`time_point::min/max` 加了 `noexcept`；GCC 6.4 与 N4140 `[time.duration.special]`/`[time.duration.values]`/`[time.point.special]` 均无 → 本库不标（`probe_noexcept.cpp` d20–d31、t11/t12；测试仅断言本库 false，不断言宿主值，防平台差异）。
+- **clock noexcept**：4 个函数的 `noexcept` 与 N4140/GCC 6.4 一致，经宏窗口在 C++14 模式为 `throw()`→`noexcept(true)`；`system_clock::now`/`to_time_t`/`from_time_t` 与 `steady_clock::now` 均有 `noexcept(...)` 探针与 `static_assert`/`EXPECT_TRUE`；高分辨率时钟恒为 `system_clock` 别名（`static_assert(is_same)`）。
+- **测试**：新增 `tests/unit/chrono/noexcept_throw_test.cpp`（C++98 档：机器生成成员 trait、throwing rep 诚实性、异常传播）与 `tests/cxx14/chrono/chrono_cxx14_noexcept_parity_test.cpp`（C++14 标准模式：`noexcept(expr)` 与 trait 对拍、clock matrix、B 边界复现）。

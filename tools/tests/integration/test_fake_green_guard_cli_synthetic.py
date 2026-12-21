@@ -10,8 +10,8 @@ import os
 from support import assert_selftest_passes, write_text as _write
 
 
-def _mk_repo(tmp_path, regression=False, unit=True):
-    root = str(tmp_path / "repo")
+def _mk_repo(tmp_path, regression=False, unit=True, name="repo", extra=()):
+    root = str(tmp_path / name)
     _write(os.path.join(root, "include", "cxx14", "cxx14.hpp"), "// umbrella\n")
     _write(os.path.join(root, "cmake", ".keep"), "")
     if unit:
@@ -20,19 +20,21 @@ def _mk_repo(tmp_path, regression=False, unit=True):
     if regression:
         _write(os.path.join(root, "tests", "regression", "demo",
                             "r1_test.cpp"), "// reg\n")
+    for rel, body in extra:
+        _write(os.path.join(root, rel), body)
     return root
 
 
-def _mk_build(root, tests, infra=False, cache=True):
+def _mk_build(root, tests, infra=False, cache=True, cache_extra=""):
     build = os.path.join(root, "build")
     os.makedirs(build, exist_ok=True)
     _write(os.path.join(build, "CTestTestfile.cmake"),
            'subdirs("tests")\n' + "\n".join(tests) + "\n")
     if cache:
         _write(os.path.join(build, "CMakeCache.txt"),
-               "CXX14_ENABLE_INFRA_TESTS:BOOL=%s\n"
-               "CXX14_STD14_TESTS_ENABLED:INTERNAL=FALSE\n"
-               % ("ON" if infra else "OFF"))
+               ("CXX14_ENABLE_INFRA_TESTS:BOOL=%s\n"
+                "CXX14_STD14_TESTS_ENABLED:INTERNAL=FALSE\n"
+                % ("ON" if infra else "OFF")) + cache_extra)
     return build
 
 
@@ -128,13 +130,16 @@ def test_cli_selftest(run_cli, tools_dir):
     assert_selftest_passes(proc)
 
 
-def test_cli_exclude_ignores_extra_tu(run_cli, tools_dir, tmp_path):
-    root = _mk_repo(tmp_path)
-    _write(os.path.join(root, "tests", "unit", "demo",
-                        "demo_extra_test.cpp"), "// extra\n")
-    build = _mk_build(root, [
-        'add_test(cxx14_test_unit_demo_demo_smoke_test "x")',
-    ])
+def test_cli_cache_injection_and_isolated_source_fail(run_cli, tools_dir,
+                                                     tmp_path):
+    root = _mk_repo(tmp_path, extra=[
+        ("tests/unit/demo/orphan_probe.cpp", "int orphan = 0;\n")])
+    build = _mk_build(
+        root, ['add_test(cxx14_test_unit_demo_demo_smoke_test "x")'],
+        cache_extra="CXX14_TEST_STD_LEVEL:INTERNAL=201402L\n")
     proc = _cli(run_cli, tools_dir, "--repo", root, "--build-dir", build,
-                "--gate", "--exclude", "unit/demo/demo_extra_test.cpp")
-    assert proc.returncode == 0, proc.stdout
+                "--gate")
+    assert proc.returncode == 1
+    assert "注入变量" in proc.stdout
+    assert "未归属" in proc.stdout
+    assert "orphan_probe" in proc.stdout

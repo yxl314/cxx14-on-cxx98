@@ -1,288 +1,164 @@
-# tests/ —— 测试规范（单元 / 集成 / 回归 / 负向 / C++14 标准模式）
+# tests/ —— 测试铁面规则与测试体系
 
-本仓库对标 C++14 `std`，跨平台、跨编译器。测试分两类（**单元测试、集成测试**），
-外加**回归测试目录**（防已修复缺陷回退）、**独立存放的负向用例目录**（不参与
-单元/集成分类）与 **C++14 标准模式测试目录**（仅 type_traits 的标准版本分支，
-见 `tests/cxx14/README.md`）。
+本目录是 cxx14_on_cxx98 的唯一测试树：**测试只描述公开接口契约，不因编译器、
+平台、语言模式或运行时能力差异而改写、裁剪或跳过断言**。测试源码、CMake 与
+README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_purity.py`
+（`--gate` / `--selftest`）。
 
-```text
-tests/
-├── unit/<module>/<topic>_test.cpp    单元测试：一个模块的公开行为（gtest）
-├── integration/<topic>_test.cpp      集成测试：跨模块组合行为（gtest）
-├── regression/<module>/hunt_r*_<bugid>_test.cpp
-│                                     回归测试：已修复 bug 的防回退用例（gtest）
-├── cxx14/<module>/<module>_cxx14_<topic>_test.cpp
-│                                     C++14 标准模式测试（gtest，仅 type_traits；
-│                                     源文件级 -std=c++14，旧编译器自动不注册）
-└── negative/<module>/*.cpp           「必须编译失败」负向用例（独立目录）
+## 1. 铁面规则（R1–R16，逐条对应门禁）
+
+- **R1 include 白名单**：只许公开聚合头（伞头 `cxx14/cxx14.hpp`、顶层公开头
+  `cxx14/{version,cstdint,cstddef}.hpp`、模块聚合头 `cxx14/<m>/<m>.hpp`）、
+  标准 C++ 头、gtest 头与 `tests` 内本地 `.hpp` helper；`tests/support/` 只放
+  profile 白名单 helper（`timing_handshake.hpp`、`allocator_replacement_spec.hpp`）。
+  禁止 detail/细头、裸
+  `<bits/*>` 与未知系统头。
+- **R2 无条件分支**：任何 `#if/#ifdef/#ifndef/#elif/#else` 一律禁止——唯一
+  结构豁免是 `#ifndef X` + 次行 `#define X` + 文件末尾 `#endif` 的 include guard；
+  另对 `tests/support/allocator_replacement_spec.hpp` 放行**恰为**
+  `#if defined(_MSC_VER)` / `#else` / `#endif` 的三条固定分支（全局 `operator new`
+  替换的异常规范：Clang 需 `throw(std::bad_alloc)`，MSVC `/W4` 报 C4290、只能留空；
+  多/少/改任一条仍判红）。禁止 `#pragma`；禁止平台/编译器/标准探测标识符
+  （`__cplusplus`、`_MSVC_LANG`、`_MSC_VER`、`_WIN32`、`__GNUC__`、`__clang__`、
+  `__GLIBCXX__`、`__has_*`、`__linux__`、`__APPLE__`、`__SIZEOF_*` 等）。
+- **R3 禁系统/平台头**：`<pthread.h>`、`<windows.h>`、`<unistd.h>`、`<sys/*>` 等。
+- **R4 禁相对/绝对路径 quoted include**（`..`、`/` 开头、Windows 盘符）。
+- **R5 gtest 纪律**：禁自带 `main()`、`GTEST_SKIP()`、`DISABLED_`、打印跳过
+  文案、恒真/恒假断言（`EXPECT_TRUE(true)`、同操作数 `EXPECT_EQ(x, x)` 等）。
+- **R6 断言覆盖**：每个 gtest TU 至少 1 个 `TEST()/TEST_F()/TEST_P()`，且
+  **每个 TEST 体内至少 1 条 gtest 断言**（空测试/无断言测试 = 假 PASS）；断言
+  可直接写在 TEST 体内，也可经本地无条件断言 helper（函数/宏，含 assistant
+  辅助生成的 helper）传递——`test_purity.py` 递归收集直接含断言/`static_assert`
+  或调用此类符号的函数与宏（`_collect_asserting_symbols`）。
+- **R7 负向规格**：`tests/negative/**` 恰 1 条 `// NEG-EXPECT: ...` + 必有
+  `// NEG-LINE`；`NEG-EXPECT` 正则只描述语言语义，不得绑定编译器名/诊断文案。
+- **R8 已删资产**：不得引用 api_probe/oracle/`_stdref`/`CONFORMANCE-ROW` 等
+  旧资产；已删支持头不得复活。
+- **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
+  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2.2 与
+  `tools/test_purity.py` R9）；
+  禁常量条件 `if (false/0/true/1)`、`|| true`/`&& false`/`&& true`、`!(...) ||`、
+  空断言、空操作宏、在宏内按常量条件/跳过/提前 `return` 弱化断言、TEST 内提前
+  `return`。**无条件断言 helper 宏合法**：所有机器展开同一断言集、含真实断言
+  且实参实际求值；R9 判红的是借宏隐藏条件执行、跳过或弱化。
+- **R10 非 C++14 断言禁 std oracle**：`tests/cxx14/` 之外的测试断言语句（含
+  续行）中 `std::` 只允许 profile 的 `std_oracle_allowlist`（数据/异常类型：
+  容器/流/时间类型/异常族/`numeric_limits` 等）；`std::is_same`、`std::move`、
+  `std::swap`、`std::declval`、`std::less`、`std::distance`、`std::strlen` 等
+  算法/trait/工具函数一律禁止。被测语义用 `cxx14::` 直接断言或字面期望值。
+- **R11 非 C++14 禁 oracle 标准头**：非 `tests/cxx14/` 不得 include
+  `algorithm/functional/type_traits/numeric/chrono/thread/mutex/atomic/future/
+  condition_variable/shared_mutex/tuple/bitset/memory` 等 oracle 头。
+- **R12 using 规则**：任何文件禁 `using namespace std`；非 `tests/cxx14/`
+  禁 `using std::X`（`X` 不在数据/异常白名单）。
+- **R13 README**：本文件与 `tests/cxx14/README.md` 不得残留旧规则词（见 profile
+  `stale_doc_tokens`），须与新口径同步。
+- **R14 禁内部实现**：tests 不得引用 `CXX14_DETAIL_*` 宏或 `cxx14::detail::`
+  命名空间（含新 `CXX14_DETAIL_NOEXCEPT` 等库内部宏）；测试只用公开 API。
+- **R15 CMake/profile**：`tests/CMakeLists.txt` 只登记 GLOB/目标/标签/语言模式
+  与门禁（语言能力探测、源文件级 C++14 标准旗标调用构建层 helper）；禁止
+  编译器/平台条件（`MSVC`、`CMAKE_CXX_COMPILER_ID/VERSION`）、测试专用告警
+  抑制/优化关闭/位宽/诊断屏蔽旗标、测试侧宏注入、探测辅助命令与已废裁剪开关；
+  profile 不得含已废能力守卫键。
+- **R16 构建层测试参数**：`cmake/cxx14_cmake_compat.cmake` 不得为测试目标施加
+  任何按编译器/版本的告警抑制、优化关闭、位宽、测试侧宏注入或 `apply_test_baseline`
+  基线钩子；测试 CMake、测试源码与 helper 零编译器/平台条件与旗标。
+
+## 2. 测试资产与命名
+
+| 目录 | 作用 | 注册与标签 |
+| --- | --- | --- |
+| `tests/unit/<module>/<topic>_test.cpp` | 单元测试（gtest，C++98） | 自动 GLOB；`cxx14_public;cxx14_module_<module>` |
+| `tests/integration/<topic>_test.cpp` | 跨模块集成（gtest，C++98） | 自动 GLOB；`cxx14_integration` |
+| `tests/regression/<module>/hunt_r*_<bugid>_test.cpp` | 已修缺陷回归 | 自动 GLOB；`cxx14_public;cxx14_regression;cxx14_module_<module>` |
+| `tests/cxx14/<module>/<topic>_test.cpp` | C++14 标准模式对拍 | 自动 GLOB；`cxx14_public;cxx14_std14;cxx14_module_<module>` |
+| `tests/negative/<module>/*.cpp` | 必须编译失败的负向用例 | `tools/run_negative_tests.py` 驱动 |
+| `tests/support/` | 共享 helper 头（白名单） | `timing_handshake.hpp`、`allocator_replacement_spec.hpp` |
+
+- 辅助 TU：`<stem>_<xxx>.cpp`（不匹配 `*_test.cpp`）自动链接进同目录
+  `<stem>_test.cpp` 目标；**必须**有同目录同名 `*_test.cpp`，否则视为孤立源
+  （`fake_green_guard` 判 FAIL）。
+- 新增 `.cpp` 后重新 `cmake` 即可，无需改 `tests/CMakeLists.txt`。
+- 断言直接写在 `TEST` 体内，或经本地**无条件断言 helper**（函数/宏，含
+  assistant 生成的 helper）传递；helper 必须在 `tests/**` 内并同受 R1–R16
+  约束：所有机器无条件执行同一断言集，无平台/编译器/标准条件、无
+  `GTEST_SKIP`/`DISABLED_`/空操作/弱化布尔、无 `if(常量)`/提前 `return`；
+  含断言的宏须为函数式并实际求值实参；每个 TEST 至少一条直接或经 helper 的
+  断言（R6 传递分析，R9 反弱化）。不得借 helper/宏隐藏条件执行或弱化断言。
+- `EXPECT_*` 参数含模板逗号时用额外括号包裹。
+- 跨 TU 共享类型放本地 `.hpp` helper 并加 include guard。
+
+## 3. 构建与运行
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+      -DCXX14_BUILD_TESTS=ON -DCXX14_ENABLE_INFRA_TESTS=ON
+cmake --build build -j2
+ctest --test-dir build -j2 --output-on-failure -LE cxx14_timing
+ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 ```
 
-## 硬约束（提交前自查，机器门禁 `tools/test_purity.py` 校验）
+- `-DCXX14_ENABLE_CXX14_TESTS=AUTO|ON|OFF`：`tests/cxx14/` 只按构建层 C++14
+  语言能力门（`cmake/cxx14_cmake_compat.cmake` 的 `cxx14_detect_cxx14_language()`）
+  注册（`AUTO` 默认）；`ON` 强制注册（探测失败即配置错误）；`OFF` 不注册。
+  不向测试源码注入任何能力宏、标准版本号或编译器版本信息。
+- 严格告警验证只通过构建层传入标准旗标（`-DCMAKE_CXX_FLAGS=...`），测试
+  CMake 与测试源码不感知编译器身份；`tests/CMakeLists.txt` 无编译器/平台
+  条件、无测试侧旗标与宏注入。
+- **无构建层测试基线旗标（R16）**：测试目标不施加任何按编译器/版本的告警
+  抑制、优化关闭、位宽或基线钩子；严格档告警由测试源码自身消除，语言标准/
+  能力探测只留在构建层 helper。
+- 时序敏感用例打 `cxx14_timing` 标签，默认并行排除、单独 `-j1` 串行运行。
 
-1. **只用公开接口**：测试只允许 `#include <cxx14/<module>/<module>.hpp>`（模块聚合头）
-   或伞头 `<cxx14/cxx14.hpp>`；**禁止**包含细头、`detail/`、`<bits/*>` 等实现头。
-2. **只测公开接口**：断言对象必须是公开名称的行为；不以内部符号、内部布局、实现细节
-   作为断言对象（除非契约文档明确把该可观察量列为公开承诺）。
-3. **无平台/编译器分支**：测试代码内**禁止** `#if/#ifdef/#ifndef/#elif` 按平台/编译器/
-   标准切换；禁止 `<pthread.h>`、`<windows.h>`、`_MSC_VER`、`__GNUC__`、`__clang__` 等
-   平台/编译器探测；禁止 `#pragma` 按编译器抑制。同一份测试在 Linux/macOS/Windows、
-   GCC/Clang/MSVC 上语义一致。
-4. **纯 C++98 + googletest 1.8.1**：不使用 C++11 及以后语法；测试入口由 `gtest_main`
-   提供，测试文件不得自带 `main()`；禁止运行时跳过（`GTEST_SKIP`/`DISABLED_`/打印后
-   提前 `return`）。**唯一例外**是 `tests/cxx14/`：以 C++14 标准模式编译（源文件级
-   `-std=c++14`），因此允许 C++11/14 语言设施；但其源码仍遵守 1–6 与 R1–R8 全部
-   纪律（标准档自检由 CMake 注入宏完成，测试源码不写探测宏/预处理分支）。
-5. **黑盒断言**：禁止恒真/恒假断言；每个用例都必须能在实现被破坏时失败。
-6. **包含路径**：禁止相对路径 include（`"../.."`）、绝对路径 include；共享测试辅助头
-   放 `tests/support/`，以 `"support/xxx.hpp"` 形式包含。
+## 4. 断言与 oracle 口径
 
-## 测试来源（从承诺出发，不从实现出发）
+- **C++98 测试（unit/integration/regression）**：`std::` 只作输入数据/异常
+  类型（白名单见 profile）与 `EXPECT_THROW(..., std::out_of_range)` 等异常
+  断言；被测语义（trait、noexcept、算法结果、容器行为）必须用 `cxx14::`
+  直接断言或字面期望值，**不得把宿主 std 当参考实现**。
+- **C++14 对拍（`tests/cxx14/`）**：可直接写 `static_assert(std::is_same<...>)`、
+  `EXPECT_TRUE(noexcept(cxx14::...))`、`using std::swap;` 等标准对照；仍禁
+  条件分支、探测宏、测试侧宏与内部实现引用。
+- 不写实现定义/未指定行为断言（如 `type_index` 的 `operator<` 顺序、
+  `error_category::operator<` 指针序：只断言契约规定的等价/自反/严格弱序性质；
+  hash 值只断言稳定性/相等性，不断言具体数值）。
+- 期望值不随平台/编译器变化；出现平台差异说明测试假设错误或库缺陷，应改
+  被测语义或登记契约，而不是加条件。
+- **全矩阵（五机）同源同断言**：同一测试源在任何注册/编译它的机器上使用同一
+  源码、同一断言集，不按平台/编译器/语言模式裁剪、跳过或改写断言。C++98 测试
+  （unit/integration/regression）在五机（含 centos6）全部注册；`tests/cxx14/**`
+  由构建层语言能力门决定是否注册——支持 C++14 标准模式的机器注册并执行同一
+  源码同一断言集，不支持 C++14 的机器不注册（不是跳过或弱化）。
+- **helper 与 assistant 规则**：本地 helper 函数/宏（含 assistant 生成的）与
+  直接断言同受 R1–R16；允许无条件断言 helper，禁止用 helper 隐藏平台/能力分支、
+  跳过、空操作或弱化；宏在 `tests/**` 内定义并受扫描（见 §2）。
 
-单元/集成用例的输入只有两处：
+## 5. 门禁（`CXX14_ENABLE_INFRA_TESTS=ON`）
 
-- `docs/test-contract/<module>.md`：逐条 A/B 契约行（承诺提供的接口、语义、边界）；
-- `README.md` / `docs/cxx14兼容说明.md` / `docs/cxx14与std的能力对照表.md`：对外承诺。
+| 门禁 | 作用 |
+| --- | --- |
+| `negative_tests` | `tests/negative/**` 必须编译失败 + NEG-EXPECT/NEG-LINE |
+| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`tools/test_purity.py --gate`） |
+| `contract_refs` | `docs/test-contract/*.md` A/B 行 ↔ `// CONTRACT:` 标记（unit/integration/cxx14；回归/负向/辅助 TU 不纳入覆盖） |
+| `fake_green_guard` | CTest 登记 ↔ 测试源对账；源全归属；无测试侧注入变量 |
+| `test_include_guard` | 只许公开聚合头 |
+| `layout_guard` / `layer_guard` / `platform_guard` | 布局/层叠/平台隔离 |
+| `std_deps_guard` | 库仅依赖 C++98 标准库 |
+| `install_export_guard` | 安装包下游 `find_package` 端到端 |
+| `tools_audit_guard` / `tools_tests_audit_guard` | 工具与工具测试质量审计 |
 
-**不要**读 `include/cxx14/detail/**` 去推导要测什么；公开头只用于确认**声明/签名**。
-C/D 类「不提供」项不写运行时测试，由 `tests/negative/` 的编译失败用例固化。
+工具自检：`pytest tools/tests -q`（含 `test_test_purity.py`、
+`test_fake_green_guard.py`、`test_check_contract_refs.py` 的 `--selftest` 正反例）。
 
-回归用例（`tests/regression/`）来源不同：输入是**已修复 bug 的缺陷行为**（不是契约行），
-用于防回退；不与契约行覆盖统计挂钩，详见下方「回归测试」小节。
+## 6. 契约驱动与新增用例
 
-## 覆盖率要求
-
-- 单元测试对**公开接口**（`include/cxx14/<module>/` 下非 `detail/` 的头）达到
-  **100% 行覆盖 + 100% 分支覆盖**（`tools/coverage_report.py --module <m> --gate`）。
-- 例外口径（审计收口后）：只允许登记**真正不可达/平台限定/测量伪影**，逐条分类为
-  `EH`（可抛函数签名行、收尾 landing-pad、调用点异常清理边等 gcov 记账伪影）、
-  `defensive`（合法前置条件下不可达的防御分支）、`platform`（本平台未编译/未实例化的
-  平台后端，或 OS 调用失败才可达的错误路径）、`UB`（违反公开前置条件才可达）、
-  `measurement`（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda 等
-  测量伪影）、`nondeterministic`（仅并发竞争可达、确定性用例无法构造的重试臂）。
-  **可达未覆盖路径必须补测试，禁止用例外掩盖**。
-- 例外登记在 `docs/test-contract/<module>.coverage-exceptions`
-  （`<相对路径>:<行号> sha=<12hex> [分类] 理由`，锚点由
-  `tools/coverage_report.py` 逐条校验，0 失效才允许合并）；禁止只改行号、禁止登记可达分支。
-- 当前共 **354 条有效锚点**（2026-12 例外审计收口时为 321 条：423 → 321，删除 102 条 =
-  88 条已被测试覆盖的 stale 条目 + 4 条无效果条目 + 9 条重复登记 + 1 条新增用例覆盖后删除；
-  此后随 R1–R3 修复与覆盖率补测新增 33 条；另有 memory 的 `module-zero-executable-lines`
-  模块级指令 1 条。逐条见 `docs/test-contract/*.coverage-exceptions`）。
-  条数以 `python3 tools/coverage_report.py --build-dir <cov> --gate` 的输出为准，随代码/测试变化更新
-  （2026-12-11 于 main `519a21bf` 用 `tools/coverage_report.py` 的例外加载器实测：354 条、锚点失效率 0）。
-- 覆盖率构建：`cmake -S . -B build-cov -DCXX14_ENABLE_COVERAGE=ON`，
-  先跑对应模块测试产 `.gcda`，再跑 `ctest -L cxx14_coverage`。
-
-## 命名
-
-- 单元：`tests/unit/<module>/<topic>_test.cpp` → CTest 目标
-  `cxx14_test_unit_<module>_<topic>_test`，标签 `cxx14_public;cxx14_module_<module>`；
-- 集成：`tests/integration/<topic>_test.cpp` → 目标 `cxx14_test_integration_<topic>_test`，
-  标签 `cxx14_integration`；
-- 回归：`tests/regression/<module>/hunt_r1_<bugid>_test.cpp` → 目标
-  `cxx14_test_regression_<module>_<name>`，标签
-  `cxx14_public;cxx14_regression;cxx14_module_<module>`（与单元同属公开面）；
-- C++14 标准模式：`tests/cxx14/<module>/<module>_cxx14_<topic>_test.cpp` → 目标
-  `cxx14_test_cxx14_<module>_<...>`，标签
-  `cxx14_public;cxx14_std14;cxx14_module_<module>`（`cxx14_public` 让覆盖率构建
-  收进这些 TU；仅在 C++14 支持时注册，见 `tests/cxx14/README.md`）；
-- 一个文件对应一个 CTest 用例（GLOB 自动注册：新增 `*_test.cpp` 后重新 `cmake` 即可）。
-
-## 常用命令
-
-```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
-ctest --test-dir build -L cxx14_public          # 单元
-ctest --test-dir build -L cxx14_integration     # 集成
-ctest --test-dir build -L cxx14_regression      # 回归（防回退）
-ctest --test-dir build -L cxx14_std14           # C++14 标准模式（仅支持的编译器）
-ctest --test-dir build -L cxx14_infra           # 门禁（含负向用例）
-# 并行验证口径（多机/高负载必用；见「时序敏感用例与验证口径」）：
-ctest --test-dir build -j3 -LE cxx14_timing     # 默认并行（222 项，不含时序用例）
-ctest --test-dir build -j1 -L cxx14_timing      # 时序用例单独串行（4 项）
-python3 tools/test_purity.py --repo . --gate    # 本规范的自查门禁
-```
-
-> `ctest -L <label>` 在 CMake 2.8.12+ 上均可用（2.8.12 的 ctest 已支持
-> `LABELS` 测试属性；顶层 CMakeLists 覆盖了兼容层里“旧 CMake 不设标签”的
-> 旧实现）。老 CMake 用 `mkdir build && cd build && cmake ..` 时同样生效。
-
-## 时序敏感用例与验证口径（标签 `cxx14_timing`）
-
-**为什么分类**：以下用例内部依赖真实线程调度/睡眠/CPU 时钟（极值等待由另一
-线程唤醒、1ms 级 sleep、CPU 忙等窗口检测）。`ctest -j3` 的机器负载会放大调度
-延迟：旧版 `hunt_r2_d_01_test.cpp` 的手势「先创建通知线程、再让等待方取锁」在
-通知方先抢到互斥量时会丢失唤醒（notify 发生在等待方进入 wait 之前），等待方以
-`time_point::max()`（≈146 年）阻塞，整机 `ctest -j3` 偶发 299s TIMEOUT
-（`TIMEOUT=300`）；`-j1` 单跑 3/3 通过（0.6s）。这是测试自身竞态，不是库缺陷
-（同一手势换成已知正确的 `std::condition_variable` 同样偶发挂死；库侧同一等待在
-确定性手势下 300/300 通过）。
-
-这两个回归用例是本文件「回归测试」一节「确定性」纪律的**登记例外**：判据仍是
-公开语义（`no_timeout`/`ready`/取得锁 + 有界耗时），确定性握手把线程调度依赖
-收敛为「有界等待 + 有界兜底」，不再用 sleep 猜时序。其余回归用例仍必须完全
-确定性、不依赖时钟/线程调度。
-
-**标签清单**（`tests/CMakeLists.txt` 的 `CXX14_TIMING_SENSITIVE_TESTS`，按实测
-sleep/clock/时间窗口断言确定；保留既有标签，仅追加 `cxx14_timing`）：
-
-| 目标 | 时序依赖 |
-|---|---|
-| `cxx14_test_unit_concurrency_thread_test` | `this_thread::sleep_for/sleep_until` 正/负向路径（1ms 级） |
-| `cxx14_test_integration_chrono_thread_test` | chrono + 线程 1/2/5ms 睡眠与 cv/future 等待链 |
-| `cxx14_test_regression_concurrency_hunt_r2_d_01_test` | 极值截止时刻 wait/try_lock 由另一线程唤醒（146 年有效等待） |
-| `cxx14_test_regression_concurrency_hunt_r2_d_02_test` | 极值相对量 future 等待 + CPU 忙等窗口检测 |
-
-**确定性化做法**（`tests/support/timing_handshake.hpp`，不削弱被测语义）：
-
-1. 等待方在独立工作线程中先发布「即将阻塞」状态（互斥量保护）；
-2. 通知方确认该状态后才执行唤醒动作（`notify_all` / `set_value` / 放行持锁线程）；
-3. 通知方在有界窗口内重复通知（CV 形态每 10ms，持续到完成或有界兜底），消除
-   「确认 ⇄ 真正阻塞」的调度间隙；
-4. 通知方用有界轮询兜底等待方返回（确认上限 5s，完成兜底 15s）：超界即判红，
-   不再把进程挂到 ctest `TIMEOUT=300`；超界路径 detach 等待方并故意泄漏共享
-   状态（等待方可能仍在使用，只在失败路径发生）。
-
-**断言强度**：`wait_until(time_point::max())` / `wait_for(nanoseconds::max())`
-仍断言「不会立即超时且能被 notify 唤醒」（`cv_status::no_timeout`（且仍持锁）/
-`future_status::ready` / `try_lock` 成功），并断言 `0 < 耗时 < 2s`（future 形态
-含 100ms 置值检测窗口，上限 5s）——区分「立即超时」（耗时≈0、状态错）与「146 年」
-（完成兜底判红）两级缺陷，不是恒真弱断言。d_02 的 CPU 忙等检测保留：先探测
-`std::clock()` 是否 CPU 时间（Windows 的 `clock()` 是墙钟 → 只做语义断言，平台
-能力分档不写平台分支），可测时用 300ms 观察窗口、阈值取窗口一半（`CLOCKS_PER_SEC`）
-——忙等缺陷 ≈ 占满窗口，正常阻塞 ≈ 0，两侧各留 2x 以上余量。
-
-**验证口径**（多机/并行验证协议固化）：
-
-```bash
-cmake --build build -j3
-ctest --test-dir build -j3 -LE cxx14_timing     # 默认并行：222/222
-ctest --test-dir build -j1 -L cxx14_timing      # 时序用例串行：4/4
-ctest --test-dir build                          # 全量计数不变：237/237
-```
-
-标签只改变**调度口径**，不改全量计数：默认构建 `ctest -N` 为 **237**
-（233 + 4 个时序用例也在其中），INFRA 构建为 **249**（237 + 12 门禁）。
-
-## 回归测试（`tests/regression/`）
-
-- **用途**：每个已修复 bug 在修复提交里补一条回归用例，把「修复前必然失败」的
-  缺陷行为固化成断言；实现回退则该用例失败。与 `unit`、`integration`、`negative`
-  **并列**，不改变三者既有语义。完整规范见 `tests/regression/README.md`。
-- **命名**：`tests/regression/<module>/hunt_r1_<bugid>_test.cpp`（后续轮次
-  `hunt_r2_`、`hunt_r3_`；`<module>` 取 17 个公开模块名之一，与 unit 目录一致）。
-  一个文件一个 CTest 用例，GLOB 自动注册（新增后重新 `cmake` 即可）。
-- **标记**：每个回归 `TEST()` 上方写 `// REGRESSION: HUNT-R1-C1-01`，**一行一个**；
-  回归用例**不使用** `// CONTRACT:` 标记——契约覆盖对账
-  （`tools/check_contract_refs.py`）仍只统计 unit/integration，回归不参与契约行覆盖。
-- **硬约束**：与单元/集成完全相同（gtest + 纯 C++98、仅伞头/模块聚合头、无平台/
-  编译器分支、无自带 main、无恒真断言、确定性）；辅助 TU `<stem>_*.cpp` 自动链入。
-- **与其它目录的区别**：unit/integration 从契约承诺出发、证明「应当成立」；
-  negative 固化「不提供」项；regression 固化「曾经坏过、现已修好」的缺陷行为。
-- **运行**：`ctest -L cxx14_regression`；回归用例与单元/集成/门禁一起计数。
-  当前默认构建 **237 项** = 228（单元 170 + 集成 17 + 回归 41）+ 9 个 C++14
-  标准模式 TU（编译器支持 C++14 时；不支持则回落 228）；infra 构建
-  **249 项** = 237 + 12 个门禁用例（负向/布局/include/purity/契约引用/反假绿/
-  平台/分层/标准库依赖/安装导出/tools 审计/API 清单）。新增回归/C++14 标准模式用例后数量按 +N 同步增长。
-  （2026-12-14 实测：单元 170 / 集成 17 / 回归 41 / C++14 标准模式 9 个 TU，
-  默认 `ctest` 237/237、infra `ctest` 249/249 全绿。）
-
-## 契约标记与辅助 TU（新增约定）
-
-- **契约标记**：每个覆盖 A/B 契约行的 `TEST()` 上方写标记，**一行一个**：
-  ```cpp
-  // CONTRACT: <契约文件stem>:<行号>     // 例：// CONTRACT: utility:17
-  ```
-  一个 TEST 可对应多行标记；`check_contract_refs.py` 用它做「契约行 ↔ 用例」对账
-  （每条 A/B 行必须至少被一个标记覆盖，且标记必须指向真实存在的契约行）。
-- **辅助 TU**：`<stem>_test.cpp` 同目录下以 `<stem>_` 开头、且不以 `_test.cpp` 结尾的
-  `.cpp` 会被自动链接进该测试目标（用于跨 TU / ODR / -fno-rtti 类契约），不会单独
-  注册 CTest；共享声明放同目录 `*.hpp`（以 `"unit/<module>/xxx.hpp"` 形式包含）。
-
-## C++14 标准模式测试（`tests/cxx14/`）
-
-- **用途**：本库主体是纯 C++98 实现，unit/integration/regression 都在 C++98 单一口径
-  验证；`type_traits` 模块额外实现**标准版本分支**（platform 层
-  `#if __cplusplus >= 201103L`；旧 MSVC 配合 `_MSVC_LANG`），只有在 **C++14 标准模式**
-  下才与 `std` 精确一致。`tests/cxx14/` 专门承载这类以 `-std=c++14`
-  编译、用 `static_assert` 与 `std` 对拍的测试；当前覆盖 A1（右值引用形态）、
-  A2（char16_t/char32_t）、A3（析构族）、A4（move 族）、B5（integral_constant
-  constexpr）与既有精确项（composite_property / transform_other / infra），共 **8 个 TU**
-  （5 个 A1–A4/B5 专项 + 3 个既有/基础项），清单见 `tests/cxx14/README.md`。
-- **编译标准**：`tests/CMakeLists.txt` 在**源文件级**追加
-  `COMPILE_FLAGS "-std=c++14"`，排在全局 `-std=c++98` 之后（实测 GCC/Clang 覆盖成功），
-  严格告警旗标保持不变；MSVC 无 `-std` 旗标（顶层 `/std:c++14` 或默认 C++14 模式）。
-- **注册开关**：`CXX14_ENABLE_CXX14_TESTS`（`AUTO` 默认 / `ON` / `OFF`）。`AUTO` 用
-  `check_cxx_source_compiles` 真编译探测，不支持 C++14 标准模式的旧编译器
-  （CentOS6 g++ 4.4 / clang 3.4 等）**自动不注册**，默认构建与 ctest 保持基线全绿；
-  注册结果写入构建目录内部 cache `CXX14_STD14_TESTS_ENABLED`，供反假绿门禁做
-  **条件对账**。
-- **精确路径能力探针**：configure 期 include 公开聚合头真编译探测 A3/A4 所需的
-  编译器内建路径，注入 `CXX14_TEST_TT_A3_EXACT` / `_A4_MOVE_EXACT` /
-  `_A4_NOTHROW_EXACT`（0/1）；测试用常量表达式分档，1 时与 `std` 逐值对拍、
-  0 时按契约边界降级（不硬编码近似值，不写 `#if` 分支）。
-- **标签**：`cxx14_public;cxx14_std14;cxx14_module_<module>`。
-- **与其它目录的区别**：unit/integration/regression 从 C++98 语义出发；本目录只验证
-  C++14 标准模式下的标准版本分支行为，不重复 C++98 口径、不参与契约行覆盖统计。
-- 完整规范（探测矩阵、标准档自检、待补 A1–A4/B5 对拍清单）见
-  `tests/cxx14/README.md`。
-
-## Sanitizer 构建（`CXX14_SANITIZER_SAFE`，默认 OFF）
-
-部分测试 TU 替换全局 `operator new/delete`（分配失败注入 / 堆计数），与 ASan/TSan
-的 C++ runtime（`asan_new_delete.o`、`libclang_rt.{a,t}san_cxx`）强符号重复，链接期
-必然失败。`CXX14_SANITIZER_SAFE=ON` 只在**目标注册层**排除这些 TU（不编译、不进
-CTest），**不改测试源码**：
-
-```bash
-cmake -S . -B build-asan -DCXX14_SANITIZER_SAFE=ON \
-      -DCMAKE_CXX_FLAGS="-fsanitize=address -fno-omit-frame-pointer -g"
-```
-
-排除清单（固定 3 个）：`unit/algorithm/exception_fallback_test.cpp`、
-`unit/move/rvalue_test.cpp`、`unit/smart_ptr/shared_ptr_test.cpp`。注册数按清单
-减少 3 项（当前默认构建 226 → 223；infra 门禁不受影响）；`fake_green_guard` 通过 `--exclude` 同步该清单，
-不会把“被显式排除”误报成“源未登记”。默认 OFF 时行为与数量完全不变。
-
-## MSVC `/W4 /WX` 严格档的测试侧边界（C4290，编译器配置层例外）
-
-3 个测试辅助 TU（`unit/move/rvalue_test_allocation.cpp`、
-`unit/algorithm/exception_fallback_test_allocation.cpp`、
-`unit/smart_ptr/shared_ptr_test_allocation.cpp`）按 C++98 标准以
-`void* operator new(std::size_t) throw(std::bad_alloc)` 形态替换全局分配器。
-`throw(...)` 动态异常规范是 C++98 标准语义的一部分（GCC/Clang 严格 C++98 档
-零告警）；MSVC 不实现该 C++98 特性，`/std:c++14 /W4` 下报 **C4290**（“忽略
-C++ 异常规范”），`/WX` 升级为 **C2220** 导致构建失败。
-
-这是 **B 类平台边界**（对比 C++98 语义，属于编译器未实现项），不是测试代码缺陷。
-处理方式**只改编译器配置层**：`tests/CMakeLists.txt` 的 `cxx14_add_test_exe()` 在
-MSVC 下给测试目标追加 `/wd4290`；测试源码保持单一口径，不加 `#if`/`#pragma`
-平台分支（见上方硬约束 3）。其余告警在 MSVC `/W4 /WX` 下仍按错误处理，GCC/Clang
-严格档旗标不因此变化；`/wd4290` 不改变任何测试语义（该规格在 MSVC 上本就被忽略）。
-
-## Clang `-Wc++11-long-long` 严格档的测试侧边界（LLP64，编译器配置层例外）
-
-`cstdint` 公开面的测试（`unit/cxx14/cstdint_test.cpp` +
-`cstdint_test_host_first.cpp`/`cstdint_test_lib_first.cpp` 辅助 TU、
-`unit/cxx14/umbrella_export_test.cpp` 的 MIN/MAX 段、
-`regression/cxx14/hunt_ex_b13_test.cpp`）**必须直接展开 C99 定宽 64 位宏**来
-验证宏值/类型语义（`UINTPTR_MAX`/`INTPTR_MIN/MAX`/`SIZE_MAX`/
-`PTRDIFF_MIN/MAX`/`INT64_MAX`/`UINT64_MAX`/`INTMAX_MAX`/`UINTMAX_MAX` 等）。
-
-在 **LLP64** 目标（win11 `x86_64-w64-windows-gnu`：`long` 32 位、`long long`
-64 位，`int64_t`/`uintptr_t`/`size_t`/`ptrdiff_t` 都是 `long long`）上，这些
-宏展开必然带 `LL`/`ULL` 记号；clang 在 `-std=c++98 -pedantic-errors -Werror`
-严格档下报 **`-Wc++11-long-long`**（“'long long' is a C++11 extension”）并
-升级为错误。Linux LP64 / macOS（arm64、LP64）上同宏是 `L`/`UL`，故不触发。
-
-这是测试侧 C99 64 位宏在 C++98 严格档下的**固有语言扩展**（库实现本身不含
-`long long` 拼写、0 告警），不是测试缺陷。处理方式**只改编译器配置层**：
-`tests/CMakeLists.txt` 的 `cxx14_add_test_exe()` 中，当
-`CMAKE_CXX_COMPILER_ID MATCHES "Clang"` 且 `rel` 属于上述「刻意验证 C99 64 位
-宏」的 cxx14 测试目标时，给该**测试目标**追加 `-Wno-c++11-long-long`（与 MSVC
-`/wd4290` 同级的窄范围先例）；测试源码保持单一口径、不加 `#if`/`#pragma`
-平台分支，库代码不引入平台分支，其余告警不受影响。
-
-> 注意：GCC 的同一告警名是 `-Wlong-long`（GCC + mingw 交叉编译才会遇到；
-> 当前五机矩阵无 GCC-mingw 机，若未来加入需在**同一处分**按编译器族扩展）。
-
+- 契约来源：`docs/test-contract/<module>.md` 的 §1 A/B 契约行；测试文件在
+  `TEST` 上方写 `// CONTRACT: <stem>:<row>`，`tools/check_contract_refs.py`
+  校验覆盖与幽灵标记（回归/负向文件不承接契约覆盖）。C++14 对拍标记可放
+  `tests/cxx14/**`（须贴在含 `TEST()` 的文件上）。
+- 零 allowlist：违规只能改测试/文档，不得在门禁里加豁免；数据/异常类型
+  白名单与旧规则词表集中在 `tools/gate/profiles/cxx14.json`（变更需评审）。
+- 负向用例：只验证标准/契约明确禁止的用法编译失败；诊断措辞用语义正则（见
+  `tests/negative/README.md`）。
+- 回归用例：针对真实修复的 P0（`hunt_r*_<bugid>_test.cpp`）或契约锁定；
+  独立运行 `ctest -L cxx14_regression`。

@@ -33,6 +33,7 @@
 #include <stdint.h>
 
 #include <cxx14/cstdint.hpp>
+#include <cxx14/cstddef.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 
 // 左值性探针：左值可绑定 T& -> 1 字节；右值落到省略号 -> 2 字节。
@@ -55,13 +56,13 @@ namespace
 template <typename A, typename B>
 struct same_type
 {
-	enum { value = 0 };
+	enum result { value = 0 };
 };
 
 template <typename A>
 struct same_type<A, A>
 {
-	enum { value = 1 };
+	enum result { value = 1 };
 };
 
 // 按值传参（纯右值实参必须可用）。
@@ -73,8 +74,8 @@ T echo_value(T value)
 
 } // namespace
 
-#define CXX14_CSTDINT_IS_LVALUE(expr) (sizeof(probe_lvalue(expr)) == 1)
-#define CXX14_CSTDINT_BINDS_LREF(expr) (sizeof(probe_lref(expr)) == 1)
+#define CSTDINT_IS_LVALUE(expr) (sizeof(probe_lvalue(expr)) == 1)
+#define CSTDINT_BINDS_LREF(expr) (sizeof(probe_lref(expr)) == 1)
 
 // ---------------------------------------------------------------------------
 // 28 个别名：非引用值类型 / 宿主同型 / 符号属性
@@ -166,99 +167,27 @@ TEST(CstdintRef, AliasesAreValueTypesNotReferences)
 // ---------------------------------------------------------------------------
 TEST(CstdintRef, MacroExpansionsArePrvalues)
 {
-	// 探针自检：左值变量必须判为左值（否则断言可能恒真/恒假）。
-	cxx14::int64_t lvalue_variable = 1;
-	const cxx14::int64_t const_lvalue_variable = 2;
-	EXPECT_TRUE(CXX14_CSTDINT_IS_LVALUE(lvalue_variable));
-	EXPECT_TRUE(CXX14_CSTDINT_IS_LVALUE(const_lvalue_variable));
-	EXPECT_TRUE(CXX14_CSTDINT_BINDS_LREF(lvalue_variable));
+	// 8/16/32 位宏展开为纯右值（64 位/最大宽度宏见 C++14 迁移测试）。
+	cxx14::int32_t lvalue_variable = 1;
+	const cxx14::int32_t const_lvalue_variable = 2;
+	EXPECT_TRUE(CSTDINT_IS_LVALUE(lvalue_variable));
+	EXPECT_TRUE(CSTDINT_IS_LVALUE(const_lvalue_variable));
+	EXPECT_TRUE(CSTDINT_BINDS_LREF(lvalue_variable));
 
-	// 常量构造宏（INT*_C / UINT*_C / *MAX_C）。
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT8_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT16_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT32_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT64_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINT8_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINT16_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINT32_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINT64_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INTMAX_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINTMAX_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(INT8_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(INT16_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(INT32_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(UINT8_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(UINT16_C(1)));
+	EXPECT_FALSE(CSTDINT_IS_LVALUE(UINT32_C(1)));
+	EXPECT_FALSE(CSTDINT_BINDS_LREF(INT32_C(1)));
 
-	// MIN/MAX 宏同样是纯右值。
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT8_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INT64_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINT64_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INTPTR_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINTPTR_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(INTMAX_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(UINTMAX_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(PTRDIFF_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_IS_LVALUE(SIZE_MAX));
-
-	// 纯右值不可绑定非 const 左值引用（与 C++14 一致）。
-	EXPECT_FALSE(CXX14_CSTDINT_BINDS_LREF(INT64_C(1)));
-	EXPECT_FALSE(CXX14_CSTDINT_BINDS_LREF(INTMAX_MAX));
-	EXPECT_FALSE(CXX14_CSTDINT_BINDS_LREF(SIZE_MAX));
-
-	// 但可绑定 const&（生命周期延长）与按值传参。
-	const cxx14::int64_t &r1 = INT64_C(1);
-	const cxx14::intmax_t &r2 = INTMAX_MAX;
-	const cxx14::uintmax_t &r3 = UINTMAX_MAX;
-	const std::size_t &r4 = SIZE_MAX;
+	const cxx14::int32_t &r1 = INT32_C(1);
 	EXPECT_EQ(1, r1);
-	EXPECT_TRUE(r2 == INTMAX_MAX);
-	EXPECT_TRUE(r3 == UINTMAX_MAX);
-	EXPECT_TRUE(r4 == SIZE_MAX);
 	EXPECT_EQ((cxx14::int32_t)1, echo_value(INT32_C(1)));
-	EXPECT_EQ((cxx14::intmax_t)1, echo_value(INTMAX_C(1)));
-	EXPECT_EQ((cxx14::uintmax_t)1, echo_value(UINTMAX_C(1)));
+	EXPECT_EQ((cxx14::uint32_t)1, echo_value(UINT32_C(1)));
 }
 
-// ---------------------------------------------------------------------------
-// 宏取值/宽度与别名一致（值类型语义，无返回引用）
-// ---------------------------------------------------------------------------
-TEST(CstdintRef, MacroExpansionsMatchAliasWidthsAndValues)
-{
-	// 常量构造宏的值/宽度与目标别名一致（C++14 [cstdint.syn] 的宽度承诺）。
-	EXPECT_EQ(sizeof(cxx14::int64_t), sizeof(INT64_C(1)));
-	EXPECT_EQ(sizeof(cxx14::uint64_t), sizeof(UINT64_C(1)));
-	EXPECT_EQ(sizeof(cxx14::intmax_t), sizeof(INTMAX_C(1)));
-	EXPECT_EQ(sizeof(cxx14::uintmax_t), sizeof(UINTMAX_C(1)));
-	EXPECT_EQ(sizeof(cxx14::intptr_t), sizeof(INTPTR_MAX));
-	EXPECT_EQ(sizeof(cxx14::uintptr_t), sizeof(UINTPTR_MAX));
-
-	EXPECT_TRUE((cxx14::int64_t)INT64_C(1) == 1);
-	EXPECT_TRUE((cxx14::uint64_t)UINT64_C(1) == 1u);
-	EXPECT_TRUE((cxx14::intmax_t)INTMAX_C(1) == 1);
-	EXPECT_TRUE((cxx14::uintmax_t)UINTMAX_C(1) == 1u);
-
-	// MIN/MAX 与类型极值一致（值类型；宏本身不是左值，见上一用例）。
-	EXPECT_TRUE(INT64_MAX == (cxx14::int64_t)(((cxx14::uint64_t)-1) >> 1));
-	EXPECT_TRUE(UINT64_MAX == (cxx14::uint64_t)-1);
-	EXPECT_TRUE(INT8_MAX == 127);
-	EXPECT_TRUE(INT8_MIN == -128);
-	EXPECT_TRUE(UINT8_MAX == 255u);
-	EXPECT_TRUE(INTPTR_MAX == (cxx14::intptr_t)(((cxx14::uintptr_t)-1) >> 1));
-	EXPECT_TRUE(UINTPTR_MAX == (cxx14::uintptr_t)-1);
-	EXPECT_TRUE(INTMAX_MAX == (cxx14::intmax_t)(((cxx14::uintmax_t)-1) >> 1));
-	EXPECT_TRUE(UINTMAX_MAX == (cxx14::uintmax_t)-1);
-
-	// 尺寸族宏与 cstddef 尺寸类型关系一致。
-	EXPECT_TRUE(SIZE_MAX == (std::size_t)-1);
-	EXPECT_TRUE(PTRDIFF_MAX > 0);
-	EXPECT_TRUE((std::size_t)PTRDIFF_MAX == (((std::size_t)-1) >> 1));
-
-	// 宏结果可安全转换到别名类型（值语义，无引用/无隐式取址）。
-	const cxx14::uint64_t u = UINT64_C(18446744073709551615);
-	EXPECT_TRUE(u == (cxx14::uint64_t)-1);
-	const cxx14::intmax_t m = INTMAX_C(42);
-	EXPECT_TRUE(m == 42);
-}
-
-// ---------------------------------------------------------------------------
-// 指针宽度别名的值↔指针边界（无引用）
-// ---------------------------------------------------------------------------
 TEST(CstdintRef, PointerWidthAliasesRoundTripWithoutReferences)
 {
 	int object = 7;

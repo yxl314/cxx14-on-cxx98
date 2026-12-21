@@ -1,6 +1,9 @@
 #ifndef CXX14_CONTAINER_ALLOCATOR_HPP
 #define CXX14_CONTAINER_ALLOCATOR_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/allocator.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -47,7 +50,7 @@
 //     docs/cxx14差分-02-STL.md §6）。
 //   - C++11 的变参 construct(...) → 0~8 元固定重载，转发用
 //     cxx14::variadic::construct<...>::in_place（引用实参由 construct_param 折叠）。
-//   - noexcept / GCC 的 noexcept 宏 在 C++98 下落地为 throw()。
+//   - noexcept / GCC 的 noexcept 宏 在 C++98 下落地为 CXX14_DETAIL_NOEXCEPT。
 //   - C++17 从 std::allocator 删除的成员（address/construct/destroy/pointer/
 //     reference）按 GCC 6.4 的 C++98 分支实现，故 new_allocator 保留它们；
 //     allocator_traits 按 LWG2070 优先调用分配器成员 construct/destroy，缺失才回退
@@ -83,7 +86,7 @@ using ::std::ptrdiff_t;
 // 保持可用）。
 template<typename _Tp>
   inline _Tp*
-  __addressof(_Tp& __r) throw()
+  __addressof(_Tp& __r) CXX14_DETAIL_NOEXCEPT
   {
     return ::cxx14::addressof(__r);
   }
@@ -129,7 +132,7 @@ inline void
 __aligned_free(void* __p)
 { ::std::free(*reinterpret_cast<void**>(static_cast<char*>(__p) - sizeof(void*))); }
 
-// new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → throw()）
+// new_allocator（GCC: ext/new_allocator.h，逐字保留；noexcept 宏 → CXX14_DETAIL_NOEXCEPT）
 
   template<typename _Tp>
     class new_allocator
@@ -154,11 +157,11 @@ __aligned_free(void* __p)
       typedef cxx14::true_type propagate_on_container_move_assignment;
 
       new_allocator()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { }
 
       new_allocator(const new_allocator&)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { }
 
       // 拷贝赋值：保持**平凡（trivial）**，与 GCC 6.4 std::allocator 一致
@@ -174,21 +177,21 @@ __aligned_free(void* __p)
 
       template<typename _Tp1>
         new_allocator(const new_allocator<_Tp1>&)
-	throw()
+	CXX14_DETAIL_NOEXCEPT
 	{ }
 
       ~new_allocator()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { }
 
       pointer
       address(reference __x) const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return ::cxx14::detail::container::__addressof(__x); }
 
       const_pointer
       address(const_reference __x) const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return ::cxx14::detail::container::__addressof(__x); }
 
       // NB: __n is permitted to be 0.  The C++ standard says nothing
@@ -221,7 +224,7 @@ __aligned_free(void* __p)
 
       size_type
       max_size() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	// cxx14 适配（非 GCC 原文）：over-aligned 类型经 __aligned_alloc 分配时额外
 	// 需要 __align + sizeof(void*) 字节头部，max_size() 必须扣减该开销，否则
@@ -284,11 +287,11 @@ template<typename _Tp>
   {
   public:
     __allocator_base()
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { }
 
     __allocator_base(const __allocator_base& __a)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     : new_allocator<_Tp>(__a)
     { }
 
@@ -332,9 +335,9 @@ template<typename _Tp>
 
       typedef cxx14::true_type is_always_equal;
 
-      allocator() throw() { }
+      allocator() CXX14_DETAIL_NOEXCEPT { }
 
-      allocator(const allocator& __a) throw()
+      allocator(const allocator& __a) CXX14_DETAIL_NOEXCEPT
       : __allocator_base<_Tp>(__a) { }
 
       // 拷贝赋值：保持平凡（同 new_allocator::operator= 的说明）。
@@ -344,9 +347,9 @@ template<typename _Tp>
 #endif
 
       template<typename _Tp1>
-        allocator(const allocator<_Tp1>&) throw() { }
+        allocator(const allocator<_Tp1>&) CXX14_DETAIL_NOEXCEPT { }
 
-      ~allocator() throw() { }
+      ~allocator() CXX14_DETAIL_NOEXCEPT { }
 
       // Inherit everything else.
     };
@@ -380,25 +383,25 @@ template<typename _Tp>
   template<typename _T1, typename _T2>
     inline bool
     operator==(const allocator<_T1>&, const allocator<_T2>&)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return true; }
 
   template<typename _Tp>
     inline bool
     operator==(const allocator<_Tp>&, const allocator<_Tp>&)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return true; }
 
   template<typename _T1, typename _T2>
     inline bool
     operator!=(const allocator<_T1>&, const allocator<_T2>&)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return false; }
 
   template<typename _Tp>
     inline bool
     operator!=(const allocator<_Tp>&, const allocator<_Tp>&)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return false; }
 
   // To implement Option 3 of DR 431.
@@ -406,13 +409,13 @@ template<typename _Tp>
   // cxx14::is_empty<_Alloc>::value（等价，非 GCC 原文）。
   template<typename _Alloc, bool = cxx14::is_empty<_Alloc>::value>
     struct __alloc_swap
-    { static void _S_do_it(_Alloc&, _Alloc&) throw() { } };
+    { static void _S_do_it(_Alloc&, _Alloc&) CXX14_DETAIL_NOEXCEPT { } };
 
   template<typename _Alloc>
     struct __alloc_swap<_Alloc, false>
     {
       static void
-      _S_do_it(_Alloc& __one, _Alloc& __two) throw()
+      _S_do_it(_Alloc& __one, _Alloc& __two) CXX14_DETAIL_NOEXCEPT
       {
 	// Precondition: swappable allocators.
 	if (__one != __two)
@@ -1469,11 +1472,11 @@ template<typename _Alloc>
      *  @param  __a  An allocator.
      *  @return @c __a.max_size()
      *
-     *  cxx14 适配：GCC 的 noexcept 说明符 → throw()（C++98）。
+     *  cxx14 适配：GCC 的 noexcept 说明符 → CXX14_DETAIL_NOEXCEPT（C++98）。
      */
     static size_type
     max_size(const _Alloc& __a)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return __a.max_size(); }
 
     /**

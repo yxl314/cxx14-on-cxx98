@@ -14,7 +14,7 @@
 // 本 C++98 用例锁定公开面 `cxx14::allocator` 的同型拷贝赋值可用、语义为无状态
 // 分配器（赋值后等价、仍可分配/释放），防止修复被回退或引入状态的隐式变化。
 //
-// 只使用公开聚合头；无平台/编译器分支；纯 C++98 + gtest 1.8.1。
+// 只使用公开聚合头；纯 C++98 + gtest。
 #include <gtest/gtest.h>
 
 #include <cxx14/cxx14.hpp>
@@ -36,7 +36,7 @@ TEST(ContainerAllocatorCopyAssign, PublicAllocatorSameTypeCopyAssignment)
   EXPECT_EQ(3, p[3]);
   target.deallocate(p, 4);
 
-  // 链式/自赋值安全（用别名避免 clang -Wself-assign-overloaded）。
+  // 链式/自赋值安全（用别名避免自赋值告警）。
   cxx14::allocator<int>& target_alias = target;
   target = target_alias;
   EXPECT_TRUE(target == source);

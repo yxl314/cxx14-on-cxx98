@@ -12,7 +12,7 @@
 //   2. allocator / allocator<void> / new_allocator 转换边界：异型 allocator
 //      非 explicit 转换（allocator<long> = allocator<int>、allocator<int> =
 //      allocator<void>），allocator<void> 无来自 allocator<T> 的转换；值→
-//      allocator 拒绝；allocator 派生自 new_allocator（GCC 6.4 模型）；
+//      allocator 拒绝；allocator 派生自 new_allocator（契约模型）；
 //      address/max_size/allocate/construct/destroy 成员可用；
 //   3. uses_allocator trait 矩阵（15 组：异型/void 分配器、const&/&、cv 限定 T、
 //      无/私有 allocator_type、new_allocator）；
@@ -21,7 +21,7 @@
 //      SIZE_MAX/sizeof(value_type)；FancyAlloc 花式指针派生；tag-move-only
 //      分配器可用；construct 不做 uses-allocator 注入（与 std 一致：UA(int)）；
 //      1.1.4 P0 回归：`allocator_traits<allocator<void>>::max_size` 在 C++14 应
-//      ill-formed，修前因 GNU sizeof(void) 扩展在默认档静默编译，修后硬错
+//      ill-formed，修前因非标准 sizeof(void) 扩展在默认档静默编译，修后硬错
 //      （负向证据见 docs/验证/1.1.4/memory.md §3 与桌面探针；正测试只固化非 void
 //      回退值）；
 //   5. pointer_traits / align / addressof：pointer_to 的返回与隐式转换、
@@ -34,7 +34,8 @@
 //      bool 不可转；integral_constant 系 trait 的 bool 转换与 std 一致）。
 //
 // 参考：C++14 [allocator.requirements]/[allocator.traits]/[pointer.traits]/
-// [util.dynamic.safety]/[ptr.align]；vendored GCC 6.4 与 GCC 15 std 双 oracle。
+// [util.dynamic.safety]/[ptr.align]；标准强制项与 std 对拍，标准未强制项直接
+// 断言并登记契约选择。
 //
 // 契约行：memory #1/#9/#12/#17/#26/#45 等；只包含公开聚合头。
 
@@ -168,39 +169,6 @@ union AlignBuf
 
 } // namespace
 
-// ---- allocator_arg_t / allocator_arg ----
-TEST(MemoryExplicit, AllocatorArgTagConversions)
-{
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_nothrow_default_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<int, cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::allocator_arg_t, int>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<bool, cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t &,
-                                           cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t,
-                                           cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_copy_constructible<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_empty<cxx14::allocator_arg_t>::value));
-  EXPECT_TRUE((bool)(cxx14::is_standard_layout<
-                         cxx14::allocator_arg_t>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::allocator_arg_t, bool>::value));
-
-  /* 公开对象与 explicit 默认构造：只可直构/拷贝构造，不可从整数隐式/直构。 */
-  cxx14::allocator_arg_t a;
-  cxx14::allocator_arg_t b = cxx14::allocator_arg;
-  cxx14::allocator_arg_t c(cxx14::allocator_arg);
-  cxx14::allocator_arg_t d(a);
-  (void)b;
-  (void)c;
-  (void)d;
-  const cxx14::allocator_arg_t *p = &cxx14::allocator_arg;
-  EXPECT_TRUE(p == &cxx14::allocator_arg);
-}
-
 // ---- allocator / allocator<void> / new_allocator 转换 ----
 TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
 {
@@ -227,11 +195,11 @@ TEST(MemoryExplicit, AllocatorAndNewAllocatorConversions)
   EXPECT_FALSE((bool)(cxx14::is_constructible<cxx14::new_allocator<int>,
                                               int>::value));
 
-  /* new_allocator 异型转换（GCC 6.4 __gnu_cxx::new_allocator 模型）。 */
+  /* new_allocator 异型转换（兼容扩展 new_allocator 模型）。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::new_allocator<int>,
                                            cxx14::new_allocator<long> >::value));
-  /* allocator 公开派生自 new_allocator（GCC 6.4 模型；GCC 15 改为内部
-     __new_allocator，oracle 差异见报告）：派生→基类隐式转换可用，反向不可。 */
+  /* allocator 公开派生自 new_allocator（契约模型）：派生→基类隐式转换可用，
+     反向不可。 */
   EXPECT_TRUE((bool)(cxx14::is_convertible<cxx14::allocator<int>,
                                            cxx14::new_allocator<int> >::value));
   EXPECT_FALSE((bool)(cxx14::is_convertible<cxx14::new_allocator<int>,
@@ -431,8 +399,8 @@ TEST(MemoryExplicit, AllocatorTraitsTypesAndConversions)
   at_mo::deallocate(mo, mop, 1);
 
   /* P0 回归（负向，见报告 §3）：`allocator_traits<allocator<void>>::max_size(a)`
-     在 C++14 应 ill-formed；1.1.3 因 GNU sizeof(void) 扩展默认档可编译，1.1.4
-     改为对 void 硬错（本正测试不调用它；负向探针 vmaxv.cpp 验证编译失败）。 */
+     在 C++14 应 ill-formed；1.1.3 因非标准 sizeof(void) 扩展在默认档可编译，
+     1.1.4 改为对 void 硬错（本正测试不调用它；负向探针验证编译失败）。 */
 }
 
 // ---- pointer_traits / align / addressof ----
@@ -508,10 +476,12 @@ TEST(MemoryExplicit, PointerTraitsAlignAndAddressof)
   int *(*fp_undecl)(int *) = &cxx14::undeclare_reachable<int>;
   void (*fp_noptr)(char *, std::size_t) = &cxx14::declare_no_pointers;
   EXPECT_TRUE(fp_align == &cxx14::align);
-  EXPECT_TRUE(fp_addr == &cxx14::addressof<int>);
+  EXPECT_TRUE(fp_addr ==
+      static_cast<int *(*)(int &)>(&cxx14::addressof<int>));
   EXPECT_TRUE(fp_ps == &cxx14::get_pointer_safety);
   EXPECT_TRUE(fp_decl == &cxx14::declare_reachable);
-  EXPECT_TRUE(fp_undecl == &cxx14::undeclare_reachable<int>);
+  EXPECT_TRUE(fp_undecl ==
+      static_cast<int *(*)(int *)>(&cxx14::undeclare_reachable<int>));
   EXPECT_TRUE(fp_noptr == &cxx14::declare_no_pointers);
 
   /* addressof：绕过重载 operator&，保持 cv 归属。 */

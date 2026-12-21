@@ -9,9 +9,9 @@
 // HUNT-R1-C1-03（中）：`forward_list::sort()` / `sort(comp)` 非稳定排序
 //（等值元素相对顺序整体反转）。
 //
-// 缺陷：GCC 6.4 基线归并的比较方向写成 `comp(*p, *q)`：等值时走 else 取 q，
+// 缺陷：本库基线归并的比较方向写成 `comp(*p, *q)`：等值时走 else 取 q，
 // 取走了后段元素 → 等值组反转。C++14 [forwardlist.ops] 与契约
-// container-sequences §1.5 #111 都要求 sort 稳定。GCC 15 的判据是
+// container-sequences §1.5 #111 都要求 sort 稳定；稳定判据是
 // `!comp(*q, *p)`（等值时优先取 p 侧 → 稳定）。
 //
 // 修复：归并分支改为 `!comp(*q, *p)`。
@@ -19,7 +19,7 @@
 // 回归判据：等键元素（默认 operator< 与自定义比较器两个入口）排序后必须
 // 保持原相对次序；list::sort 作为对照必须仍然稳定。
 //
-// 纯 C++98、只用 gtest 断言、无平台/编译器/语言标准分支。
+// 纯 C++98、只用 gtest 断言。
 
 #include <gtest/gtest.h>
 

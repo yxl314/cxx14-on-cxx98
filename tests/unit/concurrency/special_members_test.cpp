@@ -13,7 +13,7 @@
 //      1.1.3 起 future 的非 const 左值拷贝（原 auto_ptr 风格公开转移 B 边界）也封印，
 //      与 std 的 move-only 语义一致；
 //   2. 可拷贝对照项：shared_future、future_error、thread::id、锁标签/枚举包装；
-//   3. 默认构造 / 析构可用性（运行期构造-销毁 + trait）；
+//   3. 默认构造 / 析构可用性（运行期构造-销毁；trait 矩阵在 C++14 档）；
 //   4. 访问控制：future 的共享状态构造（std 为 private）不可从用户侧构造；
 //      once_flag 内部状态（std 为 private）由 1.1.3 从公开区移入 private；
 //   5. 封印后 future 的 prvalue / return-by-value 初始化与 tag 载体移动仍可用。
@@ -27,16 +27,6 @@
 
 namespace
 {
-
-// 断言：T 不是可拷贝的（拷贝构造/拷贝赋值，以及来自非 const/const 左值的构造均不可用）。
-template <typename T>
-void expect_move_only()
-{
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<T>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<T>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<T, T &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<T, const T &>::value));
-}
 
 struct Three
 {
@@ -53,34 +43,6 @@ struct OnceCallable
 };
 
 } // namespace
-
-// CONTRACT: concurrency:1
-TEST(ConcurrencySpecialMembers, MoveOnlyTypesAreNotCopyable)
-{
-  typedef cxx14::mutex M;
-  typedef cxx14::shared_timed_mutex STM;
-
-  expect_move_only<cxx14::thread>();
-  expect_move_only<cxx14::mutex>();
-  expect_move_only<cxx14::recursive_mutex>();
-  expect_move_only<cxx14::timed_mutex>();
-  expect_move_only<cxx14::recursive_timed_mutex>();
-  expect_move_only<cxx14::shared_timed_mutex>();
-  expect_move_only<cxx14::condition_variable>();
-  expect_move_only<cxx14::condition_variable_any>();
-  expect_move_only<cxx14::once_flag>();
-  expect_move_only<cxx14::unique_lock<M> >();
-  expect_move_only<cxx14::shared_lock<STM> >();
-  expect_move_only<cxx14::promise<int> >();
-  expect_move_only<cxx14::promise<int &> >();
-  expect_move_only<cxx14::promise<void> >();
-  expect_move_only<cxx14::packaged_task<int()> >();
-  expect_move_only<cxx14::packaged_task<int(int)> >();
-  /* 1.1.3 P0：future 的继承自非 const 左值的自动转移（原 B 边界）也封印。 */
-  expect_move_only<cxx14::future<int> >();
-  expect_move_only<cxx14::future<int &> >();
-  expect_move_only<cxx14::future<void> >();
-}
 
 // CONTRACT: concurrency:16 / #20
 TEST(ConcurrencySpecialMembers, CopyableControlsAndValueTypes)
@@ -99,30 +61,16 @@ TEST(ConcurrencySpecialMembers, CopyableControlsAndValueTypes)
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<cxx14::cv_status>::value));
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<cxx14::future_status>::value));
   EXPECT_TRUE((bool)(cxx14::is_copy_constructible<cxx14::future_errc>::value));
-  /* lock_guard 既不可默认构造也不可拷贝（引用成员 + private 拷贝）。 */
+  /* lock_guard 既不可默认构造也不可拷贝（引用成员 + private 拷贝）；
+     其可拷贝性 trait 见 C++14 档。 */
   EXPECT_FALSE((bool)(cxx14::is_default_constructible<cxx14::lock_guard<cxx14::mutex> >::value));
-  expect_move_only<cxx14::lock_guard<cxx14::mutex> >();
 }
 
 // CONTRACT: concurrency:1 / #7 / #11 / #15 / #17
-// 默认构造与析构：可默认构造的类型逐个运行期构造-销毁；默认构造矩阵与 C++14 一致。
+// 默认构造与析构：可默认构造的类型逐个运行期构造-销毁；默认构造 trait 矩阵
+// 与 C++14 一致，见 tests/cxx14/concurrency/concurrency_cxx14_traits_test.cpp。
 TEST(ConcurrencySpecialMembers, DefaultConstructibilityAndDestructors)
 {
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::thread>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::mutex>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::recursive_mutex>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::timed_mutex>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::recursive_timed_mutex>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::shared_timed_mutex>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::condition_variable>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::condition_variable_any>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::once_flag>::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::unique_lock<cxx14::mutex> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::shared_lock<cxx14::shared_timed_mutex> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::future<int> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::shared_future<int> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::promise<int> >::value));
-  EXPECT_TRUE((bool)(cxx14::is_default_constructible<cxx14::packaged_task<int()> >::value));
 
   /* 运行期构造/析构全家族（作用域退出即析构；无泄漏/崩溃即可）。 */
   {
@@ -207,13 +155,6 @@ TEST(ConcurrencySpecialMembers, AccessControlOfInternalState)
 TEST(ConcurrencySpecialMembers, FutureCopyPathsAreAllSealed)
 {
   typedef cxx14::future<int> fut;
-  EXPECT_FALSE((bool)(cxx14::is_copy_constructible<fut>::value));
-  EXPECT_FALSE((bool)(cxx14::is_copy_assignable<fut>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_constructible<fut, const fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_convertible<fut &, fut>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<fut &, fut &>::value));
-  EXPECT_FALSE((bool)(cxx14::is_assignable<fut &, const fut &>::value));
   /* tag 载体是唯一公开移动入口。 */
   EXPECT_TRUE((bool)(cxx14::is_constructible<fut,
                                    const cxx14::tag<fut> &>::value));

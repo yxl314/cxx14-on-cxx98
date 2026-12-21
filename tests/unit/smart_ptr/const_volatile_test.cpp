@@ -469,10 +469,10 @@ TEST(ConstVolatile, ConstDefaultDeleteAndBadWeakPtr)
 	const cxx14::default_delete<int[]> copied_array(array_deleter);
 	(void)copied_array;
 
-	const cxx14::bad_weak_ptr error;
+	const cxx14::bad_weak_ptr error = cxx14::bad_weak_ptr();
 	const char* text = error.what();
 	ASSERT_TRUE(text != 0);
-	EXPECT_FALSE(std::string(text).empty());
+	EXPECT_TRUE(text[0] != '\0');
 
 	bool caught = false;
 	try

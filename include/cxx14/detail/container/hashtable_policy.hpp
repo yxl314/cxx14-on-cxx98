@@ -1,6 +1,9 @@
 #ifndef CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP
 #define CXX14_DETAIL_CONTAINER_HASHTABLE_POLICY_HPP 1
 
+
+#include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/hashtable_policy.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -40,7 +43,7 @@
 // out-of-line 定义，本库 header-only 落为 inline。
 //
 // C++98 适配（每处另有行内标注）：
-//   noexcept/GCC 宏 → throw()；using 别名 → typedef；= default → { }；
+//   noexcept/GCC 宏 → CXX14_DETAIL_NOEXCEPT；using 别名 → typedef；= default → { }；
 //   nullptr → 0；C++11 完美转发 → const&；__aligned_buffer → detail::aligned_buffer；
 //   表达式 SFINAE 探测不保留，直接选 GCC 的 "..." 兜底分支；
 //   _Identity/_Select1st 用本库 C++98 模板形态。
@@ -199,7 +202,7 @@ using ::std::ptrdiff_t;
       typedef cxx14::integral_constant<bool, _Unique_keys> __unique_keys;
     };
 
-// 节点（GCC: bits/hashtable_policy.h，逐字保留；noexcept → throw()）
+// 节点（GCC: bits/hashtable_policy.h，逐字保留；noexcept → CXX14_DETAIL_NOEXCEPT）
   /**
    *  struct _Hash_node_base：节点包装。是否缓存 hash code 由 _Hashtable 的
    *  策略参数控制（如 string 场景可省一次哈希）。
@@ -209,10 +212,10 @@ using ::std::ptrdiff_t;
     _Hash_node_base* _M_nxt;
 
     _Hash_node_base()
-    throw() : _M_nxt() { }
+    CXX14_DETAIL_NOEXCEPT : _M_nxt() { }
 
     _Hash_node_base(_Hash_node_base* __next)
-    throw() : _M_nxt(__next) { }
+    CXX14_DETAIL_NOEXCEPT : _M_nxt(__next) { }
   };
 
   template<typename _Value>
@@ -224,22 +227,22 @@ using ::std::ptrdiff_t;
 
       _Value*
       _M_valptr()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return _M_storage._M_ptr(); }
 
       const _Value*
       _M_valptr() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return _M_storage._M_ptr(); }
 
       _Value&
       _M_v()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return *_M_valptr(); }
 
       const _Value&
       _M_v() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return *_M_valptr(); }
     };
 
@@ -253,7 +256,7 @@ using ::std::ptrdiff_t;
 
       _Hash_node*
       _M_next() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Hash_node*>(this->_M_nxt); }
     };
 
@@ -262,11 +265,11 @@ using ::std::ptrdiff_t;
     {
       _Hash_node*
       _M_next() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return static_cast<_Hash_node*>(this->_M_nxt); }
     };
 
-// 节点迭代器（GCC: bits/hashtable_policy.h，逐字保留；noexcept → throw()）
+// 节点迭代器（GCC: bits/hashtable_policy.h，逐字保留；noexcept → CXX14_DETAIL_NOEXCEPT）
   template<typename _Value, bool _Cache_hash_code>
     struct _Node_iterator_base
     {
@@ -275,12 +278,12 @@ using ::std::ptrdiff_t;
       __node_type*  _M_cur;
 
       _Node_iterator_base(__node_type* __p)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : _M_cur(__p) { }
 
       void
       _M_incr()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { _M_cur = _M_cur->_M_next(); }
     };
 
@@ -288,14 +291,14 @@ using ::std::ptrdiff_t;
     inline bool
     operator==(const _Node_iterator_base<_Value, _Cache_hash_code>& __x,
 	       const _Node_iterator_base<_Value, _Cache_hash_code >& __y)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return __x._M_cur == __y._M_cur; }
 
   template<typename _Value, bool _Cache_hash_code>
     inline bool
     operator!=(const _Node_iterator_base<_Value, _Cache_hash_code>& __x,
 	       const _Node_iterator_base<_Value, _Cache_hash_code>& __y)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return __x._M_cur != __y._M_cur; }
 
   template<typename _Value, bool __constant_iterators, bool __cache>
@@ -320,27 +323,27 @@ using ::std::ptrdiff_t;
 							reference;
 
       _Node_iterator()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : __base_type(0) { }
 
       explicit
       _Node_iterator(__node_type* __p)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : __base_type(__p) { }
 
       reference
       operator*() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return this->_M_cur->_M_v(); }
 
       pointer
       operator->() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return this->_M_cur->_M_valptr(); }
 
       _Node_iterator&
       operator++()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	this->_M_incr();
 	return *this;
@@ -348,7 +351,7 @@ using ::std::ptrdiff_t;
 
       _Node_iterator
       operator++(int)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	_Node_iterator __tmp(*this);
 	this->_M_incr();
@@ -373,32 +376,32 @@ using ::std::ptrdiff_t;
       typedef const _Value&				reference;
 
       _Node_const_iterator()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : __base_type(0) { }
 
       explicit
       _Node_const_iterator(__node_type* __p)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : __base_type(__p) { }
 
       _Node_const_iterator(const _Node_iterator<_Value, __constant_iterators,
 			   __cache>& __x)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       : __base_type(__x._M_cur) { }
 
       reference
       operator*() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return this->_M_cur->_M_v(); }
 
       pointer
       operator->() const
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       { return this->_M_cur->_M_valptr(); }
 
       _Node_const_iterator&
       operator++()
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	this->_M_incr();
 	return *this;
@@ -406,7 +409,7 @@ using ::std::ptrdiff_t;
 
       _Node_const_iterator
       operator++(int)
-      throw()
+      CXX14_DETAIL_NOEXCEPT
       {
 	_Node_const_iterator __tmp(*this);
 	this->_M_incr();
@@ -425,7 +428,7 @@ using ::std::ptrdiff_t;
     result_type
     operator()(first_argument_type __num,
 	       second_argument_type __den) const
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return __num % __den; }
   };
 
@@ -442,12 +445,12 @@ using ::std::ptrdiff_t;
   struct _Prime_rehash_policy
   {
     _Prime_rehash_policy(float __z = 1.0)
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     : _M_max_load_factor(__z), _M_next_resize(0) { }
 
     float
     max_load_factor() const
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { return _M_max_load_factor; }
 
     // Return a bucket size no smaller than n.
@@ -483,7 +486,7 @@ using ::std::ptrdiff_t;
 
     void
     _M_reset()
-    throw()
+    CXX14_DETAIL_NOEXCEPT
     { _M_next_resize = 0; }
 
     void

@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -13,7 +13,7 @@
 //          #29（bind<R> 显式结果类型，B 类 TR1 扩展）、
 //          #30（const operator() 0~8 元）、#31（成员指针自动包装）。
 // 只使用公开接口：<cxx14/functional/functional.hpp>。
-// 无平台/编译器分支：绑定实参均为具名左值（§2 差异 #4/#11 的 C++98 口径）。
+// 不依赖实现差异：绑定实参均为具名左值（§2 差异 #4/#11 的 C++98 口径）。
 
 #include <gtest/gtest.h>
 
@@ -222,8 +222,8 @@ TEST(FunctionalBind, BoundArgumentDecayAndReference)
 
   // 字符串字面量 decay 为 const char*（BUG-FUNCTIONAL-008 回归）。
   EXPECT_EQ(4, cxx14::bind(&functional_test::free_string_length, "abcd")());
-  EXPECT_EQ(4, cxx14::bind(&functional_test::free_string_length,
-                           std::string("wxyz"))());
+  const std::string wxyz("wxyz");
+  EXPECT_EQ(4, cxx14::bind(&functional_test::free_string_length, wxyz)());
 }
 
 // CONTRACT: functional:28
@@ -278,7 +278,7 @@ TEST(FunctionalBind, ExplicitResultType)
   EXPECT_EQ(28, cxx14::bind<int>(&functional_test::free_sum7,
                                  1, 2, 3, 4, 5, 6, 7)());
 
-  // R = void：调用表达式合法、返回值丢弃（对齐 libstdc++ __invoke_r<void>）。
+  // R = void：调用表达式合法、返回值丢弃（对齐 std 实现 __invoke_r<void>）。
   cxx14::bind<void>(&functional_test::free_sum2, 1, 2)();
   cxx14::bind<void>(&functional_test::free_sum1, 3)();
   cxx14::bind<void>(&functional_test::free_sum8, 1, 2, 3, 4, 5, 6, 7, 8)();

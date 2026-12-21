@@ -13,7 +13,7 @@
 //      拷贝赋值用户提供 → 非平凡可赋值、非 trivially copyable、析构平凡；
 //      拷贝代理仍指向同一位（运行期写穿验证）；
 //   2. 容器 `allocator_type`（cxx14::container::allocator / new_allocator 链）：
-//      拷贝赋值**平凡**（与 GCC 6.4 std::allocator 一致；1.1.3 修复），
+//      拷贝赋值**平凡**（与 C++14 std::allocator 一致；1.1.3 修复），
 //      拷贝构造/析构用户提供（非平凡，与 std 一致），空类型、可默认构造；
 //   3. `array`：保持聚合（无用户构造，`{{...}}` 聚合初始化可用）→ 元素平凡时
 //      trivially copyable / trivial / standard-layout；拷贝/赋值可用；
@@ -32,7 +32,7 @@
 // 契约行：container-sequences #1/#2（array 聚合/tuple 协议）、#20/#23（移动载体）、
 // container-associative #1/#2；证据矩阵见 docs/验证/1.1.3/container.md。
 // 只使用公开聚合头 <cxx14/container/container.hpp> 与
-// <cxx14/type_traits/type_traits.hpp>；纯 C++98，无平台/编译器/语言标准分支。
+// <cxx14/type_traits/type_traits.hpp>；纯 C++98。
 
 #include <gtest/gtest.h>
 
@@ -93,7 +93,7 @@ TEST(ContainerSpecialMembers, VectorBoolReferenceTrivialCopy)
 {
 	typedef BoolVector::reference Ref;
 
-	// 拷贝构造平凡：与 GCC 6.4 C++14 std::_Bit_reference（隐式拷贝构造）一致；
+	// 拷贝构造平凡：与 C++14 vector<bool>::reference 的隐式拷贝构造一致；
 	// 修复前为显式用户定义拷贝构造（非平凡，1.1.1 登记 P1）。
 	EXPECT_TRUE((cxx14::is_trivially_copy_constructible<Ref>::value));
 	EXPECT_TRUE((cxx14::is_trivially_move_constructible<Ref>::value));
@@ -149,7 +149,7 @@ void check_allocator_type()
 TEST(ContainerSpecialMembers, AllocatorTypeTrivialCopyAssignment)
 {
 	// 容器默认分配器（cxx14::container::allocator<T>，memory 模块经 using 转发
-	// 为 cxx14::allocator）：拷贝赋值平凡，与 GCC 6.4 std::allocator 一致；
+	// 为 cxx14::allocator）：拷贝赋值平凡，与 C++14 std::allocator 一致；
 	// 修复前用户定义 operator= 使其非平凡（1.1.3 修复）。
 	check_allocator_type<IntVector>();
 	check_allocator_type<BoolVector>();

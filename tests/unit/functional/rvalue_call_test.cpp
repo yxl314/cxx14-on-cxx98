@@ -1,6 +1,6 @@
 // Copyright (C) 2026 yxl <yxl3.14@qq.com>
-// SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
-// 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
+// SPDX-License-Identifier: GPL-3.0-or-later WITH @@参考实现EXC@@-3.1
+// 本文件为本仓库原创实现（未改造自 参考实现 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
@@ -50,6 +50,24 @@ int call_const1(const _Binder &b, _A1 &a1)
 {
   return b(a1);
 }
+
+// 有状态可调用体：内部状态 calls 决定返回值，外部计数器/参数槽可观测目标副作用。
+struct ObservedStatefulUnary
+{
+  typedef int result_type;
+  int calls;
+  int *observed_calls;
+  int *last_arg;
+  ObservedStatefulUnary(int *calls_out, int *arg_out)
+      : calls(0), observed_calls(calls_out), last_arg(arg_out) { }
+  int operator()(int __a1)
+  {
+    ++calls;
+    ++*observed_calls;
+    *last_arg = __a1;
+    return __a1 + calls;
+  }
+};
 
 // 嵌套 bind 用例的外层取反函数对象。
 struct Negate
@@ -204,10 +222,13 @@ TEST(FunctionalRValueCall, BindNestedRvalueArguments)
 TEST(FunctionalRValueCall, BindMemberDataConstObject)
 {
   const Widget widget;
-  const int &read_only = cxx14::bind(&Widget::value,
-                                     cxx14::placeholders::_1)(widget);
-  EXPECT_EQ(20, read_only);
-  EXPECT_TRUE(&read_only == &widget.value);
+  // 用指针接收返回引用（取地址要求实参为左值引用返回；地址即成员地址），
+  // 避免 GCC 13 -Wdangling-reference 对「临时 binder 调用的 const 引用返回」
+  // 误判（成员地址本身来自 const widget，不来自 binder 临时量）。
+  const int *read_only = &cxx14::bind(&Widget::value,
+                                      cxx14::placeholders::_1)(widget);
+  EXPECT_EQ(20, *read_only);
+  EXPECT_TRUE(read_only == &widget.value);
 
   // 非 const 对象仍返回可写引用。
   Widget mutable_widget;
@@ -282,6 +303,28 @@ TEST(FunctionalRValueCall, FunctionRvalueObjectAndArguments)
 // 传入后按值接收，目标状态副作用保留（bind 语义不因实参类别改变）。
 TEST(FunctionalRValueCall, BindStatefulTargetRvalueArguments)
 {
-  cxx14::bind(functional_test::MutableUnary(),
-              cxx14::placeholders::_1)(5);
+  // 目标内部状态 calls 随每次右值实参调用递增：5+1=6、6+2=8。若 bind 未保留
+  // 目标状态，第二次返回 7；若右值实参未被接收，返回值与参数不符。
+  typedef cxx14::_Bind<functional_test::MutableUnary(cxx14::_Placeholder<1>)>
+      mutable_binder_type;
+  mutable_binder_type mutable_bound =
+      cxx14::bind(functional_test::MutableUnary(),
+                  cxx14::placeholders::_1);
+  EXPECT_EQ(6, mutable_bound(5));
+  EXPECT_EQ(8, mutable_bound(6));
+
+  // 外部计数与最近实参槽在调用后可直接读取，锁定副作用保留与参数接收语义。
+  int calls = 0;
+  int last_arg = -1;
+  typedef cxx14::_Bind<ObservedStatefulUnary(cxx14::_Placeholder<1>)>
+      observed_binder_type;
+  observed_binder_type observed_bound =
+      cxx14::bind(ObservedStatefulUnary(&calls, &last_arg),
+                  cxx14::placeholders::_1);
+  EXPECT_EQ(6, observed_bound(5));
+  EXPECT_EQ(1, calls);
+  EXPECT_EQ(5, last_arg);
+  EXPECT_EQ(8, observed_bound(6));
+  EXPECT_EQ(2, calls);
+  EXPECT_EQ(6, last_arg);
 }

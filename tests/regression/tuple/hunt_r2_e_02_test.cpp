@@ -32,7 +32,7 @@
 // 回归判据：上述 trait 与 std 对齐（0/1 双向），SFINAE 分派回退 `...`；
 // 同时合法构造/转换/赋值/默认构造（1 的一方）不回退。
 //
-// 纯 C++98、只用公开聚合头、无平台/编译器/语言标准分支。
+// 纯 C++98、只用公开聚合头。
 
 #include <gtest/gtest.h>
 
@@ -49,7 +49,7 @@ struct empty
 };
 
 // SFINAE 观测点：按 is_convertible 二选一（等价于“可行/回退”重载分派；
-// 不用省略号兜底——C++98/Clang 严格档禁止把非 POD 实参传给可变参数函数）。
+// 不用省略号兜底——C++98 严格档禁止把非 POD 实参传给可变参数函数）。
 template <typename T>
 typename cxx14::enable_if<
     cxx14::is_convertible<T, cxx14::tuple<int, int> >::value, int>::type
@@ -131,12 +131,12 @@ TEST(TupleRegression, HuntR2E02ConversionAssignTraitsMatchStd)
 //
 // 注 1：默认构造的 is_default_constructible 对齐属 C++98 语言边界（无函数模板
 // 默认模板实参/无 =delete，零参 ctor 的参与无法做依赖元素的 SFINAE；退化写法
-// 在 Clang 上是硬错误），保持无约束并在 tuple.md 登记 B 边界，故此处不锁
+// 上是硬错误），保持无约束并在 tuple.md 登记 B 边界，故此处不锁
 // is_default_constructible<tuple<NoDef>> 的值。
-// 注 2：无内建 is_constructible 的老编译器档，库对**类元素目标**的参与判定
-// 退化为宽松（B 类近似，见 tuple.hpp 的 __tuple_safe_probe_target 注释），
+// 注 2：对**类元素目标**的参与判定，库采用不依赖内建 is_constructible 的探针
+// 近似（B 类近似，见 tuple.hpp 的 __tuple_safe_probe_target 注释），
 // 本用例因此用非类元素目标（int <- empty）锁定「逐元素可构造性约束」这一
-// 修复机制（该形态在精确档与老编译器近似档都应与 std 同为 0）。
+// 修复机制（该形态在精确判定下应与 std 同为 0）。
 // ---------------------------------------------------------------------------
 // REGRESSION: HUNT-R2-E-02
 TEST(TupleRegression, HuntR2E02ForwardConstructTraitsMatchStd)

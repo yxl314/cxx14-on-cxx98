@@ -8,7 +8,7 @@
 // uses_allocator 偏特化（A 类）。
 //
 // 标准依据：C++14 [futures.promise]/[futures.task]/[allocator.uses] 与 LWG 2095
-// （promise/packaged_task 的 uses-allocator 构造）；参考面 GCC 6.4 <future>。
+// （promise/packaged_task 的 uses-allocator 构造）；参考面 C++14 <future>。
 // 契约行：docs/test-contract/concurrency.md #27 / #28 / #29。
 //
 // 证据口径：

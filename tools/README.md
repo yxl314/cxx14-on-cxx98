@@ -34,9 +34,9 @@ tools/
 | 脚本 | 检查 | 常用调用 |
 |---|---|---|
 | `tools_audit.py` | tools/ 自身质量：CPD 重复代码（jscpd/pmd cpd）+ PMD-lite（函数长度/复杂度/嵌套/裸 except/eval/通配 import/重复函数体/超长行）。CPD 外部工具缺失时显式 SKIP（退出 77，不判失败；`--cpd-missing-ok` 改为 0，供旧 CTest）；工具存在时严格判 FAIL。`--profile tests` 对 `tools/tests` 使用同阈值、无例外 | `--repo . --gate [--profile gate|report|tests] [--cpd-missing-ok] [--selftest]` |
-| `test_purity.py` | 测试纯净度（新规范机器化）：R1 只许伞头/模块聚合头、R2 无平台/编译器/标准分支（唯一例外：`#if defined(<能力宏>) && <能力宏>` 精确形态，宏名由 profile `test.purity_capability_guards` 声明）、R3 无系统/平台头、R4 无相对/绝对 include、R5 gtest 纪律（无 main/跳过/恒真断言）、R6 非空测试、R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关、R8 不引用已删资产。扫描范围含 `tests/unit`、`tests/integration`、`tests/regression`（profile `test.regression_dir`）、`tests/cxx14`（profile `test.std14_dir`，C++14 标准模式目录，同一 R1–R8 纪律、不放宽）与 `tests/negative` | `--repo . --gate [--module m] [--selftest]` |
-| `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/unit/**`、`tests/integration/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 标记载体均 FAIL）。**刻意不扫** `tests/regression`：回归用例用 `// REGRESSION:` 标记，不参与契约行覆盖统计 | `--repo . [--module m] [--json] [--selftest]` |
-| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记集合 ↔ `tests/unit|integration|regression/**/*_test.cpp` 期望集合（源未登记/幽灵登记/infra 门禁未登记均 FAIL；回归目录不是对账盲区；不再做 oracle 真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 不支持时源存在但未注册不算漏登记，注册了却未登记/不支持却登记均 FAIL）。`--exclude <TU>` 与 `CXX14_SANITIZER_SAFE=ON` 的注册层排除同步（只排除显式登记项，不掩盖其它未登记） | `--repo . --build-dir <dir> --cxx <c++> --gate [--exclude <TU>] [--no-compile] [--selftest]` |
+| `test_purity.py` | 测试纯净度（铁面规则机器化，详见 `docs/铁面测试规范.md` 与 `tests/README.md`）：R1 include 白名单（公开聚合头/标准头/gtest/本地 helper；`tests/support` 仅档案白名单）；R2 禁条件编译（仅 include guard 形态与 `allocator_replacement_spec.hpp` 固定 `_MSC_VER` 分配器兼容分支豁免）、`#pragma` 与平台/编译器/标准探测标识符；R3 禁系统/平台头；R4 禁相对/绝对 include；R5 gtest 纪律（无 main/跳过/恒真恒假断言）；R6 每个 gtest TU 至少 1 个 TEST 且每个 TEST 体内至少 1 条断言（直接断言或经本地无条件断言 helper 传递）；R7 负向用例 NEG-EXPECT/NEG-LINE 措辞无关；R8 禁已删资产；R9 禁测试侧分档/能力/配置宏与静默弱化（常量条件、弱化布尔、空断言/空操作宏、宏内条件/跳过/提前 return、TEST 内提前 return；无条件断言 helper 合法）；R10 非 `tests/cxx14` 断言禁 `std::` oracle（仅数据/异常类型白名单）；R11 非 `tests/cxx14` 禁 oracle 标准头；R12 using 规则；R13 测试 README 禁残留旧规则词；R14 禁内部实现引用（`CXX14_DETAIL_*`/`cxx14::detail::`）；R15 `tests/CMakeLists.txt` 禁编译器/平台条件、测试专用旗标/宏注入、探测辅助命令与已废裁剪开关，profile 禁旧键；R16 构建层测试参数：`cmake/cxx14_cmake_compat.cmake` 禁测试目标基线告警/优化/位宽旗标与测试侧宏注入。扫描 `tests/**/*.cpp`、`tests/**/*.hpp`（含 support/本地 helper）、`tests/unit|integration|regression|cxx14|negative`、`tests/CMakeLists.txt`、`tests/README.md`、`tests/cxx14/README.md`、compat helper 与 profile | `--repo . --gate [--module m] [--json] [--selftest]` |
+| `check_contract_refs.py` | 契约覆盖对账：`docs/test-contract/*.md` §1 的 A/B 契约行 ↔ `tests/unit/**`、`tests/integration/**`、`tests/cxx14/**` 的 `// CONTRACT: <stem>:<row>` 标记（未覆盖行/幽灵标记/无 TEST 的标记载体均 FAIL）。**刻意不扫** `tests/regression`：回归用例用 `// REGRESSION:` 标记，不参与契约行覆盖统计；`tests/cxx14/**` 标记可覆盖真实 A/B 行（C++14 标准模式对拍证据） | `--repo . [--module m] [--json] [--selftest]` |
+| `fake_green_guard.py` | 反假绿：构建目录 CTest 登记 ↔ 测试源预期集合（A 构建目录/登记数；B 源未登记 FAIL；C 幽灵登记 FAIL；D infra 门禁未登记 FAIL；E 源全归属——unit/integration/regression（及 C++14 启用时 cxx14）每个 `.cpp` 必须归属测试目标或同目录 `<stem>_test.cpp` 辅助 TU，孤立源 FAIL；F CMakeCache 禁 `CXX14_TEST_*`/`CXX14_TT_*`/`CXX14_EXPECT_TRAIT_*`/`CXX14_STD14_A*`/`MOVE_*`/`NOTHROW_*`/`VALUE_*`/`CXX14_CHRONO_HAS_*`/`CXX14_HAS_*`/`CXX14_GTHREAD_*` 测试侧注入；G 不再有 `--exclude`/按 sanitizer/编译器裁剪，不做 oracle 配对或真编译）。`tests/cxx14/**` 按构建目录内部 cache `CXX14_STD14_TESTS_ENABLED` **条件对账**（C++14 未启用时源存在不要求登记；启用时一对一，注册不一致均 FAIL） | `--repo . --build-dir <dir> --cxx <c++> --gate [--no-compile] [--selftest]` |
 | `probe_std_deps.py` | S1–S12 标准库依赖/纯净度总扫。S7（`nm -u`）区分真实宿主符号泄漏（`__gnu_cxx`/`_GLIBCXX` 专有扩展，任何平台 FAIL[A]）与 MinGW 宿主 libstdc++ 实现差异（登记 FAIL[C] 未验证、默认不计 FAIL）；`--strict-c` 恢复 C 类计 FAIL | `--repo . [--strict-c] [--selftest]` |
 | `run_negative_tests.py` | 负向用例：必须编译失败 + `NEG-EXPECT`/`NEG-LINE`/`NEG-ALLOW-LINE` 规格。编译用 `-c -o <devnull>`（不是 `-fsyntax-only`）：老 GCC（4.4/5.4）的 `-fsyntax-only` 不实例化函数模板体，会把模板体内约束失败误判为 COMPILED | `--repo . --cxx <c++> --jobs N [--gate] [--selftest]` |
 | `layer_guard.py` | 头文件分层依赖规则（tools/config/layer_rules.json） | `--repo . --gate` |
@@ -122,25 +122,50 @@ CTest 侧：CMake ≥ 3.9 用 `SKIP_RETURN_CODE 77` 把退出 77 记成 `Skipped
 
 ## C++14 标准模式测试（`tests/cxx14/`）的门禁事实
 
-`type_traits` 模块的**标准版本分支**（platform 层 `#if __cplusplus >= 201103L`；
-旧 MSVC 配合 `_MSVC_LANG`）只在 C++14 标准模式下编译时生效，其测试单独放在
-`tests/cxx14/`（源文件级 `-std=c++14` 覆盖全局 `-std=c++98`；旧编译器自动不注册）。
-门禁侧需要知道的项目事实全部在 `tools/gate/profiles/cxx14.json`：
+`tests/cxx14/**` 是唯一允许与 C++14 `std` 做精确对拍（`noexcept(...)`、
+`std::is_nothrow_*`、trait/值/异常/hash/容器与算法结果等）的目录；`tests/unit`、
+`tests/integration`、`tests/regression`（`-std=c++98`）的断言不得以 `std` 作 oracle
+（`std` 只作输入数据/异常类型白名单）。`tests/cxx14/**` 只由构建层「编译器支持
+C++14 标准模式」语言能力门决定是否注册：`-DCXX14_ENABLE_CXX14_TESTS=AUTO|ON|OFF`
+（`AUTO` 默认；`ON` 探测失败配置期 FATAL_ERROR；`OFF` 不注册），探测函数为
+`cmake/cxx14_cmake_compat.cmake` 的 `cxx14_detect_cxx14_language()`；不向测试源码
+注入标准版本号/能力位/编译器信息，测试源码不得写条件分支适配。C++98 测试在五机
+（含 centos6）全部注册；C++14 对拍在通过语言能力门的机器（ubuntu26/macOS/win11/pad）
+注册并执行同一源码、同一断言集（centos6 不支持 C++14 不注册，而非跳过或弱化断言），
+即全矩阵（五机）同源同断言（C++98 测试五机全量；C++14 对拍在支持 C++14 标准模式的
+机器全量注册同一源码同一断言集）。
+
+门禁侧需要知道的项目事实集中在 `tools/gate/profiles/cxx14.json` 的 `test` 段：
 
 ```json
 "test": {
   "std14_dir": "tests/cxx14",
   "std14_cache_option": "CXX14_STD14_TESTS_ENABLED",
-  "std14_labels": ["cxx14_public", "cxx14_std14"]
+  "std14_labels": ["cxx14_public", "cxx14_std14"],
+  "support_allowed_headers": ["support/timing_handshake.hpp", "support/allocator_replacement_spec.hpp"],
+  "oracle_headers": ["algorithm", "functional", "type_traits", "numeric", "..."],
+  "std_oracle_allowlist": ["size_t", "string", "vector", "..."],
+  "stale_doc_tokens": ["..."]
 }
 ```
 
-- `std14_dir`：`test_purity.py` 纳入扫描（R1–R8 同一纪律，**不因目录放宽规则**；
-  标准档自检由 CMake 注入 `CXX14_TEST_STD_LEVEL`，测试源码不写
-  `__cplusplus`/`_MSVC_LANG` 探测宏）；`fake_green_guard.py` 纳入条件对账。
-- `std14_cache_option`：CMake 在 `tests/CMakeLists.txt` 给出的注册决策（INTERNAL
+- `std14_dir`：`test_purity.py` 纳入 R1–R16 同一纪律扫描（仅 R10/R11/R12 因对拍
+  目的放开 `std::` oracle 用法；条件分支、探测宏、测试侧宏、弱化、内部实现引用
+  一视同仁，不因目录放宽）；`fake_green_guard.py` 纳入条件对账。
+- `std14_cache_option`：CMake 在 `tests/CMakeLists.txt` 写出的注册决策（INTERNAL
   cache），fake_green 据此决定是否要求 `tests/cxx14/**` 的源必须一对一登记。
 - `std14_labels`：注册标签（`cxx14_public` 让覆盖率构建收进这些 TU）。
+- `support_allowed_headers`/`oracle_headers`/`std_oracle_allowlist`/
+  `stale_doc_tokens`：`tests/support` 白名单、非 C++14 测试禁 include 的 oracle
+  标准头、非 C++14 断言允许的 `std::` 数据/异常类型、旧规则词表（R13）。
+- 语言能力门探针（`cxx14_detect_cxx14_language()`，位于构建层
+  `cmake/cxx14_cmake_compat.cmake`）与 `tests/cxx14/**` 的源文件级 `-std=c++14`
+  均由构建层 helper 施加；`tests/CMakeLists.txt` 只读取注册结果、GLOB 目标、标签
+  与门禁，无编译器/平台条件、无测试侧宏注入（R15）。
+- **R16 构建层测试参数**：`cmake/cxx14_cmake_compat.cmake` 不得为测试目标施加
+  任何按编译器/版本的告警或优化基线旗标（`-Wno-*`、`/wd*`、`-fno-*`、
+  `-m32/-m64`、测试侧宏注入、`apply_test_baseline` 基线钩子）。R16 门禁审该
+  compat helper；测试 CMake、测试源码与 helper 零编译器/平台旗标。
 
 ## 设计约定（新增/修改工具时遵守）
 

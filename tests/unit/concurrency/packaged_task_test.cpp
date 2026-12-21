@@ -16,7 +16,6 @@
 #include <cxx14/concurrency/concurrency.hpp>
 #include <cxx14/move/move.hpp>
 
-#include <stdexcept>
 
 namespace
 {
@@ -64,14 +63,14 @@ struct AddressOut
 struct ThrowTask
 {
   typedef void result_type;
-  void operator()() const { throw std::runtime_error("task boom"); }
+  void operator()() const { throw 1; }
 };
 
 // 非 void 结果形态的抛异常任务：覆盖非 void _Task_setter 的 catch 分支。
 struct ThrowIntTask
 {
   typedef int result_type;
-  int operator()() const { throw std::runtime_error("task int boom"); }
+  int operator()() const { throw 1; }
 };
 
 struct BumpTask
@@ -278,7 +277,7 @@ TEST(PackagedTask, ExceptionPropagatesThroughFuture)
   cxx14::packaged_task<void()> task((ThrowTask()));
   cxx14::future<void> f = task.get_future();
   task();
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
 }
 
 // CONTRACT: concurrency:18
@@ -288,7 +287,7 @@ TEST(PackagedTask, NonVoidExceptionPropagatesThroughFuture)
   cxx14::packaged_task<int()> task((ThrowIntTask()));
   cxx14::future<int> f = task.get_future();
   task();
-  EXPECT_THROW(f.get(), std::runtime_error);
+  EXPECT_THROW(f.get(), int);
 }
 
 // CONTRACT: concurrency:18

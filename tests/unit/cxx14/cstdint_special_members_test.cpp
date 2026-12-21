@@ -36,7 +36,7 @@
 // 全部 28 个别名；逐个别名验证对象模型与特殊成员属性（与 std 对拍）。
 // （探针矩阵：16 个代表类型 × 42 项 trait，std C++14 与 cxx14 逐值 0 差异。）
 
-#define CXX14_CSTDINT_ASSERT_SCALAR(T)                                         \
+#define CSTDINT_ASSERT_SCALAR(T)                                         \
   CXX14_STATIC_ASSERT((cxx14::is_integral<cxx14::T>::value), cstdint_int_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_scalar<cxx14::T>::value), cstdint_scalar_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_arithmetic<cxx14::T>::value), cstdint_arith_##T); \
@@ -60,7 +60,7 @@
   CXX14_STATIC_ASSERT((cxx14::is_trivially_copyable<cxx14::T>::value), cstdint_tc_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_standard_layout<cxx14::T>::value), cstdint_sl_##T)
 
-#define CXX14_CSTDINT_ASSERT_SPECIAL_MEMBERS(T)                               \
+#define CSTDINT_ASSERT_SPECIAL_MEMBERS(T)                               \
   CXX14_STATIC_ASSERT((cxx14::is_default_constructible<cxx14::T>::value), sm_dc_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_copy_constructible<cxx14::T>::value), sm_cc_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_move_constructible<cxx14::T>::value), sm_mc_##T); \
@@ -80,38 +80,38 @@
   CXX14_STATIC_ASSERT((cxx14::is_nothrow_move_assignable<cxx14::T>::value), sm_nma_##T); \
   CXX14_STATIC_ASSERT((cxx14::is_nothrow_destructible<cxx14::T>::value), sm_ndt_##T)
 
-#define CXX14_CSTDINT_ASSERT_ALL(T)                                           \
-  CXX14_CSTDINT_ASSERT_SCALAR(T);                                             \
-  CXX14_CSTDINT_ASSERT_SPECIAL_MEMBERS(T)
+#define CSTDINT_ASSERT_ALL(T)                                           \
+  CSTDINT_ASSERT_SCALAR(T);                                             \
+  CSTDINT_ASSERT_SPECIAL_MEMBERS(T)
 
-CXX14_CSTDINT_ASSERT_ALL(int8_t);
-CXX14_CSTDINT_ASSERT_ALL(int16_t);
-CXX14_CSTDINT_ASSERT_ALL(int32_t);
-CXX14_CSTDINT_ASSERT_ALL(int64_t);
-CXX14_CSTDINT_ASSERT_ALL(uint8_t);
-CXX14_CSTDINT_ASSERT_ALL(uint16_t);
-CXX14_CSTDINT_ASSERT_ALL(uint32_t);
-CXX14_CSTDINT_ASSERT_ALL(uint64_t);
-CXX14_CSTDINT_ASSERT_ALL(int_least8_t);
-CXX14_CSTDINT_ASSERT_ALL(int_least16_t);
-CXX14_CSTDINT_ASSERT_ALL(int_least32_t);
-CXX14_CSTDINT_ASSERT_ALL(int_least64_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_least8_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_least16_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_least32_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_least64_t);
-CXX14_CSTDINT_ASSERT_ALL(int_fast8_t);
-CXX14_CSTDINT_ASSERT_ALL(int_fast16_t);
-CXX14_CSTDINT_ASSERT_ALL(int_fast32_t);
-CXX14_CSTDINT_ASSERT_ALL(int_fast64_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_fast8_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_fast16_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_fast32_t);
-CXX14_CSTDINT_ASSERT_ALL(uint_fast64_t);
-CXX14_CSTDINT_ASSERT_ALL(intptr_t);
-CXX14_CSTDINT_ASSERT_ALL(uintptr_t);
-CXX14_CSTDINT_ASSERT_ALL(intmax_t);
-CXX14_CSTDINT_ASSERT_ALL(uintmax_t);
+CSTDINT_ASSERT_ALL(int8_t);
+CSTDINT_ASSERT_ALL(int16_t);
+CSTDINT_ASSERT_ALL(int32_t);
+CSTDINT_ASSERT_ALL(int64_t);
+CSTDINT_ASSERT_ALL(uint8_t);
+CSTDINT_ASSERT_ALL(uint16_t);
+CSTDINT_ASSERT_ALL(uint32_t);
+CSTDINT_ASSERT_ALL(uint64_t);
+CSTDINT_ASSERT_ALL(int_least8_t);
+CSTDINT_ASSERT_ALL(int_least16_t);
+CSTDINT_ASSERT_ALL(int_least32_t);
+CSTDINT_ASSERT_ALL(int_least64_t);
+CSTDINT_ASSERT_ALL(uint_least8_t);
+CSTDINT_ASSERT_ALL(uint_least16_t);
+CSTDINT_ASSERT_ALL(uint_least32_t);
+CSTDINT_ASSERT_ALL(uint_least64_t);
+CSTDINT_ASSERT_ALL(int_fast8_t);
+CSTDINT_ASSERT_ALL(int_fast16_t);
+CSTDINT_ASSERT_ALL(int_fast32_t);
+CSTDINT_ASSERT_ALL(int_fast64_t);
+CSTDINT_ASSERT_ALL(uint_fast8_t);
+CSTDINT_ASSERT_ALL(uint_fast16_t);
+CSTDINT_ASSERT_ALL(uint_fast32_t);
+CSTDINT_ASSERT_ALL(uint_fast64_t);
+CSTDINT_ASSERT_ALL(intptr_t);
+CSTDINT_ASSERT_ALL(uintptr_t);
+CSTDINT_ASSERT_ALL(intmax_t);
+CSTDINT_ASSERT_ALL(uintmax_t);
 
 // 运行期用例：访问控制（公开名可用）+ 标量值语义（拷贝/移动/默认初始化/赋值）。
 TEST(CstdintSpecialMembers, PublicNamesAndScalarValueSemantics)
@@ -124,8 +124,10 @@ TEST(CstdintSpecialMembers, PublicNamesAndScalarValueSemantics)
   cxx14::int_fast16_t if16 = 5;
   cxx14::uint_least32_t ul32 = 6;
   {
-    /* 访问控制：公开别名经 using-directive 亦可无歧义使用。 */
-    using namespace cxx14;
+    /* 访问控制：公开别名经 using-declaration 亦可无歧义使用。
+       旧 GCC 4.4 对 using-directive 与宿主同名别名误报歧义，故改用 using-declaration。 */
+    using cxx14::int32_t;
+    using cxx14::uint64_t;
     int32_t ux = 7;
     uint64_t uy = 8;
     EXPECT_EQ(7, static_cast<int>(ux));
