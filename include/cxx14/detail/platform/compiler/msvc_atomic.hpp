@@ -244,12 +244,14 @@ struct width_ops<8>
 		_ReadWriteBarrier();
 		return _v;
 #else
-		// 32 位 x86：普通 64 位读可能被拆成两次 32 位读；cmpxchg8b 保证原子。
+		// 32 位 x86：普通 64 位读可能被拆成两次 32 位读；cmpxchg8b 保证原子，
+		// 但它会写入目标地址，对 constexpr 全局对象（MSVC 放入只读节）会触发
+		// 访问违例。改用 MSVC 的 ISO volatile 64 位读内建（std::atomic 同一路径）。
 		_ReadWriteBarrier();
-		s_t _r = _InterlockedCompareExchange64(
-		    reinterpret_cast<volatile s_t*>(const_cast<void*>(_p)), 0, 0);
+		u_t _v = bit_cast<u_t>(__iso_volatile_load64(
+		    reinterpret_cast<const volatile __int64*>(_p)));
 		_ReadWriteBarrier();
-		return bit_cast<u_t>(_r);
+		return _v;
 #endif
 	}
 

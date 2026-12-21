@@ -32,6 +32,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 
 // GCC 4.4 的 -Wstrict-aliasing 对 GCC 原始 atomic_base.h 的指针类型双关
 // （CXX14_ATOMIC_RAW_FETCH_ADD 等把 _PTp** 视作 char** 做指针算术）会误报；GCC 6.4 源码
@@ -64,7 +65,8 @@ CXX14_SYSTEM_HEADER
  *   GCC 6.4 volatile 重载把 volatile 指针交给同一原子内建的可观察语义一致）。
  * 后端（detail 层）：__atomic_*（GCC>=4.7/Clang）> __sync_*（GCC>=4.1）> MSVC
  *   _Interlocked* > 锁池；无内建时同名 shim 路由，见「后端原语」「B 边界」注释。
- * C++98 词汇映射：noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->inline、alignas(...) 删除；
+ * C++98 词汇映射：noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->CXX14_DETAIL_CONSTEXPR（C++14+
+ *   落成 constexpr、C++98/C++11 展开为空；1.1.6 起值构造与指针基类 _M_type_size 走该宏）、alignas(...) 删除；
  *   `= delete` 改私有未定义、`= default` 改显式初始化（文件内逐处标注）。
  */
 
@@ -79,8 +81,9 @@ CXX14_SYSTEM_HEADER
 /* 后端选择与无锁属性宏在 detail/platform/compiler/atomic_backend.hpp；本头只消费归一化结果。 */
 #include <cxx14/detail/platform/platform.hpp>
 
-/* 纯 C++98 词汇适配：上游 GCC 6.4 源码里的 C++11 关键字 token 已在代码中无条件改写
- * （noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->inline、alignas(...) 删除、alignof 无使用），头内不再宏化关键字。 */
+/* 纯 C++98 词汇适配：上游 GCC 6.4 源码里的 C++11 关键字 token 经平台宏映射
+ * （noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->CXX14_DETAIL_CONSTEXPR、alignas(...) 删除、alignof 无使用），
+ * 头内不直接写标准版本分支或裸 C++11 关键字。 */
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
 /* C 类不提供 atomic_char16_t/atomic_char32_t：C++98 无该类型，也不用宏伪造标准类型名。 */
 
@@ -1301,7 +1304,9 @@ using namespace detail::atomic_builtin_shim;
       CXX14_ATOMIC_BASE() CXX14_DETAIL_NOEXCEPT : _M_i() { }
 
       // Requires __int_type convertible to _M_i.
-      inline CXX14_ATOMIC_BASE(__int_type __i) CXX14_DETAIL_NOEXCEPT : _M_i (__i) { }
+      // 1.1.6：C++14 [atomics.types.generic]/3 要求 atomic 特化具备 constexpr 值构造；
+      // GCC 6.4 bits/atomic_base.h:256 __atomic_base(_IntTp) 亦为 constexpr。
+      CXX14_DETAIL_CONSTEXPR inline CXX14_ATOMIC_BASE(__int_type __i) CXX14_DETAIL_NOEXCEPT : _M_i (__i) { }
 
       /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（见 volatile 区）。
        * C++98 [stmt.switch]/2 要求“恰有一个到整型/枚举的转换函数”；双份
@@ -1542,9 +1547,10 @@ using namespace detail::atomic_builtin_shim;
 
       // 静态断言"指针算术需要完整对象类型"（std 同样 ill-formed；C++98 无 static_assert，
       // 用含 static_check 的编译期断言，负向用例依赖）。
-      // C++11 兼容：C++11 constexpr 函数体只允许单条 return（函数内 enum 是 C++14 扩展），
-      // 本函数不参与常量表达式；去掉 constexpr 后语义/布局/诊断面不变。
-      ptrdiff_t
+      // 1.1.6：GCC 6.4 bits/atomic_base.h:573/576 __atomic_base<_PTp*>::_M_type_size 为 constexpr；
+      // 函数体内局部 enum 是 C++14 扩展，C++14+ 档经 CXX14_DETAIL_CONSTEXPR 恢复 constexpr，
+      // C++98/C++11 档宏为空（C++11 constexpr 单 return 限制）；语义/布局/诊断面不变。
+      CXX14_DETAIL_CONSTEXPR ptrdiff_t
       _M_type_size(ptrdiff_t __d) const
       {
 	enum
@@ -1562,7 +1568,9 @@ using namespace detail::atomic_builtin_shim;
       CXX14_ATOMIC_BASE() CXX14_DETAIL_NOEXCEPT : _M_p() { }
 
       // Requires __pointer_type convertible to _M_p.
-      inline CXX14_ATOMIC_BASE(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_p (__p) { }
+      // 1.1.6：C++14 [atomics.types.generic]/3；GCC 6.4 bits/atomic_base.h:587
+      // __atomic_base(_PTp*) 为 constexpr。
+      CXX14_DETAIL_CONSTEXPR inline CXX14_ATOMIC_BASE(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_p (__p) { }
 
       /* 1.1.4：转换运算符只保留单一 `const volatile` 形态（C++98 单转换函数
        * 规则；非 volatile 对象亦可调用；见整型基类同名说明）。 */
@@ -1731,7 +1739,8 @@ using namespace detail::atomic_builtin_shim;
     // cxx14 适配：= default → 显式值初始化（本库默认零初始化）；
     atomic() CXX14_DETAIL_NOEXCEPT : _M_base() { }
 
-    inline atomic(bool __i) CXX14_DETAIL_NOEXCEPT : _M_base(__i) { }
+    // 1.1.6：C++14 [atomics.types.generic]/3 要求 constexpr 值构造（GCC 6.4 atomic:70）。
+    CXX14_DETAIL_CONSTEXPR inline atomic(bool __i) CXX14_DETAIL_NOEXCEPT : _M_base(__i) { }
 
     // 非 GCC 6.4 原文：C++17 才给 value_type；旧自研版已公开，测试依赖。
     typedef bool value_type;
@@ -1820,7 +1829,8 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : _M_b() { }
 
-      inline atomic(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_b(__p) { }
+      // 1.1.6：C++14 [atomics.types.generic]/3；GCC 6.4 atomic:336 指针特化值构造为 constexpr。
+      CXX14_DETAIL_CONSTEXPR inline atomic(__pointer_type __p) CXX14_DETAIL_NOEXCEPT : _M_b(__p) { }
 
       // 非 GCC 6.4 原文：C++17 才给 value_type/difference_type；旧版已公开。
       typedef _Tp* value_type;
@@ -1971,7 +1981,7 @@ using namespace detail::atomic_builtin_shim;
 
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2002,7 +2012,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2033,7 +2043,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2064,7 +2074,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2095,7 +2105,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2126,7 +2136,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2157,7 +2167,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2188,7 +2198,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2219,7 +2229,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2252,7 +2262,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2284,7 +2294,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 
@@ -2315,7 +2325,7 @@ using namespace detail::atomic_builtin_shim;
       // cxx14 适配：= default → 显式值初始化；= delete → 私有未定义。
       atomic() CXX14_DETAIL_NOEXCEPT : __base_type() { }
 
-      inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
+      CXX14_DETAIL_CONSTEXPR inline atomic(__integral_type __i) CXX14_DETAIL_NOEXCEPT : __base_type(__i) { }
 
       using __base_type::operator __integral_type;
 

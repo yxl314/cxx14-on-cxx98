@@ -45,7 +45,8 @@ CXX14_SYSTEM_HEADER
 //   static_assert(C, "msg")        -> typedef typename __ratio_assert_*<C>::type
 //                                     （false 特化未定义，报 "invalid use of
 //                                     incomplete type"）
-//   static constexpr T v = expr;   -> static const T v = expr;
+//   static constexpr T v = expr;   -> static const CXX14_DETAIL_CONSTEXPR T v = expr;
+//                                     （C++14 保留 constexpr；C++98/C++11 为空宏→static const）
 //   using ratio_multiply = ...;    -> struct ratio_multiply : __ratio_multiply { }
 //                                     （C++98 无 alias template，::type/::num/::den
 //                                     语义保持）
@@ -75,18 +76,19 @@ using detail::uintmax_t;
 using detail::int64_t;
 using detail::uint64_t;
 
-/* GCC 6.4 原文的 constexpr 在 C++98 不存在；与本库其它进/出宏窗口的
- * nullptr→0 / final→空 同一手法，用 `const` 宏逐字保留原文行。
+/* GCC 6.4 原文的 constexpr 在 C++98 不存在，本库用 CXX14_DETAIL_CONSTEXPR 承载
+ * （C++14 展开为 constexpr；C++98/C++11 展开为空，配合 const 保持原 static const
+ * 语义，见 detail/platform/compiler/constexpr_spec.hpp）。
  *
- * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头恒临时
- * 覆盖（纯 C++98 单一标准，即便 C++14 编译器也按 C++98 语义），并用
- * push_macro/pop_macro 成对保存/恢复，保证 #include
+ * 用户 TU 可能自带同名兼容宏（例如用户自己的 `#define constexpr`）；本头在窗口内
+ * 把 `constexpr` 映射为自身（push_macro/undef/自指宏/pop_macro），使
+ * CXX14_DETAIL_CONSTEXPR 展开出的 `constexpr` 不被用户宏劫持，同时保证 #include
  * 前后用户宏状态不变。 */
 # if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")
 # endif
 # undef constexpr
-# define constexpr const
+# define constexpr constexpr
 
 // GCC 原文用 <cstdint> 的 __INTMAX_MAX__ 宏；C++98 用常量表达式计算同一值。
 static const intmax_t __ratio_max = intmax_t(uintmax_t(-1) >> 1);
@@ -211,9 +213,9 @@ struct __ratio_assert_in_range<true>
   template<uintmax_t __hi1, uintmax_t __lo1, uintmax_t __hi2, uintmax_t __lo2>
     struct __big_add
     {
-      static constexpr uintmax_t __lo = __lo1 + __lo2;
-      static constexpr uintmax_t __hi = (__hi1 + __hi2 +
-					 (__lo1 + __lo2 < __lo1)); // carry
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __lo = __lo1 + __lo2;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __hi =
+	(__hi1 + __hi2 + (__lo1 + __lo2 < __lo1)); // carry
     };
 
   // Subtract a number from a bigger one.
@@ -223,9 +225,9 @@ struct __ratio_assert_in_range<true>
       typedef typename __ratio_assert_internal<
 	(!__big_less<__hi1, __lo1, __hi2, __lo2>::value)>::type
 	__internal_check;
-      static constexpr uintmax_t __lo = __lo1 - __lo2;
-      static constexpr uintmax_t __hi = (__hi1 - __hi2 -
-					 (__lo1 < __lo2)); // carry
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __lo = __lo1 - __lo2;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __hi =
+	(__hi1 - __hi2 - (__lo1 < __lo2)); // carry
     };
 
   // Same principle as __safe_multiply.
@@ -233,23 +235,23 @@ struct __ratio_assert_in_range<true>
     struct __big_mul
     {
     private:
-      static constexpr uintmax_t __c = uintmax_t(1) << (sizeof(intmax_t) * 4);
-      static constexpr uintmax_t __x0 = __x % __c;
-      static constexpr uintmax_t __x1 = __x / __c;
-      static constexpr uintmax_t __y0 = __y % __c;
-      static constexpr uintmax_t __y1 = __y / __c;
-      static constexpr uintmax_t __x0y0 = __x0 * __y0;
-      static constexpr uintmax_t __x0y1 = __x0 * __y1;
-      static constexpr uintmax_t __x1y0 = __x1 * __y0;
-      static constexpr uintmax_t __x1y1 = __x1 * __y1;
-      static constexpr uintmax_t __mix = __x0y1 + __x1y0; // possible carry...
-      static constexpr uintmax_t __mix_lo = __mix * __c;
-      static constexpr uintmax_t __mix_hi
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __c = uintmax_t(1) << (sizeof(intmax_t) * 4);
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x0 = __x % __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x1 = __x / __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __y0 = __y % __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __y1 = __y / __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x0y0 = __x0 * __y0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x0y1 = __x0 * __y1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x1y0 = __x1 * __y0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __x1y1 = __x1 * __y1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __mix = __x0y1 + __x1y0; // possible carry...
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __mix_lo = __mix * __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __mix_hi
       = __mix / __c + ((__mix < __x0y1) ? __c : 0); // ... added here
       typedef __big_add<__mix_hi, __mix_lo, __x1y1, __x0y0> _Res;
     public:
-      static constexpr uintmax_t __hi = _Res::__hi;
-      static constexpr uintmax_t __lo = _Res::__lo;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __hi = _Res::__hi;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __lo = _Res::__lo;
     };
 
   // GCC 原文 __big_div_impl / __big_div 用 __builtin_clzll(__d) 求前导零数；
@@ -297,36 +299,36 @@ struct __ratio_assert_in_range<true>
 	__d_check;
       typedef typename __ratio_assert_internal<(__n1 < __d)>::type
 	__n1_check;
-      static constexpr uintmax_t __c = uintmax_t(1) << (sizeof(intmax_t) * 4);
-      static constexpr uintmax_t __d1 = __d / __c;
-      static constexpr uintmax_t __d0 = __d % __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __c = uintmax_t(1) << (sizeof(intmax_t) * 4);
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __d1 = __d / __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __d0 = __d % __c;
 
-      static constexpr uintmax_t __q1x = __n1 / __d1;
-      static constexpr uintmax_t __r1x = __n1 % __d1;
-      static constexpr uintmax_t __m = __q1x * __d0;
-      static constexpr uintmax_t __r1y = __r1x * __c + __n0 / __c;
-      static constexpr uintmax_t __r1z = __r1y + __d;
-      static constexpr uintmax_t __r1
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __q1x = __n1 / __d1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r1x = __n1 % __d1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __m = __q1x * __d0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r1y = __r1x * __c + __n0 / __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r1z = __r1y + __d;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r1
       = ((__r1y < __m) ? ((__r1z >= __d) && (__r1z < __m))
 	 ? (__r1z + __d) : __r1z : __r1y) - __m;
-      static constexpr uintmax_t __q1
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __q1
       = __q1x - ((__r1y < __m)
 		 ? ((__r1z >= __d) && (__r1z < __m)) ? 2 : 1 : 0);
-      static constexpr uintmax_t __q0x = __r1 / __d1;
-      static constexpr uintmax_t __r0x = __r1 % __d1;
-      static constexpr uintmax_t __n = __q0x * __d0;
-      static constexpr uintmax_t __r0y = __r0x * __c + __n0 % __c;
-      static constexpr uintmax_t __r0z = __r0y + __d;
-      static constexpr uintmax_t __r0
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __q0x = __r1 / __d1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r0x = __r1 % __d1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __n = __q0x * __d0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r0y = __r0x * __c + __n0 % __c;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r0z = __r0y + __d;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __r0
       = ((__r0y < __n) ? ((__r0z >= __d) && (__r0z < __n))
 	 ? (__r0z + __d) : __r0z : __r0y) - __n;
-      static constexpr uintmax_t __q0
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __q0
       = __q0x - ((__r0y < __n) ? ((__r0z >= __d)
 				  && (__r0z < __n)) ? 2 : 1 : 0);
 
     public:
-      static constexpr uintmax_t __quot = __q1 * __c + __q0;
-      static constexpr uintmax_t __rem = __r0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __quot = __q1 * __c + __q0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __rem = __r0;
 
     private:
       typedef __big_mul<__quot, __d> _Prod;
@@ -342,22 +344,22 @@ struct __ratio_assert_in_range<true>
     private:
       typedef typename __ratio_assert_internal<(__d != 0)>::type
 	__d_nonzero_check;
-      static const int __shift = __clz<__d>::value;
-      static constexpr int __coshift_ = sizeof(uintmax_t) * 8 - __shift;
-      static constexpr int __coshift = (__shift != 0) ? __coshift_ : 0;
-      static constexpr uintmax_t __c1 = uintmax_t(1) << __shift;
-      static constexpr uintmax_t __c2 = uintmax_t(1) << __coshift;
-      static constexpr uintmax_t __new_d = __d * __c1;
-      static constexpr uintmax_t __new_n0 = __n0 * __c1;
-      static constexpr uintmax_t __n1_shifted = (__n1 % __d) * __c1;
-      static constexpr uintmax_t __n0_top = (__shift != 0) ? (__n0 / __c2) : 0;
-      static constexpr uintmax_t __new_n1 = __n1_shifted + __n0_top;
+      static const CXX14_DETAIL_CONSTEXPR int __shift = __clz<__d>::value;
+      static const CXX14_DETAIL_CONSTEXPR int __coshift_ = sizeof(uintmax_t) * 8 - __shift;
+      static const CXX14_DETAIL_CONSTEXPR int __coshift = (__shift != 0) ? __coshift_ : 0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __c1 = uintmax_t(1) << __shift;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __c2 = uintmax_t(1) << __coshift;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __new_d = __d * __c1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __new_n0 = __n0 * __c1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __n1_shifted = (__n1 % __d) * __c1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __n0_top = (__shift != 0) ? (__n0 / __c2) : 0;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __new_n1 = __n1_shifted + __n0_top;
       typedef __big_div_impl<__new_n1, __new_n0, __new_d> _Res;
 
     public:
-      static constexpr uintmax_t __quot_hi = __n1 / __d;
-      static constexpr uintmax_t __quot_lo = _Res::__quot;
-      static constexpr uintmax_t __rem = _Res::__rem / __c1;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __quot_hi = __n1 / __d;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __quot_lo = _Res::__quot;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __rem = _Res::__rem / __c1;
 
     private:
       typedef __big_mul<__quot_lo, __d> _P0;
@@ -399,26 +401,27 @@ struct __ratio_assert_in_range<true>
 	(_Num >= -__ratio_max && _Den >= -__ratio_max)>::type __range_check;
 
       // Note: sign(N) * abs(N) == N
-      static constexpr intmax_t num =
+      static const CXX14_DETAIL_CONSTEXPR intmax_t num =
 	_Num * __static_sign<_Den>::value / __static_gcd<_Num, _Den>::value;
 
-      static constexpr intmax_t den =
+      static const CXX14_DETAIL_CONSTEXPR intmax_t den =
 	__static_abs<_Den>::value / __static_gcd<_Num, _Den>::value;
 
       typedef ratio<num, den> type;
     };
 
-  /* C++98 ODR 定义：static 数据成员被 ODR 使用（取地址 / 绑定引用，如
+  /* ODR 定义：static 数据成员被 ODR 使用（取地址 / 绑定引用，如
    * &ratio<1, 2>::num）时必须有类外定义，否则 -O0 链接失败（-O1+ 的常量折叠只是
-   * 掩盖）。GCC 6.4 原文同样有类外定义；本库 `constexpr` 宏恒展开为 `const`，故
-   * 类外定义恒为 const 定义。类模板成员的类外定义是 vague linkage（COMDAT/weak），
-   * 放在头文件里多 TU 安全；非模板的 clock::is_steady 不能这样做，见 chrono.hpp 的
+   * 掩盖）。GCC 6.4 原文同样有类外定义；本库类外定义写 `const CXX14_DETAIL_CONSTEXPR`
+   * （C++14 展开为 const constexpr，与 GCC 6.4 原文的 constexpr 定义等价；C++98/C++11
+   * 展开为 const）。类模板成员的类外定义是 vague linkage（COMDAT/weak），放在头文件里
+   * 多 TU 安全；非模板的 clock::is_steady 不能这样做，见 chrono.hpp 的
    * __clock_steady_flag 模板基类方案。 */
   template<intmax_t _Num, intmax_t _Den>
-    constexpr intmax_t ratio<_Num, _Den>::num;
+    const CXX14_DETAIL_CONSTEXPR intmax_t ratio<_Num, _Den>::num;
 
   template<intmax_t _Num, intmax_t _Den>
-    constexpr intmax_t ratio<_Num, _Den>::den;
+    const CXX14_DETAIL_CONSTEXPR intmax_t ratio<_Num, _Den>::den;
 
   template<typename _R1, typename _R2>
     struct __ratio_multiply
@@ -436,15 +439,15 @@ struct __ratio_assert_in_range<true>
 	__safe_multiply<(_R1::den / __gcd2),
 			(_R2::den / __gcd1)>::value> type;
 
-      static constexpr intmax_t num = type::num;
-      static constexpr intmax_t den = type::den;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t num = type::num;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t den = type::den;
     };
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_multiply<_R1, _R2>::num;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_multiply<_R1, _R2>::num;
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_multiply<_R1, _R2>::den;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_multiply<_R1, _R2>::den;
 
   /// ratio_multiply（C++98 无 alias template，用同构类模板模拟）
   template<typename _R1, typename _R2>
@@ -462,15 +465,15 @@ struct __ratio_assert_in_range<true>
 	_R1,
 	ratio<_R2::den, _R2::num> >::type type;
 
-      static constexpr intmax_t num = type::num;
-      static constexpr intmax_t den = type::den;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t num = type::num;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t den = type::den;
     };
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_divide<_R1, _R2>::num;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_divide<_R1, _R2>::num;
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_divide<_R1, _R2>::den;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_divide<_R1, _R2>::den;
 
   /// ratio_divide
   template<typename _R1, typename _R2>
@@ -569,8 +572,8 @@ struct __ratio_assert_in_range<true>
     struct __ratio_add_impl<_R1, _R2, true, true, __b>
     {
     private:
-      static constexpr uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
-      static constexpr uintmax_t __d2 = _R2::den / __g;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __d2 = _R2::den / __g;
       typedef __big_mul<_R1::den, __d2> __d;
       typedef __big_mul<_R1::num, _R2::den / __g> __x;
       typedef __big_mul<_R2::num, _R1::den / __g> __y;
@@ -578,7 +581,7 @@ struct __ratio_assert_in_range<true>
       typedef typename __ratio_assert_internal<
 	(__n::__hi >= __x::__hi)>::type __internal_check;
       typedef __big_div<__n::__hi, __n::__lo, __g> __ng;
-      static constexpr uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
       typedef __big_div<__n::__hi, __n::__lo, __g2> __n_final;
       typedef typename __ratio_assert_internal<
 	(__n_final::__rem == 0)>::type __rem_check;
@@ -605,14 +608,14 @@ struct __ratio_assert_in_range<true>
     struct __ratio_add_impl<_R1, _R2, true, false, false>
     {
     private:
-      static constexpr uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
-      static constexpr uintmax_t __d2 = _R2::den / __g;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __g = __static_gcd<_R1::den, _R2::den>::value;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __d2 = _R2::den / __g;
       typedef __big_mul<_R1::den, __d2> __d;
       typedef __big_mul<_R1::num, _R2::den / __g> __x;
       typedef __big_mul<-_R2::num, _R1::den / __g> __y;
       typedef __big_sub<__x::__hi, __x::__lo, __y::__hi, __y::__lo> __n;
       typedef __big_div<__n::__hi, __n::__lo, __g> __ng;
-      static constexpr uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
+      static const CXX14_DETAIL_CONSTEXPR uintmax_t __g2 = __static_gcd<__ng::__rem, __g>::value;
       typedef __big_div<__n::__hi, __n::__lo, __g2> __n_final;
       typedef typename __ratio_assert_internal<
 	(__n_final::__rem == 0)>::type __rem_check;
@@ -633,15 +636,15 @@ struct __ratio_assert_in_range<true>
     struct __ratio_add
     {
       typedef typename __ratio_add_impl<_R1, _R2>::type type;
-      static constexpr intmax_t num = type::num;
-      static constexpr intmax_t den = type::den;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t num = type::num;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t den = type::den;
     };
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_add<_R1, _R2>::num;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_add<_R1, _R2>::num;
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_add<_R1, _R2>::den;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_add<_R1, _R2>::den;
 
   /// ratio_add
   template<typename _R1, typename _R2>
@@ -656,15 +659,15 @@ struct __ratio_assert_in_range<true>
 	_R1,
 	ratio<-_R2::num, _R2::den> >::type type;
 
-      static constexpr intmax_t num = type::num;
-      static constexpr intmax_t den = type::den;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t num = type::num;
+      static const CXX14_DETAIL_CONSTEXPR intmax_t den = type::den;
     };
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_subtract<_R1, _R2>::num;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_subtract<_R1, _R2>::num;
 
   template<typename _R1, typename _R2>
-    constexpr intmax_t __ratio_subtract<_R1, _R2>::den;
+    const CXX14_DETAIL_CONSTEXPR intmax_t __ratio_subtract<_R1, _R2>::den;
 
   /// ratio_subtract
   template<typename _R1, typename _R2>

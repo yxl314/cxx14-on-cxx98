@@ -45,6 +45,10 @@
 //     统一逐元素循环（语义等价，仅性能略降；文档写明）。
 //   - C++11 的 move 重载、C++17 的并行重载、initializer_list 重载跳过。
 //   - rotate/stable_sort 等未列入容器所需子集，不移植（见文档 §3 跳过清单）。
+//   - 1.1.6 C++14 属性审查：min/max 四个重载按 GCC 6.4
+//     `stl_algobase.h:193/217/241/263`（`_GLIBCXX14_CONSTEXPR`）与 C++14
+//     [alg.min.max] 补 `CXX14_DETAIL_CONSTEXPR`；其余算法在 C++14 标准中
+//     均非 constexpr，保持不加。
 
 #include <cxx14/detail/container/iterator.hpp>
 #include <cxx14/detail/container/pair.hpp>
@@ -371,28 +375,28 @@ lexicographical_compare(_II1 __first1, _II1 __last1, _II2 __first2,
 }
 
 template <typename _Tp>
-inline const _Tp &
+CXX14_DETAIL_CONSTEXPR inline const _Tp &
 (max)(const _Tp &__a, const _Tp &__b)
 {
 	return __a < __b ? __b : __a;
 }
 
 template <typename _Tp>
-inline const _Tp &
+CXX14_DETAIL_CONSTEXPR inline const _Tp &
 (min)(const _Tp &__a, const _Tp &__b)
 {
 	return __b < __a ? __b : __a;
 }
 
 template <typename _Tp, typename _Compare>
-inline const _Tp &
+CXX14_DETAIL_CONSTEXPR inline const _Tp &
 (max)(const _Tp &__a, const _Tp &__b, _Compare __comp)
 {
 	return __comp(__a, __b) ? __b : __a;
 }
 
 template <typename _Tp, typename _Compare>
-inline const _Tp &
+CXX14_DETAIL_CONSTEXPR inline const _Tp &
 (min)(const _Tp &__a, const _Tp &__b, _Compare __comp)
 {
 	return __comp(__b, __a) ? __b : __a;

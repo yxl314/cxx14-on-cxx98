@@ -7,13 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
-| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2724 行）、`include/cxx14/algorithm/numeric.hpp`（155 行）；共 **2** 个公开头（排除 `detail/`；合计 2879 行） |
+| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2868 行）、`include/cxx14/algorithm/numeric.hpp`（181 行）；共 **2** 个公开头（排除 `detail/`；合计 3049 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（18 个 TU / **212 个 TEST**）；`tests/negative/algorithm/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核**：契约 102 行（A 89 / B 4 / C 8 / D 1）；`tests/unit/algorithm/` 18 个 TU / **212 TEST**；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 测试目录 | `tests/unit/algorithm/`（22 个测试 TU + 1 个辅助 TU `exception_fallback_test_allocation.cpp` / **266 个 TEST**）；`tests/cxx14/algorithm/`（2 个 TU / **17 个 TEST**）；`tests/negative/algorithm/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-109）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/algorithm.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 属性族复核（task-109）**：契约 102 行（A 90 / B 3 / C 8 / D 1）；`tests/unit/algorithm/` 22 个测试 TU + 1 个辅助 TU / **266 TEST**；`tests/cxx14/algorithm/` 2 个 TU / **17 TEST**；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 89 行、B 类 4 行、C 类 8 行、D 类 1 行（共 102 行）；1.0.5 复核把 #79/#80 `min`/`max` 两值形态由 B 升 A（见 §9）。
+**A/B/C/D 计数**：A 类 90 行、B 类 3 行、C 类 8 行、D 类 1 行（共 102 行）；1.0.5 复核把 #79/#80 `min`/`max` 两值形态由 B 升 A（见 §9）；1.1.6 复核把 #84 `minmax` 两值形态由 B 升 A（见 §11）。
 
 ## 1. 接口契约表
 
@@ -101,12 +101,12 @@
 | 76 | `sort_heap(first,last[,comp])` | A | [alg.heap.operations] | 堆排序得升序 | 空/单元素；谓词版 | 同上 | O(n log n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, SortHeapSortsInPlace)` | `[x]` |
 | 77 | `is_heap(first,last[,comp])` | A | [alg.heap.operations] | 是否满足堆性质 | 空/单元素=true；破坏点检测 | comp 异常透传 | O(n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, IsHeapDetectsBrokenProperty)` | `[x]` |
 | 78 | `is_heap_until(first,last[,comp])` | A | [alg.heap.operations] | 返回首个破坏堆性质的位置 | 全堆=last；空=last | 同上 | O(n) | `unit/algorithm/heap_test.cpp:TEST(AlgorithmHeap, IsHeapUntilReturnsBreakPoint)` | `[x]` |
-| 79 | `min(a,b[,comp])` | A | [alg.min.max] | 返回较小者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：两值形态返回 `const T&`，与 C++14 std 语义等价、无调用点差异（1.0.3 的 reference_only 为公开面抽取 artifact：实体在算法支撑头定义）；C++14 `min(initializer_list)` 重载不提供（C 类，不属本行，见 #96-#98 邻域） | comp 异常透传 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinTwoValueReferenceSemantics)` | `[x]` |
-| 80 | `max(a,b[,comp])` | A | [alg.min.max] | 返回较大者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：同 #79（两值 `const T&` 语义等价；initializer_list 形态另为 C 类，不属本行） | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxTwoValueReferenceSemantics)` | `[x]` |
-| 81 | `min_element(first,last[,comp])` | A | [alg.min.max] | 最小元素迭代器（首个） | 空=last；谓词版空=last | comp 异常透传 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinElementFirstOccurrence)` | `[x]` |
-| 82 | `max_element(first,last[,comp])` | A | [alg.min.max] | 最大元素迭代器（首个） | 空=last；谓词版空=last | 同上 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxElementFirstOccurrence)` | `[x]` |
-| 83 | `minmax_element(first,last[,comp])` | A | [alg.min.max] | 返回 (最小,最大) 迭代器对；两两比较策略 | 空={last,last}；n=0..10 全尺寸/奇偶；谓词版；**复杂度契约**：比较次数 ≤ ceil(3(n-1)/2) | 同上 | O(n) 比较（约 3n/2） | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, MinMaxElementThreeHalvesBound)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxElementAllSizesAndComplexity)` | `[x]` |
-| 84 | `minmax(a,b[,comp])` | B | [alg.min.max] | 返回 (min,max) 对 | **B 边界**：C++14 返回 `pair<const T&,const T&>`，本库 C++98 按值返回 `pair<T,T>`（minmax(2 值) 头注释登记 B 类）；initializer_list 形态 C 类不提供 | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxComparatorBothArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxReturnsValuePair)` | `[x]` |
+| 79 | `min(a,b[,comp])` | A | [alg.min.max] | 返回较小者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：两值形态返回 `const T&`，与 C++14 std 语义等价、无调用点差异（1.0.3 的 reference_only 为公开面抽取 artifact：实体在算法支撑头定义）；**1.1.6 属性族**：C++14 下 constexpr（`CXX14_DETAIL_CONSTEXPR`；container 侧 `detail/container/algorithm.hpp` 由 worker-7 修复，见 §11）；C++14 `min(initializer_list)` 重载不提供（C 类，不属本行，见 #99） | comp 异常透传 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinTwoValueReferenceSemantics)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)` | `[x]` |
+| 80 | `max(a,b[,comp])` | A | [alg.min.max] | 返回较大者（两值；C++14 返回 `const T&`，本库同为引用） | **1.0.5 B→A**：同 #79（两值 `const T&` 语义等价；initializer_list 形态另为 C 类，不属本行）；**1.1.6 属性族**：C++14 下 constexpr（container 侧，见 §11） | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxTwoValueReferenceSemantics)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)` | `[x]` |
+| 81 | `min_element(first,last[,comp])` | A | [alg.min.max] | 最小元素迭代器（首个） | 空=last；谓词版空=last；**1.1.6 属性族**：C++14 下 constexpr（见 §11） | comp 异常透传 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinElementFirstOccurrence)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)` | `[x]` |
+| 82 | `max_element(first,last[,comp])` | A | [alg.min.max] | 最大元素迭代器（首个） | 空=last；谓词版空=last；**1.1.6 属性族**：C++14 下 constexpr（见 §11） | 同上 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxElementComparatorUpdates)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MaxElementFirstOccurrence)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)` | `[x]` |
+| 83 | `minmax_element(first,last[,comp])` | A | [alg.min.max] | 返回 (最小,最大) 迭代器对；两两比较策略 | 空={last,last}；n=0..10 全尺寸/奇偶；谓词版；**复杂度契约**：比较次数 ≤ ceil(3(n-1)/2)；**1.1.6 属性族**：C++14 下 constexpr（见 §11） | 同上 | O(n) 比较（约 3n/2） | `unit/algorithm/complexity_dispatch_test.cpp:TEST(AlgorithmComplexity, MinMaxElementThreeHalvesBound)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxElementAllSizesAndComplexity)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)` | `[x]` |
+| 84 | `minmax(a,b[,comp])` | A | [alg.min.max] | 返回 (min,max) 对 | **1.1.6 B→A**：自 1.1.1 起返回 `pair<const T&,const T&>`（C++14 语义等价、无调用点差异；旧「C++98 按值返回 `pair<T,T>`」文案过时，1.1.6 订正）；**1.1.6 属性族**：C++14 下 constexpr（1.1.6 补，见 §11）；initializer_list 形态 C 类不提供（见 #99） | 同上 | O(1) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxTernaryAndReferenceArms)`；`unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, MinMaxComparatorBothArms)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxReturnsValuePair)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, MinMaxReturnsReferencePair)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, ConstexprMinMaxFamily)`；`tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp:TEST(AlgorithmCxx14ConstexprReturn, AutoAndDecltypeAutoDeduction)` | `[x]` |
 | 85 | `lexicographical_compare(first1,last1,first2,last2[,comp])` | A | [alg.lex.comparison] | 字典序比较，仅在第一区间长度内比较 | 空/前缀关系/首差异；谓词版 | comp 异常透传 | O(n) | `unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, LexicographicalCompare)` | `[x]` |
 | 86 | `next_permutation(first,last[,comp])` | A | [alg.permutation.generators] | 下一个字典序排列；无则回绕为最小并返回 false | 空/单元素/全同→false；长降序后缀扫描；回绕；谓词版（Greater 定义序） | comp 异常透传 | O(n) 交换、O(n) 比较 | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, PermutationEmptyAndSingleVectorIterators)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, NextPermutationAndWrapAround)` | `[x]` |
 | 87 | `prev_permutation(first,last[,comp])` | A | [alg.permutation.generators] | 上一个字典序排列；无则回绕为最大并返回 false | 空/单元素/全同；谓词版 Greater 序下 {1,2,3} 的 prev={1,3,2} 且返回 true（与 std 一致） | 同上 | O(n) | `unit/algorithm/iterator_category_edges_test.cpp:TEST(AlgorithmIteratorEdges, PermutationEmptyAndSingleVectorIterators)`；`unit/algorithm/minmax_permutation_test.cpp:TEST(AlgorithmMinMaxPermutation, PrevPermutationAndWrapAround)` | `[x]` |
@@ -222,16 +222,16 @@
 ## 7. 已知差异 / 新发现缺陷
 
 1. **BUG-ALGORITHM-001（已修复，`HUNT-R1-C3-03` 复核）**：原缺陷为 cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族。现由 `include/cxx14/iterator/iterator.hpp` 的 `__host_iterator_tag` / `__iterator_category_of` 把宿主 `std::*_iterator_tag` 归一为 `cxx14::*_iterator_tag`，实测 84/84 个公开算法形态对 `std::vector<int>::iterator` 编译+运行通过（含 `find_end`/`reverse`/`rotate`）。旧「测试用自有 `tagged_iterator` 夹具避开该缺陷」的叙述已过时删除；契约 A 类「接受任意满足概念的迭代器」照常成立。**派生 tag 面（`HUNT-R2-B-01`）**：`iterator_category` **派生自** `std::*_iterator_tag` 的宿主迭代器（如 range-v3 的 `contiguous_iterator_tag : std::random_access_iterator_tag`）曾因 `__host_iterator_tag` 只用精确特化而在 12 个入口被拒；**已修复（`c05a58a`）**：按「派生自 std 迭代器类别的宿主迭代器按类别归一化」承诺（`__host_iterator_tag` 对类 tag 用 `cxx14::is_base_of` 逐级归一），回归 `tests/regression/iterator/hunt_r2_b_01_test.cpp`（12 入口编译+结果），详见 `iterator.md` §6-11。
-2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`minmax(2 值)` 按值返回 `pair<T,T>`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。
+2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。（`minmax(2 值)` 自 1.1.1 起已返回 `pair<const T&,const T&>`，不属边界；1.1.6 已升 A，见 §11。）
 3. **BUG-ALGO-001..009**（历史缺陷）已由基线修复提交 `51093c6` 修复；本模块回归覆盖见 `sort_heap_test.cpp`（复杂度/等价性）、`modify_test.cpp`（stable_partition 单元素）、`search_test.cpp`（find_end 谓词版）。
 
 ## 8. 验收核对清单
 
-- [x] 所有公开接口在本文件有行（102 行：A 87 / B 6 / C 8 / D 1）
+- [x] 所有公开接口在本文件有行（102 行：A 90 / B 3 / C 8 / D 1；1.1.6 复核后计数）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 16 个 unit TU / 201 个 gtest 用例全绿（`ctest -R algorithm`；2026-12-11 于 main `519a21bf` 实测）
+- [x] 22 个 unit 测试 TU（另 1 个辅助 TU）/ 266 个 gtest 用例 + 2 个 cxx14 TU / 17 个 gtest 用例全绿（`ctest -R algorithm`；历史 2026-12-11 于 main `519a21bf` 实测 16 TU/201 用例；1.1.6 轻量验证见 §11）
 - [x] oracle 双标准：29 值语义 + 42 复杂度场景，两侧逐名同值
-- [x] 负向 10/10 PASS（措辞无关正则，不绑定编译器）
+- [x] 负向 11/11 PASS（措辞无关正则，不绑定编译器）
 - [x] `coverage_report.py --module algorithm --gate` PASS（line 100% / branch 100%，21 条例外登记，两数分布见 §4）
 - [x] `test_purity.py --module algorithm --gate` PASS
 - [x] mutation 2 条 KILLED（含仅由复杂度断言杀死 1 条）
@@ -271,3 +271,35 @@
 - **边界可复现**：算法版 min/max/minmax/move/shuffle 的 C++98 语言限制（按值返回、tag 载体、引擎接口）；对应正向探针 key：`algorithm:minmax_value`、`algorithm:move_tag`、`algorithm:shuffle_engine`。
 
 > 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。
+
+## 11. 1.1.6 属性族复核（task-109）
+
+> 输入：`docs/验证/1.1.6/` 的 1.1.6 属性族（constexpr / auto 返回 / 返回类型）审计范围；`algorithm` 模块自有写域为 `include/cxx14/algorithm/algorithm.hpp`、`tests/cxx14/algorithm/**`、本契约与 `docs/验证/1.1.6/algorithm.md`。
+
+### 11.1 审计结论（只读复核）
+
+- **constexpr**：1.1.6 前 `algorithm.hpp` 公开接口无 constexpr 标注；1.1.6 只补 **极值 6 族**（`min`/`max`/`min_element`/`max_element`/`minmax_element`/`minmax`，含 `[,comp]` 两形态）的 `CXX14_DETAIL_CONSTEXPR`，其余算法不标 constexpr（与 C++14 标准 `<algorithm>` 一致，标准仅 `min/max/minmax/minmax_element/min_element/max_element` 为 constexpr）。
+- **返回类型**：公开算法返回类型与 C++14 标准一致（迭代器/输出迭代器/`bool`/`void`/`pair<It,It>`/`pair<const T&,const T&>`/数值类型）；`minmax(a,b[,comp])` 自 1.1.1 起返回 `pair<const T&,const T&>`，旧契约 #84 的「C++98 按值返回 `pair<T,T>`」文案过时，本次订正并升 A。
+- **auto / 返回类型推导**：C++14 下 `auto`/`decltype(auto)`/尾置返回类型对全部公开返回形态可正常推导与引用绑定（新 cxx14 测试覆盖）。
+- **跨模块 P0（X-1）**：`cxx14::min/max` 四载定义在 `include/cxx14/detail/container/algorithm.hpp`（container 写域，非本模块可改）；1.1.6 审计发现其缺 `CXX14_DETAIL_CONSTEXPR`，导致 `static_assert(cxx14::min(2,1)==1)` 在 C++14 下失败。已登记并通知 lead，由 worker-7（task-104）修复（现 :378/385/392/399 加 `CXX14_DETAIL_CONSTEXPR`，container 侧测试 5/5 通过，见 `docs/验证/1.1.6/container.md` A-CONTAINER-1.1.6-003）；algorithm 侧测试依赖该修复收紧。
+
+### 11.2 本模块改动（algorithm 写域）
+
+- `include/cxx14/algorithm/algorithm.hpp`：为 `__minmax_element` 前置声明/定义、`min_element`/`max_element` 各 2 载、`minmax_element` 2 载、`minmax` 2 载补 `CXX14_DETAIL_CONSTEXPR`（共 15+/10- 行）；未改语义与 C++98 兼容（`CXX14_DETAIL_CONSTEXPR` 在 C++98/11 展开为空）。
+- `tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp`（新增，837 行）：5 个 TEST / 129 条 `static_assert` + 105 条 `EXPECT_*`，覆盖 6 族 constexpr 编译期求值、`std` 对拍、空区间、返回类型、字面类型、`auto`/`decltype(auto)`/尾置返回推导、pair 返回族、numeric 族；`// CONTRACT: algorithm:79` 起标记覆盖 #79-#84。
+- `docs/test-contract/algorithm.md`：概览计数、#79-#84 行证据与 #84 B→A 订正、§7.2、§8 清单、本节。
+
+### 11.3 真实轻量验证（2026-12-21，worker-2 独立路径 `/tmp/cxx14-116-worker2`）
+
+| 项 | 命令（要点） | 结果 |
+|---|---|---|
+| 新 cxx14 测试 g++ | `g++ -std=c++14 -Wall -Wextra -Werror -pedantic-errors -Iinclude -Ithird_party/googletest/include tests/cxx14/algorithm/algorithm_cxx14_constexpr_return_test.cpp /tmp/cxx14-116-worker2/gtest_build/libgtest116w2.a -lpthread` | 编译 0、5/5 PASS |
+| 新 cxx14 测试 clang++ | 同上，`clang++` | 编译 0、5/5 PASS |
+| 既有 cxx14 noexcept 回归 | 同上替换 `algorithm_cxx14_noexcept_test.cpp` | 12/12 PASS |
+| 单元测试回归（C++98） | `minmax_permutation_test` / `numeric_test` / `ref_binding_test` / `empty_range_edges_test`，`-std=c++98 -Wall -Wextra -Werror -isystem third_party/googletest/include -Iinclude -Itests` | 11/11、6/6、12/12、5/5 PASS |
+| C++98 兼容卫生 | `/tmp/cxx14-116-worker2/algo_hygiene98.cpp`（`min_element`/`max_element`/`sort`/`iota`/`accumulate`），g++ 与 clang++ `-std=c++98 -Wall -Wextra -Werror -pedantic-errors -Iinclude` | 编译+运行 exit 0 |
+| 多标准头检查 | g++ c++11/14/17/20、clang++ c++98/11/14 `-fsyntax-only` include `algorithm.hpp`+`numeric.hpp` | 全部 OK |
+| 纯度门禁 | `python3 tools/test_purity.py --repo . --module algorithm --gate` | 16/16 PASS（EXIT 0） |
+| 契约对账 | `python3 tools/check_contract_refs.py --repo . --module algorithm` | 5/5 PASS（A/B 行 93、353 标记/26 文件） |
+
+> 注：未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；上表为本模块独立路径的轻量真实验证。§9/§10 的 1.0.5/1.0.8 历史 B 复核记录保留原文，其中 `algorithm-minmax-value` 的 `minmax` keep-B 结论已由本节 1.1.6 升 A 覆盖（历史不复改）。

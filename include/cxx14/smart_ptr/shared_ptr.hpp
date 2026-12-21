@@ -228,7 +228,7 @@ namespace cxx14
        *  @brief  Construct an empty %shared_ptr.
        *  @post   use_count()==0 && get()==0
        */
-      shared_ptr() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR shared_ptr() CXX14_DETAIL_NOEXCEPT
       : __shared_ptr<_Tp>() { }
 
       // GCC: shared_ptr(const shared_ptr&) = default;
@@ -406,7 +406,7 @@ namespace cxx14
        *  @post   use_count() == 0 && get() == nullptr
        */
       // GCC: shared_ptr(nullptr_t) : shared_ptr() { }
-      shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
+      CXX14_DETAIL_CONSTEXPR shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : __shared_ptr<_Tp>(detail::smart_ptr::nullptr_t()) { }
 
       // GCC: shared_ptr& operator=(const shared_ptr&) = default;
       // C++98：隐式拷贝赋值调用基类拷贝赋值。
@@ -665,7 +665,7 @@ namespace cxx14
 
     public:
       // GCC: weak_ptr() = default;
-      weak_ptr() CXX14_DETAIL_NOEXCEPT : __weak_ptr<_Tp>() { }
+      CXX14_DETAIL_CONSTEXPR weak_ptr() CXX14_DETAIL_NOEXCEPT : __weak_ptr<_Tp>() { }
 
       // 约束：见 detail::smart_ptr::__sp_convertible_enable（仅 Y* -> T* 可转换；
       // C++14 [util.smartptr.weak.cons] p3/p6，GCC 6.4 `_Convertible`）。
@@ -788,7 +788,7 @@ namespace cxx14
     class enable_shared_from_this
     {
     protected:
-      enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
+      CXX14_DETAIL_CONSTEXPR enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
 
       enable_shared_from_this(const enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT { }
 

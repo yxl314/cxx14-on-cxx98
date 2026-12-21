@@ -2,6 +2,7 @@
 #define CXX14_UTILITY_UTILITY_HPP 1
 
 
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 //
@@ -44,6 +45,11 @@
 //
 // 不提供：pair 的 piecewise 构造（需 tuple 模块与 C++11 变参，本库 pair 在容器支撑
 // 层）；initializer_list；C++17 新增接口。
+//
+// 1.1.6：C++14 常量表达式属性。C++14 [pairs.pair] 的 get 9 重载（含 C++98 右值
+// 载体 `get(const tag<pair>&)`）与 [pair] 的 piecewise_construct 为 constexpr；
+// 统一用 `CXX14_DETAIL_CONSTEXPR`（C++14+ 落成 constexpr，C++98/11 展开为空，
+// 登记 B 类）。`swap(pair&,pair&)` 在 C++14 标准中不是 constexpr，保持不标。
 
 #include <cstddef>
 
@@ -62,9 +68,10 @@ namespace cxx14
 #define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 struct piecewise_construct_t
 {
-    explicit piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
+    explicit CXX14_DETAIL_CONSTEXPR piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
 };
-static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
+static CXX14_DETAIL_CONSTEXPR const piecewise_construct_t piecewise_construct =
+    piecewise_construct_t();
 #endif
 
 // GCC <utility> C++11 段：pair 的 tuple 接口（tuple_size / tuple_element /
@@ -98,20 +105,22 @@ struct __pair_get<0>
     // 返回类型不能写 `_Tp1&`（_Tp1 为引用时形成引用的引用），否则 pair<T&,U&>
     // 的 get 在重载消解阶段被丢弃（no matching function）。
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_lref<_Tp1>::type __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename __pair_lref<_Tp1>::type
+    __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_param<_Tp1>::type
+    static CXX14_DETAIL_CONSTEXPR typename __pair_param<_Tp1>::type
     __const_get(const pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         return __pair.first;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static tag<_Tp1> __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR tag<_Tp1>
+    __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         // GCC `return std::move(__pair.first);` 的 C++98 等价：tag<T>(T&) 直接
         // 绑定元素左值，平凡/非平凡元素都成立（不能写 cxx14::move(...)：move()
@@ -124,20 +133,22 @@ template <>
 struct __pair_get<1>
 {
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_lref<_Tp2>::type __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename __pair_lref<_Tp2>::type
+    __get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static typename __pair_param<_Tp2>::type
+    static CXX14_DETAIL_CONSTEXPR typename __pair_param<_Tp2>::type
     __const_get(const pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         return __pair.second;
     }
 
     template <typename _Tp1, typename _Tp2>
-    static tag<_Tp2> __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR tag<_Tp2>
+    __move_get(pair<_Tp1, _Tp2> &__pair) CXX14_DETAIL_NOEXCEPT
     {
         return tag<_Tp2>(__pair.second);
     }
@@ -162,7 +173,7 @@ struct __pair_rvalue_get_result<_Tp, true>
 // 索引形态右值 get 分派：引用元素返回 referent 引用（可写穿），非引用元素返回
 // tag 载体（C++14 T&& 的 C++98 等价）。
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename __pair_rvalue_get_result<
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
 {
@@ -170,7 +181,7 @@ __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename __pair_rvalue_get_result<
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
 {
@@ -179,28 +190,28 @@ __pair_rvalue_get(pair<_Tp1, _Tp2> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
 
 // 按类型右值 get 分派（first / second 两个位置）。
 template <typename _Tp, typename _Up>
-inline typename __pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
 __pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
 {
     return __pair_get<0>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-inline typename __pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
 __pair_bytype_rvalue_get_first(pair<_Tp, _Up> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
 {
     return __pair_get<0>::__get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-inline typename __pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
 __pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, false_type) CXX14_DETAIL_NOEXCEPT
 {
     return __pair_get<1>::__move_get(__pair);
 }
 
 template <typename _Tp, typename _Up>
-inline typename __pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename __pair_rvalue_get_result<_Tp>::type
 __pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) CXX14_DETAIL_NOEXCEPT
 {
     return __pair_get<1>::__get(__pair);
@@ -210,7 +221,7 @@ __pair_bytype_rvalue_get_second(pair<_Up, _Tp> &__pair, true_type) CXX14_DETAIL_
 
 // get 的返回类型按引用折叠取（见 __pair_lref/__pair_param）。
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename detail::__pair_lref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
 {
@@ -218,7 +229,7 @@ get(pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename detail::__pair_param<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(const pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
 {
@@ -226,7 +237,7 @@ get(const pair<_Tp1, _Tp2> &__pr) CXX14_DETAIL_NOEXCEPT
 }
 
 template < ::std::size_t _Int, typename _Tp1, typename _Tp2>
-inline typename detail::__pair_rvalue_get_result<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<
     typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type
 get(const tag<pair<_Tp1, _Tp2> > &__pr) CXX14_DETAIL_NOEXCEPT
 {
@@ -247,28 +258,28 @@ get(const tag<pair<_Tp1, _Tp2> > &__pr) CXX14_DETAIL_NOEXCEPT
 // 的按类型右值 get<T>(tag<pair>)）。
 // T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义（编译期错误）。
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_lref<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<_Tp>::type
 get(pair<_Tp, _Up> &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_param<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<_Tp>::type
 get(const pair<_Tp, _Up> &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return __pr.first;
 }
 
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_lref<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_lref<_Tp>::type
 get(pair<_Up, _Tp> &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return __pr.second;
 }
 
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_param<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_param<_Tp>::type
 get(const pair<_Up, _Tp> &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return __pr.second;
@@ -278,7 +289,7 @@ get(const pair<_Up, _Tp> &__pr) CXX14_DETAIL_NOEXCEPT
 // 载体，1.1.2 ref 轮补齐；引用元素经引用折叠返回原引用 T&，非引用元素返回
 // tag<T>）。T 在 pair 中不唯一时两形态都匹配 → 与 std 一样是二义。
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<_Tp>::type
 get(const tag<pair<_Tp, _Up> > &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return detail::__pair_bytype_rvalue_get_first(
@@ -287,7 +298,7 @@ get(const tag<pair<_Tp, _Up> > &__pr) CXX14_DETAIL_NOEXCEPT
 }
 
 template <typename _Tp, typename _Up>
-inline typename detail::__pair_rvalue_get_result<_Tp>::type
+CXX14_DETAIL_CONSTEXPR inline typename detail::__pair_rvalue_get_result<_Tp>::type
 get(const tag<pair<_Up, _Tp> > &__pr) CXX14_DETAIL_NOEXCEPT
 {
     return detail::__pair_bytype_rvalue_get_second(

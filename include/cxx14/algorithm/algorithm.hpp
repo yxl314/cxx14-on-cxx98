@@ -136,7 +136,7 @@ _BidirectionalIterator3 __merge_backward(_BidirectionalIterator1,
 					 _BidirectionalIterator2,
 					 _BidirectionalIterator3, _Compare);
 template<typename _ForwardIterator, typename _Compare>
-pair<_ForwardIterator, _ForwardIterator>
+CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
 __minmax_element(_ForwardIterator, _ForwardIterator, _Compare);
 
 // 0. 迭代器类别 tag：复用 detail/container/iterator.hpp 已提供的
@@ -2636,8 +2636,13 @@ set_symmetric_difference(_InputIterator1 __first1, _InputIterator1 __last1,
 					   __last2, __result, __comp); }
 
 // 8. 极值
+// 1.1.6（P0）：N4140 [alg.min.max] 与 GCC 6.4 `_GLIBCXX14_CONSTEXPR` 基线把
+// min/max/minmax 与 min_element/max_element/minmax_element 全部声明为
+// constexpr；本模块自有的 minmax（两值）与 *_element 在此用 CXX14_DETAIL_CONSTEXPR
+// 恢复（C++14 模式真实 constexpr，C++98 展开为空）。min/max 两值族定义在
+// container 归属的 detail/container/algorithm.hpp，跨模块登记见 1.1.6 报告 X-1。
 template<typename _ForwardIterator>
-_ForwardIterator
+CXX14_DETAIL_CONSTEXPR _ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   if (__first == __last) return __last;
@@ -2649,7 +2654,7 @@ min_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-_ForwardIterator
+CXX14_DETAIL_CONSTEXPR _ForwardIterator
 min_element(_ForwardIterator __first, _ForwardIterator __last,
 	    _Compare __comp)
 {
@@ -2662,7 +2667,7 @@ min_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator>
-_ForwardIterator
+CXX14_DETAIL_CONSTEXPR _ForwardIterator
 max_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   if (__first == __last) return __last;
@@ -2674,7 +2679,7 @@ max_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-_ForwardIterator
+CXX14_DETAIL_CONSTEXPR _ForwardIterator
 max_element(_ForwardIterator __first, _ForwardIterator __last,
 	    _Compare __comp)
 {
@@ -2687,7 +2692,7 @@ max_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator>
-pair<_ForwardIterator, _ForwardIterator>
+CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last)
 {
   typedef typename iterator_traits<_ForwardIterator>::value_type _ValueType;
@@ -2696,7 +2701,7 @@ minmax_element(_ForwardIterator __first, _ForwardIterator __last)
 }
 
 template<typename _ForwardIterator, typename _Compare>
-pair<_ForwardIterator, _ForwardIterator>
+CXX14_DETAIL_CONSTEXPR pair<_ForwardIterator, _ForwardIterator>
 __minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 		 _Compare __comp)
 {
@@ -2731,7 +2736,7 @@ __minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 }
 
 template<typename _ForwardIterator, typename _Compare>
-inline pair<_ForwardIterator, _ForwardIterator>
+CXX14_DETAIL_CONSTEXPR inline pair<_ForwardIterator, _ForwardIterator>
 minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 	       _Compare __comp)
 { return cxx14::__minmax_element(__first, __last, __comp); }
@@ -2745,7 +2750,7 @@ minmax_element(_ForwardIterator __first, _ForwardIterator __last,
 // detail/container/pair.hpp 顶部差异说明）。按值返回会拷贝实参（C++14 不允许
 // 的额外要求），并使 const 非可拷贝对象无法调用 minmax。
 template<typename _Tp>
-inline pair<const _Tp&, const _Tp&>
+CXX14_DETAIL_CONSTEXPR inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b)
 {
   return __b < __a ? pair<const _Tp&, const _Tp&>(__b, __a)
@@ -2753,7 +2758,7 @@ minmax(const _Tp& __a, const _Tp& __b)
 }
 
 template<typename _Tp, typename _Compare>
-inline pair<const _Tp&, const _Tp&>
+CXX14_DETAIL_CONSTEXPR inline pair<const _Tp&, const _Tp&>
 minmax(const _Tp& __a, const _Tp& __b, _Compare __comp)
 {
   return __comp(__b, __a) ? pair<const _Tp&, const _Tp&>(__b, __a)

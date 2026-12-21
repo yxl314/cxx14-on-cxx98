@@ -3,6 +3,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <tuple>（third_party 只读参考），
@@ -110,10 +111,10 @@ namespace cxx14
 /// piecewise_construct_t
 struct piecewise_construct_t
 {
-    explicit piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
+    explicit CXX14_DETAIL_CONSTEXPR piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
 };
 /// piecewise_construct
-static const piecewise_construct_t piecewise_construct = piecewise_construct_t();
+static CXX14_DETAIL_CONSTEXPR const piecewise_construct_t piecewise_construct = piecewise_construct_t();
 #endif
 
 // GCC tuple 前置声明（GCC 6.4 <tuple>: _Head_base / _Tuple_impl / tuple）
@@ -902,14 +903,14 @@ template <typename _A>
 struct tuple_forward
 {
     typedef const _A &type;
-    static type get(const _A &__a) { return __a; }
+    static CXX14_DETAIL_CONSTEXPR type get(const _A &__a) { return __a; }
 };
 
 template <typename _X>
 struct tuple_forward<tag<_X> >
 {
     typedef tag<_X> type;
-    static type get(const tag<_X> &__a) { return __a; }
+    static CXX14_DETAIL_CONSTEXPR type get(const tag<_X> &__a) { return __a; }
 };
 
 /* 1.1.4：转发构造实参到 `_Tuple_impl` 的归一。
@@ -924,23 +925,23 @@ template <typename _To, bool _IsRef = is_reference<_To>::value>
 struct __tuple_forward_arg_get
 {
     template <typename _A>
-    static _A &get(_A &__a) { return __a; }
+    static CXX14_DETAIL_CONSTEXPR _A &get(_A &__a) { return __a; }
 
     template <typename _A>
-    static const _A &get(const _A &__a) { return __a; }
+    static CXX14_DETAIL_CONSTEXPR const _A &get(const _A &__a) { return __a; }
 };
 
 template <typename _To>
 struct __tuple_forward_arg_get<_To, true>
 {
     template <typename _A>
-    static typename tuple_param<_To>::type get(_A &__a)
+    static CXX14_DETAIL_CONSTEXPR typename tuple_param<_To>::type get(_A &__a)
     {
         return static_cast<typename tuple_param<_To>::type>(__a);
     }
 
     template <typename _A>
-    static typename tuple_param<_To>::type get(const _A &__a)
+    static CXX14_DETAIL_CONSTEXPR typename tuple_param<_To>::type get(const _A &__a)
     {
         return static_cast<typename tuple_param<_To>::type>(__a);
     }
@@ -948,7 +949,7 @@ struct __tuple_forward_arg_get<_To, true>
     /* tag 载体（如 make_tuple(ref(x)) 的 tag<reference_wrapper<T>>）原样透传给
        `_Tuple_impl` 的 tag 构造，由引用元素载体/tag 构造绑定 referent。 */
     template <typename _X>
-    static tag<_X> get(const tag<_X> &__a)
+    static CXX14_DETAIL_CONSTEXPR tag<_X> get(const tag<_X> &__a)
     {
         return __a;
     }
@@ -1023,51 +1024,51 @@ inline void tuple_swap_one(_Tp &__a, _Tp &__b)
 template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head, true> : public _Head
 {
-    _Head_base() : _Head() {}
+    CXX14_DETAIL_CONSTEXPR _Head_base() : _Head() {}
 
-    _Head_base(const _Head &__h) : _Head(__h) {}
+    CXX14_DETAIL_CONSTEXPR _Head_base(const _Head &__h) : _Head(__h) {}
 
     /* 1.1.4：按实参类型直接初始化元素（GCC _Head_base(_UHead&&) 的 C++98 等价）。
        支持 explicit 构造/转换的元素（is_constructible 语义，如 tuple<E> 从 int
        直接初始化 E）；非模板的 _Head 构造仍优先。 */
     template <typename _UHead>
-    _Head_base(const _UHead &__h) : _Head(__h)
+    CXX14_DETAIL_CONSTEXPR _Head_base(const _UHead &__h) : _Head(__h)
     {
     }
 
     template <typename _UHead>
-    _Head_base(const tag<_UHead> &__h)
+    CXX14_DETAIL_CONSTEXPR _Head_base(const tag<_UHead> &__h)
         : _Head(cxx14::move_if_noexcept(__h.get()))
     {
     }
 
-    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b; }
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b; }
 
-    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b; }
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b; }
 };
 
 template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head, false>
 {
-    _Head_base() : _M_head_impl() {}
+    CXX14_DETAIL_CONSTEXPR _Head_base() : _M_head_impl() {}
 
-    _Head_base(typename detail::tuple_param<_Head>::type __h) : _M_head_impl(__h) {}
+    CXX14_DETAIL_CONSTEXPR _Head_base(typename detail::tuple_param<_Head>::type __h) : _M_head_impl(__h) {}
 
     /* 1.1.4：按实参类型直接初始化元素（见 EBO 特化同名注释）。 */
     template <typename _UHead>
-    _Head_base(const _UHead &__h) : _M_head_impl(__h)
+    CXX14_DETAIL_CONSTEXPR _Head_base(const _UHead &__h) : _M_head_impl(__h)
     {
     }
 
     template <typename _UHead>
-    _Head_base(const tag<_UHead> &__h)
+    CXX14_DETAIL_CONSTEXPR _Head_base(const tag<_UHead> &__h)
         : _M_head_impl(cxx14::move_if_noexcept(__h.get()))
     {
     }
 
-    static typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_Head>::type _M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
 
-    static typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_Head>::type _M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT
     {
         return __b._M_head_impl;
     }
@@ -1083,24 +1084,24 @@ struct _Head_base<_Idx, _Head, false>
 template < ::std::size_t _Idx, typename _Head>
 struct _Head_base<_Idx, _Head &, false>
 {
-    _Head_base(typename detail::tuple_param<_Head &>::type __h) : _M_head_impl(__h) {}
+    CXX14_DETAIL_CONSTEXPR _Head_base(typename detail::tuple_param<_Head &>::type __h) : _M_head_impl(__h) {}
 
     template <typename _UHead>
-    _Head_base(const tag<_UHead> &__h) : _M_head_impl(__h.get())
+    CXX14_DETAIL_CONSTEXPR _Head_base(const tag<_UHead> &__h) : _M_head_impl(__h.get())
     {
     }
 
     /* 引用元素移动标记载体（数组/函数引用元素也走这里，见 tuple_ref_carrier
        说明）；按 referent 原样绑定，不搬移。 */
     template <typename _UHead>
-    _Head_base(const detail::tuple_ref_carrier<_UHead> &__h)
+    CXX14_DETAIL_CONSTEXPR _Head_base(const detail::tuple_ref_carrier<_UHead> &__h)
         : _M_head_impl(__h.get())
     {
     }
 
-    static _Head &_M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
+    static CXX14_DETAIL_CONSTEXPR _Head &_M_head(_Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
 
-    static _Head &_M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
+    static CXX14_DETAIL_CONSTEXPR _Head &_M_head(const _Head_base &__b) CXX14_DETAIL_NOEXCEPT { return __b._M_head_impl; }
 
     _Head &_M_head_impl;
 };
@@ -1111,19 +1112,19 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
 {
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    _Tuple_impl() : _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0)
         : _Base(__a0)
     {
     }
@@ -1132,7 +1133,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0>
-    _Tuple_impl(_A0 __a0)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0)
         : _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1140,22 +1141,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, null_type > >
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, null_type > > &__other)
         : _Base(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__other))
     {
     }
 
     template <typename _U0>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, null_type > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, null_type > > > &__other)
         : _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, null_type > >::_M_head(__other.get())))
     {
     }
@@ -1202,26 +1203,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, null_type > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1)
         : _Inherited(__a1), _Base(__a0)
     {
     }
@@ -1230,7 +1231,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1>
-    _Tuple_impl(_A0 __a0, _A1 __a1)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1238,22 +1239,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, null_type > > >
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, null_type > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, null_type > > >::_M_head(__other.get())))
     {
     }
@@ -1305,26 +1306,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, null_type > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2)
         : _Inherited(__a1, __a2), _Base(__a0)
     {
     }
@@ -1333,7 +1334,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1341,22 +1342,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, null_type > >
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, null_type > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, null_type > > > >::_M_head(__other.get())))
     {
     }
@@ -1408,26 +1409,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, null_type > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3)
         : _Inherited(__a1, __a2, __a3), _Base(__a0)
     {
     }
@@ -1436,7 +1437,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2, typename _A3>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1444,22 +1445,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, null_type > > > > >::_M_head(__other.get())))
     {
     }
@@ -1511,26 +1512,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, null_type > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4)
         : _Inherited(__a1, __a2, __a3, __a4), _Base(__a0)
     {
     }
@@ -1539,7 +1540,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1547,22 +1548,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, null_type > > > > > >::_M_head(__other.get())))
     {
     }
@@ -1614,26 +1615,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, null_type > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5)
         : _Inherited(__a1, __a2, __a3, __a4, __a5), _Base(__a0)
     {
     }
@@ -1642,7 +1643,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1650,22 +1651,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, null_type > > > > > > >::_M_head(__other.get())))
     {
     }
@@ -1717,26 +1718,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, null_type > > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6)
         : _Inherited(__a1, __a2, __a3, __a4, __a5, __a6), _Base(__a0)
     {
     }
@@ -1745,7 +1746,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1753,22 +1754,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, null_type > > > > > > > >::_M_head(__other.get())))
     {
     }
@@ -1820,26 +1821,26 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     typedef _Tuple_impl<_Idx + 1, typelist<_T1, typelist<_T2, typelist<_T3, typelist<_T4, typelist<_T5, typelist<_T6, typelist<_T7, null_type > > > > > > > > _Inherited;
     typedef _Head_base<_Idx, _T0, detail::__empty_not_final<_T0>::value> _Base;
 
-    static typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_ref<_T0>::type _M_head(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR typename detail::tuple_cref<_T0>::type _M_head(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return _Base::_M_head(__t);
     }
 
-    static _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
+    static CXX14_DETAIL_CONSTEXPR _Inherited &_M_tail(_Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT { return __t; }
 
-    static const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
+    static CXX14_DETAIL_CONSTEXPR const _Inherited &_M_tail(const _Tuple_impl &__t) CXX14_DETAIL_NOEXCEPT
     {
         return __t;
     }
 
-    _Tuple_impl() : _Inherited(), _Base() {}
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl() : _Inherited(), _Base() {}
 
-    explicit _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(typename detail::tuple_param<_T0>::type __a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7)
         : _Inherited(__a1, __a2, __a3, __a4, __a5, __a6, __a7), _Base(__a0)
     {
     }
@@ -1848,7 +1849,7 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
        _UHead&&, _UTail&&...)；C++98 按定长模板形参落地，实参经
        detail::tuple_forward 归一（tag 载体保留移动入口）。 */
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-    _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
         : _Inherited(detail::tuple_forward<_A1>::get(__a1), detail::tuple_forward<_A2>::get(__a2), detail::tuple_forward<_A3>::get(__a3), detail::tuple_forward<_A4>::get(__a4), detail::tuple_forward<_A5>::get(__a5), detail::tuple_forward<_A6>::get(__a6), detail::tuple_forward<_A7>::get(__a7)), _Base(detail::tuple_forward<_A0>::get(__a0))
     {
     }
@@ -1856,22 +1857,22 @@ struct _Tuple_impl<_Idx, typelist<_T0, typelist<_T1, typelist<_T2, typelist<_T3,
     // GCC: constexpr _Tuple_impl(const _Tuple_impl&) = default;（隐式拷贝）
 
 #if CXX14_TT_CXX11
-    _Tuple_impl(const _Tuple_impl&) = default;
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl&) = default;
 #endif
 
-    _Tuple_impl(const tag<_Tuple_impl> &__other)
+    CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl> &__other)
         : _Inherited(cxx14::move(_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_M_head(__other.get())))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const _Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > &__other)
         : _Inherited(static_cast<const _Tuple_impl<_Idx + 1, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > &>(__other)), _Base(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__other))
     {
     }
 
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > > &__other)
+    explicit CXX14_DETAIL_CONSTEXPR _Tuple_impl(const tag<_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > > > &__other)
         : _Inherited(cxx14::move(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > >  > >::_M_tail(__other.get()))), _Base(detail::tuple_move_marker<_T0>::make(_Tuple_impl<_Idx, typelist<_U0, typelist<_U1, typelist<_U2, typelist<_U3, typelist<_U4, typelist<_U5, typelist<_U6, typelist<_U7, null_type > > > > > > > > >::_M_head(__other.get())))
     {
     }
@@ -1945,7 +1946,7 @@ struct tuple_size<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> >
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT;
@@ -1953,7 +1954,7 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT;
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_cref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_cref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT;
@@ -1961,7 +1962,7 @@ get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXC
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) CXX14_DETAIL_NOEXCEPT;
@@ -1970,7 +1971,7 @@ get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) CXX14_DETAIL
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::__tuple_get_enable<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_ref<_Tp>::type>::type
@@ -1979,7 +1980,7 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT;
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::__tuple_get_enable<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
@@ -1999,7 +2000,7 @@ class tuple
 
 public:
 #if CXX14_TT_CXX11
-    tuple(const tuple&) = default;
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple&) = default;
 #endif
     // GCC: constexpr tuple() : _Inherited() { }
     // HUNT-R2-E-02 边界（B 类）：C++14 默认构造按 is_default_constructible<
@@ -2010,12 +2011,12 @@ public:
     //     默认实参实例化错误判为**硬错误**（非立即上下文）→ 不可移植。
     // 故保持无约束默认构造（is_default_constructible<tuple<NoDef>> 仍为 1，
     // 与 std 的 0 不一致），契约需登记该 B 边界。
-    tuple() : _Inherited() {}
+    CXX14_DETAIL_CONSTEXPR tuple() : _Inherited() {}
 
     // GCC: tuple(_UElements&&... __elements)（1 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2027,7 +2028,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2040,7 +2041,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0>
-    tuple(const _A0 &__a0,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
                   detail::__tuple_forward_constructible_list<
@@ -2058,7 +2059,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0>
-    explicit tuple(const _A0 &__a0,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
                   detail::__tuple_forward_constructible_list<
@@ -2075,7 +2076,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（2 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2087,7 +2088,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2100,7 +2101,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1>
-    tuple(const _A0 &__a0, const _A1 &__a1,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
                   detail::__tuple_forward_constructible_list<
@@ -2118,7 +2119,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
                   detail::__tuple_forward_constructible_list<
@@ -2135,7 +2136,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（3 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2147,7 +2148,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2160,7 +2161,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
                   detail::__tuple_forward_constructible_list<
@@ -2178,7 +2179,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
                   detail::__tuple_forward_constructible_list<
@@ -2195,7 +2196,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（4 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2207,7 +2208,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2220,7 +2221,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
                   detail::__tuple_forward_constructible_list<
@@ -2238,7 +2239,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
                   detail::__tuple_forward_constructible_list<
@@ -2255,7 +2256,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（5 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2267,7 +2268,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2280,7 +2281,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
                   detail::__tuple_forward_constructible_list<
@@ -2298,7 +2299,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
                   detail::__tuple_forward_constructible_list<
@@ -2315,7 +2316,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（6 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2327,7 +2328,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2340,7 +2341,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
                   detail::__tuple_forward_constructible_list<
@@ -2358,7 +2359,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
                   detail::__tuple_forward_constructible_list<
@@ -2375,7 +2376,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（7 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2387,7 +2388,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2400,7 +2401,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
                   detail::__tuple_forward_constructible_list<
@@ -2418,7 +2419,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
                   detail::__tuple_forward_constructible_list<
@@ -2435,7 +2436,7 @@ public:
     // GCC: tuple(_UElements&&... __elements)（8 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。
     template <typename _A0>
-    tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
+    CXX14_DETAIL_CONSTEXPR tuple(_A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, true>::value &&
@@ -2447,7 +2448,7 @@ public:
 
     // 1.1.4：hybrid 逐元素构造（const/右值首实参）。
     template <typename _A0>
-    tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, typename detail::tuple_param<_T1>::type __a1, typename detail::tuple_param<_T2>::type __a2, typename detail::tuple_param<_T3>::type __a3, typename detail::tuple_param<_T4>::type __a4, typename detail::tuple_param<_T5>::type __a5, typename detail::tuple_param<_T6>::type __a6, typename detail::tuple_param<_T7>::type __a7,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
                   detail::__tuple_hybrid_first_ok<_T0, _A0, false>::value &&
@@ -2460,7 +2461,7 @@ public:
     // 1.1.4：all-templated 转发构造（tag 载体/其余位置转换；hybrid 可覆盖时让位）。
     // 非 explicit（全部实参隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-    tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
+    CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
                   detail::__tuple_forward_constructible_list<
@@ -2478,7 +2479,7 @@ public:
 
     // 1.1.4：all-templated 转发构造：explicit（可构造但至少一个实参非隐式可转换）。
     template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-    explicit tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
                   detail::__tuple_forward_constructible_list<
@@ -2495,7 +2496,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（1 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0>
-    tuple(const tuple<_U0> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
@@ -2512,7 +2513,7 @@ public:
 
     // 1.1.4：1 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0>
-    explicit tuple(const tuple<_U0> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
@@ -2530,7 +2531,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（1 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0>
-    tuple(const tag<tuple<_U0> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
@@ -2547,7 +2548,7 @@ public:
 
     // 1.1.4：1 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0>
-    explicit tuple(const tag<tuple<_U0> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 1 &&
@@ -2565,7 +2566,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（2 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1>
-    tuple(const tuple<_U0, _U1> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
@@ -2582,7 +2583,7 @@ public:
 
     // 1.1.4：2 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1>
-    explicit tuple(const tuple<_U0, _U1> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
@@ -2600,7 +2601,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（2 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1>
-    tuple(const tag<tuple<_U0, _U1> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
@@ -2617,7 +2618,7 @@ public:
 
     // 1.1.4：2 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1>
-    explicit tuple(const tag<tuple<_U0, _U1> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 2 &&
@@ -2635,7 +2636,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（3 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2>
-    tuple(const tuple<_U0, _U1, _U2> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
@@ -2652,7 +2653,7 @@ public:
 
     // 1.1.4：3 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tuple<_U0, _U1, _U2> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
@@ -2670,7 +2671,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（3 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2>
-    tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
@@ -2687,7 +2688,7 @@ public:
 
     // 1.1.4：3 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 3 &&
@@ -2705,7 +2706,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（4 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
@@ -2722,7 +2723,7 @@ public:
 
     // 1.1.4：4 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
@@ -2740,7 +2741,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（4 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
@@ -2757,7 +2758,7 @@ public:
 
     // 1.1.4：4 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 4 &&
@@ -2775,7 +2776,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（5 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
@@ -2792,7 +2793,7 @@ public:
 
     // 1.1.4：5 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
@@ -2810,7 +2811,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（5 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
@@ -2827,7 +2828,7 @@ public:
 
     // 1.1.4：5 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 5 &&
@@ -2845,7 +2846,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（6 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
@@ -2862,7 +2863,7 @@ public:
 
     // 1.1.4：6 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
@@ -2880,7 +2881,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（6 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
@@ -2897,7 +2898,7 @@ public:
 
     // 1.1.4：6 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 6 &&
@@ -2915,7 +2916,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（7 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
@@ -2932,7 +2933,7 @@ public:
 
     // 1.1.4：7 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
@@ -2950,7 +2951,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（7 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
@@ -2967,7 +2968,7 @@ public:
 
     // 1.1.4：7 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 7 &&
@@ -2985,7 +2986,7 @@ public:
     // GCC: tuple(const tuple<_UElements...>& __other)（8 元转换构造）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<const Ui&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
@@ -3002,7 +3003,7 @@ public:
 
     // 1.1.4：8 元转换构造：explicit（可构造但至少一个元素非隐式可转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
@@ -3020,7 +3021,7 @@ public:
     // GCC: tuple(tuple<_UElements...>&& __other)（8 元转换移动；tag 载体）
     // 1.1.4：条件 explicit 隐式分支（全部元素 is_convertible<Ui&&, Ti>）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
@@ -3037,7 +3038,7 @@ public:
 
     // 1.1.4：8 元转换移动：explicit（可构造但至少一个元素非隐式可移动转换）。
     template <typename _U0, typename _U1, typename _U2, typename _U3, typename _U4, typename _U5, typename _U6, typename _U7>
-    explicit tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7> > &__other,
           typename cxx14::enable_if<
               detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value &&
                   detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value == 8 &&
@@ -3056,7 +3057,7 @@ public:
     // pair 两元素构造 / pair 右值（tag 载体）构造；1.1.4 按条件 explicit 拆分
     // （全部元素隐式可转换 → 非 explicit；可构造但至少一个元素非隐式 → explicit）。
     template <typename _U1, typename _U2>
-    tuple(const pair<_U1, _U2> &__pair_in,
+    CXX14_DETAIL_CONSTEXPR tuple(const pair<_U1, _U2> &__pair_in,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1>::value == 2 &&
                   detail::tuple_arity<_U1, _U2>::value == 2 &&
@@ -3072,7 +3073,7 @@ public:
     }
 
     template <typename _U1, typename _U2>
-    explicit tuple(const pair<_U1, _U2> &__pair_in,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const pair<_U1, _U2> &__pair_in,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1>::value == 2 &&
                   detail::tuple_arity<_U1, _U2>::value == 2 &&
@@ -3088,7 +3089,7 @@ public:
     }
 
     template <typename _U1, typename _U2>
-    tuple(const tag<pair<_U1, _U2> > &__pair_in,
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<pair<_U1, _U2> > &__pair_in,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1>::value == 2 &&
                   detail::tuple_arity<_U1, _U2>::value == 2 &&
@@ -3110,7 +3111,7 @@ public:
     }
 
     template <typename _U1, typename _U2>
-    explicit tuple(const tag<pair<_U1, _U2> > &__pair_in,
+    explicit CXX14_DETAIL_CONSTEXPR tuple(const tag<pair<_U1, _U2> > &__pair_in,
           typename cxx14::enable_if<
               detail::tuple_arity<_T0, _T1>::value == 2 &&
                   detail::tuple_arity<_U1, _U2>::value == 2 &&
@@ -3127,7 +3128,7 @@ public:
     }
 
     // GCC: constexpr tuple(tuple&&) = default;（C++98 用 tag 载体表达移动）
-    tuple(const tag<tuple> &__other)
+    CXX14_DETAIL_CONSTEXPR tuple(const tag<tuple> &__other)
         : _Inherited(cxx14::move(static_cast<_Inherited &>(__other.get())))
     {
     }
@@ -3345,8 +3346,8 @@ class tuple<>
 {
 public:
 #if CXX14_TT_CXX11
-    tuple() = default;
-    tuple(const tuple&) = default;
+    CXX14_DETAIL_CONSTEXPR tuple() = default;
+    CXX14_DETAIL_CONSTEXPR tuple(const tuple&) = default;
 #endif
     void swap(tuple &) CXX14_DETAIL_NOEXCEPT {}
 };
@@ -3374,13 +3375,13 @@ struct __is_empty_non_tuple<tuple<> > : is_empty<tuple<> >
 template <typename _Tp, typename _Up, ::std::size_t __i, ::std::size_t __size>
 struct __tuple_compare
 {
-    static bool __eq(const _Tp &__t, const _Up &__u)
+    static CXX14_DETAIL_CONSTEXPR bool __eq(const _Tp &__t, const _Up &__u)
     {
         return bool(cxx14::get<__i>(__t) == cxx14::get<__i>(__u)) &&
                __tuple_compare<_Tp, _Up, __i + 1, __size>::__eq(__t, __u);
     }
 
-    static bool __less(const _Tp &__t, const _Up &__u)
+    static CXX14_DETAIL_CONSTEXPR bool __less(const _Tp &__t, const _Up &__u)
     {
         return bool(cxx14::get<__i>(__t) < cxx14::get<__i>(__u)) ||
                (!bool(cxx14::get<__i>(__u) < cxx14::get<__i>(__t)) &&
@@ -3391,9 +3392,9 @@ struct __tuple_compare
 template <typename _Tp, typename _Up, ::std::size_t __size>
 struct __tuple_compare<_Tp, _Up, __size, __size>
 {
-    static bool __eq(const _Tp &, const _Up &) { return true; }
+    static CXX14_DETAIL_CONSTEXPR bool __eq(const _Tp &, const _Up &) { return true; }
 
-    static bool __less(const _Tp &, const _Up &) { return false; }
+    static CXX14_DETAIL_CONSTEXPR bool __less(const _Tp &, const _Up &) { return false; }
 };
 
 namespace detail
@@ -3430,14 +3431,14 @@ struct __decay_and_strip<reference_wrapper<_Tp> >
 
 // GCC: __get_helper(__Tuple_impl<__i, _Head, _Tail...>&)
 template < ::std::size_t __i, typename _TL>
-inline typename tuple_ref<typename tuple_element<0, _TL>::type>::type
+CXX14_DETAIL_CONSTEXPR inline typename tuple_ref<typename tuple_element<0, _TL>::type>::type
 __get_helper(_Tuple_impl<__i, _TL> &__t) CXX14_DETAIL_NOEXCEPT
 {
     return _Tuple_impl<__i, _TL>::_M_head(__t);
 }
 
 template < ::std::size_t __i, typename _TL>
-inline typename tuple_cref<typename tuple_element<0, _TL>::type>::type
+CXX14_DETAIL_CONSTEXPR inline typename tuple_cref<typename tuple_element<0, _TL>::type>::type
 __get_helper(const _Tuple_impl<__i, _TL> &__t) CXX14_DETAIL_NOEXCEPT
 {
     return _Tuple_impl<__i, _TL>::_M_head(__t);
@@ -3446,139 +3447,183 @@ __get_helper(const _Tuple_impl<__i, _TL> &__t) CXX14_DETAIL_NOEXCEPT
 } // namespace detail
 
 // GCC 6.4 <tuple> L1555-1565：_Swallow_assign / ignore
+// constexpr（1.1.6）：LWG 2773（Making std::ignore constexpr，C++14 DR）要求
+// ignore 及其赋值算子可用于常量表达式；GCC 6.4 尚未实现该 DR（无 constexpr），
+// 宿主 libstdc++ 15 已标 constexpr。本库按 DR 补标；noexcept 维持既有契约不标。
 struct _Swallow_assign
 {
     template <typename _Tp>
-    const _Swallow_assign &operator=(const _Tp &) const
+    CXX14_DETAIL_CONSTEXPR const _Swallow_assign &operator=(const _Tp &) const
     {
         return *this;
     }
 };
 
-static const _Swallow_assign ignore = _Swallow_assign();
+static CXX14_DETAIL_CONSTEXPR const _Swallow_assign ignore = _Swallow_assign();
+
+namespace detail
+{
+
+/* make_tuple 实参转发（1.1.6）：C++14 标准 make_tuple 按值构造结果元素，
+   对平凡可复制（trivially copyable）实参，拷贝与移动位等价，直接传 const&
+   即可在常量表达式求值（标量与空类等平凡类实参均走此路）；非平凡类
+   （如 tuple/pair）与 tag/rvalue 载体仍经 cxx14::move 保留移动入口。
+   cxx14::move 的 tag/rvalue 载体在 C++98 载体模型下非字面类型（move 模块
+   报告登记），故非平凡类实参的 make_tuple 调用不能常量求值（登记 B）。 */
+template <typename _M,
+          bool _Trivial = is_trivially_copyable<_M>::value &&
+                          !move_detail::is_tag_impl<_M>::value>
+struct __make_tuple_forward
+{
+    typedef tag<_M> type;
+    static type get(_M &__a) { return cxx14::move(__a); }
+};
+
+template <typename _M>
+struct __make_tuple_forward<_M, true>
+{
+    typedef const _M &type;
+    static CXX14_DETAIL_CONSTEXPR type get(const _M &__a) CXX14_DETAIL_NOEXCEPT { return __a; }
+};
+
+template <typename _X>
+struct __make_tuple_forward<tag<_X>, false>
+{
+    typedef tag<_X> type;
+    static type get(tag<_X> &__a) { return cxx14::move(__a); }
+};
+
+template <typename _X>
+struct __make_tuple_forward<rvalue<_X>, false>
+{
+    typedef tag<_X> type;
+    static type get(rvalue<_X> &__a) { return cxx14::move(__a); }
+};
+
+} // namespace detail
 
 // GCC: make_tuple(_Elements&&... __args) -> tuple<__decay_and_strip<_Elements>...>
 // C++98：0~8 元定长重载；实参 const&，tag<X> 载体经 tuple_forward 保留移动入口。
-inline tuple<> make_tuple() { return tuple<>(); }
+CXX14_DETAIL_CONSTEXPR inline tuple<> make_tuple() { return tuple<>(); }
 
 template <typename _M0>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type>
 make_tuple(_M0 __a0)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type> __result_type;
-    return __result_type(cxx14::move(__a0));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0));
 }
 
 template <typename _M0, typename _M1>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type>
 make_tuple(_M0 __a0, _M1 __a1)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1));
 }
 
 template <typename _M0, typename _M1, typename _M2>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2));
 }
 
 template <typename _M0, typename _M1, typename _M2, typename _M3>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2), cxx14::move(__a3));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2), detail::__make_tuple_forward<_M3>::get(__a3));
 }
 
 template <typename _M0, typename _M1, typename _M2, typename _M3, typename _M4>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3, _M4 __a4)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2), cxx14::move(__a3), cxx14::move(__a4));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2), detail::__make_tuple_forward<_M3>::get(__a3), detail::__make_tuple_forward<_M4>::get(__a4));
 }
 
 template <typename _M0, typename _M1, typename _M2, typename _M3, typename _M4, typename _M5>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3, _M4 __a4, _M5 __a5)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2), cxx14::move(__a3), cxx14::move(__a4), cxx14::move(__a5));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2), detail::__make_tuple_forward<_M3>::get(__a3), detail::__make_tuple_forward<_M4>::get(__a4), detail::__make_tuple_forward<_M5>::get(__a5));
 }
 
 template <typename _M0, typename _M1, typename _M2, typename _M3, typename _M4, typename _M5, typename _M6>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3, _M4 __a4, _M5 __a5, _M6 __a6)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2), cxx14::move(__a3), cxx14::move(__a4), cxx14::move(__a5), cxx14::move(__a6));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2), detail::__make_tuple_forward<_M3>::get(__a3), detail::__make_tuple_forward<_M4>::get(__a4), detail::__make_tuple_forward<_M5>::get(__a5), detail::__make_tuple_forward<_M6>::get(__a6));
 }
 
 template <typename _M0, typename _M1, typename _M2, typename _M3, typename _M4, typename _M5, typename _M6, typename _M7>
-inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type, typename detail::__decay_and_strip<_M7>::__type>
+CXX14_DETAIL_CONSTEXPR inline tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type, typename detail::__decay_and_strip<_M7>::__type>
 make_tuple(_M0 __a0, _M1 __a1, _M2 __a2, _M3 __a3, _M4 __a4, _M5 __a5, _M6 __a6, _M7 __a7)
 {
     typedef tuple<typename detail::__decay_and_strip<_M0>::__type, typename detail::__decay_and_strip<_M1>::__type, typename detail::__decay_and_strip<_M2>::__type, typename detail::__decay_and_strip<_M3>::__type, typename detail::__decay_and_strip<_M4>::__type, typename detail::__decay_and_strip<_M5>::__type, typename detail::__decay_and_strip<_M6>::__type, typename detail::__decay_and_strip<_M7>::__type> __result_type;
-    return __result_type(cxx14::move(__a0), cxx14::move(__a1), cxx14::move(__a2), cxx14::move(__a3), cxx14::move(__a4), cxx14::move(__a5), cxx14::move(__a6), cxx14::move(__a7));
+    return __result_type(detail::__make_tuple_forward<_M0>::get(__a0), detail::__make_tuple_forward<_M1>::get(__a1), detail::__make_tuple_forward<_M2>::get(__a2), detail::__make_tuple_forward<_M3>::get(__a3), detail::__make_tuple_forward<_M4>::get(__a4), detail::__make_tuple_forward<_M5>::get(__a5), detail::__make_tuple_forward<_M6>::get(__a6), detail::__make_tuple_forward<_M7>::get(__a7));
 }
 
 // GCC: tie(_Elements&... __args) -> tuple<_Elements&...>
-inline tuple<> tie() CXX14_DETAIL_NOEXCEPT { return tuple<>(); }
+CXX14_DETAIL_CONSTEXPR inline tuple<> tie() CXX14_DETAIL_NOEXCEPT { return tuple<>(); }
 
 template <typename _T0>
-inline tuple<_T0 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &>
 tie(_T0 &__a0) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &>(__a0);
 }
 
 template <typename _T0, typename _T1>
-inline tuple<_T0 &, _T1 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &>
 tie(_T0 &__a0, _T1 &__a1) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &>(__a0, __a1);
 }
 
 template <typename _T0, typename _T1, typename _T2>
-inline tuple<_T0 &, _T1 &, _T2 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &>(__a0, __a1, __a2);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &>(__a0, __a1, __a2, __a3);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>(__a0, __a1, __a2, __a3, __a4);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>(__a0, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
 tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
@@ -3586,59 +3631,59 @@ tie(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6,
 
 // GCC: forward_as_tuple（C++14 返回右值引用；C++98 无右值引用，与 tie 同形，
 // 需要移动时对元素再调用 cxx14::move；文档矩阵记录此差异。）
-inline tuple<> forward_as_tuple() CXX14_DETAIL_NOEXCEPT { return tuple<>(); }
+CXX14_DETAIL_CONSTEXPR inline tuple<> forward_as_tuple() CXX14_DETAIL_NOEXCEPT { return tuple<>(); }
 
 template <typename _T0>
-inline tuple<_T0 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &>
 forward_as_tuple(_T0 &__a0) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &>(__a0);
 }
 
 template <typename _T0, typename _T1>
-inline tuple<_T0 &, _T1 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &>(__a0, __a1);
 }
 
 template <typename _T0, typename _T1, typename _T2>
-inline tuple<_T0 &, _T1 &, _T2 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &>(__a0, __a1, __a2);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &>(__a0, __a1, __a2, __a3);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &>(__a0, __a1, __a2, __a3, __a4);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &>(__a0, __a1, __a2, __a3, __a4, __a5);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6);
 }
 
 template <typename _T0, typename _T1, typename _T2, typename _T3, typename _T4, typename _T5, typename _T6, typename _T7>
-inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
+CXX14_DETAIL_CONSTEXPR inline tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>
 forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a5, _T6 &__a6, _T7 &__a7) CXX14_DETAIL_NOEXCEPT
 {
     return tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>(__a0, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
@@ -3648,7 +3693,7 @@ forward_as_tuple(_T0 &__a0, _T1 &__a1, _T2 &__a2, _T3 &__a3, _T4 &__a4, _T5 &__a
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT
@@ -3662,7 +3707,7 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_cref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_cref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT
@@ -3676,7 +3721,7 @@ get(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXC
 template < ::std::size_t __i, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::tuple_ref<
+CXX14_DETAIL_CONSTEXPR inline typename detail::tuple_ref<
     typename tuple_element<__i, tuple<_T0, _T1, _T2, _T3, _T4, _T5,
                                         _T6, _T7> >::type>::type
 get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) CXX14_DETAIL_NOEXCEPT
@@ -3689,7 +3734,7 @@ get(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &__t) CXX14_DETAIL
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::__tuple_get_enable<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_ref<_Tp>::type>::type
@@ -3703,7 +3748,7 @@ get(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &__t) CXX14_DETAIL_NOEXCEPT
 template <typename _Tp, typename _T0, typename _T1, typename _T2,
           typename _T3, typename _T4, typename _T5, typename _T6,
           typename _T7>
-inline typename detail::__tuple_get_enable<
+CXX14_DETAIL_CONSTEXPR inline typename detail::__tuple_get_enable<
     typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6,
                                  _T7>::type,
     _Tp, typename detail::tuple_cref<_Tp>::type>::type
@@ -3752,7 +3797,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3769,7 +3814,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3786,7 +3831,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3803,7 +3848,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3820,7 +3865,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3837,7 +3882,7 @@ template <typename _Tp0, typename _Tp1, typename _Tp2, typename _Tp3,
           typename _Tp4, typename _Tp5, typename _Tp6, typename _Tp7,
           typename _Up0, typename _Up1, typename _Up2, typename _Up3,
           typename _Up4, typename _Up5, typename _Up6, typename _Up7>
-inline typename cxx14::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename cxx14::enable_if<
     detail::__tuple_compare_arity<
         _Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7,
         _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value,
@@ -3855,10 +3900,10 @@ operator>=(const tuple<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7> &__x,
 // 展开参数包，这里按“源元数 a + b <= 8”枚举重载；每个重载用元数 enable_if
 // 约束（与 GCC __tuple_cat_result 的 sizeof... 检查等价），避免 8 形参下
 // 尾部 null_type 造成的错误匹配。
-inline tuple<> tuple_cat() { return tuple<>(); }
+CXX14_DETAIL_CONSTEXPR inline tuple<> tuple_cat() { return tuple<>(); }
 
 template <typename _A0>
-inline tuple<_A0> tuple_cat(const tuple<_A0> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0> tuple_cat(const tuple<_A0> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3867,7 +3912,7 @@ inline tuple<_A0> tuple_cat(const tuple<_A0> &__t0,
 }
 
 template <typename _A0, typename _A1>
-inline tuple<_A0, _A1> tuple_cat(const tuple<_A0, _A1> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1> tuple_cat(const tuple<_A0, _A1> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3876,7 +3921,7 @@ inline tuple<_A0, _A1> tuple_cat(const tuple<_A0, _A1> &__t0,
 }
 
 template <typename _A0, typename _A1, typename _A2>
-inline tuple<_A0, _A1, _A2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3885,7 +3930,7 @@ inline tuple<_A0, _A1, _A2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0,
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3>
-inline tuple<_A0, _A1, _A2, _A3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3894,7 +3939,7 @@ inline tuple<_A0, _A1, _A2, _A3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-inline tuple<_A0, _A1, _A2, _A3, _A4> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3903,7 +3948,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4> tuple_cat(const tuple<_A0, _A1, _A2, _A3, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3912,7 +3957,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5> tuple_cat(const tuple<_A0, _A1, _A2, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3921,7 +3966,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> tuple_cat(const tuple<_A0, _A1, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value == 8,
                                 detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
@@ -3930,7 +3975,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _B0>
-inline tuple<_B0> tuple_cat(const tuple<> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0> tuple_cat(const tuple<> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -3941,7 +3986,7 @@ inline tuple<_B0> tuple_cat(const tuple<> &__t0, const tuple<_B0> &__t1,
 }
 
 template <typename _B0, typename _B1>
-inline tuple<_B0, _B1> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -3952,7 +3997,7 @@ inline tuple<_B0, _B1> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1> &__t
 }
 
 template <typename _B0, typename _B1, typename _B2>
-inline tuple<_B0, _B1, _B2> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -3963,7 +4008,7 @@ inline tuple<_B0, _B1, _B2> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1,
 }
 
 template <typename _B0, typename _B1, typename _B2, typename _B3>
-inline tuple<_B0, _B1, _B2, _B3> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2, _B3> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
@@ -3974,7 +4019,7 @@ inline tuple<_B0, _B1, _B2, _B3> tuple_cat(const tuple<> &__t0, const tuple<_B0,
 }
 
 template <typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-inline tuple<_B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
@@ -3985,7 +4030,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<> &__t0, const tuple
 }
 
 template <typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
-inline tuple<_B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
@@ -3996,7 +4041,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<> &__t0, const 
 }
 
 template <typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
-inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6>::value == 7,
@@ -4007,7 +4052,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<> &__t0, c
 }
 
 template <typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6, typename _B7>
-inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> tuple_cat(const tuple<> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<null_type>::value == 0 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7>::value == 8,
@@ -4018,7 +4063,7 @@ inline tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6, _B7> tuple_cat(const tuple<> &__
 }
 
 template <typename _A0, typename _B0>
-inline tuple<_A0, _B0> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4028,7 +4073,7 @@ inline tuple<_A0, _B0> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0> &__t1,
 }
 
 template <typename _A0, typename _B0, typename _B1>
-inline tuple<_A0, _B0, _B1> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4038,7 +4083,7 @@ inline tuple<_A0, _B0, _B1> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _
 }
 
 template <typename _A0, typename _B0, typename _B1, typename _B2>
-inline tuple<_A0, _B0, _B1, _B2> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1, _B2> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -4048,7 +4093,7 @@ inline tuple<_A0, _B0, _B1, _B2> tuple_cat(const tuple<_A0> &__t0, const tuple<_
 }
 
 template <typename _A0, typename _B0, typename _B1, typename _B2, typename _B3>
-inline tuple<_A0, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
@@ -4058,7 +4103,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0> &__t0, const tu
 }
 
 template <typename _A0, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-inline tuple<_A0, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
@@ -4068,7 +4113,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0> &__t0, con
 }
 
 template <typename _A0, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
-inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
@@ -4078,7 +4123,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0> &__t0
 }
 
 template <typename _A0, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5, typename _B6>
-inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<_A0> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5, _B6> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0>::value == 1 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5, _B6>::value == 7,
@@ -4088,7 +4133,7 @@ inline tuple<_A0, _B0, _B1, _B2, _B3, _B4, _B5, _B6> tuple_cat(const tuple<_A0> 
 }
 
 template <typename _A0, typename _A1, typename _B0>
-inline tuple<_A0, _A1, _B0> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4098,7 +4143,7 @@ inline tuple<_A0, _A1, _B0> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_
 }
 
 template <typename _A0, typename _A1, typename _B0, typename _B1>
-inline tuple<_A0, _A1, _B0, _B1> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0, _B1> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4108,7 +4153,7 @@ inline tuple<_A0, _A1, _B0, _B1> tuple_cat(const tuple<_A0, _A1> &__t0, const tu
 }
 
 template <typename _A0, typename _A1, typename _B0, typename _B1, typename _B2>
-inline tuple<_A0, _A1, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -4118,7 +4163,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1> &__t0, con
 }
 
 template <typename _A0, typename _A1, typename _B0, typename _B1, typename _B2, typename _B3>
-inline tuple<_A0, _A1, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
@@ -4128,7 +4173,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1> &__t0
 }
 
 template <typename _A0, typename _A1, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
@@ -4138,7 +4183,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1> 
 }
 
 template <typename _A0, typename _A1, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4, typename _B5>
-inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4, _B5> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1>::value == 2 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4, _B5>::value == 6,
@@ -4148,7 +4193,7 @@ inline tuple<_A0, _A1, _B0, _B1, _B2, _B3, _B4, _B5> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _B0>
-inline tuple<_A0, _A1, _A2, _B0> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _B0> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4158,7 +4203,7 @@ inline tuple<_A0, _A1, _A2, _B0> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, con
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _B0, typename _B1>
-inline tuple<_A0, _A1, _A2, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4168,7 +4213,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2> &__t0
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _B0, typename _B1, typename _B2>
-inline tuple<_A0, _A1, _A2, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -4178,7 +4223,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2> 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _B0, typename _B1, typename _B2, typename _B3>
-inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
@@ -4188,7 +4233,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _B0, typename _B1, typename _B2, typename _B3, typename _B4>
-inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<_B0, _B1, _B2, _B3, _B4> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2>::value == 3 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3, _B4>::value == 5,
@@ -4198,7 +4243,7 @@ inline tuple<_A0, _A1, _A2, _B0, _B1, _B2, _B3, _B4> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _B0>
-inline tuple<_A0, _A1, _A2, _A3, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4208,7 +4253,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3> 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _B0, typename _B1>
-inline tuple<_A0, _A1, _A2, _A3, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4218,7 +4263,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _B0, typename _B1, typename _B2>
-inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -4228,7 +4273,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _B0, typename _B1, typename _B2, typename _B3>
-inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<_B0, _B1, _B2, _B3> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4 &&
                                     detail::tuple_arity<_B0, _B1, _B2, _B3>::value == 4,
@@ -4238,7 +4283,7 @@ inline tuple<_A0, _A1, _A2, _A3, _B0, _B1, _B2, _B3> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _B0>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4248,7 +4293,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0> tuple_cat(const tuple<_A0, _A1, _A2, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _B0, typename _B1>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4258,7 +4303,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1> tuple_cat(const tuple<_A0, _A1, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _B0, typename _B1, typename _B2>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0, _B1, _B2> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1, _B2> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<_B0, _B1, _B2> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5 &&
                                     detail::tuple_arity<_B0, _B1, _B2>::value == 3,
@@ -4268,7 +4313,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _B0, _B1, _B2> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _B0>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4278,7 +4323,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0> tuple_cat(const tuple<_A0, _A1, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _B0, typename _B1>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<_B0, _B1> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0, _B1> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<_B0, _B1> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6 &&
                                     detail::tuple_arity<_B0, _B1>::value == 2,
@@ -4288,7 +4333,7 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _B0, _B1> tuple_cat(const tuple<_A0, 
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _B0>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<_B0> &__t1,
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0> tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<_B0> &__t1,
                             typename cxx14::enable_if<
                                 detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7 &&
                                     detail::tuple_arity<_B0>::value == 1,
@@ -4301,13 +4346,13 @@ inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _B0> tuple_cat(const tuple<_A0, 
 // 定长枚举必须覆盖“单源 0 元 / 两源中第二源为空”的 10 个组合（空 tuple 是合法
 // 的 0 和，文档契约“1~2 个源、总和≤8”包含它们）。结果元素类型仍取源 tuple 的
 // 元素类型（与 GCC __tuple_element_t 一致，不 decay）。
-inline tuple<> tuple_cat(const tuple<> &__t0)
+CXX14_DETAIL_CONSTEXPR inline tuple<> tuple_cat(const tuple<> &__t0)
 {
     (void)__t0;
     return tuple<>();
 }
 
-inline tuple<> tuple_cat(const tuple<> &__t0, const tuple<> &__t1)
+CXX14_DETAIL_CONSTEXPR inline tuple<> tuple_cat(const tuple<> &__t0, const tuple<> &__t1)
 {
     (void)__t0;
     (void)__t1;
@@ -4315,7 +4360,7 @@ inline tuple<> tuple_cat(const tuple<> &__t0, const tuple<> &__t1)
 }
 
 template <typename _A0>
-inline tuple<_A0>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0>
 tuple_cat(const tuple<_A0> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0>::value == 1, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4324,7 +4369,7 @@ tuple_cat(const tuple<_A0> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1>
-inline tuple<_A0, _A1>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1>
 tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1>::value == 2, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4333,7 +4378,7 @@ tuple_cat(const tuple<_A0, _A1> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1, typename _A2>
-inline tuple<_A0, _A1, _A2>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2>
 tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2>::value == 3, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4342,7 +4387,7 @@ tuple_cat(const tuple<_A0, _A1, _A2> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3>
-inline tuple<_A0, _A1, _A2, _A3>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3>::value == 4, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4351,7 +4396,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-inline tuple<_A0, _A1, _A2, _A3, _A4>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4>::value == 5, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4360,7 +4405,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5>::value == 6, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4369,7 +4414,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5> &__t0, const tuple<> &__t1,
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6>::value == 7, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {
@@ -4378,7 +4423,7 @@ tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6> &__t0, const tuple<> &_
 }
 
 template <typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
+CXX14_DETAIL_CONSTEXPR inline tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>
 tuple_cat(const tuple<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7> &__t0, const tuple<> &__t1,
           typename cxx14::enable_if<detail::tuple_arity<_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7>::value == 8, detail::__tuple_ctor_pass>::type = detail::__tuple_ctor_pass())
 {

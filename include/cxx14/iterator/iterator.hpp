@@ -56,6 +56,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 
 #include <cstddef>
 #include <iterator>
@@ -960,9 +961,10 @@ __addressof(_Tp &__r)
       operator=(const typename _Container::value_type& __value)
       {
 #if CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG
-	// MSVC x86 /O2 代码生成缺陷规避（cl 19.52 实测：仅 /O2 触发，/Ob0 修复；
-	// 能力判定见 detail/platform/detect.hpp 的
-	// CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG）：
+	// MSVC x86/x64 /O2 代码生成缺陷规避（cl 19.52 实测：仅 /O2 触发，/Ob0 修复；
+	// 1.1.6 预验证 x64 亦复现，故覆盖 MSVC 全架构；能力判定见
+	// detail/platform/detect.hpp 的 CXX14_HAS_MSVC_X86_BACK_INSERT_ALIAS_BUG，
+	// 宏名保留历史后缀）：
 	// __value 可能引用源迭代器的内部可变状态（如 istream_iterator::_M_value），
 	// 当 push_back 的实参与之别名时，该档会把取值错误下沉到 ++源迭代器 之后，
 	// 导致 std::copy + back_inserter 得到 5,5,6 而非 5,6,7（项目自测
@@ -1452,7 +1454,9 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct end of input stream iterator.
-       istream_iterator()
+      // N4140 [istream.iterator] 24.6.1.1/1：T 为 literal 类型时默认构造
+      // 必须是 constexpr（CXX14_DETAIL_CONSTEXPR 在 C++11/98 下展开为空）。
+      CXX14_DETAIL_CONSTEXPR istream_iterator()
       : _M_stream(0), _M_value(), _M_ok(false) {}
 
       ///  Construct start of input stream iterator.
@@ -1460,10 +1464,11 @@ __addressof(_Tp &__r)
       : _M_stream(&__s), _M_value()
       { _M_read(); }
 
-      istream_iterator(const istream_iterator& __obj)
-      : _M_stream(__obj._M_stream), _M_value(__obj._M_value),
-        _M_ok(__obj._M_ok)
-      { }
+      // N4140 [istream.iterator] 24.6.1.1/5：拷贝构造 `= default`；T 为
+      // literal 类型时必须是平凡拷贝构造（trivial copy constructor）。
+      // 删除手写拷贝构造后由编译器隐式生成：C++14 下同时平凡、constexpr
+      // 且 noexcept（与标准一致；宿主 libstdc++ 的显式拷贝构造并不平凡，
+      // 故该 trait 只按标准断言，不与 std 对拍）。
 
       const _Tp&
       operator*() const
@@ -1638,7 +1643,8 @@ __addressof(_Tp &__r)
 
     public:
       ///  Construct end of input stream iterator.
-      istreambuf_iterator() CXX14_DETAIL_NOEXCEPT
+      // N4140 [istreambuf.iterator] 24.6.3：默认构造 constexpr + noexcept。
+      CXX14_DETAIL_CONSTEXPR istreambuf_iterator() CXX14_DETAIL_NOEXCEPT
       : _M_sbuf(0), _M_c(traits_type::eof()) { }
 
       ///  Construct start of input stream iterator.
@@ -1845,6 +1851,13 @@ __addressof(_Tp &__r)
   // 数组与 valarray 特化行为不变（数组无成员/typedef → 落 3 后由数组重载命中；
   // 宿主 valarray 在 C++98 模式无成员 begin/iterator typedef → 由下面的 valarray
   // 互操作重载命中）。
+  // constexpr 分类（N4140 [iterator.range] 24.7 + GCC 6.4 range_access.h）：
+  //   - 数组 begin/end 与泛型 cbegin/cend 为 constexpr（标 CXX14_DETAIL_CONSTEXPR；
+  //     泛型 cbegin/cend 的常量求值要求 range 成员的 begin()/end() 自身 constexpr）；
+  //   - 容器泛型 begin/end、rbegin/rend/crbegin/crend、数组 rbegin/rend/crbegin/crend
+  //     与 valarray 重载均非 constexpr（C++14 不要求，保持不标）；
+  //   - 宿主 libstdc++ 的泛型 std::begin 在 C++14 非 constexpr（LWG 2325），
+  //     故泛型 cbegin/cend 的常量求值用局部 constexpr range 验证，不与 std 对拍。
   //
   // B 类边界（诚实登记）：成员 begin()/end() 返回**引用类型**时，GNU/Clang 的
   // __typeof__ 按 C 语义剥掉引用（MSVC decltype 保留），第 2 档按值返回该迭代器
@@ -2001,7 +2014,7 @@ __addressof(_Tp &__r)
    *  @param  __arr  Array.
    */
   template<typename _Tp, ::std::size_t _Nm>
-    inline _Tp*
+    inline CXX14_DETAIL_CONSTEXPR _Tp*
     begin(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr; }
 
@@ -2031,7 +2044,7 @@ __addressof(_Tp &__r)
    *  @param  __arr  Array.
    */
   template<typename _Tp, ::std::size_t _Nm>
-    inline _Tp*
+    inline CXX14_DETAIL_CONSTEXPR _Tp*
     end(_Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr + _Nm; }
 
@@ -2041,13 +2054,14 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename detail::iterator::__range_const_begin_result<_Container>::
+    inline CXX14_DETAIL_CONSTEXPR
+    typename detail::iterator::__range_const_begin_result<_Container>::
       type
     cbegin(const _Container& __cont)
     { return __cont.begin(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline const _Tp*
+    inline CXX14_DETAIL_CONSTEXPR const _Tp*
     cbegin(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr; }
 
@@ -2057,12 +2071,13 @@ __addressof(_Tp &__r)
    *  @param  __cont  Container.
    */
   template<typename _Container>
-    inline typename detail::iterator::__range_const_end_result<_Container>::type
+    inline CXX14_DETAIL_CONSTEXPR
+    typename detail::iterator::__range_const_end_result<_Container>::type
     cend(const _Container& __cont)
     { return __cont.end(); }
 
   template<typename _Tp, ::std::size_t _Nm>
-    inline const _Tp*
+    inline CXX14_DETAIL_CONSTEXPR const _Tp*
     cend(const _Tp (&__arr)[_Nm]) CXX14_DETAIL_NOEXCEPT
     { return __arr + _Nm; }
 

@@ -66,6 +66,14 @@ typedef pthread_cond_t __gthread_cond_t;
 typedef struct timespec __gthread_time_t;
 
 #define CXX14_GTHREAD_ONCE_INIT PTHREAD_ONCE_INIT
+
+// 普通 mutex / condition_variable 的静态初始化器（对齐 GCC 6.4
+// bits/gthr-posix.h:59/69 的 __GTHREAD_MUTEX_INIT/__GTHREAD_COND_INIT）：
+// C++14 下供 constexpr 构造 + 平凡析构路径使用（见 concurrency_backend.hpp /
+// concurrency/mutex.hpp）；C++98/C++11 仍走运行期 init/destroy 路径。
+#define CXX14_GTHREAD_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
+#define CXX14_GTHREAD_COND_INIT PTHREAD_COND_INITIALIZER
+
 #if defined(PTHREAD_RECURSIVE_MUTEX_INITIALIZER)
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT PTHREAD_RECURSIVE_MUTEX_INITIALIZER
 #elif defined(PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP)

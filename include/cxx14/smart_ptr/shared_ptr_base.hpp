@@ -881,7 +881,7 @@ template<typename _Alloc, typename _Up>
     class __shared_count
     {
     public:
-      __shared_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
+      CXX14_DETAIL_CONSTEXPR __shared_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
       { }
 
       template<typename _Ptr>
@@ -1149,7 +1149,7 @@ template<typename _Alloc, typename _Up>
     class __weak_count
     {
     public:
-      __weak_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
+      CXX14_DETAIL_CONSTEXPR __weak_count() CXX14_DETAIL_NOEXCEPT : _M_pi(0)
       { }
 
       __weak_count(const __shared_count<_Lp>& __r) CXX14_DETAIL_NOEXCEPT
@@ -1309,7 +1309,7 @@ template<typename _Alloc, typename _Up>
     public:
       typedef typename remove_extent<_Tp>::type element_type;
 
-      __shared_ptr() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR __shared_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_ptr(0), _M_refcount()
       { }
 
@@ -1412,7 +1412,7 @@ template<typename _Alloc, typename _Up>
 
 
       // GCC: __shared_ptr(nullptr_t) : __shared_ptr() { }
-      __shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : _M_ptr(0), _M_refcount() { }
+      CXX14_DETAIL_CONSTEXPR __shared_ptr(detail::smart_ptr::nullptr_t) CXX14_DETAIL_NOEXCEPT : _M_ptr(0), _M_refcount() { }
 
       template<typename _Tp1>
 	__shared_ptr&
@@ -1956,7 +1956,7 @@ template<typename _Alloc, typename _Up>
     public:
       typedef typename remove_extent<_Tp>::type element_type;
 
-      __weak_ptr() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR __weak_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_ptr(0), _M_refcount()
       { }
 
@@ -2128,7 +2128,7 @@ template<typename _Alloc, typename _Up>
     class __enable_shared_from_this
     {
     protected:
-      __enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
+      CXX14_DETAIL_CONSTEXPR __enable_shared_from_this() CXX14_DETAIL_NOEXCEPT { }
 
       __enable_shared_from_this(const __enable_shared_from_this&) CXX14_DETAIL_NOEXCEPT { }
 

@@ -1,6 +1,8 @@
 #ifndef CXX14_CONTAINER_FUNCTIONAL_HPP
 #define CXX14_CONTAINER_FUNCTIONAL_HPP 1
 
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
+
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/stl_function.h>（third_party 只读参考），
 // 属 GNU ISO C++ Library 的衍生作品，版权与许可随原文件：
@@ -59,7 +61,7 @@ struct plus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x + __y;
@@ -73,7 +75,7 @@ struct minus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x - __y;
@@ -87,7 +89,7 @@ struct multiplies
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x * __y;
@@ -101,7 +103,7 @@ struct divides
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x / __y;
@@ -115,7 +117,7 @@ struct modulus
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x % __y;
@@ -128,7 +130,7 @@ struct negate
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x) const
 	{
 		return -__x;
@@ -143,7 +145,7 @@ struct less
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x < __y;
@@ -160,7 +162,7 @@ struct greater
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x > __y;
@@ -174,7 +176,7 @@ struct equal_to
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x == __y;
@@ -188,7 +190,7 @@ struct not_equal_to
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x != __y;
@@ -202,7 +204,7 @@ struct greater_equal
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x >= __y;
@@ -216,7 +218,7 @@ struct less_equal
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x <= __y;
@@ -237,7 +239,7 @@ struct logical_and
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x && __y;
@@ -251,7 +253,7 @@ struct logical_or
 	typedef _Tp second_argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x || __y;
@@ -264,7 +266,7 @@ struct logical_not
 	typedef _Tp argument_type;
 	typedef bool result_type;
 
-	bool
+	CXX14_DETAIL_CONSTEXPR bool
 	operator()(const _Tp &__x) const
 	{
 		return !__x;
@@ -278,7 +280,7 @@ struct bit_and
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x & __y;
@@ -292,7 +294,7 @@ struct bit_or
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x | __y;
@@ -306,7 +308,7 @@ struct bit_xor
 	typedef _Tp second_argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x, const _Tp &__y) const
 	{
 		return __x ^ __y;
@@ -323,7 +325,7 @@ struct bit_not
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
-	_Tp
+	CXX14_DETAIL_CONSTEXPR _Tp
 	operator()(const _Tp &__x) const
 	{
 		return ~__x;
@@ -337,7 +339,7 @@ struct identity
 	typedef _Tp argument_type;
 	typedef _Tp result_type;
 
-	const _Tp &
+	CXX14_DETAIL_CONSTEXPR const _Tp &
 	operator()(const _Tp &__x) const
 	{
 		return __x;

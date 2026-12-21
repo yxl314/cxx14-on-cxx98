@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `typeindex`（聚合头 `#include <cxx14/typeindex/typeindex.hpp>`） |
-| 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（130 行）；共 **1** 个公开头（排除 `detail/`；合计 130 行） |
+| 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（133 行）；共 **1** 个公开头（排除 `detail/`；合计 133 行） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/API分析/18-typeindex.md` |
-| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU + 2 个辅助 TU / 37 个 TEST）；`tests/cxx14/typeindex/`（1 个 C++14 标准模式对拍 TU / 3 个 TEST）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.5 异常规范轮交付**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST；`tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST（C++14 标准模式 noexcept 对拍，旧编译器自动不注册）；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
+| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU + 2 个辅助 TU / 37 个 TEST）；`tests/cxx14/typeindex/`（2 个 C++14 标准模式对拍 TU / 6 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/typeindex.md` |
+| 完成状态 | **1.1.6 属性族轮交付**：审计 `type_index` 的 constexpr/auto/返回类型（P0 = 0；标准与 GCC 6.4 均无 constexpr / auto / 尾置返回；返回类型与 `const` 限定逐项与 std 对拍，报告 `docs/验证/1.1.6/typeindex.md`）；新增 `tests/cxx14/typeindex/typeindex_cxx14_return_type_test.cpp` 1 TU / 3 TEST / 39 `static_assert`；`tests/cxx14/typeindex/` 合计 2 TU / 6 TEST。**1.1.5 异常规范轮**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST；`tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST（C++14 标准模式 noexcept 对拍，旧编译器自动不注册）；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 16 行、B 类 3 行、C 类 2 行、D 类 2 行（共 23 行）。
 
@@ -22,6 +22,8 @@
 
 > A = 语义等价；B = 有边界近似（边界写明并测试）；C = 标准要求但 C++98 不可诚实模拟（不提供，负向证明）；D = C++11/14 后废弃/非标准扩展（不提供，负向证明）。
 > 异常保证：C++14 标准中 `type_index` 全部成员（含 `name()`）与 `hash<type_index>::operator()` 均 `noexcept`（[type.index]/[type.index.hash]）。**1.1.5 修复**：10 处无条件 `noexcept` 已映射为 C++98 `throw()`（构造、六比较、`hash_code()`、`name()`、`hash<type_index>::operator()`；函数体只做指针操作、宿主 `type_info` 委托与 `_Hash_impl` 算术哈希，确实不抛；C++14 标准模式对拍见 `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`，探针见 `docs/验证/1.1.5/typeindex.md`）。A2/A3 为隐式特殊成员（成员仅 `const type_info*`，隐式拷贝/赋值不抛）。复杂度：`hash_code()` 在 cxx14 为 O(name 长度)（见 #B2），其余 O(1)。
+>
+> **1.1.6 属性族审计**：本模块标准面（[type.index]/[type.index.hash]）与 GCC 6.4 均无 constexpr / auto / decltype(auto) / 尾置返回类型；`type_index` 非字面类型，无可标注 constexpr 的公开 API。全部返回类型与 `const` 限定同 GCC 6.4/std 一致（构造→`type_index`、六比较→`bool`、`hash_code()`→`std::size_t`、`name()`→`const char*`、`hash<type_index>::operator()`→`std::size_t`），无 P0。对拍测试见 `tests/cxx14/typeindex/typeindex_cxx14_return_type_test.cpp`（覆盖 A1/A4–A12 标记），报告见 `docs/验证/1.1.6/typeindex.md`。
 
 ### 1.1 类 `cxx14::type_index`（A 类主契约）
 
@@ -115,7 +117,7 @@
 
 ## 7. 完成核对清单
 
-> 1.1.5 异常规范轮更新：下列清单按当前树与 `docs/验证/1.1.5/typeindex.md` 口径校正；历史 mutation/覆盖率数字仅存档（§4/§5）。
+> 1.1.5 异常规范轮 + 1.1.6 属性族轮更新：下列清单按当前树与 `docs/验证/1.1.5/typeindex.md`、`docs/验证/1.1.6/typeindex.md` 口径校正；历史 mutation/覆盖率数字仅存档（§4/§5）。
 
 - [x] 公开头每个公开名字在契约表有行（`type_index` 成员 A1–A11；`hash<type_index>` A12；容器键 A13–A15；`type_info` 委托 A16；B1–B3 边界；C1/C2/D1/D2 负向）→ **无遗漏/无凑数**
 - [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 按 §6 历史注记归档——专用 `-fno-rtti`/混合标准 TU 已随测试重写移除）
@@ -124,6 +126,7 @@
 - [x] `check_contract_refs.py --repo . --module typeindex` PASS（A/B 行标记对账，以命令输出为准）
 - [x] `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`（C++14 标准模式；GLOB 自动注册、标签 `cxx14_public;cxx14_std14;cxx14_module_typeindex`）：10 处 `noexcept` 表达式 + 3 项派生 nothrow trait + 特殊成员/hash 函子 trait 与 `std` 对拍，带 `throw()` 成员指针绑定/调用 3/3 PASS（旧编译器不注册）
 - [x] 1.1.5 P0：10 处无条件 `noexcept` 映射为 C++98 `throw()`（A1–A12/A16 异常保证列同步）；旧头对照负向编译 + 正/负探针证据见 `docs/验证/1.1.5/typeindex.md`
-- [x] `ctest -R typeindex`（unit + C++14 对拍）全 PASS；构建 0 告警（本机 g++ 13.3.0 / clang++ 18.1.3，`-std=c++98` 与 C++14 档）
+- [x] 1.1.6 属性族：`tests/cxx14/typeindex/typeindex_cxx14_return_type_test.cpp`（39 `static_assert` + 3 TEST）锁定非字面类型/平凡性、A1/A4–A12 返回类型与 `const` 限定、`auto`/`decltype(auto)` 调用侧推导、成员/函子指针绑定，均与 std 对拍；两编译器 PASS；P0 = 0，报告 `docs/验证/1.1.6/typeindex.md`
+- [x] `ctest -R typeindex`（unit + C++14 对拍）全 PASS；构建 0 告警（历史 2026-12-11：本机 g++ 13.3.0 / clang++ 18.1.3，`-std=c++98` 与 C++14 档）—— 1.1.6 复核（worker-2 独立路径 `/tmp/cxx14-116-worker2/`，g++ 15.2.0 / clang++ 22.1.2）：新 TU 3/3 PASS、既有 spec TU 3/3 PASS、C++98 探针 PASS，0 告警；全量 ctest 留给 lead 集成（见 `docs/验证/1.1.6/typeindex.md` §8）
 - [x] 覆盖率 `coverage_report.py --module typeindex --gate` 以实际输出为准（§4 数字不再固化）
 - [x] 黑盒：测试只 include 模块聚合头 + 公开容器/type_traits 聚合头（容器键/对拍契约需要）

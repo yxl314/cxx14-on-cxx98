@@ -45,6 +45,7 @@
 #define CXX14_FUNCTIONAL_FUNCTION_OBJECTS_HPP 1
 
 
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cxx14/type_traits/type_traits.hpp>
@@ -67,6 +68,7 @@ struct greater<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -80,6 +82,7 @@ struct equal_to<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -93,6 +96,7 @@ struct not_equal_to<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -106,6 +110,7 @@ struct less_equal<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -119,6 +124,7 @@ struct greater_equal<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -132,6 +138,7 @@ struct logical_and<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -145,6 +152,7 @@ struct logical_or<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {
@@ -158,6 +166,7 @@ struct logical_not<void>
   typedef __is_transparent is_transparent;
 
   template <typename _Tp>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t) const
   {
@@ -184,6 +193,7 @@ struct less
   typedef _Tp second_argument_type;
   typedef bool result_type;
 
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __x, const _Tp& __y) const
   {
@@ -198,6 +208,7 @@ struct less<void>
   typedef detail::container::__is_transparent is_transparent;
 
   template <typename _Tp, typename _Up>
+  CXX14_DETAIL_CONSTEXPR
   bool
   operator()(const _Tp& __t, const _Up& __u) const
   {

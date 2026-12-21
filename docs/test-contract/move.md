@@ -6,12 +6,12 @@
 
 | 项 | 内容 |
 |---|---|
-| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,022 行） |
-| 公开头文件 | `include/cxx14/move/move.hpp`（1254 行）；共 **1** 个公开头（排除 `detail/`；合计 1254 行） |
+| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,342 行） |
+| 公开头文件 | `include/cxx14/move/move.hpp`（1342 行）；共 **1** 个公开头（排除 `detail/`；合计 1342 行） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/API分析/14-move.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（8 个 TU / 70 个 TEST）；`tests/negative/move/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 8 个 TU / 70 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
+| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（4 个 TU / 15 个 TEST）；`tests/negative/move/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/move.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 4 个 TU / 15 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 20 行、B 类 10 行、C 类 5 行、D 类 0 行（共 35 行）。
 
@@ -93,9 +93,9 @@
 > **历史记录**：旧 `tests/unit/move/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module move`）。
 
-## 3. 负向测试清单（11 条，全部 PASS）
+## 3. 负向测试清单（12 条，全部 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module move` → 11/11 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module move` → 12/12 PASS。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -110,6 +110,7 @@
 | 9 | B 边界：纯拷贝类型不能用 exchange tag 入口 | `neg_exchange_purecopy_tag_entry.cpp` | `no matching function\|no match for\|no viable conversion\|cannot convert` | 编译失败 |
 | 10 | B 边界：volatile 结果不可被正常消费 | `neg_volatile_class_consume.cpp` | `no matching function\|no match for\|cannot bind\|no viable conversion\|discards qualifiers` | 编译失败 |
 | 11 | B 边界：move-only + nothrow_move=0 的拷贝回退不可消费 | `neg_move_if_noexcept_moveonly_copyfallback.cpp` | `is (private\|protected)\|within this context\|no matching function\|no match for\|deleted` | 编译失败 |
+| 12 | C 类：#26 `forward<T>` 任意显式模板实参完美转发不提供（引用折叠形态） | `neg_forward_perfect_forwarding_not_provided.cpp` | `forming reference\|form a reference\|reference to reference\|pointer to a reference\|no matching function\|no match\|invalid` | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径，v1.3 arm 并集归并 + v1.1 例外登记）
 
@@ -151,16 +152,16 @@
 
 ## 7. 验收核对清单
 
-- [x] 公开头 `move.hpp` 逐个接口列尽（35 行：A 18 / B 12 / C 5 / D 0；含 4 条历史缺陷回归行）
-- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（5 行 → 6 个负向文件 + 1 行语法不可表达登记）
+- [x] 公开头 `move.hpp` 逐个接口列尽（35 行：A 20 / B 10 / C 5 / D 0；含 4 条历史缺陷回归行）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（§3 共 12 个负向文件，含 #26 完美转发“语法不可表达”登记）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include：`test_purity.py --module move --gate` PASS）
 - [x] oracle 双标准差分 1 组 / 18 用例，两侧 18/18 逐名同值；已知差异未混入差分表
-- [x] 负向 11/11 PASS（措辞无关正则）
+- [x] 负向 12/12 PASS（措辞无关正则）
 - [x] 覆盖率 gate PASS：line 100%（144/144）/ branch 100%（41/41），11 条结构性例外登记（剔除前 99.35%/78.21%）
 - [x] mutation 4/4 KILLED（4 个契约簇）
 - [x] ASan+UBSan（g++/clang++）0 error、valgrind 0 leak（含 15 个 throwing 注入用例）
-- [x] `ctest -L cxx14_module_move` 11/11 PASS；FIND-MOVE-001/002/003 回归用例全绿
-- [x] 未修改库实现；只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记
+- [x] 历史 2026-12-11 `ctest -L cxx14_module_move` 11/11 PASS；1.1.6 复核：`tests/unit/move/` 12 个测试 TU（另 1 个辅助 TU）/ 113 TEST 与 `tests/cxx14/move/` 4 TU / 15 TEST 双编译器全 PASS（见 §10）；FIND-MOVE-001/002/003 回归用例全绿
+- [x] 历史 1.0.x：未修改库实现，只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记；1.1.6 复核修改 `include/cxx14/move/move.hpp`（constexpr 补齐，见 §10）并新增 `tests/cxx14/move/move_cxx14_constexpr_test.cpp`
 
 ---
 
@@ -188,3 +189,26 @@
 - 既有 B 边界（显式 tag 移动、无引用折叠/完美转发、裸临时量不可作 move
   实参、`swap` 泛型重载只覆盖类类型等）按 §B/兼容说明 §4 保持登记，不因
   本轮复审升级。
+
+## 10. 1.1.6 属性族复核（task-108）
+
+> 输入：1.1.6 属性族（constexpr / auto 返回 / 返回类型）审计；本模块写域为 `include/cxx14/move/move.hpp`、`tests/cxx14/move/**`、本契约与 `docs/验证/1.1.6/move.md`。完整报告见 `docs/验证/1.1.6/move.md`。
+
+### 10.1 审计结论与改动
+
+- **P0（1 类、11 处声明）**：C++98 词汇移植剥除了 GCC 6.4 的 constexpr 标注，`cxx14::move`/`move_if_noexcept`/`fwd`/`forward` 均不能用于常量表达式与 `constexpr` 上下文：
+  - `move` ① 平凡左值、⑤ 数组四 cv 形态、⑥ const 左值、⑦ volatile 左值、⑧ 函数左值共 8 处；
+  - `move_if_noexcept` 拷贝回退 1 处（同时拆为按 `move_traits<T>::nothrow_move` 互斥的 `enable_if` 双载，避免两分支同时可推导）；
+  - `fwd`/`forward` 裸左值入口 2 处。
+  - `move.hpp` +49/−36 行，现 1342 行；`swap`/`exchange` 保持非 constexpr（与 GCC 6.4 C++14 档一致）。
+- **B 类（4 类边界登记，行为不变）**：`move` ②③④、`move_if_noexcept` 移动分支、`fwd`/`forward` 的 tag/rvalue 入口、tag/rvalue 载体链、`move_traits`/`make_rvalue*` 扩展，均按既有 B 行/扩展口径保留。
+- **auto / 返回类型**：公开头 0 处 `auto`/尾置返回；逐接口返回类型与 C++14 标准对照无 P0。
+
+### 10.2 测试与验证（摘要）
+
+- 新增 `tests/cxx14/move/move_cxx14_constexpr_test.cpp`（545 行；5 TEST / 38 `static_assert` / 57 `EXPECT_EQ` + 3 `CHECK_EQ_BOTH` / 10 个契约标记）；`tests/cxx14/move/` 合计 4 TU / 15 TEST / 1246 行。
+- 修复前基线探针 26 个错误；修复后 g++ 15.2.0 / clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors` 新 TU 5/5 PASS，cxx14 全套 15/15 PASS。
+- `tests/unit/move/` 12 个测试 TU（另 1 个辅助 TU `rvalue_test_allocation.cpp`）/ 113 TEST，C++98 严格档全 PASS；`tests/negative/move/` 12/12 PASS；头文件冒烟 6/6 PASS；6 项门禁（purity/contract/includes/license/layout/platform）PASS。
+- 未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；GCC 6.4 仅有源码对照、未实机运行；未改既有负向/契约 §1 行。
+
+> 注：§1 契约行、CONTRACT 标记与 1.0.x 历史段落保持原样；§8 清单计数按 1.1.6 复核结果更新。

@@ -178,6 +178,27 @@ template<>
   struct _Is_null_pointer_const<long> : true_type
   { };
 
+// C++11+ 的 std::nullptr_t 形状：基本类型里既非 void 也非算术类型者只有
+// std::nullptr_t（[basic.fundamental]）；C++98 类型空间里没有这种类型，
+// 本判定恒 false，因此不需要标准版本宏分档（契约 smart_ptr.md:28）。
+// 1.1.6：只用来识别 nullptr_t；0/NULL 仍走 _Is_null_pointer_const 既有路径。
+template<typename _Up>
+  struct _Is_nullptr_t
+  : __and_<is_fundamental<_Up>, __not_<is_void<_Up> >,
+	   __not_<is_arithmetic<_Up> > >
+  { };
+
+// 1.1.6：nullptr_t 构造的启用垫片，沿用本模块既有“默认标签形参”惯例
+// （同 shared_ptr 的 __sp_convertible_enable）。enable_if 失败时不生成 type，
+// 构造从候选集剔除（SFINAE）；成功时把 type 定义为标签类型并按值传递默认实参。
+// 不用 `int* = 0` 之类的指针默认形参，避免放大 is_constructible 的可接受实参集。
+struct _Nullptr_ctor_tag { };
+
+template<typename _Up>
+  struct _Nullptr_ctor_enable
+  : ::cxx14::enable_if< _Is_nullptr_t<_Up>::value, _Nullptr_ctor_tag >
+  { };
+
 // C++98 没有引用折叠：删除器类型为 D& 时 std::tuple 无法存放引用成员，
 // 用一个显式的引用存储替身替代（只在本文件内部使用）。
 template<typename _T1, typename _T2>
@@ -453,9 +474,26 @@ using std::size_t;
       // Constructors.
 
       /// Default constructor, creates a unique_ptr that owns nothing.
-      unique_ptr() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR unique_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_no_fn_ptr,
+		     "constructed with null function pointer deleter"); }
+
+      /// Creates a unique_ptr that owns nothing from std::nullptr_t.
+      // 1.1.6：C++11+ 下 std::nullptr_t 是独立类型，_Is_nullptr_t 仅对其为真；
+      // C++98 无 nullptr，该构造不参与重载；0/NULL 仍由 unique_ptr(pointer)
+      // 承接。声明形态对齐 GCC 6.4 / 标准 unique_ptr(nullptr_t)：非 explicit、
+      // C++14 下 constexpr、noexcept。注意 copy-init `unique_ptr<T> p = nullptr;`
+      // 仍受私有拷贝构造与 tag 移动载体限制（B-1 族）；可直接使用的是直接
+      // 初始化 `unique_ptr<T> p(nullptr);`。
+      template<typename _Up>
+	CXX14_DETAIL_CONSTEXPR
+	unique_ptr(_Up,
+		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
+		   = detail::smart_ptr::_Nullptr_ctor_tag())
+	CXX14_DETAIL_NOEXCEPT
+	: _M_t()
+	{ CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_nullptr_ctor,
 		     "constructed with null function pointer deleter"); }
 
       /** Takes ownership of a pointer.
@@ -760,9 +798,23 @@ using std::size_t;
       // Constructors.
 
       /// Default constructor, creates a unique_ptr that owns nothing.
-      unique_ptr() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR unique_ptr() CXX14_DETAIL_NOEXCEPT
       : _M_t()
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_no_fn_ptr,
+		      "constructed with null function pointer deleter"); }
+
+      /// Creates a unique_ptr that owns nothing from std::nullptr_t.
+      // 1.1.6：与主模板同一垫片，仅 C++14 的 std::nullptr_t 参与重载；C++98
+      // 下的 0/NULL 仍走下面 _Raw_enable/_Raw_enable_del 的模板构造，不引入
+      // 新的可接受实参（避免 0u/false 等整型常量经指针形参误接）。
+      template<typename _Up>
+	CXX14_DETAIL_CONSTEXPR
+	unique_ptr(_Up,
+		   typename detail::smart_ptr::_Nullptr_ctor_enable<_Up>::type
+		   = detail::smart_ptr::_Nullptr_ctor_tag())
+	CXX14_DETAIL_NOEXCEPT
+      : _M_t()
+      { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_pointer<deleter_type>::value, uptr_arr_nullptr_ctor,
 		      "constructed with null function pointer deleter"); }
 
       /** Takes ownership of a pointer.
@@ -780,7 +832,19 @@ using std::size_t;
         struct _Raw_enable
         { typedef void type; };
 
-      /// 构造：以下三个构造函数都用 _Raw_enable 做 SFINAE。
+      // 2 参构造专用：在 _Raw_enable 基础上放行 nullptr_t（C++14 允许
+      // unique_ptr<T[]>(nullptr, deleter)；对应 GCC 原文 is_same<_Up, nullptr_t>
+      // 那一格，_S_to_pointer(nullptr) 经 nullptr_t -> pointer 隐式转换得空指针）。
+      template<typename _Up,
+               typename = typename enable_if<
+                 __or_<__safe_conversion_raw<_Up>,
+                       detail::smart_ptr::_Is_nullptr_t<_Up> >::value,
+                 bool>::type>
+        struct _Raw_enable_del
+        { typedef void type; };
+
+      /// 构造：以下三个构造函数用 _Raw_enable/_Raw_enable_del 做 SFINAE
+      /// （2 参形态额外放行 nullptr_t，见 _Raw_enable_del）。
       template<typename _Up>
       explicit
       unique_ptr(_Up __p, typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
@@ -799,7 +863,7 @@ using std::size_t;
       template<typename _Up>
       unique_ptr(_Up __p,
                  typename detail::smart_ptr::_Deleter_arg<_Dp>::type __d,
-		 typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		 typename _Raw_enable_del<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       : _M_t(_S_to_pointer(__p), __d) { }
 
       /** Takes ownership of a pointer.
@@ -813,7 +877,7 @@ using std::size_t;
       template<typename _Up>
       unique_ptr(_Up __p, typename
 		 cxx14::tag<typename remove_reference<deleter_type>::type> const& __d,
-		 typename _Raw_enable<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
+		 typename _Raw_enable_del<_Up>::type* = 0) CXX14_DETAIL_NOEXCEPT
       : _M_t(_S_to_pointer(__p), __d.get())
       { CXX14_UNIQUE_PTR_STATIC_ASSERT(!is_reference<deleter_type>::value, uptr_arr_rvalue2,
 		      "rvalue deleter bound to reference"); }

@@ -22,6 +22,10 @@
 //   - 已知载体差异（见 docs/test-contract/memory.md）：不是真正的 scoped enum
 //     （可隐式转内层 `_enum`，故与 int 的比较比 C++14 宽松；且可默认构造 =
 //     relaxed）；C++98 无 noexcept 语法，按本库惯例不声明（空函数不抛）。
+//   - 1.1.6 constexpr：C++14 模式下构造与 `operator _enum()` 经
+//     CXX14_DETAIL_CONSTEXPR 参与常量求值，literal 属性与 std scoped enum 对齐
+//     （`is_trivial`/`is_pod`/`is_trivially_default_constructible` 仍因 C++98
+//     用户声明构造而为 0，见报告 B 类登记）。
 //   - 语义与 GCC 6.4 参考实现一致：只支持 relaxed pointer safety（无 GC 要求），
 //     undeclare_reachable 返回传入指针，get_pointer_safety 恒返回 relaxed。
 
@@ -46,11 +50,20 @@ struct pointer_safety
 
   // 1.1.3 特殊成员/访问控制：默认构造补 CXX14_DETAIL_NOEXCEPT（GCC 6.4 scoped enum 的默认
   // 初始化不抛；等价 noexcept(true)，使 is_nothrow_default_constructible 对齐）。
-  pointer_safety(_enum __e = relaxed) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  // 1.1.6 P0-2：C++14 下 std scoped enum 是 literal 类型且可常量初始化/转换/比较；
+  // 本库 struct 载体补 CXX14_DETAIL_CONSTEXPR（C++98/11 宏空，行为不变），使
+  // `constexpr pointer_safety p = pointer_safety::relaxed;`、`static_cast<int>(p)`、
+  // `p == pointer_safety::relaxed` 可进常量表达式，is_literal_type 与 std 对齐。
+  CXX14_DETAIL_CONSTEXPR pointer_safety(_enum __e = relaxed) CXX14_DETAIL_NOEXCEPT
+    : _M_e(__e)
+  {
+  }
   // 1.1.5 P2：载体转枚举值的操作只读成员、恒不抛；C++14 scoped enum 的
   // 值转换/比较本就不抛，如实补 CXX14_DETAIL_NOEXCEPT 使 `noexcept(static_cast<int>(ps))`
   // 与 std 的 pointer_safety 对齐。
-  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  // 1.1.6 P0-2：C++14 下常量求值链需 `operator _enum()` 同为 constexpr（否则
+  // `constexpr bool b = (p == pointer_safety::relaxed);` 报 call to non-constexpr）。
+  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
 private:
   // 1.1.3 访问控制修复：载体状态私有化。C++14 scoped enum 没有公开数据成员，
