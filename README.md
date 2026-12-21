@@ -7,7 +7,9 @@
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **1.1.5 快照（2026-12-21）**：异常规范（`noexcept` / `throw()`）审查版本；本轮严格复验（Ubuntu 26、Windows 11、CentOS 6）及 macOS/pad 历史快照见 `docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
+> **当前发布：1.1.5（2026-12-21）** —— 异常规范（`noexcept` / `throw()`）审查版本；严格复验（Ubuntu 26、Windows 11、CentOS 6）及 macOS/pad 历史快照见 `docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
+>
+> **开发中：1.1.6（未发布）** —— `constexpr` / `auto` / 返回类型审查，正在 `ver116/integration` 收尾；版本号仍以 `include/cxx14/version.hpp`（`1.1.5`）为准。**20 个模块报告已齐**（索引 [docs/验证/1.1.6/README.md](docs/验证/1.1.6/README.md)），P0 修复与 C++14 测试已入库；concurrency B#31（`mutex()`/`once_flag()` 的 C++14 `constexpr`）已由 worker-4 收口（POSIX/SINGLE 实测通过，Win32 路径未实机），smart_ptr 契约已同步；lead 本机全量 `build-1.1.6-lead` 已完成（847 targets，ctest 416/416，1 skipped `api_inventory_guard`）。待三机严格验证（`centos6`/`win11`/`macos`，`docs/验证/1.1.6-three-machine.md` 待生成）、版本 bump、API 快照重生成与 `CHANGELOG.md` 定稿。计划与审查范围见 [docs/1.1.6计划书.md](docs/1.1.6计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md)；发布后更新本快照与 CHANGELOG。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -98,7 +100,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 - **集成测试**：`tests/integration/`（跨模块调用线与日常场景）；
 - **回归测试**：`tests/regression/<module>/`（历史缺陷/宏白名单回归，`// REGRESSION:` 标记）；
 - **负向用例**：`tests/negative/<module>/`，规格是「必须编译失败」且诊断命中 `NEG-EXPECT` 正则；
-- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动/异常规范与 std 对拍；
+- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动、异常规范、constexpr/auto/返回类型与 std 对拍；
   旧编译器按语言能力自动不注册）；
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
@@ -107,7 +109,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
 （布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
-ctest 382（含 55 项 C++14 标准模式；旧编译器按语言能力裁减 55 个 C++14 TU，CentOS 6 实测 327 = 382 − 55）+ 13 infra = 395，coverage 门禁追加 1 项 = 396），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+**1.1.5 发布口径**：ctest 382（含 55 项 C++14 标准模式；旧编译器按语言能力裁减 55 个 C++14 TU，CentOS 6 实测 327 = 382 − 55）+ 13 infra = 395，coverage 门禁追加 1 项 = 396；**1.1.6 开发口径**：ctest 403（269 unit + 17 integration + 41 regression + 76 C++14 标准模式）+ 13 infra = 416（本机实测 416/416，1 skipped `api_inventory_guard`），coverage 独立配置 417；旧编译器 327 = 403 − 76；最终数字以 1.1.6 发布冻结实测为准），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
@@ -139,6 +141,10 @@ ctest 382（含 55 项 C++14 标准模式；旧编译器按语言能力裁减 55
 | [docs/API分析/](docs/API分析/) | 逐模块 API 差分、清单与 A/B/C/D 分析 |
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
+| [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
+| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.5；当前执行/收尾 1.1.6：constexpr / auto / 返回类型；路线图最新计划 1.1.7：virtual / override / final） |
+| [docs/验证/1.1.6/README.md](docs/验证/1.1.6/README.md) | 1.1.6 模块审查报告索引（20 模块结论/P0/未执行声明） |
+| [docs/验证/1.1.6-three-machine.md](docs/验证/1.1.6-three-machine.md) | 1.1.6 三机严格验证报告（待生成：`centos6` / `win11` / `macos`） |
 | [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照 |
 | [九机验证报告.md](九机验证报告.md) | 1.1.0 快照：九机 64 位 / 五机 32 位严格档、Sanitizer、门禁与覆盖率 |
 | [tools/README.md](tools/README.md) | 门禁/探针脚本文档 |

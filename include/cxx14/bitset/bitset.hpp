@@ -8,14 +8,16 @@
 //
 // 保留 _Base_bitset/_WordT/_Sanitize/reference 代理/位运算/移位/比较/
 // to_ulong/to_ullong/to_string 的结构、命名与语句顺序。
-// C++98 词汇替换：namespace std→cxx14；constexpr/花括号初始化/`= default` 去除；
+// C++98 词汇替换：namespace std→cxx14；C++14 constexpr 以 CXX14_DETAIL_CONSTEXPR 保留（1.1.6 常量表达式轮）；花括号初始化/`= default` 去除；
 //   异常规范：GCC 6.4 的**无条件 noexcept** 以 C++98 兼容的 `CXX14_DETAIL_NOEXCEPT` 保留（1.1.5 异常规范审计）；
 //   unsigned long long → detail::uint64_t；__throw_* → detail::bitset::__throw_*；
 //   流运算符使用宿主 C++98 iostream（不重写 iostream）；
 //   hash<bitset> 用本库 container::_Hash_impl（FNV-1a）。
 // B 类边界（必须按此使用才可移植）：
 //   1) to_ullong/to_ulong 值超出目标类型时抛 std::overflow_error，调用点需保证位宽；
-//   2) 无 initializer_list 构造（C 类），无容器级 constexpr 求值；
+//   2) 无 initializer_list 构造（C 类）；C++14 仅提供 GCC 6.4 的 constexpr 子集
+//      （默认/值构造、operator[] const、size、_Unchecked_test），C++11 档 constexpr
+//      不可承诺（B 类边界，1.1.6 登记）；
 //   3) 未移植 <iostream>：operator<< / to_string 依赖调用点自行提供的流类型。
 #ifndef CXX14_BITSET_BITSET_HPP
 #define CXX14_BITSET_BITSET_HPP 1
@@ -134,10 +136,10 @@ struct __shift_position<0>
 
       _WordT 		_M_w[_Nw];
 
-       _Base_bitset() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset() CXX14_DETAIL_NOEXCEPT
       : _M_w() { }
 
-      _Base_bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       : _M_w()
       {
 	_M_w[0] = _WordT(__val);
@@ -148,7 +150,7 @@ struct __shift_position<0>
 			sizeof(detail::uint64_t) > sizeof(unsigned long));
       }
 
-      static void
+      static CXX14_DETAIL_CONSTEXPR void
       _S_init_hi_word(_WordT* __w, detail::uint64_t __val,
 		      size_t __shift, bool __dw) CXX14_DETAIL_NOEXCEPT
       {
@@ -156,19 +158,19 @@ struct __shift_position<0>
 	  __w[1] = _WordT(__val >> __shift);
       }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichword(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbyte(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
-      static  _WordT
+      static CXX14_DETAIL_CONSTEXPR _WordT
       _S_maskbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
@@ -176,7 +178,7 @@ struct __shift_position<0>
       _M_getword(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return _M_w[_S_whichword(__pos)]; }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_getword(size_t __pos) const CXX14_DETAIL_NOEXCEPT
       { return _M_w[_S_whichword(__pos)]; }
 
@@ -188,7 +190,7 @@ struct __shift_position<0>
       _M_hiword() CXX14_DETAIL_NOEXCEPT
       { return _M_w[_Nw - 1]; }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_hiword() const CXX14_DETAIL_NOEXCEPT
       { return _M_w[_Nw - 1]; }
 
@@ -434,27 +436,27 @@ struct __shift_position<0>
       typedef unsigned long _WordT;
       _WordT _M_w;
 
-       _Base_bitset() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset() CXX14_DETAIL_NOEXCEPT
       : _M_w(0)
       { }
 
-      _Base_bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       : _M_w(static_cast<_WordT>(__val))   /* 截断到字宽：_WordT 即本特化字型 */
       { }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichword(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbyte(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
-      static  _WordT
+      static CXX14_DETAIL_CONSTEXPR _WordT
       _S_maskbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
@@ -462,7 +464,7 @@ struct __shift_position<0>
       _M_getword(size_t) CXX14_DETAIL_NOEXCEPT
       { return _M_w; }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_getword(size_t) const CXX14_DETAIL_NOEXCEPT
       { return _M_w; }
 
@@ -474,7 +476,7 @@ struct __shift_position<0>
       _M_hiword() CXX14_DETAIL_NOEXCEPT
       { return _M_w; }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_hiword() const CXX14_DETAIL_NOEXCEPT
       { return _M_w; }
 
@@ -570,25 +572,25 @@ struct __shift_position<0>
     {
       typedef unsigned long _WordT;
 
-       _Base_bitset() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset() CXX14_DETAIL_NOEXCEPT
       { }
 
-      _Base_bitset(detail::uint64_t) CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR _Base_bitset(detail::uint64_t) CXX14_DETAIL_NOEXCEPT
       { }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichword(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return __pos / CXX14_BITSET_BITS_PER_WORD; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbyte(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (__pos % CXX14_BITSET_BITS_PER_WORD) / 8; }
 
-      static  size_t
+      static CXX14_DETAIL_CONSTEXPR size_t
       _S_whichbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       {  return __pos % CXX14_BITSET_BITS_PER_WORD; }
 
-      static  _WordT
+      static CXX14_DETAIL_CONSTEXPR _WordT
       _S_maskbit(size_t __pos) CXX14_DETAIL_NOEXCEPT
       { return (static_cast<_WordT>(1)) << _S_whichbit(__pos); }
 
@@ -606,11 +608,11 @@ struct __shift_position<0>
 	return *new _WordT;
       }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_getword(size_t) const CXX14_DETAIL_NOEXCEPT
       { return 0; }
 
-       _WordT
+      CXX14_DETAIL_CONSTEXPR _WordT
       _M_hiword() const CXX14_DETAIL_NOEXCEPT
       { return 0; }
 
@@ -705,7 +707,7 @@ struct __shift_position<0>
   template<size_t _Nb, bool = (_Nb < CXX14_BITSET_BITS_PER_ULL)>
     struct _Sanitize_val
     {
-      static detail::uint64_t
+      static CXX14_DETAIL_CONSTEXPR detail::uint64_t
       _S_do_sanitize_val(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       { return __val; }
     };
@@ -713,7 +715,7 @@ struct __shift_position<0>
   template<size_t _Nb>
     struct _Sanitize_val<_Nb, true>
     {
-      static detail::uint64_t
+      static CXX14_DETAIL_CONSTEXPR detail::uint64_t
       _S_do_sanitize_val(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       { return __val & ~((~static_cast<detail::uint64_t>(0)) << _Nb); }
     };
@@ -831,10 +833,10 @@ struct __shift_position<0>
       friend class reference;
 
       // 23.3.5.1 constructors:
-       bitset() CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR bitset() CXX14_DETAIL_NOEXCEPT
       { }
 
-      bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
+      CXX14_DETAIL_CONSTEXPR bitset(detail::uint64_t __val) CXX14_DETAIL_NOEXCEPT
       : _Base(_Sanitize_val<_Nb>::_S_do_sanitize_val(__val)) { }
 
       /**
@@ -1007,7 +1009,7 @@ struct __shift_position<0>
 	return *this;
       }
 
-       bool
+      CXX14_DETAIL_CONSTEXPR bool
       _Unchecked_test(size_t __pos) const CXX14_DETAIL_NOEXCEPT
       { return ((this->_M_getword(__pos) & _Base::_S_maskbit(__pos))
 		!= static_cast<_WordT>(0)); }
@@ -1100,7 +1102,7 @@ struct __shift_position<0>
       operator[](size_t __position)
       { return reference(*this, __position); }
 
-       bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator[](size_t __position) const
       { return _Unchecked_test(__position); }
       //@}
@@ -1229,7 +1231,7 @@ struct __shift_position<0>
       count() const CXX14_DETAIL_NOEXCEPT
       { return this->_M_do_count(); }
 
-       size_t
+      CXX14_DETAIL_CONSTEXPR size_t
       size() const CXX14_DETAIL_NOEXCEPT
       { return _Nb; }
 

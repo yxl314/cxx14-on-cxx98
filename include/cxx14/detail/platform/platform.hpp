@@ -47,6 +47,7 @@
 #include <cxx14/detail/platform/compiler/type_traits_probe.hpp>
 #include <cxx14/detail/platform/compiler/stdint.hpp>
 #include <cxx14/detail/platform/compiler/types.hpp>
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/detail/platform/compiler/atomic_backend.hpp>
 #include <cxx14/detail/platform/compiler/atomic_raw.hpp>
 

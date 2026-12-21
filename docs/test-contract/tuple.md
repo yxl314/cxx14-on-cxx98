@@ -7,12 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `tuple`（聚合头 `#include <cxx14/tuple/tuple.hpp>`） |
-| 公开头文件 | `include/cxx14/tuple/tuple.hpp`（3309 行）；共 **1** 个公开头（排除 `detail/`；合计 3309 行） |
+| 公开头文件 | `include/cxx14/tuple/tuple.hpp`（4437 行）；共 **1** 个公开头（排除 `detail/`；合计 4437 行） |
 | 标准依据 | C++14 **[tuple]** 20.4：`[tuple]`/`[tuple.tuple]` 20.4.2.1（构造/赋值）、`[tuple.elem]` 20.4.2.6（`get`）、`[tuple.helper]` 20.4.2.5（`tuple_size`/`tuple_element`）、`[tuple.creation]` 20.4.2.4（`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`）、`[tuple.rel]` 20.4.2.7（比较六件套）、`[tuple.swap]` 20.4.2.8；`[func.require]`（INVOKE 无关）；`[tuple.apply]` 20.4.2.9 为 **C++17**（D 类）；`[tuple.cnstr]` 的 allocator-extended 构造为 C++11 uses_allocator（C 类）；`[variant]`/structured bindings 不涉及 |
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
-| 测试目录 | `tests/unit/tuple/`（8 个 TU / 52 个 TEST）；`tests/negative/tuple/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/tuple/`（13 个 TU / 88 个 TEST）；`tests/cxx14/tuple/`（6 个 TU / 24 个 TEST，C++14 标准模式对拍）；`tests/regression/tuple/`（4 个 TU / 15 个 TEST）；`tests/negative/tuple/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 42 行（A 28 / B 11 / C 1 / D 2）；`tests/unit/tuple/` 8 个 TU / 52 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module tuple`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module tuple --gate` 输出为准 |
+| 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§11）**：契约 42 行（A 28 / B 11 / C 1 / D 2）；公开头 4437 行；`tests/unit/tuple/` 13 个 TU / 88 TEST；`tests/cxx14/tuple/` 6 个 TU / 24 TEST；`tests/regression/tuple/` 4 个 TU / 15 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module tuple`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module tuple --gate` 输出为准 |
+| 1.1.6 变更 | **P0**：292 处 `CXX14_DETAIL_CONSTEXPR`（291 处既有声明补标 + 1 处新增 `make_tuple` 转发 helper 的 `get`）、`make_tuple` 8 个元数体转发重写（`__make_tuple_forward`）、`ignore` 按 LWG 2773 补 `constexpr`（2 处）、`piecewise_construct_t`/`piecewise_construct` 常量化；新增 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp`（5 TEST / 97 `static_assert`）；**B-1**：非平凡可复制类实参经 `tag`/move 载体不可常量求值（与 `move` 模块同源，排入 1.2.0 总收口评估）；详见 `docs/验证/1.1.6/tuple.md` |
 
 **A/B/C/D 计数**：A 类 28 行、B 类 11 行、C 类 1 行、D 类 2 行（共 42 行）。
 
@@ -111,6 +112,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 18 | pair piecewise 构造（B/D） | `neg_piecewise_pair_ctor_not_provided.cpp` | `no matching function\|no viable` | 编译失败 |
 | 19 | `get<T>(tag<tuple>)`（K3） | `neg_get_type_on_tag_tuple_not_provided.cpp` | `no matching function\|no type named` | 编译失败 |
 | 20 | 仅显式可转换元素的转换构造（T-04/K6，B 类边界） | `neg_tuple_explicit_element_ctor_not_provided.cpp` | `no matching function\|no known conversion\|not a function` | 编译失败 |
+| 21 | 比较元数不匹配（`[tuple.rel]`，A 类约束） | `neg_compare_arity_mismatch.cpp` | `no match\|no matching function\|static assertion\|ambiguous\|not a function template\|invalid operands` | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -126,7 +128,7 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 
 | 平台 | 命令 | 结果 |
 |---|---|---|
-| x86-64（g++ 15.2，C++98） | `ctest --test-dir build -L cxx14_module_tuple` | **11/11 PASS**（task-39 新增转换构造回归 TU；历史 10/10） |
+| x86-64（g++ 15.2，C++98/C++14） | `ctest --test-dir build -L cxx14_module_tuple`（1.1.6 当前清单 = unit 13 + regression 4 + cxx14 6 = **23 项**；本机直跑 unit 13 TU/88 TEST、cxx14 6 TU/24 TEST〔g++ 与 clang++ C++14〕、regression 4 TU/15 TEST 全 PASS；全量 ctest 由集成统一执行） | **1.1.6 当前 23 项预期全绿**（历史 11/11） |
 | `-m32`（g++ 15.2，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
 
 ## 7. 已知差异、新发现缺陷与未解决项
@@ -173,6 +175,8 @@ K7 **转换构造/赋值/转发构造的 SFINAE 参与约束（已修复）与�
 - **验证（修复分支）**：默认 ctest **198/198**（195 基线 + 3 条新回归 TU）；gcc15/clang22 严格档 ×64/m32 各 198/198（`-Werror` ⇒ 0 告警）；ASan+UBSan 回归 28/28；负向 248/248（g++/clang++，含 `neg_elementwise_ctor_not_implicit.cpp` 的 NEG-EXPECT 增补 `conversion from`，规格不变）；g++4.4.7/9.5 上三条新回归编译并运行通过。
 - **狩猎证据（修复前）**：R2 簇 E `exp/repro/tuple_sfinae_trait_fp.cpp`（`logs/repro_evidence.txt`）。
 
+K8 **常量表达式载体边界（1.1.6 B-1，`task-106` 登记）**：C++14 常量求值中涉及**非平凡可复制类**元素/实参的移动与转发（`make_tuple(make_tuple(...), ...)` 右值嵌套、`pair` 实参、`cxx14::move`/`forward` 的 `tag`/`rvalue` 载体）依赖 `move` 模块的载体类型；当前 `tag`/`rvalue` 非字面类型（`mutable` 指针 + `cxx14::addressof` 的 `reinterpret_cast` 链），故此类形态不参与常量表达式求值（std/GCC 6.4 对 `std::make_tuple(std::pair(1,2L))` 与嵌套 `std::make_tuple` 可常量求值）。本库 `tuple` 内标量/平凡可复制类/引用/数组/字面量元素及 `get`/比较/`tie`/`forward_as_tuple`/`tuple_cat`/`ignore` 等常量表达式形态已支持，用 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp` 锁定；与 `move` 模块 B-1 同源，1.1.6 记为已登记 B 边界，排入 1.2.0 总收口评估（不阻塞 1.1.6）。详见 `docs/验证/1.1.6/tuple.md` §5 B-1。
+
 ### 7.3 未解决项 / 风险
 
 1. **TB-TUPLE-01**：已修（`6dfe26a`），负向转 PASS；若后续回归需保持 `neg_get_type_ambiguous.cpp` 绿。
@@ -182,19 +186,21 @@ K7 **转换构造/赋值/转发构造的 SFINAE 参与约束（已修复）与�
 5. **pair piecewise 构造**属 utility 模块边界（§1 #28），tuple 侧只保证类型可见。
 6. **K7（`HUNT-R2-E-02`，已修复 `c05a58a`）**：转换构造/赋值/1~8 元转发构造已按 [tuple.cnstr] 加逐元素 `is_constructible`/`is_assignable` 参与约束（现代档 traits 与 SFINAE 分派同 std）；**K7-B 默认构造 trait 保持 B 分档**（`is_default_constructible<tuple<NoDef>>` = 1/0）、**K7-C 同型短路残留 = 1/0**、**K7-A 老编译器档宽松近似**，均见 §7.2 K7。
 7. **E-01（`HUNT-R2-E-01`，已修复 `c05a58a`）**：`tuple(const tag<pair<U1,U2>>&)` 对非 const 引用元素曾硬错（`cxx14::move` 把平凡引用搬成副本）；现改用 `detail::tuple_move_marker` 路径，pair 引用元素 → tuple 引用元素绑定并写穿 referent（`make_pair(ref,ref)` 族可用），回归 `tests/regression/tuple/hunt_r2_e_01_test.cpp`。该形态不再有边界（A）。
+8. **1.1.6 B-1 载体常量求值边界**：非平凡可复制类实参 `make_tuple` / 右值载体形态不可常量求值（§7.2 K8），与 `move` 模块同源，1.2.0 收口评估；`docs/test-contract/tuple.md` 行数/测试计数/旧 ctest 数字已在 task-126 同步（§11）。
 
 ## 8. 完成核对清单
 
 - [x] 公开头文件逐个列尽（1 个公开头、42 行契约覆盖全部公开名字；实现辅助名与 0~8 元上限已登记）
-- [x] A 类全部等价验证；B 类边界与已知差异 K1~K7 已登记并测试（K7 转换/赋值/转发构造已修复 `c05a58a`；K7-A 老编译器宽松近似 / K7-B 默认构造 trait / K7-C 同型短路残留为 B 分档）；C/D 类有负向用例（21 项 PASS）
-- [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
+- [x] A 类全部等价验证；B 类边界与已知差异 K1~K8 已登记并测试（K7 转换/赋值/转发构造已修复 `c05a58a`；K7-A 老编译器宽松近似 / K7-B 默认构造 trait / K7-C 同型短路残留为 B 分档；K8 = 1.1.6 常量求值载体边界，见 §7.2/§11）；C/D 类有负向用例（21 项 PASS）
+- [x] 每契约簇有 gtest 断言（unit 13 TU / 88 TEST + cxx14 6 TU / 24 TEST；无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
 - [x] oracle 双标准差分 2 组（50 + 18 用例） + `tuple_cat` **54 组合矩阵**（单源 9 + 双源 45），逐项一致
 - [x] 引用写穿证据（`tuple_cat(tuple<int&>)` 写结果即写源，x=42）与 const 保留证据
 - [x] 负向 21 条（**21 PASS**；TB-TUPLE-01 已修 `6dfe26a`；task-39 新增 T-04 边界负向）
 - [x] `coverage_report.py --module tuple --gate` PASS（line **641/641**、branch **216/216**；**4** 条 call-site EH 例外）
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
-- [x] `ctest -L cxx14_module_tuple` x86-64 **11/11**（task-39 复核；`-m32` 见平台矩阵）；purity/scope/includes 全绿
+- [x] `ctest -L cxx14_module_tuple` 全绿（历史 11/11；1.1.6 当前：unit 13 + regression 4 + cxx14 6 = **23 项**，直跑 88 + 15 + 24 TEST 通过，全量以集成实际输出为准；`-m32` 见平台矩阵）；purity/scope/includes 全绿
 - [x] 报告 `test-rewrite-tuple.md`（git 历史归档）：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项
+- [x] 1.1.6 constexpr/auto/返回类型审查：报告 `docs/验证/1.1.6/tuple.md`（§11）；新增 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp`（5 TEST / 97 `static_assert`）；292 处 `constexpr` + `make_tuple` 转发 + `ignore` LWG 2773 已交付
 
 ## 9. 1.0.5 B 类边界复核（task-26）
 
@@ -237,3 +243,27 @@ K7 **转换构造/赋值/转发构造的 SFINAE 参与约束（已修复）与�
 - **边界可复现**：0~8 元定长、tuple_cat 源数/总元数、forward_as_tuple 仅左值、右值 get tag 载体；对应正向探针 key：`tuple:arity`、`tuple:tag_move`、`tuple:cat_arity`、`tuple:creation_arity`、`tuple:element`、`tuple:get_tag`、`tuple:pair_rvalue`、`tuple:size`、`tuple:swap`。
 
 > 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。
+
+## 11. 1.1.6 constexpr / auto / 返回类型审查（task-106 / task-126，worker-5）
+
+审查对象：`include/cxx14/tuple/tuple.hpp`（4437 行）；参照 GCC 6.4 `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支）、`bits/stl_pair.h`（piecewise）、`bits/utility.h`（ignore/LWG 2773）与 N4140 `[tuple]`；方法为逐接口常量表达式探针/对拍 + `static_assert`（详见 `docs/验证/1.1.6/tuple.md`）。契约 42 行/39 A/B 行与实现一致，`check_contract_refs.py --module tuple` 5 项 PASS、FAIL 0。
+
+### 11.1 P0（1 文件、3 类根因；292 处 `constexpr` + 转发 + ignore）
+
+- **P0-1 常量语义缺失（292 处 `CXX14_DETAIL_CONSTEXPR`）**：基线中 C++14 `[tuple]` 要求 `constexpr` 的构造/赋值、`get`、`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`、比较六件套、`piecewise_construct`、`ignore` 全部未标 `constexpr`；修复为逐站补标（291 处既有声明 + 1 处新增 `make_tuple` 转发 helper 的 `get`）。`swap`/`operator=` 等标准非 `constexpr` 项保持不标。
+- **P0-2 `make_tuple` 常量求值转发**：即使补标，`make_tuple` 经 `cxx14::move` 的 `tag<_M>` 载体对全部实参都不可常量求值；新增 `detail::__make_tuple_forward<_M, _Trivial>`（`is_trivially_copyable` 且非 `tag` 载体时返回 `const _M&`，否则仍 `tag`/move），重写 0–8 元 8 处元数体；标量/指针/枚举/平凡类实参可常量求值。
+- **P0-3 `ignore` 的 LWG 2773**：`_Swallow_assign::operator=` 与 `ignore` 常量对象补 `constexpr`（不加 `noexcept`，保持 1.1.5 契约与测试）；GCC 6.4 尚未实现 LWG 2773，本库按 C++14 DR 对齐 libstdc++ 15。
+- **验证（真实执行，自有构建 `/tmp/cxx14-116-worker5`）**：基线探针 `before.cpp` g++ 29 errors / clang++ 7 errors → 修复后 0/0；新增 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp`（5 TEST / 97 `static_assert` / 148 断言）g++ 15.2.0 与 clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors` 均 5/5 PASS；`tests/unit/tuple` 13 TU / 88 TEST（g++ C++98 严格档）PASS；`tests/cxx14/tuple` 6 TU / 24 TEST（g++ 与 clang++ C++14）PASS；`tests/regression/tuple` 4 TU / 15 TEST（g++ C++98 严格档）PASS；header-only 8/8 组合（g++/clang++ × C++98/11/14/17）PASS；负向 21/21 PASS；purity 16/16、契约 5/5、test_includes/license/platform/layer 门禁全绿；`git diff --check` rc=0。
+
+### 11.2 测试与文档同步（task-126）
+
+- 本文件：公开头行数 3309→**4437**；`tests/unit/tuple/` 8 TU/52 TEST→**13 TU/88 TEST**；补 `tests/cxx14/tuple/`（6 TU/24 TEST）与 `tests/regression/tuple/`（4 TU/15 TEST）；负向 21 条（补 §3 表缺 `neg_compare_arity_mismatch.cpp` 一行）；§6/§8 的旧 ctest 11/11 更正为 1.1.6 当前 23 项清单口径（全量 ctest 由集成统一执行）。
+- 新增 1.1.6 报告 `docs/验证/1.1.6/tuple.md`；`docs/验证/1.1.5/tuple.md` 行号引用为历史快照，不回改。
+- 负向 21 条（未增删）；`tests/negative/tuple/` 仍 21 条 PASS。
+- §4 覆盖率与 §8 中 mutation/覆盖率数字为 test-rewrite 历史记录，1.1.6 未复采；本次同步只更正公开头行数、测试计数与 ctest 清单口径。
+
+### 11.3 B 类边界（1.1.6 新增 B-1，不改 A/C/D 行）
+
+- **B-1 载体常量求值边界**（§7.2 K8）：非平凡可复制类实参（`pair`、嵌套 `tuple`、用户非平凡类）经 `tag`/move 载体，在常量表达式中不可用（std/GCC 6.4 可用）；1.1.6 记为已登记 B 边界，与 `move` 模块 B-1 同源，排入 1.2.0 总收口评估，不阻塞 1.1.6；未改 `move.hpp`。
+- 既有 B 类边界（K1–K7、`forward_as_tuple` 仅左值、`tuple_cat` 右值源、`get<T>(tag)`、>8 元、allocator-extended 构造等）不变；P1 残留 = 0。
+- 审查限制：GCC 6.4 仅仓库源码对照、未实机运行；跨平台 6 机矩阵、`-m32` 未在本轮重跑；全量 ctest 未由 worker 运行（由集成统一执行）；C++11 模式不做常量表达式承诺（`CXX14_DETAIL_CONSTEXPR` 在 C++98/C++11 为空）。

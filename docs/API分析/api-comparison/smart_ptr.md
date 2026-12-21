@@ -19,7 +19,7 @@
 | 标准条款 | C++14 **[unique.ptr]** 20.9（`.single`/`.dltr`/`.single.ctor`/`.single.asgn`/`.runtime`/`.create`）、**[util.smartptr.shared]** 20.10（`.const`/`.create`/`.cmp`/`.atomic`）、**[util.smartptr.weak]**、**[util.smartptr.hash]**、**[depr.auto.ptr]**（C++11 废弃/C++17 移除，D）、**[allocator.requirements]**/**[allocator.traits]** |
 | 差异行 | 本模块 157 行（reference_only 53 / target_only 52 / signature_mismatch 51 / kind_mismatch 1） |
 | 实现状态 | 1.0.4/1.0.5：**无 A 实现动作**（A 44 行全部「已等价/表示差异/跨模块同实体」）；1.0.5 的 71 行 B 全部「保留 B」（[b-actions/runtime.md](../api-surface/b-actions/runtime.md) §4.5，契约 §9）。1.0.3 prune 已把 `cxx14::nullptr_t` 收进 `detail::smart_ptr::nullptr_t`（L10）、`unique_ptr_detail` 移入 `detail::smart_ptr`（L6） |
-| 契约 | [docs/test-contract/smart_ptr.md](../../test-contract/smart_ptr.md)（契约行 47：A 8 / B 39 / C 0 / D 0；U1–U21 / S1–S21；契约计数与本表差分行数不同口径） |
+| 契约 | [docs/test-contract/smart_ptr.md](../../test-contract/smart_ptr.md)（契约行 47：A 8 / B 39 / C 0 / D 0；U1–U18 / S1–S21；契约计数与本表差分行数不同口径） |
 | 测试 | `tests/unit/smart_ptr/`（11 TU / 119 TEST + 4 回归 TU）、`tests/negative/smart_ptr/`（24 条负向，含 1.0.5 新增 2 条 9 元拒绝）、跨模块 `tests/integration/daily_resource_pool_test.cpp`、`xintegration_move_chain_test.cpp` |
 
 ### 0.1 本模块统计与 1.0.5 口径对齐
@@ -42,7 +42,7 @@
 
 | 族 | 行数 | 数据行 / 差异行 | 标准条款 | 目标状态 | 边界 / 证据 | 契约/测试锚点 |
 |---|---:|---|---|---|---|---|
-| A1 `noexcept`/`= default`/constexpr/tag 载体等表示差异 | 16 | 1127–1130,1133–1134,1136–1137,1148,1156–1157,1160–1161,1166,1176–1177 / 3741–3744,3747–3748,3750–3751,3762,3770–3771,3774–3775,3780,3790–3791 | C++14 [unique.ptr]/[util.smartptr]；契约 U1–U21/S1–S21 | 已等价（无动作） | `noexcept`→`throw()`、`= default`/constexpr、tag 载体（tag 移动本身另列 B 行）等 C++98 表示差异；源级语义等价。证据：ref `constexpr shared_ptr() noexcept : __shared_ptr<_Tp>() { }` vs 目标 `shared_ptr()` | 契约 U1–U21/S1–S21；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, default_construct)`、`UniquePtr, default_construct` |
+| A1 `noexcept`/`= default`/constexpr/tag 载体等表示差异 | 16 | 1127–1130,1133–1134,1136–1137,1148,1156–1157,1160–1161,1166,1176–1177 / 3741–3744,3747–3748,3750–3751,3762,3770–3771,3774–3775,3780,3790–3791 | C++14 [unique.ptr]/[util.smartptr]；契约 U1–U18/S1–S21 | 已等价（无动作） | `noexcept`→`throw()`、`= default`/constexpr、tag 载体（tag 移动本身另列 B 行）等 C++98 表示差异；源级语义等价。证据：ref `constexpr shared_ptr() noexcept : __shared_ptr<_Tp>() { }` vs 目标 `shared_ptr()` | 契约 U1–U18/S1–S21；`unit/smart_ptr/shared_ptr_test.cpp:TEST(SharedPtr, default_construct)`、`UniquePtr, default_construct` |
 | A2 `default_delete<T>`/`default_delete<T[]>` 族（跨 memory 模块同实体） | 8 | 518,521,526–527,550–552,563 / 1091,1094,1099–1100,1123–1125,1136 | C++14 [unique.ptr.dltr]；契约 U15 | 已等价（无动作；实体 owner = memory 模块） | 唯一实体在 `include/cxx14/smart_ptr/detail/default_delete.hpp`，memory 模块公开头仅 `using detail::memory::default_delete` 转发（1.0.5 已把 memory 侧同实体 1 行升 A）；reference 归 smart_ptr 模块，本库归属/提取口径不同 | 契约 U15（契约记 B，分类判 A，待统一）；`unit/smart_ptr/unique_ptr_array_test.cpp:TEST(UniquePtrArray, default_delete_single_and_array)`；`unit/memory/memory_smoke_test.cpp` |
 | A3 `noexcept`/`constexpr`/SFINAE 哑形参（`reset`/`hash`/`get`） | 7 | 1153,1163–1165,1167–1168,1173 / 3767,3777–3779,3781–3782,3787 | C++14 [util.smartptr.hash]/[unique.ptr.single.observers]/[unique.ptr.single.modifiers]；契约 U8–U10/S21 | 已等价（无动作） | `reset` 的 `enable_if` 哑形参、`hash::operator()` 的 `noexcept`、`get`/`hash` 按 stored pointer 求值；SFINAE 接受集合一致 | 契约 U8–U10/S21；`unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, release_reset_swap)`、`shared_ptr_order_test`/`SharedPtrOrder, hash_uses_stored_pointer` |
 | A4 `get_deleter()` 返回类型拼写（引用折叠的 C++98 表达） | 4 | 1169–1172 / 3783–3786 | C++14 [unique.ptr.single.observers]/5；契约 U10/U18 | 已等价（无动作） | reference `const deleter_type& get_deleter() const noexcept` vs 目标 `add_lvalue_reference<deleter_type>::type` / `detail::smart_ptr::_Const_deleter_ref<…>`：C++11 引用折叠的 C++98 等价表达，语义等价 | 契约 U10/U18（契约记 B，分类判 A，待统一）；`unit/smart_ptr/unique_ptr_test.cpp:TEST(UniquePtr, get_deleter)`、`UniquePtrArray, pointer_with_deleter_and_get_deleter` |
@@ -125,7 +125,7 @@ PY
 
 ## 4. 契约/测试锚点与待统一项
 
-- **契约锚点**：[smart_ptr 契约](../../test-contract/smart_ptr.md) §1（U1–U21 / S1–S21）、§3（负向清单）、§8（1.0.3 公开面收缩：`nullptr_t`/`unique_ptr_detail` 移 detail；`cxx14::get` 保留待 1.0.4）、§9（1.0.5 B 类处置）。
+- **契约锚点**：[smart_ptr 契约](../../test-contract/smart_ptr.md) §1（U1–U18 / S1–S21）、§3（负向清单）、§8（1.0.3 公开面收缩：`nullptr_t`/`unique_ptr_detail` 移 detail；`cxx14::get` 保留待 1.0.4）、§9（1.0.5 B 类处置）。
 - **测试锚点**：`tests/unit/smart_ptr/{unique_ptr,unique_ptr_array,shared_ptr,shared_ptr_make,shared_ptr_deleter_alloc,shared_ptr_cast_compare_owner,smart_ptr_internal_atomic,hunt_r2_smart_ptr_edges}_test.cpp`；负向 24 条（`tests/negative/smart_ptr/`，含 1.0.5 新增 2 条 9 元拒绝与 `neg_nullptr_t_not_exported`/`neg_unique_ptr_detail_not_exported`）；跨模块 `tests/integration/daily_resource_pool_test.cpp`。
 - **待统一项（交 task-8/lead，本表不改契约）**：
   1. 契约 U15 把 `default_delete` 记 **B**、U10/U18 把 `get_deleter` 记 **B**，1.0.3 分类判 **A**（同实体/引用折叠拼写等价）；1.0.5 已把 memory 侧同实体 1 行升 A，smart_ptr 侧 U15 类列仍需统一。

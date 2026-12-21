@@ -7,14 +7,14 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `bitset`（聚合头 `#include <cxx14/bitset/bitset.hpp>`；伞头亦转出） |
-| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1474 行）；共 **1** 个公开头（排除 `detail/`；合计 1474 行） |
+| 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1494 行）；共 **1** 个公开头（排除 `detail/`；合计 1494 行） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
-| 测试目录 | `tests/unit/bitset/`（6 个 TU / 54 个 TEST）；`tests/negative/bitset/`（3 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/bitset/`（11 个 TU / 95 个 TEST）；`tests/cxx14/bitset/`（5 个 TU / 19 个 TEST）；`tests/negative/bitset/`（3 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核**：契约 55 行（A 51 / B 4 / C 0 / D 0；1.0.5 B 复核 hash 族 #52 升级 A）；`tests/unit/bitset/` 6 个 TU / 54 TEST；负向 3 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准 |
+| 完成状态 | **1.1.6 constexpr / auto / 返回类型交付（§10；报告见 `docs/验证/1.1.6/bitset.md`）**：契约 56 行（A 51 / B 5 / C 0 / D 0；1.0.5 B 复核 hash 族 #52 升级 A；1.1.6 新增 B #56 C++14 constexpr 子集）；`tests/unit/bitset/` 11 个 TU / 95 TEST；`tests/cxx14/bitset/` 5 个 TU / 19 TEST；负向 3 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 51 行、B 类 4 行、C 类 0 行、D 类 0 行（共 55 行）。
+**A/B/C/D 计数**：A 类 51 行、B 类 5 行、C 类 0 行、D 类 0 行（共 56 行）。
 
 **1.0.5 B 复核（bitset B 组，6 行 diff）**：逐边界组复现结论见
 `docs/API分析/api-surface/b-actions/meta-extensions.md` §5。
@@ -103,6 +103,7 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 53 | `size_t _Find_first() const`（SGI 扩展） | **B** | SGI bitset 扩展（非 C++14 标准，GCC 6.4 保留） | 第一个置位位置或 N；N=0 返回 0 | 与 `_Find_next` 配合；单字/泛型两条实现路径 | 不抛 | O(N/字宽) | `unit/bitset/bitset_members_test.cpp:TEST(BitsetMembers, FindFirst)` | `[x]` |
 | 54 | `size_t _Find_next(size_t pos) const`（SGI 扩展） | **B** | 同上 | pos 之后第一个置位或 N；pos >= N 返回 N | 边界 prev=N-1/N/N+1；泛型越界提前返回 | 不抛 | O(N/字宽) | `unit/bitset/bitset_members_test.cpp:TEST(BitsetMembers, FindNext)` | `[x]` |
 | 55 | 头内宏卫生：`CXX14_BITSET_WORDS` / `_BITS_PER_WORD` / `_BITS_PER_ULL` 在 include 后已 `#undef` | A | [template.bitset]（实现卫生；BUG-BITSET-003） | 不泄漏到用户 TU 的预处理命名空间 | 编译期 `#ifdef` 探针 + `#error` | — | — | `unit/bitset/bitset_hash_test.cpp:TEST(BitsetHash, HeaderInternalMacrosDoNotLeak)` | `[x]` |
+| 56 | C++14 `constexpr` 常量求值子集：默认构造、`bitset(uint64_t)` 值构造、const `operator[](size_t)`、`size()`、`_Unchecked_test`（及内部 `_Base_bitset` 构造/静态助手/const 字访问链） | **B** | [template.bitset] 20.6；GCC 6.4 `bitset` 的 `_GLIBCXX_CONSTEXPR` 站点（:78/:82/:94/:114/:128、:377/:382/:389/:409/:423、:523/:527/:533/:563/:567、:669/:677、:861/:866/:1056/:1158/:1291） | C++14 模式下支持 GCC 6.4 的 constexpr 集合：`constexpr bitset<N> z;`、`constexpr bitset<N> b(v);`，常量求值中 `b[i]`/`b.size()`/`b._Unchecked_test(i)` 与 std::bitset 逐位一致 | C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空（GCC 6.4 在 C++11 亦启用 constexpr；1.1.6 口径以 C++14 标准模式对照，C++11 不承诺）；C++14 下与 GCC 6.4 同集合，**不含** `count/all/any/none/test/set/reset/flip`、位运算与移位、比较、`to_*`、流 I/O、`_Find_*`、`hash`、`reference` 全族（GCC 6.4 均非 constexpr）；C++98 无 constexpr 词法；值构造只填充低 64 位（#3/#29 载体边界） | 不抛（`CXX14_DETAIL_NOEXCEPT` 不变） | 编译期 O(1)/O(N) | `cxx14/bitset/bitset_cxx14_constexpr_test.cpp:TEST(BitsetConstexpr, DefaultConstructionInConstantEvaluation)` | `[x]` |
 
 ### 1.1 历史逃逸缺陷逐条映射
 
@@ -198,18 +199,20 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
    （bitset.hpp 越界比较/流循环），已改为 tag 分派与 `!=` 循环（语义不变，
    gcc4.4/5.4/11/15、clang17~22 `-Werror` 0 告警）。
 
+10. **C++14 `constexpr` 能力边界（B #56，1.1.6 登记）**：C++14 档 `CXX14_DETAIL_CONSTEXPR` 展开为 `constexpr`，仅恢复 GCC 6.4 `bitset` 的 constexpr 站点（默认/值构造、const `operator[]`、`size()`、`_Unchecked_test` 及内部 const 字访问链）；其余接口与 GCC 6.4 相同均非 constexpr（`count/all/any/none/test/set/reset/flip`、位运算/移位、比较、`to_*`、流 I/O、`_Find_*`、`hash`、`reference` 全族）。C++11 档宏为空（C++11 不承诺 constexpr 对拍）；C++98 无 constexpr 词法。模式判定集中于 `detail/platform/compiler/constexpr_spec.hpp`，公共头无 `#if __cplusplus`。
+
 ## 8. 验收清单
 
-- [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（55 行，A50/B5/C0/D0）
+- [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（56 行，A51/B5/C0/D0）
 - [x] `bitset.md`（git 历史归档）的 3 条历史缺陷 + R12 逐条映射（§1.1）
-- [x] 6 个 gtest TU / 54 TEST，LP64 全绿（`ctest -R bitset`；历史 `-m32` 矩阵见 §6.1，2026-12-11 于 main `519a21bf` 实测单元 6 TU / 54 TEST）
+- [x] 11 个单元 TU / 95 TEST，LP64 全绿（历史 `-m32` 矩阵见 §6.1，2026-12-11 于 main `519a21bf` 实测单元 6 TU / 54 TEST）；1.1.6 新增 cxx14 对拍后 `tests/cxx14/bitset/` 5 TU / 19 TEST（11 unit + 5 cxx14 共 16 个二进制全 PASS，见 §10.3）
 - [x] oracle 双标准差分 1 组 35 用例全 SAME（§2）
 - [x] 负向 3 个 TU，`run_negative_tests.py --module bitset` PASS 3/3（§3）
 - [x] 覆盖率 line/branch 双 100%（LP64 gate PASS：460/460、146/146；`-m32`：464/464、145/145），例外 20 条逐行原因（§4）
 - [x] mutation 6 条全 KILLED（5 断言 + 1 编译级）；BUG-001 `-m32` 先红后绿补证（§5）
 - [x] 三平台 64 位构造表：LP64 实跑 / `-m32` 实跑 / LLP64 交叉编译 + 修复任务实机证据（§6）
 - [x] `test_purity.py --repo . --module bitset --gate` PASS
-- [x] 未改库实现；未 push、未动 main（分支 `feat/test-bitset`，基线 `feat/test-rewrite@1f937a2`）
+- [x] 历史 1.0.x：未改库实现、未 push、未动 main（分支 `feat/test-bitset`，基线 `feat/test-rewrite@1f937a2`）；1.1.6 复核仅在 `include/cxx14/bitset/bitset.hpp` 补 `CXX14_DETAIL_CONSTEXPR` 宏与注释（成员函数体/行为/noexcept 零变化），见 §10 与 `docs/验证/1.1.6/bitset.md`
 
 ## 9. 1.0.7 A 复审（meta/extensions 组 · bitset 16 A 行）
 
@@ -234,3 +237,30 @@ libstdc++ 不同的具体 FNV-1a/Murmur 数值）。
 - 16 A 行全部 PASS，未发现语义 bug，无需降级。
 - noexcept 未表达属既有「noexcept→文档化不抛保证」A 口径（§1 各行登记），
   hash 实现载体差异属表示差异，均不构成 A 面语义差异。
+
+## 10. 1.1.6 constexpr / auto / 返回类型审查（task-111，worker-4）
+
+审查对象：`include/cxx14/bitset/bitset.hpp`；参照 GCC 6.4 `bitset`（`third_party/gcc-6.4/include/c++/6/bitset`）与 N4140（`[template.bitset]`/`[bitset.*]`）；方法为逐接口 `static_assert`/`decltype` 对拍 + 编译探针（详见 `docs/验证/1.1.6/bitset.md`）。
+
+### 10.1 P0（1 文件、1 类根因）
+
+- **现象（缺少 constexpr）**：1.1.5 基线的 `bitset.hpp` 为 C++98 词汇移植，GCC 6.4 的 constexpr 构造/观察接口被整体剥除（0 处 constexpr），C++14 模式下 `constexpr bitset<8> b;` 报 `not literal`（`no constexpr constructor ...`），`constexpr` 变量 `b[0]`/`b.size()` 不可常量求值；基线探针失败。
+- **修复**：为 GCC 6.4 的 `_GLIBCXX_CONSTEXPR` 站点补 `CXX14_DETAIL_CONSTEXPR`（C++14+/MSVC → `constexpr`；C++98/C++11 → 空；定义见 `detail/platform/compiler/constexpr_spec.hpp`，公共头无 `#if __cplusplus`）：
+  - `_Base_bitset<_Nw>`：默认构造、`uint64_t` 值构造、`_S_init_hi_word`、`_S_whichword/_S_whichbyte/_S_whichbit/_S_maskbit`、const `_M_getword/_M_hiword`；
+  - `_Base_bitset<1>`、`_Base_bitset<0>`：同上（`<0>` 无 const 外 `_M_hiword`）；
+  - `_Sanitize_val` 两个 `_S_do_sanitize_val` 特化；
+  - `bitset`：默认构造、`bitset(uint64_t)` 值构造、`_Unchecked_test`、const `operator[]`、`size()`。
+- **明确保持非 constexpr（与 GCC 6.4 相同）**：`count/all/any/none/test`、`set/reset/flip`、`~ & | ^ << >>` 与复合赋值、`==/!=`、`to_ulong/to_ullong/to_string`、流 I/O、`_Find_first/_Find_next`、`hash`、`reference` 全族；所有成员函数体未改（`bitset.hpp` 仅加宏/改注释，行为与 noexcept 零变化）。
+- **返回类型 / auto**：公开头 0 处 `auto`/尾置返回；成员移位 `operator<<`/`>>` 返回 `bitset<_Nb>`（值非引用）、自由 `&|^` 返回 `bitset<_Nb>`、`size/count/_Find_*` 返回 `size_t`、`to_ulong` 返回 `unsigned long`、`to_ullong` 返回 `detail::uint64_t`（B #29）、`to_string` 8 重载返回 `basic_string`、`hash` 返回 `size_t`、`==/!=` 返回 bool，均与 GCC 6.4/N4140 一致（新增测试 73 条可执行 `static_assert`，源文件 74 处含 `:327` 注释；含常量求值逐位对拍与 `decltype`/`is_same`/`is_constructible`/`is_convertible` 返回类型/构造关系对拍）。
+
+### 10.2 边界（B 类）
+
+- 新增 B #56（C++14 constexpr 子集 + C++11 档不可承诺），详见 §7 第 10 条与 §1 #56；
+- 既有 B #3/#29（`uint64_t` 载体）、#53/#54（SGI `_Find_*`）维持不变；`bitset<0>` 的 constexpr 默认/值构造与 `size()` 一并覆盖（`all()` 非 constexpr，保持 GCC 6.4 口径）。
+
+### 10.3 测试与验证（摘要，详情见 `docs/验证/1.1.6/bitset.md`）
+
+- 新增 `tests/cxx14/bitset/bitset_cxx14_constexpr_test.cpp`（5 TEST：默认构造、值构造与 32/64 位字边界/净化、const 元素访问、`_Unchecked_test`、返回类型与构造关系对拍）；`tests/cxx14/bitset/` 合计 5 TU / 19 TEST。
+- 基线（修复前）C++14 探针失败 → 修复后 g++ 15.2.0 / clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors` 编译+运行通过；C++98/C++11/C++14 头文件语法与运行期探针两编译器通过。
+- 自有构建 `/home/wpx/桌面/tmp/cxx14-116-worker4`（task-148 复跑；原 `/tmp/cxx14-116-worker4` 与 `/tmp/w4_*` 探针约 15:00 被 tmpfs 清理，构建/ctest 已在持久路径重跑）：bitset 16/16 测试全通过（11 unit + 5 cxx14；unit 95 TEST、cxx14 19 TEST）；负向 3 条、门禁（purity/contract/includes/license/layout/platform/api_guard）均 PASS。
+- 审查方式限制：GCC 6.4 仅有仓库源码对照，未实机运行；跨平台 6 机矩阵未重跑（仅本机 x86_64 Linux，g++ 15.2.0 / clang++ 22.1.2）；C++11 模式未做 constexpr 对拍（1.1.6 口径外）。

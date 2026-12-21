@@ -31,8 +31,11 @@
 // （tag 构造 explicit，普通左值不会隐式移动）；不伪造 T&&、无引用折叠与完美转发
 // （fwd/forward 只做单跳保类别转发）；跨 std 边界只能拷贝；const/volatile 左值降级为
 // 引用（不窃取）；C++14 无条件 noexcept 以 C++98 CXX14_DETAIL_NOEXCEPT 对齐（move/move_if_noexcept/
-// fwd/forward 与 tag 载体构造）；条件 noexcept 不模拟（swap 省略并登记 B）；exchange 按 C++14 无规范；
-// constexpr 不模拟；move_if_noexcept 的分支判定用公开定制点近似。
+// fwd/forward 与 tag 载体构造）；条件 noexcept 不模拟（swap 省略并登记 B）；exchange 按 C++14 无规范
+// （C++14 标准不要求 constexpr，1.1.6 不标）；constexpr 以 CXX14_DETAIL_CONSTEXPR 对齐“C++14 可常量
+// 求值”的入口（move ①⑤⑥⑦⑧、move_if_noexcept 的拷贝回退分支、fwd/forward 裸左值）；tag/rvalue
+// 载体相关入口（move ②③④、move_if_noexcept 的移动分支、fwd/forward 的 tag/rvalue）受 mutable
+// 指针写入/addressof 非 constexpr/C++98 载体限制，登记 B；move_if_noexcept 的分支判定用公开定制点近似。
 // 已知局限：裸临时量/字面量不能作 move 实参；派生类移动构造需对基类子对象重新打标；
 // swap 泛型重载只覆盖类类型（标量/指针用 std::swap）。
 // 1.1.2 ref 边界修复：tag<T&> 引用归一覆盖**函数引用/函数类型/数组引用**
@@ -423,6 +426,9 @@ struct move_traits : move_traits_base<T>
 
 // ---------------------------------------------------------------------------
 // tag<T>：调用点标记，不拥有对象
+// constexpr（1.1.6）：tag 的构造/取址/取值不标 constexpr —— 载体需 mutable
+// `_M_ptr` 以支持 const rvalue 复位，而常量表达式禁止读/写 mutable 成员；取真实
+// 地址走 reinterpret_cast 版 addressof（C++14 非 constexpr）。登记 B。
 // ---------------------------------------------------------------------------
 template<typename T>
 class tag
@@ -717,8 +723,9 @@ inline rvalue<T> make_rvalue_copy(T& v)
 //
 // ① 平凡类型：返回副本（源不变）。与 ② 用 enable_if 互斥；
 // const/volatile 平凡对象走 ⑥/⑦ 的引用降级入口（不再“调用即编译错误”）。
+// constexpr（1.1.6）：只返回副本，C++14 可常量求值。
 template<typename T>
-inline typename move_detail::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
 	move_detail::is_trivial_for_move<T>::value
 	&& !move_detail::is_const<T>::value
 	&& !move_detail::is_volatile<T>::value,
@@ -735,6 +742,7 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 //   * volatile 对象 —— 走 ⑦（返回 volatile T&，无法被正常消费）；
 //   * tag / 载体    —— 交给 ③/④ 幂等重载，避免 move(tag) 被推导成 tag<tag<T> >。
 // 字面量/临时量（右值）连 T& 都绑不上，自然不会匹配。
+// constexpr（1.1.6 B）：返回 tag<T> 载体，不标 constexpr（见 tag 类注释）。
 template<typename T>
 inline typename move_detail::enable_if<
 	!move_detail::is_trivial_for_move<T>::value
@@ -752,6 +760,7 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 // ③ move(tag<T>)：幂等。GCC 源码里“在移动构造里再次 std::move 转调”的写法
 // （例如 : __base(std::move(__r))）改造后就是 cxx14::move(__r)，此时 __r 已是
 // const cxx14::tag<T>&，这里原样返回 tag<T>。
+// constexpr（1.1.6 B）：返回 tag<T> 载体，不标 constexpr。
 template<typename T>
 inline tag<T> move(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 {
@@ -760,6 +769,7 @@ inline tag<T> move(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 
 // ④ move(rvalue<T>)：载体 -> 基类标记。只记录引用、零副作用，转移仍发生在
 // 消费点；因此“载体临时量经 move() 再消费”与“直接消费载体”等价。
+// constexpr（1.1.6 B）：返回 tag<T> 载体，不标 constexpr。
 template<typename T>
 inline tag<T> move(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 {
@@ -769,17 +779,18 @@ inline tag<T> move(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 // ⑤ 数组：原样返回数组引用（no-op），四种 cv 形态都接住。
 // 数组不是“可窃取的资源对象”（没有搬走整个数组的语义），C++11 的 std::move
 // 对数组也只是返回右值引用；这里等价地返回引用本身。
+// constexpr（1.1.6）：四种 cv 形态只返回引用，C++14 可常量求值。
 template<typename T, ::std::size_t N>
-inline T (&move(T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+CXX14_DETAIL_CONSTEXPR inline T (&move(T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline const T (&move(const T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+CXX14_DETAIL_CONSTEXPR inline const T (&move(const T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline volatile T (&move(volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+CXX14_DETAIL_CONSTEXPR inline volatile T (&move(volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 template<typename T, ::std::size_t N>
-inline const volatile T (&move(const volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
+CXX14_DETAIL_CONSTEXPR inline const volatile T (&move(const volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[N] { return x; }
 
 // ⑥ const 左值降级：C++14 std::move(const T&) 返回 const T&&（可绑定到
 // const 引用，也可被拷贝构造消费）；C++98 没有右值引用，这里等价地返回
@@ -787,8 +798,9 @@ inline const volatile T (&move(const volatile T (&x)[N]) CXX14_DETAIL_NOEXCEPT)[
 // 类型，消费点会因“私有拷贝构造 / 无 tag 形参匹配”而编译失败——与 C++11
 // 消费 const 右值的失败面一致。
 // 排除数组（走 ⑤ 的 const 数组重载）与已包装形态（走 ③/④ 幂等重载）。
+// constexpr（1.1.6）：只返回 const T&，C++14 可常量求值。
 template<typename T>
-inline typename move_detail::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
 	!move_detail::is_array<T>::value
 	&& !move_detail::is_tag_form<T>::value
 	&& move_detail::is_const<T>::value,
@@ -802,8 +814,10 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 // 本库返回 volatile T&（no-op）。volatile 对象的内容不允许被搬走，也无法
 // 绑定到普通的 const T& 拷贝入口，因此该结果不能被正常消费——与 C++11
 // 消费 volatile 右值的失败面一致（负向用例 neg_move_volatile_store 固化）。
+// constexpr（1.1.6）：只返回 volatile T&（常量表达式里可绑定到 volatile 引用变量），
+// 不读取 volatile 对象；C++14 可常量求值。
 template<typename T>
-inline typename move_detail::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
 	!move_detail::is_array<T>::value
 	&& !move_detail::is_tag_form<T>::value
 	&& move_detail::is_volatile<T>::value
@@ -819,8 +833,9 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 // “把函数左值送进受限转发/取地址”这类写法保持可用。
 // （move(f) 若掉进 ② 的 tag<Fn> 分支，tag<Fn> 的构造同时匹配 tag(T&) 与 tag(T*)，
 //  在函数实参上二义 → 编译错误，故单列 ⑧。）
+// constexpr（1.1.6）：只返回函数引用，C++14 可常量求值。
 template<typename T>
-inline typename move_detail::enable_if<
+CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
 	move_detail::is_function<T>::value, T&>::type
 move(T& x) CXX14_DETAIL_NOEXCEPT
 {
@@ -848,35 +863,27 @@ move(T& x) CXX14_DETAIL_NOEXCEPT
 //     参考工程《移动语义》5.8 已记录），故只用 nothrow_move 一条判据；
 //   * nothrow_move = 1 的前提是 T 有 tag 移动构造；若对无 tag 入口的类型申报 1，
 //     返回的 tag 只能被 rvalue<T> 载体 / 自定义消费者消费，T 自身构造不了。
-namespace move_detail
-{
-
-template<bool _UseMove>
-struct move_if_noexcept_impl;
-
-template<>
-struct move_if_noexcept_impl<true>
-{
-	template<typename T>
-	static tag<T> apply(T& x) { return tag<T>(x); }
-};
-
-template<>
-struct move_if_noexcept_impl<false>
-{
-	template<typename T>
-	static const T& apply(T& x) { return x; }
-};
-
-} // namespace move_detail
-
+//
+// constexpr（1.1.6）：按返回类型拆成两个 enable_if 互斥重载。
+//   * 拷贝回退分支（nothrow_move == 0）返回 const T&，只返回引用、C++14 可常量
+//     求值（对齐 C++14 std::move_if_noexcept 的 const T& 分支）；
+//   * 移动分支（nothrow_move != 0）返回 tag<T> 载体，不标 constexpr（B：载体非
+//     字面类型/常量表达式限制；统一函数模板若标 constexpr 会在返回 tag<T> 的
+//     实例化处因返回类型非字面类型而硬错）。
 template<typename T>
-inline typename move_detail::conditional<
-	move_traits<T>::nothrow_move, tag<T>, const T&>::type
+inline typename move_detail::enable_if<
+	move_traits<T>::nothrow_move != 0, tag<T> >::type
 move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
 {
-	return move_detail::move_if_noexcept_impl<
-		(move_traits<T>::nothrow_move != 0)>::apply(x);
+	return tag<T>(x);
+}
+
+template<typename T>
+CXX14_DETAIL_CONSTEXPR inline typename move_detail::enable_if<
+	move_traits<T>::nothrow_move == 0, const T&>::type
+move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
+{
+	return x;
 }
 
 // ---------------------------------------------------------------------------
@@ -894,6 +901,8 @@ move_if_noexcept(T& x) CXX14_DETAIL_NOEXCEPT
 //     （C++14 中 forward<T> 的 T 可以是任意类型/引用组合，这里做不到）。
 // 异常规范：三个重载体内只做取址/返回引用/委托 fwd，均声明 CXX14_DETAIL_NOEXCEPT（对齐
 // C++14 std::forward 的无条件 noexcept；能力边界仍见上）。
+// constexpr（1.1.6）：仅裸左值重载（返回 const P&）标 constexpr；tag/rvalue 重载返回
+// tag<T> 载体，登记 B（同 tag 类注释）。
 template<typename T>
 inline tag<T> fwd(const tag<T>& t) CXX14_DETAIL_NOEXCEPT
 {
@@ -907,7 +916,7 @@ inline tag<T> fwd(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 }
 
 template<typename P>
-inline const P& fwd(const P& p) CXX14_DETAIL_NOEXCEPT
+CXX14_DETAIL_CONSTEXPR inline const P& fwd(const P& p) CXX14_DETAIL_NOEXCEPT
 {
 	return p;
 }
@@ -925,7 +934,7 @@ inline tag<T> forward(const rvalue<T>& r) CXX14_DETAIL_NOEXCEPT
 }
 
 template<typename P>
-inline const P& forward(const P& p) CXX14_DETAIL_NOEXCEPT
+CXX14_DETAIL_CONSTEXPR inline const P& forward(const P& p) CXX14_DETAIL_NOEXCEPT
 {
 	return p;
 }
@@ -1211,6 +1220,9 @@ swap(T (&a)[N], T (&b)[N])
 //    旧值以移动（move_traits<T>::nothrow_move 为假时拷贝）取出并返回，再拷贝
 //    赋值新值。旧值的取出直接复用 move_if_noexcept 的分派。
 //    要求 T 可拷贝（C++98 按值返回要求可访问拷贝构造）；move-only 类型用入口 2。
+//    constexpr（1.1.6）：不标 —— C++14 标准未要求 exchange 为 constexpr（C++17
+//    才要求；GCC 6.4 / libc++ C++14 档均非 constexpr），且实现含赋值/地址比较与
+//    tag 载体分支，本库 C++14 档不承诺常量求值；见报告 A/B 边界登记。
 template<typename T>
 inline T exchange(T& obj, const T& new_value)
 {
@@ -1230,6 +1242,7 @@ inline T exchange(T& obj, const T& new_value)
 //    obj。语义与 std::exchange 等价，旧值的交付形式改为载体（C++98 无法按值
 //    返回 move-only 类型：返回语句要求可访问拷贝构造）。
 //    自交换（new_value 即 obj 自身）时只把旧值搬进载体、不再赋值。
+//    constexpr（1.1.6）：不标（同入口 1；且载体/赋值链不可常量求值）。
 // 新值赋值分派：
 //   1) 有 tag 移动赋值 -> `obj = move(new_value)`（源被搬空）；
 //   2) 无 tag 赋值、可拷贝赋值 -> `obj = new_value.get()`（拷贝赋值；

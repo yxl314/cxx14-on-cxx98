@@ -7,14 +7,14 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
-| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（28 行）、`include/cxx14/concurrency/condition_variable.hpp`（525 行）、`include/cxx14/concurrency/future.hpp`（4690 行）、`include/cxx14/concurrency/mutex.hpp`（1463 行）、`include/cxx14/concurrency/shared_mutex.hpp`（444 行）、`include/cxx14/concurrency/thread.hpp`（685 行）；共 **6** 个公开头（排除 `detail/`；合计 7835 行）；模块私有 detail 新增 `detail/allocator_include.hpp`（19 行，allocator/uses_allocator 设施唯一转发点） |
+| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（54 行）、`include/cxx14/concurrency/condition_variable.hpp`（547 行）、`include/cxx14/concurrency/future.hpp`（4833 行）、`include/cxx14/concurrency/mutex.hpp`（1541 行）、`include/cxx14/concurrency/shared_mutex.hpp`（475 行）、`include/cxx14/concurrency/thread.hpp`（690 行）；共 **6** 个公开头（排除 `detail/`；合计 8140 行）；模块私有 detail 新增 `detail/allocator_include.hpp`（19 行，allocator/uses_allocator 设施唯一转发点） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
-| 参考 | GCC 6.4 libstdc++ C++14 分支（`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`） |
-| 测试目录 | `tests/unit/concurrency/`（13 个 TU / 183 个 TEST）；`tests/negative/concurrency/`（26 条负向用例）；跨模块断言见 `tests/integration/` |
+| 参考 | **oracle 统一口径：本地 GCC 6.4 参考源码（`third_party/gcc-6.4/include/c++/6/`）是唯一统一基准**；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不是基准（不作枚举数值/实现定义表示 oracle）。GCC 6.4 libstdc++ C++14 分支：`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`；载体数值出处：`future_errc`=`future:65-71`、`launch`=`future:127-152`、`future_status`=`future:164-169`、`cv_status`=`condition_variable:62` |
+| 测试目录 | `tests/unit/concurrency/`（18 个 TU / 219 个 TEST）；`tests/regression/concurrency/`（3 个 TU / 11 个 TEST）；`tests/cxx14/concurrency/`（3 个 TU / 24 个 TEST）；`tests/negative/concurrency/`（26 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.0.4 A-3（task-20）交付，1.0.8 B 收口（task-36）更新**：契约 30 行（A 16 / B 12 / C 2 / D 0；1.0.8 新增 #30 成员 swap 扩展 = B；#15 边界收窄）；`tests/unit/concurrency/` 13 个 TU / 183 TEST；负向 26 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
+| 完成状态 | **1.1.6 constexpr / auto / 返回类型交付（task-119 + task-130 B #31 收口 + task-159 GCC 6.4 唯一基准口径同步，报告见 `docs/验证/1.1.6/concurrency.md`）**：契约 31 行（A 16 / B 13 / C 2 / D 0；1.0.8 新增 #30 成员 swap 扩展 = B；1.1.6 新增 #31 C++14 constexpr 子集与平台/标准边界 = B，已随 task-130 收口 `mutex()`/`once_flag()` C++14 constexpr）；`tests/unit/concurrency/` 18 个 TU / 219 TEST；`tests/regression/concurrency/` 3 个 TU / 11 TEST；`tests/cxx14/concurrency/` 3 个 TU / 24 TEST；负向 26 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 16 行、B 类 12 行、C 类 2 行、D 类 0 行（共 30 行）。
+**A/B/C/D 计数**：A 类 16 行、B 13 行、C 类 2 行、D 类 0 行（共 31 行）。
 
 ## 1. 接口契约表
 
@@ -52,7 +52,8 @@
 | 27 | `promise<T>`/`<T&>`/`<void>`：`promise(allocator_arg_t, const Alloc&)` 与 allocator-extended 移动构造 `promise(allocator_arg_t, const Alloc&, promise&&)`（C++98 载体：`cxx14::move(p)`） | A | [futures.promise] 30.6.5 + LWG 2095 + [allocator.uses]/[allocator.tag] | 前置 allocator 构造用该分配器分配共享状态与结果存储（`allocate_shared` 经 `allocator_traits` 的 rebind/construct，GCC 6.4 `_S_allocate_result` 同义）；allocator 移动构造仅转移共享状态/存储，allocator 不参与（标准/DR 注记 “a is not used”，GCC 同形）；三形态同形 | `unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, UsesAllocatorForSharedStateAndStorage)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, ReferenceAndVoidForms)` | `[x]` |
 | 28 | `packaged_task<R(Args...)>`：allocator-extended 构造 4 形式（`(allocator_arg, a)` 无状态、`(allocator_arg, a, F)` 分配共享状态/结果存储/存储任务、`(allocator_arg, a, packaged_task&&)` 转移、`(allocator_arg, a, const packaged_task&)` = delete）+ tag 载体 move-only 形态，0..8 元 | A | [futures.task] 30.6.9 + LWG 2095 + [allocator.uses] | 用 __a 经 `allocate_shared` 分配状态对象与结果存储；`(allocator_arg, a)` 无共享状态（a 不参与）；allocator 移动构造只转移（“a is not used”）；allocator 拷贝构造标准为 `= delete`，C++98 以 private 未定义声明封印（编译期拒绝）；`reset()` 按标准 “as if *this = packaged_task(std::move(f))” 走默认分配重建状态（见 §7.4） | `unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ZeroToEightArities)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ResetRebuildsState)`；`negative/concurrency/neg_packaged_task_allocator_copy_ctor.cpp`（=delete 封印） | `[x]` |
 | 29 | `uses_allocator<promise<_Res>, Alloc>` / `uses_allocator<packaged_task<_Res>, Alloc>` 偏特化（`true_type`） | A | [allocator.uses] 20.7.6 + GCC 6.4 `future:1135/1582` | 对任意 `Alloc` 值均为 true（值不依赖 Alloc，标准只要求 `Alloc` 是 Allocator）；非 allocator-aware 类型保持 false；偏特化定义在主模板命名空间，`cxx14::uses_allocator` 同一实体生效 | `unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PromiseIsAllocatorAware)`；`unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PackagedTaskIsAllocatorAware)` | `[x]` |
-| 30 | `future::swap(future&)` / `shared_future::swap(shared_future&)` 成员扩展（C++14 `[futures.unique_future]`/`[futures.shared_future]` **均无成员 swap**；GCC 6.4 与 libstdc++ 15 实测 `a.swap(b)` 编译失败） | B | —（非标准扩展） | 交换共享状态指针（`_M_swap`）、源状态互换；自交换无操作；语义与 `cxx14::swap` 一致。**1.0.8 复核：extra-audit 原“标准成员（libc++ 声明）”判定有误，按扩展保留 B**（runtime row 888/897） | `unit/concurrency/future_test.cpp:TEST(Future, TagMoveSwapForms)`；`unit/concurrency/shared_future_test.cpp:TEST(SharedFuture, TagMoveAndSwapForms)` | `[x]` |
+| 30 | `future::swap(future&)` / `shared_future::swap(shared_future&)` 成员扩展（C++14 `[futures.unique_future]`/`[futures.shared_future]` **均无成员 swap**；GCC 6.4 参考源码无公开成员 swap，本机 `::std` 补充对照实测 `a.swap(b)` 编译失败） | B | —（非标准扩展） | 交换共享状态指针（`_M_swap`）、源状态互换；自交换无操作；语义与 `cxx14::swap` 一致。**1.0.8 复核：extra-audit 原“标准成员（libc++ 声明）”判定有误，按扩展保留 B**（runtime row 888/897） | `unit/concurrency/future_test.cpp:TEST(Future, TagMoveSwapForms)`；`unit/concurrency/shared_future_test.cpp:TEST(SharedFuture, TagMoveAndSwapForms)` | `[x]` |
+| 31 | C++14 常量求值子集（constexpr / 返回类型轮）：锁标签（`defer_lock_t`/`try_to_lock_t`/`adopt_lock_t` 默认构造、`defer_lock`/`try_to_lock`/`adopt_lock` 常量）、`cv_status`/`future_errc`/`future_status`/`launch` 载体构造与 `_enum` 转换、`launch` 的按位与、或、异或、取反（含 `_enum` 混合重载）、`mutex`/`once_flag` 常量构造、`future`/`shared_future` 返回类型 | B | [thread.lock] 30.4.2；[thread.mutex.class] 30.4.1.2.1；[thread.once.onceflag] 30.4.4.1；[futures.errors]/[futures.async]/[futures.unique_future]/[futures.shared_future]；GCC 6.4 `bits/std_mutex.h`/`<future>`/`<condition_variable>` | C++14 档 `CXX14_DETAIL_CONSTEXPR` 展开为 `constexpr`：锁标签与四个载体可常量求值；载体数值与 `~` 以**本地 GCC 6.4 参考源码为唯一基准**：`future_errc`=1/2/3/4（`future:65-71`）、`launch` async=1/deferred=2（`future:127-131`；`any=3` 为本库 `async|deferred` 扩展，GCC 6.4 无 `any` 名）、`future_status` ready0/timeout1/deferred2（`future:164-169`）、`cv_status` no_timeout0/timeout1（`condition_variable:62`）；`launch` 位运算常量求值可用（`~` 为 int 取反 `-2/-3/-4`，与 GCC 6.4 `future:151-152` 同口径；`&= |= ^=` 保持非 constexpr，GCC 6.4 同）；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不作枚举数值/表示基准。**task-130 收口**：`mutex()`/`once_flag()` 的 C++14 `constexpr` 已按 GCC 6.4 同口径以平台静态初始化 + 平凡析构实现（三后端新增 `CXX14_GTHREAD_MUTEX_INIT`/`CXX14_GTHREAD_COND_INIT`，`concurrency_backend` 增 `mutex_init_value()`/`cond_init_value()`，`mutex.hpp` 经 `CXX14_TT_CXX14` 分支在 C++14 档使用静态初始化 + `= default` 析构、C++98/C++11 保留原运行期路径；详见 §7.5/§12.5）；平台边界：Win32 路径仅编译推理（待 lead 三机矩阵验证）、C++11 档仍不可常量求值。**其余边界**：① `future()`/`shared_future()` 标准未要求 constexpr、析构非平凡（`::std` 同样不可声明 constexpr 变量），不标；② C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空，常量求值不可承诺；③ `launch::_enum` 增 `_all_bits = -1` 仅拓宽未命名枚举值域以支持 `~` 的负结果常量求值（GCC 6.4 以 int 底层；C++98 emulation 必要边界），不改变既有枚举值与运算结果 | `cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp:TEST(ConcurrencyConstexpr, ConstexprTagsDriveScopedLocks)`；`...:CarrierValuesMatchGcc64Reference`；`...:FutureStatusInObservableWait`；`...:FutureErrcValuesInObservableError`；`...:MutexAndOnceFlagConstexprObjectsUsableAtRuntime` | `[x]` |
 
 ## 2. oracle 双标准差分清单
 
@@ -110,7 +111,7 @@
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
 - [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（17 条 PASS）
-- [x] 每契约簇有 gtest 断言（**13 TU / 183 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main）
+- [x] 每契约簇有 gtest 断言（实测 **18 unit TU / 219 TEST + 3 regression TU / 11 TEST + 3 cxx14 TU / 24 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main；1.1.6 task-119/task-130 后计数）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
 - [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）
@@ -273,6 +274,14 @@
 - **门禁证据**：契约对账 `check_contract_refs --module concurrency`、负向
   `run_negative_tests.py`、`test_purity`/`check_test_includes`/`check_layout` 见任务回报。
 
+### 7.5 1.1.6 C++14 constexpr 能力边界与平台依赖（B #31；task-119 登记，task-130 收口；task-159 GCC 6.4 唯一基准口径）
+
+- **oracle 口径（task-159）**：本地 GCC 6.4 参考源码（`third_party/gcc-6.4/include/c++/6/`）是唯一统一基准；载体数值与 `~` 一律锁 GCC 6.4（`future_errc` 1/2/3/4、`launch` async=1/deferred=2 + 本库 `any=3` 扩展、`future_status` ready0/timeout1/deferred2、`cv_status` no_timeout0/timeout1；`~` int 取反 `-2/-3/-4`；出处 `future:65-71/127-152/164-169`、`condition_variable:62`）；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不作枚举数值/表示 oracle。
+- **已恢复（C++14 档，GCC 6.4 同站点）**：`mutex.hpp` 的 3 个锁标签默认构造与 3 个标签对象、`mutex()`/`once_flag()`（task-130 后）；`condition_variable.hpp` 的 `cv_status` 构造/转换；`future.hpp` 的 `future_errc`/`launch`/`future_status` 构造/转换与 `launch` 的 `& | ^ ~`（含 `_enum` 混合重载）。`thread.hpp`/`shared_mutex.hpp` 与 GCC 6.4 一致无 constexpr 站点；`&= |= ^=` 保持非 constexpr（GCC 6.4 同）。
+- **平台依赖收口（task-130）**：C++14 [thread.mutex.class] 要求 `constexpr mutex() noexcept;`、[thread.once.onceflag] 要求 `constexpr once_flag() noexcept;`。GCC 6.4 `bits/std_mutex.h` 在 `__GTHREAD_MUTEX_INIT` 可用时以静态初始化 + 默认化析构（平凡）实现；本库经共享平台层三后端（`include/cxx14/detail/platform/os/{posix,win32,single}/gthread.hpp`）新增 `CXX14_GTHREAD_MUTEX_INIT`（POSIX `PTHREAD_MUTEX_INITIALIZER`、Win32 `SRWLOCK_INIT`、SINGLE `0`）与 `CXX14_GTHREAD_COND_INIT`（POSIX `PTHREAD_COND_INITIALIZER`、Win32 `CONDITION_VARIABLE_INIT`、SINGLE `0`），并在 `concurrency_backend.hpp` 新增 `mutex_init_value()`/`cond_init_value()`（constexpr 返回静态初始化拷贝）；`mutex.hpp` 以 `#if CXX14_TT_CXX14` 分支：C++14 档 `__mutex_base`/`once_flag` 改为静态初始化 + `~...() = default`（`mutex` 无显式析构），`mutex()`/`once_flag()` 标 `CXX14_DETAIL_CONSTEXPR`；C++98/C++11 档保留原运行期 `mutex_init`/`cond_init`/`*_destroy` 路径逐字不变；`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex` 不动。C++14 档 `mutex`/`once_flag` 为字面类型、可 `constexpr` 变量，且满足标准对 `is_literal_type`/`is_trivially_destructible`/`noexcept` 的要求（本机 `::std::mutex`/`::std::once_flag` 仅作补充对照，非基准）；运行期 lock/try_lock/unlock/call_once/condition_variable 行为由 `tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp:TEST(ConcurrencyConstexpr, MutexAndOnceFlagConstexprObjectsUsableAtRuntime)` 与 `桌面/tmp/cxx14-116-worker4-probes/w4_b31_probe.cpp` 覆盖。平台边界：POSIX 实测、SINGLE 实测（`-DCXX14_GTHREAD_SINGLE`）、Win32 仅编译推理（`SRWLOCK_INIT`/`CONDITION_VARIABLE_INIT` 零值语义），未在本机运行，留 lead 三机矩阵验证；**跨平台预验证（macOS/win/centos）本轮未重跑（待预验证/已知原因）**：macOS 旧预验证曾暴露 libc++ `std::launch` 的 `~` 掩码差异，现已改按 GCC 6.4 唯一基准断言、不依赖宿主 stdlib 表示（待 macOS 重跑确认）；centos/旧编译器矩阵未重跑；不引用旧预验证作为本轮通过证据。
+- **标准/实现边界**：`future()`/`shared_future()` 的 GCC 6.4 constexpr 依赖其 `__shared_ptr` 默认构造 constexpr；C++14 标准未要求 constexpr，且 `future`/`shared_future` 析构非平凡，本机 `::std::future`/`::std::shared_future` 补充对照实测同样不可声明 constexpr 变量（非基准）；C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空，常量求值不可承诺。
+- **测试**：`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`（当前树实测 642 行 / 5 TEST / 149 处 static_assert / 46 处 `EXPECT_`；CONTRACT 标记在 `:490`；类名含 `CarrierValuesMatchGcc64Reference`），运行 `cxx14_test_cxx14_concurrency_concurrency_cxx14_constexpr_test` 与 `ctest -R "^cxx14_test_(unit|regression|cxx14)_concurrency_"` 全 PASS（24/24）；证据见 `docs/验证/1.1.6/concurrency.md` §6。
+
 ---
 
 ## 8. 1.0.3 公开面收缩（task-4）
@@ -336,3 +345,65 @@
 - **不冒充 A**：tag 移动/arity/枚举模拟/成员 swap 扩展均保留 B；升级 A 仅 future 拷贝赋值（编译期拒绝等价）与（chrono）`duration()` 默认构造。
 - 1.0.8 代码改动（concurrency 仅 `include/cxx14/concurrency/future.hpp`）：future 拷贝赋值封印（+3 行净）、promise 三形态 tag 移动构造补 `throw()`（同行）；未改 1.0.4/1.0.5/1.0.7 已实现 A 语义。
 - 文档更正：`extra-audit.md` §「future::swap/shared_future::swap 标准成员（libc++ 明确声明）」判定**有误**（libc++ 源码同位置为 `_M_swap`/`promise::swap`，非 `future` 公开成员）；1.0.8 以 `b-review/runtime.md` §3 记录更正，extra-audit 文件按写作用域未改，交 lead 决定是否同步。
+
+
+## 12. 1.1.6 constexpr / auto / 返回类型轮（task-119 + task-130，constexpr/auto/返回类型族）
+
+> 报告：`docs/验证/1.1.6/concurrency.md`。任务分两轮：task-119 只读审计 6 个公开头后改 `include/cxx14/concurrency/{mutex,condition_variable,future}.hpp` 的 constexpr 标注与 `launch::_enum` 值域补位，并登记 `mutex()`/`once_flag()` 平台依赖未达（B #31）；task-130 经 lead 裁决在 1.1.6 内收口 B #31，改共享平台层三后端 gthread 头、`concurrency_backend.hpp` 与 `mutex.hpp` 的 C++14 静态初始化路径（见 §12.5）。两轮均不改控制流、成员布局、ABI 与 `noexcept` 语义。
+
+### 12.1 修改明细
+
+| 文件 | 变更 | 站点（修改后） |
+|---|---|---|
+| `mutex.hpp` | 3 个锁标签默认构造标 `CXX14_DETAIL_CONSTEXPR`；3 个标签对象标 `static const CXX14_DETAIL_CONSTEXPR` | `defer_lock_t()`/`try_to_lock_t()`/`adopt_lock_t()`（420-435）；`defer_lock`/`try_to_lock`/`adopt_lock`（439-445） |
+| `condition_variable.hpp` | `cv_status` 构造与 `operator _enum()` 标 `CXX14_DETAIL_CONSTEXPR` | `__cv_detail::cv_status`（59-60） |
+| `future.hpp` | `future_errc`/`launch`/`future_status` 构造与 `operator _enum()` 标 `CXX14_DETAIL_CONSTEXPR`；`launch` 的 4 个位运算（与/或/异或/取反）与 10 个 `_enum` 混合重载标 `CXX14_DETAIL_CONSTEXPR`；`launch::_enum` 增 `_all_bits = -1` | `future_errc`（111-112）、`launch`（217-218、223-322；`_all_bits` 214）、`future_status`（333-334） |
+
+C++14 档 `CXX14_DETAIL_CONSTEXPR` 经 `platform.hpp` → `detail/platform/compiler/constexpr_spec.hpp` 展开为 `constexpr`；C++11/C++98 档为空（`noexcept`/`CXX14_DETAIL_NOEXCEPT` 与本轮改动无关，未动）。
+
+### 12.2 新增对拍测试
+
+`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`（当前树实测 642 行，5 个 TEST，149 处 static_assert，46 处 `EXPECT_`；类名 `CarrierValuesMatchGcc64Reference`）：
+- 锁标签/`cv_status`/`future_errc`/`future_status`/`launch` 字面类型与常量求值；载体数值与 `~` 锁定**本地 GCC 6.4 参考源码**（`future_errc`=1/2/3/4、`launch` async=1/deferred=2 + 本库 `any=3` 扩展、`future_status`=ready0/timeout1/deferred2、`cv_status`=no_timeout0/timeout1；`future:65-71/127-152/164-169`、`condition_variable:62`），宿主 `::std` 仅作标准强制可观察语义的补充对照，不作枚举数值基准；
+- `launch` 的 `& | ^ ~`、`_enum` 混合重载与 `~async=-2`/`~deferred=-3`/`~any=-4` 常量结果校验（`~` 为 int 取反，与本地 GCC 6.4 `future:151-152` 同口径 `-2/-3/-4`；不依赖宿主 stdlib 的 `launch` 底层表示）；`c_l_xor` 期望 2；
+- `future`/`shared_future` `get()` 三形态、`share()`、`valid()`、`wait_for`/`wait_until`、`future_error`/`future_category`/`make_error_code`、launch 运算、锁/线程/条件变量代表性返回类型 `decltype`/`is_same` 对照（标准强制返回类型；本地 GCC 6.4 参考源码 + 本机 `::std` 补充对照）；
+- 运行期不依赖宿主 `::std` 实现定义表示：`CarrierValuesMatchGcc64Reference` 直接断言 GCC 6.4 常量（`future_errc` 1/2/3/4、`launch` 1/2/3、`~` -2/-3/-4、`future_status` 0/1/2、`cv_status` 0/1）；`FutureErrcValuesInObservableError` 断言 `code().value()` 1/2/3/4 与 `broken_promise`=`4`；`FutureStatusInObservableWait` 的 `wait_for` 用 `cxx14::chrono::milliseconds(0)`（`#include <chrono>` 在 `:51`）；
+- 运行期验证 constexpr 标签对象驱动 `unique_lock`（`defer_lock`/`try_to_lock`/`adopt_lock`）、载体运行期取值、`future_status` 在真实 `wait_for` 中的可观察值、`broken_promise` 触发 `future_error` 的 error code 值。
+- `mutex`/`once_flag`（task-130 后）：C++14 字面类型/平凡析构/`noexcept` 满足标准要求（本机 `::std` 补充对照一致）、`constexpr` 变量与运行期 lock/try_lock/unlock/call_once（`MutexAndOnceFlagConstexprObjectsUsableAtRuntime`）。
+
+`// CONTRACT: concurrency:31` 标记位于 `tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp:490`（`TEST(ConcurrencyConstexpr, ConstexprTagsDriveScopedLocks)` 前）。
+
+### 12.3 未达项与跨模块依赖（B #31）
+
+- **`mutex()`/`once_flag()` constexpr（P0 平台依赖，task-119 未达 → task-130 已收口，见 §12.5）**：规范依据 [thread.mutex.class]/[thread.once.onceflag]；GCC 6.4 以 `__GTHREAD_MUTEX_INIT`/`__GTHREAD_ONCE_INIT` 静态初始化 + 平凡析构实现。task-119 时本库三套 OS 后端（`posix`/`win32`/`single` 的 gthread 头）只有运行期 `mutex_init`/`cond_init` 函数、无可用的静态初始化宏与能力位；`mutex` 基类 `__mutex_base` 与 `once_flag` 析构非平凡（C++98 无 `= default`），故当时登记 B #31 并上报 lead；task-130 经 lead 授权后已按 §12.5 完成改造。
+- **`future()`/`shared_future()`（标准/实现边界）**：C++14 标准未要求 constexpr；GCC 6.4 之所以 constexpr 依赖其 `__shared_ptr`/`__shared_count` 默认构造 constexpr；本库 `future`/`shared_future` 析构非平凡，本机 `::std::future`/`::std::shared_future` 补充对照实测同样不可声明 constexpr 变量（非基准），故不标 constexpr。
+- **C++11 档**：`CXX14_DETAIL_CONSTEXPR` 为空（设计边界），常量求值不可承诺；C++98 编译/运行语义零变化。
+
+### 12.4 验证与门禁
+
+- 探针（基线红→修复绿）/6 组合标准模式/24 个 concurrency 测试二进制/负向 26 条/`test_purity`/`check_contract_refs`/`check_test_includes`/`check_license_headers`/`check_layout`/`check_platform_guard`/`check_api_guard` 实测命令与输出见 `docs/验证/1.1.6/concurrency.md` §6，此处以该报告为准。
+
+### 12.5 task-130（B #31 收口）：C++14 `mutex()`/`once_flag()` 静态初始化改造
+
+> lead 裁决（m01504）：B #31 在 1.1.6 内做；写域：三 OS gthread 头、`concurrency_backend.hpp`、`mutex.hpp`、`tests/cxx14/concurrency/`、`docs/test-contract/concurrency.md`、`docs/验证/1.1.6/concurrency.md`；不碰 smart_ptr/其它模块、不 commit。
+
+| 文件 | 变更 | 站点（修改后） |
+|---|---|---|
+| `include/cxx14/detail/platform/os/posix/gthread.hpp` | 新增 `CXX14_GTHREAD_MUTEX_INIT`=`PTHREAD_MUTEX_INITIALIZER`、`CXX14_GTHREAD_COND_INIT`=`PTHREAD_COND_INITIALIZER`（附注释；保留 `CXX14_GTHREAD_ONCE_INIT` 与递归互斥初始化函数） | `ONCE_INIT` 宏后 |
+| `include/cxx14/detail/platform/os/win32/gthread.hpp` | 新增 `CXX14_GTHREAD_MUTEX_INIT`=`SRWLOCK_INIT`、`CXX14_GTHREAD_COND_INIT`=`CONDITION_VARIABLE_INIT`（SRWLOCK/CONDITION_VARIABLE 零值语义；递归互斥仍函数式初始化） | `ONCE_INIT` 宏后 |
+| `include/cxx14/detail/platform/os/single/gthread.hpp` | 新增 `CXX14_GTHREAD_MUTEX_INIT`=`0`、`CXX14_GTHREAD_COND_INIT`=`0` | `ONCE_INIT` 宏后 |
+| `include/cxx14/detail/platform/os/concurrency_backend.hpp` | 新增 `static CXX14_DETAIL_CONSTEXPR native_mutex_type mutex_init_value()`（`:200-205`）、`static CXX14_DETAIL_CONSTEXPR native_cond_type cond_init_value()`（`:207-212`）：返回静态初始化宏副本；C++98/C++11 下宏空仍可作普通 mem-init 函数 | `mutex_init` 前 |
+| `include/cxx14/concurrency/mutex.hpp` | `#if CXX14_TT_CXX14` 分支：C++14 档 `__mutex_base()` 静态初始化 + `~__mutex_base() = default`（`:92-100`）、`mutex()` `CXX14_DETAIL_CONSTEXPR` 且无显式析构（`:124-130`）、`once_flag()` 静态初始化三成员 + `~once_flag() = default`（`:1101-1110`）；`#else` 原运行期 `mutex_init`/`cond_init`/`*_destroy` 路径逐字保留（`:101-110`、`:1111-1124`）；`recursive_*`/`timed_*` 不动 | `:92-110`、`:124-130`、`:1101-1124` |
+
+- **规范边界**：C++14 档 `mutex`/`once_flag` 为字面类型（`is_literal_type`）、`is_trivially_destructible` 为真、`noexcept` 构造满足标准要求（本机 `::std::mutex`/`::std::once_flag` 仅作补充对照），可声明 `constexpr cxx14::mutex`/`constexpr cxx14::once_flag` 变量；C++98/C++11 档行为/布局与改造前一致（运行期 init/destroy 路径）。
+- **平台验证范围**：POSIX（默认）与 SINGLE（`-DCXX14_GTHREAD_SINGLE`）在本机 g++/clang++ 实测（`桌面/tmp/cxx14-116-worker4-probes/w4_b31_probe.cpp`、`w4_b31_modes.cpp` 及多模式回归 12 组合）；Win32 仅按 `SRWLOCK_INIT`/`CONDITION_VARIABLE_INIT` 零值语义做编译推理，未在本机运行，留 lead 三机矩阵复测。
+- **规范门禁**：业务头 `#if CXX14_TT_CXX14` 属 `platform_guard` R5+ 白名单能力宏（编译器/标准能力分支），仅用于 `mutex.hpp` 分支选择；未在业务头引入 `CXX14_GTHREAD_*`/`_WIN32`/`__cplusplus` 等身份或平台分支。
+- **证据**：基线 `constexpr cxx14::mutex`/`once_flag` 报 not literal（`mutex`/`once_flag` 非平凡析构）→ 修复后 g++/clang++ C++14 编译+运行 rc=0；`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`（当前树实测 642 行，5 TEST / 149 处 static_assert，CONTRACT 标记 `:490`，含 `MutexAndOnceFlagConstexprObjectsUsableAtRuntime`）；24/24 concurrency ctest、26/26 负向、门禁结果见 `docs/验证/1.1.6/concurrency.md` §6。
+
+### 12.6 task-159：GCC 6.4 唯一基准口径与当前测试实测同步
+
+- **口径**：本契约与 `docs/验证/1.1.6/concurrency.md` 统一写明「本地 GCC 6.4 参考源码（`third_party/gcc-6.4/include/c++/6/`）是唯一统一基准」；废弃「宿主 libstdc++ 15 作对照 oracle」「libc++ 掩码差异所以不跨 stdlib 对拍」等旧表述；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不作枚举数值/实现定义表示基准。
+- **数值锁定（以本地 GCC 6.4 源码为准）**：`launch` async=1/deferred=2（`future:127-131`；`any=3` 为本库 `async|deferred` 扩展，GCC 6.4 无 `any` 名）；`~` 为 int 取反 `-2/-3/-4`（`future:151-152`）；`future_errc` 1/2/3/4（`future:65-71`）；`future_status` ready0/timeout1/deferred2（`future:164-169`）；`cv_status` no_timeout0/timeout1（`condition_variable:62`）。
+- **当前测试实测（本树，`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp`，15:54 版）**：642 行、5 TEST（`:491/:532/:566/:580/:616`）、149 处 `static_assert`（分节 21/7/8/8/38/67）、46 处 `EXPECT_`、`// CONTRACT: concurrency:31` 在 `:490`；`#include <chrono>` 在 `:51`；运行期类 `CarrierValuesMatchGcc64Reference`（原 `CarrierValuesMatchStdAtRuntime` 更名）；`FutureErrcValuesInObservableError` 断言 1/2/3/4 与 `broken_promise=4`；`c_l_xor` 期望 2。注：task-159 初稿中的 638 行/`:486` 是 15:50 快照，lead 15:54 补参考口径注释并加 `#include <chrono>` 后当前树为 642 行/`:490`（lead 15:57 消息已确认），本节与报告按当前树实测同步。
+- **复跑证据**：`ninja -C 桌面/tmp/cxx14-116-worker4 -j1 cxx14_test_cxx14_concurrency_concurrency_cxx14_constexpr_test` rc=0；直接运行 5/5 PASS；`ctest` 该目标 Passed；`clang++` 严格编译+链接+运行 5/5 PASS；`ctest` 24 个 concurrency 目标 24/24 PASS；`test_purity --module concurrency --gate` 16 项 FAIL 0；`check_test_includes` PASS；`check_contract_refs --module concurrency` 5 项 FAIL 0；`git diff --check` rc=0（日志见 `桌面/tmp/cxx14-116-worker4-probes/logs/task159-*.log`）。
+- **跨平台预验证**：macOS/win/centos 预验证本轮未重跑（待预验证/已知原因）；Win32 仅编译推理、未实机；不引用旧预验证结果作为本轮通过证据。

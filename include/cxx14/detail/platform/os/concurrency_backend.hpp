@@ -194,6 +194,23 @@ struct concurrency_ops : public concurrency_native_types
   }
 
   // 初始化/销毁（统一 C API；仅 recursive_mutex 的 init 在 SINGLE 有差异）
+  // 静态初始化值（C++14 路径）：返回静态初始化器副本，对齐 GCC bits/std_mutex.h
+  // 的 __GTHREAD_MUTEX_INIT/__GTHREAD_COND_INIT 静态初始化路径；C++98/C++11 下
+  // CXX14_DETAIL_CONSTEXPR 为空，仍可作为普通 mem-init 函数使用。
+  static CXX14_DETAIL_CONSTEXPR native_mutex_type
+  mutex_init_value ()
+  {
+    native_mutex_type __m = CXX14_GTHREAD_MUTEX_INIT;
+    return __m;
+  }
+
+  static CXX14_DETAIL_CONSTEXPR native_cond_type
+  cond_init_value ()
+  {
+    native_cond_type __c = CXX14_GTHREAD_COND_INIT;
+    return __c;
+  }
+
   static void
   mutex_init (native_mutex_type *__m)
   {

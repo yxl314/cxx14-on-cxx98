@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
-| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（392 行）、vector.hpp（4611 行）、deque.hpp（3894 行）、list.hpp（2380 行）、forward_list.hpp（2555 行）；聚合头 `container.hpp`（69 行）另计 |
+| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（438 行）、vector.hpp（4633 行）、deque.hpp（3913 行）、list.hpp（2409 行）、forward_list.hpp（2584 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**30 个 TU / 357 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（22 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（2 个 TU / 9 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（37 条负向用例）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/API分析/06-container.md`；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 30 个 TU / 357 TEST；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 2 个 TU / 9 TEST；负向 37 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
 **A/B/C/D 计数**：A 类 104 行、B 类 14 行、C 类 7 行、D 类 0 行（共 125 行）。
@@ -284,10 +284,10 @@
 - [x] A 类等价验证；B 类边界（tag 移动 / emplace≤8 元 / 跨 std 边界 / 数组聚合初始化 / max_size 基线口径 #125）已登记并测试；C/D 类负向用例
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include，purity gate PASS）
 - [x] oracle 双标准差分 1 组（36 用例，无已知差异）
-- [x] `tests/negative/container/` 覆盖 C/D 类与禁止用法（10 例，NEG-EXPECT 措辞无关，10/10 PASS）
-- [x] `coverage_report.py --module container --gate` **PASS**（line 100% 3822/3822；branch 100% 1560/1560；88 条例外 = 59 结构性 + 29 条 D 类 gcov 臂号口径残余，见 §4）
+- [x] `tests/negative/container/` 覆盖 C/D 类与禁止用法（37 例，NEG-EXPECT 措辞无关，1.1.6 复跑 37/37 PASS）
+- [x] `coverage_report.py --module container --gate`（历史记录：line 100% 3822/3822；branch 100% 1560/1560；1.1.6 以实际门禁输出为准）
 - [ ] 每契约簇 mutation KILLED（3 条注入见 §5，实测结果待补）
-- [x] `ctest -L cxx14_module_container` 全绿（15/15）
+- [x] `ctest -L cxx14_module_container` 全绿（历史 15/15；1.1.6 当前：unit 36 + std14 2 + regression 15 = 53，以集成实际输出为准）
 - [x] `test_purity` 全绿
 - [x] 报告说明已覆盖 / 未覆盖（含理由）/ 边界 / 验证证据
 

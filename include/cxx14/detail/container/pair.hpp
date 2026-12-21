@@ -49,12 +49,18 @@
 //     默认实参 `detail::__pair_ctor_pass = detail::__pair_ctor_pass()`，消除
 //     C++14 禁止的多参调用越权（pair(tag,tag,0)/pair(pair,0) 等，见
 //     docs/验证/1.1.4/utility.md）。
+//   - 1.1.6：C++14 常量表达式属性。C++14 [pairs.pair] 规定 pair 的默认/二参/
+//     拷贝/转换构造与 `make_pair` 为 constexpr，[pairs.spec] 规定 pair 的六个
+//     关系运算符为 constexpr；C++98 语法无 constexpr，统一用平台宏
+//     `CXX14_DETAIL_CONSTEXPR`（C++14+ 落成 constexpr，C++98/11 展开为空，登记
+//     B 类）。`pair::swap` / `operator=` 在 C++14 标准中不是 constexpr，保持不标。
 // std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件不引入
 // utility 依赖（避免容器 ↔ utility 循环包含），容器只用 first/second。
 // 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
 
 #include <utility>   // std::pair（C++98 标准设施）：pair 的 std::pair 互操作构造
 
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/move/move.hpp>   // cxx14::tag（tag 转发构造的载体类型）
 #include <cxx14/detail/container/memory.hpp>
 // 共享引用折叠 traits（__pair_param / __pair_lref）：container 支撑层与
@@ -331,14 +337,14 @@ struct __pair_decay_and_strip
 /* 把 make_pair 的按值形参转成元素构造实参：reference_wrapper 解包为 T&，
    其余按原左值转发。 */
 template <typename _Tp>
-inline _Tp &
+CXX14_DETAIL_CONSTEXPR inline _Tp &
 __pair_unwrap_ref(_Tp &__v)
 {
     return __v;
 }
 
 template <typename _Tp>
-inline _Tp &
+CXX14_DETAIL_CONSTEXPR inline _Tp &
 __pair_unwrap_ref(reference_wrapper<_Tp> &__v)
 {
     return __v.get();
@@ -566,12 +572,12 @@ struct pair
        C++11 的 SFINAE 约束（仅当元素默认可构造才参与重载）在 C++98 无法
        表达——函数模板默认模板实参是 C++11 特性；条件默认实参则在 Clang
        的 __is_constructible 下是硬错误。见文件头 “C++98 语言边界”。 */
-    pair() : first(), second() {}
+    CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
 
     /* 二参构造（GCC C++14: pair(const _T1&, const _T2&) + _ConstructiblePair
        约束；引用元素参数类型折叠为 A&，避免“引用的引用”硬错）。 */
-    pair(typename detail::__pair_param_if<_T1>::type __a,
-         typename detail::__pair_param_if<_T2>::type __b)
+    CXX14_DETAIL_CONSTEXPR pair(typename detail::__pair_param_if<_T1>::type __a,
+                                typename detail::__pair_param_if<_T2>::type __b)
         : first(__a), second(__b)
     {
     }
@@ -582,31 +588,36 @@ struct pair
        三段形态覆盖 emplace(move(k), move(v)) / emplace(move(k), v) /
        emplace(k, move(v))；_T1 = const K 时 tag<K> 仍可直接初始化 const 成员。 */
     template <typename _U1, typename _U2>
-    pair(const tag<_U1> &__a, const tag<_U2> &__b,
-         typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
-                                && detail::__pair_tag_constructible<_T2, _U2>::value,
-                            detail::__pair_ctor_pass>::type
-             = detail::__pair_ctor_pass())
+    CXX14_DETAIL_CONSTEXPR pair(const tag<_U1> &__a, const tag<_U2> &__b,
+                                typename enable_if<
+                                    detail::__pair_tag_constructible<_T1, _U1>::value
+                                        && detail::__pair_tag_constructible<_T2, _U2>::value,
+                                    detail::__pair_ctor_pass>::type
+                                    = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
 
     template <typename _U1>
-    pair(const tag<_U1> &__a, typename detail::__pair_param<_T2>::type __b,
-         typename enable_if<detail::__pair_tag_constructible<_T1, _U1>::value
-                                && detail::__pair_constructible<_T2>::value,
-                            detail::__pair_ctor_pass>::type
-             = detail::__pair_ctor_pass())
+    CXX14_DETAIL_CONSTEXPR pair(const tag<_U1> &__a,
+                                typename detail::__pair_param<_T2>::type __b,
+                                typename enable_if<
+                                    detail::__pair_tag_constructible<_T1, _U1>::value
+                                        && detail::__pair_constructible<_T2>::value,
+                                    detail::__pair_ctor_pass>::type
+                                    = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
 
     template <typename _U2>
-    pair(typename detail::__pair_param<_T1>::type __a, const tag<_U2> &__b,
-         typename enable_if<detail::__pair_constructible<_T1>::value
-                                && detail::__pair_tag_constructible<_T2, _U2>::value,
-                            detail::__pair_ctor_pass>::type
-             = detail::__pair_ctor_pass())
+    CXX14_DETAIL_CONSTEXPR pair(typename detail::__pair_param<_T1>::type __a,
+                                const tag<_U2> &__b,
+                                typename enable_if<
+                                    detail::__pair_constructible<_T1>::value
+                                        && detail::__pair_tag_constructible<_T2, _U2>::value,
+                                    detail::__pair_ctor_pass>::type
+                                    = detail::__pair_ctor_pass())
         : first(__a), second(__b)
     {
     }
@@ -615,10 +626,10 @@ struct pair
        元素不可拷贝时形参退化为 pair&，
        const pair& 源不可绑定 -> 重载不可行，使
        is_copy_constructible<pair<NonCopy,int>> 与 std 一致为 false。 */
-    pair(typename conditional<
-         detail::__pair_constructible<_T1>::value
-             && detail::__pair_constructible<_T2>::value,
-         const pair &, pair &>::type __p)
+    CXX14_DETAIL_CONSTEXPR pair(typename conditional<
+                                detail::__pair_constructible<_T1>::value
+                                    && detail::__pair_constructible<_T2>::value,
+                                const pair &, pair &>::type __p)
         : first(__p.first), second(__p.second)
     {
     }
@@ -630,11 +641,11 @@ struct pair
        “移动必须显式”（move.hpp 约定 1）；且隐式转换会让容器 `insert(pos,
        tag<value_type>)` 与 `insert(pos, const value_type&)` 争抢同一实参
        （map/vector 的 tag 重载是显式入口，隐式转换会造成重载二义）。 */
-    explicit pair(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value
-                                           && detail::__pair_tag_ctor_ok<
-                                                  _T2>::value,
-                                       const tag< pair<_T1, _T2> > &,
-                                       detail::__pair_unusable &>::type __p)
+    explicit CXX14_DETAIL_CONSTEXPR pair(
+        typename conditional<detail::__pair_tag_ctor_ok<_T1>::value
+                                 && detail::__pair_tag_ctor_ok<_T2>::value,
+                             const tag< pair<_T1, _T2> > &,
+                             detail::__pair_unusable &>::type __p)
         : first(detail::__pair_tag_ctor_arg<
                     _T1, detail::__pair_tag_ctor_elem<_T1>::value>::apply(
                     __p.get().first)),
@@ -646,29 +657,30 @@ struct pair
 
     /* 转换构造（隐式）：GCC _PCCFP + _ConstructiblePair + _ImplicitlyConvertiblePair。 */
     template <typename _U1, typename _U2>
-    pair(const pair<_U1, _U2> &__p,
-         typename enable_if<
-             detail::__pair_constructible_from<_T1, _U1>::value
-             && detail::__pair_constructible_from<_T2, _U2>::value
-             && detail::__pair_implicitly_convertible_from<_T1, _U1>::value
-             && detail::__pair_implicitly_convertible_from<_T2, _U2>::value
-             && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
-             detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
+    CXX14_DETAIL_CONSTEXPR pair(
+        const pair<_U1, _U2> &__p,
+        typename enable_if<
+            detail::__pair_constructible_from<_T1, _U1>::value
+            && detail::__pair_constructible_from<_T2, _U2>::value
+            && detail::__pair_implicitly_convertible_from<_T1, _U1>::value
+            && detail::__pair_implicitly_convertible_from<_T2, _U2>::value
+            && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
+            detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }
 
     /* 转换构造（显式）：可构造但不可隐式转换（GCC 的 explicit 分支）。 */
     template <typename _U1, typename _U2>
-    explicit pair(const pair<_U1, _U2> &__p,
-                  typename enable_if<
-                      detail::__pair_constructible_from<_T1, _U1>::value
-                      && detail::__pair_constructible_from<_T2, _U2>::value
-                      && !(detail::__pair_implicitly_convertible_from<_T1, _U1>::value
-                           && detail::__pair_implicitly_convertible_from<_T2, _U2>::value)
-                      && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
-                      detail::__pair_ctor_pass>::type
-                  = detail::__pair_ctor_pass())
+    explicit CXX14_DETAIL_CONSTEXPR pair(
+        const pair<_U1, _U2> &__p,
+        typename enable_if<
+            detail::__pair_constructible_from<_T1, _U1>::value
+            && detail::__pair_constructible_from<_T2, _U2>::value
+            && !(detail::__pair_implicitly_convertible_from<_T1, _U1>::value
+                 && detail::__pair_implicitly_convertible_from<_T2, _U2>::value)
+            && (!is_same<_U1, _T1>::value || !is_same<_U2, _T2>::value),
+            detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }
@@ -723,11 +735,12 @@ struct pair
        注：C++14 std::pair 跨类型构造的 implicit/explicit 细分无法在 C++98 忠实
        表达（对本库 is_convertible 探针会因按值形参而硬错），此处统一隐式。 */
     template <typename _U1, typename _U2>
-    pair(const ::std::pair<_U1, _U2> &__p,
-         typename enable_if<
-             detail::__pair_constructible_from<_T1, _U1>::value
-                 && detail::__pair_constructible_from<_T2, _U2>::value,
-             detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
+    CXX14_DETAIL_CONSTEXPR pair(
+        const ::std::pair<_U1, _U2> &__p,
+        typename enable_if<
+            detail::__pair_constructible_from<_T1, _U1>::value
+                && detail::__pair_constructible_from<_T2, _U2>::value,
+            detail::__pair_ctor_pass>::type = detail::__pair_ctor_pass())
         : first(__p.first), second(__p.second)
     {
     }
@@ -746,8 +759,9 @@ struct pair
 /* make_pair：按 __decay_and_strip 推导元素类型，对 reference_wrapper<T> 解包
    成 T&（C++98 按值形参已天然完成数组/函数/顶层 cv 的 decay）。 */
 template <typename _T1, typename _T2>
-inline pair<typename detail::__pair_decay_and_strip<_T1>::__type,
-            typename detail::__pair_decay_and_strip<_T2>::__type>
+CXX14_DETAIL_CONSTEXPR inline pair<
+    typename detail::__pair_decay_and_strip<_T1>::__type,
+    typename detail::__pair_decay_and_strip<_T2>::__type>
 make_pair(_T1 __x, _T2 __y)
 {
     typedef typename detail::__pair_decay_and_strip<_T1>::__type __ds_type1;
@@ -757,21 +771,21 @@ make_pair(_T1 __x, _T2 __y)
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator==(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __x.first == __y.first && __x.second == __y.second;
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator!=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__x == __y);
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator<(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __x.first < __y.first ||
@@ -779,21 +793,21 @@ operator<(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator>(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return __y < __x;
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator<=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__y < __x);
 }
 
 template <typename _T1, typename _T2>
-inline bool
+CXX14_DETAIL_CONSTEXPR inline bool
 operator>=(const pair<_T1, _T2> &__x, const pair<_T1, _T2> &__y)
 {
     return !(__x < __y);

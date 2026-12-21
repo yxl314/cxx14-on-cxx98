@@ -108,8 +108,8 @@ struct future_errc
     broken_promise
   };
 
-  future_errc(_enum __e = future_already_retrieved) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  CXX14_DETAIL_CONSTEXPR future_errc(_enum __e = future_already_retrieved) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
@@ -203,34 +203,42 @@ struct launch
   {
     async = 1,
     deferred = 2,
-    any = 3
+    any = 3,
+    // 值域补位：C++98 无 scoped enum（C++14 enum class launch 的底层类型是
+    // int，可容纳 ~ 的负结果）。未命名 enum 无底层类型时值域由枚举值的最小
+    // 位宽决定（{1,2,3} 的值域是 [0,3]），~async= -2 等越界值在常量求值时
+    // 是 UB（clang 拒绝）。补一个负值成员把值域扩到 [-4,3]，使 `~` 的四个
+    // 重载在 C++14 常量表达式中可用；语义为 int 按位取反（`~async=-2`，
+    // 以本地 GCC 6.4 参考源码 future:151-152 为统一基准；测试锁 GCC 6.4
+    // 常量 -2/-3/-4，不把宿主 ::std 的底层表示/掩码行为当基准）。
+    _all_bits = -1
   };
 
-  launch(_enum __e = async) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  CXX14_DETAIL_CONSTEXPR launch(_enum __e = async) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };
 
-inline launch operator&(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator&(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) &
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator|(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator|(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) |
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator^(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator^(launch __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e) ^
                                            static_cast<int>(__y._M_e)));
 }
 
-inline launch operator~(launch __x) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator~(launch __x) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(~static_cast<int>(__x._M_e)));
 }
@@ -252,25 +260,25 @@ inline launch &operator^=(launch &__x, launch __y) CXX14_DETAIL_NOEXCEPT
 
 // C++98：launch::async 等是 struct 内未命名 enum 值，与内建 int 运算会二义；
 // 追加 _enum 参与的定长重载，保住 `launch::async | launch::deferred` 拼写。
-inline launch operator&(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator&(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator|(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x._M_e)
                                            | static_cast<int>(__y)));
 }
 
-inline launch operator&(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator&(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            & static_cast<int>(__y)));
 }
 
-inline launch operator|(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator|(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(static_cast<launch::_enum>(static_cast<int>(__x)
                                            | static_cast<int>(__y)));
@@ -283,32 +291,32 @@ inline launch operator|(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXC
  * `&`/`|` 的 (_enum,launch) 与 `~(_enum)` 重载，这些拼写会因“用户定义运算 vs
  * 内建 int 位运算”二义或无匹配而编译失败（1.1.1 已登记，本轮修复）。
  * 实现复用既有 (launch,launch)/(launch) 重载，避免重复位运算逻辑。 */
-inline launch operator&(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator&(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) & __y;
 }
 
-inline launch operator|(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator|(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) | __y;
 }
 
-inline launch operator^(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator^(launch __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return __x ^ launch(__y);
 }
 
-inline launch operator^(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator^(launch::_enum __x, launch __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) ^ __y;
 }
 
-inline launch operator^(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator^(launch::_enum __x, launch::_enum __y) CXX14_DETAIL_NOEXCEPT
 {
   return launch(__x) ^ launch(__y);
 }
 
-inline launch operator~(launch::_enum __x) CXX14_DETAIL_NOEXCEPT
+inline CXX14_DETAIL_CONSTEXPR launch operator~(launch::_enum __x) CXX14_DETAIL_NOEXCEPT
 {
   return ~launch(__x);
 }
@@ -322,8 +330,8 @@ struct future_status
     deferred
   };
 
-  future_status(_enum __e = ready) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  CXX14_DETAIL_CONSTEXPR future_status(_enum __e = ready) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };

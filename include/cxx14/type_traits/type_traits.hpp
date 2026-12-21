@@ -104,41 +104,58 @@
 # define CXX14_TT_TRIVIAL_COPY_LEGACY_CXX98 1
 #endif
 
+/* B-3（1.1.5 P1-1 遗留，1.1.6 收尾）：`integral_constant` 两成员在 C++11+ 档
+ * 带 `noexcept`（与 std / GCC 6.4 一致）；C++98 档展开为空，保持 C++98 声明与
+ * 预处理输出逐字不变。不复用 CXX14_DETAIL_NOEXCEPT：该宏在 C++98 展开为
+ * `throw()`，会改变 C++98 声明（本模块要求 C++98 档逐字不变）。 */
+#if CXX14_TT_CXX11
+# define CXX14_TT_CXX11_NOEXCEPT noexcept
+#else
+# define CXX14_TT_CXX11_NOEXCEPT
+#endif
+
 namespace cxx14
 {
 
 /* ────────────────────────────── 编译期常量 ────────────────────────────── */
 
-/* 编译期整型常量载体。value 是静态常量成员（C++98 的 in-class 初始化只允许
-   整型/枚举，故本模块只服务 T = bool / size_t / int 这类整型场景）。 */
+/* 编译期常量载体（[meta.help]）。value 在标准中为 `static constexpr T value`：
+   C++11+ 档经 CXX14_TT_CXX11_CONSTEXPR 具 constexpr 语义（`const` + `constexpr`
+   与标准 `static constexpr T value` 等价），可承载指针/成员指针/nullptr_t 等
+   字面类型非类型模板实参（如 `integral_constant<int*, &obj>`）；C++98 档保持
+   `static const T`（in-class 初始化只允许整型/枚举）。 */
 template <typename T, T V>
 struct integral_constant
 {
-	static const T value = V;
+	static const CXX14_TT_CXX11_CONSTEXPR T value = V;
 	typedef T value_type;
 	typedef integral_constant<T, V> type;
 
 	/* B5：C++11+ 档成员函数 constexpr（Trait{}() 参与常量表达式，与 std 一致）；
-	   C++98 档 CXX14_TT_CXX11_CONSTEXPR 展开为空，声明与改造前逐字相同。 */
-	CXX14_TT_CXX11_CONSTEXPR operator value_type() const
+	   C++98 档 CXX14_TT_CXX11_CONSTEXPR 展开为空，声明与改造前逐字相同。
+	   B-3（1.1.6 收尾）：C++11+ 档同时补 `noexcept`（[meta.help] 要求两成员
+	   `noexcept`；GCC 6.4 同）；C++98 档 CXX14_TT_CXX11_NOEXCEPT 展开为空，
+	   不引入 `throw()`，保持 C++98 声明与预处理输出逐字不变。 */
+	CXX14_TT_CXX11_CONSTEXPR operator value_type() const CXX14_TT_CXX11_NOEXCEPT
 	{
 		return value;
 	}
 
 	/* C++14 起 integral_constant 可调用：operator() 返回 value（更高语言版本
 	   的标准提供；本库在 C++98 语义下也补上该重载，C++11+ 档 constexpr）。 */
-	CXX14_TT_CXX11_CONSTEXPR value_type operator()() const
+	CXX14_TT_CXX11_CONSTEXPR value_type operator()() const CXX14_TT_CXX11_NOEXCEPT
 	{
 		return value;
 	}
 };
 
-/* 类外定义（BUG-TT-014）：`static const` 成员被 odr-use 时（绑定
-   `const T&` 形参、取地址、按引用捕获等）链接器需要符号；C++98 的类内
-   初始化不隐含定义。-O0 / ASan/UBSan 构建不做常量折叠，缺定义会让用户代码
-   直接链接失败（-O2 常量折叠会掩盖问题）。 */
+/* 类外定义（BUG-TT-014）：`static const` / `static constexpr` 成员被 odr-use 时
+   （绑定 `const T&` 形参、取地址、按引用捕获等）链接器需要符号；类内初始化
+   不隐含定义。-O0 / ASan/UBSan 构建不做常量折叠，缺定义会让用户代码直接链接
+   失败（-O2 常量折叠会掩盖问题）。C++11+ 档定义带 constexpr（与 GCC 6.4
+   `constexpr _Tp integral_constant<_Tp, __v>::value;` 同形）。 */
 template <typename T, T V>
-const T integral_constant<T, V>::value;
+const CXX14_TT_CXX11_CONSTEXPR T integral_constant<T, V>::value;
 
 /* std::true_type / std::false_type 就是 integral_constant<bool, true/false>
  * 本身（类型身份一致），不是派生类。 */

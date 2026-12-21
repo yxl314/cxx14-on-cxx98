@@ -54,7 +54,7 @@ namespace memory
     struct default_delete
     {
       /// Default constructor
-      default_delete() CXX14_DETAIL_NOEXCEPT { }
+      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
 
       /** @brief Converting constructor.
        *
@@ -90,7 +90,7 @@ namespace memory
     {
     public:
       /// Default constructor
-      default_delete() CXX14_DETAIL_NOEXCEPT { }
+      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
 
       /** @brief Converting constructor.
        *

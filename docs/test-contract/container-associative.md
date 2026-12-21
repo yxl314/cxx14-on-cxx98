@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
-| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1252 行）、multimap.hpp（909 行）、set.hpp（1042 行）、multiset.hpp（1088 行）、unordered_map.hpp（995 行）、unordered_multimap.hpp（934 行）、unordered_set.hpp（1006 行）、unordered_multiset.hpp（1043 行）、queue.hpp（435 行）、priority_queue.hpp（416 行）、stack.hpp（430 行）；聚合头 `container.hpp`（69 行）另计 |
+| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1260 行）、multimap.hpp（917 行）、set.hpp（1050 行）、multiset.hpp（1096 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（438 行）、priority_queue.hpp（423 行）、stack.hpp（433 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**30 个 TU / 357 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 `hunt_round2_edges` 1 TU / 9 TEST）；`tests/negative/container/`（22 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（2 个 TU / 9 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（37 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + 1.0.4 A 类补齐**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 30 个 TU / 357 TEST；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 2 个 TU / 9 TEST；负向 37 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | A/B/C/D | A 类 30 行、B 类 1 行、C 类 4 行、D 类 4 行（共 39 行） |
 
 ## 1. 接口契约表
@@ -134,7 +134,7 @@
   传入 allocator/跨 allocator 窃取；见下方 A-R4-CONTAINER-002/003/004 条目。
 - 验证：修复回归锁定 `assoc_allocator_tag_move_regression_test.cpp` 3/3 PASS；不等分配器节点分配数与 std 同阶
   （set/multiset 16 vs std 16；unordered_set 18 vs std 17，差 1 为目标容器初始 bucket 数组）；
-  相等分配器路径修复前后分配数不变；`ctest -L cxx14_module_container` 37/37 TU 全部通过。
+  相等分配器路径修复前后分配数不变；`ctest -L cxx14_module_container` 全绿（历史记录；1.1.6 计数见 §0 与集成输出）。
 - 覆盖率影响：12 行“缺陷致死分支”例外已从本文件删除（§4 修复后数字）。
 
 **A-R4-CONTAINER-002（已修复，round 4）**
@@ -212,10 +212,10 @@
 ## 8. 完成核对清单
 
 - [x] 公开头逐个列尽（本半区 11 个公开头 × 38 个接口族/行为行；`grep` 枚举成员无遗漏；序列半区不在本文件）
-- [x] A 类等价验证；B 类边界与近似登记并测试；C/D 类有负向用例（8 条）
-- [x] 每契约簇有 gtest 断言（本半区 10 TU / 84 TEST；共享 1 TU / 9 TEST；全模块两半区合计 28 TU / 349 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] A 类等价验证；B 类边界与近似登记并测试；C/D 类有负向用例（37 条）
+- [x] 每契约簇有 gtest 断言（本半区 12 TU / 92 TEST；共享 7 TU / 57 TEST；全模块两半区合计 36 TU / 405 TEST，另有 `tests/cxx14/container/` 2 TU / 9 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 3 组（47+35+23 = 105 用例表项），全部一致，已知差异清单为空
-- [x] `tests/negative/container/` 8 条负向用例，NEG-EXPECT 措辞无关，PASS 8/8
+- [x] `tests/negative/container/` 37 条负向用例，NEG-EXPECT 措辞无关，1.1.6 复跑 PASS 37/37
 - [x] 本半区 line/branch 100%（剔除前 99.48%/89.26% → 剔除后 100%/100%；缺陷修复后 1535/1535 行、345/345 分支；剩余 17 行结构性例外逐条登记并分类）
 - [x] 复杂度实测（对数/均摊/摊还）与异常保证（insert 强保证、erase 不抛）有计数器/抛异常断言
 - [x] mutation 3 条 KILLED（红→绿闭环）

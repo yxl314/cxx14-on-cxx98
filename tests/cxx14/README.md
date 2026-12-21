@@ -2,9 +2,24 @@
 
 本目录只承载 **C++14 标准模式下的标准对照测试**：当某项语义在 C++14 才可
 直接观察（`noexcept(...)`、`std::is_nothrow_*`、显式转换/`= delete` 后的
-trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测接口与宿主
-`std::` 对应物并断言二者一致。它与 C++98 的 `tests/unit|integration|regression`
+trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测接口与参考基准
+并断言二者一致。它与 C++98 的 `tests/unit|integration|regression`
 严格分离：后者的断言不得用 `std::` 当 oracle，本目录是对拍唯一落点。
+
+## 0. 统一参考基准（最高优先级）
+
+- **本地第三方 GCC 6.4 参考源码是唯一统一基准**：`third_party/gcc-6.4/include/c++/6/`
+  与 `third_party/gcc-6.4/libstdc++-v3/include/bits/`（仓库已包含）。实现与
+  测试遇到语义/常量/枚举表示/别名/平台差异时，一律以该源码为准。
+- 宿主 `::std` 只用于**标准强制且各实现必须一致**的可观察语义（返回类型、
+  `is_same` 关系、`noexcept` 规格、定义良好的运行期语义）的补充对照；不得把
+  宿主 std 的实现定义值（如 `future_errc` 数值、`launch` 底层表示、`is_steady`
+  别名选择、`std::pointer_safety` 可选类型）当基准。
+- 当宿主 std 与本地 GCC 6.4 不一致时，测试锁本地 GCC 6.4 常量/行为，并在
+  报告登记差异；不得改写库语义去迁就宿主 std。
+- 本地 GCC 6.4 是源码参考，不是“必须用 g++ 4.4 编译所有测试”；测试仍需在
+  三机（centos6 GCC 4.4/Clang 3.4、win11 MSVC/GCC/Clang、macOS AppleClang）
+  可移植编译，跨平台差异靠锁 GCC 6.4 常量/标准保证语义消除，而不是条件分支。
 
 ## 1. 铁面规则（与 `tests/README.md` 相同；`tools/test_purity.py` 全量扫描）
 
@@ -21,14 +36,15 @@ trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测�
   测试、恒真断言、空操作/条件跳过宏、常量条件包裹、TEST 内提前 `return` 或
   `GTEST_SKIP()`；helper 须在所有机器无条件执行同一断言集（R6 传递分析，
   R9 反弱化）。
-- 全矩阵（五机）同源同断言：本目录只由构建层 C++14 语言能力门决定是否注册；注册处
+- 全矩阵（三机）同源同断言：本目录只由构建层 C++14 语言能力门决定是否注册；注册处
   执行同一源码、同一断言集，不按机器/编译器/标准模式裁剪、跳过或改写断言；
   不支持 C++14 的机器不注册，而不是跳过或弱化。
 - 允许 `using std::declval;`/`using std::swap;` 等单个 using 声明；**任何文件
   禁 `using namespace std`**。
-- 允许直接 `std::` 对拍（`std::is_same`、`std::is_nothrow_*`、
-  `EXPECT_TRUE(noexcept(...))`），但禁止用条件分支/宏让某一侧“自动通过”；
-  对拍结果必须两侧都真实求值。
+- 允许直接 `std::` 对拍标准强制语义（`std::is_same`、`std::is_nothrow_*`、
+  `EXPECT_TRUE(noexcept(...))` 等）；枚举数值/别名/可选类型等实现定义项按
+  第 0 节锁本地 GCC 6.4 常量，禁止用宿主 std 当基准。禁止用条件分支/宏让
+  某一侧“自动通过”；对拍结果必须两侧都真实求值。
 
 ## 2. 注册与运行（只按语言能力门）
 
@@ -66,7 +82,7 @@ trait、标准版本行为差异等），在 `-std=c++14` 下同时编译被测�
 4. 重新 `cmake` 后自动注册（GLOB）；`// CONTRACT: <stem>:<row>` 可贴在含
    `TEST()` 的文件上覆盖 A/B 契约行（`check_contract_refs` 已扫描本目录）。
 5. 运行 `python3 tools/test_purity.py --repo . --module <module> --gate` 与本
-   目录用例目标，确认 R1–R15 全 PASS。
+   目录用例目标，确认 R1–R16 全 PASS。
 
 ## 4. 与其它目录的分工
 

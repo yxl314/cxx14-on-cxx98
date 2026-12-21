@@ -56,8 +56,8 @@ struct cv_status
 {
   enum _enum { no_timeout, timeout };
 
-  cv_status(_enum __e = no_timeout) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
-  operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
+  CXX14_DETAIL_CONSTEXPR cv_status(_enum __e = no_timeout) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
 };

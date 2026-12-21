@@ -74,6 +74,9 @@ typedef int __gthread_time_t;
 
 /* 单线程后端：并发原语为无操作/即刻成功实现（call_once 直接执行一次）。 */
 #define CXX14_GTHREAD_ONCE_INIT 0
+/* 普通 mutex / condition_variable 的静态初始化值（int 桩；0 = 未初始化）。 */
+#define CXX14_GTHREAD_MUTEX_INIT 0
+#define CXX14_GTHREAD_COND_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT 0
 #define CXX14_GTHREAD_RECURSIVE_MUTEX_INIT_FUNCTION(mx) do {} while (0)
 

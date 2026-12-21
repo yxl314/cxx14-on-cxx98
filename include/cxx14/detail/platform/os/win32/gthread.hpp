@@ -94,6 +94,13 @@ namespace concurrency
 // 三态状态机的静态初始化：{ 0 } = 未执行。
 #define CXX14_GTHREAD_ONCE_INIT { 0 }
 
+// 普通 mutex / condition_variable 的静态初始化器：SRWLOCK 零值即“未持有”
+// （SRWLOCK_INIT）、CONDITION_VARIABLE 零值即“未初始化”
+// （CONDITION_VARIABLE_INIT）；C++14 下供 constexpr 构造 + 平凡析构路径使用
+// （recursive_mutex 仍走 CRITICAL_SECTION 的函数式初始化）。
+#define CXX14_GTHREAD_MUTEX_INIT SRWLOCK_INIT
+#define CXX14_GTHREAD_COND_INIT CONDITION_VARIABLE_INIT
+
 // __gthread_time_t = struct timespec（绝对 CLOCK_REALTIME 语义）。
 typedef struct timespec __gthread_time_t;
 

@@ -42,7 +42,8 @@ CXX14_SYSTEM_HEADER
 // cxx14/chrono/chrono.hpp —— 时间库（GCC 6.4 C++14 源码改造，C++98 实现）
 //
 // 来源：GCC 6.4 libstdc++ `<chrono>`（C++14 分支）逐段改造，只做 C++98 词汇替换：
-//   constexpr -> 去掉；noexcept -> CXX14_DETAIL_NOEXCEPT；static_assert -> 未定义 type 的断言模板
+//   constexpr -> CXX14_DETAIL_CONSTEXPR（C++14 保留 constexpr，C++98/C++11 展开为空）；
+//   noexcept -> CXX14_DETAIL_NOEXCEPT；static_assert -> 未定义 type 的断言模板
 //   （错误文本 "invalid use of incomplete type"）；common_type -> 内部
 //   __duration_common_type / __rep_common_type（条件表达式 + decay，同类型不提升），
 //   公开 cxx14::common_type 特化在本头末尾（20.11.4.3 的 1~8 元）；
@@ -84,19 +85,22 @@ CXX14_SYSTEM_HEADER
 # error "steady_clock: 当前平台没有单调时钟源，无法诚实提供（CXX14_CHRONO_HAS_STEADY_CLOCK=1 无实现）"
 #endif
 
-/* GCC 6.4 原文的 constexpr/noexcept 关键字在 C++98 模式不存在；本头用空宏 /
- * CXX14_DETAIL_NOEXCEPT 逐字保留原文关键字（CXX14_DETAIL_NOEXCEPT 在 C++98 下为 throw()，
- * 在 C++11+/MSVC 下为 noexcept；见 detail/platform/compiler/noexcept_spec.hpp）。
- * 用户 TU 可能自带同名兼容宏，本头临时覆盖这两个名字，并用 push_macro/pop_macro
+/* GCC 6.4 原文的 constexpr/noexcept 关键字在 C++98 模式不存在；本头用
+ * CXX14_DETAIL_CONSTEXPR / CXX14_DETAIL_NOEXCEPT 逐字保留原文关键字
+ * （CXX14_DETAIL_CONSTEXPR 在 C++14+/MSVC 下为 constexpr，C++98/C++11 下为空；
+ * CXX14_DETAIL_NOEXCEPT 在 C++98 下为 throw()，在 C++11+/MSVC 下为 noexcept；
+ * 见 detail/platform/compiler/constexpr_spec.hpp 与 noexcept_spec.hpp）。
+ * 用户 TU 可能自带同名兼容宏，本头临时接管这两个名字，并用 push_macro/pop_macro
  * 成对保存/恢复（与本库其它宏窗口同一手法），保证 #include 本头前后用户宏状态
- * 不变——不能无条件 #undef 用户宏。 */
+ * 不变——不能无条件 #undef 用户宏。constexpr 在窗口内映射为自身，使
+ * CXX14_DETAIL_CONSTEXPR 展开出的 constexpr 不被用户宏劫持。 */
 # if CXX14_COMPILER_KNOWN
 #  pragma push_macro("constexpr")
 #  pragma push_macro("noexcept")
 # endif
 # undef constexpr
 # undef noexcept
-# define constexpr
+# define constexpr constexpr
 # define noexcept CXX14_DETAIL_NOEXCEPT
 
 namespace cxx14
@@ -270,7 +274,7 @@ namespace chrono
       struct __duration_cast_impl
       {
 	template<typename _Rep, typename _Period>
-	  static constexpr _ToDur
+	  static CXX14_DETAIL_CONSTEXPR _ToDur
 	  __cast(const duration<_Rep, _Period>& __d)
 	  {
 	    typedef typename _ToDur::rep			__to_rep;
@@ -284,7 +288,7 @@ namespace chrono
       struct __duration_cast_impl<_ToDur, _CF, _CR, true, true>
       {
 	template<typename _Rep, typename _Period>
-	  static constexpr _ToDur
+	  static CXX14_DETAIL_CONSTEXPR _ToDur
 	  __cast(const duration<_Rep, _Period>& __d)
 	  {
 	    typedef typename _ToDur::rep			__to_rep;
@@ -296,7 +300,7 @@ namespace chrono
       struct __duration_cast_impl<_ToDur, _CF, _CR, true, false>
       {
 	template<typename _Rep, typename _Period>
-	  static constexpr _ToDur
+	  static CXX14_DETAIL_CONSTEXPR _ToDur
 	  __cast(const duration<_Rep, _Period>& __d)
 	  {
 	    typedef typename _ToDur::rep			__to_rep;
@@ -309,7 +313,7 @@ namespace chrono
       struct __duration_cast_impl<_ToDur, _CF, _CR, false, true>
       {
 	template<typename _Rep, typename _Period>
-	  static constexpr _ToDur
+	  static CXX14_DETAIL_CONSTEXPR _ToDur
 	  __cast(const duration<_Rep, _Period>& __d)
 	  {
 	    typedef typename _ToDur::rep			__to_rep;
@@ -330,7 +334,7 @@ namespace chrono
 
     /// duration_cast
     template<typename _ToDur, typename _Rep, typename _Period>
-      constexpr typename enable_if<__is_duration<_ToDur>::value,
+      CXX14_DETAIL_CONSTEXPR typename enable_if<__is_duration<_ToDur>::value,
 			 _ToDur>::type
       duration_cast(const duration<_Rep, _Period>& __d)
       {
@@ -355,7 +359,7 @@ namespace chrono
     template<typename _Rep, bool = is_floating_point<_Rep>::value>
       struct __rep_lowest
       {
-	static _Rep
+	static CXX14_DETAIL_CONSTEXPR _Rep
 	get()
 	{ return (::std::numeric_limits<_Rep>::min)(); }
       };
@@ -363,7 +367,7 @@ namespace chrono
     template<typename _Rep>
       struct __rep_lowest<_Rep, true>
       {
-	static _Rep
+	static CXX14_DETAIL_CONSTEXPR _Rep
 	get()
 	{ return -(::std::numeric_limits<_Rep>::max)(); }
       };
@@ -372,15 +376,15 @@ namespace chrono
     template<typename _Rep>
       struct duration_values
       {
-	static constexpr _Rep
+	static CXX14_DETAIL_CONSTEXPR _Rep
 	zero()
 	{ return _Rep(0); }
 
-	static constexpr _Rep
+	static CXX14_DETAIL_CONSTEXPR _Rep
 	(max)()
 	{ return (::std::numeric_limits<_Rep>::max)(); }
 
-	static constexpr _Rep
+	static CXX14_DETAIL_CONSTEXPR _Rep
 	(min)()
 	{ return __rep_lowest<_Rep>::get(); }
       };
@@ -412,13 +416,15 @@ namespace chrono
 	// 20.11.5.1 construction / copy / destroy
 	// GCC 原文：constexpr duration() = default;（rep 不初始化）
 	// C++98 取确定初始化的等价做法（rep 零初始化），差异见文档"近似"。
-	duration() : __r() { }
+	// C++14 允许类模板的 constexpr 成员函数特化在 rep 非字面类型时不满足
+	// 常量求值要求（只影响能否用于常量表达式，不导致实例化错误），故与 GCC
+	// 原文一致保留 constexpr（CXX14_DETAIL_CONSTEXPR）；C++98/C++11 为空宏。
+	CXX14_DETAIL_CONSTEXPR duration() : __r() { }
 
-	// NB: 原文 constexpr 不能显式写（非字面类型/无 constexpr 拷贝构造的 UDT
-	// 会 ill-formed）；C++98 拷贝构造/拷贝赋值/析构保持隐式。
+	// NB: C++98/C++11 下 constexpr 为空宏；C++98 拷贝构造/拷贝赋值/析构保持隐式。
 
 	template<typename _Rep2>
-	  explicit duration(const _Rep2& __rep,
+	  CXX14_DETAIL_CONSTEXPR explicit duration(const _Rep2& __rep,
 	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<__duration_convert_ok<
 	      is_convertible<_Rep2, rep>::value,
@@ -427,7 +433,7 @@ namespace chrono
 	  : __r(static_cast<rep>(__rep)) { }
 
 	template<typename _Rep2, typename _Period2>
-	  duration(const duration<_Rep2, _Period2>& __d,
+	  CXX14_DETAIL_CONSTEXPR duration(const duration<_Rep2, _Period2>& __d,
 	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<__duration_dur_convert_ok<
 	      treat_as_floating_point<rep>::value,
@@ -436,16 +442,16 @@ namespace chrono
 	  : __r(duration_cast<duration>(__d).count()) { }
 
 	// 20.11.5.2 observer
-	rep
+	CXX14_DETAIL_CONSTEXPR rep
 	count() const
 	{ return __r; }
 
 	// 20.11.5.3 arithmetic
-	duration
+	CXX14_DETAIL_CONSTEXPR duration
 	operator+() const
 	{ return *this; }
 
-	duration
+	CXX14_DETAIL_CONSTEXPR duration
 	operator-() const
 	{ return duration(-__r); }
 
@@ -518,15 +524,15 @@ namespace chrono
 	}
 
 	// 20.11.5.4 special values
-	static constexpr duration
+	static CXX14_DETAIL_CONSTEXPR duration
 	zero()
 	{ return duration(duration_values<rep>::zero()); }
 
-	static constexpr duration
+	static CXX14_DETAIL_CONSTEXPR duration
 	(min)()
 	{ return duration((duration_values<rep>::min)()); }
 
-	static constexpr duration
+	static CXX14_DETAIL_CONSTEXPR duration
 	(max)()
 	{ return duration((duration_values<rep>::max)()); }
 
@@ -536,6 +542,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
+      CXX14_DETAIL_CONSTEXPR
       typename __duration_common_type<duration<_Rep1, _Period1>,
 				     duration<_Rep2, _Period2> >::type
       operator+(const duration<_Rep1, _Period1>& __lhs,
@@ -550,6 +557,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
+      CXX14_DETAIL_CONSTEXPR
       typename __duration_common_type<duration<_Rep1, _Period1>,
 				     duration<_Rep2, _Period2> >::type
       operator-(const duration<_Rep1, _Period1>& __lhs,
@@ -572,6 +580,7 @@ namespace chrono
       { typedef typename __rep_common_type<_Rep1, _Rep2>::type type; };
 
     template<typename _Rep1, typename _Period, typename _Rep2>
+      CXX14_DETAIL_CONSTEXPR
       duration<typename __common_rep_type<_Rep1, _Rep2>::type, _Period>
       operator*(const duration<_Rep1, _Period>& __d, const _Rep2& __s)
       {
@@ -581,11 +590,13 @@ namespace chrono
       }
 
     template<typename _Rep1, typename _Rep2, typename _Period>
+      CXX14_DETAIL_CONSTEXPR
       duration<typename __common_rep_type<_Rep2, _Rep1>::type, _Period>
       operator*(const _Rep1& __s, const duration<_Rep2, _Period>& __d)
       { return __d * __s; }
 
     template<typename _Rep1, typename _Period, typename _Rep2>
+      CXX14_DETAIL_CONSTEXPR
       duration<typename __common_rep_type<_Rep1, typename
 	enable_if<!__is_duration<_Rep2>::value, _Rep2>::type>::type, _Period>
       operator/(const duration<_Rep1, _Period>& __d, const _Rep2& __s)
@@ -597,6 +608,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
+      CXX14_DETAIL_CONSTEXPR
       typename __rep_common_type<_Rep1, _Rep2>::type
       operator/(const duration<_Rep1, _Period1>& __lhs,
 		const duration<_Rep2, _Period2>& __rhs)
@@ -610,6 +622,7 @@ namespace chrono
 
     // DR 934.
     template<typename _Rep1, typename _Period, typename _Rep2>
+      CXX14_DETAIL_CONSTEXPR
       duration<typename __common_rep_type<_Rep1, typename
 	enable_if<!__is_duration<_Rep2>::value, _Rep2>::type>::type, _Period>
       operator%(const duration<_Rep1, _Period>& __d, const _Rep2& __s)
@@ -621,6 +634,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
+      CXX14_DETAIL_CONSTEXPR
       typename __duration_common_type<duration<_Rep1, _Period1>,
 				     duration<_Rep2, _Period2> >::type
       operator%(const duration<_Rep1, _Period1>& __lhs,
@@ -636,7 +650,7 @@ namespace chrono
     // comparisons
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator==(const duration<_Rep1, _Period1>& __lhs,
 		 const duration<_Rep2, _Period2>& __rhs)
       {
@@ -649,7 +663,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator<(const duration<_Rep1, _Period1>& __lhs,
 		const duration<_Rep2, _Period2>& __rhs)
       {
@@ -662,28 +676,28 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator!=(const duration<_Rep1, _Period1>& __lhs,
 		 const duration<_Rep2, _Period2>& __rhs)
       { return !(__lhs == __rhs); }
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator<=(const duration<_Rep1, _Period1>& __lhs,
 		 const duration<_Rep2, _Period2>& __rhs)
       { return !(__rhs < __lhs); }
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator>(const duration<_Rep1, _Period1>& __lhs,
 		const duration<_Rep2, _Period2>& __rhs)
       { return __rhs < __lhs; }
 
     template<typename _Rep1, typename _Period1,
 	     typename _Rep2, typename _Period2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator>=(const duration<_Rep1, _Period1>& __lhs,
 		 const duration<_Rep2, _Period2>& __rhs)
       { return !(__lhs < __rhs); }
@@ -708,23 +722,23 @@ namespace chrono
 	typedef typename duration::rep	  			rep;
 	typedef typename duration::period			period;
 
-	time_point() : __d(duration::zero())
+	CXX14_DETAIL_CONSTEXPR time_point() : __d(duration::zero())
 	{ }
 
-	explicit time_point(const duration& __dur)
+	CXX14_DETAIL_CONSTEXPR explicit time_point(const duration& __dur)
 	: __d(__dur)
 	{ }
 
 	// conversions
 	template<typename _Dur2>
-	  time_point(const time_point<clock, _Dur2>& __t,
+	  CXX14_DETAIL_CONSTEXPR time_point(const time_point<clock, _Dur2>& __t,
 	    __chrono_ctor_pass = __chrono_ctor_pass(),
 	    typename enable_if<is_convertible<_Dur2, _Dur>::value>::type* = 0)
 	  : __d(__t.time_since_epoch())
 	  { }
 
 	// observer
-	duration
+	CXX14_DETAIL_CONSTEXPR duration
 	time_since_epoch() const
 	{ return __d; }
 
@@ -744,11 +758,11 @@ namespace chrono
 	}
 
 	// special values
-	static constexpr time_point
+	static CXX14_DETAIL_CONSTEXPR time_point
 	(min)()
 	{ return time_point((duration::min)()); }
 
-	static constexpr time_point
+	static CXX14_DETAIL_CONSTEXPR time_point
 	(max)()
 	{ return time_point((duration::max)()); }
 
@@ -757,7 +771,7 @@ namespace chrono
       };
 
     template<typename _ToDur, typename _Clock, typename _Dur>
-      constexpr typename enable_if<__is_duration<_ToDur>::value,
+      CXX14_DETAIL_CONSTEXPR typename enable_if<__is_duration<_ToDur>::value,
 			 time_point<_Clock, _ToDur> >::type
       time_point_cast(const time_point<_Clock, _Dur>& __t)
       {
@@ -767,7 +781,7 @@ namespace chrono
 
     template<typename _Clock, typename _Dur1,
 	     typename _Rep2, typename _Period2>
-      time_point<_Clock,
+      CXX14_DETAIL_CONSTEXPR time_point<_Clock,
 	typename __duration_common_type<_Dur1,
 	  duration<_Rep2, _Period2> >::type>
       operator+(const time_point<_Clock, _Dur1>& __lhs,
@@ -781,7 +795,7 @@ namespace chrono
 
     template<typename _Rep1, typename _Period1,
 	     typename _Clock, typename _Dur2>
-      time_point<_Clock,
+      CXX14_DETAIL_CONSTEXPR time_point<_Clock,
 	typename __duration_common_type<duration<_Rep1, _Period1>,
 	  _Dur2>::type>
       operator+(const duration<_Rep1, _Period1>& __lhs,
@@ -795,7 +809,7 @@ namespace chrono
 
     template<typename _Clock, typename _Dur1,
 	     typename _Rep2, typename _Period2>
-      time_point<_Clock,
+      CXX14_DETAIL_CONSTEXPR time_point<_Clock,
 	typename __duration_common_type<_Dur1,
 	  duration<_Rep2, _Period2> >::type>
       operator-(const time_point<_Clock, _Dur1>& __lhs,
@@ -808,43 +822,44 @@ namespace chrono
       }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
+      CXX14_DETAIL_CONSTEXPR
       typename __duration_common_type<_Dur1, _Dur2>::type
       operator-(const time_point<_Clock, _Dur1>& __lhs,
 		const time_point<_Clock, _Dur2>& __rhs)
       { return __lhs.time_since_epoch() - __rhs.time_since_epoch(); }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator==(const time_point<_Clock, _Dur1>& __lhs,
 		 const time_point<_Clock, _Dur2>& __rhs)
       { return __lhs.time_since_epoch() == __rhs.time_since_epoch(); }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator!=(const time_point<_Clock, _Dur1>& __lhs,
 		 const time_point<_Clock, _Dur2>& __rhs)
       { return !(__lhs == __rhs); }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator<(const time_point<_Clock, _Dur1>& __lhs,
 		const time_point<_Clock, _Dur2>& __rhs)
       { return  __lhs.time_since_epoch() < __rhs.time_since_epoch(); }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator<=(const time_point<_Clock, _Dur1>& __lhs,
 		 const time_point<_Clock, _Dur2>& __rhs)
       { return !(__rhs < __lhs); }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator>(const time_point<_Clock, _Dur1>& __lhs,
 		const time_point<_Clock, _Dur2>& __rhs)
       { return __rhs < __lhs; }
 
     template<typename _Clock, typename _Dur1, typename _Dur2>
-      bool
+      CXX14_DETAIL_CONSTEXPR bool
       operator>=(const time_point<_Clock, _Dur1>& __lhs,
 		 const time_point<_Clock, _Dur2>& __rhs)
       { return !(__lhs < __rhs); }
@@ -859,15 +874,16 @@ namespace chrono
      * __attribute__((weak)) 在 PE/COFF（MinGW）上对数据不可靠。这里把 is_steady
      * 放进**类模板**基类：类模板的 static 数据成员是 vague linkage（ELF weak /
      * PE COMDAT），由链接器合并；继承后 `system_clock::is_steady` 仍是可按值使用
-     * 的常量表达式（取址类型仍是 const bool*，空基类不改变 sizeof/is_empty）。 */
+     * 的常量表达式（C++14 下为 constexpr，可取址且类型仍是 const bool*，空基类不
+     * 改变 sizeof/is_empty）。 */
     template<bool _IsSteady>
       struct __clock_steady_flag
       {
-	static const bool is_steady = _IsSteady;
+	static const CXX14_DETAIL_CONSTEXPR bool is_steady = _IsSteady;
       };
 
     template<bool _IsSteady>
-      const bool __clock_steady_flag<_IsSteady>::is_steady;
+      const CXX14_DETAIL_CONSTEXPR bool __clock_steady_flag<_IsSteady>::is_steady;
 
     /**
      *  @brief System clock.

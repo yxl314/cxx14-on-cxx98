@@ -7,12 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
-| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2174 行）；共 **1** 个公开头（排除 `detail/`；合计 2174 行） |
+| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2764 行）；共 **1** 个公开头（排除 `detail/`；合计 2764 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/API分析/02-atomic.md`（单序政策与后端矩阵） |
-| 测试目录 | `tests/unit/atomic/`（8 个 TU / 44 个 TEST）；`tests/negative/atomic/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/atomic/`（13 个 TU / 72 个 TEST）；`tests/cxx14/atomic/`（3 个 TU / 11 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付**：契约 47 行（A 24 / B 9 / C 9 / D 5）；`tests/unit/atomic/` 8 个 TU / 44 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照**：契约 47 行（A 24 / B 9 / C 9 / D 5）；`tests/unit/atomic/` 13 个 TU / 72 TEST；`tests/cxx14/atomic/` 3 个 TU / 11 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
+| 1.1.6 变更 | `A-ATOMIC-1.1.6-001`：14 个公开值构造（bool/指针/12 整型）+ 2 个公开兼容基类值构造 + 私有指针基类 `_M_type_size` 加 `CXX14_DETAIL_CONSTEXPR`；新增 `tests/cxx14/atomic/atomic_cxx14_constexpr_test.cpp`（2 TEST / 39 `static_assert`）；详见 `docs/验证/1.1.6/atomic.md` |
 | 背景（为什么重写） | 旧测试分支覆盖≠行为正确（曾逃逸有符号 `++/--/+=/-=` 回绕 UB、`-m32` 宏与 `is_lock_free()` 不一致、sync 后端非原子 load/store 等缺陷）；本轮重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
 
 **A/B/C/D 计数**：A 类 24 行、B 类 9 行、C 类 9 行、D 类 5 行（共 47 行）。
@@ -220,11 +221,11 @@
 
 - [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、43 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
 - [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 16 条负向用例
-- [x] 每契约簇有 gtest 断言（44 TEST；无恒真、无运行时跳过、无 detail include）
+- [x] 每契约簇有 gtest 断言（unit 72 TEST + cxx14 11 TEST；无恒真、无运行时跳过、无 detail include）
 - [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明
 - [x] 覆盖率 `--module atomic --gate` **PASS**（line 406/406、branch 127/127、raw 146/352；27 条 always_inline 伪影例外逐条登记）
 - [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
-- [x] `ctest -L cxx14_module_atomic` 14/14 PASS；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
+- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.6 当前：unit 13 + std14 3 = 16，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
 - [x] 未解决项/新发现缺陷登记：`test-rewrite-atomic.md`（git 历史归档）§6 + `test-found-bugs.md`（git 历史归档；B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）
 

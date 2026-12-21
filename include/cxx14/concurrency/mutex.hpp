@@ -30,10 +30,14 @@
 //
 // 参考源（只读，GCC 6.4 libstdc++ C++14 分支）：third_party/gcc-6.4 的
 // <mutex> 与 bits/std_mutex.h；保留类名、成员名、语句顺序与异常结构。
-// C++98 化：noexcept→CXX14_DETAIL_NOEXCEPT、constexpr 删除、=delete→私有声明、explicit
+// C++98 化：noexcept→CXX14_DETAIL_NOEXCEPT、constexpr→CXX14_DETAIL_CONSTEXPR
+//（C++14 生效、C++98/C++11 为空）、=delete→私有声明、explicit
 // operator bool→安全 bool、auto→显式类型、using→typedef、nullptr→0；
 // 右值/移动 → cxx14::tag（O(1) 接管）；变参 lock/try_lock/call_once → 0~8 元
 // 定长重载；错误路径 → cxx14::__throw_system_error；超时 → cxx14::chrono。
+// C++14：mutex/once_flag 走静态初始化 + 平凡析构（对齐 GCC 6.4
+// __GTHREAD_MUTEX_INIT/__GTHREAD_ONCE_INIT 路径），constexpr 默认构造使二者成为
+// 字面类型；C++98/C++11 仍保留运行期 init/destroy（constexpr 为空）。
 // B 边界：mutex 族经 detail/concurrency/gthread.hpp 与 concurrency_backend.hpp
 // （P3 胶水）吸收后端差异；无 pthread 平台走单线程退化后端（CXX14_GTHREAD_SINGLE，
 // 加锁恒成功、语义诚实）。timed 类型总是提供（C++14 公开面常驻），SINGLE 下
@@ -85,6 +89,16 @@ class __mutex_base
 
   __native_type _M_mutex;
 
+#if CXX14_TT_CXX14
+  // C++14：静态初始化 + 平凡析构（对齐 GCC 6.4 __GTHREAD_MUTEX_INIT 路径）——
+  // constexpr 默认构造使 mutex 成为字面类型；资源由静态初始化器提供，不调用
+  // 运行期 mutex_init/mutex_destroy。
+  CXX14_DETAIL_CONSTEXPR __mutex_base() CXX14_DETAIL_NOEXCEPT
+    : _M_mutex(detail::concurrency::native_backend::mutex_init_value())
+  { }
+
+  ~__mutex_base() = default;
+#else
   __mutex_base() CXX14_DETAIL_NOEXCEPT
   {
     // XXX EAGAIN, ENOMEM, EPERM, EBUSY(may), EINVAL(may)
@@ -93,6 +107,7 @@ class __mutex_base
 
   ~__mutex_base() CXX14_DETAIL_NOEXCEPT
   { detail::concurrency::native_backend::mutex_destroy(&_M_mutex); }
+#endif
 
  private:
   // GCC: __mutex_base(const __mutex_base&) = delete;
@@ -106,8 +121,13 @@ class mutex : private __mutex_base
  public:
   typedef __native_type *native_handle_type;
 
+#if CXX14_TT_CXX14
+  // C++14：无显式析构 → 隐式平凡析构；constexpr 默认构造对齐 std::mutex。
+  CXX14_DETAIL_CONSTEXPR mutex() CXX14_DETAIL_NOEXCEPT { }
+#else
   mutex() CXX14_DETAIL_NOEXCEPT { }
   ~mutex() CXX14_DETAIL_NOEXCEPT { }
+#endif
 
   void
   lock()
@@ -399,30 +419,30 @@ class recursive_timed_mutex
 /// Do not acquire ownership of the mutex.
 struct defer_lock_t
 {
-  explicit defer_lock_t() { }
+  explicit CXX14_DETAIL_CONSTEXPR defer_lock_t() { }
 };
 
 /// Try to acquire ownership of the mutex without blocking.
 struct try_to_lock_t
 {
-  explicit try_to_lock_t() { }
+  explicit CXX14_DETAIL_CONSTEXPR try_to_lock_t() { }
 };
 
 /// Assume the calling thread has already obtained mutex ownership
 /// and manage it.
 struct adopt_lock_t
 {
-  explicit adopt_lock_t() { }
+  explicit CXX14_DETAIL_CONSTEXPR adopt_lock_t() { }
 };
 
 /// Tag used to prevent a scoped lock from acquiring ownership of a mutex.
-static const defer_lock_t defer_lock = defer_lock_t();
+static const CXX14_DETAIL_CONSTEXPR defer_lock_t defer_lock = defer_lock_t();
 
 /// Tag used to prevent a scoped lock from blocking if a mutex is locked.
-static const try_to_lock_t try_to_lock = try_to_lock_t();
+static const CXX14_DETAIL_CONSTEXPR try_to_lock_t try_to_lock = try_to_lock_t();
 
 /// Tag used to make a scoped lock take ownership of a locked mutex.
-static const adopt_lock_t adopt_lock = adopt_lock_t();
+static const CXX14_DETAIL_CONSTEXPR adopt_lock_t adopt_lock = adopt_lock_t();
 
 /** @brief A simple scoped lock type.
  *
@@ -1078,6 +1098,17 @@ struct once_flag
   once_flag &operator=(const once_flag &);
 
  public:
+#if CXX14_TT_CXX14
+  // C++14：静态初始化 + 平凡析构（对齐 GCC 6.4 __GTHREAD_MUTEX_INIT/
+  // __GTHREAD_ONCE_INIT 路径）；constexpr 默认构造使 once_flag 成为字面类型。
+  CXX14_DETAIL_CONSTEXPR once_flag() CXX14_DETAIL_NOEXCEPT
+    : _M_mutex(detail::concurrency::native_backend::mutex_init_value()),
+      _M_cond(detail::concurrency::native_backend::cond_init_value()),
+      _M_state(0)
+  { }
+
+  ~once_flag() = default;
+#else
   once_flag() CXX14_DETAIL_NOEXCEPT
     : _M_state(0)
   {
@@ -1090,6 +1121,7 @@ struct once_flag
     detail::concurrency::native_backend::cond_destroy(&_M_cond);
     detail::concurrency::native_backend::mutex_destroy(&_M_mutex);
   }
+#endif
 
   // 三态机实现是 call_once 的共享后端（非公开 API），需要访问私有状态。
   friend void __once_detail::_M_run(once_flag &__once,

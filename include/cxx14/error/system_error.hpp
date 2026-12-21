@@ -34,7 +34,10 @@
 // 改造口径：保留 error_category / error_code / error_condition / system_error 的
 // 类名、成员名、函数名、参数名、注释与比较/虚函数控制流；C++11 设施 C++98 化：
 //   - `enum class errc`→`struct errc { enum _enum { ... }; }`（保持 `errc::xxx` 拼写）；
-//   - `noexcept`→`CXX14_DETAIL_NOEXCEPT`；`constexpr` 删除；`= delete`→私有声明；
+//   - `noexcept`→`CXX14_DETAIL_NOEXCEPT`；`constexpr` 删除（1.1.6 例外：
+//     `error_category()` 默认构造按 C++14 [syserr.errcat.overview]/1 恢复
+//     `constexpr`，经 `CXX14_DETAIL_CONSTEXPR` 在 C++14+ 落成、C++98/11 为空）；
+//     `= delete`→私有声明；
 //   - `explicit operator bool`→安全 bool 成员指针惯用法；
 //   - `string`（COW/SSO ABI 分支）→C++98 `std::string` 单实现；
 //   - `error_category` 的 `_M_message` ABI 双虚函数→单一 `message`；
@@ -54,6 +57,7 @@
 #define CXX14_ERROR_SYSTEM_ERROR_HPP 1
 
 
+#include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 
 #include <cerrno>
@@ -248,7 +252,10 @@ struct is_error_condition_enum<errc::_enum> : public true_type
 class error_category
 {
  public:
-  error_category() CXX14_DETAIL_NOEXCEPT { }
+  // 1.1.6（P0）：C++14 [syserr.errcat.overview]/1 与 GCC 6.4 基线把默认构造
+  // 声明为 `constexpr error_category() noexcept;`；C++14 模式恢复 constexpr
+  // （C++98/11 展开为空，登记 B 类边界）。
+  CXX14_DETAIL_CONSTEXPR error_category() CXX14_DETAIL_NOEXCEPT { }
 
   virtual ~error_category() CXX14_DETAIL_NOEXCEPT { }
 

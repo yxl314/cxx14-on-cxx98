@@ -93,13 +93,16 @@ struct allocator_arg_t
   // 1.1.3 特殊成员：GCC 6.4 为 `explicit allocator_arg_t() = default;`（显式且
   // 不抛）。C++98 无法写 `= default`，保留显式用户构造（阻断 `allocator_arg_t
   // x = {};` 的 C++14 禁止写法），补 CXX14_DETAIL_NOEXCEPT 使 is_nothrow_default_constructible
-  // 对齐；trivial/POD/literal 差异为 C++98 载体边界（见 docs/验证/1.1.3/memory.md）。
-  explicit allocator_arg_t() CXX14_DETAIL_NOEXCEPT { }
+  // 对齐；trivial/POD 差异为 C++98 载体边界（见 docs/验证/1.1.3/memory.md）。
+  // 1.1.6：C++14 模式补 CXX14_DETAIL_CONSTEXPR，使 allocator_arg_t 成为 literal
+  // type、allocator_arg 可常量求值（对齐 GCC 6.4 / C++14 [allocator.tag]；C++98
+  // 模式宏为空，保持原用户构造与 static const 对象，见 docs/验证/1.1.6/memory.md）。
+  explicit CXX14_DETAIL_CONSTEXPR allocator_arg_t() CXX14_DETAIL_NOEXCEPT { }
 };
 
 // GCC: constexpr allocator_arg_t allocator_arg = allocator_arg_t();
-// C++98 用 const 对象（每个 TU 内部链接，语义等价）。
-static const allocator_arg_t allocator_arg = allocator_arg_t();
+// C++14 模式为 constexpr；C++98 模式退化为 const 对象（每 TU 内部链接，语义等价）。
+static CXX14_DETAIL_CONSTEXPR allocator_arg_t allocator_arg = allocator_arg_t();
 
 // GCC: [allocator.uses.trait] uses_allocator
 template<typename _Tp, typename _Alloc>

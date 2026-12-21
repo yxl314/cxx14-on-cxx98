@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `utility`（聚合头 `#include <cxx14/utility/utility.hpp>`） |
-| 公开头文件 | `include/cxx14/utility/utility.hpp`（177 行）、`include/cxx14/utility/index_sequence.hpp`（198 行）；共 **2** 个公开头（排除 `detail/`；合计 375 行） |
+| 公开头文件 | `include/cxx14/utility/utility.hpp`（319 行）、`include/cxx14/utility/index_sequence.hpp`（201 行）；共 **2** 个公开头（排除 `detail/`；合计 520 行） |
 | 实现归属说明 | `pair`/`make_pair`/比较运算的**定义**在容器支撑层 `detail/container/pair.hpp`（detail，不进覆盖率分母），但**公开入口**是 `<cxx14/utility/utility.hpp>`（本模块把 pair 提升为公开 `<utility>` 面）——测试只经公开入口，未见“pair 只能从 detail 拿”的缺陷。`move/forward/declval/swap/exchange` 的实现在 move/type_traits 模块，由本模块聚合头转出；utility 侧契约验证其可达性与可观察语义。 |
 | 标准依据 | [utility] 20.2（[utility.swap] / [utility.exchange] / [utility.forward] / [utility.move] / [utility.declval]）；[pairs] 20.3（[pair] / [pair.spec] / [pair.astuple]）；[intseq] 20.5；[tuple.helper]；[function.objects] rel_ops |
-| 测试目录 | `tests/unit/utility/`（7 个 TU / 35 个 TEST）；`tests/negative/utility/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **本轮测试重写交付 + 1.0.7 A 复审补 #41**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 7 个 TU / 36 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
+| 测试目录 | `tests/unit/utility/`（12 个 TU / 68 个 TEST）；`tests/cxx14/utility/`（3 个 TU / 11 个 TEST）；`tests/negative/utility/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-114）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/utility.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.7 A 复审补 #41 + 1.1.6 属性族复核（task-114）**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 12 个 TU / 68 TEST；`tests/cxx14/utility/` 3 个 TU / 11 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 19 行、B 类 20 行、C 类 1 行、D 类 1 行（共 41 行）。
 
@@ -89,7 +89,7 @@
 | 11 | 标量 swap 不在本库重载（登记 B 边界 K3） | `swap_scalar_boundary.cpp` | `no matching function\|no match for` | 编译失败 |
 | 12 | 按类型 `get<T>(pair)` 的 T 出现两次 → 二义（C++14 同） | `get_type_ambiguous_pair.cpp` | `ambiguous\|no matching (function\|constructor)\|no match for` | 编译失败 |
 
-命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`（11/11 PASS），`--cxx clang++`（11/11 PASS，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
+命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`、`--cxx clang++`：1.1.6 复核 12 个 TU 双编译器均 PASS（12/12；历史 2026-12-11 曾记 11/11，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
 
 ## 4. 覆盖率记录（公开接口口径，v1.1 结构化例外口径）
 
@@ -130,14 +130,14 @@
 
 ## 8. 完成核对清单
 
-- [x] 公开头文件逐个列尽（2 个公开头 × 40 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）
+- [x] 公开头文件逐个列尽（2 个公开头 × 41 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）
 - [x] A 类等价验证；B 类边界/已知差异登记并测试；C/D 类有负向用例（#23 piecewise C、#40 rel_ops D）
-- [x] 每契约簇有 gtest 断言（7 TU / 35 TEST；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] 每契约簇有 gtest 断言（1.1.6 复核基线：`tests/unit/utility/` **12 个 TU / 68 个 TEST**，`tests/cxx14/utility/` **3 个 TU / 11 个 TEST**；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 4 组（pair/make_pair/exchange/index_sequence），已知差异 K1 双向核对
-- [x] `tests/negative/utility/` 11 条负向用例，NEG-EXPECT 措辞无关（g++/clang++ 双编译器 PASS）
+- [x] `tests/negative/utility/` 12 条负向用例，NEG-EXPECT 措辞无关（1.1.6 复核 g++/clang++ 双编译器 12/12 PASS，未改负向资产；当前 12 个 TU 见 §3）
 - [x] `coverage_report.py --module utility --gate` PASS（line 22/22=100%，branch 0/0；无数据头与结构性不可达已登记 §4/§6）
 - [x] mutation 证据 9 条（7 断言级 KILLED + 2 构建级 KILLED；含 1 条 SURVIVED→补测→KILLED 闭环）
-- [x] `ctest -L cxx14_module_utility` 7/7 PASS；`test_purity --gate` PASS
+- [x] `ctest -L cxx14_module_utility` 历史 7/7 PASS；1.1.6 复核：新 cxx14 TU 4/4 PASS（g++/clang++）、既有 cxx14 7/7 PASS（g++/clang++），unit 12 TU / 68 TEST 未在 1.1.6 重跑（见 §11）；`test_purity --gate` PASS
 - [x] 报告 `test-rewrite-utility.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
 
 ## 9. 1.0.5 B 类边界复核（task-26）
@@ -173,3 +173,21 @@
 - **边界可复现**：exchange/forward/get 的 tag 载体与 integer_sequence 惰性区间编码；对应正向探针 key：`utility:exchange`、`utility:forward`、`utility:get_tag`、`utility:intseq`、`utility:intseq_carrier`。
 
 > 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。
+
+## 11. 1.1.6 属性族复核（task-114）
+
+> 输入：1.1.6 属性族（constexpr / auto 返回 / 返回类型）审计；本模块写域为 `include/cxx14/utility/utility.hpp`、`include/cxx14/utility/index_sequence.hpp`、`tests/cxx14/utility/**`、本契约与 `docs/验证/1.1.6/utility.md`（`pair` 定义位于 `detail/container/pair.hpp`，与 worker-7 跨模块协作）。完整报告见 `docs/验证/1.1.6/utility.md`。
+
+### 11.1 审计结论与改动
+
+- **P0：0 项**（公开头无 P0 级 constexpr/返回类型缺陷；constexpr 能力补齐集中在跨写域 `detail/container/pair.hpp` + `include/cxx14/utility/utility.hpp`）。
+- **1.1.6 实际改动**：`detail/container/pair.hpp`（+73/−59 行）与 `include/cxx14/utility/utility.hpp`（+34/−23 行）共 **42 处常量表达式位点**补 `CXX14_DETAIL_CONSTEXPR`：pair 10 个构造、`make_pair`、6 个比较、2 个帮助函数、9 个 `get` 重载、6 个右值帮助函数、6 个 `__pair_get`、`piecewise_construct_t` 构造与 `piecewise_construct` 常量；跨模块边界（`detail/container/functional.hpp` 等）由对应写域负责。
+- **B 类（4 类边界登记，行为不变）**：`get<pair&&>` 载体、`exchange(T&,U&&)` tag/rvalue 两入口、`move_if_noexcept` 申报位、`integer_sequence` 惰性区间编码与 struct 载体；`size()` 仍为 `static const size`（C++98 无 constexpr 成员函数）。
+- **auto / 返回类型**：公开头 0 处 `auto`/尾置返回；逐接口返回类型对照无 P0。
+- 1.1.6 复核未改 §1 契约行、CONTRACT 标记与历史段落；`docs/test-contract/utility.md` 计数同步见上表。
+
+### 11.2 测试与验证（摘要）
+
+- 新增 `tests/cxx14/utility/utility_cxx14_constexpr_test.cpp`（332 行；4 TEST / 45 `static_assert`）；`tests/cxx14/utility/` 合计 3 TU / 11 TEST。
+- 修复后 g++ 15.2.0 / clang++ 22.1.2 严格档 0 告警：新 TU 4/4 PASS、既有 cxx14 7/7 PASS；C++98 严格档探针（含运行期冒烟）与 C++11 冒烟探针 PASS；purity/contract/includes/license/layout/platform 门禁 PASS。
+- 既有 `tests/unit/utility/` 12 TU / 68 TEST 双编译器 C++98 全 PASS；负向 12/12 双编译器 PASS；未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；GCC 6.4 实机未跑（仅源码对拍）。

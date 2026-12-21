@@ -17,6 +17,7 @@
 //
 // 输出（全部 0/1 或声明修饰，始终定义）：
 //   CXX14_TT_CXX11               当前标准版本是否为 C++11 或更高（0/1）
+//   CXX14_TT_CXX14               当前标准版本是否为 C++14 或更高（0/1）
 //   CXX14_TT_CXX11_EXPR_PROBE    该档是否使用 C++11 表达式探针（0/1；仅 A3
 //                                析构族：无析构内建、但 decltype/noexcept 表达式
 //                                SFINAE 可用的档位，即 GCC 4.7+ 的标准模式）
@@ -47,6 +48,26 @@
 # define CXX14_TT_CXX11 1
 #else
 # define CXX14_TT_CXX11 0
+#endif
+
+/* ── CXX14_TT_CXX14：当前标准版本是否 C++14+（0/1） ──
+ *
+ * 供 constexpr_spec.hpp 决定是否把 CXX14_DETAIL_CONSTEXPR 落成真正的
+ * `constexpr`：C++14 放宽了 constexpr 函数体限制，本库 1.1.6 起仅承诺
+ * C++14 标准模式；C++11 档展开为空（登记为 B 类边界），C++98 档同样为空。
+ * MSVC 的 /std:c++14 及更高档没有 /std:c++98，按 C++14+ 处理。 */
+#if defined(_MSVC_LANG)
+# if _MSVC_LANG >= 201402L
+#  define CXX14_TT_CXX14 1
+# else
+#  define CXX14_TT_CXX14 0
+# endif
+#elif CXX14_COMPILER_MSVC
+# define CXX14_TT_CXX14 1
+#elif defined(__cplusplus) && __cplusplus >= 201402L
+# define CXX14_TT_CXX14 1
+#else
+# define CXX14_TT_CXX14 0
 #endif
 
 /* ── CXX14_TT_CXX11_EXPR_PROBE：A3 析构族的 C++11 表达式探针选择 ──
