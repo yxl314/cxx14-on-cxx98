@@ -554,7 +554,10 @@ __addressof(_Tp &__r)
     advance(_InputIterator& __i, _Distance __n)
     {
       // concept requirements -- taken care of in __advance
-      typename iterator_traits<_InputIterator>::difference_type __d = __n;
+      // 显式转换：_Distance 为模板参数，MSVC /W4 会对隐式窄化报 C4244；
+      // 转换语义与标准要求一致（advance 的差值按 difference_type 计）。
+      typename iterator_traits<_InputIterator>::difference_type __d =
+        static_cast<typename iterator_traits<_InputIterator>::difference_type>(__n);
       cxx14::__advance(__i, __d, cxx14::__iterator_category(__i));
     }
 

@@ -34,6 +34,7 @@ STRICT_TYPE_EQ(remove_reference, int);
 STRICT_TYPE_EQ(remove_reference, int*&&);
 
 // ── add_rvalue_reference：T → T&&、引用折叠、void 保持 void ──
+// CONTRACT: type_traits:B34
 STRICT_TYPE_EQ(add_rvalue_reference, int);
 STRICT_TYPE_EQ(add_rvalue_reference, const int);
 STRICT_TYPE_EQ(add_rvalue_reference, int&);

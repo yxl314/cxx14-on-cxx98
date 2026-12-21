@@ -9,7 +9,7 @@
 // 契约行：A32–A37（[meta.trans.cv]：remove_const / remove_volatile /
 // remove_cv / add_const / add_volatile / add_cv）、A38–A39（[meta.trans.ref]：
 // remove_reference / add_lvalue_reference）、B34（add_rvalue_reference 的
-// C++98 语言边界：与 add_lvalue_reference 同值，契约 §2.1 #1 / §7 #2）。
+// 跨语言档稳定边界；C++14 精确 T&& 形态见 tests/cxx14/type_traits/）。
 // 只使用公开聚合头；类型同一性一律经 cxx14::is_same 断言。
 
 #include <gtest/gtest.h>
@@ -91,26 +91,29 @@ TEST(TypeTraitsTransformRef, AddLvalueReference)
 }
 
 // CONTRACT: type_traits:B34
-TEST(TypeTraitsTransformRef, AddRvalueReferenceIsCxx98LvalueBoundary)
+TEST(TypeTraitsTransformRef, AddRvalueReferenceCrossModeStableBoundary)
 {
-  // 契约 B34 / §2.1 #1 / §7 #2：本 TU 以 C++98 编译，语言没有右值引用语法 →
-  // add_rvalue_reference 必须回落到 add_lvalue_reference（与标准模式 T&& 的
-  // 精确矩阵见 tests/cxx14/type_traits/type_traits_cxx14_class_matrix_test.cpp；
-  // 本 TU 只锁 C++98 档边界，不引用能力/平台宏）。
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
-                              int &>::value));
+  // 契约 B34：C++98 档无右值引用语法，add_rvalue_reference 回落到左值引用；
+  // C++14 标准模式返回 T&&。二者是语言档差异，共享的 C++98 测试只能断言两档
+  // 都成立的稳定边界（MSVC 无 C++98 模式，整树以 C++14 模式编译）；T&& 精确
+  // 矩阵由 tests/cxx14/type_traits/type_traits_cxx14_a1_reference_test.cpp
+  // 与 type_traits_cxx14_class_matrix_test.cpp 锁定。
   EXPECT_TRUE((cxx14::is_same<cxx14::add_lvalue_reference<int>::type,
                               int &>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
-                              cxx14::add_lvalue_reference<int>::type>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
                               int &>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
                               cxx14::add_lvalue_reference<int &>::type>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<const int>::type,
-                              const int &>::value));
-  EXPECT_FALSE((cxx14::is_rvalue_reference<
-                cxx14::add_rvalue_reference<int>::type>::value));
+  EXPECT_TRUE((cxx14::is_reference<
+               cxx14::add_rvalue_reference<int>::type>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::remove_reference<
+                   cxx14::add_rvalue_reference<int>::type>::type,
+               int>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::remove_reference<
+                   cxx14::add_rvalue_reference<const int>::type>::type,
+               const int>::value));
 
   // cv void 是标准的显式例外：不产生引用，两档同值。
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<void>::type,

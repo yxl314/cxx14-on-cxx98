@@ -75,14 +75,16 @@ TEST(CstddefImplicit, SizeTypesImplicitIntegralConversions)
 
 	// 运行期：算术隐式转换（含符号/窄化方向，均为标准转换）。
 	cxx14::size_t s = 42;
-	int i = s;
+	// 可转换性由上面的 is_convertible 断言覆盖；运行期值用显式转换，
+	// 避免 MSVC /W4 对有意窄化/符号转换报 C4267/C4244（不关闭告警）。
+	int i = static_cast<int>(s);
 	EXPECT_EQ(42, i);
 	cxx14::ptrdiff_t d = s;
 	EXPECT_EQ(42, d);
 	cxx14::size_t s2 = d;
 	EXPECT_EQ(42u, s2);
 	double fractional = 1.5;
-	cxx14::size_t from_double = fractional;
+	cxx14::size_t from_double = static_cast<cxx14::size_t>(fractional);
 	EXPECT_EQ(1u, from_double);
 
 	// 整型布尔上下文（标准转换，非 safe-bool）。

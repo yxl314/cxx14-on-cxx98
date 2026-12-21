@@ -358,6 +358,9 @@ int main() {
   set(CMAKE_CXX_FLAGS "${_cxx14_saved_probe_flags2}")
   unset(_cxx14_saved_probe_flags2)
   unset(_cxx14_probe_flags2)
+  # 能力探测结果只用于本次配置；不把 CXX14_HAS_* 留在 CMakeCache 中
+  # （fake_green_guard 禁止测试侧能力/分档变量进入构建 cache）。
+  unset(CXX14_HAS_CXX14_MODE CACHE)
 endif()
 
 # 测试 TU 的 `#pragma clang diagnostic ignored "-Wself-assign-overloaded"` 能力探测：

@@ -567,43 +567,65 @@ def _include_guard_ok(stripped):
     return last_nonempty == dirs[1][0]
 
 
+def _last_nonempty_line(lines):
+    last_nonempty = 0
+    for i, l in enumerate(lines, 1):
+        if l.strip():
+            last_nonempty = i
+    return last_nonempty
+
+
+def _r2_compat_shape_ok(stripped, lines, dirs):
+    """兼容头必须恰好是 include guard + 三条固定分支（顺序固定）；"""
+    if len(dirs) != len(R2_COMPAT_BRANCHES) + 2:
+        return False
+    guard_name = _include_guard_name(stripped)
+    if not guard_name:
+        return False
+    if dirs[0][1].strip() != "#ifndef " + guard_name:
+        return False
+    if dirs[-1][1].strip() != "#endif":
+        return False
+    if _last_nonempty_line(lines) != dirs[-1][0]:
+        return False
+    return tuple(l.strip() for _, l in dirs[1:-1]) == R2_COMPAT_BRANCHES
+
+
+def _report_r2_dirs(res, rel, dirs):
+    for lineno, _line in dirs:
+        res.add("R2", rel, lineno,
+                "禁止条件编译分支（#if/#ifdef/#ifndef/#elif/#else）；"
+                "唯一豁免是 include guard（#ifndef X + 次行 #define X + "
+                "文件末尾 #endif）")
+
+
+def _report_r2_pragmas(res, rel, stripped):
+    for m in PRAGMA_RE.finditer(stripped):
+        res.add("R2", rel, line_of(stripped, m.start()),
+                "禁止 #pragma（编译器抑制/平台开关/once 均不得出现在测试）")
+
+
+def _report_r2_idents(res, rel, stripped, lines, compat):
+    for m in PLATFORM_IDENT_RE.finditer(stripped):
+        lineno = line_of(stripped, m.start())
+        if (compat and m.group(0) == "_MSC_VER"
+                and lines[lineno - 1].strip() == "#if defined(_MSC_VER)"):
+            continue
+        res.add("R2", rel, lineno,
+                "禁止平台/编译器/标准探测标识符：%s" % m.group(0))
+
+
 def check_platform_branch(res, rel, stripped):
     """R2 条件编译分支（仅 include guard 豁免）、pragma、平台/编译器/标准标识符。"""
     lines = stripped.splitlines()
     dirs = [(i + 1, l) for i, l in enumerate(lines) if BRANCH_RE.match(l)]
     compat = rel == R2_COMPAT_ALLOC_HEADER
-    if compat:
-        # 兼容头必须恰好是 include guard + 三条固定分支（顺序固定）；
-        # 多/少/改任何一条都按普通 R2 违规处理，避免豁免被扩写。
-        guard_name = _include_guard_name(stripped)
-        last_nonempty = 0
-        for i, l in enumerate(lines, 1):
-            if l.strip():
-                last_nonempty = i
-        if (len(dirs) == len(R2_COMPAT_BRANCHES) + 2
-                and guard_name
-                and dirs[0][1].strip() == "#ifndef " + guard_name
-                and dirs[-1][1].strip() == "#endif"
-                and last_nonempty == dirs[-1][0]
-                and tuple(l.strip() for _, l in dirs[1:-1])
-                == R2_COMPAT_BRANCHES):
-            dirs = []
+    if compat and _r2_compat_shape_ok(stripped, lines, dirs):
+        dirs = []
     if dirs and not _include_guard_ok(stripped):
-        for lineno, line in dirs:
-            res.add("R2", rel, lineno,
-                    "禁止条件编译分支（#if/#ifdef/#ifndef/#elif/#else）；"
-                    "唯一豁免是 include guard（#ifndef X + 次行 #define X + "
-                    "文件末尾 #endif）")
-    for m in PRAGMA_RE.finditer(stripped):
-        res.add("R2", rel, line_of(stripped, m.start()),
-                "禁止 #pragma（编译器抑制/平台开关/once 均不得出现在测试）")
-    for m in PLATFORM_IDENT_RE.finditer(stripped):
-        if (compat and m.group(0) == "_MSC_VER"
-                and lines[line_of(stripped, m.start()) - 1].strip()
-                == "#if defined(_MSC_VER)"):
-            continue
-        res.add("R2", rel, line_of(stripped, m.start()),
-                "禁止平台/编译器/标准探测标识符：%s" % m.group(0))
+        _report_r2_dirs(res, rel, dirs)
+    _report_r2_pragmas(res, rel, stripped)
+    _report_r2_idents(res, rel, stripped, lines, compat)
 
 
 def _extract_test_bodies(stripped):
@@ -629,29 +651,37 @@ def _extract_test_bodies(stripped):
     return out
 
 
+def _matching_open_brace(text, close):
+    depth = 0
+    j = close
+    while j >= 0:
+        if text[j] == "}":
+            depth += 1
+        elif text[j] == "{":
+            depth -= 1
+            if depth == 0:
+                return j
+        j -= 1
+    return -1
+
+
+def _is_do_while_tail(text, while_pos):
+    k = while_pos - 1
+    while k >= 0 and text[k] in " \t\r\n\\":
+        k -= 1
+    if k < 0 or text[k] != "}":
+        return False
+    j = _matching_open_brace(text, k)
+    if j <= 0:
+        return False
+    return bool(re.search(r"\bdo\s*\\?\s*$",
+                          text[:j].rstrip(" \t\r\n\\")))
+
+
 def _const_while_matches(text):
     """`while (常量)` 中排除 `do { ... } while (常量)` 的闭合 do-while。"""
-    out = []
-    for m in CONST_WHILE_RE.finditer(text):
-        k = m.start() - 1
-        while k >= 0 and text[k] in " \t\r\n\\":
-            k -= 1
-        if k >= 0 and text[k] == "}":
-            depth = 0
-            j = k
-            while j >= 0:
-                if text[j] == "}":
-                    depth += 1
-                elif text[j] == "{":
-                    depth -= 1
-                    if depth == 0:
-                        break
-                j -= 1
-            if j > 0 and re.search(r"\bdo\s*\\?\s*$",
-                                   text[:j].rstrip(" \t\r\n\\")):
-                continue
-        out.append(m)
-    return out
+    return [m for m in CONST_WHILE_RE.finditer(text)
+            if not _is_do_while_tail(text, m.start())]
 
 
 def _check_weakening_patterns(res, rel, stripped):
@@ -690,6 +720,28 @@ def _next_define_line(raw_lines, i):
     return start, line, i + 1
 
 
+def _parse_define(line):
+    md = re.match(
+        r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)"
+        r"(?:\(([^)]*)\))?[ \t]*(.*)$", line)
+    if not md:
+        return None
+    return md.group(1), md.group(2) is not None, (md.group(3) or "").strip()
+
+
+def _define_weakening_reasons(body):
+    bad = []
+    if CONST_IF_RE.search(body) or _const_while_matches(body):
+        bad.append("常量条件")
+    if WEAK_BOOL_RE.search(body):
+        bad.append("弱化布尔")
+    if re.search(r"\breturn\b", body):
+        bad.append("提前 return")
+    if re.search(r"\b(?:GTEST_SKIP|DISABLED_)", body):
+        bad.append("运行时跳过")
+    return bad
+
+
 def _check_define_weakening(res, rel, stripped):
     raw_lines = stripped.splitlines()
     i = 0
@@ -697,14 +749,10 @@ def _check_define_weakening(res, rel, stripped):
         start, line, i = _next_define_line(raw_lines, i)
         if not re.match(r"^[ \t]*#[ \t]*define\b", line):
             continue
-        md = re.match(
-            r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)"
-            r"(?:\(([^)]*)\))?[ \t]*(.*)$", line)
-        if not md:
+        parsed = _parse_define(line)
+        if not parsed:
             continue
-        name = md.group(1)
-        is_func = md.group(2) is not None
-        body = (md.group(3) or "").strip()
+        name, is_func, body = parsed
         # include guard 形态：#define X 无 body
         if not body and not is_func:
             continue
@@ -716,15 +764,7 @@ def _check_define_weakening(res, rel, stripped):
             continue
         # 无条件断言 helper 宏允许（如 STRICT_VALUE_EQ：所有机器执行同一断言集）；
         # 但宏内按常量条件执行/弱化/跳过/提前 return 一律禁止（= 隐藏裁剪）。
-        bad = []
-        if CONST_IF_RE.search(body) or _const_while_matches(body):
-            bad.append("常量条件")
-        if WEAK_BOOL_RE.search(body):
-            bad.append("弱化布尔")
-        if re.search(r"\breturn\b", body):
-            bad.append("提前 return")
-        if re.search(r"\b(?:GTEST_SKIP|DISABLED_)", body):
-            bad.append("运行时跳过")
+        bad = _define_weakening_reasons(body)
         if bad:
             res.add("R9", rel, start + 1,
                     "宏藏条件/弱化断言（#define %s 含 %s；断言宏不得按条件执行、"
@@ -737,11 +777,7 @@ _TRAILING_NOEXCEPT_RE = re.compile(
     r"\bnoexcept(?:\s*\([^()]*\))?\s*$")
 
 
-def _brace_kind(prev):
-    """按 `{` 之前文本判定块类别：fn（lambda/函数体）、class（局部类）、
-    block（TEST 体/控制块/初始化块）。用于区分真正的 TEST 提前 return 与
-    lambda/局部类方法内部 return。"""
-    text = prev.rstrip()
+def _strip_trailing_qualifiers(text):
     while True:
         m = _TRAILING_QUAL_RE.search(text)
         if m and m.start() < len(text):
@@ -752,38 +788,67 @@ def _brace_kind(prev):
             text = text[:m.start()].rstrip()
             continue
         break
+    return text
+
+
+def _matching_open_paren(text):
+    depth = 0
+    k = len(text) - 1
+    while k >= 0:
+        if text[k] == ")":
+            depth += 1
+        elif text[k] == "(":
+            depth -= 1
+            if depth == 0:
+                return k
+        k -= 1
+    return -1
+
+
+def _paren_brace_kind(text):
+    k = _matching_open_paren(text)
+    before = text[:k].rstrip() if k >= 0 else ""
+    wm = re.search(r"([A-Za-z_]\w*)$", before)
+    word = wm.group(1) if wm else ""
+    if word in _CTRL_WORDS:
+        return "block"
+    if before.endswith("]"):
+        return "fn"
+    if word == "throw" and before.endswith(")"):
+        return "fn"
+    if word in ("sizeof", "decltype", "alignof", "noexcept", "static_assert",
+                "return", "throw"):
+        return "block"
+    return "fn"
+
+
+def _brace_kind(prev):
+    """按 `{` 之前文本判定块类别：fn（lambda/函数体）、class（局部类）、
+    block（TEST 体/控制块/初始化块）。用于区分真正的 TEST 提前 return 与
+    lambda/局部类方法内部 return。"""
+    text = _strip_trailing_qualifiers(prev.rstrip())
     if not text:
         return "block"
     if text.endswith("]"):
         return "fn"
     if text.endswith(")"):
-        depth = 0
-        k = len(text) - 1
-        while k >= 0:
-            ch = text[k]
-            if ch == ")":
-                depth += 1
-            elif ch == "(":
-                depth -= 1
-                if depth == 0:
-                    break
-            k -= 1
-        before = text[:k].rstrip() if k >= 0 else ""
-        wm = re.search(r"([A-Za-z_]\w*)$", before)
-        word = wm.group(1) if wm else ""
-        if word in _CTRL_WORDS:
-            return "block"
-        if before.endswith("]"):
-            return "fn"
-        if word == "throw" and before.endswith(")"):
-            return "fn"
-        if word in ("sizeof", "decltype", "alignof", "noexcept", "static_assert",
-                    "return", "throw"):
-            return "block"
-        return "fn"
+        return _paren_brace_kind(text)
     if re.search(r"\b(?:struct|class|union)\b[^{};]*$", text):
         return "class"
     return "block"
+
+
+def _is_ident_char(ch):
+    return ch.isalnum() or ch == "_"
+
+
+def _returns_at(body, i):
+    if not body.startswith("return", i):
+        return False
+    if i > 0 and _is_ident_char(body[i - 1]):
+        return False
+    nxt = i + 6
+    return nxt >= len(body) or not _is_ident_char(body[nxt])
 
 
 def _check_early_returns(res, rel, stripped, test_bodies):
@@ -802,11 +867,7 @@ def _check_early_returns(res, rel, stripped, test_bodies):
                     stack.pop()
                 i += 1
                 continue
-            if (body.startswith("return", i)
-                    and (i == 0 or not (body[i - 1].isalnum()
-                                        or body[i - 1] == "_"))
-                    and (i + 6 >= n or not (body[i + 6].isalnum()
-                                            or body[i + 6] == "_"))):
+            if _returns_at(body, i):
                 if "fn" not in stack and "class" not in stack:
                     res.add("R9", rel, line_of(stripped, off + i),
                             "TEST 内禁止提前 return 跳过断言")
@@ -836,34 +897,34 @@ def _iter_define_defs(stripped):
             yield md.group(1), (md.group(3) or "")
 
 
-def _collect_asserting_symbols(root):
-    """收集「无条件断言 helper」符号：函数体/函数宏直接含断言或 static_assert，
-    或传递调用此类符号（本地 helper 函数/宏）。仅用于 R6：TEST 可以通过调用
-    本地 helper 获得断言；R9 仍禁止条件/弱化/空操作宏。"""
-    defs = []
-    for path in _walk_tests(root):
-        stripped = strip_code(read_text(path))
-        for m in _FUNC_HEAD_RE.finditer(stripped):
-            name = m.group(1)
-            if name in _CTRL_WORDS:
-                continue
-            i = m.end() - 1
-            depth = 0
-            j = i
-            n = len(stripped)
-            while j < n:
-                c = stripped[j]
-                if c == "{":
-                    depth += 1
-                elif c == "}":
-                    depth -= 1
-                    if depth == 0:
-                        j += 1
-                        break
+def _brace_slice(stripped, start):
+    depth = 0
+    j = start
+    n = len(stripped)
+    while j < n:
+        c = stripped[j]
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0:
                 j += 1
-            defs.append((name, stripped[i:j]))
-        for name, body in _iter_define_defs(stripped):
-            defs.append((name, body))
+                break
+        j += 1
+    return stripped[start:j]
+
+
+def _collect_defs_from_text(stripped, defs):
+    for m in _FUNC_HEAD_RE.finditer(stripped):
+        name = m.group(1)
+        if name in _CTRL_WORDS:
+            continue
+        defs.append((name, _brace_slice(stripped, m.end() - 1)))
+    for name, body in _iter_define_defs(stripped):
+        defs.append((name, body))
+
+
+def _closure_asserting(defs):
     symbols = set()
     changed = True
     while changed:
@@ -877,6 +938,16 @@ def _collect_asserting_symbols(root):
                 symbols.add(name)
                 changed = True
     return symbols
+
+
+def _collect_asserting_symbols(root):
+    """收集「无条件断言 helper」符号：函数体/函数宏直接含断言或 static_assert，
+    或传递调用此类符号（本地 helper 函数/宏）。仅用于 R6：TEST 可以通过调用
+    本地 helper 获得断言；R9 仍禁止条件/弱化/空操作宏。"""
+    defs = []
+    for path in _walk_tests(root):
+        _collect_defs_from_text(strip_code(read_text(path)), defs)
+    return _closure_asserting(defs)
 
 
 def _body_has_assertion(body, asserting):
@@ -1856,7 +1927,7 @@ def _selftest_clean_tree(tmp, checks):
 
 
 def _selftest_bad_scan(bad, checks):
-    """违规合成树：R1–R15 全类命中，核对 R1/R5/R6/R9/R10 细项。"""
+    """违规合成树：R1–R16 全类命中，核对 R1/R5/R6/R9/R10 细项。"""
     _build_bad_tree(bad)
     # HUNT-R3 回归：续行 include 细头必须命中 R1。
     write_text(os.path.join(bad, "tests/unit/demo/bad_cont_include_test.cpp"),
@@ -1936,7 +2007,7 @@ def _selftest_bad_edges(bad, bad_res, checks):
 
 
 def _selftest_bad_tree(tmp, checks):
-    """违规合成树：R1–R15 全类命中、逐条规则断言、--gate 退出 1。"""
+    """违规合成树：R1–R16 全类命中、逐条规则断言、--gate 退出 1。"""
     bad = os.path.join(tmp, "bad")
     bad_res = _selftest_bad_scan(bad, checks)
     _selftest_bad_edges(bad, bad_res, checks)

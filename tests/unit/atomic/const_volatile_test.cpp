@@ -34,6 +34,7 @@ TEST(AtomicConstVolatile, ConstObjectReadApis)
 }
 
 // volatile atomic<int>：C++14 volatile 重载完整操作族。
+// CONTRACT: atomic:A32
 TEST(AtomicConstVolatile, VolatileIntegralOperations)
 {
   volatile cxx14::atomic<int> a(1);

@@ -185,7 +185,8 @@ TEST(TypeIndexExplicitImplicit, NoBoolConversionButScalarObserversConvert)
 	const cxx14::size_t hash_value = ti.hash_code();
 	bool hash_bool = hash_value;
 	(void)hash_bool;
-	int hash_int = ti.hash_code();
+	EXPECT_TRUE((cxx14::is_convertible<cxx14::size_t, int>::value));
+	int hash_int = static_cast<int>(ti.hash_code());
 	(void)hash_int;
 
 	const ti_hash hasher = ti_hash();

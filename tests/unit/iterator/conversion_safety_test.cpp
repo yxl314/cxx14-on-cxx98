@@ -52,6 +52,37 @@ typedef ::std::istream& host_istream_ref;
 typedef ::std::ostream& host_ostream_ref;
 typedef ::std::streambuf* host_streambuf_ptr;
 
+// 隐式差值载体：验证迭代器算术/next/advance 对可隐式转换为 difference_type
+// 的实参开放（替代 double 实参，避免 MSVC /W4 对浮点→整型标准转换报 C4244；
+// double→difference_type 的标准可转换性另由 is_convertible 断言覆盖）。
+class implicit_distance
+{
+public:
+  explicit implicit_distance(double v) : value_(v) {}
+  operator cxx14::ptrdiff_t() const
+  {
+    return static_cast<cxx14::ptrdiff_t>(value_);
+  }
+
+private:
+  double value_;
+};
+
+// 隐式整型载体：验证流迭代器写入接受可隐式转换为 value_type 的实参
+// （替代 double 实参以避开 MSVC /W4 的 C4244；double→int 可转换性由断言覆盖）。
+class implicit_int
+{
+public:
+  explicit implicit_int(double v) : value_(v) {}
+  operator int() const
+  {
+    return static_cast<int>(value_);
+  }
+
+private:
+  double value_;
+};
+
 // 严格 move-only 元素：拷贝被私有化封闭，只能经 tag<T> 载体移动
 // （C++14 中对应已删除拷贝 + 移动构造的 move-only 类型）。
 class move_only_elem
@@ -250,8 +281,9 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
 
   ::std::ostringstream int_output;
   cxx14::ostream_iterator<int> int_writer(int_output);
-  double value_to_write = 5.7;
-  *int_writer = value_to_write;  // double -> int 标准转换后写出
+  EXPECT_TRUE((cxx14::is_convertible<double, int>::value));
+  const implicit_int value_to_write(5.7);
+  *int_writer = value_to_write;  // 可隐式转换为 int 的值经转换后写出
   EXPECT_EQ("5", int_output.str());
 
   ::std::ostringstream char_output;
@@ -280,9 +312,11 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
   const_move = cxx14::move_iterator<int *>(values + 1);
   EXPECT_EQ(20, *const_move);
 
-  // 迭代器算术/下标/混合比较的隐式转换（double -> difference_type）。
+  // 迭代器算术/下标/混合比较的隐式转换（可转换类型 -> difference_type）。
+  typedef cxx14::iterator_traits<int *>::difference_type diff_t;
+  EXPECT_TRUE((cxx14::is_convertible<double, diff_t>::value));
   cxx14::reverse_iterator<int *> reverse(values + 4);
-  double offset = 2.5;
+  const implicit_distance offset(2.5);
   cxx14::reverse_iterator<int *> from_offset = reverse + offset;
   EXPECT_TRUE(from_offset.base() == values + 2);
   cxx14::reverse_iterator<int *> from_left = offset + reverse;
@@ -307,10 +341,10 @@ TEST(IteratorConversions, ImplicitConversionsInExpressions)
 
   // next/advance 差值形参的隐式转换。
   int *position = values;
-  double next_step = 2.5;
+  const implicit_distance next_step(2.5);
   position = cxx14::next(position, next_step);
   EXPECT_TRUE(position == values + 2);
-  double advance_step = 1.5;
+  const implicit_distance advance_step(1.5);
   cxx14::advance(position, advance_step);
   EXPECT_TRUE(position == values + 3);
 }

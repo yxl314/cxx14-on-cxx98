@@ -5,7 +5,7 @@
 README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_purity.py`
 （`--gate` / `--selftest`）。
 
-## 1. 铁面规则（R1–R15，逐条对应门禁）
+## 1. 铁面规则（R1–R16，逐条对应门禁）
 
 - **R1 include 白名单**：只许公开聚合头（伞头 `cxx14/cxx14.hpp`、顶层公开头
   `cxx14/{version,cstdint,cstddef}.hpp`、模块聚合头 `cxx14/<m>/<m>.hpp`）、
@@ -80,7 +80,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
   （`fake_green_guard` 判 FAIL）。
 - 新增 `.cpp` 后重新 `cmake` 即可，无需改 `tests/CMakeLists.txt`。
 - 断言直接写在 `TEST` 体内，或经本地**无条件断言 helper**（函数/宏，含
-  assistant 生成的 helper）传递；helper 必须在 `tests/**` 内并同受 R1–R15
+  assistant 生成的 helper）传递；helper 必须在 `tests/**` 内并同受 R1–R16
   约束：所有机器无条件执行同一断言集，无平台/编译器/标准条件、无
   `GTEST_SKIP`/`DISABLED_`/空操作/弱化布尔、无 `if(常量)`/提前 `return`；
   含断言的宏须为函数式并实际求值实参；每个 TEST 至少一条直接或经 helper 的
@@ -130,7 +130,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
   由构建层语言能力门决定是否注册——支持 C++14 标准模式的机器注册并执行同一
   源码同一断言集，不支持 C++14 的机器不注册（不是跳过或弱化）。
 - **helper 与 assistant 规则**：本地 helper 函数/宏（含 assistant 生成的）与
-  直接断言同受 R1–R15；允许无条件断言 helper，禁止用 helper 隐藏平台/能力分支、
+  直接断言同受 R1–R16；允许无条件断言 helper，禁止用 helper 隐藏平台/能力分支、
   跳过、空操作或弱化；宏在 `tests/**` 内定义并受扫描（见 §2）。
 
 ## 5. 门禁（`CXX14_ENABLE_INFRA_TESTS=ON`）
@@ -138,7 +138,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
 | 门禁 | 作用 |
 | --- | --- |
 | `negative_tests` | `tests/negative/**` 必须编译失败 + NEG-EXPECT/NEG-LINE |
-| `test_purity_guard` | 本 README 的铁面规则 R1–R15（`tools/test_purity.py --gate`） |
+| `test_purity_guard` | 本 README 的铁面规则 R1–R16（`tools/test_purity.py --gate`） |
 | `contract_refs` | `docs/test-contract/*.md` A/B 行 ↔ `// CONTRACT:` 标记（unit/integration/cxx14；回归/负向/辅助 TU 不纳入覆盖） |
 | `fake_green_guard` | CTest 登记 ↔ 测试源对账；源全归属；无测试侧注入变量 |
 | `test_include_guard` | 只许公开聚合头 |

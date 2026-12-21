@@ -48,11 +48,7 @@ def _run_main(monkeypatch, argv):
     return tp.main()
 
 
-def _violations(src, rule, name="x_test.cpp", rel=None):
-    res = tp.ScanResult()
-    raw = src
-    stripped = tp.strip_code(raw)
-    rel = rel or ("tests/unit/move/" + name)
+def _dispatch_rule(res, rule, raw, stripped, rel):
     if rule == "R1" or rule == "R3" or rule == "R4":
         tp.check_includes(res, rel, raw)
     elif rule == "R2":
@@ -69,6 +65,14 @@ def _violations(src, rule, name="x_test.cpp", rel=None):
                             rel.startswith(STD14_DIR + "/"))
     elif rule == "R14":
         tp.check_internal_refs(res, rel, stripped)
+
+
+def _violations(src, rule, name="x_test.cpp", rel=None):
+    res = tp.ScanResult()
+    raw = src
+    stripped = tp.strip_code(raw)
+    rel = rel or ("tests/unit/move/" + name)
+    _dispatch_rule(res, rule, raw, stripped, rel)
     return res.violations[rule]
 
 
@@ -76,7 +80,7 @@ def _violations(src, rule, name="x_test.cpp", rel=None):
 # 基础对象
 # ---------------------------------------------------------------------------
 def test_scan_result_and_registry():
-    assert tp.RULE_IDS == tuple("R%d" % i for i in range(1, 16))
+    assert tp.RULE_IDS == tuple("R%d" % i for i in range(1, 17))
     assert [rid for rid, _t in tp.RULES] == list(tp.RULE_IDS)
     res = tp.ScanResult()
     assert res.total() == 0 and res.files_checked() == 0
@@ -284,13 +288,12 @@ def test_check_weakening_const_if_weak_bool_empty_assert():
     assert "常量条件" in text
     assert "弱化布尔式" in text
     assert "空断言" in text
-    assert "断言藏在宏里" in text
     assert "空宏/无操作宏" in text
 
 
 def test_check_weakening_hidden_assert_and_return():
     src = (
-        "#define WRAP(x) do { EXPECT_EQ(x, 1); } while (0)\n"
+        "#define WRAP(x) do { if (false) { EXPECT_EQ(x, 1); } } while (0)\n"
         "#define MULTI(a) \\\n"
         "  ASSERT_TRUE(a)\n"
         "void f() { }\n"
@@ -301,7 +304,7 @@ def test_check_weakening_hidden_assert_and_return():
     )
     bad = _violations(src, "R9")
     text = "\n".join(bad)
-    assert "断言藏在宏里" in text
+    assert "宏藏条件/弱化断言" in text
     assert "TEST 内禁止提前 return" in text
 
 
@@ -318,7 +321,7 @@ def test_check_gtest_clean_and_violations():
     noassert = "TEST(Demo, NoAssert) {\n  int x = 1;\n}\n"
     res = tp.ScanResult()
     tp.check_gtest(res, "tests/unit/move/x_test.cpp", noassert, noassert)
-    assert any("没有任何 EXPECT_*/ASSERT_*" in b for b in res.violations["R6"])
+    assert any("没有任何断言" in b for b in res.violations["R6"])
     main_src = "int main() { return 0; }\nTEST(D, A) { EXPECT_TRUE(1); }\n"
     res = tp.ScanResult()
     tp.check_gtest(res, "tests/unit/move/x_test.cpp", main_src, main_src)
@@ -615,7 +618,7 @@ def test_main_violation_manual_and_json(tmp_path, monkeypatch, capsys):
     assert payload["violations"] == payload["violations"]  # int
     assert payload["violations"] > 0
     assert payload["scope"]["std14_files"] == 3
-    assert len(payload["rules"]) == 15
+    assert len(payload["rules"]) == 16
     assert any(r["violations"] for r in payload["rules"])
 
 

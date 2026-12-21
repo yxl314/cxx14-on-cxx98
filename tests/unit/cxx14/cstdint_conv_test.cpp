@@ -297,9 +297,12 @@ TEST(CstdintConversion, ImplicitConversionBoundaries)
 TEST(CstdintConversion, ImplicitValuesMatchHost)
 {
   /* 隐式标准转换的值语义与宿主同型同值（无库级 explicit 限制） */
-  const double one_point_nine = 1.9;  /* 经变量走标准转换，避免字面量直转告警 */
-  const cxx14::int32_t i_from_double = one_point_nine;  /* 浮点→整型截断 */
-  const ::int32_t host_i = one_point_nine;
+  const double one_point_nine = 1.9;
+  /* 隐式可转换性由 check_conv_from_host_alias 的 is_convertible 断言覆盖；
+     运行期值用显式 cast，避免 MSVC /W4 对有意截断报 C4244（不关告警）。 */
+  const cxx14::int32_t i_from_double =
+      static_cast<cxx14::int32_t>(one_point_nine);  /* 浮点→整型截断 */
+  const ::int32_t host_i = static_cast< ::int32_t>(one_point_nine);
   EXPECT_EQ(host_i, i_from_double);
   EXPECT_EQ(1, i_from_double);
 

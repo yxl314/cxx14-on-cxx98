@@ -82,12 +82,13 @@ TEST(BitsetConversion, ReferenceAssignmentConversions)
   byte_bitset bits;
   bool flag = true;
   bool* flag_ptr = &flag;
+  const char letter = 'x';
 
   /* operator=(bool)：bool/int/char/double/指针（标准转换到 bool）/代理 */
   bits[1] = 1;              /* int -> bool */
   bits[2] = 0;
   bits[3] = true;
-  bits[4] = 'x';            /* char -> bool */
+  bits[4] = letter;         /* char -> bool（变量避免 MSVC C4305 字面量截断告警） */
   const double half = 0.5;  /* 经变量走标准转换，避免字面量直转的 -Wliteral-conversion */
   bits[5] = half;           /* double -> bool */
   bits[6] = (const char*)0; /* 空指针 -> bool=false */

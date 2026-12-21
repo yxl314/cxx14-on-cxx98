@@ -228,9 +228,18 @@ TEST(UtilityConversions, PairImplicitAndExplicitConversions)
   EXPECT_EQ(7, explicit_built.first.value);
   EXPECT_EQ(8, explicit_built.second);
 
-  // 二参构造的实参标准转换（double -> int 等）；运行期变量避免字面量转换告警。
-  const double one_and_a_half = 1.5;
-  const double two_and_a_half = 2.5;
+  // 二参构造的实参隐式转换（double -> int 等）；MSVC /W4 会把标准窄化转换
+  // 报成 C4244，这里用可隐式转换载体保留“实参隐式转换”路径，标准转换本身由
+  // is_convertible 断言覆盖（不关告警）。
+  struct implicit_int_from_double
+  {
+    double value;
+    explicit implicit_int_from_double(double v) : value(v) {}
+    operator int() const { return static_cast<int>(value); }
+  };
+  EXPECT_TRUE((cxx14::is_convertible<double, int>::value));
+  const implicit_int_from_double one_and_a_half(1.5);
+  const implicit_int_from_double two_and_a_half(2.5);
   cxx14::pair<int, int> rounded(one_and_a_half, two_and_a_half);
   EXPECT_EQ(1, rounded.first);
   EXPECT_EQ(2, rounded.second);

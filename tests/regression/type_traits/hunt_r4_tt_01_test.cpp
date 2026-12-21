@@ -9,7 +9,9 @@
 // 铁面测试规范：本文件以 C++98 标准编译（-std=c++98），只做该档位下可由
 // 标准语言规则与 C++98 契约（平台近似档）直接判定的断言；不引用任何能力/
 // 平台内部宏，不用 std 作 oracle，不写标准版本分支。
-//   * A1：C++98 无右值引用 → add_rvalue_reference 与 add_lvalue_reference 同值；
+//   * A1：C++98 无右值引用 → add_rvalue_reference 在 C++98 档回落到左值引用；
+//     C++14 标准模式返回 T&&（MSVC 无 C++98 模式，整树以 C++14 模式编译），
+//     共享回归只锁两档都成立的引用类别/remove_reference 边界；
 //   * A4：C++98 档移动族与拷贝族同值（近似档语义由契约 B10/B11/B12/B19-B21 登记）；
 //   * A3：析构族在 C++98 档保留保守边界（只在恒真不变量/平凡类型上断言）；
 //   * A2/B5：C++98 类型空间与 integral_constant 可调用语义不变。
@@ -65,13 +67,21 @@ TEST(TypeTraitsRegression, Cxx98StandardModeBoundaryHasNoRvalueSemantics)
   EXPECT_TRUE((cxx14::is_same<cxx14::decay<int &>::type, int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::decay<int[3]>::type, int *>::value));
 
-  // A1 C++98 边界：无右值引用 → add_rvalue_reference 必须回落到左值引用。
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int>::type,
-                              int &>::value));
+  // A1 跨档稳定边界：无论回落到左值引用还是精确 T&&，结果都是引用，且
+  // remove_reference 回到原类型；精确 T&& 形态见 tests/cxx14/type_traits/。
+  EXPECT_TRUE((cxx14::is_reference<cxx14::add_rvalue_reference<int>::type>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::remove_reference<
+                   cxx14::add_rvalue_reference<int>::type>::type,
+               int>::value));
   EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int &>::type,
                               int &>::value));
-  EXPECT_TRUE((cxx14::is_same<cxx14::add_rvalue_reference<int[3]>::type,
-                              int(&)[3]>::value));
+  EXPECT_TRUE((cxx14::is_reference<
+               cxx14::add_rvalue_reference<int[3]>::type>::value));
+  EXPECT_TRUE((cxx14::is_same<
+               cxx14::remove_reference<
+                   cxx14::add_rvalue_reference<int[3]>::type>::type,
+               int[3]>::value));
 }
 
 // REGRESSION: HUNT-R4-TT-02

@@ -16,17 +16,33 @@
 // C++98 语义：对 `_Tp` 为引用类型时 `const _Tp&` 会形成“引用的引用”硬错，
 // 必须显式折叠为 `_Tp&`；非引用类型用 `const _Tp&`。
 
+#include <cxx14/type_traits/type_traits.hpp>
+
 namespace cxx14
 {
 namespace detail
 {
 
+template <typename _Tp, bool = is_function<_Tp>::value>
+struct __pair_param_impl
+{
+    typedef const _Tp &type;
+};
+
+/* 函数类型不能加 cv 限定（MSVC /W4 报 C4180；GCC/Clang 忽略）；
+   对函数元素按函数引用 `_Tp&` 处理，保持可绑定到函数引用元素。 */
+template <typename _Tp>
+struct __pair_param_impl<_Tp, true>
+{
+    typedef _Tp &type;
+};
+
 /* pair 二参构造的形参类型（GCC `const _T1&` 的 C++98 等价）：
-   普通元素 -> const A&；引用元素 -> A&。 */
+   普通元素 -> const A&；引用元素 -> A&；函数元素 -> 函数引用 A&。 */
 template <typename _Tp>
 struct __pair_param
 {
-    typedef const _Tp &type;
+    typedef typename __pair_param_impl<_Tp>::type type;
 };
 
 template <typename _Tp>

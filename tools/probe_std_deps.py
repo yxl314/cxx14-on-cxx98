@@ -655,28 +655,12 @@ def degraded_compile_checks(repo_root, cxx, results, tmpdir):
     return
 
 
-S12_VOLATILE_FILES = (
-    "cxx14/atomic/atomic.hpp",
-    "cxx14/detail/atomic/atomic_futex.hpp",
-    "cxx14/smart_ptr/shared_ptr_atomic.hpp",
-    "cxx14/concurrency/future.hpp",
-    "cxx14/concurrency/shared_mutex.hpp",
-    "cxx14/concurrency/mutex.hpp",
-    "cxx14/concurrency/thread.hpp",
-    "cxx14/concurrency/condition_variable.hpp",
-)
-
 S12_NEGATIVES = (
     ("传 order 实参",
      '#include <cxx14/atomic/atomic.hpp>\n'
      'int main() { cxx14::atomic<int> __a; '
      '(void)__a.load(cxx14::memory_order_seq_cst); return 0; }\n',
      ("memory_order", "no matching", "too many arguments", "not a member")),
-    ("volatile 原子对象",
-     '#include <cxx14/atomic/atomic.hpp>\n'
-     'int main() { volatile cxx14::atomic<int> __a; '
-     '(void)__a.load(); return 0; }\n',
-     ("volatile", "discards qualifiers", "no matching", "deleted")),
     ("explicit 函数",
      '#include <cxx14/atomic/atomic.hpp>\n'
      'int main() { cxx14::atomic<int> __a; '
@@ -704,29 +688,18 @@ S12_POSITIVE_SOURCE = (
     "  cxx14::atomic_flag __f; if (__f.test_and_set()) return 6; __f.clear();\n"
     "  int __arr[2] = {0, 0}; cxx14::atomic<int*> __p(&__arr[0]);\n"
     "  __p.fetch_add(1); if (__p.load() != &__arr[1]) return 7;\n"
+    "  volatile cxx14::atomic<int> __v; __v.store(5);\n"
+    "  if (__v.load() != 5) return 8;\n"
+    "  volatile cxx14::atomic_flag __vf;\n"
+    "  if (__vf.test_and_set()) return 9; __vf.clear();\n"
     "  (void)cxx14::atomic_is_lock_free(&__i);\n"
     "  std::printf(\"SINGLE_ORDER_OK %d\\n\", __i.load());\n"
     "  return 0;\n"
     "}\n")
 
 
-def _volatile_hits(inc, rel):
-    """S12a：指定文件里词边界匹配的 volatile 命中（零容忍，无按行放行）。
-
-    词边界匹配保证 ``remove_volatile`` 等标识符不是 volatile 关键字，
-    旧实现用子串 "volatile" 会误报（B 类工具误报）。
-    """
-    path = os.path.join(inc, rel)
-    if not os.path.isfile(path):
-        return []
-    code = strip_code(open(path, encoding="utf-8", errors="replace").read())
-    return ["%s:%d volatile" % (rel, lineno)
-            for lineno, line in enumerate(code.splitlines(), 1)
-            if re.search(r"\bvolatile\b", line)]
-
-
 def _s12_static_scan(inc, inc_root):
-    """S12a：静态扫描 memory_order/explicit/fence 与指定文件 volatile。"""
+    """S12a：静态扫描 memory_order/explicit/fence；volatile 属 C++14 接口。"""
     banned_pat = re.compile(
         r"\bmemory_order[A-Za-z_]*\b|\batomic_[a-z_]+_explicit\b|"
         r"\batomic_thread_fence\b|\batomic_signal_fence\b")
@@ -738,8 +711,6 @@ def _s12_static_scan(inc, inc_root):
         for match in banned_pat.finditer(code):
             line = code.count("\n", 0, match.start()) + 1
             static_bad.append("%s:%d %s" % (rel, line, match.group(0)))
-    for rel in S12_VOLATILE_FILES:
-        static_bad.extend(_volatile_hits(inc, rel))
     return all_headers, static_bad
 
 
@@ -753,7 +724,7 @@ def _s12_negative_reason(name, rc, out, hints):
 
 
 def _s12_negatives(cxx, inc, tmpdir):
-    """S12b：负向编译用例（order/volatile/explicit/fence 必须失败）。"""
+    """S12b：负向编译用例（order/explicit/fence 必须失败）。"""
     neg_bad = []
     for name, body, hints in S12_NEGATIVES:
         tu = os.path.join(tmpdir, "s12_neg_%d.cpp" % len(neg_bad))
@@ -782,32 +753,31 @@ def _s12_positive(cxx, inc, tmpdir, results):
 
 
 def single_order_check(repo_root, cxx, results, tmpdir):
-    """S12：原子层「单一内存序 seq_cst + 去 volatile」政策门禁。
+    """S12：原子层「单一内存序 seq_cst + C++14 volatile 重载」政策门禁。
 
-    政策（用户 2026-12-01 决策 v1）：原子模块只提供 seq_cst 语义，删除
-    memory_order 类型/全部 order 形参/全部 *_explicit 函数/volatile 原子接口/
-    公开 fence。本检查三部分：
+    政策（用户 2026-12-01 决策 v1，1.1.4 补充 volatile）：原子模块只提供
+    seq_cst 语义，不提供 memory_order 类型/全部 order 形参/全部 *_explicit
+    函数/公开 fence；同时按 C++14 提供 volatile/const volatile 原子重载
+    （C++20 才废弃）。本检查三部分：
       1) 静态：头文件中不得出现 memory_order* 标识符、atomic_*_explicit 名称、
-         atomic_thread_fence/atomic_signal_fence；指定并发/原子文件中不得出现
-         volatile（零容忍：不存在 __asm__/remove_volatile/addressof 等按行放行）；
-      2) 负向编译：传 order 实参 / volatile 原子对象 / explicit 函数 / fence
-         必须编译失败；
-      3) 正向：新 API 冒烟程序编译、链接、运行通过。
+         atomic_thread_fence/atomic_signal_fence；
+      2) 负向编译：传 order 实参 / explicit 函数 / fence 必须编译失败；
+      3) 正向：新 API 与 volatile 原子重载冒烟程序编译、链接、运行通过。
     """
     inc = os.path.join(repo_root, "include")
     inc_root = os.path.join(inc, "cxx14")
-    label = "S12 原子层单序 seq_cst + 无 volatile（静态/负向/正向）"
+    label = "S12 原子层单序 seq_cst + volatile 重载（静态/负向/正向）"
     if not os.path.isdir(inc_root):
         results.add(label, "找不到 %s" % inc_root, False)
         return
     all_headers, static_bad = _s12_static_scan(inc, inc_root)
-    results.add("S12a 静态扫描（memory_order/explicit/fence/volatile=0）",
+    results.add("S12a 静态扫描（memory_order/explicit/fence=0）",
                 "头文件 %d 个；违例 %d 处（词边界匹配，remove_volatile 等标识符不误报）"
                 % (len(all_headers), len(static_bad)),
                 not static_bad, "；".join(static_bad[:6]),
                 klass=("A" if static_bad else "B"))
     neg_bad = _s12_negatives(cxx, inc, tmpdir)
-    results.add("S12b 负向编译（order/volatile/explicit/fence 必须失败）",
+    results.add("S12b 负向编译（order/explicit/fence 必须失败）",
                 "用例 %d 个；违例 %d 个" % (len(S12_NEGATIVES), len(neg_bad)),
                 not neg_bad, "；".join(neg_bad[:4]))
     _s12_positive(cxx, inc, tmpdir, results)

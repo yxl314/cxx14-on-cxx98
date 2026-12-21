@@ -90,6 +90,7 @@
 | A24 | 多线程安全性（数据竞争自由） | A | [intro.races] | 同一 atomic 对象并发 RMW/load/store 无数据竞争；seq_cst 发布-消费成立 | 并发测试用 mutex+condvar 确定性握手（禁止 sleep） | `unit/atomic/atomic_concurrency_test.cpp:TEST(AtomicConcurrency, ConcurrentFetchAddIsAtomic)`；`unit/atomic/atomic_concurrency_test.cpp:TEST(AtomicConcurrency, ConcurrentCompareExchangeNoLostUpdates)`；`unit/atomic/atomic_concurrency_test.cpp:TEST(AtomicConcurrency, AtomicFlagSpinlockMutualExclusion)`；`unit/atomic/atomic_concurrency_test.cpp:TEST(AtomicConcurrency, ConcurrentLoadStoreObservesWholeValues)`；`integration/xintegration_chrono_atomic_test.cpp:TEST(IntegrationChronoAtomic, AtomicCounterAcrossThreads)` | `[x]` |
 | A25 | `atomic<bool>` 无 fetch/算术成员（标准如此） | A | 29.6.6 注 | 误用必须编译失败 | 同标准 | `unit/atomic/atomic_basic_ops_test.cpp:TEST(AtomicBasicOps, BoolSpecializationHasNoFetchOrArithmeticMembers)` | `[x]` |
 | A26 | `atomic<T*>` 指针算术要求完整对象类型 | A | 29.6.6 + [expr.add] | `atomic<void*>`/函数/不完整类型指针的 fetch_add 必须编译失败 | 同标准（本库用编译期静态检查拒绝） | `unit/atomic/atomic_pointer_test.cpp:TEST(AtomicPointer, PointerArithmeticRequiresCompleteObjectType)` | `[x]` |
+| A32 | `volatile`/`const volatile` 原子成员与非成员重载（`atomic<T>`、`atomic<bool>`、`atomic<T*>`、`atomic_flag` 及 `atomic_*` 自由函数） | A | [atomics.types.operations] | C++14 提供 volatile 重载（1.1.1 补齐，1.1.4 保持）；C++20 才废弃 | 去 cv 后委托同一 seq_cst 原子后端，与 GCC 6.4 可观察语义一致 | `unit/atomic/const_volatile_test.cpp` | `[x]` |
 
 ### 1.7 B 类边界（已文档化，不判缺陷；逐条测试/登记）
 
@@ -129,7 +130,6 @@
 | D1 | `atomic_init` | D | C++20 移除；本库默认构造给出确定值 | `tests/negative/atomic/neg_atomic_init_not_provided.cpp` |
 | D2 | `ATOMIC_VAR_INIT` | D | C++20 移除（头注释标注） | 与 D1 同族：`tests/negative/atomic/neg_atomic_init_not_provided.cpp` 覆盖（同一删除批次的初始化族） |
 | D3 | `ATOMIC_FLAG_INIT` | D | C++20 移除；本库 flag 默认 clear（B2） | `tests/negative/atomic/neg_atomic_flag_init_not_provided.cpp` |
-| D4 | `volatile` 原子操作（`volatile atomic<T>` 的成员调用） | D | C++20 弃用/移除 volatile 原子访问 | `tests/negative/atomic/neg_volatile_atomic_store_not_provided.cpp` |
 | D5 | 拷贝构造 / 拷贝赋值 | D（标准要求不可拷贝） | [atomics.types.operations]：atomic 不可拷贝 | `tests/negative/atomic/neg_copy_constructor_private.cpp` |
 
 ---
@@ -139,10 +139,10 @@
 > **历史记录**：旧 `tests/unit/atomic/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module atomic`）。
 
-## 3. 负向测试清单（16 条，全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
+## 3. 负向测试清单（全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module atomic --cxx g++`
-> 结果：**14/14 PASS**（全部编译失败且诊断命中措辞无关正则；无 detail include、无编译器文案绑定）。
+> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 16 个源文件，下表登记主要契约点。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
 |---|---|---|---|---|
@@ -157,9 +157,8 @@
 | 9 | C7 atomic_char16_t 不提供 | `neg_atomic_char16_alias_not_provided.cpp` | 同上 | 编译失败 |
 | 10 | D3 ATOMIC_FLAG_INIT 不提供 | `neg_atomic_flag_init_not_provided.cpp` | `not declared/no member named/undeclared identifier/ATOMIC_FLAG_INIT` | 编译失败 |
 | 11 | D1 atomic_init 不提供 | `neg_atomic_init_not_provided.cpp` | `not declared/not a member/no member named/...` | 编译失败 |
-| 12 | D4 volatile 原子操作不提供 | `neg_volatile_atomic_store_not_provided.cpp` | `no matching function/discards.*qualifier/no viable/cannot convert` | 编译失败 |
-| 13 | D5 拷贝构造封印 | `neg_copy_constructor_private.cpp` | `private/within this context/no matching constructor/cannot convert` | 编译失败 |
-| 14 | C8 指针算术要求完整类型 | `neg_void_pointer_arithmetic_rejected.cpp` | `incomplete type/invalid use of incomplete/void` | 编译失败 |
+| 12 | D5 拷贝构造封印 | `neg_copy_constructor_private.cpp` | `private/within this context/no matching constructor/cannot convert` | 编译失败 |
+| 13 | C8 指针算术要求完整类型 | `neg_void_pointer_arithmetic_rejected.cpp` | `incomplete type/invalid use of incomplete/void` | 编译失败 |
 
 ---
 

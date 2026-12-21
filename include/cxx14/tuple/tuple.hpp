@@ -711,7 +711,7 @@ template <typename _To, typename _A>
 struct __tuple_hybrid_first_ok<_To, _A, false>
     : integral_constant<
           bool,
-          __tuple_direct_init<_To, const _A &>::value &&
+          __tuple_direct_init<_To, typename __pair_param<_A>::type>::value &&
               __pair_implicitly_convertible_from<_To, _A>::value>
 {
 };
