@@ -47,3 +47,8 @@
 
 - A 类接口逐行复审与 bug 修复后，口径更新为 **A1468 / B1584 / C297 / D652 = 4001**（14 行 A→B 降级登记）。
 - 详见 [`api-surface/classification-1.0.7.md`](api-surface/classification-1.0.7.md) 与 [`../1.0.7报告.md`](../1.0.7报告.md)；1.0.3/1.0.5 历史口径保留在原文件（`classification-summary.md`、`classification-1.0.5.md`）。
+
+## 1.1.8 当前口径（2026-12-22）
+
+- 各模块文档的契约行数（A/B/C/D）、测试计数（`tests/unit/`、`tests/cxx14/`、`tests/negative/`）与 1.1.8 结论，以 [`../test-contract/`](../test-contract/README.md) 与 `docs/验证/1.1.8/<模块>.md` 为准（18 篇报告已交付：16/17 公开模块 + `cstddef`/`cstdint` 两个顶层模块；`functional` 的 1.1.8 复核截至本次清理尚未交付，`detail` 无独立报告，文档不引用其 1.1.8 结论）。
+- 1.0.6（A1482/B1570/C297/D652）与 1.0.7（A1468/B1584/C297/D652）的 4001 行口径为发布时历史快照，保留于 `api-comparison/`、`api-surface/`。

@@ -1,227 +1,136 @@
-# concurrency 模块覆盖率例外登记（v9 审计收口；行锚点格式）
+# concurrency 模块覆盖率例外登记（1.1.8 重建；task-206；行锚点格式）
 # 格式：<include 相对路径>:<行号> sha=<12hex 源码行锚点> [分类] 理由
 # 锚点由 tools/coverage_report.py 逐条校验：源码行变化 → 门禁 FAIL，须人工复核后重新登记（禁止只改行号）。
-# 分类口径（仅允许以下类别；逐条理由见 docs/test-contract/<模块>.md 或审计表）：
-#   [EH              ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
-#   [defensive       ] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
-#   [platform        ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
-#   [UB              ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
-#   [measurement     ] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
+# 分类口径（仅允许以下类别；逐条理由见本文件条目）：
+#   [EH       ] EH/landing-pad：可抛函数签名行 / 花括号收尾行 / 调用点异常清理边 —— gcov 行映射与 -O0 异常记账伪影（函数体行已覆盖）
+#   [defensive] defensive：合法前置条件下不可达的防御分支（空区间守卫、冗余短路、noreturn 之后的 abort/terminate、安全 bool 占位）
+#   [platform ] platform：本平台未编译/未实例化的平台后端，或 OS 调用失败（资源耗尽）才可达的错误路径
+#   [UB       ] UB：违反公开前置条件（越界/双所有权/不等分配器 swap 等）才可达
+#   [measurement] measurement：测量伪影（lcov 跨实例化块号合并、编译期常量臂、死亡测试子进程不写 gcda、gcov 未发 DA）
 #   [nondeterministic] nondeterministic：仅并发竞争时可达的重试臂，单线程确定性用例无法构造
-# 本文件共 203 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
+#
+# 1.1.8 重建说明（task-206）：旧登记基于 1.0.8 源码/1.0.8 测试集，190 条行锚点已失效（行号与源码内容均漂移），按当前源码语义逐条复核重写。
+# 重建命令：ctest -R concurrency（/tmp/w118b7/cov-build，Release+CXX14_ENABLE_COVERAGE=ON，28/28 PASS）→
+#   python3 tools/coverage_report.py --repo . --build-dir /tmp/w118b7/cov-build --module concurrency --gate（lcov 后端）。
+#   重建后原始未覆盖：81 行 / 106 分支项（行 2208/2289=96.46%，分支 296/402=73.63%；concurrency.hpp 仅 nodata 不计）。
+#   本文件登记 106 条：81 条未覆盖行 + 25 条仅分支行（行已覆盖、分支臂例外）；本基线不含已覆盖行的冗余登记。
+# 1.1.8 新覆盖说明：_M_reset() 改用 _Task_state_reset 的 tag 载体重载后，8 个 arity 的 allocator-aware
+#   _Task_state(allocator_arg, a, tag<_Fn>) 构造（1..8 元，32 行）首次实例化进分母；已由 tests/unit/concurrency/allocator_aware_test.cpp
+#   的 ZeroToEightArities 对 t0..t8 各 reset()+调用+get() 真实执行覆盖（未登记为例外）。
+# 本文件共 106 条；由 tools/coverage_report.py --gate 维护（删除/新增必须有覆盖证据）。
 
 ## cxx14/concurrency/condition_variable.hpp
-cxx14/concurrency/condition_variable.hpp:211 sha=5522989d8b10 [EH] 可抛函数签名行 EH 行映射（函数体行已覆盖）
-cxx14/concurrency/condition_variable.hpp:214 sha=0eeb101b81b7 [platform] notify_one 的 pthread 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/condition_variable.hpp:215 sha=c1c7360598c0 [platform] notify_one 的 pthread 调用失败才可达（__throw_system_error）
-cxx14/concurrency/condition_variable.hpp:219 sha=20297f1616ed [EH] 可抛函数签名行 EH 行映射（函数体行已覆盖）
-cxx14/concurrency/condition_variable.hpp:222 sha=0eeb101b81b7 [platform] notify_all 的 pthread 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/condition_variable.hpp:223 sha=c1c7360598c0 [platform] notify_all 的 pthread 调用失败才可达
-cxx14/concurrency/condition_variable.hpp:227 sha=ef7cc6a46624 [EH] 可抛函数签名行 EH 行映射（函数体行已覆盖）
-cxx14/concurrency/condition_variable.hpp:231 sha=0eeb101b81b7 [platform] wait 的 pthread 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/condition_variable.hpp:232 sha=c1c7360598c0 [platform] wait 的 pthread 调用失败才可达
-cxx14/concurrency/condition_variable.hpp:363 sha=2bd62a432cc9 [platform] _Unlock 析构中的 uncaught_exception() 分支：只有 cond wait/lock 抛异常（OS 错误）时才为真
-cxx14/concurrency/condition_variable.hpp:366 sha=a48819e735be [EH] 展开期回锁行：仅 _M_cond.wait 抛异常展开时执行（其它行已覆盖）
-cxx14/concurrency/condition_variable.hpp:367 sha=8e8a5933ec53 [EH] 展开期回锁的 catch(...) 入口：仅 lock 失败且正在展开时才经过
-cxx14/concurrency/condition_variable.hpp:385 sha=14b7018b7ea4 [EH] 可抛函数签名行 EH 行映射（函数体行已覆盖）
-cxx14/concurrency/condition_variable.hpp:392 sha=a7552e4443d8 [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
+cxx14/concurrency/condition_variable.hpp:223 sha=0eeb101b81b7 [platform] notify_one 的错误码非 0 分支（native_cond_signal 失败，OS 错误路径）
+cxx14/concurrency/condition_variable.hpp:224 sha=c1c7360598c0 [platform] notify_one 的 native_cond_signal 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:231 sha=0eeb101b81b7 [platform] notify_all 的错误码非 0 分支（native_cond_broadcast 失败，OS 错误路径）
+cxx14/concurrency/condition_variable.hpp:232 sha=c1c7360598c0 [platform] notify_all 的 native_cond_broadcast 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:240 sha=0eeb101b81b7 [platform] wait 的错误码非 0 分支（native_cond_wait 失败，OS 错误路径）
+cxx14/concurrency/condition_variable.hpp:241 sha=c1c7360598c0 [platform] wait 的 native_cond_wait 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/condition_variable.hpp:439 sha=8e8a5933ec53 [EH] condition_variable_any::wait_until 调用点异常清理边：仅 _M_cond.wait_until 抛异常（传入 Clock::now()/时间换算失败）时进入；正常路径 437 行已覆盖
+cxx14/concurrency/condition_variable.hpp:442 sha=2688a1799ad4 [EH] 展开回滚块：释放内部互斥量（仅 439 异常路径执行）
+cxx14/concurrency/condition_variable.hpp:444 sha=cd1b3efb1b54 [EH] 展开回滚块：重取用户锁（仅 439 异常路径执行）
+cxx14/concurrency/condition_variable.hpp:445 sha=8e8a5933ec53 [EH] 展开回滚块内重取用户锁失败的 catch(...) 入口（仅 439 异常路径执行）
+cxx14/concurrency/condition_variable.hpp:447 sha=e933bab0d4cb [EH] 展开回滚块收尾重抛原异常（仅 439 异常路径执行）
 
 ## cxx14/concurrency/future.hpp
-cxx14/concurrency/future.hpp:154 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:613 sha=50d2fe2c83ca [defensive] 空析构/销毁钩子体（状态销毁由 shared_ptr 删除器统一完成，该钩子无调用点）
-cxx14/concurrency/future.hpp:634 sha=8c4fc8736aa1 [EH] 状态基类构造函数签名行（gcov 把可抛构造入口 EH 记账到签名行，构造体已覆盖）
-cxx14/concurrency/future.hpp:771 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:824 sha=50d2fe2c83ca [defensive] 空析构/销毁钩子体（状态销毁由 shared_ptr 删除器统一完成，该钩子无调用点）
-cxx14/concurrency/future.hpp:833 sha=50d2fe2c83ca [defensive] 空析构/销毁钩子体（状态销毁由 shared_ptr 删除器统一完成，该钩子无调用点）
-cxx14/concurrency/future.hpp:850 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1355 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1436 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1517 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1598 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1679 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1760 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1841 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:1922 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2003 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2015 sha=56f16bb4a50b [defensive] _Join_thread::operator()：_M_thread 在 async 状态下恒 joinable（call_once 单次 join），false 臂防御性
-cxx14/concurrency/future.hpp:2247 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2266 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2311 sha=dc6988a5cd6d [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2414 sha=9d6a690b030e [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2461 sha=577d92bcf669 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2488 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2500 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2512 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2558 sha=6bcaa7ec7836 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2566 sha=5ef29bc7ca12 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2573 sha=d1a1a5fdbd5d [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2600 sha=88dcc9efe3f8 [EH] tag 移动构造签名行 throw() 的 gcov EH 行映射（函数体成员移动行已覆盖；throw() 无抛分支）
-cxx14/concurrency/future.hpp:2694 sha=88dcc9efe3f8 [EH] tag 移动构造签名行 throw() 的 gcov EH 行映射（函数体成员移动行已覆盖；throw() 无抛分支）
-cxx14/concurrency/future.hpp:2778 sha=88dcc9efe3f8 [EH] tag 移动构造签名行 throw() 的 gcov EH 行映射（函数体成员移动行已覆盖；throw() 无抛分支）
-cxx14/concurrency/future.hpp:2865 sha=6bcaa7ec7836 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2873 sha=7302bf0f7cb7 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2880 sha=a506cac665f3 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:2989 sha=0b094ac23083 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3089 sha=0b094ac23083 [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3819 sha=56ea90d6ffdc [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3825 sha=cae4df49af0c [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3831 sha=31cef25c7543 [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3828 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3847 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3854 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3861 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3868 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3875 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3882 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3889 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3896 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3903 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3919 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:3921 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:3922 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:3923 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:3939 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:3955 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:3957 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:3958 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:3959 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:3984 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4001 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4003 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4004 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4005 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4021 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4037 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4039 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4040 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4041 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4057 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4073 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4075 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4076 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4077 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4093 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4109 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4111 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4112 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4113 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4129 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4145 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4147 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4148 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4149 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4165 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4181 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4183 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4184 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4185 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4201 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4217 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4219 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4220 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4221 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4263 sha=b786edd0ffa0 [platform] async 线程创建失败（system_error，OS 资源耗尽）才进入的 catch 块
-cxx14/concurrency/future.hpp:4265 sha=edc125bdc02b [platform] 线程创建失败的错误码判定（resource_unavailable_try_again 重试/回退 deferred）
-cxx14/concurrency/future.hpp:4266 sha=d8f251e563ec [EH] 线程创建失败判定中的可抛表达式记账行（正常路径不经过）
-cxx14/concurrency/future.hpp:4267 sha=e933bab0d4cb [platform] 非 resource_unavailable_try_again 或非 deferred 策略时重抛（OS 错误路径）
-cxx14/concurrency/future.hpp:4268 sha=c2b7df6201fd [EH] gcov 行映射伪影：该签名/收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4294 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4302 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 行映射把可抛函数返回路径 EH landing-pad 记到收尾行（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4320 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4328 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4347 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4355 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4375 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4383 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4404 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4412 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4434 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4442 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4465 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4473 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4497 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4505 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4530 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4538 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4556 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4564 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4572 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4580 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4588 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4596 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4604 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4612 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4620 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4637 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4645 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4653 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4661 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4669 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4677 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4685 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4693 sha=c2b7df6201fd [EH] 函数签名/收尾行 gcov EH 行映射（函数体其余行已覆盖）
+cxx14/concurrency/future.hpp:160 sha=c2b7df6201fd [EH] 函数/代码块收尾行：gcov 把可抛返回路径 EH landing-pad 记到收尾行（__future_category::message 函数体其余行已覆盖）
+cxx14/concurrency/future.hpp:672 sha=81cd57f9a8e1 [defensive] 空销毁钩子体（_Result<_Res> 值存储由 shared_ptr 删除器统一完成，该钩子无调用点）
+cxx14/concurrency/future.hpp:907 sha=c4d3398c1180 [defensive] 未被选中的内部重载签名行：cxx14::move 返回 tag/rvalue 载体，_M_reset 恒选 _M_make(const tag<_Fn>&)（901/903 已覆盖），(const _Fn&) 重载无调用点
+cxx14/concurrency/future.hpp:909 sha=6e25fafaeba0 [defensive] 未被选中的内部重载函数体：_M_reset 恒走 tag 重载，(const _Fn&) 重载无调用点
+cxx14/concurrency/future.hpp:930 sha=81cd57f9a8e1 [defensive] 空销毁钩子体（_Result<_Res&> 引用结果存储由 shared_ptr 删除器统一完成，该钩子无调用点）
+cxx14/concurrency/future.hpp:939 sha=81cd57f9a8e1 [defensive] 空销毁钩子体（_Result<void> 无结果存储，shared_ptr 删除器统一销毁，该钩子无调用点）
+cxx14/concurrency/future.hpp:2148 sha=56f16bb4a50b [defensive] _Join_thread::operator()：_M_thread 在 async 状态下恒 joinable（call_once 单次 join），false 臂不可达
+cxx14/concurrency/future.hpp:4107 sha=b786edd0ffa0 [platform] 0 元 async(launch, _Fn) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4109 sha=edc125bdc02b [platform] 0 元 async(launch, _Fn) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4110 sha=d8f251e563ec [EH] 0 元 async(launch, _Fn) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4111 sha=e933bab0d4cb [platform] 0 元 async(launch, _Fn) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4118 sha=c2b7df6201fd [EH] if (!__state) 块收尾行：gcov 把延迟状态创建路径的 EH landing-pad 记账到块收尾行（4114/4116/4117 已覆盖）
+cxx14/concurrency/future.hpp:4143 sha=b786edd0ffa0 [platform] 1 元 async(launch, _Fn, _A0) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4145 sha=edc125bdc02b [platform] 1 元 async(launch, _Fn, _A0) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4146 sha=d8f251e563ec [EH] 1 元 async(launch, _Fn, _A0) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4147 sha=e933bab0d4cb [platform] 1 元 async(launch, _Fn, _A0) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4189 sha=b786edd0ffa0 [platform] 2 元 async(launch, _Fn, _A0, _A1) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4191 sha=edc125bdc02b [platform] 2 元 async(launch, _Fn, _A0, _A1) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4192 sha=d8f251e563ec [EH] 2 元 async(launch, _Fn, _A0, _A1) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4193 sha=e933bab0d4cb [platform] 2 元 async(launch, _Fn, _A0, _A1) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4225 sha=b786edd0ffa0 [platform] 3 元 async(launch, _Fn, _A0.._A2) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4227 sha=edc125bdc02b [platform] 3 元 async(launch, _Fn, _A0.._A2) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4228 sha=d8f251e563ec [EH] 3 元 async(launch, _Fn, _A0.._A2) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4229 sha=e933bab0d4cb [platform] 3 元 async(launch, _Fn, _A0.._A2) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4261 sha=b786edd0ffa0 [platform] 4 元 async(launch, _Fn, _A0.._A3) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4263 sha=edc125bdc02b [platform] 4 元 async(launch, _Fn, _A0.._A3) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4264 sha=d8f251e563ec [EH] 4 元 async(launch, _Fn, _A0.._A3) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4265 sha=e933bab0d4cb [platform] 4 元 async(launch, _Fn, _A0.._A3) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4297 sha=b786edd0ffa0 [platform] 5 元 async(launch, _Fn, _A0.._A4) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4299 sha=edc125bdc02b [platform] 5 元 async(launch, _Fn, _A0.._A4) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4300 sha=d8f251e563ec [EH] 5 元 async(launch, _Fn, _A0.._A4) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4301 sha=e933bab0d4cb [platform] 5 元 async(launch, _Fn, _A0.._A4) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4333 sha=b786edd0ffa0 [platform] 6 元 async(launch, _Fn, _A0.._A5) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4335 sha=edc125bdc02b [platform] 6 元 async(launch, _Fn, _A0.._A5) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4336 sha=d8f251e563ec [EH] 6 元 async(launch, _Fn, _A0.._A5) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4337 sha=e933bab0d4cb [platform] 6 元 async(launch, _Fn, _A0.._A5) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4369 sha=b786edd0ffa0 [platform] 7 元 async(launch, _Fn, _A0.._A6) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4371 sha=edc125bdc02b [platform] 7 元 async(launch, _Fn, _A0.._A6) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4372 sha=d8f251e563ec [EH] 7 元 async(launch, _Fn, _A0.._A6) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4373 sha=e933bab0d4cb [platform] 7 元 async(launch, _Fn, _A0.._A6) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4405 sha=b786edd0ffa0 [platform] 8 元 async(launch, _Fn, _A0.._A7) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4407 sha=edc125bdc02b [platform] 8 元 async(launch, _Fn, _A0.._A7) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4408 sha=d8f251e563ec [EH] 8 元 async(launch, _Fn, _A0.._A7) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4409 sha=e933bab0d4cb [platform] 8 元 async(launch, _Fn, _A0.._A7) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
+cxx14/concurrency/future.hpp:4451 sha=b786edd0ffa0 [platform] 变参 async(launch, _Fn, _Args...) 线程创建失败（_S_make_async_state 抛 system_error，OS 线程资源不足）才进入的 catch 块
+cxx14/concurrency/future.hpp:4453 sha=edc125bdc02b [platform] 变参 async(launch, _Fn, _Args...) catch 内错误码判定：仅线程创建失败时进入，判 __e.code() != resource_unavailable_try_again（OS 资源耗尽错误码）
+cxx14/concurrency/future.hpp:4454 sha=d8f251e563ec [EH] 变参 async(launch, _Fn, _Args...) 可抛表达式/条件记账行：仅 catch 进入时求值；6 个分支为内联调用点（error_code 比较/位运算）记账，正常路径不经过
+cxx14/concurrency/future.hpp:4455 sha=e933bab0d4cb [platform] 变参 async(launch, _Fn, _Args...) 非 resource_unavailable_try_again（或未带 deferred 策略）时重抛（OS 线程创建失败路径）
 
 ## cxx14/concurrency/mutex.hpp
-cxx14/concurrency/mutex.hpp:89 sha=0eeb101b81b7 [platform] pthread mutex 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/mutex.hpp:90 sha=c1c7360598c0 [platform] pthread lock 失败才可达（__throw_system_error）
-cxx14/concurrency/mutex.hpp:159 sha=0eeb101b81b7 [platform] pthread mutex 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/mutex.hpp:160 sha=c1c7360598c0 [platform] pthread try_lock 失败才可达（__throw_system_error）
-cxx14/concurrency/mutex.hpp:250 sha=0eeb101b81b7 [platform] pthread mutex 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/mutex.hpp:251 sha=c1c7360598c0 [platform] pthread unlock 失败才可达（__throw_system_error）
-cxx14/concurrency/mutex.hpp:318 sha=0eeb101b81b7 [platform] pthread mutex 调用返回错误码才进入（OS/资源耗尽路径）；正常环境恒 0
-cxx14/concurrency/mutex.hpp:319 sha=c1c7360598c0 [platform] pthread try_lock_for 内部 失败才可达（__throw_system_error）
-cxx14/concurrency/mutex.hpp:493 sha=d22ca48ba4d6 [EH] unique_lock tag 赋值签名行 EH 行映射（函数体已覆盖）
-cxx14/concurrency/mutex.hpp:573 sha=ff1c05c27530 [platform] _M_device 分支：POSIX/Linux 下互斥量非 device 路径（MSVC/设备互斥量平台路径），本平台不执行
-cxx14/concurrency/mutex.hpp:606 sha=15abc53e09ae [defensive] C++98 安全 bool 占位成员（只取地址、无调用点；函数体永不执行）
+cxx14/concurrency/mutex.hpp:138 sha=0eeb101b81b7 [platform] mutex::lock 错误码非 0 分支（native_mutex_lock 失败，OS 错误路径）
+cxx14/concurrency/mutex.hpp:139 sha=c1c7360598c0 [platform] mutex::lock 的 native_mutex_lock 返回错误码才进入（OS 错误/资源耗尽路径；正常环境恒 0）
+cxx14/concurrency/mutex.hpp:208 sha=0eeb101b81b7 [platform] recursive_mutex::lock 错误码非 0 分支（native_recursive_mutex_lock 失败，OS 错误路径）
+cxx14/concurrency/mutex.hpp:209 sha=c1c7360598c0 [platform] recursive_mutex::lock 的 native_recursive_mutex_lock 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/mutex.hpp:299 sha=0eeb101b81b7 [platform] timed_mutex::lock 错误码非 0 分支（native_mutex_lock 失败，OS 错误路径）
+cxx14/concurrency/mutex.hpp:300 sha=c1c7360598c0 [platform] timed_mutex::lock 的 native_mutex_lock 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/mutex.hpp:367 sha=0eeb101b81b7 [platform] recursive_timed_mutex::lock 错误码非 0 分支（native_recursive_mutex_lock 失败，OS 错误路径）
+cxx14/concurrency/mutex.hpp:368 sha=c1c7360598c0 [platform] recursive_timed_mutex::lock 的 native_recursive_mutex_lock 返回错误码才进入（OS 错误路径；正常环境恒 0）
+cxx14/concurrency/mutex.hpp:542 sha=d4024128de29 [EH] unique_lock tag 赋值可抛签名行（CXX14_DETAIL_NOEXCEPT）gcov 行映射：函数体 543-548 已覆盖
+cxx14/concurrency/mutex.hpp:622 sha=ff1c05c27530 [defensive] unique_lock::unlock 中 else if (_M_device) 的空指针臂：_M_owns 为真蕴含 _M_device 非空（构造先置 _M_device 再定 _M_owns；release/移动源同时清二者），仅 owning 状态进入
+cxx14/concurrency/mutex.hpp:655 sha=8f692db193a5 [defensive] C++98 安全 bool 占位成员 _Bool_dummy（仅取成员指针地址，无调用点）
 
 ## cxx14/concurrency/shared_mutex.hpp
-cxx14/concurrency/shared_mutex.hpp:65 sha=16a0ddc82822 [platform] pthread rwlock 返回 ENOMEM 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:66 sha=a4f7def36f56 [platform] pthread rwlock 失败映射为 not_enough_memory（OS 错误路径）
-cxx14/concurrency/shared_mutex.hpp:67 sha=a1ffe4642bc1 [platform] pthread rwlock 返回 EAGAIN 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:68 sha=2061a3428141 [platform] pthread rwlock 失败映射为 resource_unavailable_try_again（OS 错误路径）
-cxx14/concurrency/shared_mutex.hpp:69 sha=699623981034 [platform] pthread rwlock 返回 EPERM 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:70 sha=97bed7cb1f52 [platform] pthread rwlock 失败映射为 operation_not_permitted（OS 错误路径）
-cxx14/concurrency/shared_mutex.hpp:83 sha=06adf62637a4 [platform] pthread rwlock 返回 EDEADLK 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:84 sha=7597a8445e74 [platform] pthread rwlock 失败映射为 resource_deadlock_would_occur（OS 错误路径）
-cxx14/concurrency/shared_mutex.hpp:112 sha=b6b81546f0fb [platform] pthread rwlock 返回 EAGAIN 重试 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:113 sha=06adf62637a4 [platform] pthread rwlock 返回 EDEADLK 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:114 sha=7597a8445e74 [platform] pthread rwlock 失败映射为 resource_deadlock_would_occur（OS 错误路径）
-cxx14/concurrency/shared_mutex.hpp:123 sha=1fa9b0e761c0 [platform] pthread rwlock 返回 EBUSY/EAGAIN 才进入（OS 错误/资源耗尽路径）
-cxx14/concurrency/shared_mutex.hpp:309 sha=f0cbb5f1a03c [EH] shared_lock tag 赋值签名行 EH 行映射（函数体已覆盖）
-cxx14/concurrency/shared_mutex.hpp:411 sha=15abc53e09ae [defensive] C++98 安全 bool 占位成员（只取地址、无调用点）
+cxx14/concurrency/shared_mutex.hpp:94 sha=16a0ddc82822 [platform] rwlock_init 返回 ENOMEM 分支（OS 资源耗尽路径）
+cxx14/concurrency/shared_mutex.hpp:95 sha=a4f7def36f56 [platform] __shared_mutex_pthread 构造 rwlock_init 返回 ENOMEM 时抛 not_enough_memory（OS 资源耗尽路径）
+cxx14/concurrency/shared_mutex.hpp:96 sha=a1ffe4642bc1 [platform] rwlock_init 返回 EAGAIN 分支（OS 资源耗尽路径）
+cxx14/concurrency/shared_mutex.hpp:97 sha=2061a3428141 [platform] rwlock_init 返回 EAGAIN 时抛 resource_unavailable_try_again（OS 资源耗尽路径）
+cxx14/concurrency/shared_mutex.hpp:98 sha=699623981034 [platform] rwlock_init 返回 EPERM 分支（OS 错误路径）
+cxx14/concurrency/shared_mutex.hpp:99 sha=97bed7cb1f52 [platform] rwlock_init 返回 EPERM 时抛 operation_not_permitted（OS 错误路径）
+cxx14/concurrency/shared_mutex.hpp:112 sha=06adf62637a4 [platform] wrlock 返回 EDEADLK 分支（OS 错误检测路径）
+cxx14/concurrency/shared_mutex.hpp:113 sha=7597a8445e74 [platform] lock() 中 native_rwlock_wrlock 返回 EDEADLK 时抛 resource_deadlock_would_occur（OS 错误检测路径）
+cxx14/concurrency/shared_mutex.hpp:141 sha=b6b81546f0fb [platform] lock_shared 中 rdlock 返回 EAGAIN 的重试循环臂（读锁数达 POSIX 上限，OS 资源耗尽路径）
+cxx14/concurrency/shared_mutex.hpp:142 sha=06adf62637a4 [platform] rdlock 返回 EDEADLK 分支（OS 错误检测路径）
+cxx14/concurrency/shared_mutex.hpp:143 sha=7597a8445e74 [platform] lock_shared() 中 native_rwlock_rdlock 返回 EDEADLK 时抛 resource_deadlock_would_occur（OS 错误检测路径）
+cxx14/concurrency/shared_mutex.hpp:152 sha=1fa9b0e761c0 [platform] try_lock_shared 中 EAGAIN 臂（读锁数达 POSIX 上限，OS 资源耗尽路径）；EBUSY 臂已覆盖
+cxx14/concurrency/shared_mutex.hpp:324 sha=2a83c3f5394b [defensive] ~shared_lock 中 _M_owns && _M_pm != 0 的 _M_pm==0 臂：_M_owns 真蕴含 _M_pm 非空（类不变式；R23 GCC15 -O3 值域传播告警抑制守卫）
+cxx14/concurrency/shared_mutex.hpp:338 sha=292ed00e3bd4 [EH] shared_lock tag 赋值可抛签名行（CXX14_DETAIL_NOEXCEPT）gcov 行映射：函数体 340-348 已覆盖
+cxx14/concurrency/shared_mutex.hpp:364 sha=cfabc4b8c3ed [defensive] lock() 中 R23 判空守卫 __pm==0 真臂：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:365 sha=97bed7cb1f52 [defensive] lock() 中 R23 判空守卫 __pm==0 的抛点：_M_lockable() 已先对默认构造（_M_pm==0）抛错，语义不可达
+cxx14/concurrency/shared_mutex.hpp:375 sha=cfabc4b8c3ed [defensive] try_lock() 中 R23 判空守卫 __pm==0 真臂：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:376 sha=97bed7cb1f52 [defensive] try_lock() 中 R23 判空守卫抛点：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:386 sha=cfabc4b8c3ed [defensive] try_lock_for() 中 R23 判空守卫 __pm==0 真臂：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:387 sha=97bed7cb1f52 [defensive] try_lock_for() 中 R23 判空守卫抛点：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:397 sha=cfabc4b8c3ed [defensive] try_lock_until() 中 R23 判空守卫 __pm==0 真臂：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:398 sha=97bed7cb1f52 [defensive] try_lock_until() 中 R23 判空守卫抛点：_M_lockable() 已保证 _M_pm 非空，语义不可达
+cxx14/concurrency/shared_mutex.hpp:408 sha=cfabc4b8c3ed [defensive] unlock() 中 R23 判空守卫 __pm==0 真臂：_M_owns 真蕴含 _M_pm 非空（405 已先抛错），语义不可达
+cxx14/concurrency/shared_mutex.hpp:409 sha=7597a8445e74 [defensive] unlock() 中 R23 判空守卫抛点：_M_owns 为真蕴含 _M_pm 非空（405 已对 !_M_owns 抛错），语义不可达
+cxx14/concurrency/shared_mutex.hpp:440 sha=8f692db193a5 [defensive] C++98 安全 bool 占位成员 _Bool_dummy（仅取成员指针地址，无调用点）
 
 ## cxx14/concurrency/thread.hpp
-cxx14/concurrency/thread.hpp:336 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
-cxx14/concurrency/thread.hpp:337 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
-cxx14/concurrency/thread.hpp:342 sha=ec499fac10b5 [measurement] joinable thread 析构/tag 赋值 → std::terminate（死亡测试）：子进程 abort 前不写 gcda，父进程不可达
-cxx14/concurrency/thread.hpp:343 sha=3ecb25793fbb [measurement] std::terminate()：仅死亡测试子进程执行，子进程 abort 前不写 gcda
-cxx14/concurrency/thread.hpp:498 sha=ce9acbc4dbe6 [EH] hash<thread::id>::operator() 签名行 EH 记账（函数体行已覆盖）
-cxx14/concurrency/thread.hpp:607 sha=31b7ed0d4ade [platform] pthread_create 返回错误码才进入（OS/资源耗尽路径）
-cxx14/concurrency/thread.hpp:609 sha=afddc695566e [platform] pthread_create 失败时清理 state（OS 资源耗尽路径）
-cxx14/concurrency/thread.hpp:610 sha=81f3fe48a6a7 [platform] pthread_create 失败才可达（__throw_system_error）
-
-cxx14/concurrency/thread.hpp:589 sha=510c0c063a47 [measurement] catch(...) 内的 delete __t：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
-cxx14/concurrency/thread.hpp:591 sha=c2b7df6201fd [measurement] catch(...) 块收尾 }：同上，死亡测试子进程不写 gcda
-cxx14/concurrency/thread.hpp:590 sha=3ecb25793fbb [measurement] catch(...) 内 ::std::terminate()：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
-cxx14/concurrency/thread.hpp:585 sha=8e8a5933ec53 [measurement] catch(...) 行：线程入口抛出→terminate 的死亡路径，仅死亡测试子进程执行、abort 前不写 gcda
-
-# 2026-12 多机严格档修复后补登（R23 告警抑制守卫 / libc++ sentry / EH 落板）
-cxx14/concurrency/shared_mutex.hpp:336 sha=97bed7cb1f52 [defensive] R23 告警抑制的判空守卫：_M_lockable() 已对默认构造（_M_pm==0）先抛，公开路径不可达
-cxx14/concurrency/shared_mutex.hpp:347 sha=97bed7cb1f52 [defensive] 同上：try_lock 的 _M_lockable() 已先行抛出
-cxx14/concurrency/shared_mutex.hpp:358 sha=97bed7cb1f52 [defensive] 同上：try_lock_for 的 _M_lockable() 已先行抛出
-cxx14/concurrency/shared_mutex.hpp:369 sha=97bed7cb1f52 [defensive] 同上：try_lock_until 的 _M_lockable() 已先行抛出
-cxx14/concurrency/shared_mutex.hpp:380 sha=7597a8445e74 [defensive] 同上：unlock 的 !_M_owns 已先行抛 resource_deadlock_would_occur
-cxx14/concurrency/shared_mutex.hpp:295 sha=2a83c3f5394b [defensive] 析构 `_M_owns && _M_pm != 0` 中间臂：_M_owns 为真蕴含 _M_pm 非空（类不变式），空指针臂不可达（GCC15 -O3 值域传播导致的告警抑制点）
-cxx14/concurrency/future.hpp:2257 sha=c2b7df6201fd [EH] gcov 行映射伪影：可抛函数收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/future.hpp:4548 sha=c2b7df6201fd [EH] gcov 行映射伪影：可抛函数收尾行未进入 DA 记录（函数体其余行已覆盖）
-cxx14/concurrency/shared_mutex.hpp:335 sha=cfabc4b8c3ed [defensive] 同上：`if (__pm == 0)` 判空分支臂（_M_lockable()/!_M_owns 已先行抛出，公开路径不可达；R23 告警抑制守卫）
-cxx14/concurrency/shared_mutex.hpp:346 sha=cfabc4b8c3ed [defensive] 同上：`if (__pm == 0)` 判空分支臂（_M_lockable()/!_M_owns 已先行抛出，公开路径不可达；R23 告警抑制守卫）
-cxx14/concurrency/shared_mutex.hpp:357 sha=cfabc4b8c3ed [defensive] 同上：`if (__pm == 0)` 判空分支臂（_M_lockable()/!_M_owns 已先行抛出，公开路径不可达；R23 告警抑制守卫）
-cxx14/concurrency/shared_mutex.hpp:368 sha=cfabc4b8c3ed [defensive] 同上：`if (__pm == 0)` 判空分支臂（_M_lockable()/!_M_owns 已先行抛出，公开路径不可达；R23 告警抑制守卫）
-cxx14/concurrency/shared_mutex.hpp:379 sha=cfabc4b8c3ed [defensive] 同上：`if (__pm == 0)` 判空分支臂（_M_lockable()/!_M_owns 已先行抛出，公开路径不可达；R23 告警抑制守卫）
-cxx14/concurrency/future.hpp:2524 sha=c2b7df6201fd [EH] gcov 行映射伪影：可抛函数收尾行未进入 DA 记录（函数体其余行已覆盖；future_errc 变更后行号迁移）
-cxx14/concurrency/future.hpp:2913 sha=c2b7df6201fd [EH] __create_task_state 函数收尾行 gcov EH 行映射（返回表达式行已覆盖）
-cxx14/concurrency/future.hpp:2921 sha=c2b7df6201fd [EH] __create_task_state(tag) 函数收尾行 gcov EH 行映射（返回表达式行已覆盖）
-cxx14/concurrency/future.hpp:2960 sha=1e696329d4aa [EH] packaged_task(allocator_arg_t, const Alloc&) throw() 签名行 EH 记账（空状态构造体行已覆盖）
-cxx14/concurrency/future.hpp:2983 sha=00522bf30a5c [EH] packaged_task(allocator_arg_t, const Alloc&, tag<packaged_task>) throw() 签名行 EH 记账（转移体行已覆盖）
-cxx14/concurrency/future.hpp:3840 sha=c2b7df6201fd [EH] gcov 行映射伪影：可抛函数收尾行未进入 DA 记录（函数体其余行已覆盖；future_errc 变更后行号迁移）
+cxx14/concurrency/thread.hpp:342 sha=ec499fac10b5 [measurement] ~thread 的 if (joinable()) 真臂 → terminate（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:343 sha=3ecb25793fbb [measurement] ~thread 中 joinable() 为真时的 std::terminate()：死亡测试子进程 abort 前不写 gcda，父进程不可达
+cxx14/concurrency/thread.hpp:348 sha=ec499fac10b5 [measurement] operator=(const tag<thread>&) 的 if (joinable()) 真臂 → terminate（死亡测试子进程不写 gcda）
+cxx14/concurrency/thread.hpp:349 sha=3ecb25793fbb [measurement] operator=(const tag<thread>&) 中 joinable() 为真时的 std::terminate()：死亡测试子进程 abort 前不写 gcda，父进程不可达
+cxx14/concurrency/thread.hpp:591 sha=8e8a5933ec53 [measurement] execute_native_thread_routine 的 catch(...)：线程入口抛异常 → terminate 死亡路径，仅死亡测试子进程执行且不写 gcda
+cxx14/concurrency/thread.hpp:595 sha=510c0c063a47 [measurement] catch 块内 delete __t：线程入口异常 terminate 路径，仅死亡测试子进程执行且不写 gcda
+cxx14/concurrency/thread.hpp:596 sha=3ecb25793fbb [measurement] catch 块内 std::terminate()：线程入口异常 terminate 路径，仅死亡测试子进程执行且不写 gcda
+cxx14/concurrency/thread.hpp:597 sha=c2b7df6201fd [measurement] catch 块收尾 }：线程入口异常 terminate 路径，仅死亡测试子进程执行且不写 gcda
+cxx14/concurrency/thread.hpp:613 sha=31b7ed0d4ade [platform] _M_start_thread 的 if (__err) 真臂（pthread_create 失败，OS 线程资源耗尽路径）
+cxx14/concurrency/thread.hpp:615 sha=afddc695566e [platform] _M_start_thread 中 native_create（pthread_create）失败分支的 delete __state（OS 线程资源耗尽路径）
+cxx14/concurrency/thread.hpp:616 sha=81f3fe48a6a7 [platform] _M_start_thread 中 pthread_create 失败后 __throw_system_error（OS 线程资源耗尽路径）

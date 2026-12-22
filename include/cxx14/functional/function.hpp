@@ -76,6 +76,7 @@ CXX14_SYSTEM_HEADER
 #include <typeinfo>
 #include <exception>
 #include <cxx14/detail/platform/platform.hpp>
+#include <cxx14/detail/container/allocator.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
 #include <cxx14/move/move.hpp>
 #include <cxx14/functional/result_of.hpp>
@@ -108,6 +109,27 @@ public:
     return "bad_function_call";
   }
 };
+
+// 1.1.8：空态 function 的抛出路径。GCC 6.4 在 bits/functexcept.h:103 声明
+// `void __throw_bad_function_call() __attribute__((__noreturn__));`，由
+// std::function::operator() 在 _M_empty() 时调用；libstdc++ 的实现经
+// bits/c++config.h 的 _GLIBCXX_THROW_OR_ABORT，在 -fno-exceptions 下改为
+// abort。本库原先 9 个 operator() 特化各自直接 `throw bad_function_call();`，
+// 既没有 [[noreturn]]/属性标注，又在 -fno-exceptions 下实例化即硬错（GCC 6.4
+// 的 <functional> 在该模式可编译，空调用 abort）。按 GCC 6.4 同形补齐助手：
+// C++14 档 CXX14_NORETURN 是 [[noreturn]]，C++98/11 为编译器属性；
+// bad_function_call 定义在本模块内，故助手留在 cxx14 命名空间（与 GCC 6.4
+// std::__throw_bad_function_call 及本库 smart_ptr 的 __throw_bad_weak_ptr 同形），
+// 不依赖 error 模块的 throw_helpers。
+CXX14_NORETURN inline void
+__throw_bad_function_call()
+{
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+  throw bad_function_call();
+#else
+  CXX14_BUILTIN_ABORT();
+#endif
+}
 
 template <typename _Tp>
 struct __is_location_invariant : public false_type
@@ -2644,6 +2666,70 @@ struct __is_lvalue_callable_8
 {
 };
 
+/* 1.1.8 对齐（P0，非 GCC 6.4 原文的 cxx14 适配）：本实现的 `_Local_storage` 恒
+ * false，可调用体/绑定器一律堆存储。GCC 6.4 functional:1571/1647 的堆路径直接
+ * `new _Functor(...)`、:1586 直接 `delete`；在 C++98/C++11/C++14 档 `::operator new`
+ * 只保证基础对齐（C++17 起才有带对齐参数的 operator new），over-aligned 的
+ * 可调用体或绑定器（如 `alignas(64)` 的 functor、含 `alignas(64)` 实参的
+ * `bind` 结果，alignof > alignof(long double)）会被静默放进未对齐地址；宿主
+ * GCC 还会以 -Waligned-new 告警（-Werror 下实例化即失败）。判据与分配助手
+ * 复用 cxx14::allocator 的扩展对齐路径（detail/container/allocator.hpp，与
+ * algorithm 临时缓冲同一实现）：over-aligned 走 __aligned_alloc/__aligned_free
+ * + placement new；基础对齐类型仍走原生 `new`/`delete`，行为/开销不变。
+ * 返回的指针存回 `_Any_data`，释放时由同一个 _Functor 类型判定分支，配对
+ * 释放；构造抛出时先释放原始对齐块再原样重抛（-fno-exceptions 下无 try/catch，
+ * 与 GCC 的 abort 降级一致）。 */
+template <typename _Functor>
+struct __functor_is_over_aligned
+    : public integral_constant<bool,
+        (CXX14_ALIGNOF(_Functor)
+         > CXX14_ALIGNOF(long double))>
+{
+};
+
+template <typename _Functor>
+inline _Functor*
+__allocate_functor(const _Functor& __f, false_type)
+{
+  return new _Functor(__f);
+}
+
+template <typename _Functor>
+inline _Functor*
+__allocate_functor(const _Functor& __f, true_type)
+{
+  void* __raw = ::cxx14::detail::container::__aligned_alloc(
+      sizeof(_Functor), CXX14_ALIGNOF(_Functor));
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+  try
+    {
+      return ::new (__raw) _Functor(__f);
+    }
+  catch (...)
+    {
+      ::cxx14::detail::container::__aligned_free(__raw);
+      throw;
+    }
+#else
+  return ::new (__raw) _Functor(__f);
+#endif
+}
+
+template <typename _Functor>
+inline void
+__deallocate_functor(_Functor* __p, false_type)
+{
+  delete __p;
+}
+
+template <typename _Functor>
+inline void
+__deallocate_functor(_Functor* __p, true_type)
+{
+  __p->~_Functor();
+  ::cxx14::detail::container::__aligned_free(__p);
+}
+
 } // namespace functional
 } // namespace detail
 
@@ -2682,7 +2768,9 @@ public:
     _M_clone(_Any_data& __dest, const _Any_data& __source, false_type)
     {
       __dest._M_access<_Functor*>() =
-          new _Functor(*__source._M_access<_Functor*>());
+          detail::functional::__allocate_functor(
+              *__source._M_access<_Functor*>(),
+              detail::functional::__functor_is_over_aligned<_Functor>());
     }
 
     static void
@@ -2694,7 +2782,9 @@ public:
     static void
     _M_destroy(_Any_data& __victim, false_type)
     {
-      delete __victim._M_access<_Functor*>();
+      detail::functional::__deallocate_functor(
+          __victim._M_access<_Functor*>(),
+          detail::functional::__functor_is_over_aligned<_Functor>());
     }
 
   public:
@@ -2773,7 +2863,9 @@ public:
     static void
     _M_init_functor(_Any_data& __functor, const _Functor& __f, false_type)
     {
-      __functor._M_access<_Functor*>() = new _Functor(__f);
+      __functor._M_access<_Functor*>() =
+          detail::functional::__allocate_functor(
+              __f, detail::functional::__functor_is_over_aligned<_Functor>());
     }
   };
 
@@ -3002,7 +3094,7 @@ public:
   operator()() const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor);
   }
 
@@ -3211,7 +3303,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1);
   }
 
@@ -3420,7 +3512,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2);
   }
 
@@ -3629,7 +3721,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3);
   }
 
@@ -3838,7 +3930,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4);
   }
 
@@ -4047,7 +4139,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5);
   }
 
@@ -4256,7 +4348,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6);
   }
 
@@ -4465,7 +4557,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7);
   }
 
@@ -4674,7 +4766,7 @@ public:
   operator()(typename detail::functional::_Fn_arg<_A1>::type __a1, typename detail::functional::_Fn_arg<_A2>::type __a2, typename detail::functional::_Fn_arg<_A3>::type __a3, typename detail::functional::_Fn_arg<_A4>::type __a4, typename detail::functional::_Fn_arg<_A5>::type __a5, typename detail::functional::_Fn_arg<_A6>::type __a6, typename detail::functional::_Fn_arg<_A7>::type __a7, typename detail::functional::_Fn_arg<_A8>::type __a8) const
   {
     if (this->_M_empty())
-      throw bad_function_call();
+      __throw_bad_function_call();
     return _M_invoker(this->_M_functor, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
   }
 

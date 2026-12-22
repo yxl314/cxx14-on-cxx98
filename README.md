@@ -9,7 +9,7 @@
 
 > **当前发布：1.1.7（2026-12-22）** —— `virtual` / `override` / `final` 审查版本，覆盖全部 20 个模块。三机（`centos6` / `win11` / `macos`）八配置严格验证 3224 项次全部通过，报告见 [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md)；本机全量 `build-1.1.7-lead` 895/895 targets、ctest 440/440（1 skipped `api_inventory_guard`）。20 模块审查报告索引见 [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.6 及更早的严格复验见 `docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
 >
-> **下一版计划：1.1.8（标准属性 / 对齐 / TLS）** —— `[[noreturn]]` / `[[deprecated]]` / `alignas` / `alignof` / `thread_local` 审查；规划见 [docs/1.1.8计划书.md](docs/1.1.8计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md)。版本号单一事实源为 `include/cxx14/version.hpp`（当前 `1.1.7` / `10107`）。
+> **下一版（进行中）：1.1.8（标准属性 / 对齐 / TLS）** —— 集成分支 `ver118/integration` 自 `main` `069fe61a` 分叉；T0 `attributes.hpp` 的 C++14 标准拼写映射与 T1（`NEG-STD: c++14` 复用 + 1.1.8 专章）已完成，20 模块任务（task-186–task-205）已建立，8 worker 已启动领取；版本仍为 `1.1.7`，尚未 bump/tag。规划见 [docs/1.1.8计划书.md](docs/1.1.8计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md) §5。版本号单一事实源为 `include/cxx14/version.hpp`（当前 `1.1.7` / `10107`）。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -142,7 +142,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
-| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.7：virtual / override / final；下一版计划 1.1.8：标准属性 / 对齐 / TLS） |
+| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.7：virtual / override / final；1.1.8 进行中：标准属性 / 对齐 / TLS，见 §5） |
 | [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md) | 1.1.7 模块审查报告索引（20 模块结论/P0/未执行声明） |
 | [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md) | 1.1.7 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
 | [docs/验证/1.1.6/README.md](docs/验证/1.1.6/README.md) | 1.1.6 模块审查报告索引（历史快照） |

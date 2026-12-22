@@ -24,19 +24,28 @@
 // 的 CXX14_* 宏。本目录是 compiler 轴后端：允许 GNU/MSVC 属性拼写与编译器原始宏。
 
 #include <cxx14/detail/platform/detect.hpp>
+#include <cxx14/detail/platform/compiler/type_traits_language.hpp>
 
 /* ---------------------------------------------------------------------------
  * 1. 声明/类型属性
  * ------------------------------------------------------------------------- */
 #if CXX14_COMPILER_MSVC
 
-# define CXX14_ALIGNAS(n) __declspec(align(n))
-# define CXX14_ALIGNOF(T) __alignof(T)
+# if CXX14_TT_CXX14
+/* 1.1.8：C++14 标准模式优先使用标准属性/对齐拼写；C++98/C++11 走编译器扩展。 */
+#  define CXX14_ALIGNAS(n) alignas(n)
+#  define CXX14_ALIGNOF(T) alignof(T)
+#  define CXX14_ALIGNOF_DIRECT(T) alignof(T)
+#  define CXX14_NORETURN [[noreturn]]
+# else
+#  define CXX14_ALIGNAS(n) __declspec(align(n))
+#  define CXX14_ALIGNOF(T) __alignof(T)
 /* 直接对齐：不经 i386 ABI 探针（见 GNU 分支注释）。MSVC 的 __alignof 已是
    ABI 对齐，与 CXX14_ALIGNOF 同形；抽象类等不能作数据成员的类型（B33
    1.0.8 收口）由 type_traits 的 alignment_of 分派到此。 */
-# define CXX14_ALIGNOF_DIRECT(T) __alignof(T)
-# define CXX14_NORETURN __declspec(noreturn)
+#  define CXX14_ALIGNOF_DIRECT(T) __alignof(T)
+#  define CXX14_NORETURN __declspec(noreturn)
+# endif
 # define CXX14_FORCE_INLINE __forceinline
 # define CXX14_ATTRIBUTE_UNUSED
 # define CXX14_ATTRIBUTE_MAY_ALIAS
@@ -44,7 +53,14 @@
 
 #else /* GNU / Clang（以及其它支持 GNU 属性语法的后端） */
 
-# define CXX14_ALIGNAS(n) __attribute__((aligned(n)))
+# if CXX14_TT_CXX14
+/* 1.1.8：C++14 标准模式使用 alignas/alignof/[[noreturn]]；C++98/C++11 走下方扩展。 */
+#  define CXX14_ALIGNAS(n) alignas(n)
+#  define CXX14_ALIGNOF(T) alignof(T)
+#  define CXX14_ALIGNOF_DIRECT(T) alignof(T)
+#  define CXX14_NORETURN [[noreturn]]
+# else
+#  define CXX14_ALIGNAS(n) __attribute__((aligned(n)))
 
 /* C++98 无 alignof，GNU/Clang 的 `__alignof__` 在 **C++98 模式**返回
  * “首选对齐”（preferred alignment）：i386 SysV 上 double / long long 等 8
@@ -97,7 +113,9 @@ struct alignof_abi
    std 同值，含 over-aligned 类）。 */
 # define CXX14_ALIGNOF_DIRECT(T) __alignof__(T)
 
-# define CXX14_NORETURN __attribute__((noreturn))
+#  define CXX14_NORETURN __attribute__((noreturn))
+# endif
+
 # define CXX14_FORCE_INLINE inline __attribute__((always_inline))
 # define CXX14_ATTRIBUTE_UNUSED __attribute__((unused))
 # define CXX14_ATTRIBUTE_MAY_ALIAS __attribute__((__may_alias__))
@@ -139,21 +157,25 @@ struct alignof_abi
 #endif
 
 /* ---------------------------------------------------------------------------
- * 1c. over-aligned new 实例化点告警窗口（-Waligned-new，仅新 Clang）
+ * 1c. over-aligned new 实例化点告警窗口（-Waligned-new）
  *
  * C++17 前全局 new 不保证 over-aligned（alignof(T) > alignof(max_align_t)）对齐：
- * 新 Clang 在 `new T` 处报 -Waligned-new；本库 move 的 heap_dispatch
- * （release() 搬回堆的实例化点）会在用户 TU 实例化。该告警语义归属
- * 「C++98 无 aligned new」的环境级限制（契约 move:33 已登记），警告位置在库头
- * 实例化点，按「库头不产生告警」边界定点抑制（Clang 用 __has_warning 探测，
- * 老 Clang 不认识该选项则不展开任何 pragma）。
+ * 本库 move 的 heap_dispatch（release() 搬回堆的实例化点）会在用户 TU 实例化。
+ * 该告警语义归属「C++98 无 aligned new」的环境级限制（契约 move:33 已登记），
+ * 警告位置在库头实例化点，按「库头不产生告警」边界定点抑制。
  *
- * 边界（R2 实测）：GCC 拒绝 `#pragma GCC diagnostic ignored "-Waligned-new"`
- * （GCC 16：'-Waligned-new' is not an option that controls warnings），无法在
- * 库头抑制；MSVC 对应告警 C4316 由业务头用 CXX14_DIAGNOSTIC_IGNORE_MSVC(4316)
- * 关闭（move.hpp 既有窗口）。GCC 用户对 over-aligned 类型实例化 release() 时
- * 若开 -Werror 会得到 -Waligned-new —— 属 C++98 无 aligned new 的既有环境限制，
- * 契约 move:33 登记（不提供可移植回归测试：该告警只出现在 GCC 且不可 pragma 抑制）。
+ * 实测（1.1.8，2026-12-22）：
+ * - GCC 15.2.0：`-Wall` 隐含 `-Waligned-new=`，`-Werror` 下在 `new T` 实例化点
+ *   报错；`#pragma GCC diagnostic ignored "-Waligned-new"` 被拒绝
+ *   （`'-Waligned-new' is not an option that controls warnings`，`-Werror=pragmas`），
+ *   仅命令行 `-Wno-aligned-new` 可关 → 库头无法抑制，属用户侧的既有环境限制
+ *   （不提供可移植回归测试）。
+ * - Clang 22.1.2（本机）与 23.1.8（win11）实测**没有** `-Waligned-new` 选项
+ *   （`__has_warning("-Waligned-new")` 为假、`-Waligned-new` 报 unknown warning
+ *   option），窗口空展开、严格档不告警；保留 __has_warning 探测以便支持该选项的
+ *   Clang/未来版本自动启用（不认识该选项的 Clang 不展开任何 pragma）。
+ * - MSVC：对应告警 C4316 由业务头用 CXX14_DIAGNOSTIC_IGNORE_MSVC(4316) 关闭
+ *   （move.hpp 既有窗口）。
  * ------------------------------------------------------------------------- */
 #if CXX14_COMPILER_CLANG
 # if defined(__has_warning)

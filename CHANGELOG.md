@@ -20,7 +20,7 @@
 - 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（详见各模块报告）；1.1.6 的 `constexpr`/`auto`/返回类型回归保持全绿。
 - MSVC 跨平台适配：`concurrency_cxx14_override_final_test.cpp` 的 `typeid(cxx14::future_error(...))` 改为先构造命名对象（消除 MSVC C4238；仅测试，语义不变）；`error_cxx14_override_final_test.cpp` 删除 5 个 try/catch 全覆盖探针末尾不可达 `return`（含 `throw_derived_payload_probe`；消除 MSVC C4702/C2220；724→719 行，语义/断言/TEST 数不变）；`container_cxx14_final_test.cpp` 的 std 对拍适配器改用 std 容器（libc++ 兼容）；`cstddef_constexpr_auto_cxx14_test.cpp` 的绝对地址对齐断言改为相对 base 偏移（MSVC x86 栈帧仅 4 字节对齐；仅测试，语义/断言强度不变）。
 - 文档回刷：A1–A8（container 契约 129 行、iterator 负向 `NEG-STD: c++14` 独立行、umbrella/tuple 报告现状、cxx14 契约 96 TU/403 TEST、atomic §0 行数、type_traits `override_spec.hpp:38-42`、cstdint/utility/typeindex/iterator 计数）全部修正；`tests/cxx14/` 口径统一为「96 TU（96 个 ctest 项）」。
-- API 快照重生成：`docs/验证/1.1.7/api-surface/` 更新（1.1.6 → 1.1.7，新增 `CXX14_DETAIL_OVERRIDE`/`_FINAL`/`_IS_FINAL` 等）；`api_surface_guard` 通过。
+- API 快照重生成：`docs/API分析/api-surface/` 更新（1.1.6 → 1.1.7，新增 `CXX14_DETAIL_OVERRIDE`/`_FINAL`/`_IS_FINAL` 等）；`api_surface_guard` 通过。
 
 ### 验证
 

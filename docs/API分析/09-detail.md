@@ -13,7 +13,7 @@
 
 - 本目录**没有 C++14 标准对应物**：它是全库的编译器/平台/ABI 适配层，供 17 个公开模块复用。
 - 公开面禁止包含 `detail/` 路径（伞头/模块聚合头不得泄漏 detail 名）；`CXX14_DETAIL_*` 宏是白名单内的内部实现宏。
-- 唯一允许出现“标准版本分支”（`#if __cplusplus >= 201103L`、MSVC `_MSVC_LANG`）的文件是 `detail/platform/compiler/type_traits_language.hpp`（platform_guard R5 的 `tt_language` owner zone）。
+- 唯一允许出现“标准版本分支”（`#if __cplusplus >= 201103L`、MSVC `_MSVC_LANG`）的文件是 `detail/platform/compiler/type_traits_language.hpp`（platform_guard R5 的 `tt_language` owner zone）；1.1.8 新增的 `detail/platform/compiler/attributes.hpp` 只消费其能力宏 `CXX14_TT_CXX14` 做属性映射（`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_NORETURN`），本身不写版本分支。
 
 ## 2 模拟判定与边界
 
@@ -28,7 +28,7 @@
 ## 3 实现要点
 
 - 平台宏按族管理：`CXX14_COMPILER_*`、`CXX14_ARCH_*`、`CXX14_PLATFORM_*`、`CXX14_ABI_*`、`CXX14_HAS_*` 等；新增内部宏必须归入登记族，否则 `cxx14.md` 白名单与 `platform_guard` 会失败。
-- 标准版本分支只允许在 `type_traits_language.hpp`；其余模块保持纯 C++98、零语言标准分支（`platform_guard` R5）。
+- 标准版本分支只允许在 `type_traits_language.hpp`；`attributes.hpp` 经能力宏 `CXX14_TT_CXX14` 分派、不引入新版本分支；其余模块保持纯 C++98、零语言标准分支（`platform_guard` R5）。
 - 平台头统一按系统头处理（`#pragma GCC system_header` 等价），宏展开告警面与宿主一致。
 - ABI 层只保留原语，不在 detail 定义公开类（公开壳在 `error/`、`smart_ptr/` 等模块头）。
 
@@ -36,4 +36,5 @@
 
 - 无公开契约；`detail` 稳定性、命名、ABI 均不承诺；消费者不得依赖。
 - 维护约束：`platform_guard`（R5 身份宏/owner zone）、`layer_guard`（分层）、`test_purity`（宏/条件编译）、`tools_audit` 覆盖本目录。
+- 1.1.8 复核：`attributes.hpp` 标准属性/对齐映射为 T0 共享平台头，跨模块只读引用；cstddef/cstdint/bitset/atomic/chrono/concurrency/container/error/iterator/memory/move/smart_ptr/tuple/type_traits/typeindex/utility/variadic 均按其 owner 约束登记（各模块 `docs/验证/1.1.8/*.md`；`functional` 的 1.1.8 复核截至本次清理尚未交付）。
 - 平台矩阵：Windows(MSVC/MinGW)、Linux(GCC/Clang 旧新)、macOS(AppleClang) 均需可编译；无法覆盖的平台走退化后端。

@@ -38,7 +38,7 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
 - **R8 已删资产**：不得引用 api_probe/oracle/`_stdref`/`CONFORMANCE-ROW` 等
   旧资产；已删支持头不得复活。
 - **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
-  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2.2 与
+  `CXX14_` 且非公开 API，完整清单见 `docs/铁面测试规范.md` §2（R9）与
   `tools/test_purity.py` R9）；
   禁常量条件 `if (false/0/true/1)`、`|| true`/`&& false`/`&& true`、`!(...) ||`、
   空断言、空操作宏、在宏内按常量条件/跳过/提前 `return` 弱化断言、TEST 内提前
@@ -127,9 +127,9 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
   hash 值只断言稳定性/相等性，不断言具体数值）。
 - 期望值不随平台/编译器变化；出现平台差异说明测试假设错误或库缺陷，应改
   被测语义或登记契约，而不是加条件。
-- **全矩阵（五机）同源同断言**：同一测试源在任何注册/编译它的机器上使用同一
+- **全矩阵（历史五机 / 当前三机）同源同断言**：同一测试源在任何注册/编译它的机器上使用同一
   源码、同一断言集，不按平台/编译器/语言模式裁剪、跳过或改写断言。C++98 测试
-  （unit/integration/regression）在五机（含 centos6）全部注册；`tests/cxx14/**`
+  （unit/integration/regression）在历史五机（Ubuntu26/macOS/win11/pad/centos6）与当前三机（centos6/win11/macos）全部注册；`tests/cxx14/**`
   由构建层语言能力门决定是否注册——支持 C++14 标准模式的机器注册并执行同一
   源码同一断言集，不支持 C++14 的机器不注册（不是跳过或弱化）。
 - **helper 与 assistant 规则**：本地 helper 函数/宏（含 assistant 生成的）与

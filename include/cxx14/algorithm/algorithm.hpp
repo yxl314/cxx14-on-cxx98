@@ -327,6 +327,15 @@ __find_if_not_n(_InputIterator __first, _Distance& __len, _Predicate __pred)
 // 在 -std=c++98 下 move 宏(x) 亦展开为 x），避免 `new _ValueType[n]` 额外
 // 要求 DefaultConstructible；分配失败按 GCC 语义折半重试直到 0，调用方回退到
 // __inplace_stable_sort/__merge_without_buffer（不抛 bad_alloc）。
+//
+// 对齐（1.1.8 P0，非 GCC 6.4 原文的 cxx14 适配）：元素直接在原始存储上构造，
+// 而 ::operator new 在本库标准档（C++98/C++11/C++14）只保证基础对齐（C++17 起
+// 才有带对齐参数的 operator new 重载），over-aligned 元素（alignof(_Tp) >
+// alignof(long double)）会被静默放在未对齐地址上（对齐错误）。这里与
+// cxx14::allocator 的扩展对齐路径（detail/container/allocator.hpp）保持同一
+// 判据与分配助手：over-aligned 类型改走 __aligned_alloc/__aligned_free 手工
+// 对齐；基础对齐类型仍走 ::operator new/delete，分配失败折半重试、全局
+// operator new 替换与回退语义完全不变。
 template<typename _Tp>
 pair<_Tp*, ptrdiff_t>
 __get_temporary_buffer(ptrdiff_t __len)
@@ -335,7 +344,15 @@ __get_temporary_buffer(ptrdiff_t __len)
     {
       try
 	{
-	  _Tp* __tmp = static_cast<_Tp*>(::operator new(__len * sizeof(_Tp)));
+	  void* __raw;
+	  if (CXX14_ALIGNOF(_Tp)
+	      > ::cxx14::detail::container::__aligned_default_align())
+	    __raw = ::cxx14::detail::container::__aligned_alloc(
+		static_cast< ::std::size_t>(__len) * sizeof(_Tp),
+		CXX14_ALIGNOF(_Tp));
+	  else
+	    __raw = ::operator new(__len * sizeof(_Tp));
+	  _Tp* __tmp = static_cast<_Tp*>(__raw);
 	  return pair<_Tp*, ptrdiff_t>(__tmp, __len);
 	}
       catch (...)
@@ -347,7 +364,18 @@ __get_temporary_buffer(ptrdiff_t __len)
 template<typename _Tp>
 inline void
 __return_temporary_buffer(_Tp* __p)
-{ ::operator delete(__p); }
+{
+  // 与 __get_temporary_buffer 的分配分支对称（1.1.8 P0，非 GCC 6.4 原文）。
+  // 空指针无害：与 ::operator delete(0) 语义对齐，避免 __aligned_free(0) 读
+  // 隐藏指针槽时解引用空指针前地址（__aligned_free 非空前置）。
+  if (__p == 0)
+    return;
+  if (CXX14_ALIGNOF(_Tp)
+      > ::cxx14::detail::container::__aligned_default_align())
+    ::cxx14::detail::container::__aligned_free(__p);
+  else
+    ::operator delete(__p);
+}
 
 template<typename _Tp>
 inline void

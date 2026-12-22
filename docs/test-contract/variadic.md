@@ -9,11 +9,11 @@
 | 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
 | 公开头文件 | `include/cxx14/variadic/variadic.hpp`（928 行）、`include/cxx14/variadic/typelist.hpp`（376 行）；共 **2** 个公开头（排除 `detail/`；合计 1304 行） |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
-| 测试目录 | `tests/unit/variadic/`（14 个 TU / 79 个 TEST）；`tests/cxx14/variadic/`（3 个 TU / 8 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核）；`tests/negative/variadic/`（9 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/variadic/`（14 个 TU / 79 个 TEST）；`tests/cxx14/variadic/`（4 个 TU / 13 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核 + 1.1.8 标准属性/对齐/TLS 复核）；`tests/negative/variadic/`（11 条负向用例：9 条 C++98 + 2 条 1.1.8 C++14 档）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `variadic.md`（git 历史归档）的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
-| 完成状态 | **1.1.7 接口属性族复核（task-181）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承面仅 9 处 `typelist` cv 转发公开继承，非多态 trait；`construct` 只做 `new`/placement new 构造，final 与多态 final 派生目标均成立；`_M_lvalue_ok` 私有访问控制由双档负向锁定；`-Wsuggest-override` 0 告警）；新增 `tests/cxx14/variadic/variadic_cxx14_final_test.cpp` 1 TU / 4 TEST / 62 处静态断言 + 20 条契约标记；`tests/cxx14/variadic/` 合计 3 TU / 8 TEST；负向 9 条；报告 `docs/验证/1.1.7/variadic.md`。**1.1.6 属性族轮交付**：审计 `typelist` / `variadic::construct` / 元数宏族的 constexpr、auto/decltype(auto) 与返回类型（P0 = 0；`apply`/`in_place` 含 `new` 不可 constexpr、`tuple_size<null_type>::value` 不可 odr-use 均为既有 B 边界，报告 `docs/验证/1.1.6/variadic.md`）；新增 `tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp` 1 TU / 3 TEST / 83 处静态断言（51 直接 + 32 经断言助手宏展开），对拍类型表常量的常量表达式可用性/声明类型、`tuple_size`/`contains`/`index_of` 与 cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元右值族/左值族精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 调用侧推导；`tests/cxx14/variadic/` 合计 2 TU / 4 TEST。**1.1.5 异常规范轮**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 14 个 TU / 79 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
+| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 审查（task-205）**：P0 = 0、库实现头 0 改动；两公开头（`variadic.hpp` 928 行、`typelist.hpp` 376 行）标准属性/对齐/TLS 语法消费 0 命中（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`/`alignas`/`alignof`/`thread_local`/`__thread`/`CXX14_NORETURN`/`CXX14_ALIGN*` 均 0；`noexcept`/`CXX14_DETAIL_NOEXCEPT` 仅 `:11` 头文件路径与 `:40/:42/:43` 头注释，代码行 0 消费）；元载体（`null_type`/`typelist`/`tuple_size`/`tuple_element`/`contains`/`index_of`/`push_front`/`push_back`/`concat`/`construct`）为空类型自然对齐 1、无 over-aligned 包装；`construct::in_place` 对 `alignas(32/64)` 目标与 `aligned_storage` 按目标对齐落位、`apply` 对基本对齐目标自然对齐；over-aligned 目标堆 `new` 为 C++14 环境/实现定义边界（g++ 严格档 `-Werror=aligned-new=` 报错、clang 无告警）；库无公开/内部 TLS 载体，`thread_local` 为 C++11 关键字（C++98 档不可用），TLS 不豁免 0 元 `apply()` 对目标默认构造的要求；新增 `tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp` 1 TU / 5 TEST / 77 处静态断言 + 3 条契约标记（B1–B3）；负向 2 条，共 11 条；`tests/cxx14/variadic/` 合计 4 TU / 13 TEST；报告 `docs/验证/1.1.8/variadic.md`。**1.1.7 接口属性族复核（task-181）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承面仅 9 处 `typelist` cv 转发公开继承，非多态 trait；`construct` 只做 `new`/placement new 构造，final 与多态 final 派生目标均成立；`_M_lvalue_ok` 私有访问控制由双档负向锁定；`-Wsuggest-override` 0 告警）；新增 `tests/cxx14/variadic/variadic_cxx14_final_test.cpp` 1 TU / 4 TEST / 62 处静态断言 + 20 条契约标记；`tests/cxx14/variadic/` 合计 3 TU / 8 TEST；负向 9 条；报告 `docs/验证/1.1.7/variadic.md`。**1.1.6 属性族轮交付**：审计 `typelist` / `variadic::construct` / 元数宏族的 constexpr、auto/decltype(auto) 与返回类型（P0 = 0；`apply`/`in_place` 含 `new` 不可 constexpr、`tuple_size<null_type>::value` 不可 odr-use 均为既有 B 边界，报告 `docs/验证/1.1.6/variadic.md`）；新增 `tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp` 1 TU / 3 TEST / 83 处静态断言（51 直接 + 32 经断言助手宏展开），对拍类型表常量的常量表达式可用性/声明类型、`tuple_size`/`contains`/`index_of` 与 cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元右值族/左值族精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 调用侧推导；`tests/cxx14/variadic/` 合计 2 TU / 4 TEST。**1.1.5 异常规范轮**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 14 个 TU / 79 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 10 行、B 类 22 行、C 类 2 行、D 类 0 行（共 34 行）。
+**A/B/C/D 计数**：A 类 10 行、B 类 22 行（A/B 契约行 32 条）、C 类 2 行、D 类 0 行（共 34 行）；另 §1.4 1.1.8 新增 B 类边界 3 条（B1–B3，B 边界行 3 条；逻辑总计 37 行）。
 A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 载体边界（0~8 元、`const A&` 转发、tag 透传、宏扩展依赖 C99）；C 类 = 不可诚实
 模拟、显式不提供（可变参模板语法/参数包/引用折叠/完美转发；含裸逗号宏实参的
@@ -71,12 +71,20 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 | **VARIADIC-001**（P2/B1）：`variadic.hpp:462` 注释承诺"宏实参含裸逗号（如 `std::pair<int,int>`）可整体加一层括号后手动展开"——**语言层不成立**：`CXX14_TYPELIST((T))` 展开成 `typelist<(T), null_type>`，括号不是合法 type-id 部分，g++/clang++ 均报错；括号只影响预处理计数 | #32 | 负向 `neg_variadic_paren_workaround.cpp`（括号 workaround 必须失败）；`neg_variadic_bare_template_comma.cpp`（裸逗号必须失败）；正向 `variadic_macro_test.cpp` 用 typedef 中转后成功 | 契约明确：**含逗号模板实参必须 typedef 中转**；该缺陷属文档承诺与实现不一致（无运行期行为偏差），**不修库**，按 lead 口径登记为 C 类边界 + 负向固化。**修复状态：已修复。** `9dfdad6`（task-111）删除头注释旧承诺并改为正确结论、兼容说明 §4 同步；task-164 补正向用例 `variadic_macro_test.cpp:CommaTypeViaTypedef` 并更新本行状态 |
 | 文档-实现偏差 2：`typelist.hpp` @brief 把 `reverse` 列为公开变换，实际在 `cxx14::detail::reverse`（task-45 集成决定） | #34 | 无正向测试（黑盒不测 detail）；契约 §6 记录偏差事实 | 公开契约按实现事实登记，不承诺 `cxx14::reverse` 类型工具 |
 
+### 1.4 1.1.8 标准属性 / 对齐 / TLS B 类边界（task-205）
+
+| # | 契约点 | 类 | 标准条款 | 语义 / 边界 | 测试证据（用例 / 负向 / 报告） | 覆盖 |
+|---|---|---|---|---|---|---|
+| B1 | 标准属性零消费点（`[[noreturn]]` / `[[deprecated]]` / `[[carries_dependency]]`） | B | [dcl.attr.noreturn] / [dcl.attr.deprecated] / [dcl.attr.dep]（C++14 7.6） | 本模块公开接口无标准属性适用项：构造失败由类型系统/静态断言表达，无 `noreturn` 函数、无弃用承诺、无依赖传播（`carries_dependency`）语义；库不消费任何标准属性，C++98 档也不借扩展属性模拟 | 头内 `[[` / `CXX14_NORETURN` / `CXX14_ALIGN*` 均 0 命中；`[[deprecated]]` / `[[noreturn]]` 仅作编译器强制力探针（不入库）；`tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp:TEST(VariadicCxx14AttrAlignTls, PublicSurfaceIsUsableWithoutStandardAttributeConsumption)`；报告 `docs/验证/1.1.8/variadic.md` §2.1/§7 | `[x]` |
+| B2 | 对齐：元载体自然对齐 1；`construct` 目标对齐继承与 over-aligned 边界 | B | [basic.align] 3.11 / [expr.new] 5.3.4 / [meta] 20.15 | 元载体（`null_type`/`typelist`/`tuple_size`/`tuple_element`/`contains`/`index_of`/变换/`construct`）为空类型 `alignof = 1`、无 `alignas`/`aligned_storage` 包装；`construct::apply` 的 `new T(...)` 与 `in_place` 的 `::new (storage) T(...)` 使目标按自身自然对齐；over-aligned 目标（`alignas(32/64)`）可经 `alignas` 原始缓冲或 `aligned_storage` 放置构造；C++14 无 aligned `operator new`，over-aligned 堆 `new` 不保证对齐 | 堆 `new` over-aligned 在 g++ 严格档命中 `-Werror=aligned-new=` 编译失败、非 `-Werror` 告警且本机对齐、clang 无告警（环境/实现定义边界，非 P0，见报告 §2.2/§5）；`tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp:TEST(VariadicCxx14AttrAlignTls, MetaCarriersHaveNaturalAlignmentAndNoOverAlignment)`、`InPlaceRespectsTargetAlignmentIncludingOverAlignedCarriers`、`ApplyUsesNaturalAlignmentForFundamentalTargets`；负向 `neg_variadic_not_overaligned.cpp`；报告 `docs/验证/1.1.8/variadic.md` §2.2/§7 | `[x]` |
+| B3 | TLS：无公开/内部 TLS 载体；`thread_local` 存储与 0 元默认构造约束 | B | [dcl.thread] / [basic.start]（C++14 3.7.2 / 9.4.2） | 库不提供 TLS 公开 API，头内无 `thread_local` / `__thread` 内部载体；C++11+ 用户可自建 `thread_local` 对齐存储并配合 `construct::in_place` 构造目标，各线程独立；TLS 不豁免 `construct` 0 元 `apply()` 对目标 `T` 可默认构造的要求 | `thread_local` 是 C++11 关键字，C++98 档不可用（C++98 只有非标准 `__thread` 扩展；B 类边界）；`tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp:TEST(VariadicCxx14AttrAlignTls, ThreadLocalStorageCarriesIndependentConstructedTargets)`；负向 `neg_variadic_thread_local_no_default_ctor.cpp`；报告 `docs/验证/1.1.8/variadic.md` §2.3/§7 | `[x]` |
+
 ## 2. oracle 双标准差分
 
 > **历史记录**：旧 `tests/unit/variadic/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module variadic`）。
 
-## 3. 负向测试清单（9 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（11 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 | # | 被拒绝用法 | 文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -89,8 +97,10 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 | 7 | 类型表元数与 `apply` 实参数不一致 | `neg_variadic_construct_arity_mismatch.cpp` | `(no matching\|no member\|invalid\|too few\|candidate)` | 编译失败 |
 | 8 | 外部访问 `construct` 1~8 元特化私有左值族判定器 `_M_lvalue_ok`（C++98 档，A 类访问控制） | `neg_variadic_private_lvalue_detector.cpp` | `is private\|private member\|within this context\|cannot access` | 编译失败 |
 | 9 | 同上（C++14 档，`NEG-STD: c++14`，锁定转发引用/移动语义不回退访问控制） | `neg_variadic_private_lvalue_detector_cxx14.cpp` | `is private\|private member\|within this context\|cannot access` | 编译失败 |
+| 10 | 1.1.8 对齐 B2（`NEG-STD: c++14`）：若元载体被 over-aligned 包装（`alignof(typelist<int>) > alignof(alignas(32) 探针)`）则静态断言成立编译通过；必须保持自然对齐 1 而编译失败 | `neg_variadic_not_overaligned.cpp` | `(static assertion failed\|static_assert failed\|static_assertion<false>)` | 编译失败 |
+| 11 | 1.1.8 TLS B3（`NEG-STD: c++14`）：无默认构造目标在 `thread_local` 初始化上下文中调用 0 元 `construct::apply()`；TLS 不豁免默认构造要求，必须编译失败 | `neg_variadic_thread_local_no_default_ctor.cpp` | `(no matching function for call\|no matching constructor\|no default constructor\|use of deleted function)` | 编译失败 |
 
-运行器：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 9 项：PASS 9`；clang++ 同 9/9 PASS（1.1.7 实测）。
+运行器：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++` → `总计 11 项：PASS 11`；clang++ 同 11/11 PASS（1.1.8 实测，2026-12-22；默认编译参数 `-std=c++98`，两条 1.1.8 用例由 `NEG-STD: c++14` 覆盖为 `-std=c++14`）。
 
 ## 4. 覆盖率记录（剔除前 / 剔除后两套数字 + 解释）
 
@@ -155,17 +165,19 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 ## 8. 验收清单
 
 > 1.1.7 接口属性族轮更新：新增 1.1.7 final/多态目标测试、负向 2 条与报告条目，历史验收项保持原样（2026-12-11 记录）；当前树实测见 `docs/验证/1.1.7/variadic.md`。
+> 1.1.8 标准属性 / 对齐 / TLS 轮更新：新增 1.1.8 用例 1 TU / 5 TEST、负向 2 条、§1.4 B1–B3 与报告条目，历史验收项保持原样；当前树实测见 `docs/验证/1.1.8/variadic.md`。
 
 - [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
 - [x] `variadic.md`（git 历史归档）的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
 - [x] `tests/unit/variadic/` 当前 **14 个 TU / 79 TEST**；1.1.7 复核于 g++ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors` 重跑 PASS（历史 2026-12-11 于 main `519a21bf` 实测 6 个 gtest TU / 27 TEST 全绿（`ctest -R variadic`）；1.1.6 复核未重跑 unit，新增 cxx14 TU 3/3 PASS，见下行与 `docs/验证/1.1.6/variadic.md` §6）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
-- [x] 负向 **9 个 TU**（1.1.7 新增 2 条私有判定器访问负向），runner PASS 9/9（g++ 与 clang++，措辞无关）
+- [x] 负向 **11 个 TU**（1.1.7 新增 2 条私有判定器访问负向；1.1.8 新增 2 条对齐/TLS 负向），runner PASS 11/11（g++ 与 clang++，措辞无关）
 - [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）
 - [x] mutation **5 条全 KILLED**（4 断言 + 1 编译级）
 - [x] `test_purity.py --repo . --module variadic --gate` PASS
 - [x] 1.1.6 属性族：`tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp`（3 TEST / 83 处静态断言）锁定 `tuple_size`/`contains`/`index_of` 常量表达式可用性与声明类型、cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 推导；g++ 与 clang++ C++14（-O0/-O2）均 PASS；P0 = 0，报告 `docs/验证/1.1.6/variadic.md`
 - [x] 1.1.7 接口属性族（task-181）：`tests/cxx14/variadic/variadic_cxx14_final_test.cpp`（4 TEST / 62 处静态断言 / 20 条契约标记）锁定 final 值/数组/引用/0~8 元目标构造、final 多态派生目标经基类虚派发与虚析构、`typelist` cv 转发与公开继承面非多态、公开类型面不变式、`-Wsuggest-override` 0 告警；负向 2 条锁定 `_M_lvalue_ok` 私有访问双档；g++ 与 clang++ C++14 严格档 4/4 PASS；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.7/variadic.md`
+- [x] 1.1.8 标准属性 / 对齐 / TLS（task-205）：`tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp`（5 TEST / 77 处静态断言 / 3 条契约标记 B1–B3）锁定标准属性零消费点的严格档公开面可用性、元载体自然对齐 1 且无 over-aligned 包装、`construct::in_place` 对 `alignas(32/64)` 与 `aligned_storage` 按目标对齐落位、`apply` 基本对齐目标、`thread_local` 对齐载体每线程独立构造；负向 2 条（§3 第 10、11 项，`NEG-STD: c++14`）锁定"元载体不得 over-aligned"与"TLS 不豁免 0 元默认构造要求"；g++ 与 clang++ C++14 严格档 5/5 PASS，cxx14 合计 4 TU / 13 TEST + unit 14 TU / 79 TEST 全 PASS；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.8/variadic.md`
 - [x] 未改库实现；未 push/未动 main（分支 `feat/test-variadic`，基线 `feat/test-rewrite@702d1c4`）
 
 ## 9. 1.1.7 接口属性族复核（task-181）
@@ -213,3 +225,31 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 - 本模块无公开多态类、无虚函数/虚析构、无 `override`/`final` 关键字，因此 1.1.7 对 ver117 `override_spec.hpp` 的引入在 variadic 模块内无行为变化；仅新增 `_M_lvalue_ok` 访问控制双档负向锁定。
 - 残余风险：测试仅覆盖 GCC 15.2 / Clang 22.1 本机；C++14 模式下 `_M_lvalue_ok` 的私有访问报错措辞依赖编译器，已用措辞无关 NEG-EXPECT 正则锁定；final 目标测试不依赖宿主 `std::is_final` 之外的实现细节（本机 std 对拍仅用于标准语义 oracle）。
 - 跨模块：无新增共享头改动；T0 宏由 lead/umbrella-version 维护，其他模块若需使用应直接包含 `override_spec.hpp`（经 `platform.hpp` 可见）。
+
+## 10. 1.1.8 标准属性 / 对齐 / TLS 审查（task-205）
+
+> 范围依据：`接口属性审查范围.md` §5 与 `docs/1.1.8计划书.md` variadic 行；工作树基线 `ver118/integration`（含 lead 与其它 worker 未提交改动，本任务只改本模块写域）。唯一 C++14 参照基准 `third_party/gcc-6.4/include/c++/6/`；宿主 std 仅作标准强制可观察语义补充；实现定义项锁 GCC 6.4。审查日期 2026-12-22，本机 g++ 15.2.0 / clang++ 22.1.2。
+
+### 10.1 结论（P0 / P1 / P2）
+
+| 类别 | 结论 |
+|---|---|
+| P0 缺陷 | **0**：库实现头未改动；对齐/TLS 无破坏公开契约的缺陷 |
+| P1 登记 B | **0**：标准属性零消费点、对齐/over-aligned、TLS 边界均登记为 B 类边界（§1.4 B1–B3；C 类仍 2 条，D 类 0） |
+| P2 同步 | **2**：① `docs/test-contract/variadic.md` §1.4 B1–B3 + §0/§3/§8/§10 同步；② 新增 1.1.8 报告 `docs/验证/1.1.8/variadic.md` 与交接。`docs/cxx14.md` 汇总计数由 lead/umbrella-version 维护 |
+
+### 10.2 审计证据（摘要）
+
+- **标准属性（B1）**：`include/cxx14/variadic/variadic.hpp` 与 `typelist.hpp` 对 `[[`、`CXX14_NORETURN`、`CXX14_ALIGN*`、`alignas`、`alignof`、`__attribute__`、`__declspec`、`thread_local`、`__thread` 均 0 命中；`noexcept` 4 命中仅 `variadic.hpp:11` include 路径与 `:40/:42/:43` 头注释（`:40` 注明 apply/in_place 不写 noexcept，`:42` 登记 B-1），`CXX14_DETAIL_NOEXCEPT` 1 命中同为 `:40` 注释；`typelist.hpp` 全 0。全仓 `include/cxx14/` 的 `[[noreturn]]` 映射只在平台 `attributes.hpp:39/57/61`，本模块 0 消费。scratch 探针（非入库）`[[noreturn]]` 非终止返回与 `[[deprecated]]` 调用在 g++ 严格档报 `function declared ‘noreturn’ has a ‘return’ statement [-Werror]` / `‘int legacy_api()’ is deprecated: simulated legacy API [-Werror=deprecated-declarations]`，clang++ 对应 `[-Werror,-Winvalid-noreturn]` / `[-Werror,-Wdeprecated-declarations]`，均 rc=1；证明严格档 `-Werror` 下无属性适用项的公开面可用（`PublicSurfaceIsUsableWithoutStandardAttributeConsumption`）。GCC 6.4 基准 `[[noreturn]]` 仅 `bits/nested_exception.h:69,114`，`[[deprecated]]`/`carries_dependency` 全 0；本模块无对应设施。
+- **对齐（B2）**：scratch 探针两编译器严格档 rc=0：`alignof(null_type)=1`、`typelist=1`、`tuple_size=1`、`tuple_element=1`、`contains=1`、`index_of=1`、`push_front=1`、`push_back=1`、`concat=1`、`construct<int,null_type>=1`、`construct<oa32, typelist<int>>=1`；宿主 `alignof(std::max_align_t)=16`、`long double=16`。`construct<oa32, tl>::in_place` 进 `alignas(32)` 缓冲地址 %32=0（值 7）、`oa64` 进 `alignas(64)` 缓冲 %64=0（值 0）、`std::aligned_storage<sizeof oa32, alignof oa32>` + `in_place` %32=0（值 9）、`apply(3, 5L)` 基本对齐目标地址 %alignof(natural)=0。over-aligned 堆 `construct<oa32, tl>::apply(7)`：g++ 严格档 `-Werror` rc=1，`include/cxx14/variadic/variadic.hpp:310:24: error: ‘new’ of type ‘oa32’ with extended alignment 32 [-Werror=aligned-new=]`；g++ 去 `-Werror` 为 `[-Waligned-new=]` 告警、本机 %32=0；clang++ 严格/非严格 rc=0 无告警、本机 %32=0（C++14 不保证，环境/实现定义边界，锁 GCC 6.4 无 aligned-new 语义）。GCC 6.4 参照：`type_traits:1477-1478` `alignment_of` 用 `__alignof__`、`:2052` `aligned_storage` 用 `__alignof__(__aligned_storage_msa)`，`cstddef:56` `using ::max_align_t;`，`bits/stl_pair.h:194/199-200` 普通成员无 alignas。负向 `neg_variadic_not_overaligned.cpp` 固化"元载体不得 over-aligned"。
+- **TLS（B3）**：两头 `thread_local`/`__thread` 0 命中（无公开 TLS API、无内部载体）；GCC 6.4 参照 `include/c++/6` 的 `thread_local` 仅 `experimental/random:45,57` 内部静态引擎，`utility`/`tuple`/`type_traits`/`cstddef` 0，本模块无 TLS 设施适用项。C++14 探针两编译器 rc=0，输出 `PROBE-OK tls main_mod=0 w_mod=0 live_main_after=1 live_worker=0 addr_diff=1 val_main=5`：`thread_local` 对齐缓冲经 `construct::in_place` 构造 `alignas(32)` 目标，本线程与工作线程均按 32 对齐、地址不同、各线程构造/析构独立。C++98 档：`thread_local` g++ `identifier ‘thread_local’ is a keyword in C++11 [-Werror=c++11-compat]` 与 `‘thread_local’ was not declared in this scope`，clang++ `unknown type name 'thread_local'`；非标准 `__thread` 动态初始化 g++ `non-local variable ‘value’ declared ‘__thread’ needs dynamic initialization`、clang++ `initializer for thread-local variable must be a constant expression`，均 rc=1。`construct` 0 元 `apply()` 仍 `new T()`（`variadic.hpp:285`），无默认构造目标在 `thread_local` 初始化上下文调用即编译失败（负向 `neg_variadic_thread_local_no_default_ctor.cpp`：g++ `include/cxx14/variadic/variadic.hpp:285:24: error: no matching function for call to ‘no_default_target::no_default_target()’`；clang++ `no matching constructor for initialization of 'no_default_target'` + 测试行 28 实例化回溯）。
+
+### 10.3 测试变更与实测结果（2026-12-22）
+
+- 新增 `tests/cxx14/variadic/variadic_cxx14_attr_align_tls_test.cpp`（1 TU / 5 TEST / 77 处 `static_assert` / 3 条契约标记 B1–B3）；新增负向 2 条（§3 第 10、11 项）；`tests/cxx14/variadic/` 合计 4 TU / 13 TEST；负向 11 条。既有正向/负向/unit 用例未改动；库实现头 0 改动。
+- 正向（独立 scratch `/tmp/cxx14-118b-worker8/`，g++ 15.2.0 / clang++ 22.1.2，`-std=c++14/-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）：cxx14 4 TU / 13 TEST + unit 14 TU / 79 TEST = 18 目标 / 92 TEST 两编译器全 PASS、0 告警；新 TU 5/5 PASS（TLS 测试 `--gtest_repeat=20` 稳定 20/20）。
+- 负向：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++` → 11 项 PASS 11、FAIL 0；clang++ 同 11/11 PASS。
+- 契约：`python3 tools/check_contract_refs.py --repo . --module variadic` → 5/5 PASS（计数见报告 §7）。
+- 纯净度：`python3 tools/test_purity.py --repo . --module variadic --gate` → 16/16 PASS。
+- 独立 CMake/Ninja 构建（`/tmp/cxx14-118b-worker8/build`，Release，`CXX14_ENABLE_CXX14_TESTS=AUTO`，重新 configure 后注册 112 个 cxx14 TU）：`ninja` 构建 19 个 variadic ctest 目标 rc=0、0 warning/error；`ctest -R variadic --output-on-failure` → 19/19 PASS。
+- 未执行：全量 `build-1.1.8` / 三机矩阵（lead 汇总）；GCC 4.4.7 / Clang 3.4 等老编译器本机未复核；覆盖率 / mutation 工具本轮不重跑（历史记录存档，见 §4/§5）。

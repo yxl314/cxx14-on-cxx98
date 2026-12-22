@@ -5646,6 +5646,16 @@ struct aligned_union
 	typedef typename aligned_storage<_M_size_value, alignment_value>::type type;
 };
 
+/* 类外定义（1.1.8，与 BUG-TT-014 同类）：`static const` 成员被 odr-use 时
+   （绑定 `const std::size_t&` 形参、取地址、按引用捕获等）链接器需要符号；
+   类内初始化不隐含定义。-O0 / ASan/UBSan 构建不做常量折叠，缺定义会让用户
+   代码直接链接失败（-O2 常量折叠会掩盖问题）。标准把 alignment_value 列为
+   aligned_union 的公开成员，GCC 6.4 亦在 type_traits:2105-2106 提供同形
+   类外定义；`static const`（非 constexpr）形态与 GCC 6.4 逐字一致。 */
+template < ::std::size_t Len, typename T1, typename T2, typename T3, typename T4,
+           typename T5, typename T6, typename T7, typename T8>
+const ::std::size_t aligned_union<Len, T1, T2, T3, T4, T5, T6, T7, T8>::alignment_value;
+
 /* 0 元形态（std 要求至少 1 个类型）：只声明不定义，实例化 ::type 是诚实失败。 */
 template < ::std::size_t Len>
 struct aligned_union<Len, detail::none, detail::none, detail::none,

@@ -9,13 +9,13 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
 | 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（438 行）、vector.hpp（4633 行）、deque.hpp（3913 行）、list.hpp（2409 行）、forward_list.hpp（2584 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（3 个 TU / 15 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（42 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（4 个 TU / 26 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（46 条负向用例）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/API分析/06-container.md`；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照 + 1.1.7 补记**：契约 129 行（A 104 / B 18 / C 7 / D 0）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 3 个 TU / 15 TEST；负向 42 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；1.1.7 已修 unordered 空 final 类型 EBO（A-CONTAINER-1.1.7-001）并登记顺序容器 final 分配器为 B（见 §1.7、§11）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8 补记**：契约 134 行（A 104 / B 23 / C 7 / D 0）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 4 个 TU / 26 TEST；负向 46 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；1.1.7 已修 unordered 空 final 类型 EBO（A-CONTAINER-1.1.7-001）并登记顺序容器 final 分配器为 B（见 §1.7、§11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.7 #130-#134 与 §12，负向 #16-#18）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
-**A/B/C/D 计数**：A 类 104 行、B 类 18 行、C 类 7 行、D 类 0 行（共 129 行）。
+**A/B/C/D 计数**：A 类 104 行、B 类 23 行、C 类 7 行、D 类 0 行（共 134 行）。
 
 ## 1. 接口契约表
 
@@ -201,6 +201,11 @@
 | 127 | `deque` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_Deque_impl : public _Tp_alloc_type`（`deque.hpp:1122`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/stl_deque.h:548` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_deque_final_allocator.cpp` |
 | 128 | `list` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_List_impl : public _Node_alloc_type`（`list.hpp:528`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/stl_list.h:324` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_list_final_allocator.cpp` |
 | 129 | `forward_list` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_Fwd_list_impl : public _Node_alloc_type`（`forward_list.hpp:466`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/forward_list.h:282` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_forward_list_final_allocator.cpp` |
+| 130 | `list` / `forward_list` + `alignof > 256` 的 over-aligned 元素 | B（继承边界；1.1.8 登记） | 节点元素的就地存储用 `aligned_storage<sizeof(_Tp), alignof(_Tp)>`（`list.hpp:334-335`、`forward_list.hpp:282-283`），本库 `aligned_storage` 只提供 1/2/4/8/16/32/64/128/256 对齐桶 → `alignas(512)` 元素在节点实例化期硬错误（g++：`invalid use of incomplete type`；clang++：`implicit instantiation of undefined template`）。 | **非 GCC 6.4 基线**：GCC 6.4 `__gnu_cxx::__aligned_membuf`/`__aligned_buffer` 经 `__attribute__((aligned))` 无桶上限，标准 [meta.type.synop] 也不设上限；本库受 `aligned_storage` 桶上限约束（与 `type-traits` 契约 #43、`move` 契约 #33 同一边界），按 B 类登记、不冒充 A。 | 负向 `tests/negative/container/neg_sequence_list_over_256_align.cpp`、`neg_sequence_forward_list_over_256_align.cpp`（均 `NEG-STD: c++14`） |
+| 131 | `vector` tag 移动插入（`insert(pos, cxx14::move(x))`）在容量富余时 + over-aligned >256 | B（继承边界；1.1.8 登记） | 容量富余（`size() < capacity()`）时该入口走 `_M_insert_aux_arg_spare` 的临时槽 `move_detail::aligned_buffer<_Tp>`（`vector.hpp:4482/4500`）→ 同 1..256 对齐桶硬错误；无富余容量时改走重分配路径（不经临时槽）可正常工作——同一容器随容量状态而异的边界。 | 非 GCC 6.4 基线（GCC 6.4 `vector::insert` 无临时槽；`aligned_buffer` 无桶上限），与 `type-traits` #43 / `move` #33 同源；按 B 类登记，标准要求的 over-aligned vector 支持在 ≤256 对齐下完整成立（见 #132）。 | 负向 `neg_sequence_vector_move_insert_over_256_align.cpp`（`NEG-STD: c++14`） |
+| 132 | over-aligned 元素（16/32/64/128/256 对齐）的地址对齐保证（`array`/`vector`/`deque`/`list`/`forward_list`） | B（实现继承/表示；1.1.8 登记） | C++17 前无对齐 `operator new`，本库由 `detail/container/allocator.hpp` 的手工对齐分配路径（`__aligned_default_align()=CXX14_ALIGNOF(long double)`、`__aligned_alloc`/`__aligned_free`，`allocator.hpp:98-126,206-225`）保证 `alignof(T) > alignof(long double)` 类型的元素按 `alignof(T)` 对齐；≤基础对齐的元素走 `::operator new`/`malloc` 自然对齐。容器对象本身只取指针的自然对齐（`alignof(container)==alignof(void*)`，与 `::std` 同名容器一致），不因元素类型变 over-aligned；`array<T,N>` 对齐/大小 = 元素对齐/大小。 | **与 GCC 6.4 设计一致**（GCC 6.4 `new_allocator` 同样无对齐 `operator new` 支持；但其 `aligned_storage` 无桶上限，故 >256 见 #130/#131）。C++14 标准未规定容器对象对齐，本项锁定 libstdc++ 基线口径；元素对齐是 [container.requirements] 与 [basic.align] 的可观察要求。 | `tests/cxx14/container/container_cxx14_align_attr_tls_test.cpp:TEST(ContainerCxx14AlignAttrTls, VectorKeepsOverAlignedElementAlignment)` 等 8 TEST（16/32/64/128/256 五档 + 大 sizeof 元素 + 容器对象对齐） |
+| 133 | 标准属性（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`）公开消费点 | B（不适用登记；1.1.8 登记） | 序列容器公开头 0 处 `[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`（grep 0；无 `CXX14_NORETURN`/`CXX14_DEPRECATED` 消费点）。`at()` 越界路径调 `detail::container::__throw_out_of_range[_fmt]`，其实现在 error 模块 `detail/error/throw_helpers.hpp:45-76` 标 `CXX14_NORETURN`（C++14 展开 `[[noreturn]]`，模块外、只读）；容器侧仅 `using` 转发。不新增属性声明、不伪造消费点。 | 标准对容器公开接口无属性强制要求（`at` 的可观察契约是越界抛 `std::out_of_range`，实测符合；`noexcept(at)==false` 与 `::std` 一致）；`-Werror -Wall -Wextra -pedantic-errors` 严格档全 TU 零告警。 | `container_cxx14_align_attr_tls_test.cpp:TEST(ContainerCxx14AlignAttrTls, AtOutOfRangeThrowsAndPublicSurfaceIsAttributeClean)`；报告 §2 grep 证据 |
+| 134 | TLS（`thread_local`/`__thread`）公开 API 与内部载体 | B（不适用登记；1.1.8 登记） | 序列容器公开头 0 处 `thread_local`/`__thread`/TLS 载体（grep 0）；C++14 [container.requirements] 无 TLS 接口，故无公开 API 缺口、不新增公开 TLS API。用户侧 `thread_local` 容器按线程独立（双线程实证；每线程懒构造/线程退出析构由语言保证）；C++98 无 `thread_local`（B，该档不可用）。 | 标准不要求容器提供 TLS 设施；用户侧 `thread_local cxx14::vector/map/array` 与 `::std` 语义一致（各线程独立实例）。 | `container_cxx14_align_attr_tls_test.cpp:TEST(ContainerCxx14AlignAttrTls, UserThreadLocalContainersArePerThread)` |
 
 ### 1.7.1 已登记的 A 类语义偏差（不新增契约行；`HUNT-R1-C1` 收口）
 
@@ -272,9 +277,12 @@
 | 13 | deque 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_deque.h:548`/libstdc++ 15 一致） | `neg_sequence_deque_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
 | 14 | list 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_list.h:324`/libstdc++ 15 一致） | `neg_sequence_list_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
 | 15 | forward_list 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `forward_list.h:282`/libstdc++ 15 一致） | `neg_sequence_forward_list_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 16 | list 不支持 >256 对齐元素（B 类边界；1.1.8 新增） | `neg_sequence_list_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
+| 17 | forward_list 不支持 >256 对齐元素（B 类边界；1.1.8 新增） | `neg_sequence_forward_list_over_256_align.cpp` | 同上（`incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template`） | 编译失败 |
+| 18 | vector tag 移动插入（容量富余路径）不支持 >256 对齐元素（B 类边界；1.1.8 新增） | `neg_sequence_vector_move_insert_over_256_align.cpp` | 同上（`incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template`） | 编译失败 |
 
 运行：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
-实际结果：**总计 42 项，FAIL 0 项**（g++ 15.2 与 clang++ 22.1 均 42/42 PASS；本节序列半区负向 15 条全部编译失败且命中措辞无关正则；新增 4 条 final 分配器用例均为 `NEG-STD: c++14`）。
+实际结果：**总计 46 项，FAIL 0 项**（g++ 15.2 与 clang++ 22.1 均 46/46 PASS；本节序列半区负向 18 条全部编译失败且命中措辞无关正则；1.1.7 的 4 条 final 分配器用例与 1.1.8 的 3 条 >256 对齐用例均为 `NEG-STD: c++14`）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -356,3 +364,29 @@
   为空，`CXX14_DETAIL_IS_FINAL` 在 C++98 档回退 0；序列容器语义不变。
 
 > 不破坏声明：未改 §1 A/B/C/D 行；仅更新 §1.7 边界登记、§3 负向清单与本节；源码未改序列容器公开头。
+
+## 12. 1.1.8 标准属性 / 对齐 / TLS 审查补记（task-191）
+
+> 依据：`接口属性审查范围.md` §5；GCC 6.4 基线 `bits/stl_list.h:112`、`bits/stl_tree.h:153`、
+> `include/c++/6/type_traits:2031-2052`；宿主 libstdc++ 15 对照。完整报告见 `docs/验证/1.1.8/container.md`。
+
+- **P0 = 0**：序列容器公开头无标准属性消费点、无 TLS 载体、无对齐缺陷；`alignas`/`alignof` 仅经
+  T0 `attributes.hpp` 宏间接用于 `detail/container/allocator.hpp`（memory 模块写域，未改）。
+- **B 类登记（1.1.8 新增）**：`list`/`forward_list` 的 >256 对齐元素（#130）、`vector` tag 移动插入
+  容量富余路径（#131）、over-aligned 元素对齐与容器对象自然对齐（#132）、标准属性零消费点（#133）、
+  TLS 无公开 API/无内部载体（#134）；负向用例 #16-#18 均在 C++14 档锁定。
+- **与 type-traits/move 边界同源**：`aligned_storage` 1..256 对齐桶上限由 `type-traits` #43 与
+  `move` #33 登记；本半区不重复定义，只在容器入口处锁定表现。`vector` 在 ≤256 对齐下所有入口
+  （含 reserve 后 tag 移动插入、emplace、insert、resize、erase、shrink_to_fit、拷贝/tag 移动）均保持
+  元素对齐；>256 且无富余容量时 `insert(pos, cxx14::move(x))` 走重分配路径可工作（属 #131 边界之外的
+  实现细节，不承诺）。
+- **正向证据**：`tests/cxx14/container/container_cxx14_align_attr_tls_test.cpp`（11 TEST，g++/clang++
+  严格档 11/11 PASS）：vector/deque/list/forward_list/array 五档对齐（16..256）、大 sizeof 元素、
+  容器对象对齐（与 `::std` 对拍）、`at()` 越界抛 `std::out_of_range` 与 `noexcept` 规格对拍、
+  用户侧 `thread_local` 容器双线程独立性。
+- **C++98 档**：无 `alignas`/`alignof`/`thread_local` 语言关键字（B 类，C++14 模式才有该语义面）；
+  容器公开接口与 C++98 语义不变。
+- **未改库代码**：本轮 0 个库头改动（序列半区公开头与 `detail/container/**` 均未动；`allocator.hpp`
+  属 memory 写域且既有 over-aligned 手工对齐路径经实测正确）；`detail/platform/**` 未改。
+
+> 不破坏声明：未改 §1 既有 A/B/C/D 行；仅新增 §1.7 #130-#134、§3 #16-#18、本节与 §0 计数；源码零改动。

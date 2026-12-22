@@ -17,8 +17,10 @@
 // 宏纪律：
 //   跨头使用的内部实现宏统一收敛到 CXX14_DETAIL_ 前缀（如 CXX14_DETAIL_PP_*、
 //   CXX14_DETAIL_ABI_* 等），属于实现细节、不承诺兼容；仅在本头内展开的
-//   宏在该头末尾 #undef。CXX14_HAS_* / CXX14_ATOMIC_* / ATOMIC_* /
-//   CXX14_TYPELIST* / CXX14_STATIC_ASSERT* 是文档化的公开能力宏。
+//   宏在该头末尾 #undef。公开能力宏的完整白名单（CXX14_VERSION* / CXX14_HAS_* /
+//   CXX14_COMPILER_* / CXX14_ATOMIC_* / ATOMIC_* / CXX14_TYPELIST* /
+//   CXX14_STATIC_ASSERT* 等）与内部宏边界见 docs/test-contract/cxx14.md
+//   §1 #7、§7 B-8。
 #include <cxx14/version.hpp>
 // 定宽整型 / 尺寸·对齐类型（B13 公开面补齐）：C++98 没有 <cstdint>，max_align_t
 // 也是 C++11 才加入 <cstddef> 的类型；这两个公开头提供 cxx14::int8_t …

@@ -398,6 +398,39 @@ rethrow_exception(exception_ptr __ep)
   CXX14_BUILTIN_ABORT(); // 不会到达（重抛原语不返回）
 }
 
+/* R23：over-aligned 异常对象的 Itanium ABI 对齐上限（-Wunderaligned-exception-object）
+ *
+ * C++14 允许 throw 任意可拷贝类型，但 x86-64 Itanium 异常对象由
+ * __cxa_allocate_exception 分配，仅保证 16 字节（max_align_t）对齐；对
+ * alignof(T) > 16 的 over-aligned 类型，编译器不能保证异常对象地址满足
+ * alignof(T)（GCC 6.4 与本机 g++ 15.2 均静默错位）。Clang 22 以
+ * -Wunderaligned-exception-object 对 throw 站点告警。用户直接 `throw Over64()`
+ * 的告警落在用户自己的 throw 表达式上、由用户侧处理（本头无关）；但
+ * make_exception_ptr / __throw_with_nested_impl 的 throw 位于本库头内，
+ * 用户合法调用会因 -Werror 失败于库头实例化点（宿主 std 头为 system header
+ * 被抑制，cxx14 头经 -I 引入不抑制 → 跨编译器可观察差异）。
+ *
+ * 按「库头不产生告警」边界：此三处 throw 站点是本头对任意用户 _Tp 的透传，
+ * 对齐语义归属 Itanium ABI/编译器环境限制（契约 §7 #14 登记 B，不承诺
+ * alignof > 16 异常对象对齐，测试不伪造该保证），仅在此作用域内对支持该选项
+ * 的 Clang 定点关闭告警；GCC 无该告警、旧 Clang 无该选项（__has_warning 守卫，
+ * 不展开任何 pragma）。典型边界值见报告 §5。
+ *
+ * R5+（platform_guard）：公开业务头不得按编译器身份分支（CXX14_COMPILER_CLANG
+ * 为身份宏），故外层用平台层已识别能力位 CXX14_COMPILER_KNOWN，再以
+ * __has_warning 探测具体告警能力；只有 Clang 族定义 __has_warning（GCC/MSVC
+ * 不定义，旧 Clang 对未知选项返回假），两者合取即等价于「支持该告警的 Clang」，
+ * 不新增平台宏、不触碰 detail/platform/ 共享平台头。
+ */
+#if CXX14_COMPILER_KNOWN
+# if defined(__has_warning)
+#  if __has_warning("-Wunderaligned-exception-object")
+#   pragma clang diagnostic push
+#   pragma clang diagnostic ignored "-Wunderaligned-exception-object"
+#  endif
+# endif
+#endif
+
 /// Obtain an exception_ptr pointing to a copy of the supplied object.
 //
 // 已知边界（R22）：C++98 标准写法即「按值形参 + throw 表达式 + catch 取
@@ -517,6 +550,14 @@ throw_with_nested(const _Tp &__t)
 	   || CXX14_DETAIL_IS_FINAL(_Tp)>());
   terminate();
 }
+
+#if CXX14_COMPILER_KNOWN
+# if defined(__has_warning)
+#  if __has_warning("-Wunderaligned-exception-object")
+#   pragma clang diagnostic pop
+#  endif
+# endif
+#endif
 
 // Determine if dynamic_cast<const nested_exception&> would be well-formed.
 // cxx14 适配：GCC 6.4 原文的 SFINAE 守卫
