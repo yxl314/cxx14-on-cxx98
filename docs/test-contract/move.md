@@ -6,12 +6,12 @@
 
 | 项 | 内容 |
 |---|---|
-| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,342 行） |
-| 公开头文件 | `include/cxx14/move/move.hpp`（1342 行）；共 **1** 个公开头（排除 `detail/`；合计 1342 行） |
+| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,343 行） |
+| 公开头文件 | `include/cxx14/move/move.hpp`（1343 行）；共 **1** 个公开头（排除 `detail/`；合计 1343 行） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/API分析/14-move.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（5 个 TU / 18 个 TEST）；`tests/negative/move/`（15 条负向用例）；跨模块断言见 `tests/integration/`（1 个 TU / 2 个 TEST） |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）+ 1.1.7 virtual/override/final 属性审查（task-178，同步 cxx14 5 TU / 18 TEST、负向 15 条、§11）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7 复核报告见 `docs/验证/1.1.6/move.md`、`docs/验证/1.1.7/move.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）+ 1.1.7 属性审查（task-178，P0=0、库文件 0 改动）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 5 个 TU / 18 TEST；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
+| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（6 个 TU / 23 个 TEST）；`tests/negative/move/`（17 条负向用例）；跨模块断言见 `tests/integration/`（1 个 TU / 2 个 TEST） |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）+ 1.1.7 virtual/override/final 属性审查（task-178，同步 cxx14 5 TU / 18 TEST、负向 15 条、§11）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，同步 cxx14 6 TU / 23 TEST、负向 17 条、§12）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8 复核报告见 `docs/验证/1.1.6/move.md`、`docs/验证/1.1.7/move.md`、`docs/验证/1.1.8/move.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）+ 1.1.7 属性审查（task-178，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，P0=0、库文件 0 改动）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 6 个 TU / 23 TEST；负向 17 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 20 行、B 类 10 行、C 类 5 行、D 类 0 行（共 35 行）。
 
@@ -84,7 +84,7 @@
 | 30 | `tag` 生命周期（借用凭证） | A（B：契约约束） | 本库契约 | tag 只是“一条完整表达式内”的借用凭证；跨语句保存须用 `rvalue<T>` 或 T 本身 | 违反属契约外（文档“必须遵守的使用契约”）；载体临时量经 move/fwd 后必须同一完整表达式内消费（#13/#19 覆盖正确用法） | — | — | `unit/move/tag_test.cpp:TEST(MoveTag, BorrowLifetimeConfinedToFullExpression)` | `[x]` |
 | 31 | 移动后源对象状态 | A（B：有效但未指定） | `[utility.arg.requirements]` | 移动后源对象“有效但内容未指定”：必须可析构、可赋值；本库契约要求实现 tag 移动构造/赋值时把源资源置空（搬空哨兵） | **只断言可析构/可赋值 + 资源不双删（计数），不断言具体值**；用例中的哨兵值属测试装置，不是库承诺 | — | — | `unit/move/tag_test.cpp:TEST(MoveTag, MovedFromSourceStaysDestructibleAndAssignable)`；`integration/xintegration_move_chain_test.cpp:TEST(IntegrationMoveChain, MoveOnlySortUniqueAndEraseOwnershipBalanced)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypelistDrivesTagCarrierConstruction)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)` | `[x]` |
 | 32 | `move_traits<T>` 定制点用于 `move_if_noexcept` 的“移动可能抛”降级 | B | 本库契约（公开定制点） | 有 tag 入口但移动实际可能抛时，特化 `move_traits<T> : move_traits_base<T>` 并令 `nothrow_move=0`，`move_if_noexcept` 回退拷贝（保住强异常安全前提） | **边界**：申报制（无 noexcept 运算符）；`nothrow_move=1` 但无 tag 入口时返回的 tag 只能被载体/自定义消费者消费（T 自身构造不了） | — | O(1) | `unit/move/move_if_noexcept_test.cpp:TEST(MoveIfNoexcept, CustomNothrowMoveZeroForcesCopyFallback)`；`unit/move/move_if_noexcept_test.cpp:TEST(MoveIfNoexcept, OptimisticFlagWithoutTagEntryIsConsumableByCarrier)` | `[x]` |
-| 33 | `rvalue<T>` 对齐存储（1..256 对齐桶/over-aligned） | A | 本库契约（`aligned_storage`） | T 就地存储且地址满足 `alignof(T)`；超出桶范围/非法对齐在**实例化期**编译失败（不静默错位） | 实现实体在 `detail/aligned_buffer.hpp`（不计本模块覆盖率）；本模块契约只承诺“载体 get() 返回对象地址满足对齐、不额外堆分配”（`g_heap_news` 记账验证） | — | O(1) | `unit/move/rvalue_test.cpp:TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)` | `[x]` |
+| 33 | `rvalue<T>` 对齐存储（1..256 对齐桶/over-aligned） | A | 本库契约（`aligned_storage`） | T 就地存储且地址满足 `alignof(T)`；超出桶范围/非法对齐在**实例化期**编译失败（不静默错位） | 实现实体在 `detail/aligned_buffer.hpp`（不计本模块覆盖率）；本模块契约只承诺“载体 get() 返回对象地址满足对齐、不额外堆分配”（`g_heap_news` 记账验证）；桶 1..256 与 over-256 实例化拒绝由 1.1.8 测试锁定（负向 #16）；over-aligned 堆路径属既有 B 环境边界（§6.5） | — | O(1) | `unit/move/rvalue_test.cpp:TEST(MoveRvalue, InPlaceStorageIsAlignedAndAllocatesNothing)` | `[x]` |
 | 34 | `rvalue<T>` 未被消费时析构回收（不泄漏） | A | 本库契约（RAII） | 载体析构必须 destroy 存储中对象（未消费/未 release 时），不泄漏、不双删 | 与 #6 配套：destroy 违约时吞下且不二次 destroy | 吞下（违约场景） | O(1) | `unit/move/rvalue_test.cpp:TEST(MoveRvalue, HeapPointerConstructorStealsAndRecyclesShell)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, ReleaseMovesBackToHeap)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, CopyOnlyTypeUsesCopyFallbackProtocol)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, UnconsumedCarrierRecyclesStoredObject)` | `[x]` |
 | 35 | `move_traits_base<T>` 默认协议异常路径 | A | 本库契约 | 默认 `steal_from`/`move_to_heap` 的构造/分配抛异常原样传播；`destroy` 调 T 析构 | 分配失败经类级 operator new 注入；放置构造抛经抛异常拷贝/tag 构造注入；`release` 在分配失败时不动载体、可重试 | 异常透传（回收见 #5） | O(1) | `unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, StealConstructionThrowPropagates)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, HeapDispatchAllocationThrowPropagates)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, ReleaseAllocationThrowKeepsCarrierIntact)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, MakeRvalueCopyAllocationOrCopyThrow)` | `[x]` |
 
@@ -93,9 +93,9 @@
 > **历史记录**：旧 `tests/unit/move/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module move`）。
 
-## 3. 负向测试清单（15 条，全部 PASS）
+## 3. 负向测试清单（17 条，全部 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module move` → 15/15 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module move` → 17/17 PASS。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -114,8 +114,10 @@
 | 13 | 1.1.7 无多态证据（C++14）：`tag<int>` 标记载体非多态，`dynamic_cast` 源类型必须多态（`[expr.dynamic.cast]`） | `neg_move_tag_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
 | 14 | 1.1.7 无多态证据（C++14）：`rvalue<int>` 持有式载体非多态 | `neg_move_rvalue_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
 | 15 | 1.1.7 访问控制证据（C++14）：`tag<void>` 占位默认构造私有、不可构造 | `neg_move_tag_void_ctor_private.cpp` | `is private within this context\|calling a private constructor` | 编译失败 |
+| 16 | 1.1.8 对齐属性证据（C++14）：`rvalue<T>` 对齐桶上限 256，`alignas(512)` 类型进入载体须实例化期拒绝（不静默截断对齐） | `neg_move_rvalue_align_over_256_bucket.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
+| 17 | 1.1.8 TLS 证据（C++14）：`thread_local const T` 仍为 const 对象，`rvalue<T>` 窃取入口拒绝 const 源（载体不做 `const_cast` 窃取） | `neg_move_tls_const_not_movable.cpp` | `discards qualifiers\|no matching constructor\|no matching function\|cannot bind\|would lose const qualifier` | 编译失败 |
 
-> 1.1.7 复核时 `tests/negative/move/` 共 **15 条**负向用例（既有 12 条 + 新增 3 条：`#13/#14` 以 C++14 `dynamic_cast` 非多态错误锁定载体无虚函数/无虚析构；`#15` 以私有构造诊断锁定 `tag<void>` 占位不可构造），全部 `run_negative_tests.py --module move` PASS（g++/clang++ 两编译器，见 §11）；新增用例声明 `NEG-STD: c++14`，既有 12 条保持默认 C++98 口径。
+> 1.1.8 复核时 `tests/negative/move/` 共 **17 条**负向用例（既有 15 条 + 新增 2 条：`#16` 以 `aligned_storage` 主模板未定义（incomplete type）锁定 `rvalue<T>` 对齐桶上限 256、超桶对齐不静默截断；`#17` 以 const 限定/无匹配构造锁定 `thread_local const T` 不可被 `rvalue<T>` 窃取、载体不绕过 const），全部 `run_negative_tests.py --module move` PASS（g++/clang++ 两编译器，见 §12）；新增用例声明 `NEG-STD: c++14`，既有 12 条 C++98 口径不变、#13–#17 为 C++14 口径。
 
 ## 4. 覆盖率记录（公开接口口径，v1.3 arm 并集归并 + v1.1 例外登记）
 
@@ -133,7 +135,7 @@
 2. **C++98 语言边界**：裸临时量/字面量不能作 move 实参（`T&` 绑不上右值）；`T d = f()`（f 返回载体）的 copy-init 仍要求可访问拷贝构造（C++98 8.5/14，即便拷贝被省略）；move-only 类型不能按值返回（返回语句要求可访问拷贝构造）→ exchange tag 入口以载体交付旧值。
 3. **rvalue<T> 是 C++98 模拟载体，非标准类型**（属实现机制）：契约只承诺其对外行为（就地存储/窃取/单次消费/析构回收/异常兜底），不承诺与 C++11 移动构造 ABI/语法等价；`empty()==false` 但内容已搬空的“空壳”状态是契约的一部分（单次消费契约）。
 4. **已知逃逸边界（历史报告“存疑”项的负向/正向锁定）**：`rvalue(T*)` 构造中 `delete __p` 在 try/catch 之外（`move.hpp:470` 登记的 EH 臂）；若 T 析构违反契约抛异常，异常逸出构造函数且已窃取对象泄漏（触发条件是析构违约，属契约外，仍由 `move.coverage-exceptions` 登记该 EH 臂，未伪装成测试覆盖）。空载体的 `move()/fwd()` 后消费是契约外用法（#30 登记）。
-5. **对齐/over-aligned**：载体就地存储复用 `detail/aligned_storage`（1..256 对齐桶）；C++98 全局 `new` 只保证 max_align_t，over-aligned T 的 `release()/make_rvalue` 堆对象对齐是 C++17 前的环境级限制（非本模块缺陷），载体栈内使用不受影响（本模块用 0 额外堆分配 + 对齐断言覆盖）。
+5. **对齐/over-aligned**：载体就地存储复用 `detail/aligned_storage`（`aligned_buffer<T>` 经 `platform/support/aligned_buffer.hpp` 转发；对齐桶 1/2/4/8/16/32/64/128/256）；`rvalue<T>` 的 `alignof` 等于 `alignof(T)`、`get()` 返回对象地址按 `alignof(T)` 对齐，桶外（如 `alignas(512)`）/非法对齐在实例化期由 `aligned_storage` 主模板声明未定义拒绝（负向 #16，`1.1.8` 锁定）。**B 环境边界**：C++14 全局 `new` 只保证 `max_align_t`，over-aligned T 的堆路径（`release()` 的 `new T`、`make_rvalue_copy` 的 `new T`，以及用户 `new T` 后交 `make_rvalue` 接管）的对齐是 C++17 前的环境级限制（非本模块缺陷）：实测 g++ 15.2.0 `new T` 返回地址不满足对齐（`%align != 0`），clang++ 22.1.2 恰好对齐但非标准保证；且 GCC `-Wall` 隐含 `-Waligned-new=`，在 `new T` 实例化点（`move.hpp:365/:372` 经 `release()`、`:707` 经 `make_rvalue_copy`）告警、`-Werror` 严格档下用户编译失败，GCC 不接受 `#pragma GCC diagnostic ignored "-Waligned-new"`（`attributes.hpp` 1c 已登记）；Clang 由 `CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW()` 压住。载体就地使用不受影响（始终对齐，本模块测试在 `max_align_t` 级堆路径与 1..256 载体对齐上断言）。
 6. **BUG-MOVE-001/002/003/005 回归**：见 §0 表；均为修后转绿的正向回归，无新逃逸。
 7. **新发现缺陷：0 条**（本轮测试未发现与文档承诺不一致的行为；`test-found-bugs.md`（git 历史归档）未新增条目）。
 8. **MSVC/win32 未在本机验证**：本分支基于 `feat/test-rewrite`，Windows 侧由六机验收复跑（`CXX14_COMPILER_MSVC` 分支在 `has_tag_ctor` 用 trailing return type，语义等价）。
@@ -154,6 +156,7 @@
     该特化（保持 move 写范围），使 `bind<void>` 的 `tag<_Func>` 重载族在
     重载决议中因无法转换到 `tag<void>` 被正常淘汰，而非 move_detail
     `tag_value<void>` 的 `void&` 硬错误；move 契约登记该边界。
+11. **1.1.8 标准属性/对齐/TLS 边界（`task-198`）**：①标准属性——`[[noreturn]]` 在 move 公开面无适用消费点（`swap`/`exchange` 可抛、无“永不返回/终止”函数；`tag<void>` 私有构造非 `noreturn`），`[[deprecated]]`/`[[carries_dependency]]` 无任何消费点（无废弃 API、无依赖链/原子转发）；C++98 档 `[[...]]` 拼写不可用（T0 `CXX14_NORETURN` 回退 `__attribute__((noreturn))/__declspec(noreturn)`，move 0 引用），不新增无消费点宏。②对齐——`tag<T>` 只存 `T*`（对齐为指针）；`rvalue<T>` 就地存储对齐见 §6.5；over-256 对齐由负向 #16 锁定拒绝。③TLS——move 公开面 0 个 `thread_local` API，库头/目录内 0 个 `thread_local`/`__thread`/`pthread_key_*`/`FlsAlloc` 载体（内部 TLS 载体位于 `concurrency`/`platform` 层：`os/posix/gthread.hpp` 的 `pthread_key_t`、`os/win32/gthread.hpp` 的 `FlsAlloc`），C++98 无 `thread_local` 关键字；不新增公开 TLS API、不伪造。④`tag<T>` 与 `fwd`/`forward` 的裸左值入口不存储对象，无对齐要求；`rvalue<T>` 是唯一持有式载体，承担全部 `alignas`/对齐义务。详见 `docs/验证/1.1.8/move.md`。
 
 ## 7. 验收核对清单
 
@@ -167,6 +170,7 @@
 - [x] ASan+UBSan（g++/clang++）0 error、valgrind 0 leak（含 15 个 throwing 注入用例）
 - [x] 历史 2026-12-11 `ctest -L cxx14_module_move` 11/11 PASS；1.1.6 复核：`tests/unit/move/` 12 个测试 TU（另 1 个辅助 TU）/ 113 TEST 与 `tests/cxx14/move/` 4 TU / 15 TEST 双编译器全 PASS（见 §10）；FIND-MOVE-001/002/003 回归用例全绿
 - [x] 历史 1.0.x：未修改库实现，只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记；1.1.6 复核修改 `include/cxx14/move/move.hpp`（constexpr 补齐，见 §10）并新增 `tests/cxx14/move/move_cxx14_constexpr_test.cpp`
+- [x] 1.1.8 标准属性/对齐/TLS 审查：**P0 = 0**（`include/cxx14/move/move.hpp` 0 改动）；新增 `tests/cxx14/move/move_cxx14_align_tls_test.cpp`（562 行 / 5 TEST / 48 条 `static_assert` / 73 `EXPECT_EQ` + 34 `EXPECT_TRUE` + 4 `EXPECT_NE` + 1 `ASSERT_TRUE`）与负向 `#16/#17`；cxx14 **6 TU / 23 TEST**、unit 12 TU+1 辅助 / 113 TEST、负向 **17/17 PASS**（g++/clang++ 严格档）、对齐桶 1..256 两编译器实测 + over-256 实例化拒绝锁定；`check_contract_refs --module move`（133 标记/17 文件，新 TU 无契约标记）PASS、`test_purity --module move --gate` FAIL 0；详见 §12 与 `docs/验证/1.1.8/move.md`
 
 ---
 
@@ -228,3 +232,13 @@
 - **负向 3 条**（`tests/negative/move/`，`NEG-STD: c++14`）：`neg_move_tag_not_polymorphic.cpp`（22 行）、`neg_move_rvalue_not_polymorphic.cpp`（22 行）以 `dynamic_cast<void*>` 非多态错误锁定“无虚函数/无虚析构”；`neg_move_tag_void_ctor_private.cpp`（20 行）以私有构造诊断锁定 `tag<void>` 占位不可构造；均不引用 `_Sp_*`/内部名。
 - **验证**：g++ 15.2.0 / clang++ 22.1.2 严格档（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Wsuggest-override`）新 TU 各 **3/3 PASS**、0 告警；独立 CMake `/tmp/cxx14-117-worker5/cmake` 下 move 相关 **18 目标 / 133 TEST 全 PASS**（12 unit 主 TU + 1 辅助 TU / 113 TEST、5 cxx14 TU / 18 TEST、1 integration TU / 2 TEST）；负向 **15/15 PASS**（g++/clang++，`run_negative_tests.py --module move --gate`）；门禁 `test_purity --module move`（16 FAIL 0）、`check_contract_refs --module move`（5 FAIL 0）、`check_test_includes`（0 违规）、`platform_guard`（10 FAIL 0）、`check_layout` PASS。GCC 6.4 仅源码对照未实机运行；全量 `build-1.1.6`/三机六机未重跑。
 - **报告**：`docs/验证/1.1.7/move.md`。
+
+## 12. 1.1.8 标准属性/对齐/TLS 审查（task-198，worker-w118b-6）
+
+- **范围与基线**：`include/cxx14/move/move.hpp`（1343 行；**库文件仅注释更正 +5/−4（净 +1），无功能改动**）及 `tests/{cxx14,unit,negative}/move/**`、本契约、`docs/验证/1.1.8/move.md`。基准 `third_party/gcc-6.4/`（`bits/move.h`/`utility`/`type_traits`）：move 族（`move`/`move_if_noexcept`/`forward`/`swap`/`exchange`）在 GCC 6.4 无 `[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`、无 `alignas`/`alignof` 用法、无 TLS；`std::aligned_storage` 支持任意 2 的幂对齐，本库载体受 `type_traits` 对齐桶 1..256 约束（超桶在实例化期硬错）。
+- **标准属性（A/B/C）**：`[[noreturn]]` 适用点 0（`move`/`move_if_noexcept`/`fwd`/`forward` 非永不返回；`swap`/`exchange` 异常透传；载体析构不标 `noreturn`）；`[[deprecated]]` 0 消费点（无废弃 API）；`[[carries_dependency]]` 0 消费点（无依赖链/原子转发）。C++98 档无标准属性拼写（T0 `CXX14_NORETURN` 回退扩展，move 0 引用）；**不新增**无消费点宏，登记 B/C。
+- **对齐（A/B）**：`tag<T>` 仅存 `T*`；`rvalue<T>` 就地存储 `aligned_buffer<T>`（对齐桶 1/2/4/8/16/32/64/128/256，`alignof(rvalue<T>) == alignof(T)`、`sizeof(rvalue<T>)` 按桶取整）；`make_rvalue` 接管堆对象、`make_rvalue_copy`/`release` 的堆分配只保证 `max_align_t`（C++14 全局 `new`；over-aligned 堆路径属 B 环境边界，负向 #16 锁定超桶实例化拒绝）。实测 g++ 15.2.0 / clang++ 22.1.2 严格档：桶 1..256 对齐断言全过；i386 `-m32` 探针载体对齐 `%16/%64/%256 == 0` 通过。
+- **TLS（B/C）**：move 公开面 0 个 `thread_local` API；目录内 0 个 TLS 载体（`thread_local`/`__thread`/`pthread_key*`/`FlsAlloc` 均为 0 命中）；内部 TLS 载体在 `concurrency`/`platform` 层（`gthread.hpp` POSIX `pthread_key_t` / Win32 `FlsAlloc`），不属 move 写域；不新增公开 TLS API。C++14 `thread_local const T` 仍为 const（负向 #17 锁定 `rvalue<T>` 不窃取 const TLS 对象）；`thread_local T` 的 `swap`/`exchange`/`move` 与普通对象一致（新 TU 第 5 个 TEST）。
+- **P0 / P1 / P2**：**P0 = 0**（无库内修复；1.1.6 constexpr 与 1.1.7 多态结论均保持）；**P1 = 0**；**B 类登记 4 项**（B-1 标准属性 C++98 拼写边界/T0 回退扩展、B-2 对齐桶 256 上限（跨模块 `type_traits`，over-256 实例化拒绝）、B-3 over-aligned 堆路径环境限制 + GCC `-Waligned-new`、B-4 TLS 无内部载体/C++98 无 `thread_local`）；**C 类 3 项**（`[[deprecated]]` 不提供、`[[carries_dependency]]` 不提供、公开 TLS API 不提供）；**P2 = 4**（新增 cxx14 对齐/TLS TU、新增负向 #16/#17、本契约同步、新建 `docs/验证/1.1.8/move.md`）。
+- **测试与验证**：`tests/cxx14/move/move_cxx14_align_tls_test.cpp`（562 行 / 5 TEST / 48 条 `static_assert` / 73 `EXPECT_EQ` + 34 `EXPECT_TRUE` + 4 `EXPECT_NE` + 1 `ASSERT_TRUE`；g++/clang++ 严格档 5/5 PASS、0 告警）；`tests/cxx14/move/` 合计 **6 TU / 23 TEST**；负向 `#16`（`neg_move_rvalue_align_over_256_bucket.cpp`，30 行）、`#17`（`neg_move_tls_const_not_movable.cpp`，44 行）均 `NEG-STD: c++14`，g++/clang++ `run_negative_tests.py --module move` **17/17 PASS**；独立 CMake `ctest` move 子集 19 目标全 PASS（cxx14 6 + unit_move 12 + integration 1；move 相关 23+113+2 TEST）；`check_contract_refs --module move` PASS（5/5，133 标记/17 文件）；`test_purity --module move --gate` FAIL 0（16 项）；`git diff --check` rc=0。GCC 6.4 仅源码对照未实机运行；三机/六机未重跑（本机验证）。
+- **报告**：`docs/验证/1.1.8/move.md`（头部表 + §0–§9：摘要、范围与口径、C++14 规范清单与对照、审计方法与证据、P0 判定、P1/B/C 登记、P2 与测试、验证命令与结果、跨模块登记与风险、未执行声明与结论）。

@@ -89,6 +89,7 @@
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 #include <cxx14/detail/platform/compiler/override_spec.hpp>
+#include <cxx14/detail/platform/compiler/compiler.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -333,10 +334,24 @@ template<typename _Alloc, typename _Up>
     { }
   };
 
-  // Substitute for bad_weak_ptr object in the case of -fno-exceptions.
-  inline void
+  // 1.1.8：`__throw_bad_weak_ptr` 是 `shared_ptr(const weak_ptr&)` 在弱引用已过期
+  // 时的唯一抛出点。参照 GCC 6.4 bits/shared_ptr_base.h:78-80 的
+  // `_GLIBCXX_THROW_OR_ABORT(bad_weak_ptr())`：
+  //   * 异常开启：throw bad_weak_ptr()；
+  //   * `-fno-exceptions`：降级为 abort（CXX14_BUILTIN_ABORT，对应 GCC 6.4
+  //     c++config.h 的 `_GLIBCXX_THROW_OR_ABORT` 定义），不再在异常关闭档
+  //     产生 "exception handling disabled" 编译错误；
+  //   * C++14 档 CXX14_NORETURN 展开为标准 `[[noreturn]]`（与 error 模块
+  //     `__throw_*` 助手同一契约；GCC 6.4 本身未标注，属内部助手语义标注）。
+  CXX14_NORETURN inline void
   __throw_bad_weak_ptr()
-  { throw bad_weak_ptr(); }
+  {
+#if CXX14_COMPILER_HAS_EXCEPTIONS
+    throw bad_weak_ptr();
+#else
+    CXX14_BUILTIN_ABORT();
+#endif
+  }
 
 
   // Empty helper class except when the template argument is _S_mutex.
@@ -1127,6 +1142,7 @@ template<typename _Alloc, typename _Up>
       void
       _M_init_ptr(_Ptr __p)
       {
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 	try
 	  {
 	    _M_pi = new _Sp_counted_ptr<_Ptr, _Lp>(__p);
@@ -1136,6 +1152,12 @@ template<typename _Alloc, typename _Up>
 	    delete __p;
 	    throw;
 	  }
+#else
+	// GCC 6.4 bits/exception_defines.h:34-38 在 -fno-exceptions 下把
+	// `__try`/`__catch`/`__throw_exception_again` 降级为 `if (true)`/
+	// `if (false)`/空；分配失败由 operator new 自行处理，清理分支不参与编译。
+	_M_pi = new _Sp_counted_ptr<_Ptr, _Lp>(__p);
+#endif
       }
 
       // C++98 没有委托构造函数：两参数/三参数删除器构造共用这段初始化。
@@ -1144,6 +1166,7 @@ template<typename _Alloc, typename _Up>
       _M_init_deleter(_Ptr __p, _Deleter __d, const _Alloc& __a)
       {
 	typedef _Sp_counted_deleter<_Ptr, _Deleter, _Alloc, _Lp> _Sp_cd_type;
+#if CXX14_COMPILER_HAS_EXCEPTIONS
 	try
 	  {
 	    typename _Sp_cd_type::__allocator_type __a2(__a);
@@ -1159,6 +1182,16 @@ template<typename _Alloc, typename _Up>
 	    __d(__p); // Call _Deleter on __p.
 	    throw;
 	  }
+#else
+	// GCC 6.4 bits/exception_defines.h:34-38 降级口径（见上 _M_init_ptr）。
+	typename _Sp_cd_type::__allocator_type __a2(__a);
+	__allocated_ptr<typename _Sp_cd_type::__allocator_type> __guard
+	    = ::cxx14::__allocate_guarded(__a2);
+	_Sp_cd_type* __mem = __guard.get();
+	::new (__mem) _Sp_cd_type(__p, __d, __a);
+	_M_pi = __mem;
+	__guard.release();
+#endif
       }
 
       _Sp_counted_base<_Lp>*  _M_pi;

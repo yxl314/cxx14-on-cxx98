@@ -10,13 +10,14 @@
 | 公开头文件 | `include/cxx14/tuple/tuple.hpp`（4440 行）；共 **1** 个公开头（排除 `detail/`；合计 4440 行） |
 | 标准依据 | C++14 **[tuple]** 20.4：`[tuple]`/`[tuple.tuple]` 20.4.2.1（构造/赋值）、`[tuple.elem]` 20.4.2.6（`get`）、`[tuple.helper]` 20.4.2.5（`tuple_size`/`tuple_element`）、`[tuple.creation]` 20.4.2.4（`make_tuple`/`tie`/`forward_as_tuple`/`tuple_cat`）、`[tuple.rel]` 20.4.2.7（比较六件套）、`[tuple.swap]` 20.4.2.8；`[func.require]`（INVOKE 无关）；`[tuple.apply]` 20.4.2.9 为 **C++17**（D 类）；`[tuple.cnstr]` 的 allocator-extended 构造为 C++11 uses_allocator（C 类）；`[variant]`/structured bindings 不涉及 |
 | 参考实现 | GCC 6.4 libstdc++ `third_party/gcc-6.4/include/c++/6/tuple`（C++14 分支），逐段移植：`_Head_base`/`_Tuple_impl`/`tuple`/`tuple<>`/pair 接口/`__tuple_compare`/`tuple_cat` 45 重载 |
-| 测试目录 | `tests/unit/tuple/`（13 个 TU / 88 个 TEST）；`tests/cxx14/tuple/`（7 个 TU / 28 个 TEST，C++14 标准模式对拍；含 1.1.7 新增 `tuple_cxx14_final_test.cpp`）；`tests/regression/tuple/`（4 个 TU / 15 个 TEST）；`tests/negative/tuple/`（22 条负向用例，含 1.1.7 新增 `neg_final_class_inheritance_rejected.cpp`）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/tuple/`（13 个 TU / 88 个 TEST）；`tests/cxx14/tuple/`（8 个 TU / 33 个 TEST，C++14 标准模式对拍；含 1.1.7 新增 `tuple_cxx14_final_test.cpp`、1.1.8 新增 `tuple_cxx14_attr_align_tls_test.cpp`）；`tests/regression/tuple/`（4 个 TU / 15 个 TEST）；`tests/negative/tuple/`（24 条负向用例，含 1.1.7 新增 `neg_final_class_inheritance_rejected.cpp`、1.1.8 新增 2 条 `NEG-STD: c++14` 对齐/EBO 守卫）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.7 virtual/override/final 交付（§12）**：契约 42 行（A 28 / B 11 / C 1 / D 2）；公开头 4440 行；`tests/unit/tuple/` 13 个 TU / 88 TEST；`tests/cxx14/tuple/` 7 个 TU / 28 TEST；`tests/regression/tuple/` 4 个 TU / 15 TEST；负向 22 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module tuple`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module tuple --gate` 输出为准 |
+| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 交付（§13）**：契约 46 行（A 28 / B 15 / C 1 / D 2；1.1.8 新增 K10–K13 共 4 条 B 类边界行）；公开头 4440 行；`tests/unit/tuple/` 13 个 TU / 88 TEST；`tests/cxx14/tuple/` 8 个 TU / 33 TEST；`tests/regression/tuple/` 4 个 TU / 15 TEST；负向 24 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module tuple`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module tuple --gate` 输出为准。**历史 1.1.7（§12）**：契约 42 行（A 28 / B 11 / C 1 / D 2）、cxx14 7 TU / 28 TEST、负向 22 条 |
 | 1.1.6 变更 | **P0**：292 处 `CXX14_DETAIL_CONSTEXPR`（291 处既有声明补标 + 1 处新增 `make_tuple` 转发 helper 的 `get`）、`make_tuple` 8 个元数体转发重写（`__make_tuple_forward`）、`ignore` 按 LWG 2773 补 `constexpr`（2 处）、`piecewise_construct_t`/`piecewise_construct` 常量化；新增 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp`（5 TEST / 97 `static_assert`）；**B-1**：非平凡可复制类实参经 `tag`/move 载体不可常量求值（与 `move` 模块同源，排入 1.2.0 总收口评估）；详见 `docs/验证/1.1.6/tuple.md` |
 | 1.1.7 变更 | **P0**：`__empty_not_final` 增 `!CXX14_DETAIL_IS_FINAL(_Tp)` 守卫（`tuple.hpp:884`；经 T0 `override_spec.hpp` 的 `CXX14_DETAIL_IS_FINAL`，C++11+ 走 `__is_final`，C++98/GCC<4.7 回退 0），修复用户 final 空类作 tuple 元素时的库头硬错误（`_Head_base<...,true>` 继承 final 类）；final 空元素按成员存储（不 EBO），非 final 空元素 EBO 不变；新增 `tests/cxx14/tuple/tuple_cxx14_final_test.cpp`（4 TEST）与 `tests/negative/tuple/neg_final_class_inheritance_rejected.cpp`（`NEG-STD: c++14`）；**B-2**：C++98 无 final 关键字（`CXX14_DETAIL_IS_FINAL` 回退 0 时 EBO 仍按非 final 处理）；tuple 无公开多态类/无 override 缺口/无内部 final 候选；详见 `docs/验证/1.1.7/tuple.md` |
+| 1.1.8 变更 | 标准属性 / 对齐 / TLS 只读审计（`docs/验证/1.1.8/tuple.md`）：`include/cxx14/tuple/**` **未改**（1.1.6 constexpr 与 1.1.7 final EBO 修复保持）；标准属性零消费点（K12）、over-aligned/`operator new` 对齐边界（K11）、cv 空元素布局边界（K10）、TLS 载体边界（K13）登记为 B 类；新增 `tests/cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp`（5 TEST / 4 标记 K10–K13）与 2 条 C++14 负向（§3 #23–#24）；负向 22→24、cxx14 7 TU/28 TEST→8 TU/33 TEST、契约 42→46 行 |
 
-**A/B/C/D 计数**：A 类 28 行、B 类 11 行、C 类 1 行、D 类 2 行（共 42 行）。
+**A/B/C/D 计数**：A 类 28 行、B 类 15 行、C 类 1 行、D 类 2 行（共 46 行；其中 K10–K13 为 1.1.8 新增 B 类边界行 4 条；A/B 契约行 43 条）。
 
 构建/验证命令：
 
@@ -80,6 +81,10 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 40 | 隐式构造元数不匹配（`tuple<int,int> t = 1;`） | **A**（约束） | [tuple.cnstr] | 硬错 | 1 元隐式构造合法（#4 正向） | — | — | `unit/tuple/tuple_boundary_test.cpp:TEST(TupleBoundary, SingleElementImplicitConstruction)` | `[x]` |
 | 41 | `get<T>` 唯一性（恰出现一次） | **A（已修复）** | [tuple.elem] 20.4.2.6/4 | T 必须恰出现一次，否则编译期错误 | **TB-TUPLE-01 已修（`6dfe26a`）**：`__tuple_occurrences` 计数 + 返回类型 enable_if，重复类型编译期拒绝（std 同为编译期错误） | — | — | `unit/tuple/tuple_boundary_test.cpp:TEST(TupleBoundary, GetTypeRequiresUniqueOccurrence)` | `[x]` |
 | 42 | 比较短路语义（第 k 元素决定后不再比较） | A | [tuple.rel] 20.4.2.7 | 计数元素验证只比较必要次数 | — | — | O(n) | `unit/tuple/tuple_compare_test.cpp:TEST(TupleCompare, ShortCircuitSemantics)` | `[x]` |
+| K10 | cv 空元素 `tuple<const Empty,int>` / `tuple<volatile Empty,int>` 布局 | **B** | `[tuple]` 20.4.2.1 + `[meta.unary.prop]` | 类型/traits 可实例化；const 空元素 tuple 可构造、`get`、比较；本库按成员存储（不 EBO） | **B/K10 边界**：cv 空类不能作 GCC 6.4 `_Head_base<...,true>` 的基类（源码对照：`_Head_base<Idx,_Head,true> : public _Head` 无 cv 排除）；本库将 cv 空元素按成员存储（只断 `sizeof(tuple<const Empty,int>) > sizeof(int)` 可移植形态，不写具体字节数、不拿宿主 std 布局当基准）；`tuple<volatile Empty,int>` 类型/尺寸/`tuple_element` 可用，逐元素构造因 C++14 `[tuple.cnstr]` 前置条件 `is_copy_constructible<volatile E>` 不成立被 SFINAE 拒绝（不硬错） | 构造/比较异常传播 | O(n) | `cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp:TEST(TupleCxx14AttrAlignTls, EboAndCvEmptyBoundary)` | `[x]` |
+| K11 | over-aligned 元素对齐（`alignas(16/32/64)`）与 `operator new` 边界 | **B** | `[basic.align]` / `[expr.new]` / `[tuple]` 20.4.2 | 元素对齐自然传递到 tuple：`alignof(tuple<AlignedN,int>) == N`、`sizeof` 为 N 的倍数、多元素取最大；栈/数组/`alignas` 缓冲 placement new 满足；自然对齐 tuple 普通堆分配满足 | **B/K11 边界**：C++14 无 aligned-new（`operator new(size_t, align_val_t)` 为 C++17）；over-aligned tuple 普通 `operator new` 仅保证 `max_align_t`（g++ 严格档报 `-Waligned-new=`，`-Werror` 编译失败；clang++ 无告警但仅偶然对齐、非库保证），库不伪造/不提供 aligned `operator new`；`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_ALIGNED_TYPE` 在 tuple 公开头 0 使用 | 分配异常传播 | O(n) | `cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp:TEST(TupleCxx14AttrAlignTls, OverAlignedTupleLayoutAndPlacement)`、`...StdOracleParityForOverAlignedAndEbo)`；负向 `neg_tuple_overaligned_not_weakened.cpp`（§3 #23） | `[x]` |
+| K12 | 标准属性（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`）公开消费点 | **B** | `[dcl.attr.noreturn]` / `[dcl.attr.deprecated]` / `[dcl.attr.depend]` | 公开头 0 消费点；tuple 公开 API 全为正常返回的值/平凡操作（无 noreturn 声明点）、无 deprecated 公开名、无 `memory_order_consume`/依赖顺序消费点 | **B/K12 边界**：标准属性在 tuple 无适用项（不伪造可选设施）；T0 `attributes.hpp` 将 `CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_NORETURN` 在 C++14 映射标准拼写（平台层消费、tuple 不引用内部宏）；`-Werror` 完整消费公开面作编译期哨兵（误加 `[[deprecated]]`/`[[noreturn]]` 将编译失败） | — | — | `cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp:TEST(TupleCxx14AttrAlignTls, StandardAttributeSurfaceIsClean)` | `[x]` |
+| K13 | TLS 公开 API 与内部载体边界 | **B** | `[basic.stc.thread]` / `[dcl.stc]` | 标准 tuple 无 TLS 公开 API；模块内 0 个 `thread_local`/`__thread`/内部 TLS 载体；C++11+ 用户可 `thread_local cxx14::tuple<...>` 自建每线程独立实例；C++98 无 `thread_local` | **B/K13 边界**：库不新增公开 TLS API（无缺口——标准无此接口）；用户 `thread_local cxx14::tuple<int,long long>` 每线程状态独立、地址互异、对齐满足（新 TU 实测）；C++98 无 `thread_local`，不伪造载体 | — | — | `cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp:TEST(TupleCxx14AttrAlignTls, TlsPerThreadTupleIndependence)` | `[x]` |
 
 
 ## 2. oracle 双标准差分清单
@@ -87,9 +92,9 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 > **历史记录**：旧 `tests/unit/tuple/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module tuple`）。
 
-## 3. 负向测试清单（22 条；22 PASS）
+## 3. 负向测试清单（24 条；24 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module tuple` → `小结：22 项，FAIL 0 项（A 真实违规 0 项、C 客观未验证 0 项、B 已按 owner 规则收口 0 项）`。
+运行：`python3 tools/run_negative_tests.py --repo . --module tuple --cxx g++` / `--cxx clang++` → `小结：24 项，FAIL 0 项（A 真实违规 0 项、C 客观未验证 0 项、B 已按 owner 规则收口 0 项）`（1.1.8 实测两编译器各 24/24 PASS）。
 
 | # | 契约点 | 用例文件（`tests/negative/tuple/`） | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -115,6 +120,8 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 20 | 仅显式可转换元素的转换构造（T-04/K6，B 类边界） | `neg_tuple_explicit_element_ctor_not_provided.cpp` | `no matching function\|no known conversion\|not a function` | 编译失败 |
 | 21 | 比较元数不匹配（`[tuple.rel]`，A 类约束） | `neg_compare_arity_mismatch.cpp` | `no match\|no matching function\|static assertion\|ambiguous\|not a function template\|invalid operands` | 编译失败 |
 | 22 | 1.1.7：final 类不可作基类（C++14 语言语义；与 tuple EBO `__is_final` 守卫同源） | `neg_final_class_inheritance_rejected.cpp`（`NEG-STD: c++14`） | `cannot derive from .final.\|is marked .final.` | 编译失败（C++14 档；T0/T1 机制） |
+| 23 | 1.1.8 对齐（K11）：tuple 必须保留 over-aligned 元素对齐（alignas(32)）；弱化即断言失败 | `neg_tuple_overaligned_not_weakened.cpp`（`NEG-STD: c++14`） | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 24 | 1.1.8 对齐回退守卫（K9/K11）：非 final 空元素 EBO 保持（`sizeof(tuple<Empty,int>) <= sizeof(int)`）；退化即断言失败 | `neg_tuple_ebo_regressed.cpp`（`NEG-STD: c++14`） | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -131,7 +138,8 @@ python3 tools/coverage_report.py --build-dir build-cov --module tuple --gate
 | 平台 | 命令 | 结果 |
 |---|---|---|
 | x86-64（g++ 15.2 / clang++ 22.1.2，C++98/C++14） | 1.1.7 直跑（`/tmp/cxx14-117-worker5`）：unit 13 TU/88 TEST、cxx14 7 TU/28 TEST、regression 4 TU/15 TEST 全 PASS（g++ 与 clang++ 严格档）；负向 22/22（g++/clang++）；`ctest -L cxx14_module_tuple` 1.1.7 当前清单 = unit 13 + regression 4 + cxx14 7 = **24 项**（全量 ctest 由集成统一执行） | **1.1.7 当前 24 项预期全绿**（1.1.6 历史 23 项；历史 11/11） |
-| `-m32`（g++ 15.2，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；v6 新增 1 TU 后 `-m32` 待平台矩阵复采，Wave-2） |
+| x86-64（g++ 15.2 / clang++ 22.1.2，1.1.8 审查） | 直跑 `/tmp/w118b-2-tuple/final_tests.out`：unit 13 TU/88 TEST、cxx14 8 TU/33 TEST、regression 4 TU/15 TEST 全 PASS（两编译器严格档 `-std=c++14`/`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`，gtest 1.11.0 静态库自建）；负向 24/24（g++/clang++）；`ctest -L cxx14_module_tuple` 1.1.8 当前清单 = unit 13 + regression 4 + cxx14 8 = **25 项**（全量 ctest 由集成统一执行） | **1.1.8 当前 25 项预期全绿**（直跑 50 PASS = 25 TU × 2 编译器，136 TEST/编译器；1.1.7 历史 24 项） |
+| `-m32`（g++ 15.2，i386） | `cmake -S . -B build-32 -DCMAKE_C_FLAGS=-m32 -DCMAKE_CXX_FLAGS=-m32 -DCMAKE_EXE_LINKER_FLAGS=-m32 && cmake --build build-32 -j2 --target <tuple 目标> && ctest --test-dir build-32 -L cxx14_module_tuple` | **9/9 PASS**（历史基线；1.1.8 `probe_align` g++/clang++ `-m32`、`probe_cv_empty` g++ `-m32` 实跑一致，新 TU 两编译器 `-m32 -fsyntax-only` rc=0；`-m32` 全量 ctest 待 Wave-2 平台矩阵） |
 
 ## 7. 已知差异、新发现缺陷与未解决项
 
@@ -181,6 +189,14 @@ K8 **常量表达式载体边界（1.1.6 B-1，`task-106` 登记）**：C++14 �
 
 K9 **final/EBO 与 C++98 载体边界（1.1.7 B-2，`task-172` 登记）**：C++14 下 `__empty_not_final` 经 T0 `CXX14_DETAIL_IS_FINAL`（`override_spec.hpp`）排除 `__is_final(_Tp)` 的空类——tuple 不继承 final 类（修复 P0 硬错误），final 空元素按成员存储，非 final 空元素 EBO 语义不变；**C++98 无 `final` 关键字**，GCC<4.7 回退 0（现代 GCC/Clang 的 C++98 模式 `__is_final` 仍可探测带 final 属性的类，但对普通空类恒为 0），C++98 档与 1.1.6 行为一致。布局断言只写可移植形态（`sizeof(tuple<FinalEmpty,int>) > sizeof(int)`、非 final `== sizeof(int)`），不写具体字节数、不拿宿主 std 布局字节数当基准。详见 `docs/验证/1.1.7/tuple.md` §5。
 
+K10 **cv 空元素布局边界（1.1.8，`task-200` 登记）**：`tuple<const Empty,int>` / `tuple<volatile Empty,int>` 在本库按成员存储、不参与 EBO（`sizeof` 大于 `sizeof(int)`，只断可移植形态；本机探针 x86-64/-m32 观察 `sizeof=8 align=4`，不写具体字节数、不拿宿主 std 4 字节当基准）。GCC 6.4 源码对照：`_Head_base<Idx,_Head,true> : public _Head` 不排除 cv 空类，属其实现硬错边界（未实机运行 GCC 6.4）；本库 `tuple<const Empty,int>` 可构造/get/比较，`tuple<volatile Empty,int>` 类型/尺寸/`tuple_element` 可用，逐元素构造因 C++14 `[tuple.cnstr]` 前置条件 `is_copy_constructible<volatile E>` 不成立被 SFINAE 拒绝（不硬错）；C++98 同形态由探针确认可实例化。
+
+K11 **对齐 / over-aligned / `operator new` 边界（1.1.8，`task-200` 登记）**：tuple 对 `alignas(16/32/64)` 元素自然传递对齐与尺寸取整（`alignof(tuple<Over32,int>) == 32`、`sizeof == 64`；`Over64,char` 128/64；与宿主 `std::tuple` 对拍一致），栈/数组/`alignas` 缓冲 placement new 均满足对齐（探针与负向锁定）；**C++14 无 aligned-new**：over-aligned tuple 普通 `operator new` 仅保证 `max_align_t`（16）——g++ 严格档报 `-Waligned-new=`（`-Werror` 失败），clang++ 无告警但仅偶然对齐、非保证；自然对齐 tuple（对齐 ≤ `max_align_t`）的普通堆分配满足对齐；库不伪造/不提供 aligned `operator new`；`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_ALIGNED_TYPE` 在 tuple 公开头 0 使用（对齐由成员/基类自然布局保证）。
+
+K12 **标准属性零消费点（1.1.8，`task-200` 登记）**：`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`（含 `CXX14_NORETURN`/`CXX14_DEPRECATED` 等内部拼写）在 tuple 公开头 0 命中；tuple 公开面全部正常返回（构造/赋值/swap/get/比较/工厂/`ignore`），无 `[[noreturn]]` 适用声明点、无 deprecated 公开名、无 `memory_order_consume`/`kill_dependency` 依赖顺序消费点；不伪造可选设施；T0 `attributes.hpp` 的 C++14 标准拼写映射由平台层/其它模块消费，tuple 不引用内部宏；新 TU 以 `-Werror` 完整消费公开面作编译期哨兵。
+
+K13 **TLS 载体边界（1.1.8，`task-200` 登记）**：tuple 公开头 0 个 `thread_local`/`__thread`/内部 TLS 载体，标准 `[tuple]` 无 TLS 公开 API（无缺口，不新增公开 TLS API）；C++11+ 用户可 `thread_local cxx14::tuple<...>` 自建每线程实例（新 TU 两 `std::thread` 实测值/地址互异、主线程状态不串扰、对齐满足）；C++98 无 `thread_local` 不新增/不伪造载体（C++98 严格档编译通过）。
+
 ### 7.3 未解决项 / 风险
 
 1. **TB-TUPLE-01**：已修（`6dfe26a`），负向转 PASS；若后续回归需保持 `neg_get_type_ambiguous.cpp` 绿。
@@ -192,21 +208,23 @@ K9 **final/EBO 与 C++98 载体边界（1.1.7 B-2，`task-172` 登记）**：C++
 7. **E-01（`HUNT-R2-E-01`，已修复 `c05a58a`）**：`tuple(const tag<pair<U1,U2>>&)` 对非 const 引用元素曾硬错（`cxx14::move` 把平凡引用搬成副本）；现改用 `detail::tuple_move_marker` 路径，pair 引用元素 → tuple 引用元素绑定并写穿 referent（`make_pair(ref,ref)` 族可用），回归 `tests/regression/tuple/hunt_r2_e_01_test.cpp`。该形态不再有边界（A）。
 8. **1.1.6 B-1 载体常量求值边界**：非平凡可复制类实参 `make_tuple` / 右值载体形态不可常量求值（§7.2 K8），与 `move` 模块同源，1.2.0 收口评估；`docs/test-contract/tuple.md` 行数/测试计数/旧 ctest 数字已在 task-126 同步（§11）。
 9. **1.1.7 final/EBO 边界（B-2/K9）与 T0 依赖**：`CXX14_DETAIL_IS_FINAL` 由共享平台头 `override_spec.hpp`（T0，lead 维护）提供；`tuple.hpp:7` 仅 include 使用。T0 的 `CXX14_DETAIL_FINAL` 在 1.1.7 收尾已由 smart_ptr/future 内部 final 使用（tuple 无 `final` 标注站点），`platform_guard.py` 实测 10/10 PASS（FAIL 0）；历史：worker 阶段曾报 `R7 dead_macro`/平台层分层约束 FAIL，已闭环。`-Wsuggest-override` 伞头 TU 实测 0 条（1.1.7 收尾；收尾前 9 条已由 functional/concurrency 修复，tuple 0 条）；C++98 无 final 关键字、`is_final` C 类不提供（§12）。`docs/验证/1.1.7/tuple.md` §8。
+10. **1.1.8 标准属性/对齐/TLS B 边界（K10–K13）**：标准属性在 tuple 零消费点（K12）、cv 空元素不 EBO 且 `volatile` 空元素逐元素构造被 SFINAE 拒绝（K10）、over-aligned tuple 普通 `operator new` 仅保证 `max_align_t` 且库不伪造 aligned-new（K11）、TLS 无公开 API/无内部载体（K13）；GCC 6.4 仅仓库源码对照未实机运行；新 TU `-m32` 为语法检查而非 32 位 gtest 链接运行；MSVC/ARM 未测。`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_ALIGNED_TYPE` 在 tuple 公开头 0 使用，T0 `attributes.hpp` 映射仅平台层/其它模块消费。`docs/验证/1.1.8/tuple.md`。
 
 ## 8. 完成核对清单
 
-- [x] 公开头文件逐个列尽（1 个公开头、42 行契约覆盖全部公开名字；实现辅助名与 0~8 元上限已登记）
-- [x] A 类全部等价验证；B 类边界与已知差异 K1~K9 已登记并测试（K7 转换/赋值/转发构造已修复 `c05a58a`；K7-A 老编译器宽松近似 / K7-B 默认构造 trait / K7-C 同型短路残留为 B 分档；K8 = 1.1.6 常量求值载体边界，见 §7.2/§11；K9 = 1.1.7 final/EBO 与 C++98 载体边界，见 §7.2/§12）；C/D 类有负向用例（22 项 PASS）
-- [x] 每契约簇有 gtest 断言（unit 13 TU / 88 TEST + cxx14 7 TU / 28 TEST；无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
+- [x] 公开头文件逐个列尽（1 个公开头、46 行契约覆盖全部公开名字；实现辅助名与 0~8 元上限已登记）
+- [x] A 类全部等价验证；B 类边界与已知差异 K1~K13 已登记并测试（K7 转换/赋值/转发构造已修复 `c05a58a`；K7-A 老编译器宽松近似 / K7-B 默认构造 trait / K7-C 同型短路残留为 B 分档；K8 = 1.1.6 常量求值载体边界，见 §7.2/§11；K9 = 1.1.7 final/EBO 与 C++98 载体边界，见 §7.2/§12；K10–K13 = 1.1.8 cv 空元素/对齐/标准属性/TLS 边界，见 §7.2/§13）；C/D 类有负向用例（24 项 PASS）
+- [x] 每契约簇有 gtest 断言（unit 13 TU / 88 TEST + cxx14 8 TU / 33 TEST；1.1.8 新增 `tuple_cxx14_attr_align_tls_test.cpp` 5 TEST / 4 标记 K10–K13；无恒真、无运行时跳过、无 detail include；purity/scope/includes 门禁 PASS）
 - [x] oracle 双标准差分 2 组（50 + 18 用例） + `tuple_cat` **54 组合矩阵**（单源 9 + 双源 45），逐项一致
 - [x] 引用写穿证据（`tuple_cat(tuple<int&>)` 写结果即写源，x=42）与 const 保留证据
-- [x] 负向 22 条（**22 PASS**；TB-TUPLE-01 已修 `6dfe26a`；task-39 新增 T-04 边界负向；1.1.7 新增 final 派生负向 `neg_final_class_inheritance_rejected.cpp`）
+- [x] 负向 24 条（**24 PASS**；TB-TUPLE-01 已修 `6dfe26a`；task-39 新增 T-04 边界负向；1.1.7 新增 final 派生负向 `neg_final_class_inheritance_rejected.cpp`；1.1.8 新增 `neg_tuple_overaligned_not_weakened.cpp` 与 `neg_tuple_ebo_regressed.cpp`，均 `NEG-STD: c++14`）
 - [x] `coverage_report.py --module tuple --gate` PASS（line **641/641**、branch **216/216**；**4** 条 call-site EH 例外）
 - [x] mutation 7 条证据（**3 KILLED-BY-ASSERT**：M-T1 成员 swap / M-C 比较方向 / M-E 自由 swap；**4 KILLED-BY-BUILD**：M-T2 get<T> / M-A make_tuple / M-B tuple_cat / M-D EBO——模板公开头的返回值/类型回归簇以编译失败形式被锁定）
-- [x] `ctest -L cxx14_module_tuple` 全绿（历史 11/11；1.1.7 当前：unit 13 + regression 4 + cxx14 7 = **24 项**，直跑 88 + 15 + 28 TEST 通过，全量以集成实际输出为准；`-m32` 见平台矩阵）；purity/scope/includes 全绿
+- [x] `ctest -L cxx14_module_tuple` 全绿（历史 11/11；1.1.8 当前：unit 13 + regression 4 + cxx14 8 = **25 项**，直跑 g++/clang++ 各 50 PASS = 25 TU（88 + 15 + 33 = 136 TEST），全量以集成实际输出为准；`-m32` 见平台矩阵）；purity/scope/includes 全绿
 - [x] 报告 `test-rewrite-tuple.md`（git 历史归档）：契约数/测试数/覆盖率两套（含例外分布）/mutation/新缺陷/未解决项
 - [x] 1.1.6 constexpr/auto/返回类型审查：报告 `docs/验证/1.1.6/tuple.md`（§11）；新增 `tests/cxx14/tuple/tuple_cxx14_constexpr_test.cpp`（5 TEST / 97 `static_assert`）；292 处 `constexpr` + `make_tuple` 转发 + `ignore` LWG 2773 已交付
 - [x] 1.1.7 virtual/override/final 审查（§12）：P0 final EBO 守卫（`CXX14_DETAIL_IS_FINAL`）+ 正向/负向 C++14 证据；报告 `docs/验证/1.1.7/tuple.md`；契约/计数同步
+- [x] 1.1.8 标准属性 / 对齐 / TLS 审查（§13）：`include/cxx14/tuple/**` 未改（1.1.6 constexpr、1.1.7 final/EBO 保持）；K10–K13 四条 B 类边界 + 新 TU `tuple_cxx14_attr_align_tls_test.cpp`（5 TEST）+ 2 条 C++14 负向；契约 42→46 行、cxx14 7→8 TU/28→33 TEST、负向 22→24；报告 `docs/验证/1.1.8/tuple.md`（9 节）
 
 ## 9. 1.0.5 B 类边界复核（task-26）
 
@@ -304,3 +322,44 @@ K9 **final/EBO 与 C++98 载体边界（1.1.7 B-2，`task-172` 登记）**：C++
 - **跨模块**：Other workers' 内部 final 标定（smart_ptr `_Sp_*`、future `__future_base::*` 等）不在 tuple 写域；functional/concurrency `-Wsuggest-override` 缺口由其模块 worker 处理；范围 §4.4 的 `is_final` C 类不提供结论由 lead 确认；T1 `NEG-STD: c++14` 机制已由 lead 落地（task-162），tuple 为唯一使用方之一。
 - **未执行/残余风险**：GCC 6.4 仅仓库源码对照（未实机）；MSVC/多机矩阵、`-m32`、全量 ctest 由集成统一执行；`make_tuple`/`ignore` 的非平凡载体常量求值 B-1 与 `move` 模块同源（1.1.6 B-1，`tuple.hpp` 未变）；tuple 内 T0 依赖仅 `CXX14_DETAIL_IS_FINAL` 一处；若平台头 `override_spec.hpp` 不可用（C++98 无 `__is_final` 且编译器 <4.7），`CXX14_DETAIL_IS_FINAL` 回退 0 不破坏编译（回退为非 final 处理，C++98 无 final 语义）。
 - 报告：`docs/验证/1.1.7/tuple.md`（P0/P1/P2、真实证据、文件清单、残余风险）；1.1.6 历史报告 `docs/验证/1.1.6/tuple.md` 保留不回改。
+
+## 13. 1.1.8 标准属性 / 对齐 / TLS 审查（task-200）
+
+> 口径：C++14 参照唯一基准为 `third_party/gcc-6.4/include/c++/6/tuple`（GCC 6.4 libstdc++）；宿主 `std::tuple` 仅作标准强制可观察语义的补充对拍。`include/cxx14/tuple/**` 本轮**零改动**（1.1.6 constexpr 与 1.1.7 final/EBO 修复保持）；审计证据见 `docs/验证/1.1.8/tuple.md`。
+
+### 13.1 结论（P0/P1/P2）
+
+- **P0 代码修复：0 项**。tuple 模块内未发现本范围缺陷，`include/cxx14/tuple/**` 不改。
+- **P1 登记：4 条 B 类边界**（§1 K10–K13、§7.2）：K10 cv 空元素布局、K11 对齐/over-aligned/`operator new`、K12 标准属性零消费点、K13 TLS 载体边界。
+- **P2 同步**：新增 `tests/cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp`（5 TEST，`CONTRACT: tuple:K10`–`K13`）；新增 2 条 `NEG-STD: c++14` 负向（§3 #23–#24）；本契约计数/清单/§6/§7.2/§7.3/§8/§13 同步；报告 `docs/验证/1.1.8/tuple.md`。
+
+### 13.2 标准属性（K12）：零消费点
+
+- grep 证据（公开头 `include/cxx14/tuple/tuple.hpp`，静态检索 `attributes/tls/align/operator new` 四组均 rc=1 = 0 命中）：`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 以及 `CXX14_NORETURN`/`CXX14_DEPRECATED`/`CXX14_CARRIES_DEPENDENCY` 均 0 处；无 `memory_order_consume`/`kill_dependency`/依赖顺序消费点。
+- 适用性：tuple 公开 API 全部正常返回（构造/赋值/`get`/`tie`/`make_tuple`/`forward_as_tuple`/`tuple_cat`/比较六件套/`swap`/`ignore`/`tuple_size`/`tuple_element`），无 `[[noreturn]]` 适用声明点、无 deprecated 公开名；不伪造可选设施。
+- 哨兵：新 TU `StandardAttributeSurfaceIsClean` 以 `-Werror` 完整消费公开面；若误加 `[[deprecated]]`（调用告警转错）或对正常返回函数误加 `[[noreturn]]`（clang 诊断），编译即失败。T0 `attributes.hpp` 的 C++14 标准拼写映射由平台层/其它模块消费，tuple 不引用内部属性宏。
+
+### 13.3 对齐与 `operator new`（K10/K11）
+
+- 对齐：`alignas(16/32/64)` 元素对齐自然传递（`alignof(tuple<Over32,int>) == 32`、`sizeof == 64`；`tuple<Over64,char>` 128/64），栈、数组、`alignas` 缓冲 placement new 均满足；`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_ALIGNED_TYPE` 在 tuple 公开头 0 使用（由成员/基类自然布局保证）。`-m32` 探针与 x86-64 结果一致。
+- over-aligned 堆分配边界：C++14 无 aligned-new（`operator new(size_t, align_val_t)` 属 C++17）；g++ 15.2 严格档对 `new tuple<Over32,int>` 报 `-Waligned-new=` 并因 `-Werror` 失败（提示 `use '-faligned-new'` / `operator new(std::size_t)` 无对齐形参）；clang++ 22.1.2 无告警但实测 `addr_mod32=0` 属偶然、非库保证（g++ 去 `-Werror` 运行 `addr_mod32=16` 即未对齐）。库不伪造/不提供 aligned `operator new`；自然对齐 tuple（对齐 ≤ `max_align_t`）普通堆分配满足对齐。负向 `neg_tuple_overaligned_not_weakened.cpp` 守卫"对齐不被 tuple 弱化"（`alignof(tuple<Over32,int>) < 32` 时 `static_assert` 失败）。
+- 与宿主 `std::tuple` 对拍：元素对齐/尺寸/EBO/placement 语义一致；不写具体字节数、不拿宿主 std 布局字节数当基准。
+
+### 13.4 cv 空元素（K10）
+
+- `tuple<const Empty,int>` / `tuple<volatile Empty,int>` 本库按成员存储（不参与 EBO）：本机探针（g++/clang++ × x86-64，g++ `-m32`）`sizeof=8 align=4`，只断可移植形态 `sizeof > sizeof(int)`；宿主 `std::tuple` 观察 `sizeof=4 align=4`，不当基准。
+- 对照 GCC 6.4 源码：`_Head_base<Idx,_Head,true> : public _Head` 无 cv 空类排除，cv 空元素属其实现硬错边界（仅源码对照，未实机运行 GCC 6.4）。本库 `tuple<const Empty,int>` 可构造/`get`/比较；`tuple<volatile Empty,int>` 类型/尺寸/`tuple_element` 可用，逐元素构造因 C++14 `[tuple.cnstr]` 前置条件 `is_copy_constructible<volatile E>` 不成立被 SFINAE 拒绝（不硬错）；C++98 同形态由探针确认可实例化。
+
+### 13.5 TLS（K13）
+
+- 公开头 0 个 `thread_local`/`__thread`/内部 TLS 载体；标准 `[tuple]` 无 TLS 公开 API（无缺口，不新增公开 TLS API）。
+- C++11+ 用户侧可 `thread_local cxx14::tuple<int,long long>` 自建每线程实例：新 TU `TlsPerThreadTupleIndependence` 以两个 `std::thread` 实测每线程值独立、地址互异、对齐满足（`reinterpret_cast<std::uintptr_t>(&t) % alignof(...) == 0`）、线程结束主线程状态不串扰；C++98 无 `thread_local`，不新增/不伪造载体，C++98 严格档编译通过。
+
+### 13.6 验证记录（真实执行）
+
+- 直跑全量（`/tmp/w118b-2-tuple/final_tests.out`，g++ 15.2.0 / clang++ 22.1.2，`-std=c++14`/`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）：**50 PASS = 25 TU × 2 编译器**，`ALL_RC=0`；g++/clang++ 各 136 TEST（unit 13/88、cxx14 8/33、regression 4/15）。新 TU g++/clang++ 各 5/5 通过。
+- 负向：`run_negative_tests.py --module tuple --cxx g++` 与 `--cxx clang++` 各 **24 项 PASS、FAIL 0**；新负向两编译器均按期望编译失败（`static assertion failed`）。
+- 探针：`probe_align` 四变体（g++/clang++ × x86-64/`-m32`）输出一致：`tuple<Over32,int> sizeof=64 align=32 storage=64 addr_mod32=0`、`tuple<Empty,int> sizeof=4`、`tuple<Empty,Empty> sizeof=2`、`tuple<Over64,char> sizeof=128 align=64`；`probe_cv_empty` 三变体如上；`probe_overaligned_new` g++ 严格档 rc=1 / 去 `-Werror` 运行 `addr_mod32=16`、clang++ 严格档 rc=0 / 运行 `addr_mod32=0`；`probe_cxx98_no_tls` rc=0。
+- 新 TU `-m32`：`g++ -m32`、`clang++ -m32` 严格档 `-fsyntax-only` 均 rc=0（未链接 32 位 gtest 运行）。
+- 门禁：`check_contract_refs.py --module tuple`、`test_purity.py --module tuple --gate`、`check_test_includes.py --module tuple`、`check_license_headers.py`、`check_layer_edges.py`、`platform_guard.py` 以实际输出为准；`coverage_report.py --module tuple --gate` 以集成环境为准（新 TU 行号未纳入旧覆盖率基线，未改历史覆盖数字）。
+- 未执行：GCC 6.4 实机运行、MSVC/macOS/ARM、`-m32` 全量 ctest、集成全量 ctest；`docs/验证/1.1.8/tuple.md` 逐条声明。

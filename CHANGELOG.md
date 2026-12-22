@@ -1,3 +1,40 @@
+## 1.1.8（2026-12-22）
+
+> 状态：已发布（2026-12-22）。`include/cxx14/version.hpp` = `1.1.8` / `10108`；发布源码提交为 `93819743`（主体）+ `75254aa6` / `bd83d30c` / `a265ed8b` / `93538236` / `e9eb578b` / `343d08f6` / `91d2f524` / `ecd39469` / `7efd3b55`（修复；最终代码/测试提交 `7efd3b55`；合并提交由 annotated tag `1.1.8` 指向，精确值见 `git rev-parse '1.1.8^{}'`）；20/20 模块报告归档 `docs/验证/1.1.8/`；三机（`centos6` / `win11` / `macos`）八配置 **3344 项次全部通过**（`docs/验证/1.1.8-three-machine.md`）；本机 `build-1.1.8-lead` **935/935 targets、ctest 460/460（1 skipped `api_inventory_guard`）**。
+
+接口属性审查第八轮：**标准属性 / 对齐 / TLS**，覆盖全部 20 个模块；工作树 `cxx14-111-base`、分支 `ver118/integration`，基线 `069fe61a`（1.1.7 发布）。
+
+### P0 修复与关键语义
+
+- **共享前置 T0/T1**：`detail/platform/compiler/attributes.hpp` 在 C++14 标准模式优先展开标准拼写（`CXX14_ALIGNAS`→`alignas`、`CXX14_ALIGNOF*`→`alignof`、`CXX14_NORETURN`→`[[noreturn]]`），C++98/C++11 保留平台扩展；`tests/cxx14/` 由 96 TU 增至 **116 TU**；负向 357 增至 **408 条**（304 C++98 + 104 C++14）；`CXX14_DETAIL_CONSTEXPR` 等 1.1.6 口径不回退。
+- **functional（2 项）**：`function::operator()` 空调用异常路径在 `-fno-exceptions` 下编译硬错 → 新增 `cxx14::__throw_bad_function_call()`（`CXX14_NORETURN`；异常档 throw、无异常档 abort），9 档 `operator()` 改调；over-aligned 可调用体/`bind` 结果堆存储未按 `alignof` 对齐 → 复用 `__aligned_alloc/__aligned_free` 分派并配对释放。
+- **concurrency（2 项）**：`__throw_future_error` 补 `CXX14_NORETURN`；`_Result<_Res>` 结果存储由手写 union 改 `aligned_buffer<_Res>`（修复 i386 仅 4 字节对齐），`packaged_task::reset()` 经 `_Task_state_reset` 保留原分配器（GCC 6.4 `future:1437-1460` 口径）；`condition_variable` 异常锚点/契约同步。
+- **smart_ptr（2 项）**：`__throw_bad_weak_ptr` 补 `CXX14_NORETURN` 并加 `-fno-exceptions` 降级；`_M_init_ptr`/`_M_init_deleter` 的 try/catch 按 `CXX14_COMPILER_HAS_EXCEPTIONS` 守卫。
+- **algorithm（1 项）**：`__get_temporary_buffer`/`__return_temporary_buffer` 对 over-aligned 元素改走对齐分配/释放，基础对齐仍走 `::operator new/delete`，分配失败折半与 OOM 回退语义不变。
+- **type_traits（1 项）**：`aligned_union<...>::alignment_value` 缺类外定义，`-O0` odr-use 链接失败 → 按 GCC 6.4 补类外定义（+10 行）。
+- **其余模块**：container / iterator / memory / tuple / error / chrono / atomic / bitset / cstddef / cstdint / move / typeindex / utility / variadic / umbrella-version 审查完成，P0=0 或按报告登记 B/C 边界；报告逐模块列明。
+
+### 测试与跨平台适配
+
+- 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（C++14 116 TU、负向 408 条，详见各模块报告）；1.1.6/1.1.7 的 `constexpr`/`auto`/返回类型与 `override`/`final` 回归保持全绿。
+- Apple 平台测试适配（仅测试，无库 P0）：`iterator_cxx14_align_tls_test.cpp` 的 TLS 基址绝对对齐断言改为平台边界内验证（库侧 `__cxx14_thread_local` 对齐载体不变；Apple 实测 16 字节，`bd83d30c`）；`cstdint` fast 族对齐断言按宿主同型（Apple `int_fast16_t=short`，不弱于 `int_least16_t` 口径，`75254aa6`）；`tuple_cxx14_attr_align_tls_test.cpp` 的线程 TLS 地址断言加 `<atomic>` 就绪屏障（Homebrew GCC 14 复用线程槽位导致误报，`a265ed8b`）；契约/报告同步。
+- 跨平台测试收口（后续提交，均测试/文档，非库 P0）：`93538236` 把 1.1.8 新增测试的 69 处 `struct alignas(N)` 改为成员级 `alignas`（规避 MSVC `C4324`）、3 处扩展 `std::aligned_storage` 改等价 `alignas` 缓冲；`e9eb578b` 修 MSVC `C2718`/`C2719` 并把 `vector::resize(size_type, const value_type&)` 对齐 GCC 6.4 C++14 口径；`343d08f6` 处理 MSVC 宿主实现差异（bitset 不再对拍 MSVC 布局、cstddef/cstdint TLS 计数改相对断言、tuple 不再对拍 MSVC EBO 尺寸）；`91d2f524` 将 algorithm TLS 隔离用例改用普通对齐 `TlsItem`（Apple TLS 基址 48 mod 64）；`ecd39469` 将 `atomic_flag` 尺寸按 GCC 6.4 基线 1/1 断言（MSVC 宿主 `std::atomic_flag` 为 4/4）；`7efd3b55` 修正 MSVC x86 栈对齐假设（cstddef 对齐用例改静态存储）与 Homebrew GCC 14 bitset TLS 槽位复用（加 `<atomic>` 就绪屏障）。
+- MSVC：沿用 1.1.7 的跨运行库/异常边界修复（`<chrono>` 显式包含、`future_errc` 数值锁 GCC 6.4、C4238/C4702 测试适配等）；三机八配置含 MSVC x64/x86。
+- API 快照重生成：`docs/API分析/api-surface/` 覆盖 1.1.8 头文件/宏/属性变化；门禁 `api_inventory_guard` 按需跳过（缺 clang-query 资产）。
+
+### 验证
+
+| 范围 | 结果 |
+|---|---|
+| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 935/935 targets；ctest **460/460**（1 skipped `api_inventory_guard`，37.70 s）；负向 g++/clang++ 各 **408/408** |
+| `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **331/331**（旧编译器裁 116 个 C++14 项；`ecd39469` 源码干净构建，`d5d3287a...` 归档；C++14 测试未注册，与最终源码仅差 `7efd3b55` 两处 C++14 测试） |
+| `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **447/447**（`7efd3b55` 测试源码增量重建，最终日志 `build-118-*-final-ctest.log`） |
+| `macos`（AppleClang、Homebrew GCC 14） | 各 **447/447**（`7efd3b55` 测试源码增量重建；Apple 4.53 s / GCC14 6.25 s） |
+| 三机合计 | **8/8 配置、3344 项次全部通过、0 failed、0 skipped** |
+
+- 未执行：coverage 独立配置（预期 448）、GCC 6.4 实机、`九机验证报告.md` 更新（保留 1.1.0 快照，按计划仅 1.2.0 更新）。
+- 文档：`README.md`、本 CHANGELOG、`docs/接口属性版本路线图.md`、`接口属性审查范围.md`、`docs/1.1.8计划书.md`、`交接文档.md`、`docs/验证/1.1.8/README.md`、`docs/验证/1.1.8-three-machine.md` 按 1.1.8 发布口径更新。
+
 ## 1.1.7（2026-12-22）
 
 > 状态：已发布（2026-12-22）。`include/cxx14/version.hpp` = `1.1.7` / `10107`；发布源码提交为 `ver117/integration` 的发布提交（合并提交由 annotated tag `1.1.7` 指向，精确值见 `git rev-parse '1.1.7^{}'`）；20/20 模块报告归档 `docs/验证/1.1.7/`；三机（`centos6` / `win11` / `macos`）八配置 **3224 项次全部通过**（`docs/验证/1.1.7-three-machine.md`）；本机 `build-1.1.7-lead` **895/895 targets、ctest 440/440（1 skipped `api_inventory_guard`）**。
@@ -20,7 +57,7 @@
 - 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（详见各模块报告）；1.1.6 的 `constexpr`/`auto`/返回类型回归保持全绿。
 - MSVC 跨平台适配：`concurrency_cxx14_override_final_test.cpp` 的 `typeid(cxx14::future_error(...))` 改为先构造命名对象（消除 MSVC C4238；仅测试，语义不变）；`error_cxx14_override_final_test.cpp` 删除 5 个 try/catch 全覆盖探针末尾不可达 `return`（含 `throw_derived_payload_probe`；消除 MSVC C4702/C2220；724→719 行，语义/断言/TEST 数不变）；`container_cxx14_final_test.cpp` 的 std 对拍适配器改用 std 容器（libc++ 兼容）；`cstddef_constexpr_auto_cxx14_test.cpp` 的绝对地址对齐断言改为相对 base 偏移（MSVC x86 栈帧仅 4 字节对齐；仅测试，语义/断言强度不变）。
 - 文档回刷：A1–A8（container 契约 129 行、iterator 负向 `NEG-STD: c++14` 独立行、umbrella/tuple 报告现状、cxx14 契约 96 TU/403 TEST、atomic §0 行数、type_traits `override_spec.hpp:38-42`、cstdint/utility/typeindex/iterator 计数）全部修正；`tests/cxx14/` 口径统一为「96 TU（96 个 ctest 项）」。
-- API 快照重生成：`docs/验证/1.1.7/api-surface/` 更新（1.1.6 → 1.1.7，新增 `CXX14_DETAIL_OVERRIDE`/`_FINAL`/`_IS_FINAL` 等）；`api_surface_guard` 通过。
+- API 快照重生成：`docs/API分析/api-surface/` 更新（1.1.6 → 1.1.7，新增 `CXX14_DETAIL_OVERRIDE`/`_FINAL`/`_IS_FINAL` 等）；`api_surface_guard` 通过。
 
 ### 验证
 

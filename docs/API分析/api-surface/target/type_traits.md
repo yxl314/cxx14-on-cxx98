@@ -5,7 +5,7 @@
 | kind | qualname | signature | template/constraints | 多态 | include | source |
 |---|---|---|---|---|---|---|
 | class_partial_specialization | cxx14::add_lvalue_reference |  | template<typename T> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:849 |
-| class_partial_specialization | cxx14::aligned_union |  | template<::std::size_t Len> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5651 |
+| class_partial_specialization | cxx14::aligned_union |  | template<::std::size_t Len> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5661 |
 | class_partial_specialization | cxx14::common_type |  | template<typename T1> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:2208 |
 | class_partial_specialization | cxx14::common_type |  | template<typename T1, typename T2> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:2214 |
 | class_partial_specialization | cxx14::common_type |  | template<typename T1, typename T2, typename T3> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:2220 |
@@ -145,8 +145,8 @@
 | class_template | cxx14::underlying_type |  | template<typename T> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5411 |
 | conversion_function | cxx14::integral_constant::operator type-parameter-0-0 | value_type () const |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:139 |
 | function_template | cxx14::declval | typename detail::declval_result<T>::type () throw() | template<typename T> |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:2131 |
-| macro | CXX14_STATIC_ASSERT | (cond,tag) typedef ::cxx14::detail::static_assertion<(bool)(cond)>::type CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__)) CXX14_ATTRIBUTE_UNUSED |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5689 |
-| macro | CXX14_STATIC_ASSERT_DEPENDENT | (cond,tag) typedef typename ::cxx14::detail::static_assertion<(bool)(cond)>::type CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__)) CXX14_ATTRIBUTE_UNUSED |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5696 |
+| macro | CXX14_STATIC_ASSERT | (cond,tag) typedef ::cxx14::detail::static_assertion<(bool)(cond)>::type CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__)) CXX14_ATTRIBUTE_UNUSED |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5699 |
+| macro | CXX14_STATIC_ASSERT_DEPENDENT | (cond,tag) typedef typename ::cxx14::detail::static_assertion<(bool)(cond)>::type CXX14_DETAIL_PP_CAT(tag, CXX14_DETAIL_PP_CAT(_, __LINE__)) CXX14_ATTRIBUTE_UNUSED |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5706 |
 | member_function | cxx14::integral_constant::operator() | value_type () const |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:146 |
 | struct | cxx14::add_lvalue_reference |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:855 |
 | struct | cxx14::add_lvalue_reference |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:861 |
@@ -189,7 +189,7 @@
 | type_alias | cxx14::true_type |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:162 |
 | type_alias | cxx14::underlying_type::type |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5413 |
 | using_declaration | cxx14::none |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:2825 |
-| variable | cxx14::aligned_union::alignment_value |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5637 |
+| variable | cxx14::aligned_union::alignment_value |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:5657 |
 | variable | cxx14::integral_constant::value |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:158 |
 | variable | cxx14::integral_constant::value |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:158 |
 | variable | cxx14::integral_constant::value |  |  |  | cxx14/type_traits/type_traits.hpp | include/cxx14/type_traits/type_traits.hpp:158 |

@@ -1517,7 +1517,7 @@
 | member_function | cxx14::vector::resize | void (size_type) |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:1568 |
 | member_function | cxx14::vector::resize | void (size_type) |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:3049 |
 | member_function | cxx14::vector::resize | void (size_type, bool) |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:3475 |
-| member_function | cxx14::vector::resize | void (size_type, value_type) |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:1871 |
+| member_function | cxx14::vector::resize | void (size_type, const value_type &) |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:1871 |
 | member_function | cxx14::vector::shrink_to_fit | void () |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:1881 |
 | member_function | cxx14::vector::shrink_to_fit | void () |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:3484 |
 | member_function | cxx14::vector::size | size_type () const throw() |  |  | cxx14/container/container.hpp | include/cxx14/container/vector.hpp:1851 |

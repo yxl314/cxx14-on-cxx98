@@ -95,8 +95,8 @@ tools/
 > `exempt_missing`/`allowed_extra` 显式登记。生成的 `data/api/*.json` 已被
 > `.gitignore` 忽略，报告随仓库提交便于复核。
 >
-> `api_surface.py` 是离线公开面抽取工具（不注册为强制门禁；1.1.6 发布冻结时
-> 已重生成快照：reference 3973 行 / target 4639 行）：复用 libclang 解析
+> `api_surface.py` 是离线公开面抽取工具（不注册为强制门禁；1.1.7 发布冻结时
+> 已重生成快照：reference 3973 行 / target 4639 行，`version.md` 为 1.1.7；1.1.8 发布冻结后按最终源码再重生成）：复用 libclang 解析
 > reference/target，宏用 clang 预处理器 `-dM/-dD`；输出
 > `docs/API分析/api-surface/{reference,target}.csv`、分模块 Markdown 和摘要。
 > 用法：`python3 tools/api_surface.py --repo . --surface all --selftest`。

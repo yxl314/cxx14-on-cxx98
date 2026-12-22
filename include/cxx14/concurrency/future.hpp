@@ -596,7 +596,11 @@ template <typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, 
 future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type > > > > > > > > >::type>
 async(const _Fn &__fn, const _A0 &__a0, const _A1 &__a1, const _A2 &__a2, const _A3 &__a3, const _A4 &__a4, const _A5 &__a5, const _A6 &__a6, const _A7 &__a7, typename __async_enable_policy_less<_Fn>::type * = 0);
 
-inline void __throw_future_error(int __err);
+// 1.1.8 标准属性审查（A 类）：私有异常助手是「抛 future_error」的唯一入口，
+// 不返回（GCC 6.4：bits/functexcept.h:101 的 __throw_future_error 带
+// __attribute__((__noreturn__))；本库 error 模块的 __throw_system_error 同形）。
+// C++14 档 CXX14_NORETURN 映射为标准 [[noreturn]]（放声明说明符前缀）。
+CXX14_NORETURN inline void __throw_future_error(int __err);
 
 struct __future_base
 {
@@ -617,12 +621,16 @@ struct __future_base
   struct _Result : _Result_base
   {
   private:
-    union _Bulk
-    {
-      char _M_bytes[sizeof(_Res)];
-      long double _M_align_ld;
-      void *_M_align_p;
-    } _M_storage;
+    // 1.1.8 对齐审查（B 类：对齐存储）：结果存储改走库内 aligned_buffer
+    // （底层为规范 aligned_storage<sizeof(_Res), alignof(_Res)>），与 GCC 6.4
+    // 的 __gnu_cxx::__aligned_buffer（future:221）同形；smart_ptr 的
+    // allocate_shared 控制块早已用同一 aligned_buffer 存放用户对象。
+    // 原手写 union { char[sizeof]; long double; void*; } 的对齐上限只有
+    // max(alignof(long double), alignof(void*))：i386 上仅 4，对 alignas(16)
+    // 的基本对齐结果类型会静默错位；allocator-aware 路径下 over-aligned 结果
+    // 类型也无法跟随对齐分配器（GCC 6.4 两处均正确）。对齐 > 256 时由
+    // aligned_storage 主模板在实例化时编译期诚实拒绝（不静默错位）。
+    ::cxx14::detail::aligned_buffer<_Res> _M_storage;
     bool _M_initialized;
 
   public:
@@ -639,23 +647,23 @@ struct __future_base
     // Return lvalue, future will add const or rvalue-reference.
     _Res &_M_value() CXX14_DETAIL_NOEXCEPT
     {
-      return *reinterpret_cast<_Res *>(&_M_storage);
+      return *_M_storage._M_ptr();
     }
 
     const _Res &_M_value() const CXX14_DETAIL_NOEXCEPT
     {
-      return *reinterpret_cast<const _Res *>(&_M_storage);
+      return *_M_storage._M_ptr();
     }
 
     void _M_set(const _Res &__res)
     {
-      ::new (static_cast<void *>(&_M_storage)) _Res(__res);
+      ::new (_M_storage._M_addr()) _Res(__res);
       _M_initialized = true;
     }
 
     void _M_set(const tag<_Res> &__res)
     {
-      ::new (static_cast<void *>(&_M_storage))
+      ::new (_M_storage._M_addr())
 	  _Res(cxx14::move_if_noexcept(__res.get()));
       _M_initialized = true;
     }
@@ -856,6 +864,53 @@ public:
   static shared_ptr<_State_base>
   _S_make_async_state(const _BoundFn &__fn);
 };
+
+// 1.1.8 对齐审查（B 类：over-aligned 结果存储的 allocator 路径）：
+// packaged_task::reset() 重建共享状态与结果对象时必须沿用原分配器——否则
+// over-aligned 结果（对齐 > max_align_t，如 alignas(64)）在 C++14 下经默认
+// new 既不满足标准对齐要求，又会在严格档触发 -Waligned-new 实例化错误。
+// 与 GCC 6.4 _Task_state::_M_reset()（__create_task_state 传入
+// static_cast<_Alloc&>(_M_impl)）同义。_Alloc=void 的非 allocator 路径用空
+// 载体，保持默认 new 与既有语义不变。
+namespace detail
+{
+template <typename _Fn, typename _Alloc>
+struct _Task_state_reset
+{
+  _Alloc _M_alloc;
+
+  explicit _Task_state_reset(const _Alloc &__a) : _M_alloc(__a) { }
+
+  template <typename _State, typename _Base>
+  shared_ptr<_Base> _M_make(const cxx14::tag<_Fn> &__t) const
+  {
+    return cxx14::allocate_shared<_State>(_M_alloc, allocator_arg, _M_alloc, __t);
+  }
+
+  template <typename _State, typename _Base>
+  shared_ptr<_Base> _M_make(const _Fn &__fn) const
+  {
+    return cxx14::allocate_shared<_State>(_M_alloc, allocator_arg, _M_alloc, __fn);
+  }
+};
+
+template <typename _Fn>
+struct _Task_state_reset<_Fn, void>
+{
+  template <typename _State, typename _Base>
+  shared_ptr<_Base> _M_make(const cxx14::tag<_Fn> &__t) const
+  {
+    return shared_ptr<_Base>(new _State(__t));
+  }
+
+  template <typename _State, typename _Base>
+  shared_ptr<_Base> _M_make(const _Fn &__fn) const
+  {
+    return shared_ptr<_Base>(new _State(__fn));
+  }
+};
+} // namespace detail
+
 // GCC: __future_base::_Result 的引用/void 特化（C++98 不能在类内显式特化，
 // 故与 GCC 一样放命名空间作用域定义）。
 template <typename _Res>
@@ -1359,12 +1414,13 @@ public:
   // 按值拷贝 _M_fn 会丢有状态函数对象的状态（reset() 后结果错误）；_Bound_call
   // 按值持有 reference_wrapper，调用时还原为 _M_fn 本体，8 个元数同形。
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   // tag 载体（reset() 以移动方式重建状态）；
   // _Bind_tag_init 对无 tag 移动入口的可调用体回退拷贝。
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1373,14 +1429,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1401,11 +1458,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res()>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0>
@@ -1442,10 +1500,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0)> CXX14_DETAIL_FINAL
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1454,14 +1513,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1482,11 +1542,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1>
@@ -1523,10 +1584,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1)> CXX14_DETAIL_FINAL
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1535,14 +1597,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1563,11 +1626,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2>
@@ -1604,10 +1668,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)> CXX14_DETAIL_
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1616,14 +1681,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1644,11 +1710,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
@@ -1685,10 +1752,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)> CXX14_DE
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1697,14 +1765,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1725,11 +1794,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
@@ -1766,10 +1836,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)> CXX
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1778,14 +1849,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1806,11 +1878,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
@@ -1847,10 +1920,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1859,14 +1933,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1887,11 +1962,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
@@ -1928,10 +2004,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5,
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -1940,14 +2017,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -1968,11 +2046,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 template <typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
@@ -2009,10 +2088,11 @@ class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5,
 
 public:
   template <typename _Fn2>
-  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn) { }
+  explicit _Task_state(const _Fn2 &__fn) : _Base(), _M_fn(__fn), _M_alloc() { }
 
   explicit _Task_state(const cxx14::tag<_Fn> &__t)
-      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)) { }
+      : _Base(), _M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc() { }
 
   // [futures.task]（LWG 2095）：allocator-aware 状态构造。状态对象本身由
   // allocate_shared 用 __a 分配；_Base 用同一分配器分配结果存储。C++98 用固定
@@ -2021,14 +2101,15 @@ public:
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const cxx14::tag<_Fn> &__t)
       : _Base(allocator_arg, __a),
-	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t))
+	_M_fn(cxx14::detail::callable::_Bind_tag_init<_Fn>::_M_get(__t)),
+	_M_alloc(__a)
   {
   }
 
   template <typename _Allocator, typename _Fn2>
   explicit _Task_state(allocator_arg_t, const _Allocator &__a,
 		       const _Fn2 &__fn)
-      : _Base(allocator_arg, __a), _M_fn(__fn)
+      : _Base(allocator_arg, __a), _M_fn(__fn), _M_alloc(__a)
   {
   }
 
@@ -2049,11 +2130,12 @@ private:
 
   virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
-    return shared_ptr<_Base>(
-        new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(cxx14::move(_M_fn)));
+    return _M_alloc.template _M_make<_Task_state, _Base>(
+        cxx14::move(_M_fn));
   }
 
   _Fn _M_fn;
+  detail::_Task_state_reset<_Fn, _Alloc> _M_alloc;
 };
 
 namespace detail
@@ -4822,7 +4904,7 @@ struct uses_allocator< ::cxx14::packaged_task<_Res>, _Alloc>
 } // namespace memory
 } // namespace detail
 
-inline void __throw_future_error(int __err)
+CXX14_NORETURN inline void __throw_future_error(int __err)
 {
   throw future_error(error_code(__err, future_category()));
 }

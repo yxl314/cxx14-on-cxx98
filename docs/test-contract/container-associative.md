@@ -9,10 +9,10 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1260 行）、multimap.hpp（917 行）、set.hpp（1050 行）、multiset.hpp（1096 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（438 行）、priority_queue.hpp（423 行）、stack.hpp（433 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（3 个 TU / 15 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（42 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（4 个 TU / 26 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（46 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照 + 1.1.7 补记**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 3 个 TU / 15 TEST；负向 42 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
-| A/B/C/D | A 类 30 行、B 类 1 行、C 类 4 行、D 类 4 行（共 39 行） |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8 补记**：契约 41 行（A 30 / B 3 / C 4 / D 4）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 4 个 TU / 26 TEST；负向 46 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.5 #40-#41 与 §12，负向 #12）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| A/B/C/D | A 类 30 行、B 类 3 行、C 类 4 行、D 类 4 行（共 41 行） |
 
 ## 1. 接口契约表
 
@@ -80,12 +80,22 @@
 | 37 | `set` 的 `operator[]` | 从未提供 | C | 不适用（set 无映射语义） | `neg_assoc_set_no_subscript.cpp` |
 | 38 | `priority_queue` 比较运算符 | C++14 无 | C | 比较底层序列（需自行暴露） | `neg_adapter_priority_queue_compare.cpp` |
 
+### 1.5 B 类边界登记（实现继承 / 非标准语义承诺；1.1.8）
+
+> 本库部分实现逐条改造自 GCC 6.4 libstdc++，其中少数前置条件边缘形态与 GCC 实现同源或受本库
+> `aligned_storage` 桶上限/属性/TLS 口径约束；按宪法口径登记为 B 类（边界近似），测试锁定"实际行为"。
+
+| # | 接口/用法 | 类 | 边界内容 | 与 std / GCC 6.4 对照 | 测试锁定 |
+|---|---|---|---|---|---|
+| 40 | `unordered_set`/`unordered_multiset`/`unordered_map`/`unordered_multimap` + `alignof > 256` 的 over-aligned 元素 | B（继承边界；1.1.8 登记） | 节点元素的就地存储用 `detail::aligned_buffer<_Value>`（`hashtable_policy.hpp:232/924`）→ `aligned_storage<sizeof, alignof>` 的 1..256 对齐桶 → `alignas(512)` 元素在节点实例化期硬错误（g++：`invalid use of incomplete type`；clang++：`implicit instantiation of undefined template`）。有序容器（tree 节点直接内嵌 `_Val` 成员，`tree.hpp:499`）不受此限，任意 over-aligned 键/值可用。 | **非 GCC 6.4 基线**：GCC 6.4 `hashtable_policy.h` 的 `__aligned_buffer` 无桶上限；本库受 `aligned_storage` 桶上限约束（与 `type-traits` 契约 #43、`move` 契约 #33 同一边界），按 B 类登记、不冒充 A。 | 负向 `tests/negative/container/neg_assoc_unordered_set_over_256_align.cpp`（`NEG-STD: c++14`） |
+| 41 | 关联容器（有序/无序）与适配器（`stack`/`queue`/`priority_queue`）的 over-aligned 元素（16/32/64/128/256 对齐）地址对齐 | B（实现继承/表示；1.1.8 登记） | 有序节点直接内嵌 `pair<const Key, T>`/`_Val`（`tree.hpp:499`）、无序节点经 `aligned_buffer`、适配器沿用底层容器（deque/vector/list）；元素按 `alignof(T)` 对齐由 `detail/container/allocator.hpp` 的手工对齐分配路径（`allocator.hpp:98-126,206-225`；C++17 前无对齐 `operator new`）保证；容器对象自身只取指针的自然对齐（`alignof(container)==alignof(void*)`，与 `::std` 同名容器一致，适配器继承底层容器对齐），不因元素类型变 over-aligned。 | **与 GCC 6.4 设计一致**（GCC 6.4 `new_allocator` 同样无对齐 `operator new` 支持）；C++14 标准未规定容器对象对齐，本项锁定 libstdc++ 基线口径；元素对齐是 [container.requirements]/[basic.align] 的可观察要求。标准属性与 TLS 口径同 `container-sequences.md` #133/#134（关联/适配器公开头同样 0 消费点、0 载体，正向/负向证据见该两行）。 | `tests/cxx14/container/container_cxx14_align_attr_tls_test.cpp:TEST(ContainerCxx14AlignAttrTls, OrderedAssociativeContainersKeepOverAlignedElementAlignment)`、`UnorderedContainersKeepOverAlignedElementAlignment`、`AdaptorsKeepOverAlignedElementAlignment`、`LargeOverAlignedElementsKeepAlignment`、`ContainerObjectAlignmentIsNatural` |
+
 ## 2. oracle 双标准差分清单（3 组，全部逐项一致）
 
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单（11 条；全模块 42 条，g++ 15.2 / clang++ 22.1 PASS）
+## 3. 负向测试清单（12 条；全模块 46 条，g++ 15.2 / clang++ 22.1 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 结果 |
 |---|---|---|---|---|
@@ -100,9 +110,10 @@
 | 9 | 适配器分配器扩展构造的 `uses_allocator<Sequence, Alloc>` 约束（C++14 `_Uses<_Alloc>`）：无关分配器无匹配构造 | `neg_adapter_allocator_ctor_requires_uses_allocator.cpp` | `no matching function\|no instance of constructor matches\|no viable` | PASS |
 | 10 | 关联容器 emplace 9 元超上限（B 类边界；1.0.5 新增） | `neg_assoc_map_emplace_9_args.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|too many arguments` | PASS |
 | 11 | 有序关联容器（tree）不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_tree.h:594`/stdlib++ 15 一致） | `neg_assoc_tree_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | PASS |
+| 12 | 无序关联容器不支持 >256 对齐元素（B 类边界；1.1.8 新增；hashtable 节点经 `aligned_buffer` 1..256 对齐桶） | `neg_assoc_unordered_set_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | PASS |
 
 命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
-（实际结果：`总计 42 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 42/42 PASS；本节关联半区负向 11 条全部 PASS；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
+（实际结果：`总计 46 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 46/46 PASS；本节关联半区负向 12 条全部 PASS；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -280,3 +291,27 @@
 > 不破坏声明：未改 §1 A/B/C/D 行；仅修改 `include/cxx14/detail/container/hashtable_policy.hpp`
 > （P0 守卫）与新增测试/负向用例；`pair.hpp`（utility）、`allocator.hpp`（memory）、
 > `detail/platform/**`（umbrella-version/lead）未改。
+
+## 12. 1.1.8 标准属性 / 对齐 / TLS 审查补记（task-191）
+
+> 依据：`接口属性审查范围.md` §5；GCC 6.4 基线 `bits/hashtable_policy.h`、`bits/stl_tree.h:153`；
+> 宿主 libstdc++ 15 对照。完整报告见 `docs/验证/1.1.8/container.md`。
+
+- **P0 = 0**：关联/无序/适配器公开头无标准属性消费点、无 TLS 载体、无对齐缺陷；`alignas`/`alignof`
+  仅经 T0 `attributes.hpp` 宏间接用于 `detail/container/allocator.hpp`（memory 模块写域，未改）。
+- **B 类登记（1.1.8 新增，见 §1.5）**：`unordered_*` 的 >256 对齐元素（#40，负向 #12 锁定）；
+  关联/适配器 over-aligned 元素对齐与容器对象自然对齐（#41）；标准属性零消费点（`at()` 越界经
+  error 模块 `CXX14_NORETURN` 助手抛出）与 TLS 无公开 API/无内部载体口径同
+  `container-sequences.md` #133/#134（本半区不重复定义）。
+- **正向证据**：`tests/cxx14/container/container_cxx14_align_attr_tls_test.cpp` 的 ordered/unordered/
+  adaptor/large/object-alignment 5 TEST + `AtOutOfRangeThrowsAndPublicSurfaceIsAttributeClean`
+  （`map::at`/`unordered_map::at` 越界抛 `std::out_of_range`、`noexcept` 规格与 `::std` 一致），
+  g++/clang++ 严格档全 PASS；有序容器 `set/map/multiset/multimap` 的 over-aligned 键/值经 16..256
+  五档实测对齐；`priority_queue`/`queue`/`stack` 的 `top`/`front`/`back` 地址与底层容器对齐一致。
+- **C++98 档**：无 `alignas`/`alignof`/`thread_local` 语言关键字（B 类，C++14 模式才有该语义面）；
+  关联/无序/适配器公开接口与 C++98 语义不变。
+- **未改库代码**：本轮 0 个库头改动（`detail/container/**` 与关联/无序/适配器公开头均未动）；
+  `detail/container/allocator.hpp` 属 memory 写域，未改；`detail/platform/**` 未改。
+
+> 不破坏声明：未改 §1 既有 A/B/C/D 行与 §1.4 C/D 清单；仅新增 §1.5 B 边界表 #40-#41、§3 #12、
+> 本节与 §0 计数；源码零改动。

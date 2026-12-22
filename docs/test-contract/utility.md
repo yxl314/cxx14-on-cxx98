@@ -10,11 +10,11 @@
 | 公开头文件 | `include/cxx14/utility/utility.hpp`（319 行）、`include/cxx14/utility/index_sequence.hpp`（201 行）；共 **2** 个公开头（排除 `detail/`；合计 520 行） |
 | 实现归属说明 | `pair`/`make_pair`/比较运算的**定义**在容器支撑层 `detail/container/pair.hpp`（detail，不进覆盖率分母），但**公开入口**是 `<cxx14/utility/utility.hpp>`（本模块把 pair 提升为公开 `<utility>` 面）——测试只经公开入口，未见“pair 只能从 detail 拿”的缺陷。`move/forward/declval/swap/exchange` 的实现在 move/type_traits 模块，由本模块聚合头转出；utility 侧契约验证其可达性与可观察语义。 |
 | 标准依据 | [utility] 20.2（[utility.swap] / [utility.exchange] / [utility.forward] / [utility.move] / [utility.declval]）；[pairs] 20.3（[pair] / [pair.spec] / [pair.astuple]）；[intseq] 20.5；[tuple.helper]；[function.objects] rel_ops |
-| 测试目录 | `tests/unit/utility/`（12 个 TU / 68 个 TEST）；`tests/cxx14/utility/`（4 个 TU / 16 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核）；`tests/negative/utility/`（18 条负向用例，含 1.1.7 新增 6 条 `NEG-STD: c++14`）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-114）+ 1.1.7 接口属性族复核（task-180）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7 复核报告见 `docs/验证/1.1.6/utility.md`、`docs/验证/1.1.7/utility.md` |
-| 完成状态 | **1.1.7 接口属性族复核（task-180）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承边仅非多态 trait/接口：`index_sequence→integer_sequence`、`tuple_size<pair>`/`tuple_size<_Index_range>`→`integral_constant`，均公开继承且非多态；`pair` 非多态、非 final；用户 final 类型与 pair/序列/tuple 互操作正常）；新增 `tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（1 TU / 5 TEST / 104 处静态断言文本（103 可执行断言 + 1 处注释）/ 14 条契约标记）+ 6 条负向（`NEG-STD: c++14`）；`tests/cxx14/utility/` 合计 4 TU / 16 TEST；负向 18 条；报告 `docs/验证/1.1.7/utility.md`。**本轮测试重写交付 + 1.0.7 A 复审补 #41 + 1.1.6 属性族复核（task-114）**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 12 个 TU / 68 TEST；`tests/cxx14/utility/` 4 个 TU / 16 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
+| 测试目录 | `tests/unit/utility/`（12 个 TU / 68 个 TEST）；`tests/cxx14/utility/`（5 个 TU / 21 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核 + 1.1.8 属性/对齐/TLS 复核）；`tests/negative/utility/`（20 条负向用例，含 1.1.7 新增 6 条、1.1.8 新增 2 条 `NEG-STD: c++14`）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-114）+ 1.1.7 接口属性族复核（task-180）+ 1.1.8 标准属性/对齐/TLS 复核（task-204）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8 复核报告见 `docs/验证/1.1.6/utility.md`、`docs/验证/1.1.7/utility.md`、`docs/验证/1.1.8/utility.md` |
+| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 复核（task-204）**：公开头 2 个（`utility.hpp`/`index_sequence.hpp`）与 `pair` 实体 `pair.hpp` 的 `[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 零消费点、无对齐指示符、无内部 TLS 载体，库实现头 0 改动，P0 = 0；新增 `tests/cxx14/utility/utility_cxx14_attr_align_tls_test.cpp`（1 TU / 5 TEST / 3 条契约标记 B1–B3）+ 2 条 `NEG-STD: c++14` 负向（`neg_utility_not_overaligned.cpp`、`neg_utility_thread_local_no_default_ctor.cpp`）；`tests/cxx14/utility/` 合计 5 TU / 21 TEST；负向 20 条；报告 `docs/验证/1.1.8/utility.md`；契约 §1.4 B1–B3、§3 #19/#20、§13。**1.1.7 接口属性族复核（task-180）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承边仅非多态 trait/接口：`index_sequence→integer_sequence`、`tuple_size<pair>`/`tuple_size<_Index_range>`→`integral_constant`，均公开继承且非多态；`pair` 非多态、非 final；用户 final 类型与 pair/序列/tuple 互操作正常）；新增 `tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（1 TU / 5 TEST / 104 处静态断言文本（103 可执行断言 + 1 处注释）/ 14 条契约标记）+ 6 条负向（`NEG-STD: c++14`）；`tests/cxx14/utility/` 合计 4 TU / 16 TEST；负向 18 条；报告 `docs/验证/1.1.7/utility.md`。**本轮测试重写交付 + 1.0.7 A 复审补 #41 + 1.1.6 属性族复核（task-114）**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 12 个 TU / 68 TEST；`tests/cxx14/utility/` 4 个 TU / 16 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 19 行、B 类 20 行、C 类 1 行、D 类 1 行（共 41 行）。
+**A/B/C/D 计数**：A 类 19 行、B 类 20 行（A/B 契约行 39 条）、C 类 1 行、D 类 1 行（共 41 行）；另 §1.4 1.1.8 新增 B 类边界 3 条（B1–B3，B 边界行 3 条；逻辑总计 44 行）。
 
 ## 1. 接口契约表
 
@@ -67,12 +67,22 @@
 
 > 说明：`tag<T>`/`rvalue<T>`/`move_traits<T>`/`is_trivial_for_move` 是 move 模块公开的 C++98 载体设施（非标准 [utility] 接口），其契约归 move 模块；本模块只在 #9–#12/#19/#25/#26/#28 的 B 行中作为“载体语义”引用并做可观察断言。
 
+### 1.4 1.1.8 标准属性 / 对齐 / TLS B 类边界（task-204）
+
+以下 3 条为 1.1.8「标准属性 / 对齐 / TLS」族复核新增的 B 类边界登记（详见 `docs/验证/1.1.8/utility.md` 与 §13）。`pair` 实体由 `include/cxx14/detail/container/pair.hpp` 提供，按范围 §5 语义归 utility 审计，本轮 0 改动。
+
+| # | 契约点 | 类 | 标准条款 | 边界说明（原因） | 测试/登记 |
+|---|---|---|---|---|---|
+| B1 | `pair`/序列/trait 载体对标准属性（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`）的消费边界 | B | [dcl.attr] | 公开头与 `pair` 实体零消费点、不新增属性；标准属性属实现/标注层，非可观察语义；宿主/GCC 6.4 的 `-Werror` 哨兵与编译错误探针一致 | `tests/cxx14/utility/utility_cxx14_attr_align_tls_test.cpp:TEST(UtilityCxx14AttrAlignTls, PublicSurfaceIsUsableWithoutStandardAttributeConsumption)`；报告 §2 |
+| B2 | `pair<T1,T2>` 自然对齐与 C++14 over-aligned 堆分配边界 | B | [basic.align] / [expr.new] | `pair` 仅两数据成员、无基类/vptr/对齐指示符，自然对齐 = max(元素对齐) 且与宿主 `std::pair` 对拍；C++14 无 aligned-new，over-aligned 元素 pair 的 `new` 不保证对齐（GCC 6.4 无 `operator new(size_t, align_val_t)`）；`alignas`/`aligned_storage`/普通 `operator new`（自然对齐）可用 | `utility_cxx14_attr_align_tls_test.cpp:TEST(UtilityCxx14AttrAlignTls, PairNaturalAlignmentMatchesElementAndHostLayout)`、`...:TEST(UtilityCxx14AttrAlignTls, AlignedStorageAlignasAndOperatorNewRespectAlignment)`、`...:TEST(UtilityCxx14AttrAlignTls, OverAlignedContainerPreservesAlignmentOnStackAndStaticStorage)`；负向 `neg_utility_not_overaligned.cpp`（`NEG-STD: c++14`）；报告 §2/§5 |
+| B3 | TLS 公开 API 缺口与 `thread_local pair` 元素默认构造边界 | B | [basic.stc.thread] / [utility] | 本模块不新增公开 TLS API、头文件无内部 TLS 载体（`piecewise_construct` 为命名空间级常量非 TLS）；C++11+ 用户可自建 `thread_local cxx14::pair` 且各线程独立；C++98 无 `thread_local`/`__thread` 动态初始化 pair；`thread_local` 不豁免元素默认构造要求（K1） | `utility_cxx14_attr_align_tls_test.cpp:TEST(UtilityCxx14AttrAlignTls, ThreadLocalStorageCarriesIndependentPairPerThread)`；负向 `neg_utility_thread_local_no_default_ctor.cpp`（`NEG-STD: c++14`）；报告 §2/§5 |
+
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/utility/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module utility`）。
 
-## 3. 负向测试清单（18 条，g++ 15.2 与 clang++ 22.1 均 PASS）
+## 3. 负向测试清单（20 条，g++ 15.2 与 clang++ 22.1 均 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -94,8 +104,10 @@
 | 16 | 1.1.7：`integer_sequence` 非多态（`dynamic_cast` 边界） | `neg_cxx14_integer_sequence_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
 | 17 | 1.1.7：`index_sequence` 非多态（`dynamic_cast` 边界） | `neg_cxx14_index_sequence_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
 | 18 | 1.1.7：`tuple_size<pair>` 非多态（`dynamic_cast` 边界） | `neg_cxx14_tuple_size_pair_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
+| 19 | 1.1.8：`pair` 自然对齐/非 over-aligned（B2） | `neg_utility_not_overaligned.cpp`（`NEG-STD: c++14`） | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败（C++14 档） |
+| 20 | 1.1.8：`thread_local` pair 不豁免元素默认构造（B3/K1） | `neg_utility_thread_local_no_default_ctor.cpp`（`NEG-STD: c++14`） | `no matching function for call\|no matching constructor\|no default constructor\|use of deleted function` | 编译失败（C++14 档） |
 
-命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`、`--cxx clang++`：1.1.7 复核 18 个 TU 双编译器均 PASS（18/18；1.1.6 复核 12/12；历史 2026-12-11 曾记 11/11，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
+命令：`python3 tools/run_negative_tests.py --repo . --module utility --cxx g++`、`--module utility --cxx clang++`：1.1.8 复核 20 个 TU 双编译器均 PASS（20/20，含 1.1.8 新增 2 条；1.1.7 时 18/18；1.1.6 时 12/12；历史 2026-12-11 曾记 11/11，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
 
 ## 4. 覆盖率记录（公开接口口径，v1.1 结构化例外口径）
 
@@ -138,14 +150,15 @@
 
 - [x] 公开头文件逐个列尽（2 个公开头 × 41 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）
 - [x] A 类等价验证；B 类边界/已知差异登记并测试；C/D 类有负向用例（#23 piecewise C、#40 rel_ops D）
-- [x] 每契约簇有 gtest 断言（1.1.7 复核基线：`tests/unit/utility/` **12 个 TU / 68 个 TEST**，`tests/cxx14/utility/` **4 个 TU / 16 个 TEST**；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] 每契约簇有 gtest 断言（1.1.8 复核基线：`tests/unit/utility/` **12 个 TU / 68 个 TEST**，`tests/cxx14/utility/` **5 个 TU / 21 个 TEST**；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 4 组（pair/make_pair/exchange/index_sequence），已知差异 K1 双向核对
-- [x] `tests/negative/utility/` 18 条负向用例（1.1.7 新增 6 条 `NEG-STD: c++14`），NEG-EXPECT 措辞无关（1.1.7 复核 g++/clang++ 双编译器 18/18 PASS；当前 18 个 TU 见 §3）
+- [x] `tests/negative/utility/` 20 条负向用例（1.1.7 新增 6 条、1.1.8 新增 2 条 `NEG-STD: c++14`），NEG-EXPECT 措辞无关（1.1.8 复核 g++/clang++ 双编译器 20/20 PASS；当前 20 个 TU 见 §3）
 - [x] `coverage_report.py --module utility --gate` PASS（line 22/22=100%，branch 0/0；无数据头与结构性不可达已登记 §4/§6）
 - [x] mutation 证据 9 条（7 断言级 KILLED + 2 构建级 KILLED；含 1 条 SURVIVED→补测→KILLED 闭环）
-- [x] `ctest -L cxx14_module_utility` 历史 7/7 PASS；1.1.7 复核（`/tmp/cxx14-117-worker1` 严格档）：`ctest -R utility` **20/20 PASS**（unit 12 + cxx14 4 + regression 3 + integration 1；新 cxx14 TU 5/5 PASS，g++ 与 clang++ 均 PASS）；`test_purity --gate` PASS
+- [x] `ctest -L cxx14_module_utility` 历史 7/7 PASS；1.1.7 复核（`/tmp/cxx14-117-worker1` 严格档）：`ctest -R utility` **20/20 PASS**（unit 12 + cxx14 4 + regression 3 + integration 1；新 cxx14 TU 5/5 PASS，g++ 与 clang++ 均 PASS）；`test_purity --gate` PASS。1.1.8 复核（`/tmp/cxx14-118b-worker8/build`，Release/Ninja）：`ctest -R utility` **21/21 PASS**（unit 12 + cxx14 5 + regression 3 + integration 1），构建 0 告警；`test_purity --gate` 16/16 PASS
 - [x] 报告 `test-rewrite-utility.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
 - [x] 1.1.7 接口属性族（task-180）：`tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（5 TEST / 104 处静态断言 / 14 条契约标记）锁定非多态/非 final trait 对拍、final 类型与 `pair`/序列/tuple 互操作、`piecewise_construct`、用户派生 `override`/`final` 语义；负向 6 条锁定 `override` 非虚函数与 `dynamic_cast` 非多态边界（`NEG-STD: c++14`）；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.7/utility.md`
+- [x] 1.1.8 标准属性 / 对齐 / TLS（task-204）：`tests/cxx14/utility/utility_cxx14_attr_align_tls_test.cpp`（1 TU / 5 TEST / 3 条契约标记 B1–B3）锁定标准属性零消费哨兵、`pair` 自然对齐与宿主对拍、`alignas`/`aligned_storage`/普通 `operator new` 对齐、over-aligned 栈/静态存储、`thread_local` pair 每线程独立；负向 2 条（`neg_utility_not_overaligned.cpp`、`neg_utility_thread_local_no_default_ctor.cpp`，`NEG-STD: c++14`）锁定非过对齐与 TLS 不豁免 K1；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.8/utility.md`
 
 ## 9. 1.0.5 B 类边界复核（task-26）
 
@@ -278,3 +291,53 @@
 - 与 tuple 的互操作：`tuple` 1.1.7 EBO 修复（task-172）在 `include/cxx14/tuple/tuple.hpp:884`；本模块只读引用，不改 tuple 写域；新 TU 以公开 `pair`/`tuple` 互操作锁定不回归。
 - 与 container 的写域：`pair` 实体在 `detail/container/pair.hpp`（1.1.6 起 utility 公开语义；范围 §5 列 utility 拥有 pair 语义）；本轮 0 改动，无冲突。
 - 残余风险：（a）`pair` 非多态/非 final 为库实现选择（与 GCC 6.4 对齐），非 C++ 标准强制；测试以 `!is_polymorphic` 等实现选择断言 + `-Wsuggest-override`/负向锁定，若未来库引入虚函数需同步本契约；（b）GCC 6.4/MSVC 未实机；（c）全量 ctest 由集成执行；（d）`is_final` 不提供（C 类）沿用既有决定。
+
+## 13. 1.1.8 标准属性 / 对齐 / TLS 复核（task-204）
+
+### 13.1 审计结论（P0 / P1 / P2）
+
+- **P0 = 0**：公开头 2 个（`include/cxx14/utility/utility.hpp` 319 行、`include/cxx14/utility/index_sequence.hpp` 201 行）与 `pair` 实体 `include/cxx14/detail/container/pair.hpp` 818 行均无标准属性消费/对齐指示符/内部 TLS 载体；无布局回归、无错误属性误用、无对齐/线程存储违规；库实现头 **0 改动**。
+- **P1 = 0**：无既有可观察缺陷需登记；本轮新增 3 条 B 类边界（B1 标准属性零消费、B2 `pair` 自然对齐 + C++14 over-aligned 堆分配、B3 TLS 公开 API 缺口 + K1，见 §1.4）。
+- **P2 = 2（已做）**：新增 1 个 C++14 正测 TU（5 TEST / 3 条契约标记 B1–B3）+ 2 条 `NEG-STD: c++14` 负向；同步契约 §0/§1.4/§3/§8/§13 与报告 `docs/验证/1.1.8/utility.md`。
+- 保持：1.1.7 P0=0 / 18 负向 / `pair` 非多态与非 final 结论不回退；1.1.6 属性族与计数不回退；本模块负向由 18 增至 20、`tests/cxx14/utility/` 由 4 TU/16 TEST 增至 5 TU/21 TEST。
+
+### 13.2 审计证据（文件:行）
+
+| 项 | 证据 |
+|---|---|
+| 标准属性零消费 | 3 头逐关键词 grep：`[[noreturn`/`[[deprecated`/`[[carries_dependency`/`CXX14_NORETURN` 均 0；全仓 `include/cxx14` 的 `[[...]]` 仅 `attributes.hpp:39,57,61`（T0 定义/注释）与 `error/exception.hpp:17`、`concurrency/future.hpp:602`（注释）；`utility.hpp` `CXX14_DETAIL_NOEXCEPT` 22 处（行 71,109,116,123,137,144,151,178,186,194,201,208,215,226,234,242,262,269,276,283,293,302），`index_sequence.hpp` noexcept/throw 0；`pair.hpp` 无异常规格关键字（noexcept/throw 0）、无 `CXX14_NORETURN`/对齐/TLS。 |
+| 对齐 | 3 头 `alignas`/`alignof`/`__attribute__`/`__declspec`/`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNED` 0；`pair` 仅 `_T1 first; _T2 second;`（`pair.hpp:568-569`，宿主/GCC 6.4 `stl_pair.h:199-200` 一致），无基类/虚函数（`pair.hpp:563` / `stl_pair.h:194`）；探针（`/tmp/cxx14-118b-worker8/utility/probe_align_new.cpp`）实测自然对齐与宿主对拍、over-aligned 栈/静态/aligned_storage 满足、C++14 堆不保证（B2）；负向 `neg_utility_not_overaligned.cpp` 锁定无过对齐包装。 |
+| TLS | 3 头 `thread_local`/`__thread` 0；`piecewise_construct`（`utility.hpp:73`）为命名空间级 `static const`，非 TLS；探针 `probe_tls.cpp` 两编译器 `thread_local cxx14::pair` 独立、`probe_tls98.cpp`/`probe_tls98_gnu.cpp` 在 C++98 档均编译失败（无 `thread_local`/`__thread` 动态初始化 pair）；负向 `neg_utility_thread_local_no_default_ctor.cpp` 锁定 TLS 不豁免 K1 元素默认构造。 |
+| 基准对照 | GCC 6.4 `third_party/gcc-6.4/include/c++/6/utility`（338 行）与 `.../include/c++/6/bits/stl_pair.h`（516 行）：标准属性/对齐/TLS 关键词均 0；只读引用未改。 |
+
+### 13.3 测试变更
+
+- 新增 `tests/cxx14/utility/utility_cxx14_attr_align_tls_test.cpp`（381 行，C++14）：`UtilityCxx14AttrAlignTls` 5 TEST —— `PairNaturalAlignmentMatchesElementAndHostLayout`、`AlignedStorageAlignasAndOperatorNewRespectAlignment`、`OverAlignedContainerPreservesAlignmentOnStackAndStaticStorage`、`ThreadLocalStorageCarriesIndependentPairPerThread`、`PublicSurfaceIsUsableWithoutStandardAttributeConsumption`；`// CONTRACT: utility:B1/B2/B3` 3 条；只 include 公开聚合头/标准头/gtest，不引用内部实现。
+- 新增负向 2 条（`NEG-STD: c++14`）：`tests/negative/utility/neg_utility_not_overaligned.cpp`、`tests/negative/utility/neg_utility_thread_local_no_default_ctor.cpp`；`tests/negative/utility/` 合计 20 条。
+- `tests/cxx14/utility/` 合计 5 TU / 21 TEST；`tests/unit/utility/` 12 TU / 68 TEST 未改。
+
+### 13.4 验证命令与真实结果
+
+| # | 命令/项 | 结果 |
+|---|---|---|
+| 1 | `g++`/`clang++` 严格档（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests` + 自建 gtest）：`tests/cxx14/utility/*_test.cpp` 5 TU | 两编译器 5/5 目标 PASS（21 TEST/编译器），无告警；新 TU 5/5 PASS |
+| 2 | 同上严格档（`-std=c++98`）+ `tests/unit/utility/*_test.cpp` 12 TU | 两编译器 12/12 目标 PASS（68 TEST/编译器），无告警 |
+| 3 | `python3 tools/run_negative_tests.py --repo . --module utility --cxx g++` 与 `--module utility --cxx clang++` | 各 20/20 PASS、FAIL 0（含新 2 条） |
+| 4 | `python3 tools/check_contract_refs.py --repo . --module utility` | 5 项 PASS、FAIL 0（契约 1 文件；A/B 39 条；B 边界 3 条；标记 175 个/19 文件） |
+| 5 | `python3 tools/test_purity.py --repo . --module utility --gate` | 16/16 PASS、FAIL 0（R1–R16 计数全 0） |
+| 6 | `check_test_includes.py` / `check_license_headers.py` / `layer_guard.py` / `platform_guard.py` | PASS（1333 include/21 头）/ `bad=0`（total=1043 derived=68 self=975）/ PASS（161 头、647 边、违规 0）/ 10 项 FAIL 0 |
+| 7 | CMake/Ninja 独立构建 `/tmp/cxx14-118b-worker8/build` + `ctest -R utility` | 21/21 PASS（5 cxx14 + 12 unit + 3 regression + 1 integration），构建 0 告警 |
+| 8 | `git diff --check`；`git status --short` | rc=0；库实现头 0 改动；仅写域内变更（见 §13.6） |
+
+注：第 1/2 项由 `/tmp/cxx14-118b-worker8/run_utility.sh` 执行（`SUMMARY gcc/clang total_tests=89 failed_targets=0`）；探针与日志位于 `/tmp/cxx14-118b-worker8/utility/`。
+
+### 13.5 未执行声明
+
+GCC 6.4 实机（仅源码对照）、MSVC/其它平台矩阵、`-m32`、全量 3 机 ctest、覆盖率门禁（本轮未改实现，覆盖率口径沿用 1.1.6）、`-fsanitize=address/undefined` 矩阵均未执行；全量构建/集成 ctest 由 lead/集成统一执行。
+
+### 13.6 跨模块登记与残余风险
+
+- 写域：仅 `tests/cxx14/utility/utility_cxx14_attr_align_tls_test.cpp`、`tests/negative/utility/neg_utility_not_overaligned.cpp`、`tests/negative/utility/neg_utility_thread_local_no_default_ctor.cpp`、`docs/test-contract/utility.md`、`docs/验证/1.1.8/utility.md`；库实现头（含 `pair.hpp`）0 改动；无共享平台/根文档/CMake/tools/version 改动；未 commit/未切分支/未建 worktree。
+- 与 container 的写域：`pair` 实体在 `include/cxx14/detail/container/pair.hpp`（1.1.6 起 utility 公开语义；范围 §5 列 utility 拥有 pair 语义）；本轮 0 改动，无冲突。
+- 与 move 的接口：`cxx14::exchange` 载体在 `include/cxx14/detail/move/`，本轮只在 B1 测试调用公开 `cxx14::exchange` 验证，不改 move 写域；move 模块 1.1.8（task-198）另有审查。
+- 残余风险：（a）C++14 无 aligned-new，over-aligned 元素 `pair` 堆分配不保证对齐（B2 已登记 + 负向/探针固定）；（b）`thread_local` 仅 C++11+ 可用，C++98 档不提供（B3）；（c）TLS 不豁免元素默认构造（K1）为 C++98 能力限制；（d）GCC 6.4/MSVC 未实机。

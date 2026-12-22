@@ -7,14 +7,14 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `concurrency`（聚合头 `#include <cxx14/concurrency/concurrency.hpp>`） |
-| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（54 行）、`include/cxx14/concurrency/condition_variable.hpp`（547 行）、`include/cxx14/concurrency/future.hpp`（4833 行）、`include/cxx14/concurrency/mutex.hpp`（1544 行）、`include/cxx14/concurrency/shared_mutex.hpp`（475 行）、`include/cxx14/concurrency/thread.hpp`（690 行）；共 **6** 个公开头（排除 `detail/`；合计 8143 行）；模块私有 detail 新增 `detail/allocator_include.hpp`（19 行，allocator/uses_allocator 设施唯一转发点） |
+| 公开头文件 | `include/cxx14/concurrency/concurrency.hpp`（54 行）、`include/cxx14/concurrency/condition_variable.hpp`（547 行）、`include/cxx14/concurrency/future.hpp`（4915 行）、`include/cxx14/concurrency/mutex.hpp`（1544 行）、`include/cxx14/concurrency/shared_mutex.hpp`（475 行）、`include/cxx14/concurrency/thread.hpp`（690 行）；共 **6** 个公开头（排除 `detail/`；合计 8225 行）；模块私有 detail 新增 `detail/allocator_include.hpp`（19 行，allocator/uses_allocator 设施唯一转发点） |
 | 标准依据 | [thread.thread.class]/[thread.thread.id]/[thread.thread.this]/[thread.hash]（30.3）、[thread.mutex]/[thread.lock]/[thread.once]/[thread.condition]（30.4/30.5）、[futures]/[futures.state]/[futures.errors]/[futures.unique_future]/[futures.shared_future]/[futures.promise]/[futures.task]/[futures.async]（30.6）、[thread.sharedmutex]/[thread.lock.shared]（30.4.1.3/30.4.3.1） |
 | 参考 | **oracle 统一口径：本地 GCC 6.4 参考源码（`third_party/gcc-6.4/include/c++/6/`）是唯一统一基准**；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不是基准（不作枚举数值/实现定义表示 oracle）。GCC 6.4 libstdc++ C++14 分支：`<thread>/<mutex>/<condition_variable>/<future>/<shared_mutex>/bits/std_mutex.h`；载体数值出处：`future_errc`=`future:65-71`、`launch`=`future:127-152`、`future_status`=`future:164-169`、`cv_status`=`condition_variable:62` |
-| 测试目录 | `tests/unit/concurrency/`（19 个 TU / 224 个 TEST）；`tests/regression/concurrency/`（3 个 TU / 11 个 TEST）；`tests/cxx14/concurrency/`（4 个 TU / 29 个 TEST）；`tests/negative/concurrency/`（26 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/concurrency/`（19 个 TU / 224 个 TEST）；`tests/regression/concurrency/`（3 个 TU / 11 个 TEST）；`tests/cxx14/concurrency/`（5 个 TU / 38 个 TEST）；`tests/negative/concurrency/`（27 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.7 virtual / override / final 复核（task-165）已完成，报告见 `docs/验证/1.1.7/concurrency.md`；1.1.6 constexpr / auto / 返回类型交付（task-119 + task-130 B #31 收口 + task-159 GCC 6.4 唯一基准口径同步，报告见 `docs/验证/1.1.6/concurrency.md`）**：契约 31 行（A 16 / B 13 / C 2 / D 0；1.0.8 新增 #30 成员 swap 扩展 = B；1.1.6 新增 #31 C++14 constexpr 子集与平台/标准边界 = B，已随 task-130 收口 `mutex()`/`once_flag()` C++14 constexpr）；`tests/unit/concurrency/` 19 个 TU / 224 TEST；`tests/regression/concurrency/` 3 个 TU / 11 TEST；`tests/cxx14/concurrency/` 4 个 TU / 29 TEST；负向 26 条；**1.1.7 virtual / override / final 复核（task-165）：§13 已交付（override 41 站点 / final 11 站点补标，公开多态面/虚析构/访问控制审计，1.1.6 B#31 边界保持；新增 cxx14 5 TEST + C++98 5 TEST）**；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
+| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 审查（task-190，worker w118b-7）已完成，报告见 `docs/验证/1.1.8/concurrency.md`；1.1.7 virtual / override / final 复核（task-165）已完成，报告见 `docs/验证/1.1.7/concurrency.md`；1.1.6 constexpr / auto / 返回类型交付（task-119 + task-130 B #31 收口 + task-159 GCC 6.4 唯一基准口径同步，报告见 `docs/验证/1.1.6/concurrency.md`）**：契约 35 行（A 18 / B 14 / C 3 / D 0；1.0.8 新增 #30 成员 swap 扩展 = B；1.1.6 新增 #31 C++14 constexpr 子集与平台/标准边界 = B，已随 task-130 收口 `mutex()`/`once_flag()` C++14 constexpr；1.1.8 新增 #32 `[[noreturn]]` 抛出助手 = A、#33 结果存储对齐/`reset()` 保分配器 = A、#34 `aligned_storage` 256 桶边界 = B、#35 TLS 公开面不提供 = C）；`tests/unit/concurrency/` 19 个 TU / 224 TEST；`tests/regression/concurrency/` 3 个 TU / 11 TEST；`tests/cxx14/concurrency/` 5 个 TU / 38 TEST；负向 27 条；**1.1.8 标准属性 / 对齐 / TLS 审查（task-190）：§14 已交付（`__throw_future_error` 补 `CXX14_NORETURN`、`_Result` 改 `aligned_buffer` + `_M_reset` 保留分配器、i386 ABI 实测、TLS 载体审计；新增 cxx14 1 TU / 9 TEST、负向 1 条 #27）**；**1.1.7 virtual / override / final 复核（task-165）：§13 已交付（override 41 站点 / final 11 站点补标，公开多态面/虚析构/访问控制审计，1.1.6 B#31 边界保持；新增 cxx14 5 TEST + C++98 5 TEST）**；契约对账 `python3 tools/check_contract_refs.py --repo . --module concurrency`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module concurrency --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 16 行、B 13 行、C 类 2 行、D 类 0 行（共 31 行）。
+**A/B/C/D 计数**：A 类 18 行、B 14 行、C 类 3 行、D 类 0 行（共 35 行）。
 
 ## 1. 接口契约表
 
@@ -50,17 +50,21 @@
 | 25 | `shared_lock`：默认/mutex/defer/try_to_lock/adopt/timed 构造、tag 移动构造/赋值、lock/try_lock/try_lock_for/try_lock_until/unlock/release/owns_lock/swap/mutex()/安全 bool | A | [thread.lock.shared] 30.4.3.1 | 与 unique_lock 对称语义；共享锁不阻塞读读 | `unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, DefaultMutexAndDeferConstructors)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TryToLockConstructor)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, AdoptLockConstructor)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TimedConstructors)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TryLockMembers)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TagMoveAndSwapForms)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, ReleaseDoesNotUnlock)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, MisuseThrowsSystemError)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, ConcurrentSharedOwnersAreAllowed)` | `[x]` |
 | 26 | `swap` 自由函数（`thread`/`promise`/`packaged_task`/`unique_lock`/`shared_lock`；标准 `[*.swap]`；`cxx14::swap` 泛型对 `future`/`shared_future` 以 tag 移动完成交换） | A | 各 [*.swap] | 交换语义/源状态；成员扩展见 #30 | `unit/concurrency/future_test.cpp:TEST(Future, TagMoveSwapForms)`；`unit/concurrency/lock_test.cpp:TEST(UniqueLock, TagMoveConstructionAndAssignment)`；`unit/concurrency/lock_test.cpp:TEST(UniqueLock, SwapAndFreeSwap)`；`unit/concurrency/packaged_task_test.cpp:TEST(PackagedTask, TagMoveSwapAndReset)`；`unit/concurrency/promise_test.cpp:TEST(Promise, TagMoveAndSwapForms)`；`unit/concurrency/promise_test.cpp:TEST(Promise, ReferenceAndVoidMoveForms)`；`unit/concurrency/shared_future_test.cpp:TEST(SharedFuture, TagMoveAndSwapForms)`；`unit/concurrency/shared_mutex_test.cpp:TEST(SharedLock, TagMoveAndSwapForms)`；`unit/concurrency/thread_test.cpp:TEST(Thread, TagMoveAndSwapTransferOwnership)` | `[x]` |
 | 27 | `promise<T>`/`<T&>`/`<void>`：`promise(allocator_arg_t, const Alloc&)` 与 allocator-extended 移动构造 `promise(allocator_arg_t, const Alloc&, promise&&)`（C++98 载体：`cxx14::move(p)`） | A | [futures.promise] 30.6.5 + LWG 2095 + [allocator.uses]/[allocator.tag] | 前置 allocator 构造用该分配器分配共享状态与结果存储（`allocate_shared` 经 `allocator_traits` 的 rebind/construct，GCC 6.4 `_S_allocate_result` 同义）；allocator 移动构造仅转移共享状态/存储，allocator 不参与（标准/DR 注记 “a is not used”，GCC 同形）；三形态同形 | `unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, UsesAllocatorForSharedStateAndStorage)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PromiseAllocator, ReferenceAndVoidForms)` | `[x]` |
-| 28 | `packaged_task<R(Args...)>`：allocator-extended 构造 4 形式（`(allocator_arg, a)` 无状态、`(allocator_arg, a, F)` 分配共享状态/结果存储/存储任务、`(allocator_arg, a, packaged_task&&)` 转移、`(allocator_arg, a, const packaged_task&)` = delete）+ tag 载体 move-only 形态，0..8 元 | A | [futures.task] 30.6.9 + LWG 2095 + [allocator.uses] | 用 __a 经 `allocate_shared` 分配状态对象与结果存储；`(allocator_arg, a)` 无共享状态（a 不参与）；allocator 移动构造只转移（“a is not used”）；allocator 拷贝构造标准为 `= delete`，C++98 以 private 未定义声明封印（编译期拒绝）；`reset()` 按标准 “as if *this = packaged_task(std::move(f))” 走默认分配重建状态（见 §7.4） | `unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ZeroToEightArities)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ResetRebuildsState)`；`negative/concurrency/neg_packaged_task_allocator_copy_ctor.cpp`（=delete 封印） | `[x]` |
+| 28 | `packaged_task<R(Args...)>`：allocator-extended 构造 4 形式（`(allocator_arg, a)` 无状态、`(allocator_arg, a, F)` 分配共享状态/结果存储/存储任务、`(allocator_arg, a, packaged_task&&)` 转移、`(allocator_arg, a, const packaged_task&)` = delete）+ tag 载体 move-only 形态，0..8 元 | A | [futures.task] 30.6.9 + LWG 2095 + [allocator.uses] | 用 __a 经 `allocate_shared` 分配状态对象与结果存储；`(allocator_arg, a)` 无共享状态（a 不参与）；allocator 移动构造只转移（“a is not used”）；allocator 拷贝构造标准为 `= delete`，C++98 以 private 未定义声明封印（编译期拒绝）；`reset()` 沿用原分配器经 `_Task_state_reset` 重建状态/结果存储（GCC 6.4 口径；标准 as-if 语义不变，见 §7.4） | `unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, UsesAllocatorForStateAndResult)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ZeroToEightArities)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, EmptyTaskHasNoSharedState)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveConstructorTransfersStateAndIgnoresAllocator)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, MoveOnlyCallableTagCarrier)`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ResetRebuildsState)`；`negative/concurrency/neg_packaged_task_allocator_copy_ctor.cpp`（=delete 封印）；`cxx14/concurrency/concurrency_cxx14_attributes_align_test.cpp:TEST(ConcurrencyCxx14AttributesAlign, AllocatorAwarePackagedTaskAlignsOverAlignedResult)`（reset 后仍走原分配器并保持 over-aligned 结果对齐） | `[x]` |
 | 29 | `uses_allocator<promise<_Res>, Alloc>` / `uses_allocator<packaged_task<_Res>, Alloc>` 偏特化（`true_type`） | A | [allocator.uses] 20.7.6 + GCC 6.4 `future:1135/1582` | 对任意 `Alloc` 值均为 true（值不依赖 Alloc，标准只要求 `Alloc` 是 Allocator）；非 allocator-aware 类型保持 false；偏特化定义在主模板命名空间，`cxx14::uses_allocator` 同一实体生效 | `unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PromiseIsAllocatorAware)`；`unit/concurrency/allocator_aware_test.cpp:TEST(UsesAllocatorTrait, PackagedTaskIsAllocatorAware)` | `[x]` |
 | 30 | `future::swap(future&)` / `shared_future::swap(shared_future&)` 成员扩展（C++14 `[futures.unique_future]`/`[futures.shared_future]` **均无成员 swap**；GCC 6.4 参考源码无公开成员 swap，本机 `::std` 补充对照实测 `a.swap(b)` 编译失败） | B | —（非标准扩展） | 交换共享状态指针（`_M_swap`）、源状态互换；自交换无操作；语义与 `cxx14::swap` 一致。**1.0.8 复核：extra-audit 原“标准成员（libc++ 声明）”判定有误，按扩展保留 B**（runtime row 888/897） | `unit/concurrency/future_test.cpp:TEST(Future, TagMoveSwapForms)`；`unit/concurrency/shared_future_test.cpp:TEST(SharedFuture, TagMoveAndSwapForms)` | `[x]` |
 | 31 | C++14 常量求值子集（constexpr / 返回类型轮）：锁标签（`defer_lock_t`/`try_to_lock_t`/`adopt_lock_t` 默认构造、`defer_lock`/`try_to_lock`/`adopt_lock` 常量）、`cv_status`/`future_errc`/`future_status`/`launch` 载体构造与 `_enum` 转换、`launch` 的按位与、或、异或、取反（含 `_enum` 混合重载）、`mutex`/`once_flag` 常量构造、`future`/`shared_future` 返回类型 | B | [thread.lock] 30.4.2；[thread.mutex.class] 30.4.1.2.1；[thread.once.onceflag] 30.4.4.1；[futures.errors]/[futures.async]/[futures.unique_future]/[futures.shared_future]；GCC 6.4 `bits/std_mutex.h`/`<future>`/`<condition_variable>` | C++14 档 `CXX14_DETAIL_CONSTEXPR` 展开为 `constexpr`：锁标签与四个载体可常量求值；载体数值与 `~` 以**本地 GCC 6.4 参考源码为唯一基准**：`future_errc`=1/2/3/4（`future:65-71`）、`launch` async=1/deferred=2（`future:127-131`；`any=3` 为本库 `async|deferred` 扩展，GCC 6.4 无 `any` 名）、`future_status` ready0/timeout1/deferred2（`future:164-169`）、`cv_status` no_timeout0/timeout1（`condition_variable:62`）；`launch` 位运算常量求值可用（`~` 为 int 取反 `-2/-3/-4`，与 GCC 6.4 `future:151-152` 同口径；`&= |= ^=` 保持非 constexpr，GCC 6.4 同）；宿主 `::std` 仅作标准强制可观察语义（返回类型、标准类型关系等）的补充对照，不作枚举数值/表示基准。**task-130 收口**：`mutex()`/`once_flag()` 的 C++14 `constexpr` 已按 GCC 6.4 同口径以平台静态初始化 + 平凡析构实现（三后端新增 `CXX14_GTHREAD_MUTEX_INIT`/`CXX14_GTHREAD_COND_INIT`，`concurrency_backend` 增 `mutex_init_value()`/`cond_init_value()`，`mutex.hpp` 经 `CXX14_TT_CXX14` 分支在 C++14 档使用静态初始化 + `= default` 析构、C++98/C++11 保留原运行期路径；详见 §7.5/§12.5）；平台边界：Win32 路径仅编译推理（待 lead 三机矩阵验证）、C++11 档仍不可常量求值。**其余边界**：① `future()`/`shared_future()` 标准未要求 constexpr、析构非平凡（`::std` 同样不可声明 constexpr 变量），不标；② C++11 档 `CXX14_DETAIL_CONSTEXPR` 为空，常量求值不可承诺；③ `launch::_enum` 增 `_all_bits = -1` 仅拓宽未命名枚举值域以支持 `~` 的负结果常量求值（GCC 6.4 以 int 底层；C++98 emulation 必要边界），不改变既有枚举值与运算结果 | `cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp:TEST(ConcurrencyConstexpr, ConstexprTagsDriveScopedLocks)`；`...:CarrierValuesMatchGcc64Reference`；`...:FutureStatusInObservableWait`；`...:FutureErrcValuesInObservableError`；`...:MutexAndOnceFlagConstexprObjectsUsableAtRuntime` | `[x]` |
+| 32 | `__throw_future_error(int)` 抛出助手声明点/定义点的 `[[noreturn]]` 标准属性（`cxx14::` 公开命名空间内 future 异常唯一助手；与 `noexcept`/`throw()` 交互）；`[[deprecated]]`/`[[carries_dependency]]` 无消费点登记 | A | [dcl.attr.noreturn]（`[[noreturn]]`；函数若返回则 UB）；GCC 6.4 `bits/functexcept.h:101` `__throw_future_error` 带 `__attribute__((__noreturn__))`；`future_error` 的 `noexcept` 语义见 [futures.errors]/[res.on.exception.handling] | C++14 档 `CXX14_NORETURN` 展开为标准 `[[noreturn]]`（GNU/Clang/MSVC C++14 一致）；C++98/C++11 档回退 `__attribute__((noreturn))`/`__declspec(noreturn)`（GNU/Clang 实测、MSVC 仅编译推理 → B-3）。声明（`future.hpp:603`）与定义（`future.hpp:4907`）同标；该助手自身抛 `future_error`、不是 `noexcept`，`[[noreturn]]` 不改变异常规范、也不给调用方 `noexcept` 承诺；`future_error` 析构/`what()`/`code()` 保持 `CXX14_DETAIL_NOEXCEPT`（C++14 `noexcept` / C++98 `throw()`）。`-Wreturn-type` 由“仅调用该助手的非 void 函数”探针 `no_return_future_error()` 锁定（声明点缺属性即严格档编译失败）。**`[[deprecated]]`/`[[carries_dependency]]`**：concurrency 公开面 0 个废弃 API、无 `memory_order_consume`/`kill_dependency` 依赖链，0 消费点，不新增宏（C-2/C-3 登记） | `cxx14/concurrency/concurrency_cxx14_attributes_align_test.cpp:TEST(ConcurrencyCxx14AttributesAlign, NoreturnThrowFutureError)` | `[x]` |
+| 33 | `alignof`/`alignment_of`/`aligned_storage` 对拍；`future`/`promise`/`packaged_task` 结果存储对齐（`_Result<_Res>` 经 `detail::aligned_buffer<_Res>` + `aligned_storage`，对齐 = `alignof(_Res)`）；allocator-aware 路径与 `packaged_task::reset()` 保留分配器 | A | [expr.alignof]/[dcl.align]；[futures.state]/[futures.promise]/[futures.task]；GCC 6.4 `future:1099-1120`（`_Result` 就地存储）、`future:1437-1460`（`_Task_state::_M_reset` 以 `_M_alloc` 重建） | 公开类型 `alignof` 与 `cxx14::alignment_of` 对拍、同步对象对齐 x86_64=8 / i386=4（各自 ABI，不劣于 `::std`）；结果存储经 `aligned_buffer<_Res>`：**默认 `new` 路径**（`new _Result<_Res>` / `new _Task_state`）在 C++14 全局 `operator new` 的 `max_align_t` 承诺内保证对齐（`MaxAligned` 实测 `&result % alignof == 0`）；**over-aligned 结果**（`alignas(64)`）经 allocator-aware promise/packaged_task + 对齐分配器，控制块内 `aligned_buffer` 偏移按 `alignof(_Res)` 对齐（x86_64 与 i386 `-m32` 实测 `&result % 64 == 0`）；`_Task_state_reset` 使 `reset()` 沿用原分配器重建状态/结果存储（`_Alloc=void` 走默认 `new`；GCC 6.4 同口径，§7.4 已更新；两者 allocate/deallocate 配平）。**`_Result<_Res&>`/`_Result<void>`** 无值存储，不受影响；公开 `future`/`promise`/`packaged_task` 布局不变。边界：默认 `new` 路径 over-`max_align_t` 不保证（B-1）；i386 ABI 实测 `-m32`（B-4，Win32 未实机） | `cxx14/concurrency/concurrency_cxx14_attributes_align_test.cpp:TEST(ConcurrencyCxx14AttributesAlign, AlignofMatchesAlignmentOfForPublicTypes)`；`...:AlignedStorageCarriesPublicTypes`；`...:PromiseStoresMaxAlignedResultAligned`；`...:DefaultPackagedTaskStoresMaxAlignedResultAligned`；`...:AllocatorAwarePromiseAlignsOverAlignedResult`；`...:AllocatorAwarePackagedTaskAlignsOverAlignedResult`；`unit/concurrency/allocator_aware_test.cpp:TEST(PackagedTaskAllocator, ResetRebuildsState)` | `[x]` |
+| 34 | `aligned_storage` 对齐桶上限 256：对齐 1..256 的 over-aligned 结果可承载；对齐 `>256`（如 `alignas(512)`）在实例化结果存储时编译期拒绝，不静默降级 | B | —（`aligned_storage` 实现边界；C++14 无 over-aligned `operator new`，结果存储桶上限属实现定义边界；GCC 6.4 `std::aligned_storage` 支持任意 2 的幂） | `aligned_storage<sizeof(T), alignment_of<T>::value>` 桶 1/2/4/8/16/32/64/128/256；64/256 桶实例化与地址对齐实测通过；`alignof(Over512)=512`、`alignment_of<Over512>=512` 如实报告不封顶，而 `promise<Over512>` 实例化在 `type_traits.hpp:5559` 报不完整类型（g++ `invalid use of incomplete type` / clang++ `implicit instantiation of undefined template`）；负向 #27 锁定；`type_traits` 属共享平台头，本模块不改（跨模块为既定边界） | `cxx14/concurrency/concurrency_cxx14_attributes_align_test.cpp:TEST(ConcurrencyCxx14AttributesAlign, AlignedStorageBucketsUpTo256)`；`negative/concurrency/neg_future_overaligned_result_512.cpp` | `[x]` |
+| 35 | TLS：公开 API 不提供 `thread_local` 设施（无公开 TLS API）；内部 TLS 载体（`notify_all_at_thread_exit` 每线程退出链）审计 | **C** | [dcl.stc] `thread_local` 为语言设施；[thread.condition.nonmember] 仅要求线程退出时通知，未规定内部 TLS 载体 | concurrency 6 个公开头 `thread_local`/`__thread`/`pthread_key`/`FlsAlloc`/`TlsAlloc` 0 命中（仅 `thread.hpp` 注释提及），公开面 0 个 TLS API、不新增（C-1）；内部载体仅 `notify_all_at_thread_exit` 退出链：POSIX `pthread_key_t`（`detail/concurrency/platform/gthread.hpp:61`，`pthread_key_create/setspecific/getspecific`）、Win32 `FlsAlloc`（`gthread.hpp:416-475`，带回调，`FlsFree` 不触发回调）、`CXX14_GTHREAD_SINGLE` `int` 桩（`single/gthread.hpp:67,97-116`）；退出链由 `condition_variable.hpp:500-545` 的 `__cv_at_exit_arg`/`__cv_at_exit_push` 实现，每线程独立建立/释放；跨线程数据经 native handle/共享状态，不用 `__thread`/`thread_local`。退出通知语义由既有 unit `NotifyAllAtThreadExit` 2 项 + 新 TU `ThreadExitNotifyChainsArePerThread` 覆盖；Win32 路径仅编译推理/未实机（B） | `cxx14/concurrency/concurrency_cxx14_attributes_align_test.cpp:TEST(ConcurrencyCxx14AttributesAlign, ThreadExitNotifyChainsArePerThread)`；`unit/concurrency/condition_variable_test.cpp:TEST(NotifyAllAtThreadExit, WakesWaiterWhenThreadExits)`；`...:MultipleRegistrationsPerThread` | `[x]` |
 
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/concurrency/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module concurrency`）。
 
-## 3. 负向测试清单（26 条，全 PASS）
+## 3. 负向测试清单（27 条，全 PASS）
 
 > `future` 拷贝在 cxx14 是**公开的 auto_ptr 风格转移**（B 类边界，见 §1 #15），
 > 不能作为"必须编译失败"的负向用例；原 `neg_future_copy_ctor.cpp` 已删除。
@@ -93,6 +97,7 @@
 | 24 | unique_lock 不可拷贝赋值（1.0.7 A 复审修复，同上） | `neg_unique_lock_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
 | 25 | shared_lock 不可拷贝赋值（1.0.7 A 复审修复，同上） | `neg_shared_lock_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
 | 26 | future 不可拷贝赋值（1.0.8 B 收口升级：std `= delete`；C++98 private 未定义封印，转移用 tag 赋值） | `neg_future_copy_assign.cpp` | `private\|cannot be copied\|deleted` |
+| 27 | future 结果存储对齐桶上限 256：over-256（`alignas(512)`）结果类型实例化 `promise<T>`/`future<T>`/`packaged_task<T()>` 必须编译期拒绝（不得静默降级/错位） | `neg_future_overaligned_result_512.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template` |
 
 > 注：`once_flag` 的拷贝构造/赋值已收口为 private 声明（std 为 deleted），`neg_once_flag_copy.cpp` 在编译期被拒绝，作为第 6 条负向用例锁定（旧「public 未定义 → 仅链接失败」的 found-bugs 登记已过时）。
 > 注：第 22–25 条为 1.0.7 A 复审新发现——`promise`（三形态）/`packaged_task`（0~8 元九特化）/`unique_lock`/`shared_lock` 仅私有封印了拷贝构造，未封印编译器隐式生成的拷贝赋值（`using _Ops::operator=` 不抑制隐式拷贝赋值），导致 `a = b;` 可编译并与 std 的 `= delete` 行为不一致；已补 private 未定义 `operator=(const X&)` 封印并逐条负向锁定。
@@ -101,6 +106,7 @@
 
 > **历史记录**：以下为测试重写前的覆盖率数字（旧测试体系），已失效、不再维护。
 > 本轮重写后的实测以 `python3 tools/coverage_report.py --module concurrency --gate` 输出为准；本文件不固化新数字。
+> 1.1.8 task-206 重建覆盖率基线后的实测见 §6 完成清单与 `docs/验证/1.1.8/concurrency.md` §7 附记（历史数字以门禁输出为准，不在此回写）。
 
 ## 5. 先红后绿（mutation）证据（3/3 KILLED）
 
@@ -110,15 +116,15 @@
 ## 6. 完成核对清单
 
 - [x] 公开头逐项列尽接口行（thread/mutex/lock/cv/future/shared_mutex 全量；含 C 类 3 行与 B 类边界行）
-- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（17 条 PASS）
-- [x] 每契约簇有 gtest 断言（实测 **18 unit TU / 219 TEST + 3 regression TU / 11 TEST + 3 cxx14 TU / 24 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main；1.1.6 task-119/task-130 后计数）
+- [x] A 类等价验证；B 类边界与已知差异已登记并测试；C 类有负向用例（§3 负向清单 27 条全 PASS；1.1.8 新增 #27）
+- [x] 每契约簇有 gtest 断言（实测 **19 unit TU / 224 TEST + 3 regression TU / 11 TEST + 5 cxx14 TU / 38 TEST**；无恒真、无 GTEST_SKIP/DISABLED、无 detail include、无自带 main；1.1.8 task-190 后计数）
 - [x] oracle 双标准差分 3 组，逐项 name/value 比对（无静默白名单）
 - [x] TSan：15/15 目标 PASS，0 race warning（`-fsanitize=thread`，证据 `evidence/tsan_run4.log`）
 - [x] ASan+UBSan：15/15 目标 PASS，0 error（证据 `evidence/asan_run2.log`）
 - [x] mutation 3/3 KILLED
-- [ ] `coverage_report.py --module concurrency --gate` PASS —— **未完成**（95.7%/65.8%，见 §4）
-- [ ] `test_purity` 门禁 —— 待 lead 落盘后在主 worktree 跑（沙箱副本无完整工具链路径）
-- [ ] 六机验收 —— lead 全局收口
+- [x] `coverage_report.py --module concurrency --gate` PASS —— **1.1.8 task-206 已完成**：行/分支均 100.0%（2183/2183 行、267/267 分支），例外登记 106 条，证据 `/tmp/w118b7/cov-gate-final.log`（例外清单与重建说明见 `docs/验证/1.1.8/concurrency.md` §7 附记）
+- [x] `test_purity` 门禁 —— **已通过**（`python3 tools/test_purity.py --repo . --module concurrency --gate`：16 项，FAIL 0，退出码 0；见 `docs/验证/1.1.8/concurrency.md` §7）
+- [ ] 六机验收 —— 当前三机验收由 lead 收口（1.1.8 三机 8 配置严格验证待 lead 执行与落盘；1.1.7 及更早矩阵记录见 §7）
 
 ## 7. 平台差异与矩阵补记（v8.2 M-concurrency 狩猎/修复）
 
@@ -264,9 +270,12 @@
   allocate/deallocate 配平；allocator-extended 移动构造与 `(allocator_arg, a)` 空任务
   产生 **0** 次分配（“a is not used”）。测试见 §1 #27/#28。
 - **`reset()` 口径**：标准 [futures.task.members]/22 为 “as if
-  *this = packaged_task(std::move(f))”——新状态经**非 allocator** 构造路径生成，
-  本库照此用默认分配重建；旧状态（含结果存储）仍由原分配器回收。GCC 6.4 在内部把
-  存储分配器保留给后续 reset 使用属实现细节，C++14 标准未要求，不构成 A 差异。
+  *this = packaged_task(std::move(f))”——标准把新状态描述为一次普通
+  `packaged_task` 构造，未规定是否沿用原分配器；本库按**唯一基准 GCC 6.4**
+  （`future:1437-1460` `_Task_state::_M_reset` 以 `_M_alloc` 重建状态）**保留原
+  分配器**重建状态/结果存储（`_Task_state_reset`；`_Alloc=void` 时走默认 `new`），
+  旧状态（含结果存储）仍由原分配器回收。1.1.8 前曾按“默认分配重建”实现，现统一
+  到 GCC 6.4 口径并可观察（分配计数 / over-aligned 结果对齐），见 §14。
 - **LWG 2095 构造清单**：`(allocator_arg_t, const Allocator&)` 与
   `(allocator_arg_t, const Allocator&, promise&&/packaged_task&&)` 是该 DR 新增的
   uses-allocator 构造；`(allocator_arg_t, const Allocator&, const packaged_task&) = delete`
@@ -446,3 +455,47 @@ C++14 档 `CXX14_DETAIL_CONSTEXPR` 经 `platform.hpp` → `detail/platform/compi
 | B-3 | `_Callable_base` 为 C++98 `call_once` 状态包装的模拟载体（GCC 6.4 无对应；1.1.5 B-6 沿用）：C++14 隐式 `noexcept` 对齐 std/宿主，C++98 显式 `CXX14_DETAIL_NOEXCEPT`（`throw()`）为宏边界；用户调用对象析构 `throw` 的 `call_once` 在 C++14 与宿主行为一致被编译器拒绝 | 不改（避免与 GCC 6.4 C++98 形态分叉）；证据见报告 §5 |
 | B-4 | `thread::_State` 为 `thread` public 段历史嵌套实现名（标准无此名） | 保留；不属公开 API；不作为 final 标注对象（`_State_impl` 派生） |
 | B-5 | 1.1.6 B#31 平台/标准边界沿用：mutex/once_flag 字面类型（POSIX/SINGLE 实测、Win32 编译推理）、future/shared_future 非字面（标准未要求 constexpr） | 未改；见 §12.5/§12.3 |
+
+## 14. 1.1.8 标准属性 / 对齐 / TLS 审查（task-190，worker w118b-7）
+
+审计范围：concurrency 6 个公开头（`include/cxx14/concurrency/{concurrency,condition_variable,future,mutex,shared_mutex,thread}.hpp`），基准为本地 GCC 6.4（`third_party/gcc-6.4/include/c++/6/` 与 `bits/functexcept.h`），宿主 `::std` 仅作标准强制可观察语义补充。报告全文（9 节、真实命令与结果）见 `docs/验证/1.1.8/concurrency.md`。
+
+### 14.1 标准属性（`[[noreturn]]` / `[[deprecated]]` / `[[carries_dependency]]`）
+
+- `[[noreturn]]`（A，行 #32）：`cxx14::__throw_future_error(int)` 是 future 异常唯一抛出助手；C++14 标准属性经 `CXX14_NORETURN`（`include/cxx14/detail/platform/compiler/attributes.hpp`，T0 维护，本模块只读引用）在声明（`future.hpp:603`）与定义（`future.hpp:4907`）同标；GCC 6.4 `bits/functexcept.h:101` 同名助手带 `__attribute__((__noreturn__))`。`noexcept` 交互：该助手自身抛 `future_error`、不是 `noexcept`，`[[noreturn]]` 不改变异常规范、不给调用方 `noexcept` 承诺；`future_error` 析构/`what()`/`code()` 的 `CXX14_DETAIL_NOEXCEPT`（C++14 `noexcept` / C++98 `throw()`）保持不变（1.1.7 结论不回退）。`-Wreturn-type` 守卫：命名空间内 `no_return_future_error()` 仅调用该助手，声明点缺 `[[noreturn]]` 时严格档编译失败。
+- `[[deprecated]]`：concurrency 公开面 0 个废弃 API、源码 0 命中；无消费点，不新增宏（C-2）。
+- `[[carries_dependency]]`：concurrency 无 `memory_order_consume`/`kill_dependency` 依赖链、源码 0 命中；无消费点，不新增宏（C-3）。
+
+### 14.2 对齐（结果存储 / 控制块 / 同步对象 / i386 ABI）
+
+- 同步对象：公开 mutex 族 / `once_flag` / `condition_variable` / `condition_variable_any` / `shared_timed_mutex` 的 `alignof` 与 `cxx14::alignment_of` 对拍；x86_64 实测 8、i386（`-m32`）实测 4，与各自 ABI 的 pthread 类型一致，不劣于 `::std`。
+- 结果存储（P0）：旧 `_Result<_Res>` 手写 `union _Bulk { char _M_bytes[sizeof(_Res)]; long double _M_align_ld; void *_M_align_p; }`（x86_64 对齐 16、i386 对齐 4），对 over-aligned 结果不保证对齐；1.1.8 改为 `::cxx14::detail::aligned_buffer<_Res>`（`future.hpp:633`），底层 `cxx14::aligned_storage<sizeof(_Res), alignment_of<_Res>::value>`，对齐 = `alignof(_Res)`，支持 1..256 桶（`include/cxx14/detail/platform/support/aligned_buffer.hpp`）。`_Result<_Res&>`/`_Result<void>` 无值存储，不受影响。
+- `packaged_task::reset()`（P0）：旧实现 `new _Task_state<_Fn, _Alloc, _Res()>(cxx14::move(_M_fn))` 走非 allocator 构造，丢失原分配器；1.1.8 改为 `_Task_state_reset<_Fn, _Alloc>::_M_make`（`_Alloc=void` 走 `new`，非 void 走 `allocate_shared` 用原分配器），与 GCC 6.4 `future:1437-1460` 的 `_M_reset` 同口径。可观察：allocator-aware + 64 对齐分配器下 `reset()` 后结果地址仍 `%64==0`，allocate/deallocate 配平。
+- 默认 `new` 路径：C++14 无 over-aligned `operator new`，`new _Result<_Res>` / `new _Task_state` 只保证 `max_align_t`（x86_64 16 / i386 4）；`alignas(64)` 结果在默认路径不承诺对齐，须走 allocator-aware + 对齐分配器（B-1）。
+- 256 桶上限：`aligned_storage` 主模板只声明不定义，`alignas(512)` 结果实例化 `promise<Over512>` 在 `type_traits.hpp:5559` 编译期拒绝（g++ `invalid use of incomplete type`；clang++ `implicit instantiation of undefined template`）；`alignment_of<Over512>` 仍如实报告 512 不封顶。负向 #27 锁定（B-2/#34）。
+- i386 ABI：本机 `-m32` 严格档编译/运行（结果 64 对齐 `&result % 64 == 0` 实测通过；x86_64/i386 的 `alignof` 差异按 ABI 如实登记）；Win32/MSVC 未实机，仅编译推理。
+
+### 14.3 TLS（公开面 + 内部载体）
+
+- 公开面：concurrency 6 头无 `thread_local` 公开 API、无 `__thread`/TLS 声明（`thread.hpp` 仅注释提及）；不新增公开 TLS API 与无消费点宏（C-1）。
+- 内部载体：仅 `notify_all_at_thread_exit` 每线程退出链——POSIX `pthread_key_t`（`detail/concurrency/platform/gthread.hpp:61`，`pthread_key_create/setspecific/getspecific`）、Win32 `FlsAlloc`（`gthread.hpp:416-475`，带回调；`FlsFree` 不触发回调，退出回调由线程退出链约定）、`CXX14_GTHREAD_SINGLE` 桩（`single/gthread.hpp:67,97-116` 的 `int` 载体）；退出链在 `condition_variable.hpp:500-545` 用 `__cv_at_exit_arg`/`__cv_at_exit_push` 每线程独立建立/释放；库内跨线程数据经 native handle/共享状态，不用 `__thread`/`thread_local`。
+- 语义证据：`condition_variable_test.cpp:575/595` 既有 2 项 + 新 TU `ThreadExitNotifyChainsArePerThread`（顺序两阶段、每线程独立注册/退出；C 类行按门禁规则不挂 `CONTRACT` 标记）；TSan 无告警。
+- 平台差异（B，未实机）：Win32 `FlsAlloc` 路径为编译推理/既有 B 登记，未实机；SINGLE 桩仅单线程退化。
+
+### 14.4 B/C 登记汇总
+
+| 编号 | 类别 | 边界 | 处置/证据 |
+|---|---|---|---|
+| B-1 | B | 默认 `new` 路径 over-`max_align_t` 结果不保证对齐（C++14 无 over-aligned `operator new`） | 登记；over-aligned 结果须走 allocator-aware + 对齐分配器（测试 `AllocatorAware*`）；标准不要求默认路径支持 |
+| B-2 | B | `aligned_storage` 对齐桶上限 256（1..256 可承载，over-256 编译期拒绝） | 行 #34；负向 #27；`type_traits` 跨模块边界（未改共享头） |
+| B-3 | B | C++98/C++11 档 `CXX14_NORETURN` 回退 `__attribute__((noreturn))`/`__declspec(noreturn)`；MSVC 仅编译推理未实机 | 三组合实测（GNU/Clang）；Win32/MSVC 未实机 |
+| B-4 | B | `aligned_storage`/`alignment_of` 的 i386/Win32 ABI 差异 | i386 `-m32` 实测；Win32 未实机 |
+| C-1 | C | 公开 TLS API 不提供（无 `thread_local` 库接口） | 行 #35；不新增 |
+| C-2 | C | `[[deprecated]]` 无消费点 | 不新增宏；登记 |
+| C-3 | C | `[[carries_dependency]]` 无消费点 | 不新增宏；登记 |
+
+### 14.5 门禁与不回退
+
+- 1.1.6 B#31 不回退：`mutex()`/`once_flag()` C++14 `constexpr`/静态初始化探针保持（g++ 15.2 / clang++ 22.1.2 rc=0）；`future`/`shared_future` 非字面类型边界保持。
+- 1.1.7 override/final 不回退：`concurrency_cxx14_override_final_test`、`future_polymorphism_test` 等全绿；`_Result`/`_Task_state` 虚函数标注保持。
+- 门禁：负向 27/27、`check_contract_refs`、`test_purity --gate`、`coverage_report --module concurrency --gate`、独立 cmake/ninja ctest 27/27 均 PASS（以最终命令输出为准，见报告 §7）。

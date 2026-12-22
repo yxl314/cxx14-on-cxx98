@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2207 行）；共 **1** 个公开头（排除 `detail/`；合计 2207 行） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2208 行；1.1.8 以 `wc -l` 核正，1.1.6/1.1.7 历史报告记 2207）；共 **1** 个公开头（排除 `detail/`；合计 2208 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（5 个 TU / 14 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md` |
-| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）**：契约 40 行（A 34 / B 3 / C 2 / D 1，未新增接口行）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 5 个 TU / 14 TEST；回归 2 TU；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（6 个 TU / 21 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md`，1.1.8 复核报告见 `docs/验证/1.1.8/iterator.md` |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196，P0 0 项，新增 over-aligned/TLS 用例与 2 条负向）**：契约 40 行（A 34 / B 3 / C 2 / D 1，未新增接口行）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 6 个 TU / 21 TEST；回归 2 TU；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 34 行、B 类 3 行、C 类 2 行、D 类 1 行（共 40 行）。
 
@@ -63,12 +63,14 @@
 | 39 | `normalize_iterator_tag<Tag>（公开 tag 归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 宿主 `::std::*_iterator_tag` → 对应 `cxx14::*_iterator_tag`；派生自 std tag 的用户 tag 按最派生类别归一；本库 tag（含派生自本库 tag 的用户 tag）与非类 tag 原样保留 | 与 distance/advance、algorithm 入口**同一实现**（同一个 `__host_iterator_tag`），语义完全一致；反向互操作仍为 #38 B 类边界；消费方用它替代手工 `normalize_iterator_tag` 绕行 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicNormalizeIteratorTag)` | `[x]` |
 | 40 | `iterator_category_t<Iter>` / `normalize_iterator_category(it)（公开迭代器类别归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 迭代器类型/值的归一类别：trait `iterator_category_t<Iter>::type`（C++98 无 alias template，以带 `::type` 的 trait 等价消费方 C++14 `iterator_category_t` 别名）；值入口 `normalize_iterator_category(it)` 返回同一 tag | 宿主 std 迭代器（vector/list/deque/istream_iterator/派生 std tag 迭代器）归一为 cxx14 tag；指针 → cxx14 random_access；本库容器/适配器迭代器保持 cxx14 tag（含派生 cxx14 tag 原样）；与 distance/advance 入口一致 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicIteratorCategoryEntryPoints)` | `[x]` |
 
+> 1.1.8 复核（task-196）：接口签名/语义/边界未变，本节 40 行定义保持；新增 C++14 对齐/TLS 用例（31 条 `// CONTRACT:` 标记）与 2 条负向，覆盖 #7–#21（#22 除外）、#23/#24、#28–#31、#35–#37、#39/#40，映射见 §13.4；负向清单见 §3 #12/#13。
+
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/iterator/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module iterator`）。
 
-## 3. 负向测试清单（11 条，全部 PASS）
+## 3. 负向测试清单（13 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -83,8 +85,10 @@
 | 9 | 1.1.7 访问控制（C++98）：`reverse_iterator::current` 保持 protected，外部代码访问被拒绝 | `neg_iterator_reverse_current_external_access.cpp` | `is protected\|protected member\|within this context` | 编译失败 |
 | 10 | 1.1.7 访问控制（C++14 标准模式）：`reverse_iterator::current` 仍为 protected | `neg_iterator_reverse_current_external_access_cxx14.cpp` | `is protected\|protected member\|within this context` | 编译失败 |
 | 11 | 1.1.7 访问控制：`istream_iterator::_M_stream` 等状态保持 private，外部代码访问被拒绝 | `neg_iterator_stream_private_member_access.cpp` | `is private\|private member\|within this context` | 编译失败 |
+| 12 | 1.1.8 对齐/TLS 不豁免流元素可拷贝约束（C++14）：`alignas(64)` 字面类型删除拷贝构造/赋值但提供 `operator>>`，`istream_iterator<T>` 拷贝构造仍须失败（1.1.6 删手写拷贝后走隐式删除，不对 over-aligned 伪造入口） | `neg_iterator_overaligned_stream_deleted_copy.cpp` | `deleted\|call to deleted constructor` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
+| 13 | 1.1.8 对齐/TLS 不豁免流提取要求（C++14）：`alignas(64)` 字面类型无 `operator>>`，`istream_iterator<T>` 流构造必须失败（对齐只影响地址/布局，不改变 [istream.iterator] 可观察约束） | `neg_iterator_overaligned_stream_missing_extract.cpp` | `no match for\|no viable\|invalid operands\|no operator\|cannot convert` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 11/11 PASS（g++ 与 clang++ 均 PASS）。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 13/13 PASS（g++ 与 clang++ 均 PASS；1.1.8 新增 #12/#13 另以 `--filter overaligned` 双编译器实测 2/2 PASS）。
 
 ## 4. 覆盖率记录（lcov 门禁口径，纯 C++98 单一标准）
 
@@ -193,9 +197,10 @@
 
 - [x] 所有公开接口在本文件有行（40 行：A 34 / B 3 / C 2 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
-- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 5 个 TU / 14 个 TEST（1.1.7 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
+- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 6 个 TU / 21 个 TEST（1.1.8 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
 - [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
-- [x] 负向 11/11 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增）
+- [x] 负向 13/13 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增；#12/#13 为 1.1.8 新增）
+- [x] 1.1.8 对齐/TLS/标准属性复核（task-196）：`iterator.hpp` 零修改（2208 行；无原始存储分配、无 TLS 载体、无标准属性消费点）；新增 C++14 over-aligned/TLS 用例与 2 条负向；多标准头 10/10、i386/64 ABI 探针 4/4、独立 CMake/Ninja 构建 ctest 21/21 PASS；对照见 §13
 - [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
 - [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
@@ -282,3 +287,69 @@
 - 负向新增 4 条（#8 override 非虚；#9/#10 protected `current` C++98/C++14；#11 private `_M_stream`），`run_negative_tests.py --module iterator` 在 g++ 与 clang++ 下均 11/11 PASS。
 - 回归：既有 `tests/cxx14/iterator/` 4 TU / 10 TEST（g++/clang++ 各 4/4、5/5、1/1、1/1 PASS）；`tests/unit/iterator/` 15 TU / 80 TEST（g++ C++98 严格档全 PASS）；`test_purity.py` 16 项 PASS；`check_test_includes.py` PASS；`check_contract_refs.py` 23 项 PASS（iterator A/B 行覆盖）；`-Wsuggest-override` 探针 0 告警；`git diff` 本模块源码零改动。
 - 未跑全量 `build-1.1.7`/ctest（遵守独立构建/不并发全量构建约束）；GCC 6.4 仅有源码对照、未实机运行；三机验证由 lead 统一执行。
+
+## 13. 1.1.8 对齐 / TLS / 标准属性复核（task-196）
+
+> 输入：`接口属性审查范围.md` §5（1.1.8 专章）、`docs/1.1.8计划书.md`、`docs/铁面测试规范.md`、`docs/验证/1.1.7/iterator.md`；基准 GCC 6.4 `third_party/gcc-6.4` C++14 分支；宿主 `std` 仅作标准强制可观察语义补充。本模块写域：`include/cxx14/iterator/**`、`tests/{cxx14,unit,negative}/iterator/**`、本契约、`docs/验证/1.1.8/iterator.md`；`include/cxx14/detail/platform/**` 只读引用、未修改。完整报告见 `docs/验证/1.1.8/iterator.md`。
+
+### 13.1 审计结论（只读复核；P0 0 项）
+
+- **标准属性（0 消费点，B/C 登记）**：`include/cxx14/iterator/iterator.hpp` 与 `include/cxx14/detail/iterator/` 对 `noreturn|deprecated|carries_dependency|CXX14_DETAIL_(NORETURN|DEPRECATED|CARRIES)|__attribute__|\[\[|alignas|alignof|ALIGNOF|ALIGNAS|aligned_storage|max_align_t|thread_local|__thread|pthread_key|TlsAlloc|FlsAlloc|operator new|malloc|::new` 的 grep 命中 **0**；GCC 6.4 `bits/stl_iterator.h`、`bits/stl_iterator_base_types.h`、`bits/stl_iterator_base_funcs.h`、`bits/stream_iterator.h`、`bits/streambuf_iterator.h`、`bits/range_access.h` 同口径命中 **0**。公开面全为迭代器/适配器/流迭代器值类型与自由函数：无终止型（`[[noreturn]]`）函数、无 C++14 弃用入口（`std::iterator` 的 C++17 弃用属 D 类不提供，负向 #1 既有）、无原子 consume 接口（`[[carries_dependency]]` 无消费点）；不新增宏/标注、不伪造消费点。C++98 无标准属性语法 → 既有 B 边界；三属性无公开消费点 → 登记 B/C。
+- **对齐（无需修改；无 P0）**：`iterator.hpp` 与 `detail/iterator/` 对 `\bnew\b|\bdelete\b|malloc|free\(|reinterpret_cast|memcpy|memmove|memset|alignas|alignof|aligned_storage|max_align_t` 的 grep 命中 **0**——本模块不分配原始存储、不做字节拷贝捷径、不限制元素对齐，迭代器仅持底层迭代器/容器指针/流指针，解引用与 `operator->` 均返回/指向原元素，over-aligned 地址由语言对象布局与指针算术自然保持。GCC 6.4 对照：`istream_iterator` 直接成员 `_Tp _M_value`（`bits/stream_iterator.h:58` 起，`_M_stream`；我方 `iterator.hpp:1451-1452`）；`istreambuf_iterator` 成员 `_M_sbuf`/`_M_c`（GCC 6.4 `bits/streambuf_iterator.h:97-98`；我方 `:1641-1642`）；`reverse_iterator`/`move_iterator` 均只持底层迭代器（GCC 6.4 `bits/stl_iterator.h:105`/`:760`；我方 `current`/`_M_current`）——成员对齐由编译器按 `alignof(_Tp)` 保证，无需 `aligned_storage`；宿主 `std::istream_iterator` 同为直接成员（1.1.6 B-2 已登记）。`operator->` 地址真实：`reverse_iterator::operator->`（`iterator.hpp:686-690`）与 `istream_iterator::operator->`（`:1482`）走 `detail::iterator::__addressof`（`:169-174`，GCC 6.4 `bits/move.h` 等价物）；插入器构造用 `__addressof(__x)`（`:947`/`:1049`/`:1145`）绕过容器私有 `operator&`。**B 类环境边界**：本库迭代器自身不堆分配；用户以宿主 `new`/`std::vector` 等 C++14 分配器承载 over-aligned 迭代器或容器时，`::operator new`/标准分配器仅保证 `max_align_t`（本机 x86-64 16、i386 4），对齐由用户/宿主保证（C++14 标准边界，非本模块缺陷；cxx14 扩展对齐分配属 `container` 写域）；本模块测试只用栈/数组/TLS 承载 over-aligned 对象，不依赖宿主堆分配。
+- **TLS（无公开 API 缺口，B/C 登记）**：`iterator.hpp`/`detail/iterator/` 无 `thread_local`/`__thread`/`pthread_key`/`TlsAlloc`/`FlsAlloc` 载体（grep 0）；无命名空间级可变全局/静态状态（`static` 命中仅为局部类模板探测函数声明）；迭代器/适配器均为值语义对象，仅持底层迭代器/容器/流指针，不跨线程共享；C++14 [iterator] 标准面亦无 `thread_local` 公开接口。不新增公开 TLS API、不伪造跨平台 TLS 能力；`thread_local` 公开 API 缺口按 1.1.8 统一口径登记 B/C（本模块 0 公开消费点）；TLS over-aligned 数组作为迭代器输入的地址对齐/按线程隔离由新测试锁定；C++98 无 `thread_local` → B 边界。
+- **i386/ABI 探针**：`/tmp/cxx14-118b-w5/probe/iter_i386_probe.cpp`（原创：`alignas(64) Pinned`、`alignas(1024) Wide`、`static_assert` 成员对齐、reverse/move/istream/TLS 地址对齐与取值、空指针结束）在 g++/clang++ × `-m32`/64 位下 **4/4 exit 0**。输出：64 位 `ptr=8 align(long double)=16 align(Pinned)=64 align(Wide)=1024 align(istream_iterator<Pinned>)=64 tls_align_ok=1 fails=0`；i386 `ptr=4 align(long double)=4`，其余同——`istream_iterator<T>` 对齐随 `alignof(T)` 提升到 64，i386 更小基础对齐下 over-aligned 仍成立。
+- **GCC 6.4 语义对照 / 1.1.6–1.1.7 不回退**：本模块无实现改动，1.1.6 constexpr/平凡拷贝、1.1.7 访问控制/virtual-final 行为保持；`iterator_cxx14_constexpr_test` 5/5、`a5_noexcept` 3/3、`virtual_final` 4/4、`exact_traits` 1/1、`range_sfinae` 1/1 两编译器 PASS；C++98 单元 15 TU / 80 TEST 两编译器 PASS。`move_iterator` 类元素 `reference=tag<T>` 载体与 `iterator_traits` 缺成员硬错误等既有 B 行未变（§6/§11/§12）。
+- **行数核正**：`wc -l include/cxx14/iterator/iterator.hpp` = **2208**；§0 已据此修正，§11/§12 历史段落保留原文（1.1.6 修复后记 2207 为历史笔误），本轮不改历史文字。
+
+### 13.2 本模块改动（iterator 写域）
+
+- **P0**：**0 项**；`include/cxx14/iterator/**` 与 `include/cxx14/detail/iterator/**` 零修改（`git status` 本模块源码干净）；`tests/unit/iterator/**`、`tests/regression/iterator/**` 未改；`tests/CMakeLists.txt` 未改（GLOB 自动注册新 TU）。
+- **新增** `tests/cxx14/iterator/iterator_cxx14_align_tls_test.cpp`（783 行；7 TEST；37 `static_assert`；158 条 `EXPECT_*`/`ASSERT_*` 断言行；31 条 `// CONTRACT:` 标记，覆盖 #7–#21（#22 除外）、#23/#24、#28–#31、#35–#37、#39/#40）：
+  - `OverAlignedPointerRangeAccessKeepsAlignment`（#7–#11、#28–#31）：`alignas(64)`/`alignas(1024)` 数组经 `begin/end/cbegin/cend/rbegin/rend/crbegin/crend`、`distance/advance/next/prev` 后地址按 `alignof` 对齐、反向解引用/`operator->` 值正确；
+  - `OverAlignedReverseAndMoveIteratorsKeepAlignment`（#12–#17、#21、#23）：reverse 不缓存、`operator->` 真实地址、算术/比较/差；move 解引用 `tag<T>` 载体地址对齐、`operator->`/`[]`、`make_move_iterator`、`move_iterator<const T*>` 保持 `const T&`、`alignas(1024)` 档；
+  - `OverAlignedStreamIteratorKeepsMemberAlignment`（#24、#37）：`istream_iterator<PinnedRead>` 的 `_M_value` 成员/`operator->` 地址 64 对齐、读取/结束/后置自增旧值语义；
+  - `OverAlignedInsertersWriteAlignedElements`（#18–#20）：`back/front/insert` 写入 over-aligned 容器存储且地址对齐、插入顺序与中插后移正确；
+  - `AddressofArrowBypassesPrivateOperatorAmp`（#14、#24）：`reverse_iterator`/`istream_iterator` 的 `operator->` 绕过私有 `operator&` 返回真实元素地址（DR 2188 同源）；`PinnedNoAmp` 提供私有 `operator&` 与 `self()`；
+  - `ThreadLocalOverAlignedIteratorsAreIsolated`（#12、#13）：`thread_local alignas(64)` 数组主线程/子线程各自反向遍历，TLS 实例地址不同、互相隔离、主线程值不被污染；
+  - `PublicSurfaceSentinelCompilesUnderStrictWarnings`（#35–#37、#39/#40）：宿主 `std::vector<int>` 迭代器与 `normalize_iterator_category`/`reverse_iterator`/`make_reverse_iterator` 在 `-Wall -Wextra -Werror -pedantic-errors` 下可用，兼作标准属性无消费点哨兵。
+- **新增负向 2 条**（均 `// NEG-STD: c++14`，只用公开 `cxx14::istream_iterator`，不引用内部名）：`neg_iterator_overaligned_stream_deleted_copy.cpp`（#12；`alignas(64)` 字面类型删除拷贝/赋值但提供 `operator>>`，`istream_iterator<T>` 拷贝构造仍须失败）；`neg_iterator_overaligned_stream_missing_extract.cpp`（#13；`alignas(64)` 字面类型无 `operator>>`，流构造必须失败）。锁定“对齐/TLS 不豁免可拷贝/流提取约束、不伪造字节拷贝或入口”。
+- **P1/B**：0 新增契约行；B/C 登记见 13.1（标准属性 0 消费点、TLS 无公开 API/无载体、C++98 无 `alignas`/`alignof`/`thread_local`/标准属性语法、over-aligned 宿主堆分配环境边界）；既有 3 条 B 行与 1.1.6 B-1..B-4 不变。
+- **P2**：本契约（§0 计数/行数、§1 注记、§3 #12/#13、§7、本节）与 `docs/验证/1.1.8/iterator.md`（9 节报告）同步；`docs/API分析/api-surface` 旧快照债沿用既有登记（非门禁，本轮不改）。
+
+### 13.3 真实验证（2026-12-22，worker `w118b-5`，独立路径 `/tmp/cxx14-118b-w5`）
+
+| 项 | 命令（要点） | 结果 |
+|---|---|---|
+| 新 cxx14 测试 g++/clang++ | `{g++,clang++} -std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include tests/cxx14/iterator/iterator_cxx14_align_tls_test.cpp /tmp/cxx14-118b-w5/gtest_build/libgtest14.a` | 两编译器均编译 0 警告、**7/7 PASS** |
+| 既有 cxx14 回归 | `tests/cxx14/iterator/*_test.cpp`（6 TU / 21 TEST：a5 3、align_tls 7、constexpr 5、exact_traits 1、range_sfinae 1、virtual_final 4），g++/clang++ 严格档 | **6 TU / 21 TEST PASS**（两编译器） |
+| C++98 单元全量 | `tests/unit/iterator/*_test.cpp` 15 TU，`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests` + gtest | g++ **15/15 TU（80 TEST）PASS**；clang++ **15/15 TU（80 TEST）PASS** |
+| 负向测试 | `python3 tools/run_negative_tests.py --repo . --module iterator --cxx g++`；`--cxx clang++`；新用例另跑 `--filter overaligned` | **13/13 PASS**（g++ 15.2.0）、**13/13 PASS**（clang++ 22.1.2）；新 2 条 2/2 PASS |
+| 纯度门禁 | `python3 tools/test_purity.py --repo . --module iterator --gate` | 16 项 FAIL 0（R1–R16 违规均 0，EXIT 0；扫描含新 TU 与 2 新负向） |
+| 契约对账 | `python3 tools/check_contract_refs.py --repo . --module iterator` | 5/5 PASS（A/B 行 37、B 边界 0、标记 **185 个/13 文件**） |
+| 独立 CMake/Ninja 构建 + ctest | `cmake -S . -B /tmp/cxx14-118b-w5/cmake_build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON`；`ninja` 21 个 iterator 目标；`ctest -R 'cxx14_test_(cxx14|unit)_iterator'` | 配置/构建 exit 0；**21/21 PASS**（6 cxx14 + 15 unit，`cxx14_module_iterator` 标签 21 项） |
+| 多标准头检查 | include `cxx14/iterator/iterator.hpp`，g++/clang++ × c++98/11/14/17/20，严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors` | **10/10 OK**（构建+运行 exit 0） |
+| i386/64 ABI 探针 | `g++/clang++ -std=c++14 -m32/-m64 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude probe/iter_i386_probe.cpp` | **4/4 exit 0**（关键值见 13.1） |
+
+> 注：未跑三机矩阵（centos6/win11/macos）与全量 `ctest`（由 lead 最终轮统一执行）；GCC 6.4 仅有源码对照、未实机运行；上表为本模块独立路径真实验证。gtest 静态库为本 worker 独立路径构建（`/tmp/cxx14-118b-w5/gtest_build/libgtest14.a`、`libgtest98.a`），以 `-isystem` 引入 gtest 头避免严格档污染。
+
+### 13.4 新测试到契约行的覆盖映射
+
+| 契约行 | 新测试用例（`tests/cxx14/iterator/iterator_cxx14_align_tls_test.cpp`） |
+|---|---|
+| #7–#11、#28–#31 | `OverAlignedPointerRangeAccessKeepsAlignment` |
+| #12–#17、#21、#23 | `OverAlignedReverseAndMoveIteratorsKeepAlignment` |
+| #24、#37 | `OverAlignedStreamIteratorKeepsMemberAlignment` |
+| #18–#20 | `OverAlignedInsertersWriteAlignedElements` |
+| #14、#24 | `AddressofArrowBypassesPrivateOperatorAmp` |
+| #12、#13 | `ThreadLocalOverAlignedIteratorsAreIsolated` |
+| #35–#37、#39/#40 | `PublicSurfaceSentinelCompilesUnderStrictWarnings` |
+| 负向 #12/#13 | `tests/negative/iterator/neg_iterator_overaligned_stream_deleted_copy.cpp`、`..._missing_extract.cpp` |
+
+### 13.5 残留风险与边界
+
+- **over-aligned 宿主堆分配（B 类环境边界）**：C++14 `::operator new`/宿主分配器仅保证 `max_align_t`；用户以 `new`/`std::vector<over-aligned>` 承载迭代器或元素时需自行保证对齐；本库迭代器不分配内存。`cxx14` 扩展对齐分配（`detail/container/allocator.hpp`）属 container 写域，1.1.8 未改。
+- **TLS 公开 API 缺口（B/C）**：C++14 [iterator] 无 `thread_local` 公开接口，本模块无内部 TLS 载体；1.1.8 不新增公开 TLS API；C++98 无 `thread_local` 语法。
+- **标准属性（B/C）**：`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 在 iterator 公开面无适用消费点；不新增无消费点宏；`[[deprecated]]` 相关 `std::iterator` 属 D 类（负向 #1）。
+- **`__addressof` 位置**：`reverse_iterator`/`istream_iterator`/插入器所用 `__addressof` 定义在 `iterator.hpp:169-174`（厚度转发/实现自足，GCC 6.4 `bits/move.h` 等价物）；`detail/iterator` 仅薄转发（共享平台头只读）。本轮未改。
+- 负向诊断措辞随编译器变化，已用措辞无关正则并在 g++ 15.2/clang++ 22.1 双编译器实测；其他编译器/平台由 lead 三机矩阵覆盖。
+- 未跑全量 ctest/集成/回归（本模块 6 cxx14 TU + 15 unit TU + 13 负向已实测；integration/regression 由 lead 最终轮统一执行）；GCC 6.4 未实机运行。

@@ -10,14 +10,15 @@
 | 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2764 行）；共 **1** 个公开头（排除 `detail/`；合计 2764 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/API分析/02-atomic.md`（单序政策与后端矩阵） |
-| 测试目录 | `tests/unit/atomic/`（14 个 TU / 75 个 TEST）；`tests/cxx14/atomic/`（4 个 TU / 14 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/atomic/`（14 个 TU / 75 个 TEST）；`tests/cxx14/atomic/`（5 个 TU / 20 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（23 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.7 当前快照**：契约 52 行（A 32 / B 8 / C 8 / D 4；含 §1.8 兼容设施 5 行 A27–A31，不含兼容 47 行 = A27/B8/C8/D4；1.1.7 不增删契约行）；`tests/unit/atomic/` 14 个 TU / 75 TEST；`tests/cxx14/atomic/` 4 个 TU / 14 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
+| 完成状态 | **1.1.8 当前快照**：契约 55 行（A 32 / B 11 / C 8 / D 4；含 §1.8 兼容设施 5 行 A27–A31，不含兼容 50 行 = A27/B11/C8/D4；1.1.8 增 B9–B11 共 3 行）；`tests/unit/atomic/` 14 个 TU / 75 TEST；`tests/cxx14/atomic/` 5 个 TU / 20 TEST；负向 23 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
 | 1.1.6 变更 | `A-ATOMIC-1.1.6-001`：14 个公开值构造（bool/指针/12 整型）+ 2 个公开兼容基类值构造 + 私有指针基类 `_M_type_size` 加 `CXX14_DETAIL_CONSTEXPR`；新增 `tests/cxx14/atomic/atomic_cxx14_constexpr_test.cpp`（2 TEST / 39 `static_assert`）；详见 `docs/验证/1.1.6/atomic.md` |
+| 1.1.8 变更 | 标准属性 / 对齐 / TLS 只读审计：`include/cxx14/atomic/**` **未改**（1.1.6 MSVC x86 8 字节原子对齐/constexpr 修复保持）；标准属性零消费点（B10）、对齐 `_S_alignment`/over-aligned/operator new 边界（B11）、TLS 载体边界（B9）登记；新增 `tests/cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp`（6 TEST / 3 个 `CONTRACT:` 标记 B9–B11）与 2 条 C++14 负向（§3 #19–#20）；详见 `docs/验证/1.1.8/atomic.md` |
 | 1.1.7 变更 | virtual / override / final 只读审计：`include/cxx14/atomic/**` **未改**（`atomic.hpp` 源码 0 处 `virtual`/`override`/`final`，无用户声明虚析构，无多态类，13 条公开非虚继承边；1.1.6 MSVC x86 constexpr 修复未回退）；新增 `tests/cxx14/atomic/atomic_cxx14_virtual_final_test.cpp`（3 TEST / 90 处 `static_assert`）、`tests/unit/atomic/atomic_virtual_final_test.cpp`（3 TEST，C++98）、负向 5 条（§3 #14–#18）；详见 `docs/验证/1.1.7/atomic.md` |
 | 背景（为什么重写） | 旧测试分支覆盖≠行为正确（曾逃逸有符号 `++/--/+=/-=` 回绕 UB、`-m32` 宏与 `is_lock_free()` 不一致、sync 后端非原子 load/store 等缺陷）；本轮重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
 
-**A/B/C/D 计数**：A 类 32 行、B 类 8 行、C 类 8 行、D 类 4 行（共 52 行；其中 §1.8 兼容设施 5 行 A27–A31 不计 C++14 面；不含兼容 47 行 = A27/B8/C8/D4）。
+**A/B/C/D 计数**：A 类 32 行、B 类 11 行、C 类 8 行、D 类 4 行（共 55 行；其中 §1.8 兼容设施 5 行 A27–A31 不计 C++14 面；不含兼容 50 行 = A27/B11/C8/D4）。
 
 ---
 
@@ -106,6 +107,9 @@
 | B6 | MSVC 后端（`_Interlocked*`）在 x86/x64 的 1/2/4/8 字节恒无锁 | B | 非 `__atomic_*` 编译器的替代后端；六机矩阵 MSVC 覆盖（本机 linux 不执行该分支，由平台门禁/Windows 机验收） | —（B 边界；本机不可执行分支，保留契约登记） |
 | B7 | 无 486+ RMW 目标（`-march=i386` 等）的 SYNC 后端**降级锁池** | B | task-17（狩猎 P1-2 修复）：`__sync_*` 在无 `cmpxchg` 的 i386 上只能生成 libatomic 调用，而本库 header-only 不链接 libatomic → 链接失败。现由 `__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4` 判据把 **SYNC 后端整体降级 LOCK**：宏全 0、`is_lock_free()==false`、语义仍 seq_cst、**不产生任何 libatomic 引用**。有 486+ RMW 目标（el6 i686/x86_64/ARMv7+）行为不变；`CXX14_ATOMIC_SYNC_ACTIVE` 公开宏供消费方门控；**default 后端在同类无 486+ RMW 目标（`-m32 -march=i386/i486`）的 8 字节原子行为（`R3-A-S3`，R3 `-m32` 狩猎补登）**：default 后端按 `__atomic_always_lock_free` 编译期判据对非恒定无锁类型**逐类型降级锁池**（`is_lock_free()==false`、语义仍 seq_cst 正确），**header-only 不产生任何 libatomic 引用**（`-m32` 编译/链接/运行均无需 `-latomic`）；`ATOMIC_LLONG_LOCK_FREE=1`（"sometimes"），不违反 A9（A9 只约束 0/2 与 `is_lock_free()` 的一致性）。对照 std：同目标无 `-latomic` **链接失败**，加 `-latomic` 后 `is_lock_free()==1`（上游实现口径，不作为 oracle） | —（B 边界；仅特定目标可复现，本轮重写无对应 TEST 标记，保留契约登记） |
 | B8 | `atomic<T>`/`atomic_flag` 的 **trivially destructible**（C++14 [atomics.types.generic] 要求） | A（修复项） | task-17（狩猎 P2-2 修复）：删除全部用户定义空析构（改隐式析构）→ 标准/非标准模式均 trivial；`std::is_trivially_destructible` 断言由 C++14 消费者与 `types_test` 的编译器内建编译期断言双覆盖。默认构造仍值初始化（B1，非平凡默认构造是 B1 的实现代价） | `unit/atomic/atomic_types_test.cpp:TEST(AtomicTypes, TriviallyDestructible)` |
+| B9 | TLS 载体边界 | B | 公开 API 无 `thread_local` 声明、模块内无 TLS 载体（`spinlock_pool` 为进程级 `static` 数组）；C++11+ 用户可自建 `thread_local cxx14::atomic<T>`（每线程独立状态、地址不同、TLS 地址仍满足原子自然对齐）；C++98 无 `thread_local`，标准无 TLS 公开接口 → 不新增公开 TLS API | `cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp:TEST(AtomicCxx14AttrAlignTls, ThreadLocalAtomicCarriesIndependentPerThreadState)`；`docs/验证/1.1.8/atomic.md` §2 |
+| B10 | 标准属性零消费点（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`） | B | atomic 公开头 0 命中（grep 证据）；atomic 操作全为平凡返回/不抛（`noexcept` 映射），无 noreturn 声明点、无 deprecated 公开名、单序政策无 memory_order_consume/依赖顺序消费点；不伪造可选设施；T0 `attributes.hpp` 的 C++14 标准拼写映射（`CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`/`CXX14_NORETURN` → `alignas`/`alignof`/`[[noreturn]]`）由平台层消费，atomic 公开头/测试 0 引用内部宏；`-Werror` 完整调用公开面作编译期哨兵 | `cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp:TEST(AtomicCxx14AttrAlignTls, PublicSurfaceIsUsableWithoutStandardAttributeConsumption)`；`docs/验证/1.1.8/atomic.md` §2 |
+| B11 | 对齐（`_S_alignment`/over-aligned/operator new） | B | 标准原子类型对齐按 GCC 6.4 `_S_alignment = max(sizeof(T), alignof(T))`：`atomic<T>` 对齐 == 底座/宿主 `std::atomic<T>`、`sizeof` == 底座尺寸；`atomic_llong` x86-64=8、i386 SysV 由 `CXX14_ATOMIC_BASE` 的 `alignas(sizeof(T)) _M_aligner` 抬到 8（普通 `long long` 对齐 4），`<= alignof(max_align_t)` 非 over-aligned；`alignas` 缓冲/`std::aligned_storage`/普通 `operator new` 满足对齐；`alignas(32/64)` 用户包装的原子成员保持原子对齐、栈/静态存储对齐由编译器保证；C++14 无 aligned-new / `operator new(size_t, align_val_t)`，over-aligned 堆分配不由库保证（标准/编译器边界，不伪造） | `cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp:TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)`、`...AtomicArraysMembersAndStaticStorageAreNaturallyAligned`、`...AlignasBuffersAlignedStorageAndOperatorNewSatisfyAlignment`、`...OverAlignedAtomicHoldersPreserveAtomicAlignment`；负向 `tests/negative/atomic/neg_atomic_not_overaligned.cpp`、`neg_atomic_alignment_not_weakened.cpp`；`docs/验证/1.1.8/atomic.md` §2 |
 
 ### 1.8 非标准内部/兼容设施（公开头内，非 C++14 面；行为级验证）
 
@@ -144,7 +148,7 @@
 ## 3. 负向测试清单（全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module atomic --cxx g++`
-> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 21 个源文件，下表登记主要契约点。
+> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 23 个源文件，下表登记主要契约点（既有 21 条 + 1.1.8 新增 #19–#20；另 3 个既有兼容/访问控制负向文件见 §1.8/历史节）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
 |---|---|---|---|---|
@@ -166,6 +170,8 @@
 | 16 | 1.1.7 结构语义：`CXX14_ATOMIC_BASE<int>` 非多态 | `neg_atomic_base_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
 | 17 | 1.1.7 结构语义：`spinlock` 非多态（公开兼容设施，`~spinlock()` 非虚） | `neg_atomic_spinlock_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
 | 18 | 1.1.7 `final` 语言语义：含 atomic 成员的 `final` 用户类不可派生（C++14 关键字语义，非库面） | `neg_atomic_final_holder_derivation.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 19 | 1.1.8 对齐上界（B11）：标准原子类型自然对齐不越过 `max_align_t`（非 over-aligned） | `neg_atomic_not_overaligned.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 20 | 1.1.8 对齐下界/i386 ABI（B11）：`atomic<long long>` 对齐不弱于 GCC 6.4 `_S_alignment = max(sizeof, alignof)`（8） | `neg_atomic_alignment_not_weakened.cpp` | 同上 | 编译失败 |
 
 ---
 
@@ -226,14 +232,15 @@
 ## 7. 完成核对清单
 
 - [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、43 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
-- [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 21 条负向用例（1.1.7 新增 5 条见 §3 #14–#18）
-- [x] 每契约簇有 gtest 断言（unit 75 TEST + cxx14 14 TEST；无恒真、无运行时跳过、无 detail include）
+- [x] A 类等价验证；B 类边界（B1–B11）已登记并测试/说明；C/D 类有 23 条负向用例（1.1.7 新增 5 条见 §3 #14–#18；1.1.8 新增 2 条见 §3 #19–#20）
+- [x] 每契约簇有 gtest 断言（unit 75 TEST + cxx14 20 TEST；无恒真、无运行时跳过、无 detail include）
 - [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明
 - [x] 覆盖率 `--module atomic --gate` **PASS**（line 406/406、branch 127/127、raw 146/352；27 条 always_inline 伪影例外逐条登记）
 - [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
-- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.7 当前：unit 14 + std14 4 = 18，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
+- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.8 当前：unit 14 + std14 5 = 19，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
 - [x] 未解决项/新发现缺陷登记：`test-rewrite-atomic.md`（git 历史归档）§6 + `test-found-bugs.md`（git 历史归档；B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）
+- [x] 1.1.8 标准属性 / 对齐 / TLS 只读审计：P0=0（库头 0 改动）；B9–B11 登记；新 C++14 TU（6 TEST）+ 2 条 C++14 负向；详见文末「1.1.8 标准属性 / 对齐 / TLS 审查」与 `docs/验证/1.1.8/atomic.md`
 
 ---
 
@@ -298,3 +305,23 @@
 - **验证**：g++ 15.2.0 / clang++ 22.1.2 严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors -Iinclude`：`tests/cxx14/atomic/` 4 TU **14/14 PASS**（constexpr 2 + noexcept 4 + traits 5 + virtual_final 3）；`tests/unit/atomic/` 14 TU **75/75 PASS**（C++98，两编译器）；负向 `run_negative_tests.py --module atomic --cxx g++/clang++ --gate` **21/21 PASS**（两编译器）；`git diff --check` rc=0。门禁：`test_purity.py --module atomic --gate` 16/16（R1–R16 全 0）；`check_contract_refs.py --module atomic` 5/5；`check_test_includes.py` PASS（1276 条 include、21 头、0 细粒度/detail）；`check_license_headers.py` total=990 bad=0；`layer_guard.py --gate` PASS（161 头、0 违规）；`platform_guard.py --gate` 10/10；`check_layout.py` PASS。未执行全量 `ctest`/`build-1.1.7`（遵守独立构建约束，由 lead 集成统一跑）。
 - **B 类边界/残余风险**：① C++98/C++11 无 `override`/`final` 关键字与 `is_final` 公开 trait（既有 B 口径，`is_final` 为 C 类不提供；`CXX14_DETAIL_IS_FINAL` 在 GCC<4.7 回退 0，现代 g++/clang++ C++98 下 `__is_final` 对普通类恒 0），本模块无使用点；② `atomic<bool>`/`atomic<T*>` 组合而非继承属既有实现结构（非标准公开面不承诺基类关系），1.1.7 不改；③ `spinlock`/`CXX14_ATOMIC_LOCK_GUARD` 为非标准公开兼容设施（B5），其非虚析构/非多态为现状，不承诺标准语义；④ atomic 1.1.6 MSVC x86 constexpr 修复仅在仓库源码层保持，未在 MSVC/多机复测（由 lead 集成矩阵执行）；⑤ 未跑全量 `ctest`/覆盖率门禁。
 - 报告：`docs/验证/1.1.7/atomic.md`（P0/P1/P2、真实证据、文件清单、残余风险）；1.1.6 历史报告 `docs/验证/1.1.6/atomic.md` 保留不回改。
+
+---
+
+## 1.1.8 标准属性 / 对齐 / TLS 审查（w118b-2，task-187）
+
+> 范围：`include/cxx14/atomic/atomic.hpp`（2764 行）、`include/cxx14/atomic/detail/` 2 个转发头、`include/cxx14/detail/atomic/` 2 个支撑头；判定口径 `接口属性审查范围.md` §5、`docs/1.1.8计划书.md`；逐项证据见 `docs/验证/1.1.8/atomic.md`。
+
+- **P0 = 0（库实现零改动）**：标准属性、对齐、TLS 三族在 atomic 公开面均无缺陷，`include/cxx14/atomic/**` 与 `include/cxx14/detail/atomic/**` 未改；1.1.6 MSVC x86 8 字节 load 修复（`detail/platform/compiler/msvc_atomic.hpp:24-25`，x86 8 字节 load 走 `_InterlockedCompareExchange64`）与 constexpr 修复保持原状、未回退。`P1 = 0 / P1-B = 0`；`P2 = 2`（新证据 TU + 2 条负向；契约/报告同步）。
+- **标准属性（B10，零消费点）**：`atomic`/`detail/atomic` 中 `[[noreturn]]`、`[[deprecated`、`[[carries_dependency`、`CXX14_NORETURN`、`memory_order_consume`、`kill_dependency`（仅 `atomic.hpp:56` 注释）均 **0 命中**；单序 seq_cst 政策（C1 无 `memory_order`、C5 无 `kill_dependency`）下无依赖顺序/属性消费点，不伪造可选设施。平台映射 `include/cxx14/detail/platform/compiler/attributes.hpp`（T0/lead 写域，未改）在 C++14 档把 `CXX14_ALIGNAS→alignas`、`CXX14_ALIGNOF/CXX14_ALIGNOF_DIRECT→alignof`、`CXX14_NORETURN→[[noreturn]]`；C++98 档保留 `__attribute__`/`__alignof__` 扩展拼写（宏映射探针 4/4 输出确认）。诊断探针（`[[noreturn]]` 带 return、`[[deprecated]]` 调用）两编译器严格档均 rc=1 报对应 `-Werror` 诊断；`CXX14_NORETURN` 平台映射由 error/concurrency 消费、非本模块；新 TU TEST 6 以完整公开面 `-Werror` 调用作编译期哨兵。
+- **对齐（B11，`_S_alignment`/over-aligned/`operator new`）**：
+  - 源码消费点：`CXX14_ALIGNAS` 仅 `atomic.hpp:1284`（`struct CXX14_ALIGNAS(sizeof(__int_type)) _M_aligner { char _M_pad[sizeof(__int_type)]; };` + `_M_i`/`_M_align` union，C++14 档展开为 `alignas(sizeof(T))`）；`CXX14_ALIGNED_TYPE` 仅 `atomic.hpp:415-416`（`atomic_ops` 转发点重声明存储对齐，BUG-atomic-007；C++14 无 typedef 对齐标准拼写、保留 GNU 扩展）；`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT` 在 atomic 头 **0 使用**（不消费 `alignment_of` 分派）；裸 `alignas`/`alignof` 仅注释 `:1276-1283`。`atomic_flag` 无 `alignas`（同 GCC 6.4 `bits/atomic_base.h:152`）。
+  - 基线公式：GCC 6.4 `bits/atomic_base.h:243-246` `_S_alignment = sizeof(_ITp) > alignof(_ITp) ? sizeof(_ITp) : alignof(_ITp)`；`atomic_llong` x64 8/8、i386 SysV 由 `_M_aligner` 从 ABI 自然对齐 4 抬到 8/8（避免 `-Watomic-alignment` 与跨核撕裂）；全家族 `sizeof/alignof` == 宿主 `std::atomic`、`<= alignof(max_align_t)` 非 over-aligned。
+  - 探针（真实执行）：`probe_align` 8 变体（g++/clang++ × C++14/C++98 × x64/`-m32`）全编译+运行 rc=0、每份 20 断言 OK；i386 `atomic_llong size=8 align=8`、`atomic<long> 4/4`、`atomic<int*> 4/4`、`CXX14_ATOMIC_BASE<long long> 8/8`、`atomic_flag 1/1`。`probe_std_cmp` 4 变体（g++/clang++ × C++14 × x64/`-m32`）rc=0 全 `SAME`（i386 `atomic<long long> cxx14 8/8 == std 8/8`，`max(8,4)=8`）；MSVC 宿主 `std::atomic_flag` 为 4/4，本库按 GCC 6.4 基线保持 1/1，1.1.8 新 TU 只断言本库 flag 1/1、不跨宿主对拍 flag 尺寸。
+  - 用户侧：新 TU 锁定 `alignas` 缓冲、`std::aligned_storage`、普通 `operator new` 分配自然对齐、`alignas(32/64)` 包装内原子成员保持原子对齐；C++14 无 aligned-new（`operator new(size_t, align_val_t)` 为 C++17），over-aligned 堆分配不由库保证、不伪造。
+- **TLS（B9，载体边界）**：`atomic`/`detail/atomic` 中 `thread_local`/`__thread` **0 命中**；`spinlock_pool`（`atomic.hpp:266/277/281`）为进程级 `static locks_[]` 数组、非 TLS；`atomic_futex` 无 TLS 状态；C++14 `std::atomic` 无 TLS 公开 API，本库不新增公开 TLS API。用户侧 `thread_local cxx14::atomic<long long>` 每线程独立状态、地址不同、地址满足原子自然对齐（新 TU TEST 5，C++14 档）；C++98 无 `thread_local`（B9）。
+- **测试与负向（P2-1）**：新增 `tests/cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp`（477 行、6 TEST、14 处 `static_assert`、140 处 `EXPECT_*`、3 个 `CONTRACT:` 标记 B9–B11）；新增负向 2 条（§3 #19/#20）：`neg_atomic_not_overaligned.cpp`（上界 `alignof <= alignof(max_align_t)`，`NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>`，两编译器确定性失败）、`neg_atomic_alignment_not_weakened.cpp`（下界/i386 `alignof(atomic_llong) >= max(sizeof, alignof)`；不用 g++ 静默接受的 `alignas(1)` 弱对齐作负向）。
+- **验证（本机真实执行；独立路径 `/tmp/w118b-2-atomic/`）**：g++ 15.2.0 / clang++ 22.1.2 严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread` 直接编译运行 19 TU × 2 = **38/38 PASS**（每编译器 95 TEST = cxx14 20 + unit 75；旧 gtest 1.8.1 不支持 `--gtest_brief`，最终结果以无旗标运行并按 `[  PASSED  ]` 校验为准）；`run_negative_tests.py --module atomic --cxx g++/clang++` 均 **23/23 PASS**；独立 CMake/Ninja 构建 atomic 相关目标 rc=0、`ctest -R atomic --output-on-failure` **21/21 Passed**（cxx14_module_atomic 19 + smart_ptr/integration 交叉 2）；`check_contract_refs.py --module atomic` 5/5（A/B 接口契约行 26、B 边界行 16、契约标记 59/14 文件）；`test_purity.py --module atomic --gate` 16/16；`check_test_includes.py` PASS（1354 条 include、21 头、0 细粒度/detail）；`check_license_headers.py` total=1052 bad=0；`layer_guard.py --gate` PASS；`platform_guard.py --gate` 10/10 FAIL 0（含既存 R9 警告级提示；初次运行曾见 error 模块单点 FAIL、终检已 PASS，非本模块）；`check_layout.py` PASS；`git diff --check` rc=0。
+- **未执行（留 lead 集成轮）**：全量 `ctest`/`build-1.1.8`；MSVC 多机矩阵（1.1.6 x86 8 字节 load 修复仅源码未改确认）；`-m32` 完整 gtest 套件（仅探针）；TSan/UBSan/ASan 复跑、覆盖率、mutation；GCC 6.4 实机（仅源码对照）。
+- **B 边界 / 残余风险**：B9（TLS 载体/无公开 TLS API）、B10（标准属性零消费点）、B11（对齐：`CXX14_ALIGNED_TYPE` 保留 GNU 扩展、C++14 无 aligned-new、`atomic_flag` 无 `alignas`、`atomic<bool>/<T*>` 组合结构）均已在 §1.7 登记；`attributes.hpp` 标准拼写映射属 T0/lead 写域未改，若 lead 调整需重跑本模块探针/测试；残余风险低，新 TU 与 #19/#20 已锁定对齐上下界与公开面可用性。
+- 报告：`docs/验证/1.1.8/atomic.md`（9 节：摘要、口径、三族明细、P0/P1/P2、契约同步、真实命令结果、跨模块风险、文件清单、结论）；1.1.6/1.1.7 历史报告保留不回改。

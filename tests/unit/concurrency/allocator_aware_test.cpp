@@ -315,6 +315,55 @@ TEST(PackagedTaskAllocator, ZeroToEightArities)
   cxx14::future<int> f2 = t2.get_future();
   t2(1, 2);
   EXPECT_EQ(3, f2.get());
+
+  // reset() 对 0~8 元 allocator-aware 任务均按原分配器重建共享状态并沿用原
+  // 存储任务（1.1.8 _M_reset 经 _Task_state_reset 的 tag 载体重载；GCC 6.4
+  // _Task_state::_M_reset() 同义）。逐元数验证 reset 后的调用结果。
+  t0.reset();
+  EXPECT_TRUE(t0.valid());
+  cxx14::future<int> g0 = t0.get_future();
+  t0();
+  EXPECT_EQ(0, g0.get());
+  t1.reset();
+  EXPECT_TRUE(t1.valid());
+  cxx14::future<int> g1 = t1.get_future();
+  t1(7);
+  EXPECT_EQ(7, g1.get());
+  t2.reset();
+  EXPECT_TRUE(t2.valid());
+  cxx14::future<int> g2 = t2.get_future();
+  t2(2, 3);
+  EXPECT_EQ(5, g2.get());
+  t3.reset();
+  EXPECT_TRUE(t3.valid());
+  cxx14::future<int> g3 = t3.get_future();
+  t3(1, 2, 3);
+  EXPECT_EQ(6, g3.get());
+  t4.reset();
+  EXPECT_TRUE(t4.valid());
+  cxx14::future<int> g4 = t4.get_future();
+  t4(1, 2, 3, 4);
+  EXPECT_EQ(10, g4.get());
+  t5.reset();
+  EXPECT_TRUE(t5.valid());
+  cxx14::future<int> g5 = t5.get_future();
+  t5(1, 2, 3, 4, 5);
+  EXPECT_EQ(15, g5.get());
+  t6.reset();
+  EXPECT_TRUE(t6.valid());
+  cxx14::future<int> g6 = t6.get_future();
+  t6(1, 2, 3, 4, 5, 6);
+  EXPECT_EQ(21, g6.get());
+  t7.reset();
+  EXPECT_TRUE(t7.valid());
+  cxx14::future<int> g7 = t7.get_future();
+  t7(1, 2, 3, 4, 5, 6, 7);
+  EXPECT_EQ(28, g7.get());
+  t8.reset();
+  EXPECT_TRUE(t8.valid());
+  cxx14::future<int> g8 = t8.get_future();
+  t8(1, 2, 3, 4, 5, 6, 7, 8);
+  EXPECT_EQ(36, g8.get());
 }
 
 // CONTRACT: concurrency:28

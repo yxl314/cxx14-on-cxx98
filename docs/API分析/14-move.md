@@ -27,7 +27,7 @@
 | `fwd`/`forward`（单跳受限转发） | **B** | 无引用折叠；tag→tag、rvalue→tag、其它左值→`const P&` |
 | `swap`（类/联合三档 + 数组递归） | **A（B：标量/指针不提供）** | tag 构造/赋值三档；union 必须可 swap；自交换保护 |
 | `exchange`（拷贝版/tag 版） | **A（B：旧值交付形态/源状态差异）** | tag 版旧值交 `rvalue<T>` 载体；无 tag 赋值类型回退拷贝赋值（源保持原值） |
-| `rvalue<T&>`、裸临时量 `move`、完美转发、标量 `swap` | **C** | C++98 语言不可表达，负向用例锁定不提供 |
+| `rvalue<T&>`、裸临时量 `move`、完美转发、标量 `swap`、const/volatile 对象 `swap`（#29） | **C** | C++98 语言不可表达/标准约束不可交换，负向用例锁定不提供 |
 
 ## 3 实现要点
 
@@ -38,6 +38,6 @@
 
 ## 4 已知边界与校验
 
-- 契约：`move.md`（35 行：A23/B7/C5/D0）；单测 `tests/unit/move/`（8 TU / 70 TEST）、负向 12 条。
+- 契约：`move.md` 共 35 行（A 20 / B 10 / C 5 / D 0）；单测 `tests/unit/move/` 12 个主 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 6 TU / 23 TEST；负向 17 条；回归 1 TU / 2 TEST；1.1.8 复核报告 `docs/验证/1.1.8/move.md`（P0=0、库内 0 改动；B 类 4 项、C 类 3 项登记，新增 C++14 负向 #16/#17）。
 - 历史缺陷回归：`operator&` 劫持、union swap、rvalue destroy 违约泄漏、`tag<T&>` 引用归一（均已修复）。
 - 边界：无语言级移动/完美转发；`const T&` 降级、volatile/数组/函数入口、`exchange` 源状态差异均为 B 类。
