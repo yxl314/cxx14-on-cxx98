@@ -60,24 +60,24 @@ bool is_aligned(const T* ptr)
 }
 
 // 对齐桶 16/32：纯拷贝类型（无 tag 入口，载体回退拷贝，源不变）。
-struct alignas(16) Align16
+struct Align16
 {
-  long long value;
+  alignas(16) long long value;
   Align16() : value(0) {}
   explicit Align16(long long v) : value(v) {}
 };
 
-struct alignas(32) Align32
+struct Align32
 {
-  long long value;
+  alignas(32) long long value;
   Align32() : value(0) {}
   explicit Align32(long long v) : value(v) {}
 };
 
 // 对齐桶 64：tag 移动类型（tag 构造/赋值把源置 -1，便于观察窃取路径）。
-struct alignas(64) Align64
+struct Align64
 {
-  long long value;
+  alignas(64) long long value;
   Align64() : value(0) {}
   explicit Align64(long long v) : value(v) {}
   Align64(const Align64& o) : value(o.value) {}
@@ -99,9 +99,9 @@ struct alignas(64) Align64
 };
 
 // 对齐桶 128：纯拷贝类型（over-aligned 的拷贝回退路径）。
-struct alignas(128) Align128
+struct Align128
 {
-  long long value;
+  alignas(128) long long value;
   Align128() : value(0) {}
   explicit Align128(long long v) : value(v) {}
   Align128(const Align128& o) : value(o.value) {}
@@ -113,9 +113,9 @@ struct alignas(128) Align128
 };
 
 // 对齐桶 256：tag 移动类型（载体支持的最大对齐桶）。
-struct alignas(256) Align256
+struct Align256
 {
-  long long value;
+  alignas(256) long long value;
   Align256() : value(0) {}
   explicit Align256(long long v) : value(v) {}
   Align256(const Align256& o) : value(o.value) {}
@@ -138,16 +138,16 @@ struct alignas(256) Align256
 
 // 超 256 桶：只用于 alignment_of 真实值对拍，不实例化 rvalue 载体
 // （载体超桶拒绝由负向用例固化）。
-struct alignas(512) Over512
+struct Over512
 {
-  long long value;
+  alignas(512) long long value;
 };
 
 // 对齐恰为 alignof(std::max_align_t) 的纯拷贝类型：堆路径（new T）属于
 // “基本对齐”保证范围，必须满足自身对齐。
-struct alignas(alignof(std::max_align_t)) FundamentalAligned
+struct FundamentalAligned
 {
-  long long value;
+  alignas(alignof(std::max_align_t)) long long value;
   FundamentalAligned() : value(0) {}
   explicit FundamentalAligned(long long v) : value(v) {}
   FundamentalAligned(const FundamentalAligned& o) : value(o.value) {}

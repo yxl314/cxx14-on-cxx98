@@ -83,19 +83,19 @@ inline bool operator<(const final_empty_type &, const final_empty_type &)
   return false;
 }
 
-struct alignas(16) over16
+struct over16
 {
-  int value;
+  alignas(16) int value;
 };
 
-struct alignas(32) over32
+struct over32
 {
-  int value;
+  alignas(32) int value;
 };
 
-struct alignas(64) over64
+struct over64
 {
-  int value;
+  alignas(64) int value;
 };
 
 inline bool operator==(const over16 &a, const over16 &b)

@@ -54,14 +54,14 @@ static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 
 // 探针类型：over-aligned 目标（alignas 32/64）、自然基本对齐目标、8 元目标、
 // TLS 目标。目标类型由调用方指定，construct 只做 new T(...) / placement new。
-struct alignas(32) over_aligned_32 {
-  int value;
+struct over_aligned_32 {
+  alignas(32) int value;
   over_aligned_32() : value(0) {}
   explicit over_aligned_32(int value_) : value(value_) {}
 };
 
-struct alignas(64) over_aligned_64 {
-  int value;
+struct over_aligned_64 {
+  alignas(64) int value;
   over_aligned_64() : value(0) {}
   explicit over_aligned_64(int value_) : value(value_) {}
 };
@@ -295,11 +295,6 @@ static_assert((alignof(over_aligned_32) == 32u),
               "over_aligned_32 目标对齐 32");
 static_assert((alignof(over_aligned_64) == 64u),
               "over_aligned_64 目标对齐 64");
-static_assert(
-    (alignof(::std::aligned_storage<sizeof(over_aligned_32),
-                                    alignof(over_aligned_32)>::type) >=
-     alignof(over_aligned_32)),
-    "aligned_storage 至少与 over_aligned_32 同对齐");
 static_assert((alignof(tls_target) == alignof(long)),
               "tls_target 自然对齐 == alignof(long)");
 
@@ -358,12 +353,10 @@ TEST(VariadicCxx14AttrAlignTls,
   EXPECT_EQ(0, placed64->value);
   placed64->~over_aligned_64();
 
-  // std::aligned_storage<..., alignof(over_aligned_32)> 作为 in_place 存储。
-  typedef ::std::aligned_storage<sizeof(over_aligned_32),
-                                 alignof(over_aligned_32)>::type storage_32;
-  storage_32 storage;
+  // alignas(32) 缓冲作为 in_place 存储（不依赖 std::aligned_storage 的扩展对齐实现）。
+  alignas(32) unsigned char storage_32[sizeof(over_aligned_32)];
   over_aligned_32 *placed_storage =
-      ::cxx14::variadic::construct<over_aligned_32, tl1>::in_place(&storage, 19);
+      ::cxx14::variadic::construct<over_aligned_32, tl1>::in_place(storage_32, 19);
   EXPECT_TRUE(is_aligned_to(placed_storage, alignof(over_aligned_32)));
   EXPECT_EQ(19, placed_storage->value);
   placed_storage->~over_aligned_32();

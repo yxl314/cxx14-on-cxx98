@@ -42,18 +42,18 @@ namespace
 
 // ---- over-aligned 测试元素 ----
 
-struct alignas(64) Pinned64
+struct Pinned64
 {
-  int key;
+  alignas(64) int key;
   int serial;
 
   Pinned64() : key(0), serial(-1) {}
   Pinned64(int k, int s) : key(k), serial(s) {}
 };
 
-struct alignas(1024) PinnedWide
+struct PinnedWide
 {
-  int key;
+  alignas(1024) int key;
 
   PinnedWide() : key(0) {}
   explicit PinnedWide(int k) : key(k) {}
@@ -62,9 +62,9 @@ struct alignas(1024) PinnedWide
 // 私有 operator&：reverse_iterator/istream_iterator 的 operator-> 必须用
 // addressof 绕过用户重载取真实地址（DR 2188 / 契约 #14、#24）。self() 返回
 // 真实 this 而不经 operator&，作为期望地址对照。
-struct alignas(64) PinnedNoAmp
+struct PinnedNoAmp
 {
-  int key;
+  alignas(64) int key;
 
   constexpr PinnedNoAmp() : key(0) {}
   explicit PinnedNoAmp(int k) : key(k) {}
@@ -77,9 +77,9 @@ private:
 // istream_iterator 的成员 _Tp _M_value 必须按 alignof(_Tp) 对齐；字面类型使
 // 1.1.6 的 constexpr 默认构造可正常实例化。私有 operator& 验证 operator-> 走
 // addressof（契约 #24）。
-struct alignas(64) PinnedRead
+struct PinnedRead
 {
-  int value;
+  alignas(64) int value;
 
   constexpr PinnedRead() : value(0) {}
   const PinnedRead* self() const { return this; }
@@ -99,21 +99,21 @@ std::istream& operator>>(std::istream& in, PinnedRead& value)
 }
 
 // TLS 用例元素：可默认构造/赋值即可。
-struct alignas(64) PinnedTls
+struct PinnedTls
 {
-  int key;
+  alignas(64) int key;
 
   PinnedTls() : key(0) {}
 };
 
 // over-aligned 插入目标容器：固定存储、无动态分配；容器地址/元素地址均受控。
 // 私有 operator& 验证插入器构造走 addressof（契约 #18–#20 的地址绕过备注）。
-struct alignas(64) PinnedSink
+struct PinnedSink
 {
   typedef Pinned64 value_type;
   typedef Pinned64* iterator;
 
-  Pinned64 storage[6];
+  alignas(64) Pinned64 storage[6];
   int used;
 
   PinnedSink() : used(0) {}

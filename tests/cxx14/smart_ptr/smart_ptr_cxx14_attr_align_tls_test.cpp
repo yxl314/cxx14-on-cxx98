@@ -60,8 +60,9 @@ int g_deleted = 0;
 // aligned_storage 的 1..256 桶内，C++14 严格档下均为合法 alignas 类型）。
 // ---------------------------------------------------------------------------
 
-struct alignas(64) Del64
+struct Del64
 {
+  alignas(64) char cxx14_align_pad_ = 0;
   alignas(64) char pad[64];
   void operator()(int* p) const
   {
@@ -71,8 +72,9 @@ struct alignas(64) Del64
 };
 
 // final 的非空 over-aligned 删除器：不可 EBO，只能就地存储。
-struct alignas(64) Del64Final final
+struct Del64Final final
 {
+  alignas(64) char cxx14_align_pad_ = 0;
   alignas(64) char pad[64];
   void operator()(int* p) const
   {
@@ -83,8 +85,9 @@ struct alignas(64) Del64Final final
 
 // final 的空 over-aligned 删除器：CXX14_DETAIL_IS_FINAL 关闭 EBO，走非 EBO
 // 成员存储（对齐仍须满足 alignof(Del64EmptyFinal)）。
-struct alignas(64) Del64EmptyFinal final
+struct Del64EmptyFinal final
 {
+  alignas(64) char cxx14_align_pad_ = 0;
   void operator()(int* p) const
   {
     delete p;
@@ -92,8 +95,9 @@ struct alignas(64) Del64EmptyFinal final
   }
 };
 
-struct alignas(32) Del32
+struct Del32
 {
+  alignas(32) char cxx14_align_pad_ = 0;
   alignas(32) char pad[32];
   void operator()(int* p) const
   {
@@ -112,27 +116,27 @@ struct CountDel
   }
 };
 
-struct alignas(64) A64
+struct A64
 {
-  int value;
+  alignas(64) int value;
   explicit A64(int v) : value(v) { }
 };
 
-struct alignas(128) A128
+struct A128
 {
-  int value;
+  alignas(128) int value;
   explicit A128(int v) : value(v) { }
 };
 
-struct alignas(256) A256
+struct A256
 {
-  int value;
+  alignas(256) int value;
   explicit A256(int v) : value(v) { }
 };
 
-struct alignas(64) Esft64 : cxx14::enable_shared_from_this<Esft64>
+struct Esft64 : cxx14::enable_shared_from_this<Esft64>
 {
-  int value;
+  alignas(64) int value;
   explicit Esft64(int v) : value(v) { }
 };
 

@@ -46,43 +46,44 @@ namespace
 
 // ---- over-aligned 可调用体 / 绑定实参 ----
 
-struct alignas(64) OverAlignedFunctor
+struct OverAlignedFunctor
 {
   typedef int result_type;
 
-  int base;
+  alignas(64) int base;
 
   explicit OverAlignedFunctor(int __b = 0) : base(__b) {}
 
   int operator()(int __x) const { return this->base + __x; }
 };
 
-struct alignas(128) OverWideFunctor
+struct OverWideFunctor
 {
-  int base;
+  alignas(128) int base;
 
   explicit OverWideFunctor(int __b = 0) : base(__b) {}
 
   int operator()(int __x) const { return this->base * 10 + __x; }
 };
 
-struct alignas(64) NullaryOverAligned
+struct NullaryOverAligned
 {
+  alignas(64) char cxx14_align_pad_ = 0;
   int operator()() const { return 1; }
 };
 
-struct alignas(16) BaselineAlignedFunctor
+struct BaselineAlignedFunctor
 {
-  int base;
+  alignas(16) int base;
 
   explicit BaselineAlignedFunctor(int __b = 0) : base(__b) {}
 
   int operator()(int __x) const { return this->base + __x; }
 };
 
-struct alignas(64) OverAlignedArgument
+struct OverAlignedArgument
 {
-  int value;
+  alignas(64) int value;
 
   explicit OverAlignedArgument(int __v = 0) : value(__v) {}
 };
@@ -98,12 +99,12 @@ int read_over_aligned_argument(const OverAlignedArgument& __arg, int __add)
 
 // ---- 生命周期计数（P0-2 分配/释放配对） ----
 
-struct alignas(64) TrackedFunctor
+struct TrackedFunctor
 {
   static int live;
   static int misaligned;
 
-  int value;
+  alignas(64) int value;
 
   explicit TrackedFunctor(int __v = 0) : value(__v) { ++live; }
 
@@ -131,14 +132,14 @@ struct ThrowCopy
 {
 };
 
-struct alignas(64) ThrowingCopyFunctor
+struct ThrowingCopyFunctor
 {
   static int constructed;
   static int live;
   static int copies;
   static int throw_on_copy;
 
-  int value;
+  alignas(64) int value;
 
   explicit ThrowingCopyFunctor(int __v = 0) : value(__v)
   {
@@ -170,9 +171,9 @@ int ThrowingCopyFunctor::throw_on_copy = 1;
 
 // ---- TLS：thread_local function 与 over-aligned 对象 ----
 
-struct alignas(64) TlsOverAlignedSlot
+struct TlsOverAlignedSlot
 {
-  int value;
+  alignas(64) int value;
 
   TlsOverAlignedSlot() : value(0) {}
 };

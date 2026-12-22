@@ -237,24 +237,24 @@ static_assert(alignof(cx::uintmax_t) == alignof(std::uintmax_t),
 
 /* ── 3. `alignas` 标准拼写：类型形式 / 表达式形式 / over-aligned ───────── */
 
-struct alignas(cx::int64_t) align64_holder
+struct align64_holder
 {
-  char lead;
+  alignas(cx::int64_t) char lead;
 };
 
-struct alignas(alignof(cx::int32_t)) align32_expr_holder
+struct align32_expr_holder
 {
-  char lead;
+  alignas(alignof(cx::int32_t)) char lead;
 };
 
-struct alignas(32) over32_int_holder
+struct over32_int_holder
 {
-  cx::int64_t value;
+  alignas(32) cx::int64_t value;
 };
 
-struct alignas(32) over32_member_outer
+struct over32_member_outer
 {
-  char lead;
+  alignas(32) char lead;
   over32_int_holder payload;
 };
 

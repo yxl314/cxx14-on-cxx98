@@ -51,14 +51,14 @@ namespace
 {
   // 标准 C++14 alignas 拼写的高对齐类型（over-aligned：alignof > alignof(long double)）。
   // 尺寸由标准对齐规则强制为对齐值的整数倍（struct 含 char 成员 + alignas(N)）。
-  struct alignas(32) OverAligned32 { char c; };
-  struct alignas(64) OverAligned64 { char c; };
-  struct alignas(128) OverAligned128 { char c; };
-  struct alignas(256) OverAligned256 { char c; };
+  struct OverAligned32 { alignas(32) char c; };
+  struct OverAligned64 { alignas(64) char c; };
+  struct OverAligned128 { alignas(128) char c; };
+  struct OverAligned256 { alignas(256) char c; };
   // 超出 aligned_storage 1..256 桶上限（alignas(512)）：memory 的 allocator/
   // new_allocator/align 仍必须正确工作（不依赖对齐桶；super 对齐由 __aligned_alloc
   // 手工对齐路径负责）。
-  struct alignas(512) OverAligned512 { char c; };
+  struct OverAligned512 { alignas(512) char c; };
 
   // 非 over-aligned 对照组：double 的自然对齐 <= long double 对齐，任何 ABI 下
   // 都不会走 __aligned_alloc 分支（契约 #4/#5 的普通路径）。

@@ -107,9 +107,9 @@ bool matches(const T (&values)[N], const int* keys, const int* serials)
 // ---- 带追踪的 over-aligned 元素类型 ----
 
 // 对齐 64：可拷贝；构造/赋值/析构都记录自身地址。稳定排序用 key+serial。
-struct alignas(64) PinnedOrder
+struct PinnedOrder
 {
-  int key;
+  alignas(64) int key;
   int serial;
 
   PinnedOrder() : key(0), serial(-1) { record(this); }
@@ -129,9 +129,9 @@ struct alignas(64) PinnedOrder
 };
 
 // 对齐 1024：超过常用 256 字节对齐上限，验证没有硬编码上限。
-struct alignas(1024) PinnedWide
+struct PinnedWide
 {
-  int key;
+  alignas(1024) int key;
   int serial;
 
   PinnedWide() : key(0), serial(-1) { record(this); }
@@ -152,9 +152,9 @@ struct alignas(1024) PinnedWide
 
 // 对齐 128：仅实现 tag 搬移（拷贝构造/赋值删除），验证对齐路径仍走
 // placement-new 构造 + tag 搬移，不按字节拷贝。
-struct alignas(128) PinnedTag
+struct PinnedTag
 {
-  int key;
+  alignas(128) int key;
   int serial;
 
   PinnedTag() : key(0), serial(-1) { record(this); }
@@ -184,9 +184,9 @@ struct copy_failure
 thread_local int g_copy_budget = 0;
 thread_local int g_live = 0;
 
-struct alignas(64) PinnedThrow
+struct PinnedThrow
 {
-  int key;
+  alignas(64) int key;
   int serial;
 
   PinnedThrow() : key(0), serial(-1)
@@ -218,9 +218,9 @@ struct alignas(64) PinnedThrow
 };
 
 // 对齐 64：thread_local 数组元素类型（可拷贝），用于 TLS 隔离用例。
-struct alignas(64) PinnedTls
+struct PinnedTls
 {
-  int key;
+  alignas(64) int key;
   int serial;
 
   PinnedTls() : key(0), serial(-1) { record(this); }

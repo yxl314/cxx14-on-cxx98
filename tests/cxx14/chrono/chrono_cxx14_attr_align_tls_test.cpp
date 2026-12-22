@@ -32,14 +32,14 @@
 [[noreturn]] void user_noreturn_marker() { throw 1; }
 [[deprecated("1.1.8 test-only user marker")]] int user_deprecated_marker() { return 1; }
 
-struct alignas(32) user_align32
+struct user_align32
 {
-  int v;
+  alignas(32) int v;
 };
 
-struct alignas(64) user_align64
+struct user_align64
 {
-  int v;
+  alignas(64) int v;
 };
 
 namespace
@@ -48,19 +48,19 @@ namespace
 namespace ch = cxx14::chrono;
 namespace sch = ::std::chrono;
 
-struct alignas(32) rep32
+struct rep32
 {
-  long long v;
+  alignas(32) long long v;
 };
 
-struct alignas(64) rep64
+struct rep64
 {
-  long long v;
+  alignas(64) long long v;
 };
 
-struct alignas(128) rep128
+struct rep128
 {
-  long long v;
+  alignas(128) long long v;
 };
 
 // 用户态 TLS 承载 chrono 对象：chrono 自身不提供 TLS API，但公开类型必须可

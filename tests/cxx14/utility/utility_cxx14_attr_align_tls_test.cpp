@@ -22,8 +22,8 @@
 //      无对齐指示符），自然对齐 == max(元素对齐) == 宿主 std::pair 对齐；
 //      pair<int,int> 对齐 4、pair<double,int> 8、pair<alignas(32),int> 32、
 //      pair<int,alignas(64)> 64、空元素对 1；piecewise_construct_t /
-//      integer_sequence / index_sequence 等空载体对齐 1；alignas(pair) 缓冲、
-//      std::aligned_storage<sizeof, alignof> 与普通 operator new 均满足对齐；
+//      integer_sequence / index_sequence 等空载体对齐 1；alignas(pair) 缓冲与
+//      普通 operator new 均满足对齐；
 //      alignas(32/64) 元素的 pair 栈/静态存储对齐由编译器保证。C++14 无
 //      aligned-new，over-aligned 堆分配不由库保证（B2，见报告 §2）。
 //   3. TLS（B3）：公开 API 无 thread_local 声明、模块内无 TLS 载体
@@ -56,12 +56,12 @@ constexpr int sum_to_six() { return 1 + 2 + 3; }
 static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 } // namespace cxx14_std_mode_selfcheck
 
-struct alignas(32) over_aligned_32 {
-  int value;
+struct over_aligned_32 {
+  alignas(32) int value;
 };
 
-struct alignas(64) over_aligned_64 {
-  int value;
+struct over_aligned_64 {
+  alignas(64) int value;
 };
 
 struct empty_element_a {};
@@ -172,11 +172,10 @@ TEST(UtilityCxx14AttrAlignTls,
   EXPECT_EQ(13, ::cxx14::get<1>(*placed32));
   placed32->~pair_oa32();
 
-  // std::aligned_storage<sizeof, alignof> 承载 over-aligned pair。
-  typedef ::std::aligned_storage<sizeof(pair_oa32), alignof(pair_oa32)>::type
-      storage_for_oa32;
-  storage_for_oa32 storage;
-  pair_oa32 *stored = new (&storage) pair_oa32(over_aligned_32{17}, 19);
+  // alignas(32) 缓冲承载 over-aligned pair（不依赖 std::aligned_storage 的
+  // 扩展对齐实现；MSVC STL 默认拒绝 > max_align_t 的 aligned_storage）。
+  alignas(32) unsigned char storage_for_oa32[sizeof(pair_oa32)];
+  pair_oa32 *stored = new (&storage_for_oa32) pair_oa32(over_aligned_32{17}, 19);
   EXPECT_TRUE(is_aligned_to(stored, 32));
   EXPECT_TRUE(is_aligned_to(&::cxx14::get<0>(*stored), 32));
   EXPECT_EQ(17, ::cxx14::get<0>(*stored).value);

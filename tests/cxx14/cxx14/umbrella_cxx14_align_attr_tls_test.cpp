@@ -50,14 +50,14 @@ namespace
 
 // ---- 对齐探针类型 ----
 
-struct alignas(64) UmbrellaAligned64
+struct UmbrellaAligned64
 {
-  int value;
+  alignas(64) int value;
 };
 
-struct alignas(256) UmbrellaAligned256
+struct UmbrellaAligned256
 {
-  int value;
+  alignas(256) int value;
 };
 
 // ---- 标准属性探针：用户 [[noreturn]] 与 [[deprecated]] ----

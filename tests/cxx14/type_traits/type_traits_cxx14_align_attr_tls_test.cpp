@@ -56,9 +56,9 @@ static_assert(sum_to_six() == 6, "必须以 C++14 标准模式编译");
 
 // 对齐容器：alignas(Align) 使对齐值如实报告；byte 作可观测载荷。
 template <std::size_t Align>
-struct alignas(Align) OverAligned
+struct OverAligned
 {
-  unsigned char byte;
+  alignas(Align) unsigned char byte;
 
   OverAligned() : byte(0) {}
   explicit OverAligned(unsigned char value) : byte(value) {}

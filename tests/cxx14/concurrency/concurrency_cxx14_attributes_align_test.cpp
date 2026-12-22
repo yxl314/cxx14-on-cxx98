@@ -39,19 +39,19 @@ typedef cxx14::mutex mutex_type;
 typedef cxx14::shared_timed_mutex stm_type;
 
 // 64 字节对齐的结果类型：超过 max_align_t（x86_64 为 16）的 over-aligned 类型。
-struct alignas(64) Over64
+struct Over64
 {
   Over64() : value(0) { }
   explicit Over64(int v) : value(v) { }
-  int value;
+  alignas(64) int value;
 };
 
 // 256 字节对齐：aligned_storage 对齐桶上限（契约行 34 边界内）。
-struct alignas(256) Over256
+struct Over256
 {
   Over256() : value(0) { }
   explicit Over256(int v) : value(v) { }
-  int value;
+  alignas(256) int value;
 };
 
 struct MakeOver64
@@ -62,11 +62,11 @@ struct MakeOver64
 
 // max_align_t 对齐的结果类型：默认 new 路径（无 over-aligned operator new）能
 // 承诺的最大对齐；验证 _Result::_M_storage 的 aligned_buffer 在默认路径正确对齐。
-struct alignas(alignof(::std::max_align_t)) MaxAligned
+struct MaxAligned
 {
   MaxAligned() : value(0) { }
   explicit MaxAligned(int v) : value(v) { }
-  int value;
+  alignas(alignof(::std::max_align_t)) int value;
 };
 
 struct MakeMaxAligned

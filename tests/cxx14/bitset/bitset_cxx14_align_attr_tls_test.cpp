@@ -27,8 +27,8 @@
 //      `bitset<0>` 空类 1/1，`reference` 对齐=指针/大小=指针+size_t，`hash` 空类 1/1；
 //      自然对齐 ≤ `alignof(std::max_align_t)` → 非 over-aligned，普通 `operator new`
 //      即满足对齐。C++14 无 aligned new：over-aligned 堆分配不由库保证（B1）。
-//      `alignas(32/64)` 容器与 `std::aligned_storage` 的栈/静态存储对齐由编译器
-//      保证；over-aligned 临时缓冲/节点不在 bitset 公开面内。
+//      `alignas(32/64)` 容器与自然对齐 `std::aligned_storage` 的栈/静态存储对齐
+//      由编译器保证；over-aligned 临时缓冲/节点不在 bitset 公开面内。
 //   3. TLS（B3）：公开头 `thread_local` / `__thread` 0 命中、模块无类静态/函数
 //      静态/内部 TLS 载体（42 处 `static` 全为静态成员函数/静态常量，无静态数据
 //      成员）；标准 [template.bitset] 无 TLS 公开 API → 无缺口需补、不新增公开
@@ -175,13 +175,13 @@ static_assert(sizeof(::cxx14::hash<::cxx14::bitset<0> >) == 1,
               "hash<bitset<0>> 空类大小 1");
 
 // 对齐容器：alignas 与 bitset 组合（用户侧标准拼写）。
-struct alignas(32) aligned_holder32 {
-  bitset64 value;
+struct aligned_holder32 {
+  alignas(32) bitset64 value;
   char pad;
 };
 
-struct alignas(64) aligned_holder64 {
-  bitset65 value[3];
+struct aligned_holder64 {
+  alignas(64) bitset65 value[3];
 };
 
 static_assert(alignof(aligned_holder32) == 32, "alignas(32) 容器对齐 32");
@@ -194,8 +194,6 @@ static_assert(alignof(::std::aligned_storage<sizeof(bitset64),
                                              alignof(bitset64)>::type) >=
                   alignof(bitset64),
               "aligned_storage<sizeof,alignof> 至少与 bitset 同对齐");
-static_assert(alignof(::std::aligned_storage<sizeof(bitset64), 64>::type) >= 64,
-              "aligned_storage<sizeof,64> 对齐至少 64");
 
 // 文件作用域静态存储的 alignas(64) 容器（运行时校验地址）。
 alignas(64) bitset65 g_aligned_static_bitset;
@@ -301,7 +299,7 @@ TEST(BitsetCxx14AlignAttrTls, ReferenceAndHashLayoutFollowGcc64Baseline) {
   EXPECT_EQ(std::size_t(0), empty_hasher(::cxx14::bitset<0>()));
 }
 
-// B1：alignas / aligned_storage / 普通 operator new 与 over-aligned 容器。
+// B1：alignas / aligned_storage（自然对齐）/ 普通 operator new 与 over-aligned 容器。
 TEST(BitsetCxx14AlignAttrTls, AlignasAlignedStorageAndOperatorNewKeepAlignment) {
   // 栈上 alignas(32/64) 容器：编译器保证对齐。
   alignas(32) bitset64 stack_bitset32;
@@ -330,7 +328,9 @@ TEST(BitsetCxx14AlignAttrTls, AlignasAlignedStorageAndOperatorNewKeepAlignment) 
   EXPECT_TRUE(is_aligned_to(&holder.value[2], alignof(bitset65)));
   EXPECT_EQ(std::size_t(1), holder.value[1].count());
 
-  // aligned_storage：自然对齐与 64 对齐两档，放置 new 后位语义正常。
+  // aligned_storage 自然对齐档与 alignas(64) 缓冲档，放置 new 后位语义正常。
+  // 注：std::aligned_storage 的扩展对齐（> max_align_t）属实现定义，MSVC STL
+  // 默认以 static_assert 拒绝，因此 64 对齐档用 alignas(64) 缓冲等价验证。
   ::std::aligned_storage<sizeof(bitset64), alignof(bitset64)>::type natural_storage;
   EXPECT_TRUE(is_aligned_to(&natural_storage, alignof(bitset64)));
   bitset64 *placed =
@@ -341,7 +341,7 @@ TEST(BitsetCxx14AlignAttrTls, AlignasAlignedStorageAndOperatorNewKeepAlignment) 
   EXPECT_FALSE(placed->test(0));
   placed->~bitset64();
 
-  ::std::aligned_storage<sizeof(bitset64), 64>::type over_aligned_storage;
+  alignas(64) unsigned char over_aligned_storage[sizeof(bitset64)];
   EXPECT_TRUE(is_aligned_to(&over_aligned_storage, 64));
   bitset64 *placed64 = new (&over_aligned_storage) bitset64(0x00000000000000FFULL);
   EXPECT_EQ(std::size_t(8), placed64->count());

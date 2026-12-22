@@ -87,8 +87,8 @@ bool is_aligned_to(const void *pointer, ::std::size_t alignment)
 }
 
 // alignas(64) 包装：验证 over-aligned 用户类型内的原子成员仍按原子对齐。
-struct alignas(64) aligned_holder64 {
-  cxx14_llong_atomic value;
+struct aligned_holder64 {
+  alignas(64) cxx14_llong_atomic value;
   char tail;
 };
 

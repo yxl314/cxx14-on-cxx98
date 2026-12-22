@@ -109,8 +109,9 @@ struct attr_nested_error : ::std::runtime_error, ::cxx14::nested_exception
   explicit attr_nested_error(const char *__what) : ::std::runtime_error(__what) { }
 };
 
-struct alignas(32) over_aligned_error : ::std::runtime_error
+struct over_aligned_error : ::std::runtime_error
 {
+  alignas(32) char cxx14_align_pad_ = 0;
   explicit over_aligned_error(const char *__what) : ::std::runtime_error(__what) { }
 };
 static_assert(alignof(over_aligned_error) == 32,
@@ -193,8 +194,9 @@ bool is_aligned_to(const void *__p, ::std::size_t __alignment)
   return reinterpret_cast<::std::uintptr_t>(__p) % __alignment == 0;
 }
 
-class alignas(64) over_aligned_category : public cxx14_cat
+class over_aligned_category : public cxx14_cat
 {
+  alignas(64) char cxx14_align_pad_ = 0;
  public:
   const char *name() const noexcept override
   {

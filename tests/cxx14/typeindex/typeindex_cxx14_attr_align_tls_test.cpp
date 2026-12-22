@@ -58,12 +58,12 @@ typedef ::cxx14::hash<cxx14_ti> cxx14_ti_hash;
 typedef ::std::type_index std_ti;
 
 // 对齐容器：type_index 无默认构造，故用聚合初始化 + 放置 new 构造。
-struct alignas(32) aligned_holder32 {
-  cxx14_ti value;
+struct aligned_holder32 {
+  alignas(32) cxx14_ti value;
 };
 
-struct alignas(64) aligned_holder64 {
-  cxx14_ti value;
+struct aligned_holder64 {
+  alignas(64) cxx14_ti value;
   char pad[3];
 };
 

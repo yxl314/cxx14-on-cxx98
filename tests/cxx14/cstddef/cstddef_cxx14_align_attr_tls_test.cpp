@@ -50,25 +50,25 @@ namespace
 /* `alignas` 的类型形式与表达式形式（辅助类型先于下方 static_assert 定义）；
  * `alignas(32)` 为 over-aligned 探针（由
  * `tests/negative/typeindex/neg_typeindex_not_overaligned.cpp` 先例锁定 32）。 */
-struct alignas(cxx14::max_align_t) max_align_holder
+struct max_align_holder
 {
-  char lead;
+  alignas(cxx14::max_align_t) char lead;
 };
 
-struct alignas(alignof(cxx14::max_align_t)) max_align_expr_holder
+struct max_align_expr_holder
 {
-  char lead;
+  alignas(alignof(cxx14::max_align_t)) char lead;
 };
 
-struct alignas(32) over_aligned_holder
+struct over_aligned_holder
 {
-  char lead;
+  alignas(32) char lead;
 };
 
 /* 超过 `max_align_t` 的对齐：标准拼写不得把 over-aligned 封顶到 max_align_t。 */
-struct alignas(2 * alignof(cxx14::max_align_t)) double_max_holder
+struct double_max_holder
 {
-  char lead;
+  alignas(2 * alignof(cxx14::max_align_t)) char lead;
 };
 
 struct member_aligned_holder

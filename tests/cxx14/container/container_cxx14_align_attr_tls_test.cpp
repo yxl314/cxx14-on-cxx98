@@ -58,9 +58,9 @@ namespace
 // 1. 测试用 over-aligned 元素类型与哈希器
 // ===========================================================================
 template <std::size_t _Align>
-struct alignas(_Align) OverAligned
+struct OverAligned
 {
-  int value;
+  alignas(_Align) int value;
 
   OverAligned() : value(0) {}
   explicit OverAligned(int __v) : value(__v) {}
@@ -80,9 +80,9 @@ struct OverAlignedHash
 // 大 sizeof 的 over-aligned 元素：sizeof > 512，deque 的 512 字节节点只能容纳
 // 1 个元素（`__deque_buf_size` 退化为 1），用于覆盖大尺寸对齐分配路径。
 template <std::size_t _Align>
-struct alignas(_Align) LargeOverAligned
+struct LargeOverAligned
 {
-  char payload[_Align * 8 + 1];
+  alignas(_Align) char payload[_Align * 8 + 1];
   int value;
 
   LargeOverAligned() : value(0) { payload[0] = 0; }
