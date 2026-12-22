@@ -243,3 +243,10 @@
 - **修订**：测试改为语义断言——首次访问后 `ctor_count_after_init >= 1`；同线程后续读写不改变计数；新增动态探针子线程，断言子线程看到初值 77 且计数 `> ctor_count_after_init`（子线程独立初始化）。不修改库实现。
 - **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；GCC/Clang 本地继续 PASS。
 - **说明**：`g_tls_dynamic_ctor_count` 为普通 `int`（仅主线程断言期间单线程写），测试修订未引入数据竞争；TLS 语义（初始值/每线程独立/同线程不重复初始化）仍被覆盖。见 `docs/验证/1.1.8-three-machine.md`。
+
+
+## MSVC x86 栈对齐复验修订（1.1.8 最终源码 `7efd3b55`）
+
+- **触发**：MSVC x86 首轮最终 ctest 唯一失败 `CstddefCxx14AlignAttrTls.AlignedStorageAndOperatorNewHonorFundamentalAlignment`（`cstddef_cxx14_align_attr_tls_test.cpp:314`）：`placed % alignof(cxx14::max_align_t)` 实际 `4`。隔离探针（`/tmp/probe_x86_align.cpp`，`cl.exe` x86 `/std:c++14 /O2`）实测 `alignof(cxx14::max_align_t)=8`、`alignof(std::max_align_t)=8`、`alignof(aligned_storage<24,8>)=8`，但栈局部 `S s` 地址 `mod 8 = 4`（MSVC x86 栈帧只保证 4 字节对齐），`::operator new` 堆地址 `mod 8 = 0`。属测试对栈局部对齐的过度假设，非库/对齐载体缺陷。
+- **修订**：该用例的 `max_align_storage storage;` 改为 `static max_align_storage storage;`（静态存储按对象对齐保证 8 字节），placement new、`alignof`、`::operator new` 与 `new max_align_t` 断言全部保留；库与 `max_align_t` 实现不变。
+- **结果**：MSVC x86 最终全量 ctest **447/447 PASS**（191.77 s）；x64 亦 447/447。见 `docs/验证/1.1.8-three-machine.md` §3.1 #11。

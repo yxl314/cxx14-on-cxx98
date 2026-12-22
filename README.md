@@ -1,15 +1,15 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.7-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.1.8-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **当前发布：1.1.7（2026-12-22）** —— `virtual` / `override` / `final` 审查版本，覆盖全部 20 个模块。三机（`centos6` / `win11` / `macos`）八配置严格验证 3224 项次全部通过，报告见 [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md)；本机全量 `build-1.1.7-lead` 895/895 targets、ctest 440/440（1 skipped `api_inventory_guard`）。20 模块审查报告索引见 [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.6 及更早的严格复验见 `docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
+> **当前发布：1.1.8（2026-12-22）** —— 标准属性 / 对齐 / TLS 审查版本，覆盖全部 20 个模块。三机（`centos6` / `win11` / `macos`）八配置严格验证 3344 项次全部通过，报告见 [docs/验证/1.1.8-three-machine.md](docs/验证/1.1.8-three-machine.md)；本机全量 `build-1.1.8-lead` 935/935 targets、ctest 460 项（459 通过 + 1 skipped `api_inventory_guard`）。20 模块审查报告索引见 [docs/验证/1.1.8/README.md](docs/验证/1.1.8/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.7 及更早的严格复验见 `docs/验证/1.1.7-three-machine.md`、`docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
 >
-> **下一版（进行中）：1.1.8（标准属性 / 对齐 / TLS）** —— 集成分支 `ver118/integration` 自 `main` `069fe61a` 分叉；T0 `attributes.hpp` 的 C++14 标准拼写映射与 T1（`NEG-STD: c++14` 复用 + 1.1.8 专章）已完成，20 模块任务（task-186–task-205）已建立，8 worker 已启动领取；版本仍为 `1.1.7`，尚未 bump/tag。规划见 [docs/1.1.8计划书.md](docs/1.1.8计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md) §5。版本号单一事实源为 `include/cxx14/version.hpp`（当前 `1.1.7` / `10107`）。
+> **下一版（计划）：1.1.9（声明与链接）** —— 1.1.8 已发布（2026-12-22），1.1.9 待启动，详见 [docs/1.1.9计划书.md](docs/1.1.9计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md)。当前已发布版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.8` / `10108`）。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -100,7 +100,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 - **集成测试**：`tests/integration/`（跨模块调用线与日常场景）；
 - **回归测试**：`tests/regression/<module>/`（历史缺陷/宏白名单回归，`// REGRESSION:` 标记）；
 - **负向用例**：`tests/negative/<module>/`，规格是「必须编译失败」且诊断命中 `NEG-EXPECT` 正则；
-- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动、异常规范、constexpr/auto/返回类型与 std 对拍；
+- **C++14 标准模式测试**：`tests/cxx14/`（源文件级 `-std=c++14`；精确类类型 trait 矩阵、右值/移动、异常规范、constexpr/auto/返回类型、virtual/override/final、标准属性/对齐/TLS 与 std 对拍；
   旧编译器按语言能力自动不注册）；
 - **契约覆盖对账**：`docs/test-contract/<module>.md` §1 的 A/B 契约行由测试中的
   `// CONTRACT: <契约文件 stem>:<行号>` 标记覆盖（`tools/check_contract_refs.py`）。
@@ -109,7 +109,7 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 （**门禁要求 Python >= 3.11**，且只在现代机器上运行；老旧工具链只要求 ctest 通过，不注册门禁、
 不做兼容垫片；Python < 3.11 时 configure 会打印明确 STATUS 并不注册门禁）
 （布局/包含粒度/纯净度/契约/反假绿/平台/layer/标准库依赖/安装包/负向/tools 审计/API 清单；
-**1.1.7 发布口径**：ctest 427（273 unit + 17 integration + 41 regression + 96 C++14 标准模式）+ 13 infra = 440（本机实测 440/440，1 skipped `api_inventory_guard`；三机 8 配置合计 3224 项次，0 failed），coverage 独立配置 441（本轮未执行）；旧编译器 331 = 427 − 96 个 C++14 TU；**1.1.6 历史口径**：ctest 403（269 unit + 17 integration + 41 regression + 76 C++14）+ 13 infra = 416；**1.1.5 历史口径**：ctest 382（含 55 项 C++14）+ 13 infra = 395），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
+**1.1.8 发布口径**：ctest 447（273 unit + 17 integration + 41 regression + 116 C++14 标准模式）+ 13 infra = 460（本机实测 459 通过 + 1 skipped `api_inventory_guard`；三机 8 配置合计 3344 项次，0 failed），coverage 独立配置 448（本轮未执行）；旧编译器 331 = 447 − 116 个 C++14 TU；**1.1.7 历史口径**：ctest 427（273 unit + 17 integration + 41 regression + 96 C++14）+ 13 infra = 440（三机 3224 项次）；**1.1.6 历史口径**：ctest 403（269 unit + 17 integration + 41 regression + 76 C++14）+ 13 infra = 416；**1.1.5 历史口径**：ctest 382（含 55 项 C++14）+ 13 infra = 395），`-DCXX14_ENABLE_COVERAGE=ON` 追加覆盖率门禁。门禁脚本用法见
 `tools/README.md` 与各脚本 `--help`。
 
 ## 平台与编译器
@@ -142,9 +142,11 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
-| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.7：virtual / override / final；1.1.8 进行中：标准属性 / 对齐 / TLS，见 §5） |
-| [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md) | 1.1.7 模块审查报告索引（20 模块结论/P0/未执行声明） |
-| [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md) | 1.1.7 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
+| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.8：标准属性 / 对齐 / TLS，见 §5） |
+| [docs/验证/1.1.8/README.md](docs/验证/1.1.8/README.md) | 1.1.8 模块审查报告索引（20 模块结论/P0/未执行声明） |
+| [docs/验证/1.1.8-three-machine.md](docs/验证/1.1.8-three-machine.md) | 1.1.8 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
+| [docs/验证/1.1.7/README.md](docs/验证/1.1.7/README.md) | 1.1.7 模块审查报告索引（历史快照） |
+| [docs/验证/1.1.7-three-machine.md](docs/验证/1.1.7-three-machine.md) | 1.1.7 三机严格验证报告（历史快照） |
 | [docs/验证/1.1.6/README.md](docs/验证/1.1.6/README.md) | 1.1.6 模块审查报告索引（历史快照） |
 | [docs/验证/1.1.6-three-machine.md](docs/验证/1.1.6-three-machine.md) | 1.1.6 三机严格验证报告（历史快照） |
 | [example/README.md](example/README.md) | 三个开源项目的 1.1.0 移植验证快照 |

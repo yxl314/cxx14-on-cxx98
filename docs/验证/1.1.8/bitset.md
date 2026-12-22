@@ -250,3 +250,10 @@
 - **修订**：删除该测试中的宿主 `std::bitset` 布局/大小对拍断言（测试文件 257–268 行改为口径注释）；保留并复核 GCC 6.4 公式：`alignof(bitset<N>) == alignof(unsigned long)`、`sizeof == bitset_words(N)*sizeof(unsigned long)`、`bitset<0>` 为 1/1、`reference`/`hash` 布局。无库实现改动。
 - **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；本报告 §2.2/§7 的 GCC 6.4 结论不变。
 - **证据**：`/tmp/msvc118-x64-ctest.log`（首轮失败与修订后复跑）；三机报告 `docs/验证/1.1.8-three-machine.md`。
+
+
+## macOS Homebrew GCC 14 TLS 槽位复用复验修订（1.1.8 最终源码 `7efd3b55`）
+
+- **触发**：Homebrew GCC 14 增量复跑中 `BitsetCxx14AlignAttrTls.ThreadLocalBitsetInstancesArePerThreadAndIsolated` 失败：`worker_a_addr == worker_b_addr`（`105553181933736`）。两工作线程顺序结束，OS 复用已结束线程的 TLS/栈槽位；标准不要求非重叠线程的 TLS 地址互异，这是测试调度假设。
+- **修订**：测试加入 `<atomic>` 就绪计数屏障，两个工作线程同时存活后再快照地址并比较；每线程初始零值、独立初值/计数、主线程不串扰的全部断言保留；库实现不变。
+- **结果**：Homebrew GCC 14 **447/447 PASS**（6.25 s），AppleClang 17 **447/447 PASS**（4.53 s）；macOS 两编译器上该用例连续 30 次运行均 PASS（无槽位复用误报）。见 `docs/验证/1.1.8-three-machine.md` §3.1 #12。
