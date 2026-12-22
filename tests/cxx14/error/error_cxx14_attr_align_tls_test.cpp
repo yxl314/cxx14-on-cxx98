@@ -198,9 +198,11 @@ bool is_aligned_to(const void *__p, ::std::size_t __alignment)
 
 class over_aligned_category : public cxx14_cat
 {
+ public:
+  // 对齐垫片字段必须保持可见：AppleClang 的 -Wunused-private-field 会把
+  // 仅用于实例化布局的私有字段判为 -Werror（字段本身仍只服务对齐布局）。
   char cxx14_pre_pad_[64 - sizeof(cxx14_cat) % 64];
   alignas(64) char cxx14_align_pad_ = 0;
- public:
   const char *name() const noexcept override
   {
     return "over-aligned";
