@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（133 行）；共 **1** 个公开头（排除 `detail/`；合计 133 行） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/API分析/18-typeindex.md` |
-| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU + 2 个辅助 TU / 37 个 TEST）；`tests/cxx14/typeindex/`（2 个 C++14 标准模式对拍 TU / 6 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型）；`tests/negative/typeindex/`（4 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/typeindex.md` |
-| 完成状态 | **1.1.6 属性族轮交付**：审计 `type_index` 的 constexpr/auto/返回类型（P0 = 0；标准与 GCC 6.4 均无 constexpr / auto / 尾置返回；返回类型与 `const` 限定逐项与 std 对拍，报告 `docs/验证/1.1.6/typeindex.md`）；新增 `tests/cxx14/typeindex/typeindex_cxx14_return_type_test.cpp` 1 TU / 3 TEST / 39 `static_assert`；`tests/cxx14/typeindex/` 合计 2 TU / 6 TEST。**1.1.5 异常规范轮**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST；`tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST（C++14 标准模式 noexcept 对拍，旧编译器自动不注册）；负向 4 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
+| 测试目录 | `tests/unit/typeindex/`（5 个 gtest TU + 2 个辅助 TU / 37 个 TEST）；`tests/cxx14/typeindex/`（3 个 C++14 标准模式对拍 TU / 10 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 无多态类证据）；`tests/negative/typeindex/`（6 条负向用例：4 条 C++98 既有 + 2 条 1.1.7 C++14）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步）+ 1.1.7 virtual/override/final 复核（task-179）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/typeindex.md`；1.1.7 复核见本文件 §8 与 `docs/验证/1.1.7/typeindex.md` |
+| 完成状态 | **1.1.7 virtual/override/final 轮交付（§8）**：审计 `type_index` / `hash<type_index>` 类层次、虚析构、覆盖、异常规范、访问控制与 RTTI 差异（P0 = 0；无公开多态类/无 override/final 站点/无内部类 final 候选，报告 `docs/验证/1.1.7/typeindex.md`）；新增 `tests/cxx14/typeindex/typeindex_cxx14_virtual_final_test.cpp` 1 TU / 4 TEST / 12 `CONTRACT:` 标记与 `tests/negative/typeindex/` 2 条 C++14 负向；`tests/cxx14/typeindex/` 合计 3 TU / 10 TEST；负向 6 条。**1.1.6 属性族轮**：审计 constexpr/auto/返回类型（P0 = 0），新增 `typeindex_cxx14_return_type_test.cpp` 1 TU / 3 TEST / 39 `static_assert`。**1.1.5 异常规范轮**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST；`typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 16 行、B 类 3 行、C 类 2 行、D 类 2 行（共 23 行）。
 
@@ -62,7 +62,7 @@
 |---|---|---|---|---|---|
 | B1 | 内部链接类型（匿名命名空间）/函数局部类的**跨 TU type_index 身份** | B | [type.info] | 类型身份信息由宿主 ABI 抹掉：GCC/Itanium ≥4.5 会区分（`*` 前缀），Clang+libstdc++ 判等，MSVC 对函数局部类判等，el6 GCC4.4.7 判等——**cxx14 行为与宿主 `std::type_info` 完全一致，库无法修复**（`docs/cxx14兼容说明.md` §6 B 类边界表） | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, InternalLinkageBoundaryMatchesHostABI)`；`unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, FunctionLocalClassBoundaryMatchesHostABI)`；`unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, ExternalLinkageIdentityEqualToOtherTU)` |
 | B2 | `hash_code()` 的**具体数值** | B | [type.index.hash] | 标准只要求"相等 type_index 值相同"，数值跨实现不承诺；cxx14 统一为 `name()` FNV-1a 字节哈希（BUG-TYPEINDEX-002 修复：与宿主语言标准无关的单一 inline 定义，避免混合标准 TU 的 ODR/两套 hash）。宿主 std 数值不同；测试只对拍关系不变量（相等/稳定/与 `hash<type_index>` 一致），**不比较数值** | `unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashCodeRelationsWithoutNumericAssumptions)`；`unit/typeindex/typeindex_test.cpp:TEST(TypeIndex, HashCodeAgreesAcrossTUsForSameType)` |
-| B3 | `-fno-rtti` 下构造 `type_index` | B | [type.index] | 构造需要 `typeid`，行为按宿主分档：**GCC/Clang `-fno-rtti` 对静态/动态 `typeid` 均编译报错**（`cannot use 'typeid' with '-fno-rtti'`）；**MSVC `/GR-` 允许静态 `typeid(T)`**（`typeid(int).name()` 正常，可构造 `type_index`），动态类型 `typeid(*p)` 仍不可用。跨 TU 接收 RTTI TU 产生的 `type_info*` / `type_index` 值、比较/hash/容器键在两类编译器下均正常（跨 TU 消费 `type_info*` 的行为由 B1/B2 的跨 TU TEST 覆盖；`-fno-rtti` 构造本身无独立测试 TU） | —（B 边界；`-fno-rtti` 编译档由宿主编译器决定，本轮重写无对应 TEST 标记） |
+| B3 | `-fno-rtti` 下构造 `type_index` | B | [type.index] | 构造需要 `typeid`，行为按宿主分档：**GCC/Clang `-fno-rtti` 对静态/动态 `typeid` 均编译报错**（`cannot use 'typeid' with '-fno-rtti'`）；**MSVC `/GR-` 允许静态 `typeid(T)`**（`typeid(int).name()` 正常，可构造 `type_index`），动态类型 `typeid(*p)` 仍不可用。跨 TU 接收 RTTI TU 产生的 `type_info*` / `type_index` 值、比较/hash/容器键在两类编译器下均正常（跨 TU 消费 `type_info*` 的行为由 B1/B2 的跨 TU TEST 覆盖；`-fno-rtti` 构造本身无独立测试 TU） | —（B 边界；`-fno-rtti` 编译档由宿主编译器决定，本轮重写无对应 TEST 标记；1.1.7 复核探针 g++/clang++ × c++98/c++14 见 `docs/验证/1.1.7/typeindex.md` §5：不写 `typeid` 的消费 TU 4/4 编译通过，使用 `typeid` 4/4 报错） |
 
 ### 1.5 C/D 类（标准未提供的扩展/非公开接口；负向用例证明「真的没有」）
 
@@ -78,10 +78,10 @@
 > **历史记录**：旧 `tests/unit/typeindex/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module typeindex`）。
 
-## 3. 负向测试清单（4 条）
+## 3. 负向测试清单（6 条）
 
-> 运行：`python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++`
-> 结果：**4/4 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；无 detail include、无编译器文案绑定）。
+> 运行：`python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++`（clang++ 同）
+> 结果：**6/6 PASS**（两编译器；全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；无 detail include、无编译器文案绑定；#5/#6 为 1.1.7 新增 C++14 负向，带 `NEG-STD: c++14`）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则摘要） | 期望 |
 |---|---|---|---|---|
@@ -89,6 +89,8 @@
 | 2 | C2 `operator<<` 不提供 | `neg_operator_stream_not_provided.cpp` | `no match for .operator<<\|no operator matches\|cannot be used with\|invalid operands` | 编译失败 |
 | 3 | D1 `raw_name()` 不提供 | `neg_raw_name_not_provided.cpp` | `no member named .raw_name.\|has no member named .raw_name.` | 编译失败 |
 | 4 | D2 默认构造不提供 | `neg_default_constructor_not_provided.cpp` | `no matching function for call\|cannot be default-constructed\|no default constructor\|no matching constructor` | 编译失败 |
+| 5 | 1.1.7 非多态类契约（`type_index` 无虚函数、无虚析构；不可 `dynamic_cast<void*>`） | `neg_typeindex_not_polymorphic.cpp` | `not polymorphic`（`NEG-STD: c++14`） | 编译失败 |
+| 6 | 1.1.7 访问控制（唯一数据成员 `_M_target` 为 private，外部不可读） | `neg_typeindex_private_member_not_accessible.cpp` | `is private\|private within this context\|private member`（`NEG-STD: c++14`） | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -121,12 +123,44 @@
 
 - [x] 公开头每个公开名字在契约表有行（`type_index` 成员 A1–A11；`hash<type_index>` A12；容器键 A13–A15；`type_info` 委托 A16；B1–B3 边界；C1/C2/D1/D2 负向）→ **无遗漏/无凑数**
 - [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 按 §6 历史注记归档——专用 `-fno-rtti`/混合标准 TU 已随测试重写移除）
-- [x] C/D 类负向用例 4/4 编译失败且原因正确（`run_negative_tests.py --module typeindex` PASS）
+- [x] C/D 类负向用例 6/6 编译失败且原因正确（`run_negative_tests.py --module typeindex` PASS；4 条 C++98 既有 + 2 条 1.1.7 C++14 非多态/私有访问）
 - [x] 无 detail include / 恒真断言 / 自带 main / 运行时跳过 / 相对 include（`test_purity.py --module typeindex --gate` PASS）
 - [x] `check_contract_refs.py --repo . --module typeindex` PASS（A/B 行标记对账，以命令输出为准）
 - [x] `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`（C++14 标准模式；GLOB 自动注册、标签 `cxx14_public;cxx14_std14;cxx14_module_typeindex`）：10 处 `noexcept` 表达式 + 3 项派生 nothrow trait + 特殊成员/hash 函子 trait 与 `std` 对拍，带 `throw()` 成员指针绑定/调用 3/3 PASS（旧编译器不注册）
 - [x] 1.1.5 P0：10 处无条件 `noexcept` 映射为 C++98 `throw()`（A1–A12/A16 异常保证列同步）；旧头对照负向编译 + 正/负探针证据见 `docs/验证/1.1.5/typeindex.md`
 - [x] 1.1.6 属性族：`tests/cxx14/typeindex/typeindex_cxx14_return_type_test.cpp`（39 `static_assert` + 3 TEST）锁定非字面类型/平凡性、A1/A4–A12 返回类型与 `const` 限定、`auto`/`decltype(auto)` 调用侧推导、成员/函子指针绑定，均与 std 对拍；两编译器 PASS；P0 = 0，报告 `docs/验证/1.1.6/typeindex.md`
-- [x] `ctest -R typeindex`（unit + C++14 对拍）全 PASS；构建 0 告警（历史 2026-12-11：本机 g++ 13.3.0 / clang++ 18.1.3，`-std=c++98` 与 C++14 档）—— 1.1.6 复核（worker-2 独立路径 `/tmp/cxx14-116-worker2/`，g++ 15.2.0 / clang++ 22.1.2）：新 TU 3/3 PASS、既有 spec TU 3/3 PASS、C++98 探针 PASS，0 告警；全量 ctest 留给 lead 集成（见 `docs/验证/1.1.6/typeindex.md` §8）
+- [x] 1.1.7 virtual/override/final：审计 `type_index`/`hash<type_index>` 无基类、无虚函数、无虚析构、无 override/final 站点与内部类 final 候选（P0 = 0）；新增 `tests/cxx14/typeindex/typeindex_cxx14_virtual_final_test.cpp`（4 TEST / 12 `CONTRACT:` 标记：非多态/非 final/无虚析构/标准布局/无 vptr、用户 final 与多态类 RTTI、排序/名称/哈希宿主对拍、派生类与访问控制）+ 2 条 C++14 负向；两编译器严格档 PASS；报告 `docs/验证/1.1.7/typeindex.md`
+- [x] `ctest -R typeindex`（unit + C++14 对拍）全 PASS；构建 0 告警（历史 2026-12-11：本机 g++ 13.3.0 / clang++ 18.1.3，`-std=c++98` 与 C++14 档）—— 1.1.6 复核（worker-2 独立路径 `/tmp/cxx14-116-worker2/`，g++ 15.2.0 / clang++ 22.1.2）：新 TU 3/3 PASS、既有 spec TU 3/3 PASS、C++98 探针 PASS，0 告警；1.1.7 复核（worker-8 独立路径 `/tmp/cxx14-117-worker8/typeindex/`，g++ 15.2.0 / clang++ 22.1.2，`-Wsuggest-override` 严格档）：cxx14 3 目标（10 TEST）+ unit 5 目标（37 TEST）两编译器 8/8 PASS、0 告警，负向 6/6 PASS；全量 ctest 留给 lead 集成（见 `docs/验证/1.1.6/typeindex.md` §8、`docs/验证/1.1.7/typeindex.md` §7）
 - [x] 覆盖率 `coverage_report.py --module typeindex --gate` 以实际输出为准（§4 数字不再固化）
 - [x] 黑盒：测试只 include 模块聚合头 + 公开容器/type_traits 聚合头（容器键/对拍契约需要）
+
+## 8. 1.1.7 virtual/override/final 审查章节（task-179）
+
+### 8.1 口径与结论
+
+- **范围**：`接口属性审查范围.md` §4.2 typeindex 项；`docs/1.1.7计划书.md`（typeindex 任务：虚拟/覆盖/final 审计）；基线 `ver117/integration` @ `e282d19b` + T0/T1（`override_spec.hpp` / `NEG-STD: c++14`）。
+- **结论**：**P0 = 0；P1 = 0；P2 = 2**（P2-1 新增 C++14 正/负向属性证据测试；P2-2 同步契约计数、B3 证据与 §8）；**B 类边界沿用 3 项**（B1/B2/B3；1.1.7 复核 B3 `-fno-rtti` 探针并登记，不新增 B 行）；**C/D 类不变**（C1 `before()`、C2 `operator<<`、D1 `raw_name()`、D2 默认构造；`is_final` 维持 C 类不提供，归属 type_traits，见 `cxx14.md` #21）。
+- **类层次/覆盖审计**：`cxx14::type_index` 无基类、无虚函数、无虚析构、无纯虚函数、无用户声明的析构/拷贝/赋值/移动、非 final；`cxx14::hash<type_index>` 为空类仿函数，无基类/无虚函数/非 final。模块内**无虚函数/override/final 站点、无内部类 final 候选**；`virtual`/`override`/`final`/`throw` 在公开头均 0 命中（关键词出现仅注释里的 `noexcept` 2 处）。
+- **RTTI 差异**：模块不实现 `type_info`，仅持有宿主 `const std::type_info*`；A16 互操作行为与宿主一致；用户 final 类型与多态类的 `typeid`/动态类型由宿主 RTTI 决定（新 TU 锁定）；`-fno-rtti` 消费/构造边界见 B3 复核。
+- **访问控制**：唯一数据成员 `_M_target` private；公开成员函数均 public、无 friend、无 protected 成员、无 private 虚函数（无虚函数）；新增 C++14 负向锁定私有访问与“非多态类”契约。
+
+### 8.2 审计方法与原始证据
+
+1. **模块头关键词 grep**（`include/cxx14/typeindex/typeindex.hpp`，133 行）：`virtual`=0、`override`=0、`final`=0、`class`=1（注释）、`struct`=4（注释 1 + 声明 3）、`template`=2、`operator`=8、`explicit`=0、`private`=1、`protected`=0、`public`=0、`friend`=0、`constexpr`=0、`auto`=0、`decltype`=0、`throw`=0（`noexcept` 仅在注释 2 处）；`CXX14_DETAIL_(OVERRIDE|FINAL|IS_FINAL)`、`__is_final`、`override_spec` 在模块头与 typeindex 测试目录 0 引用。
+2. **`-Wsuggest-override` 探针**：`/tmp/cxx14-117-worker8/typeindex/probe_ti.cpp`（只 include 模块头 + 使用 `type_index`/`typeid`），g++ 15.2.0 / clang++ 22.1.2 × `-std=c++98`/`-std=c++14` + 严格档 + `-Wsuggest-override` → **4/4 rc=0、0 告警**；新 TU 严格档 + `-Wsuggest-override` 两编译器 0 告警。
+3. **类型特征对拍**（C++14 标准模式，`std::` 为 oracle，新 TU `static_assert`）：`!is_polymorphic`、`!has_virtual_destructor`、`!is_abstract`、`!is_final`、`is_standard_layout`、`is_trivially_copyable`、`is_trivially_destructible`、`!is_default_constructible`、copyable/nothrow 拷贝/赋值/析构、`sizeof(type_index) == sizeof(const std::type_info*)` 且与 `std::type_index` 同宽；`hash<type_index>` 空类/非多态/非 final/可默认构造/可平凡拷贝。GCC 6.4 `third_party/gcc-6.4/include/c++/6/typeindex:52-105` 对照同形。
+4. **RTTI 探针**：`-fno-rtti` 消费 TU（不写 `typeid`，仅用 `type_index` 引用 + `name()`）两编译器 × c++98/c++14 4/4 rc=0；使用 `typeid(int)` 的 TU 在 `-fno-rtti` 下 g++ 报 `cannot use 'typeid' with '-fno-rtti'`、clang++ 报 `use of typeid requires -frtti`（4/4 失败）→ 确认 B3 边界；新 TU 用用户 final 多态类（`poly_leaf final : poly_base`）+ `typeid(*base_ref)` 验证动态类型/相等/名称与 `std::type_index` 一致。
+5. **C++14 负向（新增 2 条）**：`neg_typeindex_not_polymorphic.cpp`（`(void)dynamic_cast<void *>(&value)`；`NEG-EXPECT: not polymorphic`）与 `neg_typeindex_private_member_not_accessible.cpp`（读取 `value._M_target`；`NEG-EXPECT: is private|private within this context|private member`），均带 `NEG-STD: c++14`、`NEG-LINE` 行内诊断，两编译器 PASS。
+6. **回归**：库头 0 改动；既有 `tests/cxx14/typeindex/` 2 TU（spec 3 TEST + return_type 3 TEST）与 `tests/unit/typeindex/` 5 目标/37 TEST 全 PASS（g++/clang++，严格档）。
+
+### 8.3 正向/负向证据与验证
+
+- **正向**：新增 `tests/cxx14/typeindex/typeindex_cxx14_virtual_final_test.cpp`（4 TEST / 12 `CONTRACT:` 标记 A1/A2/A4–A12/A16；`TypeIndexCxx14VirtualFinal.*`）：公开类非多态/非 final/无虚析构/标准布局/单指针无 vptr；final 用户类型与多态类 RTTI；六比较/名称/哈希与宿主对拍；派生类/切片/派生 hash 可用；严格档两编译器 4/4 PASS。
+- **负向**：新增 2 条（§3 #5/#6），`run_negative_tests.py --module typeindex` g++/clang++ 均 **6/6 PASS**。
+- **测试数量（同步 §0）**：`tests/cxx14/typeindex/` 3 TU / 10 TEST；`tests/negative/typeindex/` 6 条；`tests/unit/typeindex/` 5 个 gtest TU + 2 个辅助 TU / 37 TEST 不变。
+- **验证命令与结果**（独立路径 `/tmp/cxx14-117-worker8/typeindex/`；g++ 15.2.0 / clang++ 22.1.2；gtest 库 `/tmp/cxx14-117-worker6/gtest/libgtest.a`、`libgtest_main.a`）：
+  - 新 TU 严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Wsuggest-override -Iinclude -isystem third_party/googletest/include`：两编译器 0 告警，链接运行 **4/4 PASS**；
+  - 全套脚本 `/tmp/cxx14-117-worker8/run_typeindex.sh <cxx> <tag>`（cxx14 3 TU 严格档 + unit 5 目标 C++98 严格档）：g++、clang++ 各 **8/8 目标 PASS**（cxx14 10 TEST + unit 37 TEST）；`-Wsuggest-override` 全 0 告警；
+  - `python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++ --gate`：**6/6 PASS**（clang++ 同）；
+  - `python3 tools/check_contract_refs.py --repo . --module typeindex`：A/B 标记对账 PASS（91 个标记/7 文件，以命令输出为准）；`python3 tools/test_purity.py --repo . --module typeindex --gate`：16/16 PASS（0 FAIL）；
+  - 库文件 0 改动（`git diff --stat -- include/cxx14/typeindex` 为空；报告 `docs/验证/1.1.7/typeindex.md`）。

@@ -32,6 +32,9 @@ README 一律遵守 `docs/铁面测试规范.md`；机器门禁为 `tools/test_p
   或调用此类符号的函数与宏（`_collect_asserting_symbols`）。
 - **R7 负向规格**：`tests/negative/**` 恰 1 条 `// NEG-EXPECT: ...` + 必有
   `// NEG-LINE`；`NEG-EXPECT` 正则只描述语言语义，不得绑定编译器名/诊断文案。
+  可选 `// NEG-STD: c++14` 指定 C++14 编译档（仅允许 `c++98`/`c++14`，
+  缺省 `c++98`；多条或非法值判 MISCONFIG）；override 错签名、final 派生等
+  C++14 专属负向用例须显式声明该行。
 - **R8 已删资产**：不得引用 api_probe/oracle/`_stdref`/`CONFORMANCE-ROW` 等
   旧资产；已删支持头不得复活。
 - **R9 禁测试侧宏与弱化**：不得引用测试侧注入/能力/配置宏（统一前缀为
@@ -158,7 +161,7 @@ ctest --test-dir build -j1 --output-on-failure -L cxx14_timing
   `tests/cxx14/**`（须贴在含 `TEST()` 的文件上）。
 - 零 allowlist：违规只能改测试/文档，不得在门禁里加豁免；数据/异常类型
   白名单与旧规则词表集中在 `tools/gate/profiles/cxx14.json`（变更需评审）。
-- 负向用例：只验证标准/契约明确禁止的用法编译失败；诊断措辞用语义正则（见
-  `tests/negative/README.md`）。
+- 负向用例：只验证标准/契约明确禁止的用法编译失败；诊断措辞用语义正则
+  （`NEG-EXPECT`/`NEG-STD` 语义见 `tools/README.md` 与 `docs/铁面测试规范.md` §4）。
 - 回归用例：针对真实修复的 P0（`hunt_r*_<bugid>_test.cpp`）或契约锁定；
   独立运行 `ctest -L cxx14_regression`。

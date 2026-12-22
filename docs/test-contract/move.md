@@ -9,9 +9,9 @@
 | 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,342 行） |
 | 公开头文件 | `include/cxx14/move/move.hpp`（1342 行）；共 **1** 个公开头（排除 `detail/`；合计 1342 行） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/API分析/14-move.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（4 个 TU / 15 个 TEST）；`tests/negative/move/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/move.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 4 个 TU / 15 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
+| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（5 个 TU / 18 个 TEST）；`tests/negative/move/`（15 条负向用例）；跨模块断言见 `tests/integration/`（1 个 TU / 2 个 TEST） |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）+ 1.1.7 virtual/override/final 属性审查（task-178，同步 cxx14 5 TU / 18 TEST、负向 15 条、§11）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7 复核报告见 `docs/验证/1.1.6/move.md`、`docs/验证/1.1.7/move.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）+ 1.1.7 属性审查（task-178，P0=0、库文件 0 改动）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 5 个 TU / 18 TEST；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 20 行、B 类 10 行、C 类 5 行、D 类 0 行（共 35 行）。
 
@@ -93,9 +93,9 @@
 > **历史记录**：旧 `tests/unit/move/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module move`）。
 
-## 3. 负向测试清单（12 条，全部 PASS）
+## 3. 负向测试清单（15 条，全部 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module move` → 12/12 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module move` → 15/15 PASS。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -111,6 +111,11 @@
 | 10 | B 边界：volatile 结果不可被正常消费 | `neg_volatile_class_consume.cpp` | `no matching function\|no match for\|cannot bind\|no viable conversion\|discards qualifiers` | 编译失败 |
 | 11 | B 边界：move-only + nothrow_move=0 的拷贝回退不可消费 | `neg_move_if_noexcept_moveonly_copyfallback.cpp` | `is (private\|protected)\|within this context\|no matching function\|no match for\|deleted` | 编译失败 |
 | 12 | C 类：#26 `forward<T>` 任意显式模板实参完美转发不提供（引用折叠形态） | `neg_forward_perfect_forwarding_not_provided.cpp` | `forming reference\|form a reference\|reference to reference\|pointer to a reference\|no matching function\|no match\|invalid` | 编译失败 |
+| 13 | 1.1.7 无多态证据（C++14）：`tag<int>` 标记载体非多态，`dynamic_cast` 源类型必须多态（`[expr.dynamic.cast]`） | `neg_move_tag_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 14 | 1.1.7 无多态证据（C++14）：`rvalue<int>` 持有式载体非多态 | `neg_move_rvalue_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 15 | 1.1.7 访问控制证据（C++14）：`tag<void>` 占位默认构造私有、不可构造 | `neg_move_tag_void_ctor_private.cpp` | `is private within this context\|calling a private constructor` | 编译失败 |
+
+> 1.1.7 复核时 `tests/negative/move/` 共 **15 条**负向用例（既有 12 条 + 新增 3 条：`#13/#14` 以 C++14 `dynamic_cast` 非多态错误锁定载体无虚函数/无虚析构；`#15` 以私有构造诊断锁定 `tag<void>` 占位不可构造），全部 `run_negative_tests.py --module move` PASS（g++/clang++ 两编译器，见 §11）；新增用例声明 `NEG-STD: c++14`，既有 12 条保持默认 C++98 口径。
 
 ## 4. 覆盖率记录（公开接口口径，v1.3 arm 并集归并 + v1.1 例外登记）
 
@@ -212,3 +217,14 @@
 - 未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；GCC 6.4 仅有源码对照、未实机运行；未改既有负向/契约 §1 行。
 
 > 注：§1 契约行、CONTRACT 标记与 1.0.x 历史段落保持原样；§8 清单计数按 1.1.6 复核结果更新。
+
+---
+
+## 11. 1.1.7 virtual/override/final 属性审查（task-178，worker-5）
+
+- **范围与基线**：`include/cxx14/move/move.hpp`（1342 行，单头模块；`detail/` 3 个头仅路径转发）；公开类别 `tag<T>`/`tag<void>`/`rvalue<T>`、公开 trait `move_traits`/`is_tag`/`is_rvalue`、自由函数 `move`/`move_if_noexcept`/`fwd`/`forward`/`swap`/`exchange`。`grep -rnE 'virtual|override|final' include/cxx14/move/` 0 处；T0 `override_spec.hpp` 仅经 `platform.hpp` 聚合；无公开多态类、无虚函数/虚析构/override/final 标注位点，`-Wsuggest-override` 严格档 0 告警。
+- **结论**：**P0 = 0；P1 = 0**（库头 0 行改动）；**P2 = 2**（本契约计数/负向同步；新增 1 个 C++14 正例 TU + 3 个负向用例）。继承面仅 `rvalue<T> : public tag<T>`（公开、非多态、非 final）；`tag<void>` 占位私有默认构造不可构造；move 载体在 C++98 的 tag/rvalue 形态属既有 B 边界（`#11` 等，非 1.1.7 回归；1.1.6 B-1 载体非字面类型结论继续有效）。
+- **新增测试**：`tests/cxx14/move/move_cxx14_virtual_final_test.cpp`（429 行 / 3 TEST `:237/:284/:402` / 源文件 64 处 `static_assert`（可执行 64 条，含 1 条 C++14 模式自检）/ 47 `EXPECT_EQ` + 30 `EXPECT_FALSE` + 13 `EXPECT_TRUE` + 1 `ASSERT_EQ` + 1 `ASSERT_TRUE`）：公开类别非多态/无虚析构/非抽象/非 final/析构不抛；`rvalue` 公开继承 `tag` 且可上行；`tag<void>` 不可默认构造、`tag<int>` 仅接受非 const 左值（`explicit`）；`tag<Derived>→tag<Base>` 与 `tag<int>→tag<const int>` 转换；`move`/`move_if_noexcept`/`swap`/`exchange` 与 std 行为对拍；include 后用户 `override`/`final`/虚析构/虚派发有效，final 用户类型与 tag 移动/swap 正常工作。
+- **负向 3 条**（`tests/negative/move/`，`NEG-STD: c++14`）：`neg_move_tag_not_polymorphic.cpp`（22 行）、`neg_move_rvalue_not_polymorphic.cpp`（22 行）以 `dynamic_cast<void*>` 非多态错误锁定“无虚函数/无虚析构”；`neg_move_tag_void_ctor_private.cpp`（20 行）以私有构造诊断锁定 `tag<void>` 占位不可构造；均不引用 `_Sp_*`/内部名。
+- **验证**：g++ 15.2.0 / clang++ 22.1.2 严格档（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Wsuggest-override`）新 TU 各 **3/3 PASS**、0 告警；独立 CMake `/tmp/cxx14-117-worker5/cmake` 下 move 相关 **18 目标 / 133 TEST 全 PASS**（12 unit 主 TU + 1 辅助 TU / 113 TEST、5 cxx14 TU / 18 TEST、1 integration TU / 2 TEST）；负向 **15/15 PASS**（g++/clang++，`run_negative_tests.py --module move --gate`）；门禁 `test_purity --module move`（16 FAIL 0）、`check_contract_refs --module move`（5 FAIL 0）、`check_test_includes`（0 违规）、`platform_guard`（10 FAIL 0）、`check_layout` PASS。GCC 6.4 仅源码对照未实机运行；全量 `build-1.1.6`/三机六机未重跑。
+- **报告**：`docs/验证/1.1.7/move.md`。

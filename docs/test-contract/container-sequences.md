@@ -9,13 +9,13 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
 | 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（438 行）、vector.hpp（4633 行）、deque.hpp（3913 行）、list.hpp（2409 行）、forward_list.hpp（2584 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（2 个 TU / 9 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（37 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（3 个 TU / 15 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（42 条负向用例）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/API分析/06-container.md`；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照**：契约 125 行（A 104 / B 14 / C 7 / D 0）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 2 个 TU / 9 TEST；负向 37 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7 补记**：契约 129 行（A 104 / B 18 / C 7 / D 0）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 3 个 TU / 15 TEST；负向 42 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；1.1.7 已修 unordered 空 final 类型 EBO（A-CONTAINER-1.1.7-001）并登记顺序容器 final 分配器为 B（见 §1.7、§11）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
-**A/B/C/D 计数**：A 类 104 行、B 类 14 行、C 类 7 行、D 类 0 行（共 125 行）。
+**A/B/C/D 计数**：A 类 104 行、B 类 18 行、C 类 7 行、D 类 0 行（共 129 行）。
 
 ## 1. 接口契约表
 
@@ -197,6 +197,10 @@
 | 124 | `deque::shrink_to_fit()`（move-only 元素） | B（文档化降级） | 实现用「临时 vector 逐元素 move_if_noexcept + swap」复刻 GCC 的 `__shrink_to_fit_aux`；元素搬运走**拷贝**语义（`deque.hpp` 文件头约定），因此 move-only 元素调用 `shrink_to_fit()` 硬编译失败；std C++14 该场景合法（MoveInsertable）。 | 与 `std::deque` 对照：`std` 可编译；本库为文档化 B 边界（非缺陷，`x_mo_matrix_compile.cpp -DMO2_DEQ_SHRINK` 锁定）。 | `unit/container/seq_boundaries_test.cpp:TEST(SeqBoundaries, DequeShrinkToFitCopySemantics)` |
 
 | 125 | `max_size()`（全部容器；底层 `new_allocator::max_size`） | B（继承基线口径） | 本库 `allocator::max_size()` 返回 `size_t(-1)/sizeof(_Tp)`（**与 GCC 6.4 `ext/new_allocator.h` 原文一致**，移植保真）；现行 libstdc++ 在容器层按 `PTRDIFF_MAX` 收窄。实测：64 位 `cxx14::vector<int>::max_size()=4611686018427387903` vs `std::vector<int>=2305843009213693951`；32 位 `1073741823` vs `536870911`（前者超过 `difference_type` 可表示上限）；`unordered_map` 口径同为 `SIZE_MAX/sizeof`（4× std）。 | 与 GCC 6.4 基线一致、与 GCC 15 不同；属「忠实移植基线」的继承口径，**本库不修**（改回 `PTRDIFF_MAX` 会偏离改造基底）。风险仅在「`reserve(max_size())` 级真实分配」时可致 iterator 差值溢出（实际触发需先成功分配 >2GB/32 位 >8GB，概率极低）。 | `unit/container/seq_boundaries_test.cpp:TEST(SeqBoundaries, MaxSizeInheritedBaseline)` |
+| 126 | `vector` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_Vector_impl : public _Tp_alloc_type`（`vector.hpp:609`）未排除 final 类型 → 从 final 分配器派生硬错误（C++14 [class.derived]/1）。 | **与 GCC 6.4 `bits/stl_vector.h:80` 及宿主 libstdc++ 15 实测一致**（同样无法从 final 分配器派生）→ 上游继承边界，本库不修。 | 负向 `tests/negative/container/neg_sequence_vector_final_allocator.cpp`（`NEG-STD: c++14`） |
+| 127 | `deque` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_Deque_impl : public _Tp_alloc_type`（`deque.hpp:1122`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/stl_deque.h:548` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_deque_final_allocator.cpp` |
+| 128 | `list` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_List_impl : public _Node_alloc_type`（`list.hpp:528`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/stl_list.h:324` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_list_final_allocator.cpp` |
+| 129 | `forward_list` + 用户 final 分配器 | B（继承边界；1.1.7 登记） | `_Fwd_list_impl : public _Node_alloc_type`（`forward_list.hpp:466`）未排除 final 类型 → 同上硬错误。 | 与 GCC 6.4 `bits/forward_list.h:282` 及宿主 libstdc++ 15 一致 → 不修。 | 负向 `neg_sequence_forward_list_final_allocator.cpp` |
 
 ### 1.7.1 已登记的 A 类语义偏差（不新增契约行；`HUNT-R1-C1` 收口）
 
@@ -264,9 +268,13 @@
 | 9 | forward_list 无 push_back | `neg_sequence_forward_list_push_back.cpp` | `has no member named .push_back.\|no member named .push_back.\|no matching function` | 编译失败 |
 | 10 | const_iterator 不能反向退化为 iterator | `neg_sequence_cbegin_const_iterator.cpp` | `cannot convert\|no viable conversion\|no matching (function\|constructor)\|conversion from` | 编译失败 |
 | 11 | emplace 9 元超上限（deque 带 position 形态；1.0.5 新增） | `neg_sequence_deque_emplace_9_args.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|too many arguments` | 编译失败 |
+| 12 | vector 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_vector.h:80`/libstdc++ 15 一致） | `neg_sequence_vector_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 13 | deque 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_deque.h:548`/libstdc++ 15 一致） | `neg_sequence_deque_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 14 | list 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_list.h:324`/libstdc++ 15 一致） | `neg_sequence_list_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 15 | forward_list 不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `forward_list.h:282`/libstdc++ 15 一致） | `neg_sequence_forward_list_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module container`
-实际结果：**11/11 PASS（全部编译失败且命中措辞无关正则）**。
+运行：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
+实际结果：**总计 42 项，FAIL 0 项**（g++ 15.2 与 clang++ 22.1 均 42/42 PASS；本节序列半区负向 15 条全部编译失败且命中措辞无关正则；新增 4 条 final 分配器用例均为 `NEG-STD: c++14`）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -327,3 +335,24 @@
 - **边界可复现**：`container:emplace_seq`、`container:emplace_assoc`、`container:emplace_forwarding`、`container:kindmix_tag`、`container:tag_move`、`container:transparent`。
 
 > 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。
+
+## 11. 1.1.7 virtual/override/final 复审补记（task-163）
+
+> 依据：`接口属性审查范围.md` §4；GCC 6.4 基线（顺序容器 EBO 基类均无 `__is_final` 守卫）；
+> 宿主 libstdc++ 15 对照。完整报告见 `docs/验证/1.1.7/container.md`。
+
+- **P0 归属（不在本半区）**：`A-CONTAINER-1.1.7-001`（unordered 空 final Hasher/KeyEqual/Allocator 的
+  EBO 硬错误）修复在 `detail/container/hashtable_policy.hpp`，契约与负向见 `container-associative.md` §11。
+  序列容器公开头（`array/vector/deque/list/forward_list`）无虚函数、无 `override`/`final` 声明点、
+  无访问控制变更；`-Wsuggest-override` 告警 0。
+- **B 类边界（与 GCC 6.4、libstdc++ 15 一致，不修）**：`vector`/`deque`/`list`/`forward_list` 以分配器为
+  EBO 基类且不排除 final 类型；用户 final 分配器在 C++14 档硬错误（4 个 `NEG-STD: c++14` 负向用例锁定）。
+  登记见 §1.7 表 #126-#129。
+- **C++14 final 用户类型正向能力**：final **比较器**用于 `map/set/multiset`、final **派生容器**
+  （`FinalVec final : cxx14::vector<int>`）与 final 比较器用于 `stack/queue/priority_queue` 均与
+  `::std::` 对拍通过（`tests/cxx14/container/container_cxx14_final_test.cpp` 6 TEST，g++/clang++ 6/6 PASS）；
+  无 final 分配器的顺序容器正向用例（见 §1.7 #129 边界）。
+- **C++98/C++11 档**：`override`/`final` 关键字不可用（B 类）；`CXX14_DETAIL_OVERRIDE`/`CXX14_DETAIL_FINAL`
+  为空，`CXX14_DETAIL_IS_FINAL` 在 C++98 档回退 0；序列容器语义不变。
+
+> 不破坏声明：未改 §1 A/B/C/D 行；仅更新 §1.7 边界登记、§3 负向清单与本节；源码未改序列容器公开头。

@@ -88,6 +88,7 @@
 #define CXX14_SHARED_PTR_BASE_H 1
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -276,18 +277,37 @@ template<typename _Arg1, typename _Arg2, typename _Result>
     typedef _Result result_type;
   };
 
-/* GCC 原文内部名的适配器：把 allocator 重绑定到控制块类型（不是第二套
- * allocator 实体，仅补 GCC 原文所需的默认构造/转换构造）。 */
+/* GCC 原文内部名的适配器：把 allocator 重绑定到控制块类型。
+
+   1.1.7 修复：若用户 allocator 为 `final` 类（C++14 合法写法），
+   `__alloc_rebind<_Alloc, _Up>::type` 亦为 final 类，原实现以继承方式复用
+   其接口会触发「cannot derive from final base」编译失败（allocate_shared /
+   shared_ptr(ptr, deleter, alloc) 均不可用）。改为成员组合转接：保留适配器
+   名与默认构造/转换构造语义，`value_type`/`allocate`/`deallocate` 转发给
+   成员 `_M_alloc`，不再派生自 allocator 实体；`__allocated_ptr` 只依赖这三项
+   接口（见 detail/container/allocated_ptr.hpp），GCC 6.4 则以
+   `__alloc_rebind` 直接作别名、不派生。*/
 template<typename _Alloc, typename _Up>
-  class _Sp_alloc_rebind : public __alloc_rebind<_Alloc, _Up>::type
+  class _Sp_alloc_rebind
   {
     typedef typename __alloc_rebind<_Alloc, _Up>::type _Base;
 
   public:
-    _Sp_alloc_rebind() : _Base() { }
+    typedef typename _Base::value_type value_type;
+
+    _Sp_alloc_rebind() : _M_alloc() { }
 
     template<typename _Other>
-    _Sp_alloc_rebind(const _Other& __a) : _Base(__a) { }
+    _Sp_alloc_rebind(const _Other& __a) : _M_alloc(__a) { }
+
+    value_type* allocate(::std::size_t __n)
+    { return _M_alloc.allocate(__n); }
+
+    void deallocate(value_type* __p, ::std::size_t __n)
+    { _M_alloc.deallocate(__p, __n); }
+
+  private:
+    _Base _M_alloc;
   };
 
 /* C++98 的 nullptr_t 替身（1.0.3 收进 detail::smart_ptr，公开面不提供该名）：
@@ -306,10 +326,10 @@ template<typename _Alloc, typename _Up>
   class bad_weak_ptr : public ::std::exception
   {
   public:
-    virtual char const* what() const CXX14_DETAIL_NOEXCEPT
+    virtual char const* what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
     { return "bad_weak_ptr"; }
 
-    virtual ~bad_weak_ptr() CXX14_DETAIL_NOEXCEPT
+    virtual ~bad_weak_ptr() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
     { }
   };
 
@@ -590,7 +610,7 @@ template<typename _Alloc, typename _Up>
 
   // Counted ptr with no deleter or allocator support
   template<typename _Ptr, _Lock_policy _Lp>
-    class _Sp_counted_ptr : public _Sp_counted_base<_Lp>
+    class _Sp_counted_ptr CXX14_DETAIL_FINAL : public _Sp_counted_base<_Lp>
     {
     public:
       explicit
@@ -598,15 +618,15 @@ template<typename _Alloc, typename _Up>
       : _M_ptr(__p) { }
 
       virtual void
-      _M_dispose() CXX14_DETAIL_NOEXCEPT
+      _M_dispose() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       { delete _M_ptr; }
 
       virtual void
-      _M_destroy() CXX14_DETAIL_NOEXCEPT
+      _M_destroy() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       { delete this; }
 
       virtual void*
-      _M_get_deleter(const ::std::type_info&) CXX14_DETAIL_NOEXCEPT
+      _M_get_deleter(const ::std::type_info&) CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       { return 0; }
 
     private:
@@ -633,7 +653,7 @@ template<typename _Alloc, typename _Up>
     _Sp_counted_ptr<detail::smart_ptr::nullptr_t, _S_atomic>::_M_dispose() CXX14_DETAIL_NOEXCEPT { }
 
   template<int _Nm, typename _Tp,
-	   bool __use_ebo = !__is_final(_Tp) && __is_empty(_Tp)>
+	   bool __use_ebo = !CXX14_DETAIL_IS_FINAL(_Tp) && __is_empty(_Tp)>
     struct _Sp_ebo_helper;
 
   /// Specialization using EBO.
@@ -662,7 +682,7 @@ template<typename _Alloc, typename _Up>
 
   // Support for custom deleter and/or allocator
   template<typename _Ptr, typename _Deleter, typename _Alloc, _Lock_policy _Lp>
-    class _Sp_counted_deleter : public _Sp_counted_base<_Lp>
+    class _Sp_counted_deleter CXX14_DETAIL_FINAL : public _Sp_counted_base<_Lp>
     {
       class _Impl : _Sp_ebo_helper<0, _Deleter>, _Sp_ebo_helper<1, _Alloc>
       {
@@ -694,11 +714,11 @@ template<typename _Alloc, typename _Up>
       ~_Sp_counted_deleter() CXX14_DETAIL_NOEXCEPT { }
 
       virtual void
-      _M_dispose() CXX14_DETAIL_NOEXCEPT
+      _M_dispose() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       { _M_impl._M_del()(_M_impl._M_ptr); }
 
       virtual void
-      _M_destroy() CXX14_DETAIL_NOEXCEPT
+      _M_destroy() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       {
 	__allocator_type __a(_M_impl._M_alloc());
 	__allocated_ptr<__allocator_type> __guard_ptr(__a, this);
@@ -706,7 +726,7 @@ template<typename _Alloc, typename _Up>
       }
 
       virtual void*
-      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT
+      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       {
 #if CXX14_HAS_RTTI
 	// LWG 缺陷
@@ -731,7 +751,7 @@ template<typename _Alloc, typename _Up>
   struct _Sp_make_shared_tag { };
 
   template<typename _Tp, typename _Alloc, _Lock_policy _Lp>
-    class _Sp_counted_ptr_inplace : public _Sp_counted_base<_Lp>
+    class _Sp_counted_ptr_inplace CXX14_DETAIL_FINAL : public _Sp_counted_base<_Lp>
     {
       class _Impl : _Sp_ebo_helper<0, _Alloc>
       {
@@ -806,14 +826,14 @@ template<typename _Alloc, typename _Up>
       ~_Sp_counted_ptr_inplace() CXX14_DETAIL_NOEXCEPT { }
 
       virtual void
-      _M_dispose() CXX14_DETAIL_NOEXCEPT
+      _M_dispose() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       {
 	allocator_traits<_Alloc>::destroy(_M_impl._M_alloc(), _M_ptr());
       }
 
       // Override because the allocator needs to know the dynamic type
       virtual void
-      _M_destroy() CXX14_DETAIL_NOEXCEPT
+      _M_destroy() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       {
 	__allocator_type __a(_M_impl._M_alloc());
 	__allocated_ptr<__allocator_type> __guard_ptr(__a, this);
@@ -822,7 +842,7 @@ template<typename _Alloc, typename _Up>
 
       // Sneaky trick so __shared_ptr can get the managed pointer
       virtual void*
-      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT
+      _M_get_deleter(const ::std::type_info& __ti) CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
       {
 #if CXX14_HAS_RTTI
 	if (__ti == typeid(_Sp_make_shared_tag))

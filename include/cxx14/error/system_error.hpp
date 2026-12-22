@@ -37,7 +37,8 @@
 //   - `noexcept`→`CXX14_DETAIL_NOEXCEPT`；`constexpr` 删除（1.1.6 例外：
 //     `error_category()` 默认构造按 C++14 [syserr.errcat.overview]/1 恢复
 //     `constexpr`，经 `CXX14_DETAIL_CONSTEXPR` 在 C++14+ 落成、C++98/11 为空）；
-//     `= delete`→私有声明；
+//     `= delete`→私有声明；`override`（1.1.7 对虚覆盖补齐）→
+//     `CXX14_DETAIL_OVERRIDE`（C++14+ 展开 `override`，C++98/11 为空）；
 //   - `explicit operator bool`→安全 bool 成员指针惯用法；
 //   - `string`（COW/SSO ABI 分支）→C++98 `std::string` 单实现；
 //   - `error_category` 的 `_M_message` ABI 双虚函数→单一 `message`；
@@ -529,8 +530,11 @@ class system_error : public ::std::runtime_error
   // C++14 [syserr.syserr.members] 要求 system_error::what() 为 noexcept；
   // 宿主 std::runtime_error 的 what() 异常规范在部分实现（如 MSVC STL）
   // 并非无条件不抛，故显式覆写并返回宿主 runtime_error 的文本。
+  // 1.1.7：补 CXX14_DETAIL_OVERRIDE，C++14 档由编译器校验覆盖的签名/返回型/
+  // 异常规范与 std::runtime_error::what() 一致（C++98/11 宏展开为空）。
   const char *
-  what() const CXX14_DETAIL_NOEXCEPT { return ::std::runtime_error::what(); }
+  what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
+  { return ::std::runtime_error::what(); }
 };
 
 // 实现（GCC: libstdc++ src/c++11/system_error.cc 的 C++14 语义；inline）
@@ -560,15 +564,15 @@ class _Generic_error_category : public error_category
 {
  public:
   virtual const char *
-  name() const CXX14_DETAIL_NOEXCEPT
+  name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   { return "generic"; }
 
   virtual ::std::string
-  message(int __i) const
+  message(int __i) const CXX14_DETAIL_OVERRIDE
   { return __errno_message(__i); }
 
   virtual error_condition
-  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT
+  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   { return error_condition(__i, *this); }
 };
 
@@ -576,19 +580,20 @@ class _System_error_category : public error_category
 {
  public:
   virtual const char *
-  name() const CXX14_DETAIL_NOEXCEPT
+  name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   { return "system"; }
 
   virtual ::std::string
-  message(int __i) const
+  message(int __i) const CXX14_DETAIL_OVERRIDE
   { return __errno_message(__i); }
 
   virtual error_condition
-  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT
+  default_error_condition(int __i) const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   { return error_condition(__i, generic_category()); }
 
   virtual bool
   equivalent(int __i, const error_condition &__cond) const CXX14_DETAIL_NOEXCEPT
+  CXX14_DETAIL_OVERRIDE
   {
     /* [syserr.errcat.virtuals]/8：system_category 把 errno 值先经
      * default_error_condition 转成 generic 条件再比较；不再 OR 基类默认
@@ -598,6 +603,7 @@ class _System_error_category : public error_category
 
   virtual bool
   equivalent(const error_code &__code, int __i) const CXX14_DETAIL_NOEXCEPT
+  CXX14_DETAIL_OVERRIDE
   {
     /* [syserr.errcat.virtuals]/7 默认行为：类别必须相同且值相等。
      * 不能再用 `default_error_condition(__i) == __code` 作为附加操作数，否则

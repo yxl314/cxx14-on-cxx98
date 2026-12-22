@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/utility/utility.hpp`（319 行）、`include/cxx14/utility/index_sequence.hpp`（201 行）；共 **2** 个公开头（排除 `detail/`；合计 520 行） |
 | 实现归属说明 | `pair`/`make_pair`/比较运算的**定义**在容器支撑层 `detail/container/pair.hpp`（detail，不进覆盖率分母），但**公开入口**是 `<cxx14/utility/utility.hpp>`（本模块把 pair 提升为公开 `<utility>` 面）——测试只经公开入口，未见“pair 只能从 detail 拿”的缺陷。`move/forward/declval/swap/exchange` 的实现在 move/type_traits 模块，由本模块聚合头转出；utility 侧契约验证其可达性与可观察语义。 |
 | 标准依据 | [utility] 20.2（[utility.swap] / [utility.exchange] / [utility.forward] / [utility.move] / [utility.declval]）；[pairs] 20.3（[pair] / [pair.spec] / [pair.astuple]）；[intseq] 20.5；[tuple.helper]；[function.objects] rel_ops |
-| 测试目录 | `tests/unit/utility/`（12 个 TU / 68 个 TEST）；`tests/cxx14/utility/`（3 个 TU / 11 个 TEST）；`tests/negative/utility/`（12 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-114）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/utility.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.7 A 复审补 #41 + 1.1.6 属性族复核（task-114）**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 12 个 TU / 68 TEST；`tests/cxx14/utility/` 3 个 TU / 11 TEST；负向 12 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
+| 测试目录 | `tests/unit/utility/`（12 个 TU / 68 个 TEST）；`tests/cxx14/utility/`（4 个 TU / 16 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核）；`tests/negative/utility/`（18 条负向用例，含 1.1.7 新增 6 条 `NEG-STD: c++14`）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-114）+ 1.1.7 接口属性族复核（task-180）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7 复核报告见 `docs/验证/1.1.6/utility.md`、`docs/验证/1.1.7/utility.md` |
+| 完成状态 | **1.1.7 接口属性族复核（task-180）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承边仅非多态 trait/接口：`index_sequence→integer_sequence`、`tuple_size<pair>`/`tuple_size<_Index_range>`→`integral_constant`，均公开继承且非多态；`pair` 非多态、非 final；用户 final 类型与 pair/序列/tuple 互操作正常）；新增 `tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（1 TU / 5 TEST / 104 处静态断言文本（103 可执行断言 + 1 处注释）/ 14 条契约标记）+ 6 条负向（`NEG-STD: c++14`）；`tests/cxx14/utility/` 合计 4 TU / 16 TEST；负向 18 条；报告 `docs/验证/1.1.7/utility.md`。**本轮测试重写交付 + 1.0.7 A 复审补 #41 + 1.1.6 属性族复核（task-114）**：契约 41 行（A 19 / B 20 / C 1 / D 1）；`tests/unit/utility/` 12 个 TU / 68 TEST；`tests/cxx14/utility/` 4 个 TU / 16 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module utility`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module utility --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 19 行、B 类 20 行、C 类 1 行、D 类 1 行（共 41 行）。
 
@@ -23,7 +23,7 @@
 
 | # | 接口签名 | A/B/C/D | 标准条款 | 语义要求 | 边界 / 近似说明 | 异常保证 | 复杂度 | 测试用例 | 已覆盖 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `cxx14::pair<T1,T2>`（`first_type`/`second_type`/`first`/`second`） | A | [pair] 20.3.2 | 两个公开元素，类型/顺序严格 | — | 元素各自保证 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)` | `[x]` |
+| 1 | `cxx14::pair<T1,T2>`（`first_type`/`second_type`/`first`/`second`） | A | [pair] 20.3.2 | 两个公开元素，类型/顺序严格 | — | 元素各自保证 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, NonPolymorphicNonFinalTraitsMatchStd)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, DerivationAndOverrideFinalSemantics)` | `[x]` |
 | 2 | `pair()` 默认构造 | A（B 边界：约束） | [pair] 20.3.2 | 值初始化两个元素（C++98 `first()`/`second()`） | **已知差异 K1**：`is_default_constructible<pair<NoDef,int>>` 本库=1 / std=0（C++98 无法表达函数模板默认实参约束，头注释登记；用例中双向核对本库值=1 与 std 值=0） | 元素默认构造的异常透传 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Constructors)`；`unit/utility/pair_test.cpp:TEST(UtilityPair, TraitsConstraints)` | `[x]` |
 | 3 | `pair(param(T1), param(T2))` 二参构造（引用元素参数折叠为 `A&`） | A（B：类型折叠） | [pair] 20.3.2 | 逐元素构造；引用元素绑定原对象 | C++98 不能写 `const T1&` 再指望引用折叠（BUG-UTILITY-001 回归） | 元素构造异常透传 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Constructors)` | `[x]` |
 | 4 | `pair(const pair&)` 拷贝构造 | A（B：SFINAE 载体） | [pair] 20.3.2 | 逐元素拷贝；元素不可拷贝时重载不可行（traits=false） | C++11 `=default` 的 C++98 等价用条件形参表达（BUG-UTILITY-007 回归） | 元素拷贝异常透传 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Constructors)`；`unit/utility/pair_test.cpp:TEST(UtilityPair, TraitsConstraints)` | `[x]` |
@@ -35,16 +35,16 @@
 | 10 | `pair(const tag<U1>&, param(T2))` tag+值 构造 | B | 同上 | 首元素移动、次元素按值构造 | 同上；`emplace(move(k), v)` 形态 | — | O(1) | `unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, TagValueCtor)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)` | `[x]` |
 | 11 | `pair(param(T1), const tag<U2>&)` 值+tag 构造 | B | 同上 | 次元素移动、首元素按值构造 | 同上；`emplace(k, move(v))` 形态 | — | O(1) | `unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, TagValueCtor)` | `[x]` |
 | 12 | `pair(const std::pair<U1,U2>&)` std::pair 互操作构造 | B | 容器互操作扩展（C++14 中 std::pair 与 pair 同型，C++98 不是） | C++98 `std::make_pair` 结果可转成本库 pair（含 tag 载体的 move-only 键） | 元素可由源元素构造即可；implicit/explicit 细分无法忠实表达（统一隐式） | 元素构造异常 | O(1) | `unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, StdPairInteropCtor)` | `[x]` |
-| 13 | `void pair::swap(pair&)` | A（B：引用元素实现） | [pair] 20.3.2 / [pair.spec] | 交换两元素；引用元素时交换**所指对象的值** | 三拷贝实现必须用去引用临时量（BUG-UTILITY-003 回归：引用别名自赋值）；**元素移动能力分档**（FIND-UTILITY-001 修复，由 move 模块 `move_detail::swap_dispatch` 三档分派提供）：tag 构造+tag 赋值 → 三次 tag 移动；仅 tag 构造（explicit，如“显式 tag 构造 + 仅拷贝赋值”元素）→ `T tmp(move(a)); a=b; b=T(move(tmp));` 混合；否则拷贝三交换 —— 与 std 对等价真实移动类型的可用性一致 | 元素交换异常（基本保证，见 #15） | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Swap)`；`unit/utility/pair_test.cpp:TEST(UtilityPair, SwapExplicitTagCopyAssign)` | `[x]` |
+| 13 | `void pair::swap(pair&)` | A（B：引用元素实现） | [pair] 20.3.2 / [pair.spec] | 交换两元素；引用元素时交换**所指对象的值** | 三拷贝实现必须用去引用临时量（BUG-UTILITY-003 回归：引用别名自赋值）；**元素移动能力分档**（FIND-UTILITY-001 修复，由 move 模块 `move_detail::swap_dispatch` 三档分派提供）：tag 构造+tag 赋值 → 三次 tag 移动；仅 tag 构造（explicit，如“显式 tag 构造 + 仅拷贝赋值”元素）→ `T tmp(move(a)); a=b; b=T(move(tmp));` 混合；否则拷贝三交换 —— 与 std 对等价真实移动类型的可用性一致 | 元素交换异常（基本保证，见 #15） | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Swap)`；`unit/utility/pair_test.cpp:TEST(UtilityPair, SwapExplicitTagCopyAssign)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PairWithFinalTypesInterop)` | `[x]` |
 | 14 | `cxx14::swap(pair<T1,T2>&, pair<T1,T2>&)` 非成员 | A | [pair] 20.3.2 / [utility.swap] | 转发成员 swap | — | 同 #13 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Swap)` | `[x]` |
-| 15 | `tuple_size<pair<T1,T2>>::value == 2` | A | [pair.astuple] / [tuple.helper] | 常量 2 | — | 不抛 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)` | `[x]` |
-| 16 | `tuple_element<0/1, pair<T1,T2>>::type` | A | [pair.astuple] / [tuple.helper] | 分别 `T1`/`T2` | 引用元素折叠由 pair 的元素类型直接给出 | 不抛 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)` | `[x]` |
+| 15 | `tuple_size<pair<T1,T2>>::value == 2` | A | [pair.astuple] / [tuple.helper] | 常量 2 | — | 不抛 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PairAndTupleFinalInterop)` | `[x]` |
+| 16 | `tuple_element<0/1, pair<T1,T2>>::type` | A | [pair.astuple] / [tuple.helper] | 分别 `T1`/`T2` | 引用元素折叠由 pair 的元素类型直接给出 | 不抛 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, TypesAndTupleInterface)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PairAndTupleFinalInterop)` | `[x]` |
 | 17 | `get<I>(pair&)`（I=0/1） | A | [pair.astuple] | 返回元素引用；引用元素折叠为自身 | BUG-UTILITY-001 回归（`__pair_lref`） | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, MutableReferences)`；`unit/utility/get_test.cpp:TEST(UtilityGet, ReferenceFolding)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, PairTagConstructionAndExchange)` | `[x]` |
 | 18 | `get<I>(const pair&)` | A | [pair.astuple] | 返回 const 元素引用 | — | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, ConstReferences)` | `[x]` |
 | 19 | `get<I>(const tag<pair<T1,T2>>&)` | B | [pair.astuple]（C++14 `get(pair&&)` 的 C++98 载体） | 返回 `tag<元素>`，可写穿原元素 | 平凡元素曾因 move() 返回值副本硬错（BUG-UTILITY-004 回归；tag 直接绑定成员左值） | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, TagGetTrivialElement)`；`unit/utility/get_test.cpp:TEST(UtilityGet, TagGetNonTrivialElement)` | `[x]` |
 | 20 | `operator==/!=/</>/<=/>=`（pair） | A | [pair] 20.3.2 / [pair.spec] | 字典序：先 first，相等再 second；`==` 短路 | 比较函数返回 bool 的语义与 std 一致 | 元素比较异常透传 | O(1) | `unit/utility/pair_test.cpp:TEST(UtilityPair, Comparisons)` | `[x]` |
-| 21 | `cxx14::make_pair(T1,T2)` | A（B：C++98 按值 + 显式 tag） | [pairs] 20.3.3 | 按 `__decay_and_strip` 推导：数组/函数/顶层 cv decay，`reference_wrapper<T>` 解包为 `T&` | **B 边界 K2**：C++98 按值形参 → move-only 实参不可用（负向 `make_pair_move_only_rejected.cpp` 固定）；move-only 走 tag 载体 + std::make_pair 互操作（#12）。BUG-UTILITY-006 回归。 | 元素拷贝异常 | O(1) | `unit/utility/make_pair_test.cpp:TEST(UtilityMakePair, DecayRules)`；`unit/utility/make_pair_test.cpp:TEST(UtilityMakePair, ReferenceWrapperUnwrapping)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TupleElementsFlowThroughBindAndInvoke)` | `[x]` |
-| 22 | `piecewise_construct_t` / `piecewise_construct` | B | [pair] 20.3.2 / [pairs] 20.3 | 类型与常量对象可构造、可 ODK 使用 | 仅类型可用；pair 分段构造入口 **C 类不提供**（#23） | — | O(1) | `unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, PiecewiseConstructType)` | `[x]` |
+| 21 | `cxx14::make_pair(T1,T2)` | A（B：C++98 按值 + 显式 tag） | [pairs] 20.3.3 | 按 `__decay_and_strip` 推导：数组/函数/顶层 cv decay，`reference_wrapper<T>` 解包为 `T&` | **B 边界 K2**：C++98 按值形参 → move-only 实参不可用（负向 `make_pair_move_only_rejected.cpp` 固定）；move-only 走 tag 载体 + std::make_pair 互操作（#12）。BUG-UTILITY-006 回归。 | 元素拷贝异常 | O(1) | `unit/utility/make_pair_test.cpp:TEST(UtilityMakePair, DecayRules)`；`unit/utility/make_pair_test.cpp:TEST(UtilityMakePair, ReferenceWrapperUnwrapping)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TupleElementsFlowThroughBindAndInvoke)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PairWithFinalTypesInterop)` | `[x]` |
+| 22 | `piecewise_construct_t` / `piecewise_construct` | B | [pair] 20.3.2 / [pairs] 20.3 | 类型与常量对象可构造、可 ODK 使用 | 仅类型可用；pair 分段构造入口 **C 类不提供**（#23） | — | O(1) | `unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, PiecewiseConstructType)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, NonPolymorphicNonFinalTraitsMatchStd)` | `[x]` |
 | 23 | `pair` piecewise 构造 `pair(piecewise_construct_t, tuple<..>, tuple<..>)` | **C** | [pair] 20.3.2 / [pairs] 20.3 | C++98 无变参模板与 tuple 解包，不能诚实模拟 | 显式不提供 | — | — | `negative/utility/pair_piecewise_ctor_not_provided.cpp`（NEG-EXPECT 命中） | `[x]` |
 | 24 | `cxx14::exchange(T&, const T&)` | A（B：C++98 近似） | [utility.exchange] | 返回旧值、把新值赋给对象；自交换保护 | 移动/拷贝分派走 `move_traits`；C++14 `exchange(T&,U&&)` 的转发面用 #25 载体承载 | 拷贝/移动/赋值异常按 `move_traits` 契约 | O(1) | `unit/utility/exchange_test.cpp:TEST(UtilityExchange, ValueSemantics)`；`unit/utility/exchange_test.cpp:TEST(UtilityExchange, OracleMatchesStd)` | `[x]` |
 | 25 | `cxx14::exchange(T&, const tag<T>&)` | B | [utility.exchange]（C++14 转发形态的 C++98 载体） | 旧值经 `rvalue<T>` 载体交付（move-only 可用），新值 tag 移动赋值 | 自交换（new_value 即 obj）只搬旧值不再赋值；**pair 支持**（FIND-UTILITY-002 修复）：pair 新增 `pair(const tag<pair>&)` tag 移动构造（逐元素 tag 移动/拷贝回退、引用元素绑定同一 referent）与 `pair& operator=(const tag<pair>&)` tag 移动赋值（元素 tag 赋值优先、否则拷贝赋值）→ move-only 元素 pair 与“explicit tag 构造 + 仅拷贝赋值”元素 pair 均可 exchange；元素既不可 tag 赋值也不可拷贝赋值时与 std 一样编译失败 | 元素 tag 移动异常透传 | O(1) | `unit/utility/exchange_test.cpp:TEST(UtilityExchange, TagCarrierMoveOnly)`；`unit/utility/exchange_test.cpp:TEST(UtilityExchange, PairTagCarrier)`；`unit/utility/pair_tag_test.cpp:TEST(UtilityPairTag, TagMoveCtorAndAssign)`；`unit/cxx14/umbrella_order_test.cpp:TEST(UmbrellaOrder, PairTagPathAvailableUnderUmbrellaFirstOrder)` | `[x]` |
@@ -54,15 +54,15 @@
 | 29 | `cxx14::declval<T>()` | B | [utility.declval] | 仅声明不定义，只能进未求值上下文；`declval<T>()` → `T&`，`declval<void>()` → `void` | C++14 返回 `T&&`（xvalue）；C++98 统一给左值引用（引用类型先剥引用再加 &，防引用的引用） | 未定义（未求值） | O(1) | `unit/utility/exchange_test.cpp:TEST(UtilityExchange, ReferenceCollapsing)` | `[x]` |
 | 30 | `cxx14::swap(T&,T&)`（类/联合） | B | [utility.swap] | 类/联合类型三交换 | **B 边界 K3**：标量/指针不参与重载（避免与宿主 `std::swap` 二义）——负向 `swap_scalar_boundary.cpp` 固定 | 元素交换异常 | O(1) | `unit/utility/exchange_test.cpp:TEST(UtilityExchange, Reachability)` | `[x]` |
 | 31 | `cxx14::swap(T(&)[N], T(&)[N])` | A | [utility.swap] | 逐元素交换；const/volatile 元素数组不参与 | — | 元素交换异常 | O(N) | `unit/utility/exchange_test.cpp:TEST(UtilityExchange, Reachability)` | `[x]` |
-| 32 | `integer_sequence<T, TL>`（`value_type`/`size`） | B | [intseq] 20.5 | `value_type=T`；长度可读；元素类型为 `integral_constant<T, 值>` | C++14 `T...` 值包 → C++98 第二形参“序列编码”（惰性区间或 typelist）；`size()` 函数 → `size` 静态数据成员 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TypeContracts)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, SeqAtValues)` | `[x]` |
-| 33 | `make_integer_sequence<T, N>`（`type`/`__type`） | B | [intseq] 20.5 | 序列 0..N-1；`_Tp _Num` 形参（与 GCC 6.4 一致） | alias template → struct + `type`/`__type`；**越界/负长度拒绝**（负向 `make_integer_sequence_out_of_range/negative_length.cpp`）；大 N 见 #38 | 不抛 | O(1) 实例化深度（惰性区间） | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, Boundaries)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)` | `[x]` |
-| 34 | `index_sequence<TL>` | B | [intseq] 20.5 | 元素类型 `size_t` 的整数序列 | 同上（继承 `integer_sequence<size_t,TL>`） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TypeContracts)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)` | `[x]` |
-| 35 | `make_index_sequence<N>`（`type`/`__type`） | B | [intseq] 20.5 | 0..N-1 的 index 序列 | 同上；N=0/1/64/255/16384 边界已测 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, Boundaries)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)` | `[x]` |
-| 36 | `index_sequence_for<TL>`（`type`/`__type`） | B | [intseq] 20.5 | 长度 = 类型表元素数（0/1/3 边界） | C++14 类型包 → C++98 typelist 形参；**mutation 存活点回归**：`type` 与 `__type` 两个名字都测（§5 M6） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, IndexSequenceFor)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)` | `[x]` |
+| 32 | `integer_sequence<T, TL>`（`value_type`/`size`） | B | [intseq] 20.5 | `value_type=T`；长度可读；元素类型为 `integral_constant<T, 值>` | C++14 `T...` 值包 → C++98 第二形参“序列编码”（惰性区间或 typelist）；`size()` 函数 → `size` 静态数据成员 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TypeContracts)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, SeqAtValues)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, NonPolymorphicNonFinalTraitsMatchStd)` | `[x]` |
+| 33 | `make_integer_sequence<T, N>`（`type`/`__type`） | B | [intseq] 20.5 | 序列 0..N-1；`_Tp _Num` 形参（与 GCC 6.4 一致） | alias template → struct + `type`/`__type`；**越界/负长度拒绝**（负向 `make_integer_sequence_out_of_range/negative_length.cpp`）；大 N 见 #38 | 不抛 | O(1) 实例化深度（惰性区间） | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, Boundaries)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PiecewiseTagAndFinalSequences)` | `[x]` |
+| 34 | `index_sequence<TL>` | B | [intseq] 20.5 | 元素类型 `size_t` 的整数序列 | 同上（继承 `integer_sequence<size_t,TL>`） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TypeContracts)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, NonPolymorphicNonFinalTraitsMatchStd)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, DerivationAndOverrideFinalSemantics)` | `[x]` |
+| 35 | `make_index_sequence<N>`（`type`/`__type`） | B | [intseq] 20.5 | 0..N-1 的 index 序列 | 同上；N=0/1/64/255/16384 边界已测 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, Boundaries)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PiecewiseTagAndFinalSequences)` | `[x]` |
+| 36 | `index_sequence_for<TL>`（`type`/`__type`） | B | [intseq] 20.5 | 长度 = 类型表元素数（0/1/3 边界） | C++14 类型包 → C++98 typelist 形参；**mutation 存活点回归**：`type` 与 `__type` 两个名字都测（§5 M6） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, BothAliasNames)`；`unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, IndexSequenceFor)`；`integration/tuple_invoke_test.cpp:TEST(TupleInvokeChain, TypelistDrivenConstructionAndIndexSequences)`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PiecewiseTagAndFinalSequences)` | `[x]` |
 | 37 | `seq_at<TL, I>::value` | B | [intseq] 20.5（C++14 无对应具名接口，展开/结构化访问的 C++98 载体） | 第 I 个元素值（越界无匹配 = 硬错） | 越界负向 `index_sequence_out_of_range.cpp`；元素 `value_type` 可读 | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, SeqAtValues)`；`integration/xintegration_utility_traits_variadic_test.cpp:TEST(IntegrationUtilityTraitsVariadic, TypeTraitsTypelistAndIndexSequence)` | `[x]` |
 | 38 | `tuple_size`/`tuple_element` for 序列编码 | B | [intseq] 20.5 / [tuple.helper] | 标准未给 integer_sequence 提供 tuple_size 特化；本库为自有编码提供 `tuple_size/_Index_range` 读取（长度/第 I 元素类型） | C++98 适配层扩展（B 类） | 不抛 | O(1) | `unit/utility/index_sequence_test.cpp:TEST(UtilityIndexSequence, TupleInterfaceExtensions)` | `[x]` |
 | 39 | `make_index_sequence<N>` 大 N 可编译性 | B（P1 回归） | [intseq] 20.5 复杂度 | 默认 `-ftemplate-depth` 下 N=16384 可用（std 同规模） | BUG-UTILITY-005 回归：旧实现 O(N) 深度（GCC≥897 硬错 / clang-18 N=1024 ICE）；现惰性区间 O(1)。实测 N=65536 仍 0.18s/109MB | 不抛 | O(1) 实例化深度 | `unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, DefaultDepth16384)`；`unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, WrappedSequence16384)`；`unit/utility/index_sequence_large_test.cpp:TEST(UtilityIndexSequenceLarge, SeqAtMiddle)` | `[x]` |
-| 41 | `get<T>(pair&)` / `get<T>(const pair&)` 按类型取元素（1.0.7 A 复审补：1.0.3 分类 4 行 reference_only/signature_mismatch 曾缺面） | A | [pair.astuple] 20.3.2/4-7 | T 在 pair 中恰出现一次时返回该元素引用（const pair 为 const 引用；引用元素折叠为自身）；出现两次时二义（与 std 同为编译期错误） | C++14 右值形态 `get<T>(pair&&)` 的 C++98 载体未提供（B 类，登记于 tuple #37 同族；用 `get<T>(tag<pair>)`/get<I> 表达）；C++98 无 alias template，本实现用 `__pair_lref`/`__pair_param` 折叠引用元素 | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, ByTypePairForms)`；负向 `negative/utility/get_type_ambiguous_pair.cpp` | `[x]` |
+| 41 | `get<T>(pair&)` / `get<T>(const pair&)` 按类型取元素（1.0.7 A 复审补：1.0.3 分类 4 行 reference_only/signature_mismatch 曾缺面） | A | [pair.astuple] 20.3.2/4-7 | T 在 pair 中恰出现一次时返回该元素引用（const pair 为 const 引用；引用元素折叠为自身）；出现两次时二义（与 std 同为编译期错误） | C++14 右值形态 `get<T>(pair&&)` 的 C++98 载体未提供（B 类，登记于 tuple #37 同族；用 `get<T>(tag<pair>)`/get<I> 表达）；C++98 无 alias template，本实现用 `__pair_lref`/`__pair_param` 折叠引用元素 | 不抛 | O(1) | `unit/utility/get_test.cpp:TEST(UtilityGet, ByTypePairForms)`；负向 `negative/utility/get_type_ambiguous_pair.cpp`；`cxx14/utility/utility_cxx14_virtual_final_test.cpp:TEST(UtilityCxx14VirtualFinal, PairWithFinalTypesInterop)` | `[x]` |
 | 40 | `cxx14::rel_ops` | **D** | [function.objects] rel_ops（C++20 移除） | 显式不提供（命名空间不存在） | 负向 `rel_ops_not_provided.cpp` 固定 | — | — | `tests/negative/utility/rel_ops_not_provided.cpp`（NEG-EXPECT 命中） | `[x]` |
 
 > 说明：`tag<T>`/`rvalue<T>`/`move_traits<T>`/`is_trivial_for_move` 是 move 模块公开的 C++98 载体设施（非标准 [utility] 接口），其契约归 move 模块；本模块只在 #9–#12/#19/#25/#26/#28 的 B 行中作为“载体语义”引用并做可观察断言。
@@ -72,7 +72,7 @@
 > **历史记录**：旧 `tests/unit/utility/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module utility`）。
 
-## 3. 负向测试清单（12 条，g++ 15.2 与 clang++ 22.1 均 PASS）
+## 3. 负向测试清单（18 条，g++ 15.2 与 clang++ 22.1 均 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -88,8 +88,14 @@
 | 10 | `rel_ops` D 类不提供 | `rel_ops_not_provided.cpp` | `has not been declared\|is not a member\|no member named` | 编译失败 |
 | 11 | 标量 swap 不在本库重载（登记 B 边界 K3） | `swap_scalar_boundary.cpp` | `no matching function\|no match for` | 编译失败 |
 | 12 | 按类型 `get<T>(pair)` 的 T 出现两次 → 二义（C++14 同） | `get_type_ambiguous_pair.cpp` | `ambiguous\|no matching (function\|constructor)\|no match for` | 编译失败 |
+| 13 | 1.1.7：`override` 只能标虚函数；`cxx14::pair` 无虚函数（A 类非多态契约） | `neg_cxx14_pair_override_not_virtual.cpp`（`NEG-STD: c++14`） | `marked .override.\|does not override\|did not override\|override specifier\|only virtual member functions can be marked` | 编译失败（C++14 档） |
+| 14 | 1.1.7：`pair` 非多态——元素为 final 多态类也不使 `pair` 成为多态类型（`dynamic_cast` 源类型须多态） | `neg_cxx14_pair_polymorphic_with_final_element.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
+| 15 | 1.1.7：`piecewise_construct_t` 非多态（`dynamic_cast` 边界） | `neg_cxx14_piecewise_construct_tag_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
+| 16 | 1.1.7：`integer_sequence` 非多态（`dynamic_cast` 边界） | `neg_cxx14_integer_sequence_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
+| 17 | 1.1.7：`index_sequence` 非多态（`dynamic_cast` 边界） | `neg_cxx14_index_sequence_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
+| 18 | 1.1.7：`tuple_size<pair>` 非多态（`dynamic_cast` 边界） | `neg_cxx14_tuple_size_pair_polymorphic.cpp`（`NEG-STD: c++14`） | `not polymorphic` | 编译失败（C++14 档） |
 
-命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`、`--cxx clang++`：1.1.6 复核 12 个 TU 双编译器均 PASS（12/12；历史 2026-12-11 曾记 11/11，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
+命令：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility`、`--cxx clang++`：1.1.7 复核 18 个 TU 双编译器均 PASS（18/18；1.1.6 复核 12/12；历史 2026-12-11 曾记 11/11，需预建 `--out` 子目录，见报告 §5 基线工具问题）。
 
 ## 4. 覆盖率记录（公开接口口径，v1.1 结构化例外口径）
 
@@ -132,13 +138,14 @@
 
 - [x] 公开头文件逐个列尽（2 个公开头 × 41 个接口/行为行；`grep` 枚举 `template`/`struct`/`inline` 无遗漏）
 - [x] A 类等价验证；B 类边界/已知差异登记并测试；C/D 类有负向用例（#23 piecewise C、#40 rel_ops D）
-- [x] 每契约簇有 gtest 断言（1.1.6 复核基线：`tests/unit/utility/` **12 个 TU / 68 个 TEST**，`tests/cxx14/utility/` **3 个 TU / 11 个 TEST**；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
+- [x] 每契约簇有 gtest 断言（1.1.7 复核基线：`tests/unit/utility/` **12 个 TU / 68 个 TEST**，`tests/cxx14/utility/` **4 个 TU / 16 个 TEST**；无恒真、无运行时跳过、无 detail include —— `test_purity --gate` PASS）
 - [x] oracle 双标准差分 4 组（pair/make_pair/exchange/index_sequence），已知差异 K1 双向核对
-- [x] `tests/negative/utility/` 12 条负向用例，NEG-EXPECT 措辞无关（1.1.6 复核 g++/clang++ 双编译器 12/12 PASS，未改负向资产；当前 12 个 TU 见 §3）
+- [x] `tests/negative/utility/` 18 条负向用例（1.1.7 新增 6 条 `NEG-STD: c++14`），NEG-EXPECT 措辞无关（1.1.7 复核 g++/clang++ 双编译器 18/18 PASS；当前 18 个 TU 见 §3）
 - [x] `coverage_report.py --module utility --gate` PASS（line 22/22=100%，branch 0/0；无数据头与结构性不可达已登记 §4/§6）
 - [x] mutation 证据 9 条（7 断言级 KILLED + 2 构建级 KILLED；含 1 条 SURVIVED→补测→KILLED 闭环）
-- [x] `ctest -L cxx14_module_utility` 历史 7/7 PASS；1.1.6 复核：新 cxx14 TU 4/4 PASS（g++/clang++）、既有 cxx14 7/7 PASS（g++/clang++），unit 12 TU / 68 TEST 未在 1.1.6 重跑（见 §11）；`test_purity --gate` PASS
+- [x] `ctest -L cxx14_module_utility` 历史 7/7 PASS；1.1.7 复核（`/tmp/cxx14-117-worker1` 严格档）：`ctest -R utility` **20/20 PASS**（unit 12 + cxx14 4 + regression 3 + integration 1；新 cxx14 TU 5/5 PASS，g++ 与 clang++ 均 PASS）；`test_purity --gate` PASS
 - [x] 报告 `test-rewrite-utility.md`（git 历史归档）说明已覆盖/未覆盖（含理由）/边界/验证证据/两套覆盖率数字
+- [x] 1.1.7 接口属性族（task-180）：`tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（5 TEST / 104 处静态断言 / 14 条契约标记）锁定非多态/非 final trait 对拍、final 类型与 `pair`/序列/tuple 互操作、`piecewise_construct`、用户派生 `override`/`final` 语义；负向 6 条锁定 `override` 非虚函数与 `dynamic_cast` 非多态边界（`NEG-STD: c++14`）；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.7/utility.md`
 
 ## 9. 1.0.5 B 类边界复核（task-26）
 
@@ -191,3 +198,83 @@
 - 新增 `tests/cxx14/utility/utility_cxx14_constexpr_test.cpp`（332 行；4 TEST / 45 `static_assert`）；`tests/cxx14/utility/` 合计 3 TU / 11 TEST。
 - 修复后 g++ 15.2.0 / clang++ 22.1.2 严格档 0 告警：新 TU 4/4 PASS、既有 cxx14 7/7 PASS；C++98 严格档探针（含运行期冒烟）与 C++11 冒烟探针 PASS；purity/contract/includes/license/layout/platform 门禁 PASS。
 - 既有 `tests/unit/utility/` 12 TU / 68 TEST 双编译器 C++98 全 PASS；负向 12/12 双编译器 PASS；未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；GCC 6.4 实机未跑（仅源码对拍）。
+
+## 12. 1.1.7 接口属性族复核（task-180）
+
+> 范围依据：`接口属性审查范围.md` §4（属性族 `virtual`/`override`/`final`；§4.2 utility 行：`无 virtual/override/final 代码；pair 实体 detail/container/pair.hpp:563 无继承用户类型`；§4.4 内部 final 候选、§4.5 共享拆分）；`docs/1.1.7计划书.md` utility 行（`契约/门禁/审计；报告；确认 pair 与 tuple 的 final 互操作不回归（pair 非多态） | N/A | 0.25`）；`docs/铁面测试规范.md`；`tests/cxx14/README.md`。基线：`ver117/integration`（自 `main e282d19b` 切出；`1.1.6` 已发布）；T0 `override_spec.hpp`（`CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL`，task-161）与 T1 `NEG-STD: c++14`（task-162）已落地。
+
+### 12.1 审计结论（P0 / P1 / P1-B / P2）
+
+| 类别 | 结论 | 说明 |
+|---|---|---|
+| P0 | **0 项** | utility 无 `virtual`/`override`/`final` 关键字、无用户声明析构、无公开多态类；`include/cxx14/utility/**` 与 `detail/container/pair.hpp` 均 0 改动；无需修复 |
+| P1 / P1-B | **0 项** | 无公开多态类/虚析构/覆盖/异常规范新增；无新增 B 边界 |
+| P2 | **2 项（本轮已闭环）** | ① 用户 final 类型与 `pair`/序列/tuple 互操作、非多态编译期边界：新增 1 个正向 TU（5 TEST / 104 `static_assert`）与 6 条 `NEG-STD: c++14` 负向；② 契约计数/§3/§8/§12 与 `docs/验证/1.1.7/utility.md` 同步 |
+| B 类 | 0 新增 | 1.1.6 既有 B 边界（#13/#19/#21/#22/#25/#26/#28/#29/#30/#32–#39 及 K1–K5）全部保持 |
+| C 类 | 0 变更 | `is_final` 维持不提供（C 类，type_traits C25）；utility 不新增公开 `is_final`；piecewise 构造 C 类（#23）、rel_ops D 类（#40）不变 |
+
+### 12.2 审计证据（文件:行）
+
+- 关键字扫描：`grep -rnE "virtual|override|final|__is_final|CXX14_DETAIL_IS_FINAL" include/cxx14/utility/ include/cxx14/detail/container/pair.hpp` → **0 行**。
+- 公开类与继承边（全部非多态、无用户声明析构、无虚函数）：
+  - `include/cxx14/utility/utility.hpp:80` `tuple_size<pair<_Tp1,_Tp2>> : public integral_constant<size_t,2>`（#15；公开继承边）。
+  - `include/cxx14/utility/index_sequence.hpp:164` `index_sequence<_TL> : integer_sequence<size_t,_TL>`（#34；公开继承边）。
+  - `include/cxx14/utility/index_sequence.hpp:125-126` `tuple_size<detail::_Index_range<...>> : integral_constant<size_t,_Num>`（#38；detail 编码）。
+  - `include/cxx14/utility/index_sequence.hpp:88` `_Seq_negative : integral_constant<bool,...>` 与 `include/cxx14/detail/container/pair.hpp:530-550` 等 trait 辅助结构继承 `integral_constant`/`true_type`/`false_type`（非多态 trait，非公开接口）。
+  - `include/cxx14/detail/container/pair.hpp:563` `struct pair` 无基类、无虚函数；`make_pair`/比较六件套/`get` 为自由函数或非虚成员；`pair::swap` 非虚；`piecewise_construct_t`（`include/cxx14/utility/utility.hpp:69-72`）空标签、无虚函数、非 final。
+  - 用户 final 类型互操作：`pair<final_value, final_poly>` 可构造/移动/赋值/`swap`/`cx::swap`/`exchange`/比较/`get<I>`/`get<T>`；`pair` 自身仍非多态、无虚析构；`tuple_size<pair>` 非多态；`integer_sequence`/`index_sequence` 非多态；`final_derived_pair final : derived_pair` 覆盖 `kind()` 正常（C++14 `override`/`final` 语言语义；utility 头 0 使用 `CXX14_DETAIL_*`）。
+- `-Wsuggest-override`：utility-only TU（含 `pair`/序列/final 夹具与用户派生覆盖）在 g++ 15.2 与 clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Wsuggest-override` 下 **0 条告警、rc=0**。
+- 内部 final 候选（范围 §4.4）：utility 0 个；不涉及 smart_ptr/future 内部类 final 标定。
+- `is_final`：utility 不提供公开 `is_final`（C 类）；头内不引用 `__is_final`/`CXX14_DETAIL_IS_FINAL`（0 处）；由 type_traits 契约 C25 与本报告 §5 边界覆盖。
+- 跨模块：`pair` 定义位于 `detail/container/pair.hpp`（1.1.6 起 utility 负责其公开语义；范围 §5 列 utility 拥有 pair 语义）；本轮 0 改动；`tuple.hpp` 的 final 空元素 EBO 修复（task-172，`include/cxx14/tuple/tuple.hpp:884`）不改变 pair 互操作——新 TU 覆盖 `pair<final_value, final_poly>` ↔ `tuple<final_poly, final_value>` 的构造/`get` 互操作。
+
+### 12.3 测试变更
+
+- 新增 `tests/cxx14/utility/utility_cxx14_virtual_final_test.cpp`（559 行；5 TEST / 104 `static_assert` / 95 EXPECT-ASSERT / 14 `CONTRACT` 标记）：
+  - `TEST(UtilityCxx14VirtualFinal, NonPolymorphicNonFinalTraitsMatchStd)`：`pair`/`piecewise_construct_t`/`integer_sequence`/`index_sequence`/`tuple_size<pair>` 的 `is_polymorphic`/`has_virtual_destructor`/`is_abstract`/`is_final`/`is_empty`/`is_standard_layout` 与 std 逐值对拍；`!is_final<pair>` 实现选择断言。
+  - `TEST(UtilityCxx14VirtualFinal, PairWithFinalTypesInterop)`：`pair<final_value,final_poly>`/`pair<final_value,final_value>` 构造、拷贝/移动、赋值、`swap`/`cx::swap`/`exchange`、比较、`get<I>`/`get<T>`、`std::pair` 互操作。
+  - `TEST(UtilityCxx14VirtualFinal, PairAndTupleFinalInterop)`：`pair<final_value,final_poly>` 与 `tuple<final_poly,final_value>` 互转/构造/`get`；`tuple_size`/`tuple_element`。
+  - `TEST(UtilityCxx14VirtualFinal, PiecewiseTagAndFinalSequences)`：`piecewise_construct_t` 与 `piecewise_construct` 常量对象；`make_integer_sequence<int,3>`/`integer_sequence`/`make_index_sequence`/`index_sequence`/`index_sequence_for<typelist<final...>>`/`seq_at`；final 类型编码。
+  - `TEST(UtilityCxx14VirtualFinal, DerivationAndOverrideFinalSemantics)`：`derived_pair : pair<int,long>`（虚析构 + `virtual int kind()`）与 `final_derived_pair final : derived_pair`（`override`）；`final` 类不可作基类由负向锁定；`pair` 仍非多态。
+  - 断言口径：`is_standard_layout`/`is_empty`/`is_final` 与宿主 `std` 对拍；不写宿主实现定义字节数；`pair` 自身 `!is_polymorphic`/`!has_virtual_destructor`/`!is_abstract`/`!is_final` 为实现选择断言（与 GCC 6.4 对齐）；`final_value_pair` 的 standard-layout 与 std 对拍。
+- 新增 6 条负向（`tests/negative/utility/`，全部 `NEG-STD: c++14`、`NEG-EXPECT` 措辞无关）：
+  - `neg_cxx14_pair_override_not_virtual.cpp`（`pair` 非虚成员不能 `override`）
+  - `neg_cxx14_pair_polymorphic_with_final_element.cpp`（final 多态元素不使 `pair` 多态）
+  - `neg_cxx14_piecewise_construct_tag_polymorphic.cpp`
+  - `neg_cxx14_integer_sequence_polymorphic.cpp`
+  - `neg_cxx14_index_sequence_polymorphic.cpp`
+  - `neg_cxx14_tuple_size_pair_polymorphic.cpp`
+- 既有测试未删/未弱化/未跳过：`tests/cxx14/utility/` 既有 3 TU/11 TEST、`tests/unit/utility/` 12 TU/68 TEST、`tests/regression/utility/` 3 TU、`tests/integration/xintegration_utility_traits_variadic_test` 全部 PASS（§12.5）。
+
+### 12.4 B 类 / C 类边界
+
+- 本轮无新增 B 类边界；1.1.6 的 B 边界（K1–K5 与 #13/#19/#21/#22/#25/#26/#28/#29/#30/#32–#39）不变。
+- C 类：`is_final` 明确不提供（lead 确认，type_traits C25 登记）；utility 不新增公开 `is_final`、不伪装 `false_type`；负向用 `dynamic_cast` 语义（非多态）而非 `is_final`，避免依赖不提供的特征。
+- C++98/C++11 档：utility 头 0 使用 `CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL`，T0 宏变化不影响本模块；header-only 10/10（§12.5）。C++98 无 `final`/`override` 关键字，1.1.7 正向/负向用例均 C++14 档（`tests/cxx14` 与 `NEG-STD: c++14`）；C++98 既有 unit 68 TEST 保持 PASS。
+- `pair` 与 `tuple` final 互操作：`pair` 非多态、无基类继承用户类型；`pair<final_value, final_poly>` 的 `pair` 自身非多态且非 final；`tuple` 侧 EBO 修复（`tuple.hpp:884`）与 `pair` 的 `tuple_size`/`tuple_element`/`get` 无冲突；新 TU 锁互操作。
+
+### 12.5 验证命令与真实结果
+
+环境：`/home/wpx/桌面/tmp/cxx14-111-base`（`ver117/integration`），独立目录 `/tmp/cxx14-117-worker1`；g++ 15.2.0 / clang++ 22.1.2；gtest 1.8.1 源编译（`-isystem`）；严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors`。
+
+| # | 命令/探针 | 结果 |
+|---|---|---|
+| 1 | `cmake -S . -B /tmp/cxx14-117-worker1 -G Ninja -DCMAKE_BUILD_TYPE= -DCMAKE_CXX_FLAGS="-O2 -Wall -Wextra -Werror -pedantic-errors -g"` | rc=0（1.7s configure；纳入新增 TU 与负向目录） |
+| 2 | `ninja` 构建 utility 相关 20 目标（unit 12 + cxx14 4 + regression 3 + integration 1） | 全编译 0 告警 rc=0 |
+| 3 | `ctest -R "utility" --output-on-failure`（严格档构建目录） | **20/20 PASS**（`cxx14_module_utility` 19 项 + integration 1 项；4 cxx14 TU 全 PASS，含新 TU 5/5） |
+| 4 | 新 TU 直编译 g++/clang++ `-std=c++14` 严格档 + gtest | 两编译器 0 告警 rc=0；运行 **5/5 PASS**（各 5 tests） |
+| 5 | 负向：`python3 tools/run_negative_tests.py --repo . --cxx g++ --module utility --jobs 2`；同 `--cxx clang++` | 两编译器均 **18 项 PASS、FAIL 0**（12 既有 + 6 新 `NEG-STD: c++14`） |
+| 6 | header-only：仅 `#include <cxx14/utility/utility.hpp>` × g++/clang++ × `{c++98,c++11,c++14,c++17,c++20}` 严格档 | **10/10 PASS** |
+| 7 | `-Wsuggest-override` 探针（utility-only TU 含 final/override 夹具，g++/clang++ `-std=c++14`，另加 `-Werror`） | **0 条告警**；`-Werror` rc=0（两编译器） |
+| 8 | 门禁：`python3 tools/test_purity.py --module utility`；`check_test_includes.py --repo .`；`check_license_headers.py --repo .`；`check_contract_refs.py --repo . --module utility`；`platform_guard.py --repo .`；`git diff --check`（utility 写域） | purity **16/16 PASS**；includes PASS（1305 条 cxx14 include，0 细粒度/detail）；license bad=0（total=1016）；契约 **5/5 PASS**（39 条 A/B 行、172 标记/18 文件）；platform **10 项 FAIL 0**；diff --check rc=0 |
+| 9 | 审计扫描：`grep -rnE "virtual|override|final|__is_final|CXX14_DETAIL_IS_FINAL" include/cxx14/utility/ include/cxx14/detail/container/pair.hpp`；继承边枚举 | 0 行；继承边仅 §12.2 所列非多态 trait/接口 |
+| 10 | 写域 diff：`git status --short` / `git diff --stat` | 库实现头 **0 改动**；新增 `utility_cxx14_virtual_final_test.cpp` 559 行 + 6 负向；`docs/test-contract/utility.md` 同步；`docs/验证/1.1.7/utility.md` 新增 |
+
+未执行/未覆盖：GCC 6.4 实机（仅源码对照）、MSVC/多机矩阵、`-m32`、全量 `build-1.1.7`/ctest（由集成统一执行）、覆盖率门禁（本任务不改实现，覆盖率口径沿用 1.1.6；`coverage_report.py` 未在本轮重跑）。
+
+### 12.6 跨模块登记与残余风险
+
+- 无共享平台/根文档/CMake/tools/version 改动；无越界写域；未 commit/未切分支/未建 worktree。
+- 与 tuple 的互操作：`tuple` 1.1.7 EBO 修复（task-172）在 `include/cxx14/tuple/tuple.hpp:884`；本模块只读引用，不改 tuple 写域；新 TU 以公开 `pair`/`tuple` 互操作锁定不回归。
+- 与 container 的写域：`pair` 实体在 `detail/container/pair.hpp`（1.1.6 起 utility 公开语义；范围 §5 列 utility 拥有 pair 语义）；本轮 0 改动，无冲突。
+- 残余风险：（a）`pair` 非多态/非 final 为库实现选择（与 GCC 6.4 对齐），非 C++ 标准强制；测试以 `!is_polymorphic` 等实现选择断言 + `-Wsuggest-override`/负向锁定，若未来库引入虚函数需同步本契约；（b）GCC 6.4/MSVC 未实机；（c）全量 ctest 由集成执行；（d）`is_final` 不提供（C 类）沿用既有决定。

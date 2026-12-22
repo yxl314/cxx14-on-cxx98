@@ -9,9 +9,9 @@
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
 | 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2868 行）、`include/cxx14/algorithm/numeric.hpp`（181 行）；共 **2** 个公开头（排除 `detail/`；合计 3049 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（22 个测试 TU + 1 个辅助 TU `exception_fallback_test_allocation.cpp` / **266 个 TEST**）；`tests/cxx14/algorithm/`（2 个 TU / **17 个 TEST**）；`tests/negative/algorithm/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-109）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/algorithm.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 属性族复核（task-109）**：契约 102 行（A 90 / B 3 / C 8 / D 1）；`tests/unit/algorithm/` 22 个测试 TU + 1 个辅助 TU / **266 TEST**；`tests/cxx14/algorithm/` 2 个 TU / **17 TEST**；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 测试目录 | `tests/unit/algorithm/`（22 个测试 TU + 1 个辅助 TU `exception_fallback_test_allocation.cpp` / **266 个 TEST**）；`tests/cxx14/algorithm/`（3 个 TU / **21 个 TEST**）；`tests/negative/algorithm/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/algorithm.md`；1.1.7 复核报告见 `docs/验证/1.1.7/algorithm.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）**：契约 102 行（A 90 / B 3 / C 8 / D 1）；`tests/unit/algorithm/` 22 个测试 TU + 1 个辅助 TU / **266 TEST**；`tests/cxx14/algorithm/` 3 个 TU / **21 TEST**；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 90 行、B 类 3 行、C 类 8 行、D 类 1 行（共 102 行）；1.0.5 复核把 #79/#80 `min`/`max` 两值形态由 B 升 A（见 §9）；1.1.6 复核把 #84 `minmax` 两值形态由 B 升 A（见 §11）。
 
@@ -133,7 +133,7 @@
 > **历史记录**：旧 `tests/unit/algorithm/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module algorithm`）。
 
-## 3. 负向测试清单（11 条，g++ 15.2 全部 PASS）
+## 3. 负向测试清单（13 条，g++ 15.2 全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -148,8 +148,10 @@
 | 9 | sort 要求随机访问迭代器（forward 被拒绝） | `tests/negative/algorithm/neg_sort_forward_iterator.cpp` | `no matching function\|no match for .operator-\|invalid operands` | 编译失败（`NEG-LINE` 定位） |
 | 10 | min/max/minmax 的 initializer_list/三值形态（C++11 超出 C++98 可书写范围） | `tests/negative/algorithm/neg_minmax_initializer_list_not_provided.cpp` | `cannot be used as a function\|no matching function\|no match for` | 编译失败（`NEG-LINE` 定位；三值调用被解析到 3 参比较器重载后报实参不可调用） |
 | 11 | shuffle 引擎须非 const 左值（B 类边界，1.0.5 新增） | `tests/negative/algorithm/neg_algorithm_shuffle_temporary_engine.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|cannot bind` | 编译失败（`NEG-LINE` 定位；临时引擎不可绑定 `URNG&`） |
+| 12 | 内部类 `_Temporary_buffer` 拷贝构造/赋值私有（A 类：C++98 访问控制，1.1.7 新增；对应 `stable_sort`/`inplace_merge` 归并缓冲内部类） | `tests/negative/algorithm/neg_algorithm_temporary_buffer_copy.cpp` | `is private\|within this context\|private constructor\|cannot access` | 编译失败（`NEG-LINE` 定位；拷贝 C++98 档） |
+| 13 | 同上，C++14 档访问控制不回退（1.1.7 新增，`// NEG-STD: c++14`） | `tests/negative/algorithm/neg_algorithm_temporary_buffer_copy_cxx14.cpp` | `is private\|within this context\|private constructor\|cannot access` | 编译失败（`NEG-LINE` 定位；拷贝 C++14 档） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 11/11 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 13/13 PASS（g++；1.1.7 复测含 clang++ 13/13）。
 
 ## 4. 覆盖率记录（公开接口口径，v8.3 实测）
 
@@ -222,21 +224,21 @@
 ## 7. 已知差异 / 新发现缺陷
 
 1. **BUG-ALGORITHM-001（已修复，`HUNT-R1-C3-03` 复核）**：原缺陷为 cxx14 算法的 tag 分派拒绝宿主 `std::` 迭代器（`cxx14::find_end/reverse/rotate` 传 `std::vector/list` 迭代器编译失败），与 BUG-CONTAINER-SEQ-001 / 已修 BUG-ITERATOR-001 同族。现由 `include/cxx14/iterator/iterator.hpp` 的 `__host_iterator_tag` / `__iterator_category_of` 把宿主 `std::*_iterator_tag` 归一为 `cxx14::*_iterator_tag`，实测 84/84 个公开算法形态对 `std::vector<int>::iterator` 编译+运行通过（含 `find_end`/`reverse`/`rotate`）。旧「测试用自有 `tagged_iterator` 夹具避开该缺陷」的叙述已过时删除；契约 A 类「接受任意满足概念的迭代器」照常成立。**派生 tag 面（`HUNT-R2-B-01`）**：`iterator_category` **派生自** `std::*_iterator_tag` 的宿主迭代器（如 range-v3 的 `contiguous_iterator_tag : std::random_access_iterator_tag`）曾因 `__host_iterator_tag` 只用精确特化而在 12 个入口被拒；**已修复（`c05a58a`）**：按「派生自 std 迭代器类别的宿主迭代器按类别归一化」承诺（`__host_iterator_tag` 对类 tag 用 `cxx14::is_base_of` 逐级归一），回归 `tests/regression/iterator/hunt_r2_b_01_test.cpp`（12 入口编译+结果），详见 `iterator.md` §6-11。
-2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。（`minmax(2 值)` 自 1.1.1 起已返回 `pair<const T&,const T&>`，不属边界；1.1.6 已升 A，见 §11。）
+2. **B 类边界（文档化差异，非缺陷）**：`move/move_backward` 的 tag 载体（类元素须实现 tag 移动赋值；move-only 不支持，BUG-ALGO-009 已文档化 + 负向锁定）；`shuffle` 引擎接口为 `gen(n)`；`random_shuffle` D 类不提供；C++17 名字（clamp/sample/for_each_n/reduce/gcd/lcm/searcher）C 类不提供。（`minmax(2 值)` 自 1.1.1 起已返回 `pair<const T&,const T&>`，不属边界；1.1.6 已升 A，见 §11。）内部类 `_Temporary_buffer` 为归并缓冲实现细节：拷贝构造/赋值保持私有（C++98/C++14 双档负向锁定，1.1.7 见 §12），不承诺作为公开接口；`_Temporary_buffer` 不派生、无语义 override 面。
 3. **BUG-ALGO-001..009**（历史缺陷）已由基线修复提交 `51093c6` 修复；本模块回归覆盖见 `sort_heap_test.cpp`（复杂度/等价性）、`modify_test.cpp`（stable_partition 单元素）、`search_test.cpp`（find_end 谓词版）。
 
 ## 8. 验收核对清单
 
 - [x] 所有公开接口在本文件有行（102 行：A 90 / B 3 / C 8 / D 1；1.1.6 复核后计数）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 22 个 unit 测试 TU（另 1 个辅助 TU）/ 266 个 gtest 用例 + 2 个 cxx14 TU / 17 个 gtest 用例全绿（`ctest -R algorithm`；历史 2026-12-11 于 main `519a21bf` 实测 16 TU/201 用例；1.1.6 轻量验证见 §11）
+- [x] 22 个 unit 测试 TU（另 1 个辅助 TU）/ 266 个 gtest 用例 + 3 个 cxx14 TU / 21 个 gtest 用例全绿（`ctest -R algorithm`；历史 2026-12-11 于 main `519a21bf` 实测 16 TU/201 用例；1.1.6 轻量验证见 §11，1.1.7 轻量验证见 §12）
 - [x] oracle 双标准：29 值语义 + 42 复杂度场景，两侧逐名同值
-- [x] 负向 11/11 PASS（措辞无关正则，不绑定编译器）
+- [x] 负向 13/13 PASS（g++ 与 clang++；措辞无关正则，不绑定编译器；1.1.7 新增 2 条，见 §12）
 - [x] `coverage_report.py --module algorithm --gate` PASS（line 100% / branch 100%，21 条例外登记，两数分布见 §4）
 - [x] `test_purity.py --module algorithm --gate` PASS
 - [x] mutation 2 条 KILLED（含仅由复杂度断言杀死 1 条）
 - [x] 复杂度断言：42 场景同阶 + checksum；排序族比较次数与 std 逐字节相同
-- [x] 未修改库代码；仅 `tests/{unit,negative}/algorithm/**` + `docs/test-contract/algorithm.md` + 覆盖率例外文件
+- [x] 未修改库代码；仅 `tests/{unit,negative}/algorithm/**` + `tests/cxx14/algorithm/**`（1.1.6/1.1.7 新增） + `docs/test-contract/algorithm.md` + 覆盖率例外文件
 
 ---
 
@@ -303,3 +305,39 @@
 | 契约对账 | `python3 tools/check_contract_refs.py --repo . --module algorithm` | 5/5 PASS（A/B 行 93、353 标记/26 文件） |
 
 > 注：未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；上表为本模块独立路径的轻量真实验证。§9/§10 的 1.0.5/1.0.8 历史 B 复核记录保留原文，其中 `algorithm-minmax-value` 的 `minmax` keep-B 结论已由本节 1.1.6 升 A 覆盖（历史不复改）。
+
+## 12. 1.1.7 接口属性族复核（task-167）
+
+> 输入：`docs/1.1.7计划书.md`、`接口属性审查范围.md` §4（1.1.7 行）、`docs/验证/1.1.6/algorithm.md`；基准 GCC 6.4 `third_party/gcc-6.4` C++14 分支。
+
+### 12.1 审计结论（只读复核）
+
+- **虚析构**：`algorithm.hpp` / `numeric.hpp` 公开接口全为自由函数模板，无公开类层次；唯一 `class _Temporary_buffer`（`algorithm.hpp:363`）为归并缓冲内部类，无虚函数、不可拷贝、不承诺公开接口，无须虚析构（1.1.7 不新增虚析构）。
+- **override/final**：两个头零 `override`/`final` 关键字（唯一命中为注释，且非虚覆盖面）；`-Wsuggest-override` 探针 0 告警。
+- **异常规范**：公开入口与 GCC 6.4 一致不写 `noexcept`；1.1.6 noexcept 族复核未回退（12/12 PASS）。
+- **访问控制**：`_Temporary_buffer` 拷贝构造/赋值保持 `private` 未定义（C++98/C++14 双档负向锁定，见 §3 #12/#13）；其余算法入口只要求标准迭代器/元素概念，无隐藏访问面。
+- **内部类**：`_Temporary_buffer` 不加 `final`（不承诺派生面，也无派生/虚覆盖需求）；`make_heap/push_heap/pop_heap/sort_heap` 等堆族定义在 `detail/container/algorithm.hpp`，属 container 写域，本模块不越界。
+- **1.1.6 不回退**：1.1.6 的 constexpr 族/返回类型族/极值族测试回归全绿（5/5、12/12）；`back_insert_iterator` 等修复属 iterator 模块，本模块无相关改动。
+
+### 12.2 本模块改动（algorithm 写域）
+
+- **`include/` 库代码：未修改**（P0 = 0、P1-B = 0）。
+- `tests/cxx14/algorithm/algorithm_cxx14_virtual_final_test.cpp`（新增，596 行 / 4 TEST / 34 条 `static_assert` / 97 条 `EXPECT_*` / 13 条 `// CONTRACT: algorithm:<row>` 标记，覆盖 #4/#34/#35/#48/#51/#56/#67/#79/#80/#81/#82/#83/#84）：多态基类 `Form`（虚析构、虚函数 `name`/`score`、存活计数）与 `FinalOrder final`（`~FinalOrder() override`、`name() override`、`score() override`、tag 搬移载体）；`final` 比较器具 `operator()` override、纯虚 `ScoreOp`/`KeepPredicate`/`FormVisitor` 与 `final` 实现；`stable_sort`/`stable_partition`/`inplace_merge` 的稳定性与引用/返回类型；`min`/`max`/`minmax`/`min_element`/`max_element`/`minmax_element` 引用身份（`cxx14::pair`）；`remove`/`remove_if`/`unique`/`for_each` 返回值与多态调用；`auto`/`decltype(auto)`/尾置返回推导；`new FinalOrder` 经 `Form*` 删除后存活计数归零；期间不触碰 `dynamic_cast`/`typeid`（C++98 档卫生）。
+- `tests/negative/algorithm/neg_algorithm_temporary_buffer_copy.cpp`（C++98）与 `neg_algorithm_temporary_buffer_copy_cxx14.cpp`（`// NEG-STD: c++14`）：锁定内部类 `_Temporary_buffer` 拷贝构造/赋值私有访问控制；A 类。
+- `docs/test-contract/algorithm.md`：概览计数、§3（11→13 条）、§7.2（内部类访问控制句）、§8 清单、本节。
+- P2（文档化边界，不锁定）：`_Temporary_buffer` 其余内部实现细节（`__uninitialized_construct_buf` 等）不承诺稳定；堆族归属 container 写域。
+
+### 12.3 真实轻量验证（2026-12-21，worker-2 独立路径 `/tmp/cxx14-117-worker2`）
+
+| 项 | 命令（要点） | 结果 |
+|---|---|---|
+| 新 cxx14 测试 g++/clang++ | 严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Iinclude -isystem third_party/googletest/include` + gtest 库 | 两编译器均编译 0 警告、**4/4 PASS** |
+| 既有 cxx14 回归 | `algorithm_cxx14_constexpr_return_test.cpp` / `algorithm_cxx14_noexcept_test.cpp`（g++/clang++ 同严格档） | **5/5 PASS**、**12/12 PASS** |
+| 负向测试 | `python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2`（g++）；`--cxx clang++` | **13/13 PASS**（两编译器） |
+| 纯度门禁 | `python3 tools/test_purity.py --repo . --module algorithm --gate` | 16 项 FAIL 0（EXIT 0） |
+| 契约对账 | `python3 tools/check_contract_refs.py --repo . --module algorithm` | 5/5 PASS（A/B 行 93、标记 366 个/27 文件） |
+| 单元抽样（C++98 严格档） | `sort_test` / `merge_set_test` / `unique_partition_test`，`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -Iinclude -Itests` | 7/7、7/7、7/7 PASS |
+| 多标准头检查 | `include algorithm.hpp`+`numeric.hpp`，`g++ c++98/11/14/17/20`、`clang++ c++98/11/14/17`，严格档 `-fsyntax-only` | 全部 OK（exit 0） |
+| override 建议探针 | `g++ -std=c++14 -O2 -Wall -Wextra -Wsuggest-override -pedantic-errors -Iinclude -fsyntax-only`（两算法头） | 0 告警 |
+
+> 注：未跑全量 `ctest`/`build-1.1.7`（遵守独立构建约束）；上表为本模块独立路径真实验证。§9/§10 历史 B 复核记录保留原文，不再复改。

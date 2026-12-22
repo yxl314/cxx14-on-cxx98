@@ -15,7 +15,9 @@
 //
 // 改造口径：保留 exception_ptr / nested_exception 的类名、成员名、函数名、注释与
 // 控制流；C++11 设施 C++98 化——`noexcept`→`CXX14_DETAIL_NOEXCEPT`、`[[noreturn]]`→
-// CXX14_NORETURN、`explicit operator bool`→安全 bool 惯用法（`__safe_bool`
+// CXX14_NORETURN、`override`→`CXX14_DETAIL_OVERRIDE`（C++14+ 展开，C++98/11 空）、
+// `__is_final`→`CXX14_DETAIL_IS_FINAL`（内部兼容入口，见 override_spec.hpp）、
+// `explicit operator bool`→安全 bool 惯用法（`__safe_bool`
 // 成员指针）、移动构造/赋值→`cxx14::tag<exception_ptr>` 载体、`std::forward/_Tp&&`
 // →按值/`const&` 拷贝语义（异常对象本身可拷贝）、traits 走 cxx14 type_traits、
 // `initializer_list`/C++17 接口不实现。
@@ -468,7 +470,9 @@ struct _Nested_exception : public _Except, public nested_exception
   // base version）。此处显式声明 CXX14_DETAIL_NOEXCEPT 复现 C++11 语义：参考实现的隐式
   // 析构同样只能覆盖 CXX14_DETAIL_NOEXCEPT，真正 may-throw 的基类析构在 C++11 参考实现中
   // 亦非法。
-  ~_Nested_exception() CXX14_DETAIL_NOEXCEPT { }
+  // 1.1.7：补 CXX14_DETAIL_OVERRIDE（C++14+ 展开 override，C++98/C++11 空），由编译器
+  // 在 C++14 档校验该析构确实覆盖 nested_exception 的虚析构（异常规范仍为 noexcept）。
+  ~_Nested_exception() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { }
 };
 
 // [except.nested]/8
@@ -495,13 +499,22 @@ CXX14_NORETURN inline void
 throw_with_nested(const _Tp &__t)
 {
   // cxx14 适配：与 GCC 6.4 原文 bits/nested_exception.h 的
-  //   __nest = is_class<_Up> && !is_final<_Up> && !is_base_of<nested_exception,_Up>
-  // 等价（C++98 无 final 语法，final 类不可派生）。非类类型直接 throw __t
-  // （std 语义），不得实例化 _Nested_exception<T>（否则 `public int` 硬错误）。
+  //   __nest = is_class<_Up> && !__is_final(_Up) && !is_base_of<nested_exception,_Up>
+  // 判定完全等价：GCC 的 true_type 分支包装为 _Nested_exception，false_type 分支
+  // 原样 throw；本实现的 true_type 分支是「不包装、直接 throw __t」，false_type 分支
+  // 是「包装为 _Nested_exception<_Tp>」，故不包装条件取 GCC 条件的否定并三项并列：
+  //   * 非类类型直接 throw __t（std 语义），不得实例化 _Nested_exception<T>
+  //     （否则 `public int` 硬错误）；
+  //   * 已派生自 nested_exception 的类型原样抛出；
+  //   * final 类不可作为 _Nested_exception 的基类，按 GCC 6.4 的 !__is_final 守卫
+  //     原样抛出（1.1.7 P0 修复：此前 final 用户类型会让 throw_with_nested 实例化在
+  //     `struct _Nested_exception : public _Except` 处编译失败）。C++98/11 档宏展开为
+  //     `__is_final` 内建（GCC<4.7 回退 0，与 C++98 无 final 语义一致）。
   __throw_with_nested_impl(
     __t, cxx14::integral_constant<bool,
 	   !cxx14::is_class<_Tp>::value
-	   || cxx14::is_base_of<nested_exception, _Tp>::value>());
+	   || cxx14::is_base_of<nested_exception, _Tp>::value
+	   || CXX14_DETAIL_IS_FINAL(_Tp)>());
   terminate();
 }
 

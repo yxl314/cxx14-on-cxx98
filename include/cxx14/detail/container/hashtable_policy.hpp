@@ -3,6 +3,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/hashtable_policy.h>（third_party 只读参考），
@@ -139,8 +140,12 @@ using ::std::ptrdiff_t;
       return __distance_fw(__first, __last, _Tag());
     }
 
-// _Hashtable_ebo_helper（GCC 原文逐字保留）：默认实参用 cxx14::is_empty
-// （GCC 的 __is_final 限制由 C++98 类型系统自然满足）。
+// _Hashtable_ebo_helper（GCC 原文逐字保留）：默认实参对齐 GCC 6.4
+// `!__is_final(_Tp) && __is_empty(_Tp)`（hashtable_policy.h:966）；1.1.7 起
+// 经共享兼容入口 CXX14_DETAIL_IS_FINAL（GCC<4.7 回退 0）排除 final 类型，
+// 避免 `unordered_*<..., FinalHash/FinalEq/FinalAlloc>` 触发
+// "cannot derive from 'final' base" 硬错误。EBO 访问控制不变
+// （CXX14_HASHTABLE_EBO_ACCESS：MSVC public，其余 private）。
   /**
    *  Primary class template _Hashtable_ebo_helper.
    *
@@ -148,7 +153,8 @@ using ::std::ptrdiff_t;
    *  final) and when it is worth it (the type is empty.)
    */
   template<int _Nm, typename _Tp,
-	   bool __use_ebo = cxx14::is_empty<_Tp>::value>
+	   bool __use_ebo = !CXX14_DETAIL_IS_FINAL(_Tp)
+			    && cxx14::is_empty<_Tp>::value>
     struct _Hashtable_ebo_helper;
 
   template<int _Nm, typename _Tp>

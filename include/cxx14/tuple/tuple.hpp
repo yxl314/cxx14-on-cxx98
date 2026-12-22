@@ -4,6 +4,7 @@
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
 #include <cxx14/detail/platform/compiler/constexpr_spec.hpp>
+#include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <tuple>（third_party 只读参考），
@@ -860,8 +861,9 @@ struct tuple_impl_at
 
 /* ------------------------------------------------------------------ */
 /* EBO：GCC `__empty_not_final`/`__is_empty_non_tuple`。C++98 无 final， */
-/* 且不能从引用/内建/cv 类型继承——这里对 is_class 且非 cv 且 is_empty   */
-/* 且非 tuple 的类型启用 EBO。                                          */
+/* 且不能从引用/内建/cv 类型继承——这里对 is_class 且非 cv、非 final、   */
+/* is_empty 且非 tuple 的类型启用 EBO（final 类不能作基类；T0           */
+/* `CXX14_DETAIL_IS_FINAL` 在 C++98 回退 0，C++11+ 走 `__is_final`）。   */
 /* ------------------------------------------------------------------ */
 template <typename _Tp>
 struct __is_empty_non_tuple : is_empty<_Tp>
@@ -879,6 +881,7 @@ template <typename _Tp>
 struct __empty_not_final
     : integral_constant<bool, is_class<_Tp>::value && !is_const<_Tp>::value &&
                     !is_volatile<_Tp>::value &&
+                    !CXX14_DETAIL_IS_FINAL(_Tp) &&
                     __is_empty_non_tuple<_Tp>::value>
 {
 };
