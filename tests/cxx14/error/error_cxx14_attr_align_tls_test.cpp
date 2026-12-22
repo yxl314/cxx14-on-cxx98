@@ -111,6 +111,8 @@ struct attr_nested_error : ::std::runtime_error, ::cxx14::nested_exception
 
 struct over_aligned_error : ::std::runtime_error
 {
+  /* 显式前置填充到 32 边界，避免 MSVC /W4 C4324。 */
+  char cxx14_pre_pad_[32 - sizeof(::std::runtime_error) % 32];
   alignas(32) char cxx14_align_pad_ = 0;
   explicit over_aligned_error(const char *__what) : ::std::runtime_error(__what) { }
 };
@@ -196,6 +198,7 @@ bool is_aligned_to(const void *__p, ::std::size_t __alignment)
 
 class over_aligned_category : public cxx14_cat
 {
+  char cxx14_pre_pad_[64 - sizeof(cxx14_cat) % 64];
   alignas(64) char cxx14_align_pad_ = 0;
  public:
   const char *name() const noexcept override

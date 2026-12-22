@@ -62,7 +62,6 @@ int g_deleted = 0;
 
 struct Del64
 {
-  alignas(64) char cxx14_align_pad_ = 0;
   alignas(64) char pad[64];
   void operator()(int* p) const
   {
@@ -74,7 +73,6 @@ struct Del64
 // final 的非空 over-aligned 删除器：不可 EBO，只能就地存储。
 struct Del64Final final
 {
-  alignas(64) char cxx14_align_pad_ = 0;
   alignas(64) char pad[64];
   void operator()(int* p) const
   {
@@ -97,7 +95,6 @@ struct Del64EmptyFinal final
 
 struct Del32
 {
-  alignas(32) char cxx14_align_pad_ = 0;
   alignas(32) char pad[32];
   void operator()(int* p) const
   {
@@ -136,6 +133,8 @@ struct A256
 
 struct Esft64 : cxx14::enable_shared_from_this<Esft64>
 {
+  /* 显式前置填充到 64 边界，避免 MSVC /W4 C4324（基类后隐式填充）。 */
+  char cxx14_pre_pad_[64 - sizeof(cxx14::enable_shared_from_this<Esft64>) % 64];
   alignas(64) int value;
   explicit Esft64(int v) : value(v) { }
 };

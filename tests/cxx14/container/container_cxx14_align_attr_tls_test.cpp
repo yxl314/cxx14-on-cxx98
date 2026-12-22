@@ -155,8 +155,8 @@ void check_vector_alignment()
     expect_aligned<_Align>(&__v[__i], "vector tag move assign");
 
   EXPECT_EQ(__v.size(), static_cast<std::size_t>(12));
-  EXPECT_EQ(__v.front(), _Tp(60));
-  EXPECT_EQ(__v.back(), _Tp(0));
+  EXPECT_EQ(__v.front().value, 60);
+  EXPECT_EQ(__v.back().value, 0);
 }
 
 template <std::size_t _Align>
@@ -391,7 +391,7 @@ void check_unordered_alignment()
     __um[__i] = _Tp(40 + __i);
   for (auto __it = __um.begin(); __it != __um.end(); ++__it)
     expect_aligned<_Align>(&__it->second, "unordered_map mapped_type");
-  EXPECT_EQ(__um.at(5), _Tp(45));
+  EXPECT_EQ(__um.at(5).value, 45);
 
   cxx14::unordered_map<_Tp, int, _Hash> __umk;
   for (int __i = 0; __i < 12; ++__i)

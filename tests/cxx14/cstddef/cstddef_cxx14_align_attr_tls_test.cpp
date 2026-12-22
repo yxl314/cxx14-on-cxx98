@@ -74,6 +74,8 @@ struct double_max_holder
 struct member_aligned_holder
 {
   char lead;
+  /* 显式前置填充：保持 payload 偏移 = alignof(max_align_t)，避免 MSVC /W4 C4324。 */
+  char cxx14_pre_pad_[alignof(cxx14::max_align_t) - 1];
   alignas(cxx14::max_align_t) char payload;
   char tail;
 };
@@ -81,6 +83,7 @@ struct member_aligned_holder
 struct over_member_holder
 {
   char lead;
+  char cxx14_pre_pad_[31];
   alignas(32) char payload;
 };
 

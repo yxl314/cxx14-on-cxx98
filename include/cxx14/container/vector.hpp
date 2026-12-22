@@ -1868,7 +1868,7 @@ __vector_shrink_to_fit(_Vector &__v)
        *  given data.
        */
       void
-      resize(size_type __new_size, value_type __x)
+      resize(size_type __new_size, const value_type& __x)
       {
 	if (__new_size > size())
 	  insert(end(), __new_size - size(), __x);
