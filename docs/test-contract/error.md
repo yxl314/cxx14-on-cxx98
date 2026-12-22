@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `error`（聚合头 `#include <cxx14/error/error.hpp>`） |
-| 公开头文件 | `include/cxx14/error/error.hpp`（40 行）、`include/cxx14/error/exception.hpp`（576 行）、`include/cxx14/error/system_error.hpp`（675 行）；共 **3** 个公开头（排除 `detail/`；合计 1291 行） |
+| 公开头文件 | `include/cxx14/error/error.hpp`（40 行）、`include/cxx14/error/exception.hpp`（589 行）、`include/cxx14/error/system_error.hpp`（681 行）；共 **3** 个公开头（排除 `detail/`；合计 1310 行） |
 | 标准依据 | `[exception]` 18.8（`exception_ptr`/`nested_exception`：18.8.5/18.8.6）、`[syserr]` 19.5（`error_category`/`error_code`/`error_condition`/`system_error`/`errc`）、`[bad.exception]` 18.8.2、`[new]`/`[stdexcept]`/`[type.info]`（标准异常层级与辅助名，**C++98 inherited / forwarding**：`using` 别名直接转发宿主 C++98 实体，不是重实现）、`[depr.exception]`（C++11/17 废弃项） |
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/c++11/system_error.cc`（vendored 于 `third_party/gcc-6.4/`）；标准异常层级 `using` 名单对应 `<stdexcept>`/`<new>`/`<typeinfo>` 的 C++98 宿主实体 |
-| 测试目录 | `tests/unit/error/`（11 个 TU + 1 个共享辅助头 / **101 个 TEST**）；`tests/cxx14/error/`（2 个 TU / **9 个 TEST**：既有 noexcept 5 + 1.1.6 constexpr/auto/返回类型 4）；`tests/negative/error/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/error/`（12 个 TU + 1 个共享辅助头 / **106 个 TEST**）；`tests/cxx14/error/`（3 个 TU / **18 个 TEST**：既有 noexcept 5 + 1.1.6 constexpr/auto/返回类型 4 + 1.1.7 override/final 9）；`tests/negative/error/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **C++98 inherited / forwarding 交付（using 别名，非重实现）**：契约 53 行（A 39 / B 6 / C 4 / D 4）；`tests/unit/error/` 11 个 TU / **101 TEST** + `tests/cxx14/error/` 2 个 TU / **9 TEST**；负向 16 条；1.1.6 constexpr / auto / 返回类型复核见 §14（P0 1 项已修）；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
+| 完成状态 | **C++98 inherited / forwarding 交付（using 别名，非重实现）**：契约 53 行（A 39 / B 6 / C 4 / D 4）；`tests/unit/error/` 12 个 TU / **106 TEST** + `tests/cxx14/error/` 3 个 TU / **18 TEST**；负向 20 条；1.1.6 constexpr / auto / 返回类型复核见 §14（P0 1 项已修）；1.1.7 virtual / override / final 复核见 §15（P0 1 项已修）；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 39 行、B 类 6 行、C 类 4 行、D 类 4 行（共 53 行）。其中 17 行 A 类为 **C++98 inherited / forwarding**：标准异常层级/辅助名是 C++98 宿主既有实体（`using` 别名，直接转发、不重实现）。**1.0.4 A 合计 = 102（65 inherited-forward + 37 C++14 delta：container 23 + concurrency 12 + bit_not 2）**；C 类 2 行（`get_new_handler`、`type_info::hash_code`）、D 类 1 行（`bad_array_new_length`）。
 
@@ -112,8 +112,13 @@ python3 tools/test_purity.py --repo .
 | 13 | `get_new_handler` 不提供（C） | `neg_error_get_new_handler.cpp` | `is not a member of\|has not been declared\|no member named` | 编译失败 |
 | 14 | `type_info::hash_code` 不提供（C） | `neg_error_type_info_hash_code.cpp` | `no member named\|has no member\|is not a member of` | 编译失败 |
 | 15 | `bad_array_new_length` 不提供（D 政策） | `neg_error_bad_array_new_length.cpp` | `is not a member of\|has not been declared\|no member named\|no type named` | 编译失败 |
+| 16 | `cxx14::string` 不导出（1.0.3 公开面收缩；A 约束） | `neg_string_not_exported.cpp` | `no member named\|is not a member\|has not been declared\|does not name a type` | 编译失败 |
+| 17 | 覆写缺 `const`（C++14 `override` 编译期错误；C 组） | `neg_error_override_missing_const.cpp` | `marked .override\|does not override\|hides virtual member\|did not override` | 编译失败（`NEG-STD: c++14`） |
+| 18 | 覆写返回型不一致（C++14 `override` 编译期错误） | `neg_error_override_wrong_return.cpp` | `conflicting return type\|different return type\|not covariant\|return type.*differ` | 编译失败（`NEG-STD: c++14`） |
+| 19 | 覆写异常规范更松（C++14 `override` 编译期错误） | `neg_error_override_looser_noexcept.cpp` | `looser exception specification\|exception specification.*more lax\|more lax than base` | 编译失败（`NEG-STD: c++14`） |
+| 20 | `final` 用户类型 `throw_with_nested` 不包装、须原样抛出（1.1.7 P0 锁定；若回归成包装路径则报拷贝被删除/派生 final，与 NEG-EXPECT 不符而失败） | `neg_error_throw_with_nested_deleted_copy.cpp` | `use of deleted\|call to deleted\|deleted constructor\|deleted function` | 编译失败（`NEG-STD: c++14`） |
 
-运行结果：`python3 tools/run_negative_tests.py --repo .` → 全仓 263 项 PASS（其中 `tests/negative/error/` **16 条**：PASS 16）。
+运行结果：`python3 tools/run_negative_tests.py --repo .`（历史全仓 263 项 PASS，其中 `tests/negative/error/` 16 条：PASS 16）；1.1.7 复核 `--module error` 为 **20 条**：g++ 与 clang++ 各 20/20 PASS（见 §15）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -131,10 +136,10 @@ python3 tools/test_purity.py --repo .
 - [x] A 类全部等价验证；B 类边界与已知差异已登记并测试；C/D 类有负向用例（9 条 D/C + 7 条 A/B 约束）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include；`test_purity.py` PASS）
 - [x] oracle 双标准差分 2 组（13 + 134 用例）；BUG-ERROR-009 修复后独立回归用例已绿（§7）
-- [x] `tests/negative/error/` 16 条，NEG-EXPECT 措辞无关（`run_negative_tests.py` 16/16 PASS）
+- [x] `tests/negative/error/` 20 条，NEG-EXPECT 措辞无关（1.1.7 复核：g++/clang++ 各 20/20 PASS；含 4 条 `NEG-STD: c++14`）
 - [x] `coverage_report.py --module error --gate` PASS（using 别名不引入可执行行，覆盖率分母不变）
 - [x] 3 条 mutation KILLED 证据（§5），头文件均还原（`git status` 无残留）
-- [x] `ctest -L cxx14_module_error`：5 个目标 **5/5 绿**（含 C++98 inherited-forwarding 新 TU，见 §11）
+- [x] `ctest -L cxx14_module_error`：历史 5 个目标 **5/5 绿**（含 C++98 inherited-forwarding 新 TU，见 §11）；1.1.7 复核以独立构建实测替代：cxx14 3 TU/18 TEST、unit 12 TU/106 TEST、负向 20/20 全 PASS（两编译器），全量 `ctest` 由 lead 合并后统一跑
 - [x] 报告：`test-rewrite-error.md`（git 历史归档）；新缺陷登记：`test-found-bugs.md`（git 历史归档；BUG-ERROR-009）
 
 ## 7. 已知缺陷与边界（本模块测试暴露）
@@ -366,3 +371,16 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 - **constexpr 维度**：除 `error_category()` 默认构造外，C++14 `<system_error>`/`<exception>` 无其它 `constexpr` 成员（`error_code`/`error_condition`/`system_error`/`exception_ptr` 均非字面类型）；`is_error_code_enum`/`is_error_condition_enum` 在 C++14 为 `true_type`/`false_type` 派生（非 C++17 `_v` 变量），本库一致。
 - **测试新增**：`tests/cxx14/error/error_cxx14_constexpr_return_test.cpp`（1080 行 / 4 TEST / 120 处 `static_assert`），只 include 公开聚合头 + 标准头；对拍 `std::error_category` 的 constexpr 构造、trait 值、`errc` 常量、返回类型/调用表达式（`decltype`/尾置/`decltype(auto)`）与运行期行为；24 个 `// CONTRACT: error:` 标记指向 §1 行 #11–#16、#18–#27。
 - **验证**：g++ 15.2.0 与 clang++ 22.1.2 `-std=c++14 -Wall -Wextra -Werror -pedantic-errors` 编译 0 告警、运行 **4/4 PASS**；既有 `tests/cxx14/error/error_exception_spec_cxx14_test.cpp` 5/5 PASS；`tests/unit/error/` 11 TU 全部编译通过并运行 **101/101 PASS**；`-std=c++98`/`-std=c++11` 头自足编译（g++/clang++）通过且 C++98 运行通过；负向 **16/16 PASS**；门禁 `test_purity.py` 16/16、`check_contract_refs.py --module error` 5/5（204 标记/16 文件）、`check_test_includes.py` PASS、`check_license_headers.py` bad=0。未执行全量 `ctest`（由 lead 合并后统一跑）。
+
+---
+
+## 15. 1.1.7 virtual / override / final 复核（worker-7，task-170）
+
+> 范围：`include/cxx14/error/{error,exception,system_error}.hpp` 与 `include/cxx14/detail/error/{throw_helpers,abi_eh_include}.hpp`；判定口径 `接口属性审查范围.md` §4、`docs/1.1.7计划书.md` §P0；逐项证据见 `docs/验证/1.1.7/error.md`。
+
+- **P0（1 项，已修）**：`throw_with_nested` 对用户 `final` 类型触发库头硬错误（`include/cxx14/error/exception.hpp:459` 的 `_Nested_exception` 与 `throw_with_nested` 条件分支 `:499`–`:518`）。C++14 `[except.nested]` 要求 `final` 类型仍原样抛出（GCC 6.4 `bits/nested_exception.h` 以 `!__is_final(_Up)` 守卫）；修复前 `final F final` 编译报 `cannot derive from 'final' base`（g++）/`base class ... is marked 'final'`（clang++）。修复：条件加入 `CXX14_DETAIL_IS_FINAL(_Tp)`（C++14 下经 T0 `override_spec.hpp:41` 展开 `__is_final`，C++98/C++11 为编译器内建，GCC<4.7 回退 0），命中的 `final` 类型走原样 `throw __t;` 分支。修复后 `final` 类、`final : nested_exception` 类、标量三类编译/运行正确，非 final 包装与 `rethrow_if_nested` 语义不变。
+- **override 标注（10 处）**：`system_error::what()`（`system_error.hpp:536`）与 `_Generic_error_category`/`_System_error_category` 的 8 个覆写（`:567`、`:571`、`:575`、`:583`、`:587`、`:591`、`:596`、`:606`）补 `CXX14_DETAIL_OVERRIDE`，`_Nested_exception::~_Nested_exception()`（`exception.hpp:475`）补 `CXX14_DETAIL_OVERRIDE`；C++14 由编译器校验覆盖签名/返回型/异常规范（C++98/11 宏空）。`system_error::what()` 为库显式覆写（MSVC STL `runtime_error::what()` 异常规范差异），非 std 必需声明；`-Wsuggest-override` C++14 严格探针由 g++/clang++ 各 9 条 warning 降为 **0**。
+- **多态面/访问控制审计**：公开多态类 3 个（`nested_exception`、`error_category`、`system_error`）虚析构均 public `virtual` 且 `CXX14_DETAIL_NOEXCEPT`（`exception.hpp:443`、`system_error.hpp:261`、`:525`）；`error_category` 纯虚 `name`/`message` 保持抽象、拷贝私有、虚函数 public；`_Nested_exception` 为私有实现（不进公开面）；`rethrow_if_nested` 的 `is_polymorphic`/`is_convertible` 条件与 GCC 6.4 等价；C++98 严格档无 `override`/`final` 泄漏。
+- **B 边界（登记，未改）**：①`throw_with_nested` 的 `_Tp&&`→`const _Tp&`（C++98 无转发引用，§12/§13）；②`CXX14_DETAIL_IS_FINAL` 在 GCC<4.7 恒 0（回退包装，旧编译器边界）；③`error_category::operator<` 为原始指针 `<`（GCC 6.4 用 `std::less<const error_category*>`，C++14 strict total order 语义差异，既有 B 边界，1.1.7 范围外）；④`system_error` 析构未显式 `final`（为派生保留）；⑤C++98/C++11 无 `override`/`final` 编译期检查（宏空，B 类）。
+- **新增测试**：`tests/cxx14/error/error_cxx14_override_final_test.cpp`（9 TEST：trait 对拍、`override` 关键字直接覆写 `error_category` 5 虚函数、`final` 派生类别/异常类/`nested_exception`、纯虚抽象性、虚析构与多态删除、`what()` 经 `std::runtime_error&`/`std::exception&` 派发、final 类型 `throw_with_nested` 原样抛/非 final 包装/`rethrow_if_nested`）；`tests/unit/error/error_polymorphism_test.cpp`（5 TEST，C++98）；负向 4 条 `NEG-STD: c++14`（§3 #17–#20）。
+- **验证**：g++ 15.2.0 / clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Iinclude`：cxx14/error 3 TU **18/18 PASS**（5+4+9）；unit/error 12 TU **106/106 PASS**（C++98）；negative error **20/20 PASS**（两编译器）；`<cxx14/error/error.hpp>` 聚合头 c++98/c++11/c++14 自足编译通过；`-Wsuggest-override` 两编译器 0 warning；本模块 `git diff --check` 无输出。门禁：`test_purity.py --module error --gate` 16/16、`check_contract_refs.py --module error` 5/5、`check_test_includes.py` PASS（1238 条）、`check_license_headers.py` bad=0、`layer_guard.py` PASS、`platform_guard.py` 10/10。未执行全量 `ctest`/`coverage_report`（由 lead 合并后统一跑）；仓内 `shared_ptr_base.hpp:289` 的 `git diff --check` 尾空格属 smart_ptr 写域，已报 lead。

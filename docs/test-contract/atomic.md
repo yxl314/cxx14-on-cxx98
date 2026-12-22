@@ -10,13 +10,14 @@
 | 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2764 行）；共 **1** 个公开头（排除 `detail/`；合计 2764 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/API分析/02-atomic.md`（单序政策与后端矩阵） |
-| 测试目录 | `tests/unit/atomic/`（13 个 TU / 72 个 TEST）；`tests/cxx14/atomic/`（3 个 TU / 11 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（16 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/atomic/`（14 个 TU / 75 个 TEST）；`tests/cxx14/atomic/`（4 个 TU / 14 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照**：契约 47 行（A 24 / B 9 / C 9 / D 5）；`tests/unit/atomic/` 13 个 TU / 72 TEST；`tests/cxx14/atomic/` 3 个 TU / 11 TEST；负向 16 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
+| 完成状态 | **1.1.7 当前快照**：契约 52 行（A 32 / B 8 / C 8 / D 4；含 §1.8 兼容设施 5 行 A27–A31，不含兼容 47 行 = A27/B8/C8/D4；1.1.7 不增删契约行）；`tests/unit/atomic/` 14 个 TU / 75 TEST；`tests/cxx14/atomic/` 4 个 TU / 14 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
 | 1.1.6 变更 | `A-ATOMIC-1.1.6-001`：14 个公开值构造（bool/指针/12 整型）+ 2 个公开兼容基类值构造 + 私有指针基类 `_M_type_size` 加 `CXX14_DETAIL_CONSTEXPR`；新增 `tests/cxx14/atomic/atomic_cxx14_constexpr_test.cpp`（2 TEST / 39 `static_assert`）；详见 `docs/验证/1.1.6/atomic.md` |
+| 1.1.7 变更 | virtual / override / final 只读审计：`include/cxx14/atomic/**` **未改**（`atomic.hpp` 源码 0 处 `virtual`/`override`/`final`，无用户声明虚析构，无多态类，13 条公开非虚继承边；1.1.6 MSVC x86 constexpr 修复未回退）；新增 `tests/cxx14/atomic/atomic_cxx14_virtual_final_test.cpp`（3 TEST / 90 处 `static_assert`）、`tests/unit/atomic/atomic_virtual_final_test.cpp`（3 TEST，C++98）、负向 5 条（§3 #14–#18）；详见 `docs/验证/1.1.7/atomic.md` |
 | 背景（为什么重写） | 旧测试分支覆盖≠行为正确（曾逃逸有符号 `++/--/+=/-=` 回绕 UB、`-m32` 宏与 `is_lock_free()` 不一致、sync 后端非原子 load/store 等缺陷）；本轮重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
 
-**A/B/C/D 计数**：A 类 24 行、B 类 9 行、C 类 9 行、D 类 5 行（共 47 行）。
+**A/B/C/D 计数**：A 类 32 行、B 类 8 行、C 类 8 行、D 类 4 行（共 52 行；其中 §1.8 兼容设施 5 行 A27–A31 不计 C++14 面；不含兼容 47 行 = A27/B8/C8/D4）。
 
 ---
 
@@ -143,7 +144,7 @@
 ## 3. 负向测试清单（全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module atomic --cxx g++`
-> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 16 个源文件，下表登记主要契约点。
+> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 21 个源文件，下表登记主要契约点。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
 |---|---|---|---|---|
@@ -160,6 +161,11 @@
 | 11 | D1 atomic_init 不提供 | `neg_atomic_init_not_provided.cpp` | `not declared/not a member/no member named/...` | 编译失败 |
 | 12 | D5 拷贝构造封印 | `neg_copy_constructor_private.cpp` | `private/within this context/no matching constructor/cannot convert` | 编译失败 |
 | 13 | C8 指针算术要求完整类型 | `neg_void_pointer_arithmetic_rejected.cpp` | `incomplete type/invalid use of incomplete/void` | 编译失败 |
+| 14 | 1.1.7 结构语义：`atomic<int>` 非多态（无虚函数/虚基类，`dynamic_cast<void*>` 拒绝） | `neg_atomic_int_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 15 | 1.1.7 结构语义：`atomic_flag` 非多态 | `neg_atomic_flag_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 16 | 1.1.7 结构语义：`CXX14_ATOMIC_BASE<int>` 非多态 | `neg_atomic_base_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 17 | 1.1.7 结构语义：`spinlock` 非多态（公开兼容设施，`~spinlock()` 非虚） | `neg_atomic_spinlock_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
+| 18 | 1.1.7 `final` 语言语义：含 atomic 成员的 `final` 用户类不可派生（C++14 关键字语义，非库面） | `neg_atomic_final_holder_derivation.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
 
 ---
 
@@ -220,12 +226,12 @@
 ## 7. 完成核对清单
 
 - [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、43 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
-- [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 16 条负向用例
-- [x] 每契约簇有 gtest 断言（unit 72 TEST + cxx14 11 TEST；无恒真、无运行时跳过、无 detail include）
+- [x] A 类等价验证；B 类边界（B1–B6）已登记并测试/说明；C/D 类有 21 条负向用例（1.1.7 新增 5 条见 §3 #14–#18）
+- [x] 每契约簇有 gtest 断言（unit 75 TEST + cxx14 14 TEST；无恒真、无运行时跳过、无 detail include）
 - [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明
 - [x] 覆盖率 `--module atomic --gate` **PASS**（line 406/406、branch 127/127、raw 146/352；27 条 always_inline 伪影例外逐条登记）
 - [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
-- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.6 当前：unit 13 + std14 3 = 16，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
+- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.7 当前：unit 14 + std14 4 = 18，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
 - [x] 未解决项/新发现缺陷登记：`test-rewrite-atomic.md`（git 历史归档）§6 + `test-found-bugs.md`（git 历史归档；B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）
 
@@ -277,3 +283,18 @@
 
 - 闭合：atomic B = **98 = 0 升级 + 98 保留 B**；1.0.8 无 atomic 代码/测试改动（逐行复核无新 bug，边界可复现）。
 - **不冒充 A**：以上均为非标准公开名/后端通道，不满足“与 reference 语义等价”，保留 B。
+
+---
+
+## 1.1.7 virtual / override / final 复核（worker-3，task-173）
+
+> 范围：`include/cxx14/atomic/atomic.hpp`（2764 行）及 `detail/` 下 2 个转发头（`pre47_compat_include.hpp`、`traits_minimal_include.hpp`）；判定口径 `接口属性审查范围.md` §4、`docs/1.1.7计划书.md` atomic 行；逐项证据见 `docs/验证/1.1.7/atomic.md`。
+
+- **P0 = 0（源码未改）**：`include/cxx14/atomic/**` 关键字/结构扫描：`virtual` 0 处（仅 `atomic.hpp:78` 注释提及 `__is_final`）、`override` 0 处、`final` 0 处、`CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL` 0 引用；用户声明析构仅 `~spinlock()`（`:184`，非虚）与 `~CXX14_ATOMIC_LOCK_GUARD()`（`:239`，非虚）；公开多态类/虚基类/虚析构 0。用户 `final` 类含 atomic 成员、`final` 派生等语言语义由 C++14 编译器天然保证（§3 #18、cxx14 测试）；`-Wsuggest-override` 探针 atomic-only TU 与聚合头 C++14 严格档均 0 告警，无遗漏 `override` 点。
+- **结构事实（公开继承/组合）**：公开继承边 13 条，全部公有非虚：`atomic_flag : public CXX14_ATOMIC_FLAG_BASE`（`:1230`）；12 个整型特化 `atomic<T> : public CXX14_ATOMIC_BASE<T>`（`:1977`/`:2007`/`:2038`/`:2069`/`:2100`/`:2131`/`:2162`/`:2193`/`:2224`/`:2257`/`:2288`/`:2320`）。`atomic<bool>`（`:1733`，成员 `_M_base` `:1736`）与 `atomic<T*>`（`:1823`，成员 `_M_b` `:1827`）为**组合**（成员 `_M_base`/`_M_b`），`CXX14_ATOMIC_BASE<T*>` 偏特化（`:1531`）为独立可派生类；`spinlock`（`:180`）、`CXX14_ATOMIC_LOCK_GUARD`（`:235`）无基类。公开基类/兼容设施属既有 B 口径（§1.8/§9/§10，非 C++14 标准面），不判缺陷。
+- **访问控制/异常规范**：拷贝/移动构造与赋值封印保持 private 未定义（`atomic_flag` `:1261` 起、`atomic<bool>` `:1812` 起、`atomic<T*>` `:1971` 起；整型特化同构）；公开基类 `value_type`/`difference_type`/值构造 public；无 `protected` 面；`noexcept` 映射为 `CXX14_DETAIL_NOEXCEPT`（1.1.5/1.1.6 已审，本轮未改）。1.1.6 MSVC x86 atomic constexpr 修复对应 `CXX14_DETAIL_CONSTEXPR` 标注保持原状。
+- **trait 对拍（g++ 15.2.0 / clang++ 22.1.2，C++14）**：`atomic<int>/<bool>/<long long>/<int*>/atomic_flag`、`CXX14_ATOMIC_BASE<int>/<int*>`、`CXX14_ATOMIC_FLAG_BASE`、`spinlock`、`CXX14_ATOMIC_LOCK_GUARD<spinlock>` 全部 `is_polymorphic=0`、`has_virtual_destructor=0`、`is_abstract=0`、`is_final=0`；`std::atomic<int>/<bool>/<long long>/<int*>/std::atomic_flag` 同四项 `poly=0 / vdtor=0 / abstract=0 / final=0` 一致；`is_standard_layout`（aux evidence，不写入契约断言）：atomic 家族/基类/flag/spinlock=1、lock guard=0；`is_trivially_destructible`：atomic 家族/基类=1、spinlock/guard=0（用户析构）。
+- **新增测试**：`tests/cxx14/atomic/atomic_cxx14_virtual_final_test.cpp`（495 行、3 TEST、90 处 `static_assert`、76 处 `EXPECT_*`/`ASSERT_*`；`std::` 对拍 + `__is_final`/`CXX14_DETAIL_IS_FINAL` 可见性 + `override`/`final` 组合）；`tests/unit/atomic/atomic_virtual_final_test.cpp`（252 行、3 TEST、76 处 `EXPECT_*`；C++98 结构语义 + 13 条继承边上转 + 用户派生 + 多态包装类虚析构/覆写派发）；负向 5 条（§3 #14–#18，4 条 `not polymorphic` + 1 条 final 派生拒绝；均 `NEG-STD: c++14`）。
+- **验证**：g++ 15.2.0 / clang++ 22.1.2 严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors -Iinclude`：`tests/cxx14/atomic/` 4 TU **14/14 PASS**（constexpr 2 + noexcept 4 + traits 5 + virtual_final 3）；`tests/unit/atomic/` 14 TU **75/75 PASS**（C++98，两编译器）；负向 `run_negative_tests.py --module atomic --cxx g++/clang++ --gate` **21/21 PASS**（两编译器）；`git diff --check` rc=0。门禁：`test_purity.py --module atomic --gate` 16/16（R1–R16 全 0）；`check_contract_refs.py --module atomic` 5/5；`check_test_includes.py` PASS（1276 条 include、21 头、0 细粒度/detail）；`check_license_headers.py` total=990 bad=0；`layer_guard.py --gate` PASS（161 头、0 违规）；`platform_guard.py --gate` 10/10；`check_layout.py` PASS。未执行全量 `ctest`/`build-1.1.7`（遵守独立构建约束，由 lead 集成统一跑）。
+- **B 类边界/残余风险**：① C++98/C++11 无 `override`/`final` 关键字与 `is_final` 公开 trait（既有 B 口径，`is_final` 为 C 类不提供；`CXX14_DETAIL_IS_FINAL` 在 GCC<4.7 回退 0，现代 g++/clang++ C++98 下 `__is_final` 对普通类恒 0），本模块无使用点；② `atomic<bool>`/`atomic<T*>` 组合而非继承属既有实现结构（非标准公开面不承诺基类关系），1.1.7 不改；③ `spinlock`/`CXX14_ATOMIC_LOCK_GUARD` 为非标准公开兼容设施（B5），其非虚析构/非多态为现状，不承诺标准语义；④ atomic 1.1.6 MSVC x86 constexpr 修复仅在仓库源码层保持，未在 MSVC/多机复测（由 lead 集成矩阵执行）；⑤ 未跑全量 `ctest`/覆盖率门禁。
+- 报告：`docs/验证/1.1.7/atomic.md`（P0/P1/P2、真实证据、文件清单、残余风险）；1.1.6 历史报告 `docs/验证/1.1.6/atomic.md` 保留不回改。

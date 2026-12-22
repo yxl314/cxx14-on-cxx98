@@ -1170,6 +1170,9 @@ namespace __once_detail
 
 struct _Callable_base
 {
+  // 1.1.7 审计：析构在 C++14 档隐式 noexcept(true)（与 GCC 6.4 虚基析构一致），
+  // 不额外写 CXX14_DETAIL_NOEXCEPT；C++98 档无隐式异常规范，显式补 throw() 会
+  // 偏离 GCC 6.4 的 C++98 形态，登记 B-6（见 docs/验证/1.1.7/concurrency.md）。
   virtual ~_Callable_base() { }
   virtual void _M_run() = 0;
 };
@@ -1215,7 +1218,7 @@ struct _Call0 : _Callable_base
 {
   _Callable _M_f;
   explicit _Call0(const _Callable &__f) : _M_f(__f) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f); }
 };
 
 template <typename _Callable, typename _A1>
@@ -1224,7 +1227,7 @@ struct _Call1 : _Callable_base
   _Callable _M_f;
   _A1 &_M_a1;
   _Call1(const _Callable &__f, _A1 &__a1) : _M_f(__f), _M_a1(__a1) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1); }
 };
 
 template <typename _Callable, typename _A1, typename _A2>
@@ -1235,7 +1238,7 @@ struct _Call2 : _Callable_base
   _A2 &_M_a2;
   _Call2(const _Callable &__f, _A1 &__a1, _A2 &__a2)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3>
@@ -1247,7 +1250,7 @@ struct _Call3 : _Callable_base
   _A3 &_M_a3;
   _Call3(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1261,7 +1264,7 @@ struct _Call4 : _Callable_base
   _A4 &_M_a4;
   _Call4(const _Callable &__f, _A1 &__a1, _A2 &__a2, _A3 &__a3, _A4 &__a4)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1278,7 +1281,7 @@ struct _Call5 : _Callable_base
 	 _A5 &__a5)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5) { }
-  virtual void _M_run() { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5); }
 };
 
 template <typename _Callable, typename _A1, typename _A2, typename _A3,
@@ -1296,7 +1299,7 @@ struct _Call6 : _Callable_base
 	 _A5 &__a5, _A6 &__a6)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6) { }
-  virtual void _M_run()
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6); }
 };
 
@@ -1316,7 +1319,7 @@ struct _Call7 : _Callable_base
 	 _A5 &__a5, _A6 &__a6, _A7 &__a7)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7) { }
-  virtual void _M_run()
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7); }
 };
 
@@ -1338,7 +1341,7 @@ struct _Call8 : _Callable_base
 	 _A5 &__a5, _A6 &__a6, _A7 &__a7, _A8 &__a8)
     : _M_f(__f), _M_a1(__a1), _M_a2(__a2), _M_a3(__a3), _M_a4(__a4),
       _M_a5(__a5), _M_a6(__a6), _M_a7(__a7), _M_a8(__a8) { }
-  virtual void _M_run()
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE
   { detail::callable::_Invoke_discard<_Callable>::_M_call(_M_f, _M_a1, _M_a2, _M_a3, _M_a4, _M_a5, _M_a6, _M_a7, _M_a8); }
 };
 

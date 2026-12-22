@@ -473,9 +473,11 @@ TEST(CstddefConstexprAuto, MaxAlignAlignmentAndOffsetofForwarding)
   const char *tail_addr = reinterpret_cast<const char *>(&probe.tail);
   EXPECT_EQ(aligned_off, static_cast<cxx14::size_t>(aligned_addr - base));
   EXPECT_EQ(tail_off, static_cast<cxx14::size_t>(tail_addr - base));
+  /* 相对 base 的偏移必须满足 max_align_t 对齐；不假设宿主栈帧本身按
+   * max_align_t 对齐（MSVC x86 栈帧仅 4 字节对齐时绝对地址可落在 4 mod 8）。 */
   EXPECT_EQ(static_cast<cxx14::size_t>(0),
-            static_cast<cxx14::size_t>(reinterpret_cast<std::size_t>(aligned_addr) %
-                                       alignof(cxx14::max_align_t)));
+            static_cast<cxx14::size_t>(aligned_addr - base) %
+                alignof(cxx14::max_align_t));
 
   /* 调用侧 auto 从 offsetof 推导：结果类型必须是 size_t。 */
   auto deduced_offset = offsetof(offset_probe, aligned);

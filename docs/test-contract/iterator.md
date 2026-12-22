@@ -9,9 +9,9 @@
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
 | 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2207 行）；共 **1** 个公开头（排除 `detail/`；合计 2207 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（4 个 TU / 10 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（7 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md` |
-| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）**：契约 40 行（A 34 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 4 个 TU / 10 TEST；回归 2 TU；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（5 个 TU / 14 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（11 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md` |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）**：契约 40 行（A 34 / B 3 / C 2 / D 1，未新增接口行）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 5 个 TU / 14 TEST；回归 2 TU；负向 11 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 34 行、B 类 3 行、C 类 2 行、D 类 1 行（共 40 行）。
 
@@ -68,7 +68,7 @@
 > **历史记录**：旧 `tests/unit/iterator/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module iterator`）。
 
-## 3. 负向测试清单（7 条，全部 PASS）
+## 3. 负向测试清单（11 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -79,8 +79,12 @@
 | 5 | C 类：`initializer_list` 的 range access 重载（花括号语法，C++98 不可表达） | `neg_initializer_list_range_not_provided.cpp` | `expected\|declaration\|not declared\|no matching` | 编译失败 |
 | 6 | B 边界：成员-only range **成员集合不完整**（只有 `begin()`、缺 `end()`）时 `cxx14::end` 无匹配重载（B9 修复只做「成员优先 + 无成员退数组/容器链」，不做 C++20 ranges 适配） | `neg_range_access_member_only_range.cpp` | `no matching function\|no type named\|no member named\|is not a member\|has no member` | 编译失败 |
 | 7 | 1.0.3 公开面收缩：内部实现名 `cxx14::iterator_detail::*` 不再导出到公开面 | `neg_iterator_detail_not_exported.cpp` | `no template named\|no member named\|is not a member\|has not been declared` | 编译失败 |
+| 8 | 1.1.7 override 语义：派生类对非虚 `reverse_iterator::base()` 使用 `override` → 硬错误（非虚函数不可覆盖） | `neg_iterator_override_nonvirtual_base.cpp` | `marked .override.\|does not override\|did not override\|but does not override` | 编译失败 |
+| 9 | 1.1.7 访问控制（C++98）：`reverse_iterator::current` 保持 protected，外部代码访问被拒绝 | `neg_iterator_reverse_current_external_access.cpp` | `is protected\|protected member\|within this context` | 编译失败 |
+| 10 | 1.1.7 访问控制（C++14 标准模式）：`reverse_iterator::current` 仍为 protected | `neg_iterator_reverse_current_external_access_cxx14.cpp` | `is protected\|protected member\|within this context` | 编译失败 |
+| 11 | 1.1.7 访问控制：`istream_iterator::_M_stream` 等状态保持 private，外部代码访问被拒绝 | `neg_iterator_stream_private_member_access.cpp` | `is private\|private member\|within this context` | 编译失败 |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 7/7 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 11/11 PASS（g++ 与 clang++ 均 PASS）。
 
 ## 4. 覆盖率记录（lcov 门禁口径，纯 C++98 单一标准）
 
@@ -189,9 +193,9 @@
 
 - [x] 所有公开接口在本文件有行（40 行：A 34 / B 3 / C 2 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
-- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 4 个 TU / 10 个 TEST（1.1.6 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
+- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 5 个 TU / 14 个 TEST（1.1.7 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
 - [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
-- [x] 负向 7/7 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新）
+- [x] 负向 11/11 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增）
 - [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
 - [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
@@ -257,3 +261,24 @@
 - 新增 `tests/cxx14/iterator/iterator_cxx14_constexpr_test.cpp`（482 行；54 `static_assert` / 5 TEST / 72 `EXPECT`+`ASSERT` / 10 个契约标记）。
 - 两编译器（g++ 15.2.0 / clang++ 22.1.2）C++14 严格档 0 告警；`tests/cxx14/iterator/` 4 TU / 10 TEST、`tests/unit/iterator/` 15 TU / 80 TEST（C++98 严格档）、负向 7/7 全 PASS；purity/contract/includes/license/layout/platform 门禁 PASS。
 - 未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；GCC 6.4 仅有源码对照、未实机运行。
+
+## 12. 1.1.7 virtual/override/final 属性族复核（task-168）
+
+> 输入：1.1.7 属性族（virtual / override / final、访问控制、内部类）审计；本模块写域为 `include/cxx14/iterator/iterator.hpp`、`tests/cxx14/iterator/**`、`tests/negative/iterator/**`、本契约与 `docs/验证/1.1.7/iterator.md`。完整报告见 `docs/验证/1.1.7/iterator.md`。
+
+### 12.1 审计结论与改动
+
+- **P0**：0 项。`include/cxx14/iterator/iterator.hpp`（2207 行）与 `include/cxx14/detail/iterator/` 内**无虚函数、无 `virtual`/`override`/`final` 关键字、无虚析构**；全部公开标签/迭代器/适配器/流迭代器均为非多态值类型（`is_polymorphic=false`、`has_virtual_destructor=false`、`is_abstract=false`），与 GCC 6.4 `bits/stl_iterator*.h`、`bits/stream_iterator.h`、`bits/streambuf_iterator.h`（同样零 `virtual`/零 `override`/零 `final`，仅多继承空基类）逐项一致；`-Wsuggest-override` 对 `#include <cxx14/iterator/iterator.hpp>` 的 TU 0 告警。
+- **P1-B（B 类边界登记，行为不变）**：仍为 §6/§9/§10/§11 已登记 3 条 `iterator-tag-carrier` B 行 + 1.1.6 B-1..B-4（宿主 std tag 反向互操作、`iterator_traits` 缺成员硬错误、`reverse_iterator::operator->` 代理引用、`move_iterator<const 类*>` 与插入器 tag 载体）；1.1.7 无新增 B 行。
+- **P2（测试覆盖补强，非接口契约行）**：新增 C++14 正向测试 `tests/cxx14/iterator/iterator_cxx14_virtual_final_test.cpp`（974 行；100 `static_assert` / 4 TEST / 39 `// CONTRACT:` 标记，覆盖 #1–#4、#6–#13、#17–#27、#28–#31、#35、#37、#39、#40），以 final 用户类型（宿主/本库派生 tag、迭代器、元素、容器、成员-only range、派生访问类、派生流迭代器）正向验证 final 不阻断标签归一、`distance/advance/next/prev` 分派、reverse/move 适配、插入器、范围访问与 protected 成员复用。
+- **访问控制（与 GCC 6.4 逐项一致，未改动实现）**：`reverse_iterator::current`、`move_iterator::_M_current`、`back/front/insert_iterator` 的 `container`/`iter` 为 protected（`g++`/`clang++` 派生探针可读可写）；`istream_iterator` 的 `_M_stream/_M_value/_M_ok` 与 `istreambuf_iterator` 的 `_M_sbuf/_M_c` 为 private；`ostream_iterator` 无 protected/private 数据成员。调用方依赖容器的访问级别属 B 类边界，1.1.7 不开放。
+- **内部类/标签**：5 个类别标签保持非 final（允许用户派生 tag 并保留原样，见 #39/#40）；`detail/iterator` 内部设施不导出（负向 #7 锁定）；`normalize_iterator_tag`/`iterator_category_t` 对 final 宿主 tag 的归一与派生 tag 一致。
+- **1.1.6 修复不回退**：数组与泛型 `begin/end/cbegin/cend` 仍为 `constexpr` 且 `noexcept`；`istream_iterator` 仍为字面类型/默认构造 `constexpr`/平凡拷贝；`istreambuf_iterator` 默认构造 `constexpr`+`noexcept`；`iterator_cxx14_a5_noexcept_test.cpp` 既有断言（含 `!noexcept(cxx14::istream_iterator<int>())`）仍通过。
+- **未改动**：`include/cxx14/iterator/iterator.hpp`、`include/cxx14/detail/iterator/**` 零修改（`git status` 无本模块源码/测试修改）；未改 `tests/CMakeLists.txt`。
+
+### 12.2 测试与验证（摘要）
+
+- 新增 `tests/cxx14/iterator/iterator_cxx14_virtual_final_test.cpp`（974 行 / 100 `static_assert` / 4 TEST / 39 契约标记）；g++ 15.2.0 / clang++ 22.1.2 C++14 严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors` 编译 0 告警、各 4/4 PASS。
+- 负向新增 4 条（#8 override 非虚；#9/#10 protected `current` C++98/C++14；#11 private `_M_stream`），`run_negative_tests.py --module iterator` 在 g++ 与 clang++ 下均 11/11 PASS。
+- 回归：既有 `tests/cxx14/iterator/` 4 TU / 10 TEST（g++/clang++ 各 4/4、5/5、1/1、1/1 PASS）；`tests/unit/iterator/` 15 TU / 80 TEST（g++ C++98 严格档全 PASS）；`test_purity.py` 16 项 PASS；`check_test_includes.py` PASS；`check_contract_refs.py` 23 项 PASS（iterator A/B 行覆盖）；`-Wsuggest-override` 探针 0 告警；`git diff` 本模块源码零改动。
+- 未跑全量 `build-1.1.7`/ctest（遵守独立构建/不并发全量构建约束）；GCC 6.4 仅有源码对照、未实机运行；三机验证由 lead 统一执行。

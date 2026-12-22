@@ -459,7 +459,7 @@ namespace cxx14
 	{ }
 
 	void
-	_M_run() { _M_bound._M_invoke(); }
+	_M_run() CXX14_DETAIL_OVERRIDE { _M_bound._M_invoke(); }
       };
 
     // GCC: template<typename _Callable> static _State_ptr _S_make_state(_Callable&& __f)

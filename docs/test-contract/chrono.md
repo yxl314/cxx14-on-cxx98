@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1292 行）、`include/cxx14/chrono/ratio.hpp`（729 行）；共 **2** 个公开头（排除 `detail/`；合计 2021 行） |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/04-chrono.md`（57 项：A43/B12/C2/D0）、`docs/cxx14兼容说明.md` §10 |
-| 测试目录 | `tests/unit/chrono/`（12 个主 TU + 2 个辅助 TU / 93 个 TEST）；`tests/cxx14/chrono/`（4 个 TU / 18 个 TEST）；`tests/negative/chrono/`（18 条负向用例）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步；task-160 按当前树实测同步测试行号/计数与 GCC 6.4 基准口径）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/chrono.md` |
-| 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§13；task-160 已按当前树实测同步测试计数与 GCC 6.4 基准口径）**：契约 55 行（A 40 / B 5 / C 9 / D 1）；公开头 `chrono.hpp` 1292 行 / `ratio.hpp` 729 行；`tests/unit/chrono/` 12 个主 TU + 2 个辅助 TU / 93 TEST；`tests/cxx14/chrono/` 4 个 TU / 18 TEST；负向 18 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
+| 测试目录 | `tests/unit/chrono/`（12 个主 TU + 2 个辅助 TU / 93 个 TEST）；`tests/cxx14/chrono/`（5 个 TU / 21 个 TEST）；`tests/negative/chrono/`（20 条负向用例）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步；task-160 按当前树实测同步测试行号/计数与 GCC 6.4 基准口径）+ 1.1.7 virtual/override/final 属性审查（task-171 同步 cxx14 5 TU / 21 TEST、负向 20 条，见 §14）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7 复核报告见 `docs/验证/1.1.6/chrono.md`、`docs/验证/1.1.7/chrono.md` |
+| 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§13）+ 1.1.7 virtual/override/final 属性审查（§14；task-171，P0=0、库文件 0 改动）**：契约 55 行（A 40 / B 5 / C 9 / D 1）；公开头 `chrono.hpp` 1292 行 / `ratio.hpp` 729 行；`tests/unit/chrono/` 12 个主 TU + 2 个辅助 TU / 93 TEST；`tests/cxx14/chrono/` 5 个 TU / 21 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 40 行、B 类 5 行（#9、#11、#36 为 B/C 按 B 计、#51、#56）、C 类 9 行（#45–#50、#52–#54）、D 类 1 行（#55），共 **55 行**（§1 编号沿用上游清单，跳号 #40）。
 
@@ -202,10 +202,12 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 | 13 | 浮点 rep `%=`（#51，B 类边界） | `neg_duration_mod_float_rep.cpp` | `invalid operands\|no match for .*%\|no member named` |
 | 15 | `chrono_literals` 不提供（#53） | `neg_chrono_literals_absent.cpp` | `no type named\|not a member\|has not been declared` |
 | 16 | `common_type` 9 元 duration（#54） | `neg_common_type_nine_durations.cpp` | `no type named .type.\|has no member\|incomplete` |
+| 17 | 1.1.7 无多态证据（C++14）：`duration` 非多态，`dynamic_cast` 源类型必须多态（`[expr.dynamic.cast]`） | `neg_chrono_duration_not_polymorphic.cpp` | `not polymorphic` |
+| 18 | 1.1.7 无多态证据（C++14）：`system_clock` 非多态 | `neg_chrono_clock_not_polymorphic.cpp` | `not polymorphic` |
 
 > `neg_duration_mod_float_rep.cpp` 与 `neg_common_type_*` 属登记边界（B/C），拒绝原因不是
 > “本库没实现”，而是 C++98 的 SFINAE/硬错误差异；正则同时接受诊断路径。
-> 本任务共 **16 条**负向用例，全部 `run_negative_tests.py --module chrono` PASS（见 §9）。
+> 1.1.6/1.1.7 复核时 `tests/negative/chrono/` 共 **20 条**负向用例（既有 18 条 + 1.1.7 新增 2 条无多态证据，见上表 #17/#18），全部 `run_negative_tests.py --module chrono` PASS（见 §9、§14）。
 > `CXX14_CHRONO_HAS_STEADY_CLOCK=0` 裁剪档、`#error` 型拒绝（`=1` 且无单调源）与
 > `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` 钩子均属平台/构建配置边界，按铁面测试规范
 > 不进入 `tests/`（不写能力宏/平台宏测试）；`#error` 文本由平台层实现评审保证。
@@ -357,3 +359,11 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 - 审查方式限制：GCC 6.4 仅有仓库源码对照（唯一统一基准），未实机运行；跨平台 6 机矩阵未重跑、三机待重跑/待验证（仅本机 x86_64 Linux，g++ 15.2.0 / clang++ 22.1.2）；C++11 模式未做 constexpr 对拍（1.1.6 口径外）。
 - 1.1.6 未改负向用例、未改共享平台头；旧 1.1.5 报告所述“契约头部计数历史遗留”已在本轮修正公开头行数与测试计数（HEAD 契约文本记 1251/723/1974 行与 56 行 A40/B6 已滞后于实际 1276/726/2002 行与 55 行 A40/B5/C9/D1；现按实测统一为 1292/729/2021 行与 55 行 A40/B5/C9/D1）。
 - **task-160 口径同步（2026-12-21，worker-2）**：按当前树实测同步 §13 测试计数与行号（471 行 / 5 TEST / 109 条可执行 `static_assert`（源文件 111 处含注释）/ 49 `EXPECT_*` / 8 个 `constexpr` 变量；TEST `:368/:389/:413/:431/:446`）；`is_steady`/`high_resolution_clock` 别名口径改为 GCC 6.4 唯一基准（`chrono:728/763/777`：system=false、steady=true、high_resolution=false、alias system_clock），不再表述为与 std 对拍/同构；未改任何代码/测试。
+
+## 14. 1.1.7 virtual/override/final 属性审查（task-171，worker-7）
+
+- **范围与基线**：`include/cxx14/chrono/{chrono,ratio}.hpp`（1292 + 729 行）无公开多态类、无虚函数、无虚析构（C++14 `[time]` 与 GCC 6.4 均未要求 chrono 类型多态）；派生关系仅 `system_clock`/`steady_clock` 继承内部 `__clock_steady_flag<false/true>`（无虚函数、非 final）；`chrono.hpp` 的 `constexpr`/`noexcept` 宏窗口为 push/pop 成对（`:99-104` / `:1285-1288`）；T0 `override_spec.hpp` 仅经 `platform.hpp` 聚合，chrono 头无 `override`/`final` 标注位点，无库内待修 P0。
+- **结论**：**P0 = 0；P1 = 0**（公开头 0 行改动）；**P2 = 2**（本契约计数/负向同步；新增 1 个 C++14 正例 TU + 2 个负向用例）；残余风险：`is_steady`/`high_resolution_clock` 别名等实现定义项保持 GCC 6.4 唯一基准，宿主 std 仅作共同可观察 trait 对照。
+- **新增测试**：`tests/cxx14/chrono/chrono_cxx14_virtual_final_test.cpp`（231 行 / 3 TEST `:154/:186/:212` / 源文件 34 处 `static_assert`（可执行 33 条）/ 36 条 `EXPECT_*`）：`duration`/`time_point`/`system_clock`/`steady_clock`/`ratio`/`duration_values`/`treat_as_floating_point` 非多态、无虚析构、非抽象、非 final、析构公开且 `noexcept`；`is_polymorphic`/`has_virtual_destructor`/`is_abstract` 与 std 对拍；公开类型可派生与公开成员/静态常量/别名访问证据（锁 GCC 6.4 常量）；include 后用户 `override`/`final`/`constexpr`/`noexcept` 仍有效（宏窗口与 T0 宏不干扰用户代码）。负向 2 条：`neg_chrono_duration_not_polymorphic.cpp`（20 行）、`neg_chrono_clock_not_polymorphic.cpp`（21 行），均 `NEG-STD: c++14`、`NEG-EXPECT: not polymorphic`（`dynamic_cast` 源类型必须多态）。
+- **验证**：g++ 15.2.0 / clang++ 22.1.2 严格档（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -Wsuggest-override`）新 TU 各 **3/3 PASS**、0 告警；既有 cxx14 4 TU（clang++ 严格档）**18/18 PASS**；负向 **20/20 PASS**（两编译器，`run_negative_tests.py --module chrono --gate`）；独立 CMake `/tmp/cxx14-117-worker7/cmake` 下 chrono **19 目标 19/19 PASS**（12 unit + 2 integration + 5 cxx14）；聚合头语法探针 C++98/C++11/C++14 两编译器 **6/6** 通过；门禁 `check_contract_refs --module chrono`（5 FAIL 0）、`test_purity`（16 FAIL 0）、`check_test_includes`、`check_license_headers`（bad=0）、`check_layout`、`platform_guard`、`api_guard` 均 PASS。GCC 6.4 仅源码对照未实机运行；三机/六机未重跑。
+- **报告**：`docs/验证/1.1.7/chrono.md`。

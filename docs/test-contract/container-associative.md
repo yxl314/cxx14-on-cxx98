@@ -9,9 +9,9 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1260 行）、multimap.hpp（917 行）、set.hpp（1050 行）、multiset.hpp（1096 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（438 行）、priority_queue.hpp（423 行）、stack.hpp（433 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（2 个 TU / 9 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（37 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**36 个 TU / 405 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 12 TU / 92 TEST + 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（3 个 TU / 15 个 TEST，C++14 标准模式对拍）；`tests/negative/container/`（42 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 2 个 TU / 9 TEST；负向 37 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7 补记**：契约 39 行（A 30 / B 1 / C 4 / D 4）；`tests/unit/container/` 36 个 TU / 405 TEST；`tests/cxx14/container/` 3 个 TU / 15 TEST；负向 42 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | A/B/C/D | A 类 30 行、B 类 1 行、C 类 4 行、D 类 4 行（共 39 行） |
 
 ## 1. 接口契约表
@@ -85,7 +85,7 @@
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单（10 条，g++ 15.2 PASS）
+## 3. 负向测试清单（11 条；全模块 42 条，g++ 15.2 / clang++ 22.1 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 结果 |
 |---|---|---|---|---|
@@ -99,9 +99,10 @@
 | 8 | priority_queue 无比较运算符（C++14 无） | `neg_adapter_priority_queue_compare.cpp` | `operator==\|no match for` | PASS |
 | 9 | 适配器分配器扩展构造的 `uses_allocator<Sequence, Alloc>` 约束（C++14 `_Uses<_Alloc>`）：无关分配器无匹配构造 | `neg_adapter_allocator_ctor_requires_uses_allocator.cpp` | `no matching function\|no instance of constructor matches\|no viable` | PASS |
 | 10 | 关联容器 emplace 9 元超上限（B 类边界；1.0.5 新增） | `neg_assoc_map_emplace_9_args.cpp` | `no matching (function\|member function)\|no match for .call\|no matching function for call\|too many arguments` | PASS |
+| 11 | 有序关联容器（tree）不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_tree.h:594`/stdlib++ 15 一致） | `neg_assoc_tree_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | PASS |
 
-命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 2`
-（结果：`总计 10 项：PASS 10`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
+命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
+（实际结果：`总计 42 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 42/42 PASS；本节关联半区负向 11 条全部 PASS；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -252,3 +253,30 @@
 - **边界可复现**：`container:emplace_seq`、`container:emplace_assoc`、`container:emplace_forwarding`、`container:kindmix_tag`、`container:tag_move`、`container:transparent`。
 
 > 不破坏声明：未改本组 A/C/D 行与 A 实现；A 复审记录（`a-review/core.csv`）零改动；C++98 forwarded/既有实现形态未动。
+
+## 11. 1.1.7 virtual/override/final 复审补记（task-163）
+
+> 依据：`接口属性审查范围.md` §4（1.1.7 只读预审结论）；GCC 6.4 基线 `bits/hashtable_policy.h:966`；
+> 宿主 libstdc++ 15 `bits/hashtable_policy.h:1012`。完整报告见 `docs/验证/1.1.7/container.md`。
+
+- **A-CONTAINER-1.1.7-001（P0，已修）**：`detail/container/hashtable_policy.hpp` 的 `_Hashtable_ebo_helper`
+  原判据 `bool __use_ebo = cxx14::is_empty<_Tp>::value` 未排除 final 类型；用户传入**空且 final** 的
+  Hasher/KeyEqual/Allocator 时 EBO 走 `: _Tp` 派生 → C++14 档硬错误（g++：`cannot derive from 'final' base`；
+  clang++：`base '...' is marked 'final'`；GCC 6.4 与 libstdc++ 15 均可用）。修复：统一改用 T0
+  `override_spec.hpp` 的 `CXX14_DETAIL_IS_FINAL(_Tp)`：`!CXX14_DETAIL_IS_FINAL(_Tp) && is_empty<_Tp>`。
+  回归：`tests/cxx14/container/container_cxx14_final_test.cpp` 6 TEST（final 空 Hash/Eq/Alloc 的
+  `unordered_set/map/multiset/multimap` 与 `::std::` 对拍；final 有状态 Hasher；final 比较器的有序容器；
+  final 容器/比较器的适配器；非 final 空类型回归），g++/clang++ 严格档 6/6 PASS。
+- **B 类边界（与 GCC 6.4、libstdc++ 15 一致，不修）**：有序关联容器（红黑树）以分配器为 EBO 基类
+  （GCC 6.4 `bits/stl_tree.h:594` `_Rb_tree_impl : public _Node_allocator`，本库 `tree.hpp:1341`），
+  用户 final 分配器同样无法派生；不在 `__is_final` 排除范围。负向锁定：`neg_assoc_tree_final_allocator.cpp`
+  （`NEG-STD: c++14`）。
+- **C++98/C++11 档**：`override`/`final` 关键字及 `CXX14_DETAIL_OVERRIDE`/`CXX14_DETAIL_FINAL` 为空
+  （B 类，C++14 模式才有语言级语义面）；`CXX14_DETAIL_IS_FINAL` 在 C++14+ 展开 `__is_final`，内部判定
+  在 C++98 档回退为 0（仅影响用户 final 类型在 C++98 档能否 EBO；C++98 无 final 用户类型可写）。
+- **无其他改动**：有序/无序/适配器公开接口无虚函数、无 `override`/`final` 声明点、无访问控制变更；
+  `-Wsuggest-override` 对 container TU 告警 0。
+
+> 不破坏声明：未改 §1 A/B/C/D 行；仅修改 `include/cxx14/detail/container/hashtable_policy.hpp`
+> （P0 守卫）与新增测试/负向用例；`pair.hpp`（utility）、`allocator.hpp`（memory）、
+> `detail/platform/**`（umbrella-version/lead）未改。

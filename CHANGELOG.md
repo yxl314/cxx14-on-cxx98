@@ -1,3 +1,40 @@
+## 1.1.7（2026-12-22）
+
+> 状态：已发布（2026-12-22）。`include/cxx14/version.hpp` = `1.1.7` / `10107`；发布源码提交为 `ver117/integration` 的发布提交（合并提交由 annotated tag `1.1.7` 指向，精确值见 `git rev-parse '1.1.7^{}'`）；20/20 模块报告归档 `docs/验证/1.1.7/`；三机（`centos6` / `win11` / `macos`）八配置 **3224 项次全部通过**（`docs/验证/1.1.7-three-machine.md`）；本机 `build-1.1.7-lead` **895/895 targets、ctest 440/440（1 skipped `api_inventory_guard`）**。
+
+接口属性审查第七轮：**`virtual` / `override` / `final`**，覆盖全部 20 个模块，工作树 `cxx14-111-base`、分支 `ver117/integration`，基线 `e282d19b`。
+
+### P0 修复与关键语义
+
+- **共享前置 T0/T1**：新增 `include/cxx14/detail/platform/compiler/override_spec.hpp`（`CXX14_DETAIL_OVERRIDE` / `_FINAL` / `_IS_FINAL`；C++14 展开 `override`/`final` 并支持 `__is_final` 探测，C++98/C++11 展开为空；`platform.hpp` 聚合）；负向测试运行器支持 `NEG-STD: c++14` 与 C++98 分开统计；`tests/cxx14/` 由 76 TU 增至 **96 TU（96 个 ctest 项）**；负向 357 条（304 C++98 + 53 C++14）。
+- **concurrency**：41 处 C++14 `override` 补齐；11 处内部多态类补 `final`；`-Wsuggest-override` 110 → 0；C++98/C++11 兼容保持；B#31（`mutex`/`once_flag` 静态初始化 constexpr）沿用 1.1.6 收口口径。
+- **container**：`unordered_map`/`unordered_set` 哈希节点 `final` EBO 修复；`container_sequences` 负向/正测试同步；跨平台 final 测试的 std 对拍侧改用 std 容器（libc++ `priority_queue`/`iterator_traits` 兼容）。
+- **error**：`throw_with_nested` 对 `final` 类型（含 `error_category`）的异常类型处理；新增/更新负向与 C++14 测试。
+- **smart_ptr**：`allocate_shared` 对 `final` allocator 的支持修复；`shared_ptr`/`unique_ptr` 相关 override/final 测试；契约 U4/U7/U8 陈旧 TEST 名与锚点修正。
+- **tuple**：空元素 EBO 的 `final` 边界修复（`__empty_not_final` 场景）；`make_tuple`/`ignore` 等 1.1.6 constexpr 语义不回退。
+- **functional**：P0=0；`bad_function_call::what()` 补 `CXX14_DETAIL_OVERRIDE`（A 级属性对齐，非 P0）；1.1.6 `constexpr` 语义保持。
+- **其余模块**：algorithm / atomic / bitset / chrono / cstddef / cstdint / iterator / memory / move / type_traits / typeindex / umbrella-version / utility / variadic 审查完成，P0=0 或按报告登记 B 边界；报告逐模块列明。
+
+### 测试与跨平台适配
+
+- 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（详见各模块报告）；1.1.6 的 `constexpr`/`auto`/返回类型回归保持全绿。
+- MSVC 跨平台适配：`concurrency_cxx14_override_final_test.cpp` 的 `typeid(cxx14::future_error(...))` 改为先构造命名对象（消除 MSVC C4238；仅测试，语义不变）；`error_cxx14_override_final_test.cpp` 删除 5 个 try/catch 全覆盖探针末尾不可达 `return`（含 `throw_derived_payload_probe`；消除 MSVC C4702/C2220；724→719 行，语义/断言/TEST 数不变）；`container_cxx14_final_test.cpp` 的 std 对拍适配器改用 std 容器（libc++ 兼容）；`cstddef_constexpr_auto_cxx14_test.cpp` 的绝对地址对齐断言改为相对 base 偏移（MSVC x86 栈帧仅 4 字节对齐；仅测试，语义/断言强度不变）。
+- 文档回刷：A1–A8（container 契约 129 行、iterator 负向 `NEG-STD: c++14` 独立行、umbrella/tuple 报告现状、cxx14 契约 96 TU/403 TEST、atomic §0 行数、type_traits `override_spec.hpp:38-42`、cstdint/utility/typeindex/iterator 计数）全部修正；`tests/cxx14/` 口径统一为「96 TU（96 个 ctest 项）」。
+- API 快照重生成：`docs/验证/1.1.7/api-surface/` 更新（1.1.6 → 1.1.7，新增 `CXX14_DETAIL_OVERRIDE`/`_FINAL`/`_IS_FINAL` 等）；`api_surface_guard` 通过。
+
+### 验证
+
+| 范围 | 结果 |
+|---|---|
+| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 895/895 targets；ctest **440/440**（1 skipped `api_inventory_guard`）；负向 g++/clang++ 各 **357/357** |
+| `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **331/331**（旧编译器裁 96 个 C++14 项） |
+| `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **427/427** |
+| `macos`（AppleClang、Homebrew GCC 14） | 各 **427/427** |
+| 三机合计 | **8/8 配置、3224 项次全部通过、0 failed、0 skipped** |
+
+- 未执行：coverage 独立配置（预期 441）、GCC 6.4 实机、`九机验证报告.md` 更新（保留 1.1.0 快照，按计划仅 1.2.0 更新）。
+- 文档：`README.md`、本 CHANGELOG、`docs/接口属性版本路线图.md`、`接口属性审查范围.md`、`docs/1.1.7计划书.md`、`交接文档.md`、`docs/验证/1.1.7/README.md`、`docs/验证/1.1.7-three-machine.md` 按 1.1.7 发布口径更新。
+
 ## 1.1.6（2026-12-21）
 
 > 状态：已发布（2026-12-21）。发布源码提交 `5c568d4c`（在 `61cfd8c6` 之上修复 MSVC x86 atomic 8 字节 load 的只读对象访问违例）；`include/cxx14/version.hpp` = `1.1.6` / `10106`；tag `1.1.6`（annotated）指向 `main` 发布合并提交。三机八配置 **3072 项次全部通过**（`centos6` 二配置各 327，现代六配置各 403）；本机全量 `build-1.1.6-lead` **847/847 targets、ctest 416/416（1 skipped `api_inventory_guard`）**。

@@ -140,9 +140,9 @@ class __future_category : public cxx14::error_category
 public:
   __future_category() CXX14_DETAIL_NOEXCEPT { }
 
-  virtual const char *name() const CXX14_DETAIL_NOEXCEPT { return "future"; }
+  virtual const char *name() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { return "future"; }
 
-  virtual ::std::string message(int __i) const
+  virtual ::std::string message(int __i) const CXX14_DETAIL_OVERRIDE
   {
     switch (__i)
       {
@@ -187,9 +187,9 @@ public:
   {
   }
 
-  virtual ~future_error() CXX14_DETAIL_NOEXCEPT { }
+  virtual ~future_error() CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE { }
 
-  virtual const char *what() const CXX14_DETAIL_NOEXCEPT
+  virtual const char *what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   {
     return ::std::logic_error::what();
   }
@@ -630,7 +630,7 @@ struct __future_base
 
     _Result() : _M_initialized(false) { }
 
-    ~_Result()
+    ~_Result() CXX14_DETAIL_OVERRIDE
     {
       if (_M_initialized)
 	_M_value().~_Res();
@@ -661,7 +661,7 @@ struct __future_base
     }
 
   private:
-    void _M_destroy() { }
+    void _M_destroy() CXX14_DETAIL_OVERRIDE { }
   };
 
   typedef shared_ptr<_Result_base> _Ptr_type;
@@ -872,7 +872,7 @@ struct __future_base::_Result<_Res &> : __future_base::_Result_base
 private:
   _Res *_M_value_ptr;
 
-  void _M_destroy() { }
+  void _M_destroy() CXX14_DETAIL_OVERRIDE { }
 };
 
 template <>
@@ -881,7 +881,7 @@ struct __future_base::_Result<void> : __future_base::_Result_base
   typedef void result_type;
 
 private:
-  void _M_destroy() { }
+  void _M_destroy() CXX14_DETAIL_OVERRIDE { }
 };
 
 template <typename _PtrTp, typename _Fn>
@@ -1348,7 +1348,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res>
-class __future_base::_Task_state<_Fn, _Alloc, _Res()>
+class __future_base::_Task_state<_Fn, _Alloc, _Res()> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res()>
 {
   typedef __future_base::_Task_state_base<_Res()> _Base;
@@ -1385,7 +1385,7 @@ public:
   }
 
 private:
-  virtual void _M_run()
+  virtual void _M_run() CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1399,7 +1399,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res()> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res()>(cxx14::move(_M_fn)));
@@ -1435,7 +1435,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0)> _Base;
@@ -1466,7 +1466,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0)
+  virtual void _M_run(_A0 __a0) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1480,7 +1480,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0)>(cxx14::move(_M_fn)));
@@ -1516,7 +1516,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1)> _Base;
@@ -1547,7 +1547,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1)
+  virtual void _M_run(_A0 __a0, _A1 __a1) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1561,7 +1561,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1)>(cxx14::move(_M_fn)));
@@ -1597,7 +1597,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2)> _Base;
@@ -1628,7 +1628,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1642,7 +1642,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2)>(cxx14::move(_M_fn)));
@@ -1678,7 +1678,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> _Base;
@@ -1709,7 +1709,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1723,7 +1723,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3)>(cxx14::move(_M_fn)));
@@ -1759,7 +1759,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> _Base;
@@ -1790,7 +1790,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1804,7 +1804,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4)>(cxx14::move(_M_fn)));
@@ -1840,7 +1840,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> _Base;
@@ -1871,7 +1871,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1885,7 +1885,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5)>(cxx14::move(_M_fn)));
@@ -1921,7 +1921,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> _Base;
@@ -1952,7 +1952,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -1966,7 +1966,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6)>(cxx14::move(_M_fn)));
@@ -2002,7 +2002,7 @@ public:
 };
 
 template <typename _Fn, typename _Alloc, typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>
-class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
+class __future_base::_Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> CXX14_DETAIL_FINAL
     : public __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>
 {
   typedef __future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> _Base;
@@ -2033,7 +2033,7 @@ public:
   }
 
 private:
-  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7)
+  virtual void _M_run(_A0 __a0, _A1 __a1, _A2 __a2, _A3 __a3, _A4 __a4, _A5 __a5, _A6 __a6, _A7 __a7) CXX14_DETAIL_OVERRIDE
   {
     typedef detail::_Task_call_holder<_Fn> _Call_holder;
     typedef typename _Call_holder::type _Task_call_type;
@@ -2047,7 +2047,7 @@ private:
     this->_M_set_result(__set);
   }
 
-  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset()
+  virtual shared_ptr<__future_base::_Task_state_base<_Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)> > _M_reset() CXX14_DETAIL_OVERRIDE
   {
     return shared_ptr<_Base>(
         new _Task_state<_Fn, _Alloc, _Res(_A0, _A1, _A2, _A3, _A4, _A5, _A6, _A7)>(cxx14::move(_M_fn)));
@@ -2070,7 +2070,7 @@ struct _Join_thread
 } // namespace detail
 
 template <typename _BoundFn, typename _Res>
-class __future_base::_Deferred_state : public __future_base::_State_base
+class __future_base::_Deferred_state CXX14_DETAIL_FINAL : public __future_base::_State_base
 {
   typedef shared_ptr<_Result<_Res> > _Ptr_type;
 
@@ -2139,7 +2139,7 @@ private:
   _Ptr_type _M_result;
   _BoundFn _M_fn;
 
-  virtual void _M_complete_async()
+  virtual void _M_complete_async() CXX14_DETAIL_OVERRIDE
   {
     __future_base::_Task_setter<_Ptr_type, _BoundFn, _Res> __set;
     __set._M_result = &_M_result;
@@ -2147,15 +2147,15 @@ private:
     _M_set_result(__set, true);
   }
 
-  virtual bool _M_is_deferred_future() const { return true; }
+  virtual bool _M_is_deferred_future() const CXX14_DETAIL_OVERRIDE { return true; }
 };
 
 class __future_base::_Async_state_commonV2 : public __future_base::_State_base
 {
 protected:
-  virtual ~_Async_state_commonV2() { }
+  virtual ~_Async_state_commonV2() CXX14_DETAIL_OVERRIDE { }
 
-  virtual void _M_complete_async() { _M_join(); }
+  virtual void _M_complete_async() CXX14_DETAIL_OVERRIDE { _M_join(); }
 
   void _M_join()
   {
@@ -2169,7 +2169,7 @@ protected:
 };
 
 template <typename _BoundFn, typename _Res>
-class __future_base::_Async_state_impl : public __future_base::_Async_state_commonV2
+class __future_base::_Async_state_impl CXX14_DETAIL_FINAL : public __future_base::_Async_state_commonV2
 {
   typedef shared_ptr<_Result<_Res> > _Ptr_type;
 
@@ -2291,7 +2291,7 @@ public:
   }
 
   // Must not destroy _M_result and _M_fn until the thread finishes.
-  ~_Async_state_impl()
+  ~_Async_state_impl() CXX14_DETAIL_OVERRIDE
   {
     if (_M_thread.joinable())
       _M_thread.join();

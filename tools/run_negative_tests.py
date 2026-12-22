@@ -15,6 +15,7 @@
         //                                不得绑定编译器文案，见 WORDING_BANNED）
         // NEG-LINE: <说明>              （恰一处；可独立成行，也可行尾追加）
         // NEG-ALLOW-LINE: 12[,22]       （可选，≤4 个行号；声明处诊断豁免）
+        // NEG-STD: c++14                （可选；仅 c++98/c++14，默认 c++98）
 
     NEG-LINE 标记所在行即「出错语句行」；NEG-ALLOW-LINE 用于个别编译器把主
     error 报在私有声明处而非调用处的场景（同源诊断按声明行放行，输出可审计）。
@@ -22,7 +23,8 @@
 判定（与旧单体实现语义一致）
     0. 预处理前置检查：-E 失败 / include 坏掉 → MISCONFIG（不进入「命中正则」
        判定，避免缺头级联成 not declared 的假绿）。
-    1. 编译（-std=c++98 -c -o <devnull> -I <repo>/include）通过 → COMPILED（FAIL）。
+    1. 编译（-std=<NEG-STD 或 c++98> -c -o <devnull> -I <repo>/include）通过 →
+       COMPILED（FAIL）。
        注意：必须真实**编译到目标文件**而不是 -fsyntax-only —— 老 GCC
        （实测 gcc 4.4.7 / 5.4.0）的 -fsyntax-only 不实例化函数模板体，
        “本应因模板体约束失败”的负向用例会被误判为 COMPILED（矩阵 C-1/R28）；
@@ -41,6 +43,9 @@
       PASS/FAIL 与统一小结、仓库布局定位全部复用 tools/gate/ 共享框架。
     * 项目事实（用例目录、包名/include 位置）全部来自项目档案
       tools/gate/profiles/<name>.json；可用 CXXGATE_PROFILE 切换。
+    * NEG-STD 只允许 c++98（默认）或 c++14；缺省 c++98 保持既有语义。
+      C++14 负向用例（override 错签名、final 类派生等）须显式声明
+      `NEG-STD: c++14`，避免在 C++98 档被误报为语法错误。
     * 无内置 allowlist / 平台跳过：任何非 PASS 都会逐条列出并计 FAIL，不做静默
       放行；NEG-ALLOW-LINE 只是在用例内部声明同源声明行，不属于工具豁免。
 
@@ -86,6 +91,8 @@ NEGLINE_RE = re.compile(r"//[ \t]*NEG-LINE\b")
 ALLOWLINE_RE = re.compile(
     r"^[ \t]*//[ \t]*NEG-ALLOW-LINE:[ \t]*([0-9][0-9, \t]*?)[ \t]*$",
     re.MULTILINE)
+STD_RE = re.compile(r"^[ \t]*//[ \t]*NEG-STD:[ \t]*([^\s]+)[ \t]*$",
+                    re.MULTILINE)
 
 # 英文诊断行：GCC / Clang 都是 "file:line[:col]: error: msg"。
 DIAG_RE = re.compile(
@@ -120,6 +127,8 @@ KLASS = {COMPILED: "A", WRONG_REASON: "A"}
 
 LINE_WINDOW = 3            # NEG-LINE 行号容差（旧实现同口径）
 MAX_ALLOW_LINES = 4        # NEG-ALLOW-LINE 最多条数
+NEG_STDS = ("c++98", "c++14")
+DEFAULT_NEG_STD = "c++98"  # 未声明 NEG-STD 时保持既有 C++98 口径
 DEFAULT_TIMEOUT = 300      # 单次预处理/编译超时（秒）
 NEG_DIR_KEY = "negative_dir"
 # gate.proc.run 的超时/缺失退出码约定（见 tools/gate/proc.py）。
@@ -210,16 +219,32 @@ def _allow_problems(text):
     return allow, []
 
 
+def _std_problems(text):
+    """NEG-STD 声明问题；返回 (标准名, 问题列表)。"""
+    matches = STD_RE.findall(text)
+    if len(matches) > 1:
+        return DEFAULT_NEG_STD, ["声明了 %d 条 // NEG-STD（只允许一条）"
+                                 % len(matches)]
+    if not matches:
+        return DEFAULT_NEG_STD, []
+    std = matches[0].strip()
+    if std not in NEG_STDS:
+        return std, ["NEG-STD 只允许 %s（得到 %r）"
+                     % ("/".join(NEG_STDS), std)]
+    return std, []
+
+
 def parse_case(path, rel):
     """读取并校验一个用例，返回 case dict（problem 非 None 即配置错误）。
 
-    case = {path, rel, expect, negline, allow, problem}
+    case = {path, rel, expect, negline, allow, std, problem}
     """
     try:
         text = read_text(path)
     except OSError as exc:
         return {"path": path, "rel": rel, "expect": None, "negline": None,
-                "allow": [], "problem": "用例文件不可读：%s" % exc}
+                "allow": [], "std": DEFAULT_NEG_STD,
+                "problem": "用例文件不可读：%s" % exc}
 
     expect, problems = _expect_problems(text)
     negline, neg_problems = _negline_problems(text)
@@ -228,8 +253,11 @@ def parse_case(path, rel):
         problems.extend(_lint_problems(expect))
     allow, allow_problems = _allow_problems(text)
     problems.extend(allow_problems)
+    std, std_problems = _std_problems(text)
+    problems.extend(std_problems)
     return {"path": path, "rel": rel, "expect": expect, "negline": negline,
-            "allow": allow, "problem": "；".join(problems) if problems else None}
+            "allow": allow, "std": std,
+            "problem": "；".join(problems) if problems else None}
 
 
 def collect_cases(layout, filt=None, module=None):
@@ -254,6 +282,7 @@ def collect_cases(layout, filt=None, module=None):
             if rel_dir == ".":
                 cases.append({"path": path, "rel": fn, "expect": None,
                               "negline": None, "allow": [],
+                              "std": DEFAULT_NEG_STD,
                               "problem": flat_problem})
                 continue
             mod = rel_dir.split("/")[0]
@@ -360,7 +389,7 @@ def run_case(case, ctx):
 
     cxx, inc, flags = ctx["cxx"], ctx["include"], ctx["flags"]
     path = case["path"]
-    std = ["-std=c++98", "-I", inc] + flags
+    std = ["-std=" + case.get("std", DEFAULT_NEG_STD), "-I", inc] + flags
 
     # 0) 预处理前置检查：include/宏层面的错误直接 MISCONFIG，避免级联假绿。
     pp_rc, pp_out = _spawn([cxx] + std + ["-E", path, "-o", os.devnull],
@@ -457,9 +486,11 @@ def report(rows):
 def print_list(cases, neg_dir):
     width = max([52] + [len(c["rel"]) for c in cases])
     for case in cases:
-        print("%-*s NEG-LINE=%-5s %s%s" % (
+        std = case.get("std", DEFAULT_NEG_STD)
+        print("%-*s NEG-LINE=%-5s %s%s%s" % (
             width, case["rel"], case["negline"] if case["negline"] else "?",
             case["expect"] if case["expect"] else "<缺少 NEG-EXPECT>",
+            "" if std == DEFAULT_NEG_STD else "  [std=%s]" % std,
             "" if case["problem"] is None else "   [!] " + case["problem"]))
     print("\n共 %d 项（目录：%s）" % (len(cases), neg_dir))
 
@@ -524,6 +555,23 @@ def _fixture_sources(pkg):
         ("demo/no_expect.cpp",
          "// NEG-LINE\nint main() { return 0; }\n",
          MISCONFIG, "缺少 NEG-EXPECT 声明"),
+        ("demo/cxx14_override.cpp",
+         "// NEG-STD: c++14\n"
+         "// NEG-EXPECT: marked.*override|does not override\n"
+         "struct B { virtual void f(); };\n"
+         "struct D : B { void f() const override; }; // NEG-LINE\n",
+         PASS, "NEG-STD: c++14 负向用例（override 错签名）"),
+        ("demo/cxx98_default.cpp",
+         "// NEG-EXPECT: not declared|nullptr\n"
+         "int main() { int* p = nullptr; // NEG-LINE\n"
+         "  return p != 0; }\n",
+         PASS, "未声明 NEG-STD 时默认仍为 C++98（nullptr 不可用）"),
+        ("demo/bad_std.cpp",
+         "// NEG-STD: c++17\n"
+         "// NEG-EXPECT: no matching\n"
+         "// NEG-LINE\n"
+         "int main() { return 0; }\n",
+         MISCONFIG, "NEG-STD 仅允许 c++98/c++14"),
         ("neg_root_level.cpp",
          "// NEG-EXPECT: no matching\n"
          "// NEG-LINE\n"

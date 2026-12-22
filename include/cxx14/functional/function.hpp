@@ -60,6 +60,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/override_spec.hpp>
 
 // GCC 4.4 的 -Wstrict-aliasing 对 _Any_data/_Nocopy_types 的类型双关会误报；
 // 仅在 GCC < 4.6 上把本文件标记为 system header 定点屏蔽该误报（GCC 4.6+ /
@@ -102,7 +103,7 @@ public:
   virtual ~bad_function_call() CXX14_DETAIL_NOEXCEPT { }
 
   virtual const char*
-  what() const CXX14_DETAIL_NOEXCEPT
+  what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE
   {
     return "bad_function_call";
   }

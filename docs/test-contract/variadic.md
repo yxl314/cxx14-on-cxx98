@@ -9,9 +9,9 @@
 | 模块 | `variadic`（聚合头 `#include <cxx14/variadic/variadic.hpp>`；`typelist.hpp` 为模块内细头，黑盒测试经聚合头使用） |
 | 公开头文件 | `include/cxx14/variadic/variadic.hpp`（928 行）、`include/cxx14/variadic/typelist.hpp`（376 行）；共 **2** 个公开头（排除 `detail/`；合计 1304 行） |
 | 标准依据 | **[temp.variadic] 14.5.3**（本模块是 C++98 下对"一次调用的实参类型序列"的 scoped 模拟）+ **[meta] 20.15**（类型表算法的标准语义参照：tuple_size/tuple_element）+ 本库 scoped 承诺（`docs/cxx14兼容说明.md §5.1/§5.3/§5.4` 与头注释 §4/§6） |
-| 测试目录 | `tests/unit/variadic/`（14 个 TU / 79 个 TEST）；`tests/cxx14/variadic/`（2 个 TU / 4 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型）；`tests/negative/variadic/`（7 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/variadic/`（14 个 TU / 79 个 TEST）；`tests/cxx14/variadic/`（3 个 TU / 8 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 复核）；`tests/negative/variadic/`（9 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `variadic.md`（git 历史归档）的 **VARIADIC-001**（P2/B1 文档契约与实现不一致）：`CXX14_TYPELIST((pair<int,int>))` 的"加括号 workaround"语言层不成立；逐条映射见 §1.1 |
-| 完成状态 | **1.1.6 属性族轮交付**：审计 `typelist` / `variadic::construct` / 元数宏族的 constexpr、auto/decltype(auto) 与返回类型（P0 = 0；`apply`/`in_place` 含 `new` 不可 constexpr、`tuple_size<null_type>::value` 不可 odr-use 均为既有 B 边界，报告 `docs/验证/1.1.6/variadic.md`）；新增 `tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp` 1 TU / 3 TEST / 83 处静态断言（51 直接 + 32 经断言助手宏展开），对拍类型表常量的常量表达式可用性/声明类型、`tuple_size`/`contains`/`index_of` 与 cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元右值族/左值族精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 调用侧推导；`tests/cxx14/variadic/` 合计 2 TU / 4 TEST。**1.1.5 异常规范轮**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 14 个 TU / 79 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
+| 完成状态 | **1.1.7 接口属性族复核（task-181）**：`virtual`/`override`/`final` 审计 P0 = 0、库实现头 0 改动（无虚函数/用户声明析构/`override`/`final` 关键字；继承面仅 9 处 `typelist` cv 转发公开继承，非多态 trait；`construct` 只做 `new`/placement new 构造，final 与多态 final 派生目标均成立；`_M_lvalue_ok` 私有访问控制由双档负向锁定；`-Wsuggest-override` 0 告警）；新增 `tests/cxx14/variadic/variadic_cxx14_final_test.cpp` 1 TU / 4 TEST / 62 处静态断言 + 20 条契约标记；`tests/cxx14/variadic/` 合计 3 TU / 8 TEST；负向 9 条；报告 `docs/验证/1.1.7/variadic.md`。**1.1.6 属性族轮交付**：审计 `typelist` / `variadic::construct` / 元数宏族的 constexpr、auto/decltype(auto) 与返回类型（P0 = 0；`apply`/`in_place` 含 `new` 不可 constexpr、`tuple_size<null_type>::value` 不可 odr-use 均为既有 B 边界，报告 `docs/验证/1.1.6/variadic.md`）；新增 `tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp` 1 TU / 3 TEST / 83 处静态断言（51 直接 + 32 经断言助手宏展开），对拍类型表常量的常量表达式可用性/声明类型、`tuple_size`/`contains`/`index_of` 与 cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元右值族/左值族精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 调用侧推导；`tests/cxx14/variadic/` 合计 2 TU / 4 TEST。**1.1.5 异常规范轮**：契约 34 行（A 10 / B 22 / C 2 / D 0）；`tests/unit/variadic/` 14 个 TU / 79 TEST；负向 7 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module variadic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module variadic --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 10 行、B 类 22 行、C 类 2 行、D 类 0 行（共 34 行）。
 A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
@@ -76,7 +76,7 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 > **历史记录**：旧 `tests/unit/variadic/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module variadic`）。
 
-## 3. 负向测试清单（7 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（9 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 | # | 被拒绝用法 | 文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -87,8 +87,10 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 | 5 | `CXX14_TYPELIST()` 空调用（不提供 0 元宏） | `neg_variadic_empty_macro_call.cpp` | `(CXX14_TYPELIST_ARITY\|template argument\|invalid\|expected\|not declared\|primary-expression)` | 编译失败 |
 | 6 | `tuple_element` 下标越界 | `neg_variadic_tuple_element_oob.cpp` | `(incomplete\|no type named\|invalid use\|implicit instantiation)` | 编译失败 |
 | 7 | 类型表元数与 `apply` 实参数不一致 | `neg_variadic_construct_arity_mismatch.cpp` | `(no matching\|no member\|invalid\|too few\|candidate)` | 编译失败 |
+| 8 | 外部访问 `construct` 1~8 元特化私有左值族判定器 `_M_lvalue_ok`（C++98 档，A 类访问控制） | `neg_variadic_private_lvalue_detector.cpp` | `is private\|private member\|within this context\|cannot access` | 编译失败 |
+| 9 | 同上（C++14 档，`NEG-STD: c++14`，锁定转发引用/移动语义不回退访问控制） | `neg_variadic_private_lvalue_detector_cxx14.cpp` | `is private\|private member\|within this context\|cannot access` | 编译失败 |
 
-运行器：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 7 项：PASS 7`。
+运行器：`python3 tools/run_negative_tests.py --repo . --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → `总计 9 项：PASS 9`；clang++ 同 9/9 PASS（1.1.7 实测）。
 
 ## 4. 覆盖率记录（剔除前 / 剔除后两套数字 + 解释）
 
@@ -152,15 +154,62 @@ A 类 = 与 C++14 真变参模板/标准类型表语义等价；B 类 = C++98
 
 ## 8. 验收清单
 
-> 1.1.6 属性族轮更新：新增 1.1.6 对拍测试与报告条目，历史验收项保持原样（2026-12-11 记录）；当前树实测见 `docs/验证/1.1.6/variadic.md`。
+> 1.1.7 接口属性族轮更新：新增 1.1.7 final/多态目标测试、负向 2 条与报告条目，历史验收项保持原样（2026-12-11 记录）；当前树实测见 `docs/验证/1.1.7/variadic.md`。
 
 - [x] `docs/test-contract/variadic.md` 覆盖全部公开接口与 scoped 承诺（34 行：A10/B22/C2/D0）
 - [x] `variadic.md`（git 历史归档）的 VARIADIC-001 逐条映射 + 负向固化（§1.1/§6）
-- [x] `tests/unit/variadic/` 当前 **14 个 TU / 79 TEST**；历史 2026-12-11 于 main `519a21bf` 实测 6 个 gtest TU / 27 TEST 全绿（`ctest -R variadic`）；1.1.6 复核未重跑 unit（新增 cxx14 TU 3/3 PASS，见下行与 `docs/验证/1.1.6/variadic.md` §6）
+- [x] `tests/unit/variadic/` 当前 **14 个 TU / 79 TEST**；1.1.7 复核于 g++ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors` 重跑 PASS（历史 2026-12-11 于 main `519a21bf` 实测 6 个 gtest TU / 27 TEST 全绿（`ctest -R variadic`）；1.1.6 复核未重跑 unit，新增 cxx14 TU 3/3 PASS，见下行与 `docs/验证/1.1.6/variadic.md` §6）
 - [x] oracle 双标准差分 1 组 **13 条用例全 SAME**
-- [x] 负向 **7 个 TU**，runner PASS 7/7（措辞无关）
+- [x] 负向 **9 个 TU**（1.1.7 新增 2 条私有判定器访问负向），runner PASS 9/9（g++ 与 clang++，措辞无关）
 - [x] 覆盖率 gate PASS；剔除前/后两套数字 + 18 条例外逐行原因（§4）
 - [x] mutation **5 条全 KILLED**（4 断言 + 1 编译级）
 - [x] `test_purity.py --repo . --module variadic --gate` PASS
 - [x] 1.1.6 属性族：`tests/cxx14/variadic/variadic_cxx14_constexpr_auto_test.cpp`（3 TEST / 83 处静态断言）锁定 `tuple_size`/`contains`/`index_of` 常量表达式可用性与声明类型、cv 转发、`tuple_element` cv 并集、`apply`/`in_place` 0~8 元精确返回 `T*`、左值族函数指针类型与 `auto`/`decltype(auto)` 推导；g++ 与 clang++ C++14（-O0/-O2）均 PASS；P0 = 0，报告 `docs/验证/1.1.6/variadic.md`
+- [x] 1.1.7 接口属性族（task-181）：`tests/cxx14/variadic/variadic_cxx14_final_test.cpp`（4 TEST / 62 处静态断言 / 20 条契约标记）锁定 final 值/数组/引用/0~8 元目标构造、final 多态派生目标经基类虚派发与虚析构、`typelist` cv 转发与公开继承面非多态、公开类型面不变式、`-Wsuggest-override` 0 告警；负向 2 条锁定 `_M_lvalue_ok` 私有访问双档；g++ 与 clang++ C++14 严格档 4/4 PASS；库实现头 0 改动，P0 = 0，报告 `docs/验证/1.1.7/variadic.md`
 - [x] 未改库实现；未 push/未动 main（分支 `feat/test-variadic`，基线 `feat/test-rewrite@702d1c4`）
+
+## 9. 1.1.7 接口属性族复核（task-181）
+
+> 范围依据：`接口属性审查范围.md` §4「1.1.7 专项任务分解」与 `docs/1.1.7计划书.md` variadic 行（`无 virtual/override/final 代码 | 契约/门禁/审计；报告 | N/A | 0.25`）。基线：`ver117/integration`（自 `main e282d19b` 切出；`1.1.6` 已发布）；T0 `override_spec.hpp`（`CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL`，task-161）与 T1 `NEG-STD: c++14`（task-162）已落地。
+
+### 9.1 审计结论（P0 / P1 / P1-B / P2）
+
+| 类别 | 结论 | 说明 |
+|---|---|---|
+| P0 | **0 项** | 无 `virtual`/`override`/`final` 关键字、无用户声明析构、无公开多态类；无需改库实现头（`include/cxx14/variadic/**` 0 改动） |
+| P1 / P1-B | **0 项** | 无多态目标/虚析构/覆盖/异常规范新增；无新增 B 边界 |
+| P2 | **2 项（本轮已闭环）** | ① `_M_lvalue_ok` 私有访问控制面：新增 C++98 与 C++14 双档负向用例锁定；② 契约计数 / §3 负向清单 / §9 复核节 / `docs/验证/1.1.7/variadic.md` 同步 |
+
+### 9.2 审计证据（文件:行）
+
+- 关键字扫描：`grep -rnE "virtual|override|final" include/cxx14/variadic/` → 0 行；`CXX14_DETAIL_(OVERRIDE|FINAL|IS_FINAL)` 在 variadic 头内 0 处；用户声明析构 `~X(` → 0 处。
+- 继承面仅 9 处，均为 `typelist.hpp` cv 转发公开继承（非多态 trait）：
+  - `include/cxx14/variadic/typelist.hpp:108` `tuple_size<const TL> : public tuple_size<TL>`；`:113` volatile；`:118` const volatile。
+  - `:189` `contains<const TL, T> : public contains<TL, T>`；`:194` volatile；`:199` const volatile。
+  - `:253` `index_of<const TL, T> : public index_of<TL, T>`；`:258` volatile；`:263` const volatile。
+- 访问控制：`construct` 1~8 元特化的左值族 SFINAE 判定器 `_M_lvalue_ok` 保持 `private`（`include/cxx14/variadic/variadic.hpp:327/389/454/523/597/673/752/835` 的 `private:` 段）；公开面仅 `paramN`/`lparamN`/`apply`/`in_place`/`arity`/`value_type`/`typelist_type`；0 元特化与 `typelist` 全部公开；内部实现位于 `cxx14::variadic::detail`。
+- 目标构造语义：`construct` 只做 `new T(...)` / placement new，不持有/销毁对象；故 final 类、final 多态派生类、数组/引用/`tag` 目标均成立；final 多态目标由调用方经基类指针 `delete` 或显式虚析构（`p->~PolyBase()`）负责生命周期。
+- T0 宏可见性：`<cxx14/variadic/variadic.hpp>` 经 `typelist.hpp → type_traits.hpp → platform.hpp → override_spec.hpp` 传递可见；variadic 头自身 0 使用，不产生共享平台改动。
+- `-Wsuggest-override` 探针：variadic-only TU 0 告警；当前伞头 `#include <cxx14/cxx14.hpp>`（g++ 与 clang++，`-O2 -Wall -Wextra -Werror -pedantic-errors`）0 告警；缺 `override` sanity 探针 1 告警证明旗标生效。
+
+### 9.3 测试与验证
+
+- 新增 `tests/cxx14/variadic/variadic_cxx14_final_test.cpp`（1 TU / 4 TEST / 62 处静态断言 / 20 条 `// CONTRACT:` 标记）：
+  - `FinalAndPolymorphicTargets`：final 值、final 8 元、final 数组、final 引用、final `tag<T>`、多态 final 派生目标（`PolyBase*` 虚派发 + 虚析构计数 + `construct::in_place` 显式虚析构）。
+  - `FinalTargetsArityMatrix`：final 目标在 0~8 元 `apply`/`in_place`、右值族/左值族、`A&`/`A[N]`/`tag<X>`、多重实例化下的类型不变式。
+  - `TypelistCvForwardingNonPolymorphic`：cv 转发返回类型幂等、公开继承面 `is_base_of`、非多态/无虚析构/非 final 类型不变式。
+  - `PublicAccessSurface`：`construct` 元信息与 `push_front`/`push_back`/`concat` 公开结果类型、`paramN` 公开可用。
+- 新增负向 2 条（§3 第 8、9 项）：`_M_lvalue_ok` 私有判定器外部访问在 C++98 与 `NEG-STD: c++14` 两档均必须编译失败。
+- 实测结果（2026-12-21，本机 g++ 15.2.0 / clang++ 22.1.2，独立构建目录 `/tmp/cxx14-117-worker3`）：
+  - 严格档新测试：g++ / clang++ `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors` → 4/4 PASS（各 4 TEST）。
+  - 既有 cxx14 variadic 回归：`variadic_cxx14_constexpr_auto_test.cpp` 3/3 + `variadic_cxx14_noexcept_test.cpp` 1/1 → 共 4/4 PASS（g++ 与 clang++ 均 PASS）。
+  - 负向：`run_negative_tests.py --module variadic --cxx g++ --cxxflags="-Wall -Wextra"` → 9/9 PASS；clang++ → 9/9 PASS。
+  - unit C++98 回归：`tests/unit/variadic/` 14 TU / 79 TEST，g++ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors` 全 PASS。
+  - 门禁：`test_purity.py --repo . --module variadic --gate` 16/16 PASS；`check_contract_refs.py --repo . --module variadic` 5/5 PASS；报告路径 `docs/验证/1.1.7/variadic.md`。
+  - 未执行：全量 `build-1.1.7` / 三机矩阵（由 lead 汇总）；GCC 4.4.7、Clang 3.4 等老编译器未在本机复核。
+
+### 9.4 残余风险与跨模块
+
+- 本模块无公开多态类、无虚函数/虚析构、无 `override`/`final` 关键字，因此 1.1.7 对 ver117 `override_spec.hpp` 的引入在 variadic 模块内无行为变化；仅新增 `_M_lvalue_ok` 访问控制双档负向锁定。
+- 残余风险：测试仅覆盖 GCC 15.2 / Clang 22.1 本机；C++14 模式下 `_M_lvalue_ok` 的私有访问报错措辞依赖编译器，已用措辞无关 NEG-EXPECT 正则锁定；final 目标测试不依赖宿主 `std::is_final` 之外的实现细节（本机 std 对拍仅用于标准语义 oracle）。
+- 跨模块：无新增共享头改动；T0 宏由 lead/umbrella-version 维护，其他模块若需使用应直接包含 `override_spec.hpp`（经 `platform.hpp` 可见）。

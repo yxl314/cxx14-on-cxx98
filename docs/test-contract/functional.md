@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `functional`（聚合头 `#include <cxx14/functional/functional.hpp>`；伞头 `<cxx14/cxx14.hpp>` 经它引入） |
-| 公开头文件 | `include/cxx14/functional/functional.hpp`（49 行）、`include/cxx14/functional/bind.hpp`（8783 行）、`include/cxx14/functional/function.hpp`（5674 行）、`include/cxx14/functional/function_objects.hpp`（221 行）、`include/cxx14/functional/invoke.hpp`（1425 行）、`include/cxx14/functional/mem_fn.hpp`（1825 行）、`include/cxx14/functional/reference_wrapper.hpp`（436 行）、`include/cxx14/functional/result_of.hpp`（865 行）；共 **8** 个公开头（排除 `detail/`；合计 19278 行） |
+| 公开头文件 | `include/cxx14/functional/functional.hpp`（49 行）、`include/cxx14/functional/bind.hpp`（8783 行）、`include/cxx14/functional/function.hpp`（5675 行）、`include/cxx14/functional/function_objects.hpp`（221 行）、`include/cxx14/functional/invoke.hpp`（1425 行）、`include/cxx14/functional/mem_fn.hpp`（1825 行）、`include/cxx14/functional/reference_wrapper.hpp`（436 行）、`include/cxx14/functional/result_of.hpp`（865 行）；共 **8** 个公开头（排除 `detail/`；合计 19279 行） |
 | 标准依据 | C++14 [func.wrap.func]（20.9.11：function/bad_function_call）、[func.wrap.func.con]/[inv]/[mod]/[targ]；[func.bind]（20.9.9）；[func.bind.place]/[func.bind.isbind]/[func.bind.isplace]（C++14 公开 trait 仅此两个；**无 `[func.bind.isrefwrap]` 条款**——`is_reference_wrapper` 是实现内部辅助名，见 #27）；[func.memfn]（20.9.10）；[refwrap]（20.9.4）；[func.invoke]（C++14 INVOKE）；[func.require]（INVOKE 定义）；[comparisons]（20.9.6 + C++14 透明 3 小节）、[arithmetic.operations]、[logical.operations]、[bitwise.operations]；[meta.trans.other] `result_of`（TR1 弱结果类型口径）；C++14 [depr.function.objects]/allocator 废弃条款。 |
-| 测试目录 | `tests/unit/functional/`（14 个 TU / 111 个 TEST）；`tests/cxx14/functional/`（6 个 TU / 29 个 TEST）；`tests/regression/functional/`（4 个 TU / 13 个 TEST，A5 等回归）；`tests/negative/functional/`（20 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-110）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/functional.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.4 A-impl 增补 + 1.0.5 B 复核 + 1.0.8 B 收口 + 1.1.6 属性族复核（task-110）**：契约 58 行（A 38 / B 16 / C 2 / D 2；R2 起 #27 由 A 改 B；1.0.5 B 复核 #33 由 A 改 B〔0~8 元定长上限，#17/#28/#44 保留 A 并显式标注 B 边界〕；A5 修复新增 #57；1.0.4 A-impl 新增 #58 `bit_not<T>`）；`tests/unit/functional/` 14 个 TU / 111 TEST；`tests/cxx14/functional/` 6 个 TU / 29 TEST；负向 20 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
+| 测试目录 | `tests/unit/functional/`（14 个 TU / 111 个 TEST）；`tests/cxx14/functional/`（7 个 TU / 33 个 TEST）；`tests/regression/functional/`（4 个 TU / 13 个 TEST，A5 等回归）；`tests/negative/functional/`（21 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-110）+ 1.1.7 属性族复核（task-169）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/functional.md`；1.1.7 复核报告见 `docs/验证/1.1.7/functional.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.4 A-impl 增补 + 1.0.5 B 复核 + 1.0.8 B 收口 + 1.1.6 属性族复核（task-110）+ 1.1.7 属性族复核（task-169）**：契约 58 行（A 38 / B 16 / C 2 / D 2；R2 起 #27 由 A 改 B；1.0.5 B 复核 #33 由 A 改 B〔0~8 元定长上限，#17/#28/#44 保留 A 并显式标注 B 边界〕；A5 修复新增 #57；1.0.4 A-impl 新增 #58 `bit_not<T>`）；`tests/unit/functional/` 14 个 TU / 111 TEST；`tests/cxx14/functional/` 7 个 TU / 33 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module functional`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module functional --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 38 行、B 类 16 行、C 类 2 行、D 类 2 行（共 58 行）。
 
@@ -156,7 +156,7 @@ templated operator()、私有/删除拷贝、抽象/不可调用体）的
 > **历史记录**：旧 `tests/unit/functional/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module functional`）。
 
-## 3. 负向测试清单（20 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（21 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -180,8 +180,9 @@ templated operator()、私有/删除拷贝、抽象/不可调用体）的
 | 18 | B 类边界：`reference_wrapper::operator()` 9 元调用无候选（0~8 元定长重载） | `neg_functional_refwrap_nine_args.cpp` | `(no match for call\|no matching function\|candidate)` | 编译失败 |
 | 19 | 1.1.5 `operator=(reference_wrapper<F>)`：底层 F 对签名不可调用时拒绝（#37/#40 可调用性约束） | `neg_functional_function_refwrap_assign_noncallable.cpp` | `(no match\|no matching function\|invalid\|no viable\|too many arguments)` | 编译失败 |
 | 20 | 1.1.5 `operator=(reference_wrapper<F>)`：F 可调用但实参个数与 function 签名不匹配时拒绝 | `neg_functional_function_refwrap_assign_wrong_arity.cpp` | `(no match\|no matching function\|invalid\|no viable\|too many arguments)` | 编译失败 |
+| 21 | 1.1.7 `bad_function_call::what()` 虚覆盖异常规范：`what()` 为 `noexcept` 虚函数，派生类不得声明更松的异常规范（`NEG-STD: c++14`；锁定 `CXX14_DETAIL_OVERRIDE` 补标不回退） | `neg_functional_bad_function_call_looser_noexcept.cpp` | `(looser exception specification\|exception specification of overriding function is more lax)` | 编译失败 |
 
-运行器证据：历史 2026-12-11 于 main `519a21bf` 对当时 16 项执行 `python3 tools/run_negative_tests.py --repo . --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 16 项 … 总计 16 项：PASS 16`（全部编译失败且失败原因命中措辞无关正则）；1.1.6 复核未改负向资产、未重跑（见 `docs/验证/1.1.6/functional.md` 未执行项），当前目录共 20 个 TU（上表 1–20），其中 #17–#20 为 1.1.5 新增（#19/#20 对应新增 `operator=(reference_wrapper<F>)` 约束）。
+运行器证据：历史 2026-12-11 于 main `519a21bf` 对当时 16 项执行 `python3 tools/run_negative_tests.py --repo . --module functional --cxx g++ --cxxflags="-Wall -Wextra"` → `负向用例: 16 项 … 总计 16 项：PASS 16`（全部编译失败且失败原因命中措辞无关正则）；1.1.6 复核未改负向资产、未重跑（见 `docs/验证/1.1.6/functional.md` 未执行项）；1.1.7（task-169）新增 #21 后重跑 `python3 tools/run_negative_tests.py --repo . --cxx g++ --module functional` 与 `--cxx clang++` 均 `负向用例: 21 项 … FAIL 0 项`（见 `docs/验证/1.1.7/functional.md`）。当前目录共 21 个 TU（上表 1–21），其中 #17–#20 为 1.1.5 新增（#19/#20 对应新增 `operator=(reference_wrapper<F>)` 约束），#21 为 1.1.7 新增（`NEG-STD: c++14`）。
 
 ## 4. 覆盖率记录（公开接口口径：`include/cxx14/functional/**`，排除 `detail/` 与伞头）
 
@@ -220,9 +221,9 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 
 - [x] 公开头文件逐个列尽：7 个实现头 + 1 个聚合头，§1 共 58 行覆盖（A 38 / B 16 / C 2 / D 2；C/D 共 4 行），无遗漏公开接口
 - [x] A 类等价验证；B 类边界与已知差异已登记（§2 差异清单 12 条 + §8 边界 13 条）；C/D 类有负向用例
-- [x] 每契约簇有 gtest 断言（1.1.6 复核基线：`tests/unit/functional/` **14 个 TU / 111 个 TEST**，`tests/cxx14/functional/` **6 个 TU / 29 个 TEST**，另 `tests/regression/functional/` 4 TU / 13 TEST；历史演进：v8 第四轮 A 类修复后曾为 20 TU / 129 TEST，随后测试体系重写、旧 oracle/探针资产移除并整编为现有单元集；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
+- [x] 每契约簇有 gtest 断言（1.1.7 复核基线：`tests/unit/functional/` **14 个 TU / 111 个 TEST**，`tests/cxx14/functional/` **7 个 TU / 33 个 TEST**，另 `tests/regression/functional/` 4 TU / 13 TEST；1.1.6 基线为 cxx14 6 TU / 29 TEST；历史演进：v8 第四轮 A 类修复后曾为 20 TU / 129 TEST，随后测试体系重写、旧 oracle/探针资产移除并整编为现有单元集；无恒真、无运行时跳过、无 detail include —— purity 门禁 PASS）
 - [x] oracle 双标准差分 3 组（19+13+10 = 42 条用例），已知差异双向核对且不进对拍表
-- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（20 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 历史 16/16 PASS，1.1.6 未重跑，见 §3）
+- [x] `tests/negative/functional/` 覆盖 C/D 类与禁止用法（21 个 TU × 恰好 1 NEG-EXPECT + NEG-LINE，措辞无关；runner 历史 16/16 PASS；1.1.6 未重跑；1.1.7 重跑 `--module functional` g++/clang++ 均 21/21 PASS，见 §3/§11）
 - [x] `coverage_report.py --module functional --gate` PASS（line 100% + branch 100%；例外 39 条逐条登记，剔除前/后两套数字见 §4）
 - [x] 8 条 mutation KILLED 证据（§5；含 1 条 KILLED-BY-BUILD，7 条断言级）
 - [x] `ctest -R functional` 历史结果：**12 个 TU / 83 个 TEST 全绿**（历史 2026-12-11 于 main `519a21bf` 实测：单元 8 TU / 69 TEST + 回归 4 TU / 14 TEST，含此前红测 `ConstructorSfinaeConstraint`；1.0.4 A-impl 后于 `feat/104-impl-bitnot` 复测；2026-12-21 复核当前回归 4 TU / 13 TEST）；1.1.6 复核：全套 functional 回归 24 个二进制 / 153 TEST（g++ 全 PASS；cxx14 6 个二进制 clang++ 亦 PASS；详见 §10 与报告）
@@ -378,3 +379,24 @@ g++ -std=c++98 -fno-rtti -Wall -Wextra -Werror -I include -c /tmp/f12_nortti.cpp
 - 未跑全量 `build-1.1.6`/ctest（遵守不与其他 worker 并发全量构建约束）；负向用例未改未跑；GCC 6.4 实机未跑。
 
 > 注：§1 契约行、CONTRACT 标记与 1.0.x 历史段落保持原样；本模块未见 `functional` 写域内 `auto`/尾置返回/返回类型问题。
+
+## 11. 1.1.7 属性族复核（task-169）
+
+> 输入：1.1.7 属性族（virtual / override / final 及其适用项，见 `docs/接口属性审查范围.md` §4）；公开头 8 个（`functional.hpp` 49、`bind.hpp` 8783、`function.hpp` 5675、`function_objects.hpp` 221、`invoke.hpp` 1425、`mem_fn.hpp` 1825、`reference_wrapper.hpp` 436、`result_of.hpp` 865 行）+ 内部 2 个（`detail/container/functional.hpp` 375、`detail/container/functional_hash.hpp` 258 行）。完整报告见 `docs/验证/1.1.7/functional.md`。
+
+### 11.1 审计结论与改动
+
+- **公开多态类仅 1 个**：`cxx14::bad_function_call`（`include/cxx14/functional/function.hpp`，派生 `std::exception`）——GCC 6.4 `functional:1427-1435` 同形：`class bad_function_call : public std::exception`、`virtual ~bad_function_call() noexcept`、`virtual const char* what() const noexcept`。`function`、`reference_wrapper`、`bind` 返回类型、`mem_fn` 结果类型、`invoke`、`result_of` 及函数对象族均非多态、无虚表/虚析构/override/final（新测试以 `!is_polymorphic`/`!has_virtual_destructor` 断言）；公开头 `grep virtual|override|final` 仅命中 `bad_function_call` 的 2 处虚成员（旧行号 102/104）与注释。
+- **P0：0 处**；**A 级属性对齐必做项（override 缺口 1 处，已补齐，非 P0）**：`bad_function_call::what()` 未标 `override`，`-Wsuggest-override` 严格档报 1 处缺口（签名已正确覆盖、无未覆盖/签名不匹配语义问题，故按计划书 functional 定级与 lead 裁决不计 P0；GCC 6.4 本身也未写 `override` 关键字，1.1.7 A 级属性对齐要求覆盖成员显式标 `override`）。修复：`function.hpp` +2/−1 行——补 `#include <cxx14/detail/platform/compiler/override_spec.hpp>`，`what() const CXX14_DETAIL_NOEXCEPT` → `what() const CXX14_DETAIL_NOEXCEPT CXX14_DETAIL_OVERRIDE`；`virtual ~bad_function_call()` 保留 `virtual`（与 GCC 6.4 一致）。C++14+ 展开 `override`，C++98/C++11 宏空（无回归）。
+- **P1-B**：无新增 B 登记；既有 B 边界（0~8 元定长、C++98 无 `decltype`/透明特化近似、`function` 无 SBO、`tag` 移动载体等）不变。`CXX14_DETAIL_OVERRIDE` 在 C++98/C++11 为空，该两档不校验 `override`（C++98 语言无此关键字），为 B 类语言载体口径。
+- **P2**：`what()` 文案未断言（标准不规定具体文案，仅断言非空/稳定/虚派发一致）；GCC 6.4 实机未跑；全量 cmake/ctest 未跑（由 lead 统一构建）；`-fno-rtti` 非本任务范围（1.1.6 P2 保留）。
+- **1.1.6 口径保持**：未改 `function_objects.hpp`/`invoke.hpp`/`mem_fn.hpp` 的 constexpr、`has_is_transparent`、透明比较族等 1.1.6 成果；`bad_function_call` 的 `noexcept` 构造/析构/`what()` 与异常传播语义不变；`-Wsuggest-override` 全伞头探针由 1（`function.hpp:105`）→ 0。
+
+### 11.2 测试与验证（摘要）
+
+- 新增 `tests/cxx14/functional/functional_cxx14_override_test.cpp`（391 行；4 TEST / 27 `static_assert` / 4 条 CONTRACT 行覆盖 8 个契约行引用）：`bad_function_call` 类型属性与 std 对拍（基类/多态/虚析构/非 final/`what()` 返回类型与 `noexcept`）、`what()` 虚派发与经 `std::exception*`/`bad_function_call*` 多态删除、空 `function` 抛 `bad_function_call` 及 `std::exception_ptr` 往返、final 目标/可调用体经 `function`/`reference_wrapper`/`bind`/`mem_fn`/`invoke`/`result_of` 与非多态断言；不写宿主 std 实现定义差异断言（不锁文案、不锁尺寸/typeid 名称）。
+- 新增 `tests/negative/functional/neg_functional_bad_function_call_looser_noexcept.cpp`（`NEG-STD: c++14`；锁定 `what()` 为 `noexcept` 虚覆盖，派生类声明更松异常规范必须编译失败，措辞无关正则同时覆盖 GCC/Clang）。
+- 验证（g++ 15.2.0 / clang++ 22.1.2，严格档 `-O2 -Wall -Wextra -Werror -pedantic-errors`，cxx14 加 `-Wsuggest-override`）：新测试两编译器 4/4 PASS；functional 全套 25 个二进制 / 157 TEST（14 unit + 4 regression + 7 cxx14）PASS（unit 111 + regression 13 + cxx14 33）；集成 `xintegration_functional_tuple_test`/`tuple_invoke_test` 4 TEST PASS；负向 `--module functional` 两编译器均 21/21 PASS（含新增 #21）；`test_purity.py --module functional` 16 项 FAIL 0；`check_contract_refs.py --module functional` 5 项 FAIL 0；`platform_guard.py` 10 项 FAIL 0；修复前探针 1 告警 → 修复后 0 告警；多标准合成头 c++98/11/14/17 探针 PASS。
+- 未跑：全量 `build-1.1.6`/`build-1.1.7` 或 ctest 全集（由 lead 统一构建）；GCC 6.4 实机；非 GCC/Clang 编译器。
+
+> 注：§10 的 1.1.6 行数/计数为历史快照；1.1.7 改动后 `function.hpp` 为 5675 行、公开头合计 19279 行、`tests/cxx14/functional/` 7 TU / 33 TEST、负向 21 条（§0/§3/§7 已同步）。
