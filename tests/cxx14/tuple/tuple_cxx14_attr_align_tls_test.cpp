@@ -42,6 +42,7 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <new>
@@ -370,20 +371,24 @@ TEST(TupleCxx14AttrAlignTls, TlsPerThreadTupleIndependence)
       {static_cast<const void *>(0), 0, 0},
       {static_cast<const void *>(0), 0, 0}};
 
-  std::thread first([&snapshots]() {
-    cx::get<0>(tls_slot()) = 2;
-    cx::get<1>(tls_slot()) = 20;
-    snapshots[0].address = static_cast<const void *>(&tls_slot());
-    snapshots[0].first = cx::get<0>(tls_slot());
-    snapshots[0].second = cx::get<1>(tls_slot());
-  });
-  std::thread second([&snapshots]() {
-    cx::get<0>(tls_slot()) = 3;
-    cx::get<1>(tls_slot()) = 30;
-    snapshots[1].address = static_cast<const void *>(&tls_slot());
-    snapshots[1].first = cx::get<0>(tls_slot());
-    snapshots[1].second = cx::get<1>(tls_slot());
-  });
+  // 两个工作线程必须同时存活后再比较 TLS 地址：OS 可能复用已结束线程的
+  // 栈/TLS 槽位（macOS Homebrew GCC 14 实测会复用），顺序执行时地址相同
+  // 并不表示 TLS 不独立；用就绪计数屏障保证地址快照处于并发存活期。
+  std::atomic<int> ready(0);
+  auto worker = [&snapshots, &ready](int idx, int first_value, int second_value) {
+    cx::get<0>(tls_slot()) = first_value;
+    cx::get<1>(tls_slot()) = second_value;
+    snapshots[idx].address = static_cast<const void *>(&tls_slot());
+    snapshots[idx].first = cx::get<0>(tls_slot());
+    snapshots[idx].second = cx::get<1>(tls_slot());
+    ready.fetch_add(1);
+    while (ready.load() != 2)
+    {
+      std::this_thread::yield();
+    }
+  };
+  std::thread first(worker, 0, 2, 20);
+  std::thread second(worker, 1, 3, 30);
   first.join();
   second.join();
 

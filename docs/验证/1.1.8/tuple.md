@@ -155,6 +155,8 @@
 | 16 | diff 检查 | `git diff --check` | rc=0（写入文件无空白/冲突问题） |
 | 17 | 交付状态 | `git status --short`（tuple 写域及 `/tmp` 外） | `M docs/test-contract/tuple.md`；`?? tests/cxx14/tuple/tuple_cxx14_attr_align_tls_test.cpp`；`?? tests/negative/tuple/neg_tuple_overaligned_not_weakened.cpp`；`?? tests/negative/tuple/neg_tuple_ebo_regressed.cpp`；`?? docs/验证/1.1.8/`（目录整体未跟踪，含本报告 `tuple.md` 与其它 worker 报告）；`include/cxx14/tuple/**` 0 改动 |
 
+| 18 | lead 收口：macOS GCC 14 TLS 地址复用修正（测试可移植性） | 首轮三机验证 `TlsPerThreadTupleIndependence` 在 Homebrew GCC 14 失败：两个线程顺序执行，OS 复用已结束线程的栈/TLS 槽位，地址断言 `0x600000615368 == 0x600000615368`；给两线程加 `<atomic>` 就绪计数屏障，保证二者同时存活后再快照地址（值独立/地址互异/对齐/主线程不串扰断言均保留） | 本地 `build-1.1.8-lead` 目标重建 + 运行 PASS；macOS AppleClang 17 与 Homebrew GCC 14 最终全量 ctest 均 **447/447 PASS**（3.78 s / 3.40 s）；Win/Win MSVC 等其余配置在最终源码重跑 |
+
 ## 8. 跨模块登记（需 lead 处理 / 知晓）
 
 1. **T0 共享头**：`include/cxx14/detail/platform/compiler/attributes.hpp` 的 1.1.8 C++14 标准拼写映射（`CXX14_ALIGNAS/ALIGNOF/ALIGNOF_DIRECT→alignas/alignof`、`CXX14_NORETURN→[[noreturn]]`）由平台层/其它模块消费；tuple 对其 **0 引用**，本轮未修改共享平台头；`CXX14_NORETURN` 在 tuple 无消费点（无 `[[noreturn]]` 适用项）。若后续要求 tuple 也使用 T0 对齐宏，属跨模块/共享头变更（不在本任务写域），当前自然布局已满足对齐语义。
