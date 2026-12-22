@@ -217,29 +217,29 @@ struct PinnedThrow
   bool operator<(const PinnedThrow& other) const { return key < other.key; }
 };
 
-// 对齐 64：thread_local 数组元素类型（可拷贝），用于 TLS 隔离用例。
-struct PinnedTls
+// 普通对齐：thread_local 数组元素类型（可拷贝），用于 TLS 隔离用例。
+struct TlsItem
 {
-  alignas(64) int key;
+  int key;
   int serial;
 
-  PinnedTls() : key(0), serial(-1) { record(this); }
-  PinnedTls(const PinnedTls& other) : key(other.key), serial(other.serial)
+  TlsItem() : key(0), serial(-1) { record(this); }
+  TlsItem(const TlsItem& other) : key(other.key), serial(other.serial)
   {
     record(this);
   }
-  PinnedTls& operator=(const PinnedTls& other)
+  TlsItem& operator=(const TlsItem& other)
   {
     key = other.key;
     serial = other.serial;
     record(this);
     return *this;
   }
-  ~PinnedTls() { record(this); }
-  bool operator<(const PinnedTls& other) const { return key < other.key; }
+  ~TlsItem() { record(this); }
+  bool operator<(const TlsItem& other) const { return key < other.key; }
 };
 
-thread_local PinnedTls g_tls_values[8];
+thread_local TlsItem g_tls_values[8];
 
 struct TlsWorkerResult
 {
@@ -281,7 +281,6 @@ static_assert(alignof(PinnedTag) == 128, "PinnedTag 对齐 128");
 static_assert(alignof(PinnedTag) > alignof(long double),
               "PinnedTag 超过基础对齐");
 static_assert(alignof(PinnedThrow) == 64, "PinnedThrow 对齐 64");
-static_assert(alignof(PinnedTls) == 64, "PinnedTls 对齐 64");
 static_assert(sizeof(PinnedOrder) % 64 == 0, "PinnedOrder 大小为对齐整数倍");
 static_assert(sizeof(PinnedWide) % 1024 == 0, "PinnedWide 大小为对齐整数倍");
 static_assert(sizeof(PinnedTag) % 128 == 0, "PinnedTag 大小为对齐整数倍");
@@ -478,11 +477,12 @@ TEST(AlgorithmCxx14AlignTls, OverAlignedBufferCleansUpOnCopyThrow)
 }
 
 // ---------------------------------------------------------------------------
-// thread_local：TLS 数组作为 stable_sort 输入时缓冲区按 alignof(T) 对齐；
-// 子线程的 TLS 实例独立（地址不同、排序互不影响），主线程实例保持自己的值。
+// thread_local：TLS 数组作为 stable_sort 输入；子线程的 TLS 实例独立（地址不同、
+// 排序互不影响），主线程实例保持自己的值。元素用普通对齐（Apple TLS 基址对
+// over-aligned 不保证对齐，见文件头）；over-aligned 缓冲对齐由本 TU 其余用例锁定。
 // ---------------------------------------------------------------------------
 // CONTRACT: algorithm:56
-TEST(AlgorithmCxx14AlignTls, ThreadLocalOverAlignedSortIsIsolated)
+TEST(AlgorithmCxx14AlignTls, ThreadLocalSortIsIsolated)
 {
   reset_tracking();
   for (std::size_t i = 0; i < 8; ++i)
