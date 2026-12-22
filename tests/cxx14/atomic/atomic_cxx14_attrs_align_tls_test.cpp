@@ -193,8 +193,10 @@ TEST(AtomicCxx14AttrAlignTls, NaturalSizeAndAlignmentMatchStd)
             sizeof(::cxx14::atomic_size_t));
   EXPECT_EQ(alignof(::std::atomic<::std::size_t>),
             alignof(::cxx14::atomic_size_t));
-  EXPECT_EQ(sizeof(::std::atomic_flag), sizeof(::cxx14::atomic_flag));
-  EXPECT_EQ(alignof(::std::atomic_flag), alignof(::cxx14::atomic_flag));
+  // atomic_flag：GCC 6.4 基线为 1/1（无 alignas，bits/atomic_base.h:152）；
+  // MSVC 宿主 std::atomic_flag 为 4/4，属宿主实现差异，不做跨宿主尺寸对拍。
+  EXPECT_EQ(std::size_t(1), sizeof(::cxx14::atomic_flag));
+  EXPECT_EQ(std::size_t(1), alignof(::cxx14::atomic_flag));
 
   // 自然对齐下界与 max_align_t 上界。
   EXPECT_GE(alignof(cxx14_llong_atomic), alignof(long long));
