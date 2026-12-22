@@ -8,7 +8,7 @@
 | 分支 / 基线提交 | `ver118/integration` @ `069fe61a`（起点；工作区含 lead 与其它 worker 未提交改动；只读基线，未 commit / 未切分支 / 未建 worktree） |
 | 审查日期 | 2026-12-22 |
 | 结论 | **P0 = 0（结构性：标准属性 / 对齐 / TLS 三族在 cstdint 公开面均无适用/消费点，库实现 0 改动）**；P1 = 0；P2 = 2（新增 C++14 正向证据 TU；新增 3 条 C++14 负向 + 契约增量交付给 lead）；**cstdint 沿用 1.1.8 族级 B 类边界 B-10（标准属性零消费点）、B-11（对齐与 over-aligned/编译器边界）、B-12（TLS 无公开 API/无内部载体）并补充 cstdint 证据**；C 类不变（`WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` 不提供；极老无 C99 `<stdint.h>` 平台为结构性 C），D 类不变 |
-| 测试 | 新增 `tests/cxx14/cstdint/cstdint_cxx14_align_attr_tls_test.cpp`（680 行 / 5 TEST / 121 `static_assert` / 121 `EXPECT_*`〔100 `EXPECT_EQ`、6 `EXPECT_TRUE`、1 `EXPECT_FALSE`、6 `EXPECT_LE`、8 `EXPECT_GE`〕/ 1 个 `CONTRACT: cxx14:18` 标记）与 3 条 C++14 负向 `tests/negative/cstdint/neg_cstdint_int64_t_not_weaker_than_int32_t.cpp`、`neg_cstdint_intptr_t_not_weaker_than_pointer.cpp`、`neg_cstdint_intmax_t_not_overaligned.cpp`（23–28 行，均带 `NEG-STD: c++14`、`NEG-EXPECT`、`NEG-LINE`）；既有 `tests/cxx14/cstdint/` 4 TU（14 TEST）、`tests/unit/cxx14/cstdint*` 5 个主 TU（21 TEST）+ 2 个辅助 TU、既有 cstdint 负向 1 条未改动并重跑通过 |
+| 测试 | 新增 `tests/cxx14/cstdint/cstdint_cxx14_align_attr_tls_test.cpp`（690 行 / 5 TEST / 124 `static_assert` / 121 `EXPECT_*`〔100 `EXPECT_EQ`、6 `EXPECT_TRUE`、1 `EXPECT_FALSE`、6 `EXPECT_LE`、8 `EXPECT_GE`〕/ 1 个 `CONTRACT: cxx14:18` 标记）与 3 条 C++14 负向 `tests/negative/cstdint/neg_cstdint_int64_t_not_weaker_than_int32_t.cpp`、`neg_cstdint_intptr_t_not_weaker_than_pointer.cpp`、`neg_cstdint_intmax_t_not_overaligned.cpp`（23–28 行，均带 `NEG-STD: c++14`、`NEG-EXPECT`、`NEG-LINE`）；既有 `tests/cxx14/cstdint/` 4 TU（14 TEST）、`tests/unit/cxx14/cstdint*` 5 个主 TU（21 TEST）+ 2 个辅助 TU、既有 cstdint 负向 1 条未改动并重跑通过 |
 | 验证 | g++ 15.2.0、clang++ 22.1.2（Ubuntu 26.04.1 LTS x86_64）：5 个 cstdint C++14 TU 严格档 **19/19 PASS**（每编译器，x64）；`-m32` **19/19 PASS**（每编译器）；负向 `--module cstdint` **4/4 PASS**（每编译器）；独立 Ninja 构建 + `ctest -R cstdint` **10/10 PASS**；C++98 头探针 4 配置（两编译器 x64/-m32）compile rc=0；全量 purity 16/16 PASS（12:29 快照 913 测试源文件，R1–R16 全 0）；`check_contract_refs --module cxx14` 5/5 PASS（124 标记/31 文件）；includes/license/layer/platform 门禁 PASS；`git diff --check` rc=0、库头 `git diff` 为空 |
 | 文件清单 | 新增 1 个 C++14 测试 TU + 3 条 C++14 负向 + 本报告；**未改** `include/cxx14/cstdint.hpp`、`include/cxx14/detail/platform/compiler/stdint.hpp`、`stdint_limits.hpp`、既有测试、共享平台头（`attributes.hpp` 仅只读引用）、`docs/test-contract/cxx14.md`、根文档、CMake、tools、version |
 | 独立构建/验证目录 | `/tmp/w118b-3/`（`gtest/` 自建 `libgtest14.a`；`gtest32/` 自建 `libgtest32.a`；`csprobe/` 探针与产物；`build/` 为 bitset 阶段目录；`build-cstdint/` 本任务独立 CMake/Ninja 构建目录；未使用共享 `build-1.1.6-lead`，未做并发全量构建） |
@@ -56,7 +56,7 @@
 | **E6** 宏/告警面 | 55 宏（`INT*_MIN/MAX`、`UINT*_MAX`、`INT_LEAST*`/`INT_FAST*`、`INTPTR_*`、`INTMAX_*`、`PTRDIFF_*`、`SIZE_MAX` + `*_C`）；C++98 宿主基线对照 `/tmp/w118b-3/csprobe/lltest.cpp` | `INT64_C(7)`/`INTMAX_MAX` 在 C++98 `-Werror -pedantic-errors` 下的 `-Wlong-long`/`-Wc++11-long-long` 诊断与宿主 `<stdint.h>` **逐条同形**：x64 两编译器 rc=0；g++ -m32 `INT64_C` rc=1（`-Wlong-long`）而 `INTMAX_MAX` rc=0；clang++ -m32 两者 rc=1；`<cxx14/cstdint.hpp>` 与 `<stdint.h>` 结果一致（B13-AUDIT-03 保持） |
 | **E7** C++98 头探针 | `/tmp/w118b-3/csprobe/probe_cstdint98.cpp`（`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -c`），两编译器 × x64/-m32 | **4 配置 compile rc=0**；验证 28 别名可用、`sizeof`/有符号性/`INT32_MAX`/`UINT32_MAX`/`INT32_C`/`UINT32_C`/`PTRDIFF_MAX`；64 位 LL 宏在 ILP32 `-pedantic-errors` 的告警见 E6（宿主同形，不写断言） |
 | **E8** 门禁 | 见 §7（purity、contract_refs、includes、license、layer、platform、diff-check） | 全 PASS（12:31 快照） |
-| **E9** 静态/关键断言 | 新 TU `static_assert` 121 处 | 对齐关系、`std::is_same`、`is_integral`/`is_signed`/`is_standard_layout`、`alignas` 目标对齐、`offsetof`、TLS 类型/对齐 |
+| **E9** 静态/关键断言 | 新 TU `static_assert` 124 处 | 对齐关系、`std::is_same`、`is_integral`/`is_signed`/`is_standard_layout`、`alignas` 目标对齐、`offsetof`、TLS 类型/对齐 |
 
 ### 2.2 逐项结论
 
@@ -71,7 +71,8 @@
 #### 2.2.2 对齐（`alignof` / `alignas` / `aligned_storage` / `max_align_t` / over-aligned / `operator new`）——**B-11**
 
 - 对齐来源：28 别名即宿主定宽整型 `typedef`（E3 `std::is_same` 28/28），对齐/布局由目标 ABI 自然提供；库层无 `alignas`/包装结构/人为过对齐，不存在「整数别名过对齐」或「弱化为 chars 载体」。
-- GCC 6.4/libstdc++ 基线：x64 exact/least 对齐 1/2/4/8、fast8=1、fast16/32/64≥4、ptr==void*=8、intmax=8<=max_align_t=16；i386 对齐 1/2/4/4、fast 1/4/4/4、ptr=4、intmax=4<=max_align_t=16。本库两编译器实测与之一致（E3）；差异仅 `std::max_align_t` 归属 `<cstddef>`（i386 clang 宿主 8，本库 16，过对齐安全，B-11 已登记于 cstddef 报告）。
+- GCC 6.4/libstdc++ 基线：x64 exact/least 对齐 1/2/4/8、fast8=1、fast16/32/64≥4、ptr==void*=8、intmax=8<=max_align_t=16；i386 对齐 1/2/4/4、fast 1/4/4/4、ptr=4、intmax=4<=max_align_t=16。本库 Linux g++/clang++ 实测与之一致（E3）；差异仅 `std::max_align_t` 归属 `<cstddef>`（i386 clang 宿主 8，本库 16，过对齐安全，B-11 已登记于 cstddef 报告）。
+- macOS AppleClang 17 三机验证补记（`docs/验证/1.1.8-three-machine.md`）：宿主 `int_fast16_t` = `short`、对齐 2（实现定义，非库层弱化；仍 ≥ `int16_t` 对齐 2 且与 `std::int_fast16_t` 同型），`int_fast32_t`/`int_fast64_t` 与宿主一致；新 TU 原硬编码 `fast16/32/64 ≥ 4` 断言假设 Linux/GCC 6.4 口径，已改为与宿主 `std::int_fast*` 同型断言（`124 static_assert`），运行时 TE 断言不变。
 - `alignof`/`alignas` 标准拼写：新 TU 以 `alignas(alignof(cx14::int32_t))` 类型形式与 `alignas(32)` 表达式形式、成员/栈对象/放置 new、over-aligned 栈对象与 `std::aligned_storage<sizeof(intmax_t), alignof(intmax_t)>` 锁定。C++14 标准模式未启用 `-faligned-new` 扩展，`new int64_t`/`new int32_t[4]` 走基础 `operator new`，地址对齐 == `alignof` 保持。
 - over-aligned 堆分配（C++14 无 aligned operator new）：用户 `alignas(32)` 类型 `new` 在 g++ 严格档被 `-Werror=aligned-new=` 拒绝（走 `void* operator new(size_t)`），clang 严格档放行但标准不保证对齐全；库不伪造 aligned-new 承诺，登记 B-11。
 - 弱化 `alignas` 的编译差异：g++ 对全局 `alignas(1)` 静默接受（按 1 对齐），clang 拒绝（E4）；该差异属编译器，不影响本库（库不写 `alignas`），不写负向/正断言（与 cstddef 报告口径一致）。
@@ -109,12 +110,12 @@
 
 ### 4.1 新增 C++14 正向 TU
 
-`tests/cxx14/cstdint/cstdint_cxx14_align_attr_tls_test.cpp`（680 行，5 TEST，121 `static_assert`，121 `EXPECT_*`，1 个 `// CONTRACT: cxx14:18` 标记；只 include `<cxx14/cstdint.hpp>`、`<cxx14/cstddef.hpp>` 两公开头 + 宿主标准头 `<cstddef>`/`<cstdint>`/`<cstddef>`/`<new>`/`<thread>`/`<type_traits>` + gtest，0/internal macro 引用）：
+`tests/cxx14/cstdint/cstdint_cxx14_align_attr_tls_test.cpp`（690 行，5 TEST，124 `static_assert`，121 `EXPECT_*`，1 个 `// CONTRACT: cxx14:18` 标记；只 include `<cxx14/cstdint.hpp>`、`<cxx14/cstddef.hpp>` 两公开头 + 宿主标准头 `<cstddef>`/`<cstdint>`/`<cstddef>`/`<new>`/`<thread>`/`<type_traits>` + gtest，0/internal macro 引用）：
 
 | TEST | 锁定内容 |
 |---|---|
 | `ExactAndLeastAliasesMatchGcc64Alignment` | 8 个 exact + 8 个 least 别名：`sizeof`/`alignof`/`std::is_same` 宿主同型/`is_integral`/`is_signed`/有符号与无符号对应、GCC 6.4 关系（宽 1/2/4/8 对齐 1/2/4/8；64 位对齐 == `std::int64_t`；least==exact；有/无符号对齐一致） |
-| `FastPointerAndMaxAliasesMatchGcc64Alignment` | 8 个 fast + ptr + max 别名：fast8 对齐 1、fast16/32/64 对齐 ≥4 且不弱于对应 exact、宽度为宿主 fast 同型；`intptr_t` 对齐 == `void*`；`intmax_t` 对齐 <= `max_align_t` 且 == `std::intmax_t`；`intmax_t`/`uintmax_t` 同对齐；`ptr`/`max` 宽度与 GCC 6.4 一致 |
+| `FastPointerAndMaxAliasesMatchGcc64Alignment` | 8 个 fast + ptr + max 别名：fast8 对齐 1、fast16/32/64 不弱于对应 exact 且与宿主 `std::int_fast*`/`std::uint_fast*` 同型（Linux/GCC 6.4 为 ≥4；Apple `int_fast16_t`=short 对齐 2）；`intptr_t` 对齐 == `void*`；`intmax_t` 对齐 <= `max_align_t` 且 == `std::intmax_t`；`intmax_t`/`uintmax_t` 同对齐；`ptr`/`max` 宽度与 GCC 6.4 一致 |
 | `AlignasAlignedStorageAndOperatorNewHonorIntegerAlignment` | `alignas(alignof(cx::int32_t))` 类型形式、`alignas(32)` 表达式形式成员/栈对象/放置 new；`std::aligned_storage<sizeof(intmax_t), alignof(intmax_t)>`；`::operator new(sizeof(intmax_t))` 与 `::operator new(sizeof(int32_t)*4)` 的地址对齐 == `alignof`；`new cx::int64_t`/`new cx::int32_t[4]` 基础对齐；over-aligned 放置 new 成员值/对齐保持 |
 | `PublicIntegerSurfaceWorksWithUserAttributes` | 用户侧 `[[noreturn]]` 函数（抛 `int32_t` 并由 TEST 捕获）；文件作用域 `[[deprecated]]` 声明仅声明不调用（`-Werror` 干净）；全部 28 别名与 55 宏在 `-Werror` 下使用（`[[deprecated]]` 误加哨兵）；`[[noreturn]]` 函数返回路径不可达、无告警 |
 | `ThreadLocalIntegerAliasesArePerThreadAndAligned` | `thread_local tls_int_record` 动态初始化计数（主+子==2，主线程地址/值恒定）；`thread_local int64_t/intptr_t/int32_t` 逐线程独立（子线程改值，主线程保持）；块作用域 `static thread_local int32_t`；TLS 地址稳定、对齐 == `alignof`；`offsetof` 字段关系；`intptr_t` 与指针互转保真（`g_tls_value` 地址经 `intptr_t` 往返） |
@@ -150,7 +151,7 @@
 | 编号 | 边界/结论 | 类别 | cstdint 证据 | 处理 |
 |---|---|---|---|---|
 | **B-10**（与 cstddef 报告同族级） | **标准属性零消费点（1.1.8）**：cstdint 公开面为 28 个宿主整型 `using` 转发 + 55 个宿主宏，0 个函数/类/模板声明点；`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 均无适用/消费点；C++14 [cstdint.syn] 不要求属性；不伪造；`-Werror` 下全公开名使用作 deprecated 哨兵；`[[carries_dependency]]` g++ ignored/clang 接受属编译器差异 | B 类（无适用项 + 编译器边界） | E1 三头 grep 0 命中；E4 属性探针；新 TU `PublicIntegerSurfaceWorksWithUserAttributes`（用户 `[[noreturn]]` + `[[deprecated]]` 声明 + 28 别名/55 宏 `-Werror` 哨兵） | 不新增宏/API/属性；若公开面新增函数/声明点须重审；见本报告 B-10 |
-| **B-11**（同族级） | **对齐口径与边界（1.1.8）**：28 别名取宿主 `<stdint.h>` typedef 自然对齐（无库层 over-align/弱化）；x64 对齐 1/2/4/8、fast8=1、fast16/32/64≥4、ptr==void*=8、intmax=8<=max_align_t=16；i386 1/2/4/4、fast 1/4/4/4、ptr=4、intmax=4<=16；`max_align_t` 属 cstddef（i386 clang 宿主 std 8 而本库 16 属过对齐，安全）；C++14 无 aligned `operator new`（over-aligned `new`：g++ 严格档 `-Werror=aligned-new=` 拒绝，clang 走基础 `operator new`）；弱化 `alignas` g++ 宽松/clang 拒绝；C++98 ILP32 `INT64_C`/`INTMAX_MAX` 的 `-Wlong-long` 与宿主同形 | B 类（实现定义/标准/编译器边界） | E3 探针对齐矩阵（四配置）；E4/E5 诊断与用户探针；E6 宿主对照；新 TU 121 `static_assert`；负向 `int64_t`/`intptr_t`/`intmax_t` 三条 | 不承诺 over-aligned 堆分配、不承诺弱化 `alignas`；不新增对齐设施；见本报告 B-11 |
+| **B-11**（同族级） | **对齐口径与边界（1.1.8）**：28 别名取宿主 `<stdint.h>` typedef 自然对齐（无库层 over-align/弱化）；x64 对齐 1/2/4/8、fast8=1、fast16/32/64≥4、ptr==void*=8、intmax=8<=max_align_t=16；i386 1/2/4/4、fast 1/4/4/4、ptr=4、intmax=4<=16；`max_align_t` 属 cstddef（i386 clang 宿主 std 8 而本库 16 属过对齐，安全）；C++14 无 aligned `operator new`（over-aligned `new`：g++ 严格档 `-Werror=aligned-new=` 拒绝，clang 走基础 `operator new`）；弱化 `alignas` g++ 宽松/clang 拒绝；C++98 ILP32 `INT64_C`/`INTMAX_MAX` 的 `-Wlong-long` 与宿主同形 | B 类（实现定义/标准/编译器边界） | E3 探针对齐矩阵（四配置）；E4/E5 诊断与用户探针；E6 宿主对照；新 TU 124 `static_assert`；负向 `int64_t`/`intptr_t`/`intmax_t` 三条 | 不承诺 over-aligned 堆分配、不承诺弱化 `alignas`；不新增对齐设施；见本报告 B-11 |
 | **B-12**（同族级） | **TLS（1.1.8）**：cstdint 无公开 TLS API/内部载体（`thread_local`/`__thread`/`CXX14_THREAD` 0 命中）；[cstdint.syn] 无 TLS 接口；C++11+ 用户可自建 `thread_local` 定宽整型（逐线程独立、地址稳定、动态初始化一次、对齐保持）；C++98 无 `thread_local`；`__thread` 不承载动态初始化对象；不新增公开 TLS API；`thread_local` 不豁免 C 类 | B 类（语言级缺口；不新增公开 TLS API） | E1 grep；新 TU `ThreadLocalIntegerAliasesArePerThreadAndAligned`（主+`std::thread`）；探针 E5 `tls_int_record` count=2 / 主 42 子 7 | 不新增公开 TLS API；见本报告 B-12 |
 | **C-1**（不变） | `WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` 不提供（四宏属 wchar/信号原子域，非定宽整型；[cstdint.syn] C 类） | C 类 | cxx14.md #18 备注；cstdint 头无此四宏（E6 宏集合不含） | 不变，不新增；无新负向（既有契约已记） |
 | **C-2**（不变） | 极老平台无 C99 `<stdint.h>` 时不满足「C++98 + 定宽整型」支持面（结构性 C 类） | C 类（结构） | cxx14.md #18 备注；本任务新 TU/负向均要求 C99 宿主头 | 不变 |
@@ -234,7 +235,7 @@
 ## 9. 结论
 
 - **P0 = 0**：cstdint 在 1.1.8 标准属性 / 对齐 / TLS 三族均无应修而未修的公开面；库头（`cstdint.hpp` 100 行、`stdint.hpp` 98 行、`stdint_limits.hpp` 439 行）**0 改动**，1.1.6/1.1.7 语义（28 别名/55 宏宿主转发、B13-AUDIT-01/02/03）保持。
-- **P1 = 0**；**P2 = 2**（新增 1 个 C++14 TU 5 TEST / 121 `static_assert` / 121 `EXPECT_*` + 3 条 C++14 负向；本报告与 §6.2 契约增量交付）。
+- **P1 = 0**；**P2 = 2**（新增 1 个 C++14 TU 5 TEST / 124 `static_assert` / 121 `EXPECT_*` + 3 条 C++14 负向；本报告与 §6.2 契约增量交付）。
 - **B 类**：并入族级 B-10（标准属性零消费点）、B-11（对齐与 over-aligned/编译器边界）、B-12（TLS 无公开 API/内部载体）并补 cstdint 证据；C 类 2 项不变（`WCHAR_MIN/MAX`、`SIG_ATOMIC_MIN/MAX` 不提供；极老无 C99 `<stdint.h>` 结构性 C），D 类不变。
 - **验证摘要**（真实执行，g++ 15.2.0 / clang++ 22.1.2）：cstdint 全部 C++14 TU 严格档每编译器 **19/19 PASS**（x64 与 `-m32`）；负向 `cstdint` **4/4 PASS**（两编译器）；C++98 头探针 4 配置 compile rc=0；独立 Ninja `ctest -R cstdint` **10/10 PASS**；全量 purity **16/16 PASS**（12:29 快照 913 测试源文件）；`check_contract_refs --module cxx14` 5/5（124 标记/31 文件）；includes/license/layer/platform 门禁 PASS（12:31 快照）；`git diff --check` rc=0。
 - **契约增量**：#18 证据/备注追加（或新 A 行备选）、B-10–B-12 cstdint 证据（或 B-12–B-14）、负向 #16–#18、计数（cstdint 5 TU/19 TEST；负向 cstdint 1→4、全局 13→18；cxx14 自有 9/34→11/44 含 cstddef）、§ 内容建议——全部见 §6.2，待 lead 写入 `docs/test-contract/cxx14.md`；不新建 `docs/test-contract/cstdint.md`。

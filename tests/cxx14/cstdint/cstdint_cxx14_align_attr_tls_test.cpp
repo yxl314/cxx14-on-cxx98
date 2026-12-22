@@ -188,8 +188,9 @@ static_assert(alignof(cx::uint_least32_t) == alignof(cx::uint32_t),
 static_assert(alignof(cx::uint_least64_t) == alignof(cx::uint64_t),
               "uint_least64_t 对齐与 uint64_t 一致");
 
-/* fast 族：8 位对齐恒 1；16/32/64 位在 GCC 6.4 取机器字自然对齐（x64=8、
- * i386=4），不弱于同宽 exact/least，且不弱于 4 字节。 */
+/* fast 族：8 位对齐恒 1；16/32/64 位对齐由宿主 `int_fast*` 实现定义
+ * （GCC 6.4 Linux x64=8、i386=4；Apple 平台 int_fast16_t=short 对齐 2），
+ * 本库承诺与 std::int_fast* 同型，故按宿主同型断言，不硬编码 >=4。 */
 static_assert(alignof(cx::int_fast8_t) == 1, "int_fast8_t 对齐锁定 1");
 static_assert(alignof(cx::uint_fast8_t) == 1, "uint_fast8_t 对齐锁定 1");
 static_assert(alignof(cx::int_fast16_t) >= alignof(cx::int16_t),
@@ -204,9 +205,18 @@ static_assert(alignof(cx::uint_fast32_t) >= alignof(cx::uint32_t),
               "uint_fast32_t 对齐不得弱于 uint32_t");
 static_assert(alignof(cx::uint_fast64_t) >= alignof(cx::uint64_t),
               "uint_fast64_t 对齐不得弱于 uint64_t");
-static_assert(alignof(cx::int_fast16_t) >= 4, "int_fast16_t 对齐取机器字（>=4）");
-static_assert(alignof(cx::int_fast32_t) >= 4, "int_fast32_t 对齐取机器字（>=4）");
-static_assert(alignof(cx::int_fast64_t) >= 4, "int_fast64_t 对齐取机器字（>=4）");
+static_assert(alignof(cx::int_fast16_t) == alignof(std::int_fast16_t),
+              "int_fast16_t 对齐与宿主同型");
+static_assert(alignof(cx::int_fast32_t) == alignof(std::int_fast32_t),
+              "int_fast32_t 对齐与宿主同型");
+static_assert(alignof(cx::int_fast64_t) == alignof(std::int_fast64_t),
+              "int_fast64_t 对齐与宿主同型");
+static_assert(alignof(cx::uint_fast16_t) == alignof(std::uint_fast16_t),
+              "uint_fast16_t 对齐与宿主同型");
+static_assert(alignof(cx::uint_fast32_t) == alignof(std::uint_fast32_t),
+              "uint_fast32_t 对齐与宿主同型");
+static_assert(alignof(cx::uint_fast64_t) == alignof(std::uint_fast64_t),
+              "uint_fast64_t 对齐与宿主同型");
 
 /* 指针/最大宽度族：指针宽度别名对齐必须与 `void*` 一致（x64=8、i386=4）；
  * `intmax/uintmax` 对齐不弱于 64 位 exact 且受 `max_align_t` 上界约束。 */
