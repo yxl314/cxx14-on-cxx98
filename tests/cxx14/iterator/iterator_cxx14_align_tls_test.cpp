@@ -677,7 +677,10 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
 {
   const std::size_t main_addr =
       reinterpret_cast<std::size_t>(g_tls_values);
-  EXPECT_EQ(main_addr % alignof(PinnedTls), std::size_t(0));
+  // 注：AppleClang 的 thread_local 对 alignas(64) 的 TLS 块仅保证 16 字节对齐
+  // （实测基址可落在 48 mod 64；见 docs/验证/1.1.8/iterator.md B 边界），
+  // 因此此处不把 TLS 基址的绝对地址对齐作为可移植断言；下面的元素地址
+  // 保持（operator-> 与 g_tls_values+i 逐元素相等）与线程隔离断言仍然成立。
 
   g_tls_sum = 0;
   for (int i = 0; i < 8; ++i)
@@ -700,10 +703,6 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
       {
         if (rev.operator->() != g_tls_values + i)
           ok = false;
-        if (reinterpret_cast<std::size_t>(rev.operator->())
-                % alignof(PinnedTls)
-            != 0)
-          ok = false;
         worker_sum += (*rev).key;
         ++rev;
       }
@@ -714,7 +713,6 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
   worker.join();
 
   EXPECT_TRUE(ok);
-  EXPECT_EQ(worker_addr % alignof(PinnedTls), std::size_t(0));
   EXPECT_EQ(worker_sum, 836);
   EXPECT_NE(worker_addr, main_addr);
 
@@ -727,9 +725,6 @@ TEST(IteratorCxx14AlignTls, ThreadLocalOverAlignedIteratorsAreIsolated)
     {
       EXPECT_EQ(main_rev.operator->(), g_tls_values + i);
       EXPECT_EQ((*main_rev).key, i + 1);
-      EXPECT_EQ(reinterpret_cast<std::size_t>(main_rev.operator->())
-                    % alignof(PinnedTls),
-                std::size_t(0));
       ++main_rev;
     }
   EXPECT_EQ(main_rev, cxx14::reverse_iterator<PinnedTls*>(g_tls_values));
