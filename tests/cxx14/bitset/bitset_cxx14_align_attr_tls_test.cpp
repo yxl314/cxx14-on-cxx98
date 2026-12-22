@@ -45,6 +45,7 @@
 #include <cxx14/bitset/bitset.hpp>
 #include <gtest/gtest.h>
 
+#include <atomic>
 #include <bitset>
 #include <cstddef>
 #include <cstdint>
@@ -498,6 +499,10 @@ TEST(BitsetCxx14AlignAttrTls, ThreadLocalBitsetInstancesArePerThreadAndIsolated)
   bool worker_b_ok = false;
   std::uintptr_t worker_a_addr = 0;
   std::uintptr_t worker_b_addr = 0;
+  // 两个工作线程可能先后结束并被 OS 复用 TLS/栈槽位（macOS Homebrew GCC 14
+  // 实测会复用）：用就绪计数屏障保证两线程同时存活后再快照地址，避免把槽位
+  // 复用误判为 TLS 不独立。
+  std::atomic<int> ready(0);
 
   ::std::thread worker_a([&]() {
     bitset65 &tls = thread_local_bitset();
@@ -515,6 +520,11 @@ TEST(BitsetCxx14AlignAttrTls, ThreadLocalBitsetInstancesArePerThreadAndIsolated)
     // 线程内观察到默认零初始化 + 计数器 0 + 本线程自己的初值。
     worker_a_ok = saw_zero && (counter_before == 0) && init_ok &&
                   is_aligned_to(&tls, alignof(bitset65));
+    ready.fetch_add(1);
+    while (ready.load() != 2)
+    {
+      std::this_thread::yield();
+    }
   });
   ::std::thread worker_b([&]() {
     bitset65 &tls = thread_local_bitset();
@@ -527,6 +537,11 @@ TEST(BitsetCxx14AlignAttrTls, ThreadLocalBitsetInstancesArePerThreadAndIsolated)
     thread_local_counter() = 22;
     worker_b_ok = saw_zero && (counter_before == 0) && init_ok &&
                   is_aligned_to(&tls, alignof(bitset65));
+    ready.fetch_add(1);
+    while (ready.load() != 2)
+    {
+      std::this_thread::yield();
+    }
   });
   worker_a.join();
   worker_b.join();

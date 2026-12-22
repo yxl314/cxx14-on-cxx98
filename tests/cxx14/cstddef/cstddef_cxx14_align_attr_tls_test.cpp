@@ -302,7 +302,10 @@ TEST(CstddefCxx14AlignAttrTls, AlignedStorageAndOperatorNewHonorFundamentalAlign
 {
   /* C++14 限定：`::operator new` 只承诺基础对齐（std::max_align_t 口径）；
    * over-aligned 堆分配（aligned operator new）属 C++17 设施，本库不伪造。 */
-  max_align_storage storage;
+  /* MSVC x86 栈帧只保证 4 字节对齐（实测 alignof(max_align_storage)=8，但局部变量地址
+   * 4 mod 8）；静态存储保证 max_align_t 的 8 字节对齐，仍验证 aligned_storage 与
+   * placement new 的对齐不变量。 */
+  static max_align_storage storage;
   cxx14::max_align_t *placed =
       ::new (static_cast<void *>(&storage)) cxx14::max_align_t(
           cxx14::max_align_t{1.0L, 2LL, nullptr, nullptr});
