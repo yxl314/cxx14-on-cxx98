@@ -27,7 +27,7 @@
 
 - **审查结论**：tuple 公开面在本范围**无缺陷可修**：标准属性零适用点（K12）；对齐由元素自然传递（`alignas/alignof` 在 tuple 头 0 引用，K11）；over-aligned 堆分配受 C++14 无 aligned-new 限制（K11）；cv 空元素按成员存储是规避 GCC 6.4/cv 基类硬错的文档化布局边界（K10）；TLS 在 `[tuple]` 无公开 API、模块内 0 载体（K13）。
 - **1.1.6/1.1.7 保持**：`tuple.hpp` 未被本轮修改；1.1.6 常量表达式形态、LWG 2773 `ignore`、1.1.7 final 空元素 EBO 守卫及既有 22 条负向全部回归通过。
-- **方法学**：以 `third_party/gcc-6.4/include/c++/6/tuple` 为 C++14 参照；宿主 `std::tuple` 仅作标准强制可观察语义的对拍/探针，不写宿主 std 布局字节数为断言基准。
+- **方法学**：以 `third_party/gcc-6.4/include/c++/6/tuple` 为 C++14 参照；宿主 `std::tuple` 仅作标准强制可观察语义的对拍/探针，不写宿主 std 布局字节数为断言基准。MSVC 复验确认 `std::tuple` 不做与 GCC 6.4 等价的空元素 EBO（`std::tuple<Empty,int>` 为 8 字节），因此 EBO 尺寸只锁本库/GCC 6.4 口径。
 
 ## 1. 范围、口径与基线
 
@@ -97,9 +97,9 @@
 - TEST 与断言：
   1. `StandardAttributeSurfaceIsClean`（K12）：完整消费 tuple 公开面（构造/赋值/`swap`/`get`/`tie`/`make_tuple`/`forward_as_tuple`/`tuple_cat`/比较/`ignore`/traits），`-Werror` 编译期哨兵；无 `[[deprecated]]`/`[[noreturn]]` 误用。
   2. `OverAlignedTupleLayoutAndPlacement`（K11）：`alignas(16/32/64)` 元素对齐传递、`sizeof` 整除、`tuple_element`/`tuple_size`/`make_tuple` 对齐保持、栈/数组/`alignas` 缓冲 placement new 地址对齐；自然对齐堆分配对齐满足；不写具体字节数/不拿宿主 std 布局当基准（仅对拍 `alignof`/`sizeof` 与 std 一致处）。
-  3. `EboAndCvEmptyBoundary`（K10）：非 final 空元素 EBO 保持；final 空元素不 EBO（1.1.7 保持）；`tuple<const Empty,int>`/`tuple<volatile Empty,int>` `sizeof > sizeof(int)`、`tuple_element` 类型保持、`const` 形态可构造/get/比较；`volatile` 形态仅类型/尺寸/traits（不构造，符合 `[tuple.cnstr]` SFINAE）。
+  3. `EboAndCvEmptyBoundary`（K10）：非 final 空元素 EBO 保持；final 空元素不 EBO（1.1.7 保持）；`tuple<Empty,Empty>` 只断两元素地址不等（MSVC 尺寸可为 1）；`tuple<const Empty,int>`/`tuple<volatile Empty,int>` `sizeof > sizeof(int)`、`tuple_element` 类型保持、`const` 形态可构造/get/比较；`volatile` 形态仅类型/尺寸/traits（不构造，符合 `[tuple.cnstr]` SFINAE）。
   4. `TlsPerThreadTupleIndependence`（K13）：两个 `std::thread` 各写各的 `thread_local cxx14::tuple<int,long long>`，断言值独立、地址互异、对齐满足、主线程初值不被串扰。
-  5. `StdOracleParityForOverAlignedAndEbo`（K11/K10 对拍）：`tuple<int,double>`/`tuple<over32,int>`/`tuple<>` 的 `alignof`/`sizeof` 与宿主 `std::tuple` 对拍（仅标准强制可观察面，不把 std 4 字节 EBO/cv 布局当本库基准）。
+  5. `StdOracleParityForOverAlignedAndEbo`（K11/K10 对拍）：`tuple<int,double>`/`tuple<over32,int>`/`tuple<>` 的 `alignof`/`sizeof` 与宿主 `std::tuple` 对拍（仅标准强制可观察面，不把 std 的 EBO/cv 布局当本库基准）；空元素 EBO 尺寸只锁本库 `sizeof(tuple<Empty,int>)==sizeof(int)`，不与 MSVC `std::tuple` 的 8 字节布局对拍。
 - 实跑：g++ 与 clang++ 严格档各 **5/5 PASS**（2 编译器 × 5 = 10 PASS）。
 
 ### 4.2 新增 2 条 C++14 负向（§3 #23–#24）
@@ -172,7 +172,16 @@
 - **残余风险 / 未执行**：
   - GCC 6.4 仅仓库源码对照（未实机运行）；cv 空类 `_Head_base` 硬错为源码推断 + 本机 cv 基类语法探针支持，未在 GCC 6.4 实机复现。
   - 新 TU `-m32` 仅 `-fsyntax-only`（未构建 32 位 gtest 链接运行）；`-m32` 全量 ctest 交 Wave-2 平台矩阵。
-  - MSVC / macOS / ARM 未测；over-aligned `operator new` 的行为依赖编译器/运行时（本报告仅记录本机 g++15/clang22 实测）；MSVC 布局边界沿 K4。
+  - MSVC x64/x86 已实机复验（见文末修订）；macOS 已实机复验；ARM 未测；over-aligned `operator new` 的行为依赖编译器/运行时（本报告记录本机 g++15/clang22 实测）；MSVC 布局边界沿 K4。
   - `volatile` 空元素逐元素构造被 SFINAE 拒绝是 C++14 前置条件结果；若未来用户需要 `tuple<volatile E,...>` 构造，属 B/K10 边界而非缺陷。
   - 覆盖率基线未重采集（见 §8.4），集成需以新 TU 纳入后的实际覆盖为准。
 - **交付物**：新 TU、2 负向、契约更新、本报告；无库源码改动。
+
+
+## MSVC 复验修订（1.1.8 集成收尾）
+
+- **触发**：MSVC x64 首轮全量 ctest 中 tuple 新 TU 两项失败：
+  - `EboAndCvEmptyBoundary`：`sizeof(cx::tuple<Empty,Empty>) > 1` 在 MSVC 为 1（地址不等断言 `ASSERT_NE(&get<0>, &get<1>)` 已通过）。空类型 EBO 的字节大小随 ABI 策略而异，非标准强制可观察值。
+  - `StdOracleParityForOverAlignedAndEbo`：`sizeof(cx::tuple<Empty,int>) == sizeof(std::tuple<Empty,int>)` 为 4 vs 8；MSVC STL 不做等价 EBO。
+- **修订**：删除 `sizeof(tuple<Empty,Empty>) > 1`（保留地址不等）；删除与宿主 `std::tuple` 的 EBO 尺寸对拍（保留本库 `sizeof(tuple<Empty,int>) == sizeof(int)` 及值/对齐对拍）。库实现未改；1.1.7 final 空元素 EBO 守卫保持。
+- **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；macOS AppleClang 17 / GCC 14 与本地 GCC/Clang 均 447 / 460 全量 PASS。

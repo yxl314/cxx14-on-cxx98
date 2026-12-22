@@ -352,10 +352,9 @@ TEST(TupleCxx14AttrAlignTls, EboAndCvEmptyBoundary)
   static_assert(alignof(cx::tuple<volatile empty_type, int>) == alignof(int),
                 "volatile 空元素 tuple 对齐由 int 主导");
 
-  // 同类型空元素各自可寻址（GCC/Itanium 布局；跨平台只断可区分地址）。
+  // 同类型空元素各自可寻址（GCC/Itanium 布局；字节大小随 EBO 策略而异，只断地址）。
   cx::tuple<empty_type, empty_type> two_empties(empty, empty);
   ASSERT_NE(&cx::get<0>(two_empties), &cx::get<1>(two_empties));
-  ASSERT_GT(sizeof(cx::tuple<empty_type, empty_type>), 1u);
 }
 
 // 1.1.8 K13：TLS 公开 API 缺口下的用户 thread_local tuple —— 每线程独立状态。
@@ -422,11 +421,11 @@ TEST(TupleCxx14AttrAlignTls, StdOracleParityForOverAlignedAndEbo)
   ASSERT_TRUE(cx::get<0>(c) == std::get<0>(s));
   ASSERT_TRUE(cx::get<1>(c) < 7);
 
-  // 空元素 EBO 形态与 std 一致（tuple<Empty,int> == sizeof(int)）。
+  // 空元素 EBO：本库按 GCC 6.4 口径（tuple<Empty,int> == sizeof(int)）；
+  // MSVC 的 std::tuple 不做等价 EBO，故只锁本库尺寸与值，不与宿主 std 比布局。
   cx::tuple<empty_type, int> c_ebo(empty_type(), 8);
   std::tuple<empty_type, int> s_ebo(empty_type(), 8);
   ASSERT_EQ(sizeof(decltype(c_ebo)), sizeof(int));
-  ASSERT_EQ(sizeof(decltype(c_ebo)), sizeof(decltype(s_ebo)));
   ASSERT_EQ(cx::get<1>(c_ebo), std::get<1>(s_ebo));
 
   // make_tuple / tie / 比较：over-aligned 元素与 std 结果类型/对齐/值一致。

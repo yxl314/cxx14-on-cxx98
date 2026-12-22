@@ -33,7 +33,7 @@
 - **依据**：`接口属性审查范围.md` §5（1.1.8 标准属性/对齐/TLS 专章）；`docs/1.1.8计划书.md`；`docs/铁面测试规范.md`；`tests/cxx14/README.md`；`docs/test-contract/cxx14.md`（cstddef 契约行 = 行 63 的 #19，维护者为 lead/umbrella-version task-203）；`docs/验证/1.1.6/cstddef.md`、`docs/验证/1.1.7/cstddef.md`（前序基线）。
 - **口径**：**P0** = 公开面/库头中标准属性误用或伪消费、对齐错误或 over-aligned 假承诺、TLS 语义错误/未登记缺口、破坏 C++98/严格档兼容；**P1** = C++98 可近似但本轮未做；**B** = 标准/编译器/平台边界或本模块无适用项（不写成 A、不伪造）；**P2** = 测试/契约/文档；**C/D** = 明确不提供/内部名义项。
 - **基线基准**：C++14 参照唯一基准 `third_party/gcc-6.4/`（`include/c++/6/cstddef`：`#if __cplusplus >= 201103L namespace std { using ::max_align_t; }`，`:54-56`；`experimental/memory_resource:76` 使用 `alignof(max_align_t)`；GCC 6.4 的 `max_align_t` 来自编译器 `stddef.h`、不在树内）。宿主 `std` 仅作标准强制可观察语义补充；实现定义项锁 GCC 6.4 口径（如 `max_align_t` 对齐、`alignof_abi`）。
-- **环境**：Ubuntu 26.04.1 LTS x86_64；`g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`；`Ubuntu clang version 22.1.2 (1ubuntu1)`；`cmake 4.2.3`、`ninja 1.13.2`；严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`（C++14 TU）/ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors`（C++98 探针）。GCC 6.4 仅作仓库源码参照，未实机运行；MSVC/ARM 未实机。
+- **环境**：Ubuntu 26.04.1 LTS x86_64；`g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`；`Ubuntu clang version 22.1.2 (1ubuntu1)`；`cmake 4.2.3`、`ninja 1.13.2`；严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`（C++14 TU）/ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors`（C++98 探针）。GCC 6.4 仅作仓库源码参照，未实机运行；MSVC x64/x86 已实机复验（见文末修订）；ARM 未实机。
 - **T0/T1 只读依赖**（未改共享平台头）：
   - `include/cxx14/detail/platform/compiler/stddef.hpp`（定义 `cxx14::detail::max_align_t`，`stddef.hpp:57-67`）：`MSVC` 为普通 `struct`（成员自然 ABI 对齐），其余为 `struct __attribute__((aligned)) max_align_t`；4 成员 = `long double`、`compiler::long_long`、`void*`、函数指针。cstddef 公开头仅 `using detail::max_align_t;`（`cstddef.hpp:48`）。
   - `include/cxx14/detail/platform/compiler/attributes.hpp`（lead/T0 维护）：本模块公开头与测试 **0 引用**；仅探针（§2.1 E3/E4/E5）只读验证其 `CXX14_ALIGNOF*` 映射语义。
@@ -216,7 +216,7 @@
 | 其它门禁（12:02 快照） | `check_test_includes.py --repo .`、`check_license_headers.py --repo .`、`layer_guard.py --repo . --gate`、`platform_guard.py --repo . --gate`、`git diff --check` | includes PASS（1330 条 cxx14 include，0 细粒度/detail include）；license total=1040 bad=0；layer PASS（161 头/0 违规）；platform 10 项 FAIL 0；`git diff --check` rc=0（11:54 快照为 1321 条 / total=1031） |
 | 变更范围核对 | `git status --porcelain -- tests/cxx14/cstddef tests/negative/cstddef docs/验证/1.1.8/cstddef.md include/cxx14/cstddef.hpp include/cxx14/detail/platform/compiler/stddef.hpp`；`git diff --stat -- include/cxx14/cstddef.hpp include/cxx14/detail/platform/compiler/stddef.hpp` | 本任务新增：`?? tests/cxx14/cstddef/cstddef_cxx14_align_attr_tls_test.cpp`、`?? tests/negative/cstddef/`、`?? docs/验证/1.1.8/cstddef.md`；两头 `git diff` 为空（库 0 改动）；`git diff --check` rc=0；未 commit/切分支/恢复/清理 |
 
-> **未执行声明**：① 未在 MSVC、GCC 6.4 实机、ARM 或其它架构上运行（GCC 6.4 仅 `third_party/gcc-6.4/` 源码对照）；② 未执行三机/全量 ctest 与全量构建（仅独立构建 `/tmp/w118b-3/build` 的 cstddef 目标 + 负向/purity 门禁；全量验收留给 lead 集成冻结后复跑）；③ `-m32` 只跑了 cstddef 新 TU 与探针，未跑完整 `-m32` ctest/负向套件；④ 未对既有 6 个 unit 目标逐 TU 以 C++98 严格档手工重编（经 ctest 默认旗标通过；1.1.7 已严格验、本轮未改）；⑤ 全量 purity/门禁为 12:02 工作树快照（并行 worker 持续新增文件），集成冻结后由 lead 重跑；⑥ 未运行 clang 的完整负向套件（仅 `--module cstddef` 2 项与 `--module cxx14` 13 项）；⑦ 未测试 Windows/MSVC 上 `max_align_t` 的自然对齐与 `alignas` 表示（GCC 6.4/MSVC 口径引契约备注与源码注释）；⑧ 未做 `-faligned-new` 路径（C++14 标准模式外，按 B-11 不承诺）。
+> **未执行声明**：① MSVC x64/x86 已实机复验；GCC 6.4 仅 `third_party/gcc-6.4/` 源码对照、未实机；ARM 或其它架构未运行；② 未执行三机/全量 ctest 与全量构建（仅独立构建 `/tmp/w118b-3/build` 的 cstddef 目标 + 负向/purity 门禁；全量验收留给 lead 集成冻结后复跑）；③ `-m32` 只跑了 cstddef 新 TU 与探针，未跑完整 `-m32` ctest/负向套件；④ 未对既有 6 个 unit 目标逐 TU 以 C++98 严格档手工重编（经 ctest 默认旗标通过；1.1.7 已严格验、本轮未改）；⑤ 全量 purity/门禁为 12:02 工作树快照（并行 worker 持续新增文件），集成冻结后由 lead 重跑；⑥ 未运行 clang 的完整负向套件（仅 `--module cstddef` 2 项与 `--module cxx14` 13 项）；⑦ Windows/MSVC 上 `max_align_t` 自然对齐与 `alignas` 表示已在 x64/x86 复验（见文末修订）；⑧ 未做 `-faligned-new` 路径（C++14 标准模式外，按 B-11 不承诺）。
 
 ## 8. 跨模块、风险与交接
 
@@ -235,3 +235,11 @@
 - **验证摘要**（真实执行，g++ 15.2.0 / clang++ 22.1.2）：cstddef 全部 C++14 TU 严格档每编译器 **18/18 PASS**；新 TU `-m32` 5/5 PASS（两编译器）；负向 `cstddef` 2/2、`cxx14` 13/13（两编译器）；C++98 探针 rc=0；独立 Ninja `ctest -R cstddef` **10/10 PASS**；全量 purity **16/16 PASS**（12:02 快照 878 源文件）；`check_contract_refs --module cxx14` 5/5；includes/license/layer/platform 门禁 PASS（12:02 快照）；`git diff --check` rc=0。
 - **契约增量**：A 行 #19 证据/备注追加（或 #22 备选）、新增 B-10–B-12、负向 #14/#15、计数（cstddef 4 TU/18 TEST；负向表 13→15；cstddef 相关 5 条）、§9 正文建议——全部见 §6.2，待 lead 写入 `docs/test-contract/cxx14.md`。
 - **未执行项**见 §7 声明；跨模块风险与交接见 §8。
+
+
+## MSVC 复验修订（1.1.8 集成收尾）
+
+- **触发**：MSVC x64 首轮全量 ctest 中 `ThreadLocalDynamicInitializationAndAddressStability` 的绝对构造计数断言失败（期望 0/1/1，实际 3）。隔离探针（`/tmp/tls_probe.cpp`，MSVC x64 `/std:c++14 /O2`）显示：MSVC 对动态初始化 `thread_local` 对象每线程可构造 **2 次**（`start=2`；子线程 `child_before=4`/`child_after=4`），故「每线程恰好构造一次」的绝对计数不是可移植断言。
+- **修订**：测试改为语义断言——首次访问后 `ctor_count_after_init >= 1`；同线程后续读写不改变计数；新增动态探针子线程，断言子线程看到初值 77 且计数 `> ctor_count_after_init`（子线程独立初始化）。不修改库实现。
+- **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；GCC/Clang 本地继续 PASS。
+- **说明**：`g_tls_dynamic_ctor_count` 为普通 `int`（仅主线程断言期间单线程写），测试修订未引入数据竞争；TLS 语义（初始值/每线程独立/同线程不重复初始化）仍被覆盖。见 `docs/验证/1.1.8-three-machine.md`。

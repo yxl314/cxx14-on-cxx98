@@ -33,7 +33,7 @@
 - **依据**：`接口属性审查范围.md` §5（1.1.8 标准属性/对齐/TLS 专章）；`docs/1.1.8计划书.md`；`docs/铁面测试规范.md`；`tests/cxx14/README.md`；`docs/test-contract/cxx14.md`（cstdint 契约行 = 行 62 的 #18，维护者为 lead/umbrella-version task-203；`docs/test-contract/cstdint.md` 不存在，lead 已裁定不新建）；`docs/验证/1.1.6/cstdint.md`、`docs/验证/1.1.7/cstdint.md`（前序基线）。
 - **口径**：**P0** = 公开面/库头中标准属性误用或伪消费、对齐错误或 over-aligned 假承诺、TLS 语义错误/未登记缺口、破坏 C++98/严格档兼容；**P1** = C++98 可近似但本轮未做；**B** = 标准/编译器/平台边界或本模块无适用项（不写成 A、不伪造）；**P2** = 测试/契约/文档；**C/D** = 明确不提供/内部名义项。
 - **基线基准**：C++14 参照唯一基准 `third_party/gcc-6.4/`（`include/c++/6/cstdint`：`#include <stdint.h>` + `namespace std { using ::int8_t; … }`；`align`/`attribute`/`thread`/`noreturn`/`deprecated` 0 命中）；GCC 6.4 的 `max_align_t` 在 `<cstddef>`（`include/c++/6/cstddef:54-56`）而非 cstdint。宿主 `std` 仅作标准强制可观察语义补充；实现定义项锁 GCC 6.4 口径（定宽整型宽度/对齐/宏值）。
-- **环境**：Ubuntu 26.04.1 LTS x86_64；`g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`；`Ubuntu clang version 22.1.2 (1ubuntu1)`；`cmake 4.2.3`、`ninja 1.13.2`；严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`（C++14 TU）/ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors`（C++98 探针）。GCC 6.4 仅作仓库源码参照，未实机运行；MSVC/ARM 未实机。
+- **环境**：Ubuntu 26.04.1 LTS x86_64；`g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0`；`Ubuntu clang version 22.1.2 (1ubuntu1)`；`cmake 4.2.3`、`ninja 1.13.2`；严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`（C++14 TU）/ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors`（C++98 探针）。GCC 6.4 仅作仓库源码参照，未实机运行；MSVC x64/x86 已实机复验（见文末修订）；ARM 未实机。
 - **T0/T1 只读依赖**（未改共享平台头）：
   - `include/cxx14/detail/platform/compiler/stdint.hpp`（98 行）：`#include <cstddef>` 后按 C++98 宏门控临时定义 `__STDC_LIMIT_MACROS`/`__STDC_CONSTANT_MACROS` 并 include 宿主 `<stdint.h>`，随后恢复（`:38-54`）；提供 `cxx14::detail::int8_t…uintmax_t`（宿主 typedef）。
   - `include/cxx14/detail/platform/compiler/stdint_limits.hpp`（439 行）：`#pragma GCC system_header`（`:38-40`，既有白名单）+ 55 个宿主 limit/常量宏转发与兜底；**本任务未改**。
@@ -220,7 +220,7 @@
 | 其它门禁（12:31 快照） | `check_test_includes.py --repo .`、`check_license_headers.py --repo .`、`layer_guard.py --repo . --gate`、`platform_guard.py --repo . --gate`、`git diff --check` | includes PASS（1370 条 cxx14 include，允许 21 头，0 细粒度/detail include）；license total=1075 derived=68 self=1007 bad=0；layer PASS（161 头/648 边/0 违规）；platform 10 项 FAIL 0；`git diff --check` rc=0 |
 | 变更范围核对 | `git status --porcelain -- include/cxx14/cstdint.hpp include/cxx14/detail/platform/compiler/stdint.hpp include/cxx14/detail/platform/compiler/stdint_limits.hpp tests/cxx14/cstdint tests/negative/cstdint docs/验证/1.1.8/cstdint.md docs/test-contract/cxx14.md`；`git diff --stat -- include/cxx14/cstdint.hpp include/cxx14/detail/platform/compiler/stdint.hpp include/cxx14/detail/platform/compiler/stdint_limits.hpp` | 本任务新增：`?? tests/cxx14/cstdint/cstdint_cxx14_align_attr_tls_test.cpp`、`?? tests/negative/cstdint/neg_cstdint_int64_t_not_weaker_than_int32_t.cpp`、`?? tests/negative/cstdint/neg_cstdint_intmax_t_not_overaligned.cpp`、`?? tests/negative/cstdint/neg_cstdint_intptr_t_not_weaker_than_pointer.cpp`；三库头 `git diff` 为空（库 0 改动）；`git diff --check` rc=0；未 commit/切分支/恢复/清理 |
 
-> **未执行声明**：① 未在 MSVC、GCC 6.4 实机、ARM 或其它架构上运行（GCC 6.4 仅 `third_party/gcc-6.4/` 源码对照）；② 未执行三机/全量 ctest 与全量构建（仅 `build-cstdint` 的 10 个 cstdint 目标 + 负向/purity 门禁；全量验收留给 lead 集成冻结后复跑）；③ `-m32` 跑了 5 个 cstdint C++14 TU 与 C++98 探针，未跑完整 `-m32` ctest/负向套件（负向工具为 x64 编译）；④ 未对既有 5 个 unit 目标逐 TU 以 C++98 严格档手工重编（经 ctest 默认旗标通过；1.1.7 已严格验、本轮未改）；⑤ 全量 purity/门禁为 12:31 工作树快照（并行 worker 持续新增文件），集成冻结后由 lead 重跑；⑥ 未运行 `--module cxx14`/`--module cstddef` 负向集合（仅 `--module cstdint` 4 项；cxx14/cstddef 由各自报告覆盖）；⑦ 未测试 Windows/MSVC 上定宽整型对齐与 `alignas` 表示（以 GCC 6.4 口径与契约备注为准）；⑧ 未做 `-faligned-new` 路径（C++14 标准模式外，按 B-11 不承诺）；⑨ 未对 `[[carries_dependency]]` 做正/负向断言（g++/clang 诊断不同，按 B-10 登记）。
+> **未执行声明**：① MSVC x64/x86 已实机复验；GCC 6.4 仅 `third_party/gcc-6.4/` 源码对照、未实机；ARM 或其它架构未运行；② 未执行三机/全量 ctest 与全量构建（仅 `build-cstdint` 的 10 个 cstdint 目标 + 负向/purity 门禁；全量验收留给 lead 集成冻结后复跑）；③ `-m32` 跑了 5 个 cstdint C++14 TU 与 C++98 探针，未跑完整 `-m32` ctest/负向套件（负向工具为 x64 编译）；④ 未对既有 5 个 unit 目标逐 TU 以 C++98 严格档手工重编（经 ctest 默认旗标通过；1.1.7 已严格验、本轮未改）；⑤ 全量 purity/门禁为 12:31 工作树快照（并行 worker 持续新增文件），集成冻结后由 lead 重跑；⑥ 未运行 `--module cxx14`/`--module cstddef` 负向集合（仅 `--module cstdint` 4 项；cxx14/cstddef 由各自报告覆盖）；⑦ Windows/MSVC 上定宽整型对齐与 `alignas` 表示已在 x64/x86 复验（见文末修订）；⑧ 未做 `-faligned-new` 路径（C++14 标准模式外，按 B-11 不承诺）；⑨ 未对 `[[carries_dependency]]` 做正/负向断言（g++/clang 诊断不同，按 B-10 登记）。
 
 ## 8. 跨模块、风险与交接
 
@@ -240,3 +240,11 @@
 - **验证摘要**（真实执行，g++ 15.2.0 / clang++ 22.1.2）：cstdint 全部 C++14 TU 严格档每编译器 **19/19 PASS**（x64 与 `-m32`）；负向 `cstdint` **4/4 PASS**（两编译器）；C++98 头探针 4 配置 compile rc=0；独立 Ninja `ctest -R cstdint` **10/10 PASS**；全量 purity **16/16 PASS**（12:29 快照 913 测试源文件）；`check_contract_refs --module cxx14` 5/5（124 标记/31 文件）；includes/license/layer/platform 门禁 PASS（12:31 快照）；`git diff --check` rc=0。
 - **契约增量**：#18 证据/备注追加（或新 A 行备选）、B-10–B-12 cstdint 证据（或 B-12–B-14）、负向 #16–#18、计数（cstdint 5 TU/19 TEST；负向 cstdint 1→4、全局 13→18；cxx14 自有 9/34→11/44 含 cstddef）、§ 内容建议——全部见 §6.2，待 lead 写入 `docs/test-contract/cxx14.md`；不新建 `docs/test-contract/cstdint.md`。
 - **未执行项**见 §7 声明；跨模块风险与交接见 §8。
+
+
+## MSVC 复验修订（1.1.8 集成收尾）
+
+- **触发**：MSVC x64 首轮全量 ctest 中 `ThreadLocalIntegerAliasesArePerThreadAndAligned` 的绝对构造计数断言失败（期望 1/1/2，实际 3/3/5）。根因同 cstddef：MSVC 对动态初始化 `thread_local` 每线程可构造 2 次（隔离探针确认），绝对计数不可移植。
+- **修订**：测试改为相对断言——首次访问后 `record_ctor_count_after_init >= 1`；同线程写后计数不变；子线程看到初值 `77/3`、独立写入，结束后主线程值保持；全局计数 `> record_ctor_count_after_init`。不修改库实现。
+- **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；GCC/Clang 本地继续 PASS。
+- **说明**：`g_tls_record_ctor_count` 为普通 `int`，断言阶段仅主线程写；子线程写各自 TLS 值，无共享写竞争。见 `docs/验证/1.1.8-three-machine.md`。

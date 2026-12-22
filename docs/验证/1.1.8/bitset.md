@@ -105,7 +105,7 @@
 - **GCC 6.4 布局基线**：`_Base_bitset<WORDS(N)>` 唯一数据成员 `unsigned long _M_w[]`；N≥1 时 `alignof == alignof(unsigned long)`、`sizeof == ceil(N/字宽)*sizeof(unsigned long)`；`N=0` 空类 1/1；`reference` 对齐 == 指针对齐、大小 == 指针 + `size_t`；`hash` 空类 1/1（E2/E3；静态断言锁定公式，`-m32` 实跑验证 ILP32 的 4 字节字与 12 字节 `bitset<65>`）。
 - **非 over-aligned**：`alignof(bitset<64/65>) <= alignof(max_align_t)`（x64 8≤16、i386 4≤4/8 视 ABI 而成立；本机两档实测成立）→ 普通 `operator new`/`new` 表达式满足对齐（新 TU 实测 `operator new(sizeof(bitset<64>))` 地址按 `alignof` 对齐、堆 `new bitset<64/65>` 对齐且位语义正确）。
 - **`alignas` 容器与 `aligned_storage`**：栈/文件作用域静态 `alignas(32/64)` 容器与含 `bitset<65>[3]` 的 `alignas(64)` 结构体地址按 32/64 对齐；`std::aligned_storage<sizeof, alignof>` 及 `aligned_storage<sizeof,64>` 放置 new 后位语义正确。
-- **边界**：C++14 无 aligned operator new（C++17 才有）；over-aligned 堆分配不由库保证/提供，不承诺（B1 登记）。`bitset<0>`/`reference`/`hash` 的布局属实现定义，**不与宿主 std 对拍**，只锁 GCC 6.4；N≥1 的宿主 std 布局相等仅作本机 ABI 旁证。**结论：布局/对齐正确且与 GCC 6.4 同构，P0=0。**
+- **边界**：C++14 无 aligned operator new（C++17 才有）；over-aligned 堆分配不由库保证/提供，不承诺（B1 登记）。`bitset<0>`/`reference`/`hash` 的布局属实现定义，**不与宿主 std 对拍**，只锁 GCC 6.4；MSVC 复验表明宿主 `std::bitset` 布局随 STL 实现而异（N=65：对齐 8/16 字节，而 GCC 6.4 的 `unsigned long` 口径在 LLP64 下为 4/12 字节），故 MSVC 收尾时删除宿主 std 布局旁证断言，只保留 GCC 6.4 公式。**结论：布局/对齐正确且与 GCC 6.4 同构，P0=0。**
 
 #### 2.2.3 TLS（`thread_local` / `__thread` / 内部载体 / 公开 API 缺口）——**B3**
 
@@ -134,7 +134,7 @@
 
 `tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp`（558 行；5 TEST；40 条 `static_assert`；140 条 `EXPECT_*`；头注释含 `// CONTRACT: bitset:B1/B2/B3`；只 include 公开聚合头、标准头与 gtest，不引用内部宏/`cxx14::detail::`）：
 
-1. `LayoutAndAlignmentMatchGcc64Baseline`（B1）：GCC 6.4 公式静态断言 + N=0/1/33/64/65/100/128 复核 + 同 ABI 宿主 std 有权旁证 + 非 over-aligned/位语义。
+1. `LayoutAndAlignmentMatchGcc64Baseline`（B1）：GCC 6.4 公式静态断言 + N=0/1/33/64/65/100/128 复核 + 非 over-aligned/位语义（不使用宿主 std 布局作旁证）。
 2. `ReferenceAndHashLayoutFollowGcc64Baseline`（B1）：`reference` 对齐/大小、`hash` 空类 1/1、`hash` 相等对象同值与 `bitset<0>` 恒 0（不比较具体数值）。
 3. `AlignasAlignedStorageAndOperatorNewKeepAlignment`（B1）：栈/静态 `alignas(32/64)` 容器、`alignas(64)` 含 `bitset<65>[3]` 结构体、`std::aligned_storage` 自然/64 两档放置 new、`operator new`/`new` 堆分配对齐。
 4. `PublicSurfaceIsFullyUsableWithoutStandardAttributeConsumption`（B2）：`-Werror` 完整公开面调用（含异常、N=0、流 I/O、hash、SGI `_Find_*`）；用户侧 `[[noreturn]]` 抛异常、`[[deprecated]]` 声明解析；`[[deprecated]]` 仅声明不调用/不取址。
@@ -223,7 +223,7 @@
 | 其它门禁 | `check_test_includes.py --repo .`、`check_license_headers.py --repo .`、`layer_guard.py --repo .`、`platform_guard.py --repo .`、`git diff --check` | includes PASS（1342 条 cxx14 include，0 细粒度/detail include）；license total=1050 derived=68 self=982 bad=0；layer PASS（161 头/647 include 边/0 违规）；**platform FAIL 1 项，属 `error/exception.hpp`（非 bitset，§8）**；`git diff --check` rc=0 |
 | 变更范围核对 | `git status --porcelain -- include/cxx14/bitset tests/cxx14/bitset tests/negative/bitset tests/unit/bitset docs/test-contract/bitset.md docs/验证/1.1.8/bitset.md`；`git diff --stat -- include/cxx14/bitset` | 本任务：`M docs/test-contract/bitset.md`、`?? tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp`、`?? tests/negative/bitset/neg_bitset_align_not_weaker_than_word.cpp`、`?? tests/negative/bitset/neg_bitset_not_overaligned.cpp`、`?? tests/negative/bitset/neg_bitset_reference_align_not_weaker_than_pointer.cpp`、`?? docs/验证/1.1.8/bitset.md`；库 `git diff -- include/cxx14/bitset` 为空 |
 
-> **未执行声明**：① 未在 MSVC、GCC 6.4 实机、ARM 或 Windows 上运行（GCC 6.4 仅 `third_party/gcc-6.4/` 源码逐行对照；Windows 布局引契约 §6 既有证据，本轮未复跑）；② 未执行三机/全量 ctest 与全量构建（仅独立构建 `/tmp/w118b-3/build-bitset` 的 bitset 18 个目标 + 负向/purity/契约/其它门禁；全量验收留 lead 集成冻结后复跑）；③ `-m32` 仅跑新 TU（5/5，两编译器）与对齐探针，未跑完整 `-m32` ctest 或既有 6 个 cxx14 TU 的 `-m32` 复跑；④ 未对新 TU 做覆盖率门禁（`coverage_report.py`；本轮无库实现改动，未新增覆盖口径）；⑤ 未运行全量负向套件（仅 `--module bitset` 8 项两编译器）；⑥ 未在 C++98 模式下编译新 TU（其为 `tests/cxx14/` C++14 标准模式测试；负向 3 条均 `NEG-STD: c++14`）；⑦ `platform_guard.py` 的 FAIL 为 `error/exception.hpp` 既有/并行改动，非本任务写域，未修复；⑧ 未做 over-aligned 堆分配承诺测试（C++14 无 aligned-new，按 B1 不承诺）。
+> **未执行声明**：① MSVC x64/x86 已实机复验（见文末「MSVC 复验修订」）；GCC 6.4 仅 `third_party/gcc-6.4/` 源码逐行对照、未实机；ARM 未运行；② 未执行三机/全量 ctest 与全量构建（仅独立构建 `/tmp/w118b-3/build-bitset` 的 bitset 18 个目标 + 负向/purity/契约/其它门禁；全量验收留 lead 集成冻结后复跑）；③ `-m32` 仅跑新 TU（5/5，两编译器）与对齐探针，未跑完整 `-m32` ctest 或既有 6 个 cxx14 TU 的 `-m32` 复跑；④ 未对新 TU 做覆盖率门禁（`coverage_report.py`；本轮无库实现改动，未新增覆盖口径）；⑤ 未运行全量负向套件（仅 `--module bitset` 8 项两编译器）；⑥ 未在 C++98 模式下编译新 TU（其为 `tests/cxx14/` C++14 标准模式测试；负向 3 条均 `NEG-STD: c++14`）；⑦ `platform_guard.py` 的 FAIL 为 `error/exception.hpp` 既有/并行改动，非本任务写域，未修复；⑧ 未做 over-aligned 堆分配承诺测试（C++14 无 aligned-new，按 B1 不承诺）。
 
 ## 8. 跨模块、风险与交接
 
@@ -231,7 +231,7 @@
 2. **跨模块风险（交 lead/owner）**：`platform_guard.py --repo .` 报 `R5+` FAIL：`include/cxx14/error/exception.hpp:419` 与 `:548` 的 `#if CXX14_COMPILER_CLANG`（业务头直接按编译器身份分支，应迁到 `detail/platform/` 或登记例外表）。非 bitset 模块，本任务未改；请 lead 转 error 模块 owner 或统一收口（该文件在 12:16 门禁已存在该 DIFF，属并行 worker 改动面）。
 3. **测试注册**：`tests/cxx14/bitset/` 由 `tests/CMakeLists.txt` GLOB 自动发现，新 TU 在独立构建自动注册为 `cxx14_test_cxx14_bitset_bitset_cxx14_align_attr_tls_test`（ctest 18/18 实测）；`tests/negative/bitset/` 既有目录，`run_negative_tests.py --module bitset` 自动纳入新 3 条（8/8 实测）。
 4. **并行 worker 计数**：当前工作树含多个 1.1.8 新 TU（写域外，未触碰）；bitset 自身 7 TU/28 TEST、负向 8 条为确定值；全仓 `check_contract_refs` 在 12:14 快照 23/23 PASS、12:16 仍为 23/23（含并行 worker 的 atomic/typeindex/cstddef 等契约落地），集成冻结后由 lead 复跑。
-5. **残余风险**：① `max_align_t` 对齐为 ABI 约定（x64 16、i386 4–16 视编译器/宿主头；本机 g++/clang i386 下 `bitset<64>` 对齐 4 ≤ max_align_t）；over-aligned 堆不承诺（B1）；② `reference` 取址/类型为既有实现定义（§7 #6），本任务只锁 GCC 6.4 成员布局；③ 用户 `[[carries_dependency]]` 的 g++ 告警/诊断属编译器差异，不写断言；④ `-m32` 未跑既有 6 个 cxx14 TU 与完整 ctest；⑤ 宿主 std 布局相等仅本机 ABI 旁证，不构成基准。
+5. **残余风险**：① `max_align_t` 对齐为 ABI 约定（x64 16、i386 4–16 视编译器/宿主头；本机 g++/clang i386 下 `bitset<64>` 对齐 4 ≤ max_align_t）；over-aligned 堆不承诺（B1）；② `reference` 取址/类型为既有实现定义（§7 #6），本任务只锁 GCC 6.4 成员布局；③ 用户 `[[carries_dependency]]` 的 g++ 告警/诊断属编译器差异，不写断言；④ `-m32` 未跑既有 6 个 cxx14 TU 与完整 ctest；⑤ 宿主 std 布局不构成基准；MSVC `std::bitset` 与 GCC 6.4 的 `unsigned long` 布局不同属 STL 实现差异。
 6. **交接 lead**：task-188 完成后按 lead 指示用 `team_task_list(status=pending, ready=true)` 领取下一个 ready 且 unowned 的 1.1.8 模块任务（若 owner 仍为旧 `w118-*` 等 lead reassign；不 claim 他人任务）。
 
 ## 9. 结论
@@ -242,3 +242,11 @@
 - **验证摘要**（真实执行，g++ 15.2.0 / clang++ 22.1.2）：新 TU 四档各 5/5 PASS；7 个 cxx14 TU 严格档两编译器各 28/28 PASS；负向两编译器各 8/8 PASS；独立 Ninja `ctest -R bitset` 18/18 PASS；purity 全量与模块 16/16 PASS；`check_contract_refs --repo .` 23/23 PASS；includes/license/layer PASS；platform 唯一 FAIL 属 `error/exception.hpp`（非 bitset，已上报）；`git diff --check` rc=0。
 - **契约增量**：已在 `docs/test-contract/bitset.md` 落地（§0 计数/状态、§1.2 B1–B3、§3 #6–#8、§7 #11、§8、§12；56 接口行 + 3 B 边界行；标记 178/15 文件），清单见 §6.2；`docs/test-contract/cxx14.md` 未改。
 - **未执行项**见 §7 声明；跨模块风险与交接见 §8。
+
+
+## MSVC 复验修订（1.1.8 集成收尾）
+
+- **触发**：MSVC x64 首轮全量 ctest 中 `LayoutAndAlignmentMatchGcc64Baseline` 失败——本库 `bitset<65>` 对齐 4/大小 12，而 MSVC `std::bitset<65>` 对齐 8/大小 16。根因是测试把宿主 `std::bitset` 布局当作「同 ABI 旁证」，但 MSVC STL 的字宽/对齐策略不同于 GCC 6.4（`unsigned long` 在 LLP64 为 4 字节）。
+- **修订**：删除该测试中的宿主 `std::bitset` 布局/大小对拍断言（测试文件 257–268 行改为口径注释）；保留并复核 GCC 6.4 公式：`alignof(bitset<N>) == alignof(unsigned long)`、`sizeof == bitset_words(N)*sizeof(unsigned long)`、`bitset<0>` 为 1/1、`reference`/`hash` 布局。无库实现改动。
+- **结果**：MSVC x64 / x86 严格档全量 ctest 均 **447/447 PASS**；新 TU 5/5 PASS；本报告 §2.2/§7 的 GCC 6.4 结论不变。
+- **证据**：`/tmp/msvc118-x64-ctest.log`（首轮失败与修订后复跑）；三机报告 `docs/验证/1.1.8-three-machine.md`。

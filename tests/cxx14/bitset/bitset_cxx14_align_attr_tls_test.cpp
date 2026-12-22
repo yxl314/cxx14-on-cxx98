@@ -254,18 +254,8 @@ TEST(BitsetCxx14AlignAttrTls, LayoutAndAlignmentMatchGcc64Baseline) {
   EXPECT_EQ(bitset_words(100) * sizeof(unsigned long), sizeof(bitset100));
   EXPECT_EQ(bitset_words(128) * sizeof(unsigned long), sizeof(::cxx14::bitset<128>));
 
-  // 本机 ABI 旁证：同一 ABI 下宿主 std::bitset 布局与 cxx14 一致（N≥1；
-  // bitset<0> 的宿主布局不属标准强制语义，不做对拍）。
-  EXPECT_EQ(alignof(::std::bitset<1>), alignof(::cxx14::bitset<1>));
-  EXPECT_EQ(alignof(::std::bitset<33>), alignof(::cxx14::bitset<33>));
-  EXPECT_EQ(alignof(::std::bitset<64>), alignof(bitset64));
-  EXPECT_EQ(alignof(::std::bitset<65>), alignof(bitset65));
-  EXPECT_EQ(alignof(::std::bitset<100>), alignof(bitset100));
-  EXPECT_EQ(sizeof(::std::bitset<1>), sizeof(::cxx14::bitset<1>));
-  EXPECT_EQ(sizeof(::std::bitset<33>), sizeof(::cxx14::bitset<33>));
-  EXPECT_EQ(sizeof(::std::bitset<64>), sizeof(bitset64));
-  EXPECT_EQ(sizeof(::std::bitset<65>), sizeof(bitset65));
-  EXPECT_EQ(sizeof(::std::bitset<100>), sizeof(bitset100));
+  // 宿主 std::bitset 的布局/对齐随 STL 实现而异（MSVC 用 8 字节对齐/不同字宽，
+  // 与 GCC 6.4 的 unsigned long 口径不同），不构成基准；此处只锁 GCC 6.4 公式。
 
   // 非 over-aligned：自然对齐不超过 max_align_t，位语义不受对齐布局影响。
   EXPECT_LE(alignof(bitset64), alignof(::std::max_align_t));
