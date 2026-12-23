@@ -630,45 +630,58 @@ TEST(ErrorCxx14LinkOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
   catch (...)
     { FAIL() << "wrong exception type from tu2 rethrow"; }
 
+  bool caught_copy = false;
   try
     {
       cxx14::rethrow_exception(copy);
-      FAIL() << "expected cxx14::system_error";
     }
   catch (const ::std::runtime_error &__e)
     {
+      caught_copy = true;
       EXPECT_TRUE(::std::string(__e.what()).find("tu2-ptr")
 		  != ::std::string::npos);
     }
+  catch (...)
+    { ADD_FAILURE() << "expected std::runtime_error"; }
+  EXPECT_TRUE(caught_copy);
 
   cxx14::exception_ptr q = cxx14::make_exception_ptr(
     cxx14::system_error(33, cxx14::generic_category(), "q"));
   tu2_swap_exception_ptr(p, q);
+  bool caught_33 = false;
   try
     {
       cxx14::rethrow_exception(p);
-      FAIL() << "expected 33 after swap";
     }
   catch (const cxx14::system_error &__e)
-    { EXPECT_EQ(33, __e.code().value()); }
+    { caught_33 = true; EXPECT_EQ(33, __e.code().value()); }
+  catch (...)
+    { ADD_FAILURE() << "expected 33 after swap"; }
+  EXPECT_TRUE(caught_33);
+  bool caught_22 = false;
   try
     {
       cxx14::rethrow_exception(q);
-      FAIL() << "expected 22 after swap";
     }
   catch (const cxx14::system_error &__e)
-    { EXPECT_EQ(22, __e.code().value()); }
+    { caught_22 = true; EXPECT_EQ(22, __e.code().value()); }
+  catch (...)
+    { ADD_FAILURE() << "expected 22 after swap"; }
+  EXPECT_TRUE(caught_22);
 
   cxx14::exception_ptr r = cxx14::make_exception_ptr(
     cxx14::system_error(44, cxx14::generic_category(), "r"));
   r.swap(q);
+  bool caught_44 = false;
   try
     {
       cxx14::rethrow_exception(q);
-      FAIL() << "expected 44 after member swap";
     }
   catch (const cxx14::system_error &__e)
-    { EXPECT_EQ(44, __e.code().value()); }
+    { caught_44 = true; EXPECT_EQ(44, __e.code().value()); }
+  catch (...)
+    { ADD_FAILURE() << "expected 44 after member swap"; }
+  EXPECT_TRUE(caught_44);
 
   // current_exception() 在 catch 内捕获；跨 TU 比较/重抛身份保持。
   try
@@ -681,13 +694,16 @@ TEST(ErrorCxx14LinkOdr, ExceptionPtrLinkAndComparisonsAcrossTUs)
       EXPECT_TRUE(tu2_exception_ptr_has_value(cur));
       EXPECT_FALSE(cur == p);
       EXPECT_TRUE(tu2_exception_ptr_equal(cur, cur));
+      bool caught_55 = false;
       try
 	{
 	  cxx14::rethrow_exception(cur);
-	  FAIL() << "expected 55";
 	}
       catch (const cxx14::system_error &__e)
-	{ EXPECT_EQ(55, __e.code().value()); }
+	{ caught_55 = true; EXPECT_EQ(55, __e.code().value()); }
+      catch (...)
+	{ ADD_FAILURE() << "expected 55"; }
+      EXPECT_TRUE(caught_55);
     }
 
   cxx14::exception_ptr assigned;
@@ -756,13 +772,16 @@ TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
   catch (const cxx14::nested_exception &__ne)
     { nested = __ne.nested_ptr(); }
   EXPECT_TRUE(static_cast<bool>(nested));
+  bool caught_inner = false;
   try
     {
       cxx14::rethrow_exception(nested);
-      FAIL() << "expected inner 5";
     }
   catch (const cxx14::system_error &__e)
-    { EXPECT_EQ(5, __e.code().value()); }
+    { caught_inner = true; EXPECT_EQ(5, __e.code().value()); }
+  catch (...)
+    { ADD_FAILURE() << "expected inner 5"; }
+  EXPECT_TRUE(caught_inner);
 
   // nested_exception() 默认构造在 catch 内捕获当前正处理的异常。
   cxx14::exception_ptr cur;
@@ -776,13 +795,16 @@ TEST(ErrorCxx14LinkOdr, NestedExceptionRethrowAcrossTUs)
       cur = __ne2.nested_ptr();
     }
   EXPECT_TRUE(static_cast<bool>(cur));
+  bool caught_current = false;
   try
     {
       cxx14::rethrow_exception(cur);
-      FAIL() << "expected current 8";
     }
   catch (const cxx14::system_error &__e)
-    { EXPECT_EQ(8, __e.code().value()); }
+    { caught_current = true; EXPECT_EQ(8, __e.code().value()); }
+  catch (...)
+    { ADD_FAILURE() << "expected current 8"; }
+  EXPECT_TRUE(caught_current);
 
   // 普通（非嵌套）多态异常上 rethrow_if_nested 是空操作：不抛、不终止。
   try
