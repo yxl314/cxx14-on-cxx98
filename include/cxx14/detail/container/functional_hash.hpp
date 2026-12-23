@@ -166,11 +166,22 @@ namespace detail
 {
 namespace container
 {
+// 启用域判定：GCC 4.4.7（centos6 严格 C++98）对模板默认实参中的
+// `A || (B && C && D)` 报 -Wparentheses（-Werror 下致命，且报错行落在
+// `hash` 定义处）；把表达式移入类模板静态成员后，GCC 4.4.7 / clang 3.4.2 /
+// 现代编译器均无警告，判定结果不变。
+template <typename _Tp>
+struct __hash_enabled
+{
+	static const bool value =
+		(::cxx14::is_enum<_Tp>::value
+		 || (::cxx14::is_integral<_Tp>::value
+		     && !::cxx14::is_const<_Tp>::value
+		     && !::cxx14::is_volatile<_Tp>::value));
+};
+
 template <typename _Tp,
-          bool = ::cxx14::is_enum<_Tp>::value
-                 || (::cxx14::is_integral<_Tp>::value
-                     && !::cxx14::is_const<_Tp>::value
-                     && !::cxx14::is_volatile<_Tp>::value)>
+          bool = __hash_enabled<_Tp>::value>
 struct __hash_primary
 {
 private:

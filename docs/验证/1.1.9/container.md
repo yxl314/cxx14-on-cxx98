@@ -8,8 +8,8 @@
 | 分支 / 基线提交 | `ver119/integration` @ `966ce70c`（`feat(1.1.9): placeholders external linkage, less unification and 1.1.9 baseline docs`）；共享工作区 `/home/wpx/桌面/tmp/cxx14-111-base`；未 commit / 未切分支 / 未 push / 未 ssh |
 | 审查日期 | 2026-12-22 ~ 2026-12-23（2026-12-23 09:32 工作区被外部清空后由 lead 从 GitHub 1.1.8 重建至 `966ce70c`，本报告全部最终验证均在重建后工作区复跑） |
 | 结论 | **P0 = 1（已修，A-CONTAINER-1.1.9-001）** + 1 项跨模块 P0 协作（`cxx14::less` 统一，lead/w118b-7 主修）；**P1 = 0**；**P2 = 4**（2-TU + 约束用例、4 条 C++14 负向、两契约与计数、本报告）；B 类新增 #42（适配器右值底层容器构造复制降级）；A 类新增 #43-#45；负向 46→50；契约 41→45 行 / 134→136 行；标记 288（31 文件）→ 316（34 文件） |
-| 测试 | 新增 `tests/cxx14/container/container_cxx14_linkage_test.cpp`（347 行 / 6 TEST / 8 标记）+ `container_cxx14_linkage_shared.hpp`（112 行）+ `container_cxx14_linkage_test_tu2.cpp`（235 行，辅助 TU）；新增 `tests/unit/container/adapters_ctor_constraints_test.cpp`（444 行 / 12 TEST / 4 标记）；新增 4 条 `tests/negative/container/neg_cxx14_adapter_*_pass_argument.cpp`；container 负向 46→50 |
-| 验证 | g++ 15.2.0、clang++ 22.1.2（Ubuntu 26.04.1 LTS x86_64）：2-TU 链接/ODR 严格档 6/6 PASS（两编译器，`-O2`）；适配器约束用例 12/12 PASS（两编译器 × C++14/C++98 严格档）；负向 50/50 PASS（两编译器）；契约对账 6/6 PASS；纯度 16/16 PASS；测试包含粒度 PASS；许可头 bad=0；层守卫 PASS；平台守卫 10 项 FAIL 0；CMake/Ninja 独立构建 ctest **42/42 PASS**（37 unit + 5 cxx14） |
+| 测试 | 新增 `tests/cxx14/container/container_cxx14_linkage_test.cpp`（347 行 / 6 TEST / 8 标记）+ `container_cxx14_linkage_shared.hpp`（112 行）+ `container_cxx14_linkage_test_tu2.cpp`（235 行，辅助 TU）；新增 `tests/unit/container/adapters_ctor_constraints_test.cpp`（492 行 / 12 TEST / 4 标记；2026-12-23 GCC 4.4.7 可移植性修订：正断言改实际构造，断言总数 105 不变）；新增 4 条 `tests/negative/container/neg_cxx14_adapter_*_pass_argument.cpp`；container 负向 46→50 |
+| 验证 | g++ 15.2.0、clang++ 22.1.2（Ubuntu 26.04.1 LTS x86_64）：2-TU 链接/ODR 严格档 6/6 PASS（两编译器，`-O2`）；适配器约束用例 12/12 PASS（两编译器 × C++14/C++98 严格档；2026-12-23 修订后复验 12/12）；负向 50/50 PASS（两编译器）；契约对账 6/6 PASS；纯度 16/16 PASS；测试包含粒度 PASS；许可头 bad=0；层守卫 PASS；平台守卫 10 项 FAIL 0；CMake/Ninja 独立构建 ctest **42/42 PASS**（37 unit + 5 cxx14）；centos6 GCC 4.4.7 实机复验修订后适配器约束用例 **12/12 PASS**（严格档 C++98） |
 
 ## 0. 结论摘要
 
@@ -50,7 +50,7 @@
 
 ### 2.2 逐项结论（A–D 对照 §6）
 
-- **A（声明修饰与可见性）**：公开面 `inline`/类内模板定义完整；无 `static` 命名空间级数据/重复强符号；`using` 仅实体别名；`__adaptor_ctor_pass` 为 `detail` 命名空间内部类（不进公开面、无契约 A 行）。**通过**。
+- **A（声明修饰与可见性）**：公开面 `inline`/类内模板定义完整；无 `static` 命名空间级数据/重复强符号；`using` 仅实体别名；`__adaptor_ctor_pass` 为 `detail` 命名空间内部类（不进公开面、无契约 A 行；默认构造 public、`{}` 边界见 §3.1 复核 F2）。**通过**。
 - **B（链接/ODR/跨 TU）**：2-TU 33 项地址断言 + 6 TEST 通过；`__prime_list` 内部链接、`__fast_bkt` 函数局部 static 不产生跨 TU 符号冲突；无未定义符号/重复定义（链接 0 警告）。**通过**（旧 B #42 新增：适配器右值底层容器构造复制降级，见 §5）。
 - **C（边界登记）**：1.1.9 无新增 C 类；C++98 下 `_t` 别名等旧 C 类不变。
 - **D（不提供面）**：不变（无新 D 行）。
@@ -75,6 +75,7 @@
 - **回归**：修复后 10 形态全部 `no matching function|no matching constructor` 拒绝（两编译器）；合法形态
   （直接、分配器扩展、区间/拷贝扩展、`(Compare, Alloc)`、`(Compare, Sequence, Alloc)`、`(pq, Alloc)`）仍可构造；
   `is_constructible` 负向 3+3+4 项为 0；C++98 档 unit 12/12 通过；4 条 C++14 负向锁定（§3 行 13）。
+- **1.1.9 复核 F2（既有边界残留，登记 1.1.10 不扩修；仅契约/报告措辞，未改 container 源码/测试）**：新载体 `__adaptor_ctor_pass` 默认构造 public，`queue`/`stack`/`priority_queue` 的 `{}` 空花括号在分配器扩展形态下被值初始化接受——复核探针实测 10 形态中 9 个被接受（`queue(a,{})`、`queue(s,a,{})`、`queue(q,a,{})`、`stack(a,{})`、`stack(s,a,{})`、`stack(st,a,{})`、`priority_queue(cmp,a,{})`、`priority_queue(cmp,seq,a,{})`、`priority_queue(pq,a,{})`；`priority_queue(a,{})` 因 `iterator_traits<allocator<int>>` 硬错）；`0`/`nullptr`/指针等 10 形态修复后全拒（两编译器），`std` 对 `{}` 与 `0/nullptr` 均拒。旧 `void* = 0` 代码同样接受 `{}`（`0`/`nullptr` 亦接受），故 `{}` 残留**非 1.1.9 回归**；`CXX14_TT_CXX11=0` 同样走已修复载体。`docs/test-contract/container-associative.md:69/330-336` 已如实改写为“`0/nullptr`/指针 10 形态被拒；`{}` 9/10 残留、与 GCC 6.4 非完全同样严格，1.1.10 处理（私有默认构造 + 公开拷贝 + friend 建议）”。本轮容器源码/负向/计数不变（45 行/50 负向/316 标记）。
 
 ### 3.2 跨模块 P0（协作，已修）：`cxx14::less` 统一及其连带回归
 
@@ -100,10 +101,23 @@
   - `container_cxx14_linkage_test_tu2.cpp`（235 行）：全部 `tu2_*` 定义与地址表；
   - `container_cxx14_linkage_test.cpp`（347 行 / 6 TEST / 8 标记）：`ContainerLinkage` 套件 6 TEST；
   - CMake 自动链接：`tests/CMakeLists.txt` 对 `<stem>_test.cpp` 自动 GLOB 同目录 `<stem>_*.cpp`；未改 CMake。
-- **新增适配器约束用例**（`tests/unit/container/adapters_ctor_constraints_test.cpp`，444 行 / 12 TEST / 4 标记，
+- **新增适配器约束用例**（`tests/unit/container/adapters_ctor_constraints_test.cpp`，492 行 / 12 TEST / 4 标记（2026-12-23 修订前 444 行），
   `AdaptersCtorConstraints` 套件，C++98 与 C++14 均可编译）：构造约束正/负、默认比较器同型、4 组 swap
   （默认/显式/有状态/ADL）、仅 ADL 可交换类型、B #42 边界（`tag<Sequence>` 不可构造、`tag<queue>` 可、运行期拷贝次数）、
   公开 `less` 可调用；只经公开聚合头（`container.hpp` + `memory.hpp` + `move.hpp` + `type_traits.hpp`）。
+  - **GCC 4.4.7 可移植性修订（2026-12-23 12:26，测试修订、非库缺陷；492 行 / 12 TEST / 105 断言，断言总数不变）**：
+    4 个用例中 19 处正断言 `EXPECT_TRUE(is_constructible<Adapter, ...>)`（`Queue`/`Stack`/`Pq` 分配器扩展构造
+    与 `RvalueSequenceCtorUsesCopyFallbackBoundary` 的 tag/左值底层容器构造）改为**实际构造断言**
+    （`Queue q1(a); Queue q2(d, a); Queue q3(q0, a);`、`Stack s1(a); Stack s2(d, a); Stack s3(s0, a);`、
+    `Pq p1(a); Pq p2(Less(), a); Pq p3(Less(), SeqVector(), a); Pq p4(p0, a);`；
+    `Queue qa; TagQueue tq(qa); Queue qb(tq);`、`Pq pa; TagPq tp(pa); Pq pb(tp);`、
+    `SeqDeque td; TagDeque ttd(td); Queue q2(ttd); Stack s2(ttd);`、`SeqVector tv; TagVector ttv(tv); Pq p2(Less(), ttv);`、
+    `SeqDeque ld; Queue q4(ld); Stack s4(ld); SeqVector lv; Pq p4(Less(), lv);` + 各自 `size()==0`）；
+    全部 6 条 `EXPECT_FALSE(is_constructible<..., void*>)` 负断言保持不变，无 `#if`/条件编译。
+    原因：GCC 4.4–4.9 无 `__is_constructible` 内建时，本库 `is_constructible` 对 explicit 构造为
+    `type_traits` 已登记 B 类假阴性（`type_traits.hpp:3429,4535-4560`；`type_traits` 契约 §8 #1/#4；
+    1.1.3 B-1、1.1.4 B-6），且 `construct_impl_2..8` 在该档恒 `false_type`——正断言真值在真实 GCC 4.4.7 上
+    不可移植；负断言与语义未受影响。构造约束语义仍由 12 个用例的实际构造/拒绝与 4 条 C++14 负向锁定。
 - **新增 4 条 C++14 负向**（`tests/negative/container/`，均 `NEG-STD: c++14`，`NEG-EXPECT: no matching function|no matching constructor`）：
   `neg_cxx14_adapter_queue_allocator_pass_argument.cpp`、`neg_cxx14_adapter_queue_sequence_allocator_pass_argument.cpp`、
   `neg_cxx14_adapter_stack_allocator_pass_argument.cpp`、`neg_cxx14_adapter_priority_queue_allocator_pass_argument.cpp`。
@@ -159,6 +173,12 @@
    - `ctest -R "^(cxx14_test_unit_container|cxx14_test_cxx14_container)"` → `100% tests passed, 0 tests failed out of 42`。
 10. **`git diff --check`** → 干净；`git diff --stat`（本模块 9 个已跟踪文件）→ `186 insertions(+), 45 deletions(-)`；新增未跟踪文件如 §4/§6 所列。
 11. **跨模块一致性复核**：`probe_cmp`（迁移后）：`map/multimap/set/multiset::key_compare == detail::container::less<int> == cxx14::container::less<int> == cxx14::less<int>`；`pq::value_compare == cxx14::less<int>`；`unordered_*::hasher == cxx14::hash<int>`；`key_equal == cxx14::equal_to<int>`（`unordered_set` 同实体别名）；`cxx14::allocator` 与 `cxx14::container::allocator` 同型（需 `memory.hpp` 才在 `cxx14` 顶层可见）。
+12. **2026-12-23 GCC 4.4.7 可移植性修订后复验**（真实执行）：
+    - 本地严格档（`-std=c++98/-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include`）：
+      g++ 15.2.0 / clang++ 22.1.2 × C++98 / C++14 → `12 tests ... [  PASSED  ] 12 tests`（4/4 运行，0 警告）；
+    - centos6 GCC 4.4.7：修订后 `adapters_ctor_constraints_test.cpp` 严格档（`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）
+      编译 PASS 并运行 `12 tests ... [  PASSED  ] 12 tests`（gtest 1.x 由 `third_party/googletest/src/gtest-all.cc`+`gtest_main.cc` 以 `-w` 编译）；
+    - 修订后文件行数/断言数：492 行 / 105 个 `EXPECT_*`（与修订前 444 行 / 105 个一致）；`git diff --check` 干净。
 
 ## 8. 跨模块风险与遗留
 
@@ -177,6 +197,14 @@
   用例覆盖；跨模块 `functional_hash.hpp` 的 C++98 回归（w118b-7 引入的 `__hash_primary(__hash_primary&&)`）已在
   T0/lead 提交中修复，当前 C++98 unit 12/12 通过。
 - **`docs/API分析/17-type_traits.md` 等 API 分析口径漂移**：lead 侧统一处理，本任务未越界修改。
+- **GCC 4.4.7 测试可移植性（2026-12-23，测试修订、非库缺陷）**：centos6 GCC 4.4.7 全量运行中
+  `adapters_ctor_constraints_test` 4 个用例失败（Queue/Stack/Pq 分配器扩展构造与 RvalueSequence 的 19 处正断言）；
+  根因是 GCC 4.4–4.9 无 `__is_constructible` 内建时本库 `is_constructible` 的已登记 B 类近似：
+  `construct_impl_1` 走 copy-init 引用探针（explicit 构造假阴性）、`construct_impl_2..8` 恒 `false_type`
+  （`type_traits.hpp:3429,4535-4560`；`type_traits` 契约 §8 #1/#4、1.1.3 B-1、1.1.4 B-6），并非 container 构造约束缺陷
+  （GCC 4.4.7 探针：直接构造 `Q q(a)`/`Q q(d,a)`/`Q q(q0,a)` 均可编译，仅 `is_constructible` 为假）。修订：
+  上述 19 处正断言改实际构造 + `size()==0`，负断言（多余 `void*` 旁路实参拒绝）与全部 6 条 `EXPECT_FALSE` 不变，
+  无 `#if`；断言总数 105 不变、12 TEST 不变；契约计数不变。本地 g++/clang++（C++98+C++14）与 GCC 4.4.7 实机均 12/12 PASS。
 
 ## 9. 未执行声明与结论
 
@@ -185,4 +213,4 @@
   `tools/api_diff.py`/`api_surface_diff.py` 等 API 分析工具（其输出为参考性、非门禁）；未执行任何 git 写操作/网络操作。
 - **结论**：container 模块 1.1.9 声明/链接/ODR 审计完成：**P0 = 1（A-CONTAINER-1.1.9-001 已修）** + 跨模块 P0 协作
   1 项（less 统一与 `pq::swap` 连带修复）；**P1 = 0**；**P2 = 4**；B 新增 #42；A 新增 #43-#45；契约 41→45 /
-  134→136 行；负向 46→50；标记 288→316；全部本机门禁与 ctest 通过，未发现未修复的公开 API 声明/链接/ODR 缺陷。
+  134→136 行；负向 46→50；标记 288→316；全部本机门禁与 ctest 通过，未发现未修复的公开 API 声明/链接/ODR 缺陷。1.1.9 发布前复核 F2（`{}` 9/10 形态仍被 `__adaptor_ctor_pass` 默认构造 public 接受；旧 `void* = 0` 亦接受，非本轮回归）已如实登记契约 #43/§1.5 并记入 §3.1，留 1.1.10 处理；不改变 P0=1/P1=0/P2=4 与门禁结论。

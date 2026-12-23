@@ -32,6 +32,16 @@
 #include <type_traits>
 #include <utility>
 
+// 1.1.9 F1：先包含 tuple.hpp（早于 utility.hpp / 聚合头）时，piecewise_construct_t
+// 的默认构造仍须为平凡默认构造（对齐 C++14 [pair.piecewise] / GCC 6.4
+// stl_pair.h:76 `explicit piecewise_construct_t() = default;` 与 utility-first）。
+static_assert(std::is_trivially_default_constructible<
+		cxx14::piecewise_construct_t>::value,
+	      "tuple-first: piecewise_construct_t 默认构造须平凡（1.1.9 F1）");
+static_assert(std::is_default_constructible<
+		cxx14::piecewise_construct_t>::value,
+	      "piecewise_construct_t 默认构造可用");
+
 namespace tuple_odr
 {
 

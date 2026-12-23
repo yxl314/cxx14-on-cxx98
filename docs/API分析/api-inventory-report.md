@@ -6,25 +6,25 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 86 | 140 | 0 | 0 | 47 | 12 | 8 |
-| atomic | 123 | 129 | 0 | 6 | 27 | 13 | 2 |
-| bitset | 40 | 116 | 0 | 0 | 64 | 12 | 2 |
+| algorithm | 86 | 145 | 0 | 0 | 48 | 16 | 8 |
+| atomic | 123 | 128 | 0 | 7 | 27 | 13 | 0 |
+| bitset | 40 | 120 | 0 | 1 | 65 | 16 | 2 |
 | chrono | 102 | 118 | 0 | 9 | 4 | 21 | 0 |
-| concurrency | 219 | 279 | 0 | 36 | 59 | 38 | 11 |
-| container | 643 | 798 | 0 | 0 | 56 | 103 | 6 |
+| concurrency | 219 | 283 | 0 | 36 | 60 | 41 | 13 |
+| container | 643 | 803 | 0 | 0 | 57 | 107 | 6 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
-| error | 59 | 81 | 0 | 16 | 29 | 16 | 3 |
-| functional | 32 | 119 | 0 | 2 | 63 | 26 | 4 |
+| error | 59 | 82 | 0 | 15 | 29 | 16 | 3 |
+| functional | 32 | 116 | 0 | 3 | 63 | 24 | 4 |
 | iterator | 104 | 169 | 0 | 5 | 16 | 55 | 1 |
-| memory | 81 | 99 | 0 | 45 | 49 | 23 | 3 |
-| move（扩展） | - | 106 | - | - | - | - | - |
-| smart_ptr | 92 | 156 | 0 | 18 | 64 | 25 | 3 |
-| tuple | 34 | 92 | 0 | 0 | 55 | 3 | 12 |
-| type_traits | 186 | 192 | 0 | 24 | 1 | 62 | 1 |
-| typeindex | 14 | 85 | 0 | 0 | 62 | 9 | 0 |
-| utility | 39 | 95 | 0 | 1 | 55 | 10 | 3 |
-| variadic（扩展） | - | 58 | - | - | - | - | - |
+| memory | 81 | 102 | 0 | 45 | 50 | 25 | 3 |
+| move（扩展） | - | 108 | - | - | - | - | - |
+| smart_ptr | 92 | 157 | 0 | 18 | 64 | 26 | 3 |
+| tuple | 34 | 97 | 0 | 0 | 56 | 7 | 12 |
+| type_traits | 186 | 208 | 0 | 24 | 1 | 78 | 1 |
+| typeindex | 14 | 90 | 0 | 0 | 63 | 13 | 0 |
+| utility | 39 | 100 | 0 | 1 | 56 | 14 | 3 |
+| variadic（扩展） | - | 82 | - | - | - | - | - |
 
 ## algorithm
 
@@ -32,7 +32,7 @@
 
 （无）
 
-### 未登记多余（顶层）（47）
+### 未登记多余（顶层）（48）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -51,6 +51,7 @@
 - `identity`（alias）
 - `is_heap`（function）
 - `is_heap_until`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `logical_and`（alias）
 - `logical_not`（alias）
@@ -84,7 +85,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 12、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 16、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（8）
 
@@ -93,7 +94,7 @@
 - `fill_n`（function）：reference=['_OI()'] target=['_OutputIterator()']
 - `max`（function）：reference=['_Tp()', 'const _Tp &()'] target=['const _Tp &()']
 - `min`（function）：reference=['_Tp()', 'const _Tp &()'] target=['const _Tp &()']
-- `minmax`（function）：reference=['pair<_Tp, _Tp>()', 'pair<const _Tp &, const _Tp &>()'] target=['pair<_Tp, _Tp>()']
+- `minmax`（function）：reference=['pair<_Tp, _Tp>()', 'pair<const _Tp &, const _Tp &>()'] target=['pair<const _Tp &, const _Tp &>()']
 - `move`（function）：reference=['_OI()'] target=['_OutputIterator()']
 - `move_backward`（function）：reference=['_BI2()'] target=['_BidirectionalIterator2()']
 
@@ -135,9 +136,9 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 6、多余 13、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
+- 缺失 7、多余 13、签名偏差 16（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（18）
+### 签名偏差（16）
 
 - `atomic::atomic`（member）：reference=['void()', 'void(_Tp)', 'void(__integral_type)'] target=['void()', 'void(__integral_type)', 'void(__pointer_type)']
 - `atomic::compare_exchange_strong`（member）：reference=['bool(_Tp &,_Tp,memory_order)', 'bool(_Tp &,_Tp,memory_order,memory_order)', 'bool(__int_type &,__int_type,memory_order)'] target=['bool(__int_type &,__int_type)', 'bool(__pointer_type &,__pointer_type)', 'bool(bool &,bool)']
@@ -150,13 +151,11 @@
 - `atomic::fetch_xor`（member）：reference=['__int_type(__int_type,memory_order)'] target=['__int_type(__int_type)']
 - `atomic::load`（member）：reference=['_Tp(memory_order)', '__int_type(memory_order)', '__pointer_type(memory_order)'] target=['__int_type()', '__pointer_type()', 'bool()']
 - `atomic::operator type-parameter-0-0`（member）：reference=['_Tp()', '__int_type()'] target=['__int_type()']
-- `atomic::operator=`（member）：reference=['_Tp(_Tp)', '__atomic_base<_IntTp> &(const __atomic_base<_IntTp> &)', '__atomic_base<type-parameter-0-0 *> &(const __atomic_base<type-parameter-0-0 *> &)'] target=['__int_type(__int_type)', '__pointer_type(__pointer_type)', 'bool(bool)']
+- `atomic::operator=`（member）：reference=['_Tp(_Tp)', '__atomic_base<_IntTp> &(const __atomic_base<_IntTp> &)', '__atomic_base<type-parameter-0-0 *> &(const __atomic_base<type-parameter-0-0 *> &)'] target=['__int_type(__int_type)', '__integral_type(__integral_type)', '__pointer_type(__pointer_type)']
 - `atomic::store`（member）：reference=['void(_Tp,memory_order)', 'void(__int_type,memory_order)', 'void(__pointer_type,memory_order)'] target=['void(__int_type)', 'void(__pointer_type)', 'void(bool)']
 - `atomic_flag::atomic_flag`（member）：reference=['void()', 'void(bool)', 'void(const atomic_flag &)'] target=['void()']
 - `atomic_flag::clear`（member）：reference=['void(memory_order)'] target=['void()']
 - `atomic_flag::test_and_set`（member）：reference=['bool(memory_order)'] target=['bool()']
-- `atomic_flag_clear`（function）：reference=['void(atomic_flag *)', 'void(volatile atomic_flag *)'] target=['void(atomic_flag *)']
-- `atomic_flag_test_and_set`（function）：reference=['bool(atomic_flag *)', 'bool(volatile atomic_flag *)'] target=['bool(atomic_flag *)']
 
 ## bitset
 
@@ -164,7 +163,7 @@
 
 （无）
 
-### 未登记多余（顶层）（64）
+### 未登记多余（顶层）（65）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -193,6 +192,7 @@
 - `greater_equal`（alias）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -233,7 +233,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 12、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
+- 缺失 1、多余 16、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（6）
 
@@ -276,7 +276,7 @@
 
 （无）
 
-### 未登记多余（顶层）（59）
+### 未登记多余（顶层）（60）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -307,6 +307,7 @@
 - `greater_equal`（alias）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -340,13 +341,13 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 36、多余 38、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
+- 缺失 36、多余 41、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（38）
+### 签名偏差（40）
 
 - `async`（function）：reference=['future<__async_result_of<_Fn, _Args...>>()'] target=['future<typename __async_res_2<_Fn, _A0>::type>()', 'future<typename __async_result_of<_Fn, null_type>::type>()', 'future<typename __async_result_of<_Fn, typelist<_A0, null_type> >::type>()']
 - `condition_variable::condition_variable`（member）：reference=['void()', 'void(const condition_variable &)'] target=['void()']
-- `future::future`（member）：reference=['void()', 'void(const future<_Res> &)', 'void(const future<type-parameter-0-0 &> &)'] target=['void()', 'void(const __state_type &)', 'void(const future<_Res> &)']
+- `future::future`（member）：reference=['void()', 'void(const future<_Res> &)', 'void(const future<type-parameter-0-0 &> &)'] target=['void()', 'void(_Future_ref)', 'void(const tag<future<_Res> > &)']
 - `future::get`（member）：reference=['_Res &()', '_Res()', 'void()'] target=['typename detail::_Future_get_result<_Res>::type()']
 - `future::operator=`（member）：reference=['__basic_future<_Res> &(const __basic_future<_Res> &)', 'future<_Res> &(const future<_Res> &)', 'future<_Res> &(future<_Res> &&)'] target=['future<_Res> &(const tag<future<_Res> > &)']
 - `future::share`（member）：reference=['shared_future<_Res &>()', 'shared_future<_Res>()', 'shared_future<void>()'] target=['shared_future<_Res>()']
@@ -355,13 +356,15 @@
 - `notify_all_at_thread_exit`（function）：reference=['void(condition_variable &,unique_lock<mutex>)'] target=['void(condition_variable &,const cxx14::tag<unique_lock<mutex> > &)', 'void(condition_variable &,unique_lock<mutex>)']
 - `once_flag::once_flag`（member）：reference=['void()', 'void(const once_flag &)'] target=['void()']
 - `operator!=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
-- `operator&`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch::_enum)']
+- `operator&`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch)']
 - `operator<`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator<=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator==`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator>`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
 - `operator>=`（function）：reference=['bool(thread::id,thread::id)'] target=['bool()', 'bool(thread::id,thread::id)']
-- `operator|`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch::_enum)']
+- `operator^`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch)']
+- `operator|`（function）：reference=['launch(launch,launch)'] target=['launch(launch,launch)', 'launch(launch,launch::_enum)', 'launch(launch::_enum,launch)']
+- `operator~`（function）：reference=['launch(launch)'] target=['launch(launch)', 'launch(launch::_enum)']
 - `packaged_task::operator()`（member）：reference=['void(_ArgTypes...)'] target=['void()', 'void(_A0)', 'void(_A0,_A1)']
 - `packaged_task::packaged_task`（member）：reference=['void()', 'void(const packaged_task<type-parameter-0-0 (type-parameter-0-1...)> &)', 'void(packaged_task<type-parameter-0-0 (type-parameter-0-1...)> &&)'] target=['void()', 'void(const tag<packaged_task<type-parameter-0-0 ()> > &)', 'void(const tag<packaged_task<type-parameter-0-0 (type-parameter-0-1)> > &)']
 - `promise::operator=`（member）：reference=['promise<_Res> &(const promise<_Res> &)', 'promise<_Res> &(promise<_Res> &&)', 'promise<type-parameter-0-0 &> &(const promise<type-parameter-0-0 &> &)'] target=['_Derived &(const tag<_Derived> &)']
@@ -389,7 +392,7 @@
 
 （无）
 
-### 未登记多余（顶层）（56）
+### 未登记多余（顶层）（57）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -415,6 +418,7 @@
 - `greater_equal`（alias）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `list`（class）
@@ -450,9 +454,9 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 103、签名偏差 94（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 107、签名偏差 93（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（100）
+### 签名偏差（99）
 
 - `copy`（function）：reference=['_Deque_iterator<_Tp, _Tp &, _Tp *>()'] target=['_Deque_iterator<_Tp, _Tp &, _Tp *>()', '_OutputIterator()']
 - `copy_backward`（function）：reference=['_Deque_iterator<_Tp, _Tp &, _Tp *>()'] target=['_BidirectionalIterator2()', '_Deque_iterator<_Tp, _Tp &, _Tp *>()']
@@ -471,7 +475,7 @@
 - `forward_list::operator=`（member）：reference=['forward_list<_Tp, _Alloc> &(const forward_list<_Tp, _Alloc> &)', 'forward_list<_Tp, _Alloc> &(forward_list<_Tp, _Alloc> &&)', 'forward_list<_Tp, _Alloc> &(std::initializer_list<_Tp>)'] target=['forward_list<_Tp, _Alloc> &(const cxx14::tag<forward_list<_Tp, _Alloc> > &)', 'forward_list<_Tp, _Alloc> &(const forward_list<_Tp, _Alloc> &)']
 - `forward_list::push_front`（member）：reference=['void(_Tp &&)', 'void(const _Tp &)'] target=['void(const _Tp &)', 'void(const cxx14::tag<_Tp> &)']
 - `forward_list::splice_after`（member）：reference=['void(const_iterator,forward_list<_Tp, _Alloc> &&)', 'void(const_iterator,forward_list<_Tp, _Alloc> &&,const_iterator)', 'void(const_iterator,forward_list<_Tp, _Alloc> &&,const_iterator,const_iterator)'] target=['void(const_iterator,const cxx14::tag<forward_list<_Tp, _Alloc> > &)', 'void(const_iterator,const cxx14::tag<forward_list<_Tp, _Alloc> > &,const_iterator)', 'void(const_iterator,const cxx14::tag<forward_list<_Tp, _Alloc> > &,const_iterator,const_iterator)']
-- `get`（function）：reference=['_Tp &&()', '_Tp &()', 'const _Tp &()'] target=['_Tp &()', 'const _Tp &()']
+- `get`（function）：reference=['_Tp &&()', '_Tp &()', 'const _Tp &()'] target=['_Tp &()', 'const _Tp &()', 'tag<_Tp>()']
 - `map::count`（function）：reference=['decltype(this->_M_t._M_count_tr(__x))()'] target=['typename ::cxx14::enable_if< ::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value, size_type>::type()']
 - `map::emplace`（function）：reference=['std::pair<iterator, bool>()'] target=['pair<iterator, bool>()']
 - `map::equal_range`（function）：reference=['decltype(pair<const_iterator, const_iterator>(this->_M_t._M_equal_range_tr(__x)))()', 'decltype(pair<iterator, iterator>(this->_M_t._M_equal_range_tr(__x)))()'] target=['typename ::cxx14::enable_if< ::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value, pair<const_iterator, const_iterator> >::type()', 'typename ::cxx14::enable_if< ::cxx14::detail::container::__assoc_is_transparent<_Compare, _Kt>::value, pair<iterator, iterator> >::type()']
@@ -552,7 +556,6 @@
 - `vector::insert`（member）：reference=['iterator(const_iterator,const bool &)', 'iterator(const_iterator,const value_type &)', 'iterator(const_iterator,initializer_list<bool>)'] target=['iterator(const_iterator,const bool &)', 'iterator(const_iterator,const cxx14::tag<value_type> &)', 'iterator(const_iterator,const value_type &)']
 - `vector::operator=`（member）：reference=['vector<_Tp, _Alloc> &(const vector<_Tp, _Alloc> &)', 'vector<_Tp, _Alloc> &(initializer_list<value_type>)', 'vector<_Tp, _Alloc> &(vector<_Tp, _Alloc> &&)'] target=['vector<_Tp, _Alloc> &(const cxx14::tag<vector<_Tp, _Alloc> > &)', 'vector<_Tp, _Alloc> &(const vector<_Tp, _Alloc> &)', 'vector<bool, type-parameter-0-0> &(const cxx14::tag<vector<bool, type-parameter-0-0> > &)']
 - `vector::push_back`（member）：reference=['void(bool)', 'void(const value_type &)', 'void(value_type &&)'] target=['void(bool)', 'void(const cxx14::tag<value_type> &)', 'void(const value_type &)']
-- `vector::resize`（member）：reference=['void(size_type)', 'void(size_type,bool)', 'void(size_type,const value_type &)'] target=['void(size_type)', 'void(size_type,bool)', 'void(size_type,value_type)']
 - `vector::vector`（member）：reference=['void()', 'void(const allocator_type &)', 'void(const vector<_Tp, _Alloc> &)'] target=['void()', 'void(const allocator_type &)', 'void(const cxx14::tag<vector<_Tp, _Alloc> > &)']
 
 ## cstddef
@@ -624,7 +627,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 16、多余 16、签名偏差 5（类继承/using 展开的完整比对见后续阶段）
+- 缺失 15、多余 16、签名偏差 5（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（8）
 
@@ -711,7 +714,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 2、多余 26、签名偏差 9（类继承/using 展开的完整比对见后续阶段）
+- 缺失 3、多余 24、签名偏差 9（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（13）
 
@@ -719,7 +722,7 @@
 - `cref`（function）：reference=['reference_wrapper<const _Tp>()', 'void()'] target=['reference_wrapper<const _Tp>()']
 - `function::function`（member）：reference=['void()', 'void(const function<type-parameter-0-0 (type-parameter-0-1...)> &)', 'void(function<type-parameter-0-0 (type-parameter-0-1...)> &&)'] target=['void()', 'void(_Res (*)())', 'void(_Res (*)(_A1))']
 - `function::operator()`（member）：reference=['_Res(_ArgTypes...)'] target=['_Res()', '_Res(typename detail::functional::_Fn_arg<_A1>::type)', '_Res(typename detail::functional::_Fn_arg<_A1>::type,typename detail::functional::_Fn_arg<_A2>::type)']
-- `function::operator=`（function）：reference=['_Requires<_Callable<typename decay<_Functor>::type>, function<type-parameter-0-0 (type-parameter-0-1...)> &>()', 'function<type-parameter-0-0 (type-parameter-0-1...)> &()'] target=['typename enable_if<detail::functional::__is_lvalue_callable_0<_Functor, _Res>::value, function<type-parameter-0-0 ()> &>::type()', 'typename enable_if<detail::functional::__is_lvalue_callable_1<_Functor, _Res, _A1>::value, function<type-parameter-0-0 (type-parameter-0-1)> &>::type()', 'typename enable_if<detail::functional::__is_lvalue_callable_2<_Functor, _Res, _A1, _A2>::value, function<type-parameter-0-0 (type-parameter-0-1, type-parameter-0-2)> &>::type()']
+- `function::operator=`（function）：reference=['_Requires<_Callable<typename decay<_Functor>::type>, function<type-parameter-0-0 (type-parameter-0-1...)> &>()', 'function<type-parameter-0-0 (type-parameter-0-1...)> &()'] target=['function<type-parameter-0-0 ()> &()', 'function<type-parameter-0-0 (type-parameter-0-1)> &()', 'function<type-parameter-0-0 (type-parameter-0-1, type-parameter-0-2)> &()']
 - `function::operator=`（member）：reference=['function<type-parameter-0-0 (type-parameter-0-1...)> &(const function<type-parameter-0-0 (type-parameter-0-1...)> &)', 'function<type-parameter-0-0 (type-parameter-0-1...)> &(function<type-parameter-0-0 (type-parameter-0-1...)> &&)', 'function<type-parameter-0-0 (type-parameter-0-1...)> &(nullptr_t)'] target=['function<type-parameter-0-0 ()> &(const cxx14::tag<function<type-parameter-0-0 ()> > &)', 'function<type-parameter-0-0 ()> &(const function<type-parameter-0-0 ()> &)', 'function<type-parameter-0-0 (type-parameter-0-1)> &(const cxx14::tag<function<type-parameter-0-0 (type-parameter-0-1)> > &)']
 - `function::swap`（member）：reference=['void(function<type-parameter-0-0 (type-parameter-0-1...)> &)'] target=['void(function<type-parameter-0-0 ()> &)', 'void(function<type-parameter-0-0 (type-parameter-0-1)> &)', 'void(function<type-parameter-0-0 (type-parameter-0-1, type-parameter-0-2)> &)']
 - `function::target`（function）：reference=['_Functor *()', 'const _Functor *()'] target=['_Tp *()', 'const _Tp *()']
@@ -727,7 +730,7 @@
 - `hash::operator()`（member）：reference=['size_t(_Tp *)', 'size_t(bool)', 'size_t(char)'] target=['::std::size_t(_Tp *)', '::std::size_t(bool)', '::std::size_t(char)']
 - `mem_fn`（function）：reference=['_Mem_fn<_Tp _Class::*>()'] target=['detail::functional::_Mem_fn<_Tp _Class::*>()']
 - `ref`（function）：reference=['reference_wrapper<_Tp>()', 'void()'] target=['reference_wrapper<_Tp>()']
-- `reference_wrapper::operator()`（function）：reference=['typename result_of<_Tp &(_Args &&...)>::type()'] target=['typename detail::functional::_Refwrap_result<typename remove_cv<_Tp>::type, _A1>::type()']
+- `reference_wrapper::operator()`（function）：reference=['typename result_of<_Tp &(_Args &&...)>::type()'] target=['typename detail::functional::_Refwrap_result<typename remove_cv<_Tp>::type, _A1>::type()', 'typename detail::functional::_Refwrap_result<typename remove_cv<_Tp>::type, const _A1>::type()']
 
 ## iterator
 
@@ -756,13 +759,14 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 5、多余 55、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 5、多余 55、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
 
-### 签名偏差（4）
+### 签名偏差（5）
 
 - `back_insert_iterator::operator=`（member）：reference=['back_insert_iterator<_Container> &(const typename _Container::value_type &)', 'back_insert_iterator<_Container> &(typename _Container::value_type &&)'] target=['back_insert_iterator<_Container> &(const cxx14::tag<typename _Container::value_type> &)', 'back_insert_iterator<_Container> &(const typename _Container::value_type &)']
 - `front_insert_iterator::operator=`（member）：reference=['front_insert_iterator<_Container> &(const typename _Container::value_type &)', 'front_insert_iterator<_Container> &(typename _Container::value_type &&)'] target=['front_insert_iterator<_Container> &(const cxx14::tag<typename _Container::value_type> &)', 'front_insert_iterator<_Container> &(const typename _Container::value_type &)']
 - `insert_iterator::operator=`（member）：reference=['insert_iterator<_Container> &(const typename _Container::value_type &)', 'insert_iterator<_Container> &(typename _Container::value_type &&)'] target=['insert_iterator<_Container> &(const cxx14::tag<typename _Container::value_type> &)', 'insert_iterator<_Container> &(const typename _Container::value_type &)']
+- `istream_iterator::istream_iterator`（member）：reference=['void()', 'void(const istream_iterator<_Tp, _CharT, _Traits, _Dist> &)', 'void(istream_type &)'] target=['void()', 'void(istream_type &)']
 - `operator-`（function）：reference=['decltype(__x.base() - __y.base())()', 'decltype(__y.base() - __x.base())()'] target=['typename move_iterator<_Iterator>::difference_type()', 'typename move_iterator<_IteratorL>::difference_type()', 'typename reverse_iterator<_Iterator>::difference_type()']
 
 ## memory
@@ -771,7 +775,7 @@
 
 （无）
 
-### 未登记多余（顶层）（49）
+### 未登记多余（顶层）（50）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -796,6 +800,7 @@
 - `greater_equal`（alias）
 - `hash`（class）
 - `identity`（alias）
+- `less`（class）
 - `less_equal`（alias）
 - `logical_and`（alias）
 - `logical_not`（alias）
@@ -825,7 +830,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 45、多余 23、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 45、多余 25、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（3）
 
@@ -922,7 +927,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 18、多余 25、签名偏差 13（类继承/using 展开的完整比对见后续阶段）
+- 缺失 18、多余 26、签名偏差 13（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（16）
 
@@ -949,7 +954,7 @@
 
 （无）
 
-### 未登记多余（顶层）（55）
+### 未登记多余（顶层）（56）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -979,6 +984,7 @@
 - `hash`（class）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -1009,7 +1015,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 3、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 7、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（19）
 
@@ -1024,13 +1030,13 @@
 - `operator>`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
 - `operator>=`（function）：reference=['bool()'] target=['bool()', 'typename cxx14::enable_if<detail::__tuple_compare_arity<_Tp0, _Tp1, _Tp2, _Tp3, _Tp4, _Tp5, _Tp6, _Tp7, _Up0, _Up1, _Up2, _Up3, _Up4, _Up5, _Up6, _Up7>::value, bool>::type()']
 - `pair::operator=`（function）：reference=['typename enable_if<__and_<is_assignable<_T1 &, _U1 &&>, is_assignable<_T2 &, _U2 &&>>::value, pair<_T1, _T2> &>::type()', 'typename enable_if<__and_<is_assignable<_T1 &, const _U1 &>, is_assignable<_T2 &, const _U2 &>>::value, pair<_T1, _T2> &>::type()'] target=['typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value && detail::__pair_assignable_from<_T2, _U2>::value, pair<_T1, _T2> &>::type()']
-- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(typename conditional<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)', 'pair<_T1, _T2> &(typename conditional<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __wrap_nonesuch &&>::type)', 'pair<_T1, _T2> &(typename conditional<__not_<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
-- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(typename conditional<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)', 'pair<_T1, _T2> &(typename conditional<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __wrap_nonesuch &&>::type)', 'pair<_T1, _T2> &(typename conditional<__not_<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, const detail::__pair_unusable &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, const detail::__pair_unusable &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
 - `tie`（function）：reference=['tuple<_Elements &...>()'] target=['tuple<>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &, _T7 &>()', 'tuple<_T0 &, _T1 &, _T2 &, _T3 &, _T4 &, _T5 &, _T6 &>()']
 - `tuple::operator=`（function）：reference=['tuple<type-parameter-0-0, type-parameter-0-1> &()', 'tuple<type-parameter-0-0...> &()'] target=['typename cxx14::enable_if<detail::tuple_arity<_T0, _T1>::value == 2 && detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()', 'typename cxx14::enable_if<detail::tuple_arity<_T0, _T1>::value == 2 && detail::tuple_arity<_U1, _U2>::value == 2 && detail::__tuple_tag_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U1, _U2>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()', 'typename cxx14::enable_if<detail::tuple_arity<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::value == detail::tuple_arity<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value && detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_U0, _U1, _U2, _U3, _U4, _U5, _U6, _U7>::type>::value, tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type()']
-- `tuple::operator=`（member）：reference=['tuple<type-parameter-0-0, type-parameter-0-1> &(const tuple<type-parameter-0-0, type-parameter-0-1> &)', 'tuple<type-parameter-0-0, type-parameter-0-1> &(tuple<type-parameter-0-0, type-parameter-0-1> &&)', 'tuple<type-parameter-0-0...> &(const tuple<type-parameter-0-0...> &)'] target=['tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &)', 'tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &)']
+- `tuple::operator=`（member）：reference=['tuple<type-parameter-0-0, type-parameter-0-1> &(const tuple<type-parameter-0-0, type-parameter-0-1> &)', 'tuple<type-parameter-0-0, type-parameter-0-1> &(tuple<type-parameter-0-0, type-parameter-0-1> &&)', 'tuple<type-parameter-0-0...> &(const tuple<type-parameter-0-0...> &)'] target=['tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &)', 'tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &(typename cxx14::conditional<detail::__tuple_assignable_list<typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type, typename detail::tuple_types<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::type>::value, const tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &, volatile tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &>::type)']
 - `tuple::swap`（member）：reference=['void(tuple<> &)', 'void(tuple<type-parameter-0-0, type-parameter-0-1> &)', 'void(tuple<type-parameter-0-0...> &)'] target=['void(tuple<> &)', 'void(tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> &)']
-- `tuple::tuple`（member）：reference=['void(const tuple<type-parameter-0-0, type-parameter-0-1> &)', 'void(const tuple<type-parameter-0-0...> &)', 'void(tuple<type-parameter-0-0, type-parameter-0-1> &&)'] target=['void()', 'void(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &)', 'void(typename detail::tuple_param<_T0>::type)']
+- `tuple::tuple`（member）：reference=['void(const tuple<type-parameter-0-0, type-parameter-0-1> &)', 'void(const tuple<type-parameter-0-0...> &)', 'void(tuple<type-parameter-0-0, type-parameter-0-1> &&)'] target=['void()', 'void(const tag<tuple<_T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7> > &)']
 - `tuple_cat`（function）：reference=['typename __tuple_cat_result<_Tpls...>::__type()'] target=['tuple<>()', 'tuple<>(const tuple<> &)', 'tuple<>(const tuple<> &,const tuple<> &)']
 
 ## type_traits
@@ -1045,7 +1051,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 24、多余 62、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 24、多余 78、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（1）
 
@@ -1057,7 +1063,7 @@
 
 （无）
 
-### 未登记多余（顶层）（62）
+### 未登记多余（顶层）（63）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -1086,6 +1092,7 @@
 - `greater_equal`（alias）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -1124,7 +1131,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 9、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 13、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（3）
 
@@ -1138,7 +1145,7 @@
 
 （无）
 
-### 未登记多余（顶层）（55）
+### 未登记多余（顶层）（56）
 
 - `allocator_arg`（alias）
 - `allocator_arg_t`（alias）
@@ -1167,6 +1174,7 @@
 - `hash`（class）
 - `identity`（alias）
 - `iter_swap`（function）
+- `less`（class）
 - `less_equal`（alias）
 - `lexicographical_compare`（function）
 - `logical_and`（alias）
@@ -1198,15 +1206,15 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 1、多余 10、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 1、多余 14、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（6）
 
-- `get`（function）：reference=['_Tp &&()', '_Tp &()', 'const _Tp &()'] target=['tag<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>()', 'typename detail::__pair_lref<_Tp>::type()', 'typename detail::__pair_lref<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type()']
+- `get`（function）：reference=['_Tp &&()', '_Tp &()', 'const _Tp &()'] target=['typename detail::__pair_lref<_Tp>::type()', 'typename detail::__pair_lref<typename tuple_element<_Int, pair<_Tp1, _Tp2> >::type>::type()', 'typename detail::__pair_param<_Tp>::type()']
 - `make_pair`（function）：reference=['pair<typename __decay_and_strip<_T1>::__type, typename __decay_and_strip<_T2>::__type>()'] target=['pair<typename detail::__pair_decay_and_strip<_T1>::__type, typename detail::__pair_decay_and_strip<_T2>::__type>()']
 - `pair::operator=`（function）：reference=['typename enable_if<__and_<is_assignable<_T1 &, _U1 &&>, is_assignable<_T2 &, _U2 &&>>::value, pair<_T1, _T2> &>::type()', 'typename enable_if<__and_<is_assignable<_T1 &, const _U1 &>, is_assignable<_T2 &, const _U2 &>>::value, pair<_T1, _T2> &>::type()'] target=['typename enable_if<detail::__pair_assignable_from<_T1, _U1>::value && detail::__pair_assignable_from<_T2, _U2>::value, pair<_T1, _T2> &>::type()']
-- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(typename conditional<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)', 'pair<_T1, _T2> &(typename conditional<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __wrap_nonesuch &&>::type)', 'pair<_T1, _T2> &(typename conditional<__not_<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
-- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, pair<_T1, _T2> &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::operator=`（member）：reference=['pair<_T1, _T2> &(typename conditional<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)', 'pair<_T1, _T2> &(typename conditional<__and_<is_move_assignable<_T1>, is_move_assignable<_T2>>::value, pair<_T1, _T2> &&, __wrap_nonesuch &&>::type)', 'pair<_T1, _T2> &(typename conditional<__not_<__and_<is_copy_assignable<_T1>, is_copy_assignable<_T2>>>::value, const pair<_T1, _T2> &, const __wrap_nonesuch &>::type)'] target=['pair<_T1, _T2> &(typename conditional<detail::__pair_assignable<_T1>::value && detail::__pair_assignable<_T2>::value, const pair<_T1, _T2> &, const detail::__pair_unusable &>::type)', 'pair<_T1, _T2> &(typename conditional<detail::__pair_tag_assign_ok<_T1>::value && detail::__pair_tag_assign_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
+- `pair::pair`（member）：reference=['void(const pair<_T1, _T2> &)', 'void(pair<_T1, _T2> &&)'] target=['void()', 'void(typename conditional<detail::__pair_constructible<_T1>::value && detail::__pair_constructible<_T2>::value, const pair<_T1, _T2> &, const detail::__pair_unusable &>::type)', 'void(typename conditional<detail::__pair_tag_ctor_ok<_T1>::value && detail::__pair_tag_ctor_ok<_T2>::value, const tag<pair<_T1, _T2> > &, detail::__pair_unusable &>::type)']
 - `swap`（function）：reference=['typename enable_if<__and_<is_move_constructible<_Tp>, is_move_assignable<_Tp>>::value>::type()', 'typename enable_if<__is_swappable<_Tp>::value>::type()', 'void()'] target=['void()']
 
 ## variadic

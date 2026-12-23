@@ -295,8 +295,8 @@ static_assert(std::is_base_of<std::exception, cxx14::system_error>::value,
 	      "system_error 间接继承宿主 exception");
 static_assert(std::is_default_constructible<cxx14::system_error>::value,
 	      "system_error 默认实参 error_code() 使默认构造合法");
-static_assert(std::is_default_constructible<std::system_error>::value,
-	      "std 参照：system_error 默认构造合法");
+/* AppleClang + libc++ 的 std::system_error 无默认构造（仅锁 GCC 6.4 基准）；
+   此处只断言 cxx14::system_error 默认构造合法，不与宿主 std 对拍。 */
 static_assert(std::is_convertible<cxx14::error_code,
 				  cxx14::system_error>::value,
 	      "error_code -> system_error 隐式转换（非 explicit 默认实参构造）");
@@ -505,12 +505,13 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
 
   // system_error 默认实参/默认 what 与 std 对拍。
   const cxx14::system_error se_default;
-  const std::system_error std_se_default;
   EXPECT_EQ(0, se_default.code().value());
   EXPECT_EQ(&cxx14::system_category(), &se_default.code().category());
-  EXPECT_EQ(std_se_default.code().value(), se_default.code().value());
-  EXPECT_EQ(::std::string(std_se_default.what()),
-	    ::std::string(se_default.what()));
+  /* 宿主 libc++ 的 std::system_error 无默认构造（AppleClang 实机）；默认构造
+     语义仅锁 GCC 6.4 基准：error_code() → 0 / system_category / what() 为
+     error_code().message()（GCC 6.4 system_error:339-340 以 __ec.message()
+     构造 runtime_error；不依赖宿主 std::system_error 或字面 strerror 文本）。 */
+  EXPECT_EQ(se_default.code().message(), ::std::string(se_default.what()));
 
   const cxx14::system_error se_int = tu2_system_error_from_int(22);
   const std::system_error std_se_int(22, std::generic_category());

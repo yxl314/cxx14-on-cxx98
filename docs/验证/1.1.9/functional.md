@@ -10,7 +10,7 @@
 | 结论 | **P0 = 5 处（均在模块内修复，无公开签名破坏）；P1 = 0；新增 B 行 0（B 仍 16）；§8 新增边界 3 条（C++98 语言载体）；C 2 / D 2 不变；T0 落盘复核通过（不计本任务 P0）** |
 | 测试 | `tests/cxx14/functional/` 8 TU / 40 TEST → **9 TU / 45 TEST**（新增 5-TU `decl_link` 族：主 331 行 + tu2 117 + tu3 104 + tu4 38 + tu5 32）；负向 **23 → 29**（新增 6 条，均 `NEG-STD: c++14`）；`tests/unit/functional/` 15 TU / 113 TEST（含 T0 新增 2-TU `placeholders_odr_test`） |
 | 验证 | 本机 g++ 15.2.0 / clang++ 22.1.2：严格档 `decl_link` 5-TU 链接运行 5/5 × 2 编译器；`ctest -R "functional\|tuple_invoke"` 30/30（175 TEST）；负向 29/29 × 2 编译器；契约对账 5/5（A/B 56 条、标记 203 个/23 文件）；纯度 16/16；包含粒度 0 违规；许可头 0 违规（本模块）；平台守卫 10 项 0 FAIL |
-| 文件清单 | 修改：`include/cxx14/detail/container/functional_hash.hpp`（+35/−13）、`include/cxx14/functional/reference_wrapper.hpp`（+14）、`include/cxx14/functional/result_of.hpp`（+7）、`docs/test-contract/functional.md`（→480 行）；新增：`tests/cxx14/functional/functional_cxx14_decl_link_test{,_tu2,_tu3,_tu4,_tu5}.cpp`、`tests/negative/functional/` 6 条（见 §6）、本报告 |
+| 文件清单 | 修改：`include/cxx14/detail/container/functional_hash.hpp`（+35/−13；三机验证追加 `__hash_enabled` +15/−4，合计 +50/−17）、`include/cxx14/functional/reference_wrapper.hpp`（+14）、`include/cxx14/functional/result_of.hpp`（+7）、`docs/test-contract/functional.md`（→480 行 + 追加记录）；新增：`tests/cxx14/functional/functional_cxx14_decl_link_test{,_tu2,_tu3,_tu4,_tu5}.cpp`、`tests/negative/functional/` 6 条（见 §6）、本报告 |
 | 构建 / 验证目录 | `/home/wpx/桌面/tmp/cxx14-119-build-w118b-7`（CMake/Ninja `cmake/`、gtest 静态库 `gtest/`、`obj/libs.o`、日志 `tmp/`）；out-of-tree 探针 `tmp/probes/`、`tmp/standalone/` |
 
 > 说明：当日本地工作区曾于 08:39 被外部清空，lead 以 `966ce70c` 重建；我已将 3 个头的修复、5-TU 测试与 6 条负向在新工作区重放，**本报告全部验证均为重建后真实执行**。T0（`bind.hpp` 外部声明、`src/libs.cpp` 29 定义、README/CMake 口径、`placeholders_odr_test*`）由 lead 落盘，`include/cxx14/functional/bind.hpp`、`src/libs.cpp`、`function_objects.hpp`、`detail/container/functional.hpp`、`tests/unit/functional/placeholders_odr_test*` 不在本任务写域，本报告只做只读复核。
@@ -215,10 +215,11 @@ standalone_public_names: total=12 fail=0
 1. **`check_license_headers.py --repo .` 报告 2 个坏例（非本模块）**：`tests/cxx14/atomic/atomic_cxx14_linkage_shared.hpp`、`tests/cxx14/atomic/atomic_cxx14_linkage_test_tu2.cpp` 缺 SPDX/版权头——属 atomic worker 写域，已回报 lead，本任务不代改。
 2. **工作区并发改动**：`git status` 显示其他 worker 同时改 `concurrency/*`、`iterator/*`、`smart_ptr/*`、`type_traits.hpp`、`error/system_error.hpp`、`container/*`、`move/*` 等；本任务只改 functional 写域 + 报告 + 契约，未碰他人文件。`tests/cxx14/concurrency/concurrency_cxx14_constexpr_test.cpp` 等暂时失败与本模块无关（未纳入本次构建/ctest 目标）。
 3. **T0/lead 文件**：`bind.hpp`、`src/libs.cpp`、`function_objects.hpp`、`detail/container/functional.hpp`、`tests/unit/functional/placeholders_odr_test*`、README/CMake T0 改动归 lead/task-215；本报告仅复核，不计入本任务修改面。
-4. **`CXX14_TT_CXX11` 引用**：新增条件编译使用既有内部开关（type_traits 定义、未 undef），已在 `reference_wrapper.hpp:423`、`functional_hash.hpp:163` 就地注释；C 类 2 行不变、不新增。
+4. **`CXX14_TT_CXX11` 引用**：新增条件编译使用既有内部开关（type_traits 定义、未 undef），已在 `reference_wrapper.hpp:423`、`functional_hash.hpp:188` 就地注释；C 类 2 行不变、不新增。
 5. **宿主与 GCC 6.4 差异**：`is_trivially_copyable<hash<NonEnum>>` 宿主 GCC 15 为 1、GCC 6.4 语义为 0（本库按 GCC 6.4）；报告与测试不把该 trait 当跨宿主断言。
 6. **C++98 边界**：`cref(42)` 在 C++98 仍接受右值（§8 #15）；禁用 `hash<T>` 的 trait 探针在 C++98 仅近似（#16）。均为语言载体边界，非 P0。
 7. **遗留**：无 P0/P1 遗留；`function(nullptr_t)` 等既有 B 行（#49）与 `result_of` 弱结果类型等既有口径不变。
+8. **三机验证追加（centos6 GCC 4.4.7，1.1.9 收口前）**：`functional_hash.hpp` 中 `__hash_primary` 默认模板实参 `bool = is_enum || (is_integral && !is_const && !is_volatile)` 在 GCC 4.4.7 `-std=c++98 -Werror -pedantic-errors` 下触发 `-Wparentheses`（“建议在‘||’的操作数中出现的‘&&’前后加上括号”；仅在 `hash<PlainClass>` 完整实例化、`function_hash_test.cpp` 的表达式 SFINAE 探测处致命）。已落盘修复：判定移入 `detail::container::__hash_enabled<_Tp>` 的 `static const bool value`，默认实参改为 `bool = __hash_enabled<_Tp>::value`（`functional_hash.hpp:169-184`；GCC 4.4.7 实测辅助 trait 与三元两种写法均无警告，外层加括号/换序仍报；采用辅助 trait）；`__hash_primary<T,bool>` 接口/启用域/语义不变。本地复验：g++ 15.2.0 / clang++ 22.1.2 严格档 C++98 `function_hash_test` 3/3、C++14 `decl_link` 5-TU 5/5、negative functional 29/29 × 2 编译器；centos6 GCC 4.4.7 探针确认修复后该警告消失（全量结果见三机验证汇总）。
 
 ## 9. 未执行声明与结论
 

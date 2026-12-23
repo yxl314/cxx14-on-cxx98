@@ -327,8 +327,34 @@ template<typename _Alloc, typename _Up>
   // 数组形态按 remove_extent<_Tp>::type*（element_type*）判断：本库的
   // shared_ptr<T[]> 接受 unique_ptr<T[]> 属既有扩展（GCC 6.4 以 _Tp* 指向
   // 数组类型作判断，会拒绝该数组形态）。
+  //
+  // F3：标签默认构造私有（仅构造这些默认实参的 friend 可造），拷贝构造公开
+  // （AppleClang 严格 C++98 要求按值传递的默认实参临时量可拷贝）。越权调用
+  // `shared_ptr<T> sp(cxx14::move(u), {})`（以及 __shared_ptr 同形态）里 `{}`
+  // 无法默认构造标签，重载不可行，与旧 1.1.8、GCC 6.4 和宿主 std 的拒绝面一致。
+  // 前置声明不带默认实参；默认实参仍留在下方 __shared_ptr / shared_ptr 声明处
+  // （先声明不带默认、后声明补默认，C++98/C++14 均合法）。
+  template<typename _Tp>
+    class shared_ptr;
+
+  template<typename _Tp, _Lock_policy _Lp>
+    class __shared_ptr;
+
   namespace detail { namespace smart_ptr {
-  struct __sp_unique_ptr_tag { };
+  struct __sp_unique_ptr_tag
+  {
+  private:
+    __sp_unique_ptr_tag() CXX14_DETAIL_NOEXCEPT { }
+
+  public:
+    __sp_unique_ptr_tag(const __sp_unique_ptr_tag&) CXX14_DETAIL_NOEXCEPT { }
+
+    template<typename _Tp>
+      friend class ::cxx14::shared_ptr;
+
+    template<typename _Tp, _Lock_policy _Lp>
+      friend class ::cxx14::__shared_ptr;
+  };
 
   template<typename _Up, typename _Del, typename _Tp>
   struct __sp_unique_ptr_convertible_enable

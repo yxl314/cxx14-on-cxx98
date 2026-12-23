@@ -124,9 +124,19 @@ typedef cxx14::stack<CopyCounted> CopyStack;
 TEST(AdaptersCtorConstraints, QueueAllocatorCtorsRejectPassArgument)
 {
   // 合法分配器扩展形态（C++14 [queue.defn] `_Uses<_Alloc>` 约束为真）。
-  EXPECT_TRUE((cxx14::is_constructible<Queue, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Queue, const SeqDeque &, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Queue, const Queue &, Alloc>::value));
+  // 正测用实际构造而非 `is_constructible`：无 `__is_constructible` 内建的
+  // 老编译器（GCC 4.4–4.9）上，本库 `is_constructible` 对 explicit 构造
+  // 是既有已登记 B 类假阴性（`type_traits` 契约 §8 #1/#4），断言真值在
+  // 真实 GCC 4.4.7 上不可移植。
+  Alloc a;
+  Queue q1(a);
+  SeqDeque d;
+  Queue q2(d, a);
+  Queue q0;
+  Queue q3(q0, a);
+  EXPECT_EQ(0u, q1.size());
+  EXPECT_EQ(0u, q2.size());
+  EXPECT_EQ(0u, q3.size());
 
   // 修复前 `void* = 0` 旁路参数会把这些形态变成可构造；修复后必须拒绝。
   EXPECT_FALSE((cxx14::is_constructible<Queue, Alloc, void *>::value));
@@ -137,9 +147,16 @@ TEST(AdaptersCtorConstraints, QueueAllocatorCtorsRejectPassArgument)
 
 TEST(AdaptersCtorConstraints, StackAllocatorCtorsRejectPassArgument)
 {
-  EXPECT_TRUE((cxx14::is_constructible<Stack, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Stack, const SeqDeque &, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Stack, const Stack &, Alloc>::value));
+  // 正测用实际构造；理由同 QueueAllocatorCtorsRejectPassArgument。
+  Alloc a;
+  Stack s1(a);
+  SeqDeque d;
+  Stack s2(d, a);
+  Stack s0;
+  Stack s3(s0, a);
+  EXPECT_EQ(0u, s1.size());
+  EXPECT_EQ(0u, s2.size());
+  EXPECT_EQ(0u, s3.size());
 
   EXPECT_FALSE((cxx14::is_constructible<Stack, Alloc, void *>::value));
   EXPECT_FALSE(
@@ -149,11 +166,17 @@ TEST(AdaptersCtorConstraints, StackAllocatorCtorsRejectPassArgument)
 
 TEST(AdaptersCtorConstraints, PriorityQueueAllocatorCtorsRejectPassArgument)
 {
-  EXPECT_TRUE((cxx14::is_constructible<Pq, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Pq, const Less &, Alloc>::value));
-  EXPECT_TRUE(
-      (cxx14::is_constructible<Pq, const Less &, const SeqVector &, Alloc>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Pq, const Pq &, Alloc>::value));
+  // 正测用实际构造；理由同 QueueAllocatorCtorsRejectPassArgument。
+  Alloc a;
+  Pq p1(a);
+  Pq p2(Less(), a);
+  Pq p3(Less(), SeqVector(), a);
+  Pq p0;
+  Pq p4(p0, a);
+  EXPECT_EQ(0u, p1.size());
+  EXPECT_EQ(0u, p2.size());
+  EXPECT_EQ(0u, p3.size());
+  EXPECT_EQ(0u, p4.size());
 
   EXPECT_FALSE((cxx14::is_constructible<Pq, Alloc, void *>::value));
   EXPECT_FALSE((cxx14::is_constructible<Pq, const Less &, Alloc, void *>::value));
@@ -357,25 +380,50 @@ TEST(AdaptersCtorConstraints, PriorityQueueSwapWorksForAdlSwappableOnlyComparato
 // CONTRACT: container-associative:42
 TEST(AdaptersCtorConstraints, RvalueSequenceCtorUsesCopyFallbackBoundary)
 {
-  // 适配器自身 tag 移动可构造（既有 A 面）。
-  EXPECT_TRUE((cxx14::is_constructible<Queue, TagQueue>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Stack, TagStack>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Pq, TagPq>::value));
+  // 适配器自身 tag 移动可构造（既有 A 面）。正测用实际构造而非
+  // `is_constructible`：无 `__is_constructible` 内建的老编译器（GCC 4.4–4.9）
+  // 上本库 `is_constructible` 对 explicit 构造是既有 B 类假阴性（type_traits
+  // 契约 §8 #1/#4），且 2 参及以上形态在该档恒假；断言真值在真实 GCC 4.4.7
+  // 上不可移植。
+  Queue qa;
+  TagQueue tq(qa);
+  Queue qb(tq);
+  Stack sa;
+  TagStack ts(sa);
+  Stack sb(ts);
+  Pq pa;
+  TagPq tp(pa);
+  Pq pb(tp);
+  EXPECT_EQ(0u, qb.size());
+  EXPECT_EQ(0u, sb.size());
+  EXPECT_EQ(0u, pb.size());
 
   // C++14 `queue(_Sequence&&)` / `stack(_Sequence&&)` /
   // `priority_queue(const Compare&, _Sequence&&)` 无独立 tag 载体重载（B 类
   // 边界 #42）：调用点 `queue(cxx14::move(seq))` 经 `const _Sequence&` 构造 +
-  // `tag<seq>`→`seq`（底层容器自身 tag 构造）隐式转换可用，故以下
-  // is_constructible 为真；但会先构造临时容器再拷贝进适配器（多 N 次元素拷贝，
-  // 见 RvalueSequenceCtorCopiesElements 用例），并非真正移动。
-  EXPECT_TRUE((cxx14::is_constructible<Queue, TagDeque>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Stack, TagDeque>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Pq, const Less &, TagVector>::value));
+  // `tag<seq>`→`seq`（底层容器自身 tag 构造）隐式转换可用，故以下实际构造
+  // 可编译；但会先构造临时容器再拷贝进适配器（多 N 次元素拷贝，见
+  // RvalueSequenceCtorCopiesElements 用例），并非真正移动。
+  SeqDeque td;
+  TagDeque ttd(td);
+  Queue q2(ttd);
+  Stack s2(ttd);
+  SeqVector tv;
+  TagVector ttv(tv);
+  Pq p2(Less(), ttv);
+  EXPECT_EQ(0u, q2.size());
+  EXPECT_EQ(0u, s2.size());
+  EXPECT_EQ(0u, p2.size());
 
   // 左值底层容器构造仍可用（C++14 `queue(const _Sequence&)` 等）。
-  EXPECT_TRUE((cxx14::is_constructible<Queue, const SeqDeque &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Stack, const SeqDeque &>::value));
-  EXPECT_TRUE((cxx14::is_constructible<Pq, const Less &, const SeqVector &>::value));
+  SeqDeque ld;
+  Queue q4(ld);
+  Stack s4(ld);
+  SeqVector lv;
+  Pq p4(Less(), lv);
+  EXPECT_EQ(0u, q4.size());
+  EXPECT_EQ(0u, s4.size());
+  EXPECT_EQ(0u, p4.size());
 
   // 调用面实际可用且结果正确（源容器被搬空）。
   SeqDeque d;

@@ -161,6 +161,7 @@
 5. **与 tuple 的互操作**：`pair` 的 `tuple_size`/`tuple_element` 读取经 `type_traits`/`tuple` 既有实现，本轮未改；2-TU 测试只读调用。
 6. **与 1.1.8 报告**：`docs/验证/1.1.8/utility.md` 中 `utility.hpp` 319 行/`pair.hpp` 818 行、cxx14 5 TU/21 TEST、负向 20 条为本轮前状态；本报告记录 1.1.9 后 330/835 行、6 TU/27 TEST、负向 23 条，两报告并存（1.1.8 结论与 P0=0 不回退）。
 7. **残余风险**：（a）`pair` 移动 `= default` 未恢复（B5；若未来恢复需同步 1.1.5 B-2/tag 移动测试与 `TMC/NMC/MC/MA` 断言）；（b）K1 家族默认构造约束差异（C++98 载体限制，1.1.9 不重开）；（c）C++98 档声明面（B4）不可观察平凡性；（d）GCC 6.4/MSVC/三机矩阵未实机；（e）1.1.9 期间并发改动其它共享头可能造成瞬时波动，最终结果以 2026-12-23 11:20–11:25 实测为准。
+8. **1.1.9 复核 F1（发布前补充）**：`tuple` 侧 `include/cxx14/tuple/tuple.hpp:111-124` 的 `piecewise_construct_t` 默认构造由 C++11+ 条件形参载体同步为 `explicit piecewise_construct_t() = default`，与 utility 侧成为同一宏守卫、同一份定义（`explicit` 保留；C++98 两边仍 `{}`，B4）；`tests/cxx14/tuple/tuple_cxx14_odr_link_test.cpp` 在 include 后新增 tuple-first `is_trivially_default_constructible`/`is_default_constructible` 两个 `static_assert`（先包含 tuple/聚合头不再因两定义分型使默认构造非平凡），文件 291→301 行；未新增 TU/目标，utility 头/负向/契约计数不变；本机严格档 tuple 2-TU 4/4 PASS（g++/clang++），详见 `docs/验证/1.1.9/tuple.md`。
 
 ## 9. 结论
 
@@ -168,5 +169,6 @@
 - **P1 = 0**：无其它既有可观察声明/链接缺陷；ODR/内部链接/跨 TU 地址正确。
 - **P2 = 3（已做）**：2-TU 声明/链接测试（6 TEST / 12 `CONTRACT:` 标记）+ 3 条 C++14 负向 + 更新 `pair_const_assign.cpp`；契约 §0/§1/§1.5/§3/§8/§14 与本报告同步。
 - **B 类**：新增 B4（C++98 声明面载体）、B5（tag 移动不回退）；1.1.6–1.1.8 结论与计数不回退（1.1.5 B-1/B-2、K1–K5 保留）。
+- **1.1.9 复核 F1（发布前补充）**：tuple 侧 `piecewise_construct_t` 同步 `= default` + tuple-first 平凡默认构造 `static_assert` 2 个（`tuple_cxx14_odr_link_test.cpp`，301 行）；utility 实现/负向/P0–P2/计数不变。
 - **验证**：两编译器严格档 6/6 PASS（新 2-TU）、合计 6 TU/27 TEST PASS；头自足 C++98/11/14 6/6；负向 23/23 PASS ×2；契约 5/5（A/B 39、B 边界 5、标记 187/20 文件）；纯度 16/16；includes/license/diff-check 均 PASS；独立 Ninja 构建 `ctest -R utility` 22/22 PASS；未 commit、未越界。
 - **遗留/未执行**：GCC 6.4 实机、MSVC/三机矩阵、`-m32`、全量 ctest、覆盖率门禁、ASan/UBSan 未执行（见 §6/§7 未执行声明）；`cxx14.md` 计数交接 umbrella-version；无阻塞项。

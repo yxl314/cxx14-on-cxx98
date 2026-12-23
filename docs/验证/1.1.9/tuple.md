@@ -81,7 +81,7 @@
 ## 4. 测试变更
 
 - **新增 C++14 2-TU ODR 测试**（`tests/cxx14/tuple/`，源文件级 `-std=c++14`）：
-  - `tuple_cxx14_odr_link_test.cpp`（291 行；4 TEST；20 标记 K14/K15；79 EXPECT/ASSERT）；`tuple_cxx14_odr_link_test_tu2.cpp`（122 行，辅助 TU，gtest 自动链接）。
+  - `tuple_cxx14_odr_link_test.cpp`（301 行；4 TEST；2 个 tuple-first 平凡/可默认构造 `static_assert`（1.1.9 F1）；20 标记 K14/K15；79 EXPECT/ASSERT）；`tuple_cxx14_odr_link_test_tu2.cpp`（122 行，辅助 TU，gtest 自动链接）。
   - TEST：`PublicStaticMembersAndHelperAddressesAreSingleAcrossTUs`、`ConstReferenceBindingsLinkToSingleDefinition`、`FactoryAccessCompareAndSwapWorkAcrossTUs`、`DistinctEntitiesAndInternalLinkageObjectsStayDistinct`。
 - **新增 C++98 单元 2-TU ODR 测试**（`tests/unit/tuple/`，`-std=c++98`，无 std oracle）：
   - `odr_link_test.cpp`（276 行；4 TEST；20 标记 K14/K15；77 EXPECT/ASSERT）+ `odr_link_test_tu2.cpp`（118 行；辅助 TU，命名 `<stem>_test_*.cpp` 自动链接，不改 CMake）。
@@ -140,10 +140,11 @@
 5. **历史 1.1.8 报告未重跑**：覆盖率/三机口径保持历史记录，本轮只做本机声明/链接复核。
 6. **`-m32` 平台矩阵**：只做语法检查；27 项 ctest 未在 32 位机器运行。
 7. 旧工作区被外部重置导致 1.1.8 未提交改动丢失（非本模块引入）；本模块改动均已重放，无遗留。
+8. **1.1.9 复核 F1（发布前补充）**：`include/cxx14/tuple/tuple.hpp:111-124` 的 `piecewise_construct_t` C++11+ 默认构造由条件形参载体改为 `explicit piecewise_construct_t() = default`，与 utility 侧同口径（C++98 两边仍 `{}`，B4/B5 不变）；`tuple_cxx14_odr_link_test.cpp` 先包含 tuple 后新增 tuple-first `is_trivially_default_constructible`/`is_default_constructible` `static_assert` 2 个（291→301 行），消除“先包含 tuple 再包含 utility”时默认构造非平凡的口径分型；不新增 TU/目标/TEST，负向/契约行数/标记数不变；本机严格档 g++ 15.2.0 / clang++ 22.1.2 2-TU 4/4 PASS（compile/run rc=0）。
 
 ## 9. 结论
 
-- tuple 模块 1.1.9 审查收口：**P0 = 0；P1 = 1（`BUG-TUPLE-010`，已修）；P2 = 2 类（已交付）；B 边界 K14/K15；C/D 不变。**
+- tuple 模块 1.1.9 审查收口：**P0 = 0；P1 = 1（`BUG-TUPLE-010`，已修）；P2 = 2 类（已交付）；B 边界 K14/K15；C/D 不变。** 发布前复核 F1：`piecewise_construct_t` C++11+ 默认构造与 utility 同口径改 `= default`，tuple-first `static_assert` 2 个锁定（301 行，计数不变，2-TU 4/4 通过）。
 - 公开面（`tuple_size`/`tuple_element`/`value` 实体/`ignore`/`piecewise_construct`）经 16 配置 2-TU 探针与宿主 std 对照确认无 ODR/链接缺陷；唯一缺陷为 detail 探针 `__tuple_occurrences::value` 缺类外定义，已按 `BUG-TT-016` 口径补定义并登记 K14。
 - 测试与契约均已同步：unit 14 TU/92 TEST、cxx14 9 TU/37 TEST、负向 26、契约 48 行（A28/B17/C1/D2）/K10–K15、141 标记/16 文件；本机严格档、负向、ctest 27/27、契约/purity/platform/layer/api/install 门禁全绿；未执行项已按 §7 逐条声明。
 - 工作区于 2026-12-23 08:39 被外部重置后本模块按上下文重放并全部复验；`/tmp` 易失，后续构建/探针请统一放 `/home/wpx/桌面/tmp/cxx14-119-build-w118b-4/` 并用 `flock`/`-j2`。

@@ -1,3 +1,45 @@
+## 1.1.9（2026-12-23）
+
+> 状态：已发布（2026-12-23）。`include/cxx14/version.hpp` = `1.1.9` / `10109`；发布源码提交为 `6cee3cf4`（主体；合并提交由 annotated tag `1.1.9` 指向，精确值见 `git rev-parse '1.1.9^{}'`）；20/20 模块报告归档 `docs/验证/1.1.9/`；三机（`centos6` / `win11` / `macos`）八配置 **3544 项次全部通过**（`docs/验证/1.1.9-three-machine.md`）；本机 `build-1.1.9-lead` **1026/1026 targets、ctest 491/491（490 通过 + 1 skipped `api_inventory_guard`，52.53 s）**、负向 **458/458**（g++/clang++ 各 458）。
+
+接口属性审查第九轮：**声明与链接 / ODR**，覆盖全部 20 个模块；工作树 `cxx14-111-base`、分支 `ver119/integration`，基线 `1df01f22`（1.1.8 发布）。
+
+### P0 修复与关键语义
+
+- **共享前置 T0/T1**：`cxx14::placeholders::_1.._29` 由内部链接常量对象改为 `extern const` 声明 + `src/libs.cpp` 29 个唯一强定义（标准 [func.bind.place] / GCC 6.4 `functional:687-696`），2-TU 地址一致测试锁定；`cxx14::less` 主模板统一到 `detail/container/functional.hpp` 的 `cxx14` 顶层，`functional/function_objects.hpp` 仅保留 `less<void>` 特化，map/multimap/set/multiset/priority_queue 默认比较器改 `cxx14::less`（GCC 6.4 `bits/stl_function.h:381-405` 口径）；`tests/cxx14/` 由 116 TU 增至 **136 TU**；负向 408 增至 **458 条**（304 C++98 + 154 C++14）；`src/libs.cpp` 经 `functional/functional.hpp` 聚合头包含（布局 L6）。
+- **functional（5 项）**：`hash<T>` 禁用主模板泄漏 `result_type`/`argument_type`；`hash<const int>` 等 cv 限定整型误入启用面；禁用 `hash<T>` 声明面偏离 GCC 6.4 `__hash_enum<T,false>`（可默认构造/拷贝/析构）；单独包含 `<cxx14/functional/result_of.hpp>` 不暴露 `cxx14::result_of`；缺 GCC 6.4 `functional:483/486` 的 deleted 右值重载（C++11+ `cref(42)` 绑定临时量）；C++98 下 `functional_hash` 的 `T&&` 由 `#if CXX14_TT_CXX11` 保护。
+- **smart_ptr（3 项）**：`hash<unique_ptr<T,D>>` 补 `__hash_base` 继承（`argument_type`/`result_type`）；`shared_ptr::owner_before` 删除自带转发器、恢复继承 `__shared_ptr` 两重载（GCC 6.4 `shared_ptr_base.h:1447/1452`）；`unique_ptr`→`shared_ptr`/`__shared_ptr` 接管构造按 `_Convertible<typename unique_ptr<_Tp1,_Del>::pointer>` 约束（LWG 2399；修前 `is_constructible` 误报 true 且错误类型为硬错）。
+- **memory（2 项）**：C++14 档 `allocator<T>`/`new_allocator<T>` 补变参 `construct` + 模板 `destroy`；`allocator_traits::construct` C++14 档恢复值类别转发（move-only 右值与自定义变参分配器钩子不再被 `const&` 错位）；C++98 档原逻辑保留。
+- **utility（3 项）**：`piecewise_construct_t` 默认构造 C++11+ 改 `explicit ... = default`（平凡性对齐 GCC 6.4 `stl_pair.h:76`）；`pair` 拷贝构造 C++11+ 改 `constexpr pair(const pair&) = default`；`pair` 拷贝赋值不可赋值回退形参改 `const detail::__pair_unusable&`，使 `pair<const K,V>` 同型赋值被隐式删除的拷贝赋值拒绝、`is_assignable` 与 std 一致。
+- **concurrency（2 项）**：`future_errc`/`launch`/`future_status`/`cv_status` 四个枚举模拟载体默认实参使 `future_errc()`/`launch()` 值初始化为 1（GCC 6.4 `enum class` 为 0）→ 修正零值默认构造；`detail::concurrency::execute_native_thread_routine` 由 `static` 改 `inline`（被 `inline` 的 `thread::_M_start_thread` 取地址，修复 [basic.def.odr]/6 违规）。
+- **container（1 项 + 跨模块）**：适配器 allocator 扩展构造的 SFINAE 旁路参数 `::type * = 0` 会吸收多余 `0`/`nullptr`/指针实参（`queue(alloc, 0)`、`stack(alloc, 0)`、`priority_queue(cmp, seq, alloc, 0)` 等 10 形态误接受）→ 新增空类 `detail::container::__adaptor_ctor_pass` 默认实参（queue 3 / stack 3 / priority_queue 4 处）；`priority_queue` 补 `__pq_swap_compare_adl/__pq_swap_compare` 分派并接入 `swap`；`cxx14::less` 统一为跨模块协作项（见 T0/T1）。
+- **error（1 项）**：`error_code`/`error_condition` 的枚举模板构造用 `enable_if<...>::type * = 0` 默认实参表达约束，C++14 下吸收多参/花括号实参（`error_condition(errc::x, 0)`、`error_condition(errc::x, {})`、`error_code(user_errc::x, 0)` 静默通过）→ 改私有无数据成员空类 `detail::error::__error_ctor_pass` 类类型默认实参（`system_error.hpp:302-335`）。
+- **move（1 项）**：`tag` 转换构造（派生到基类）的 SFINAE 约束在 C++14 下吸收多余实参（`tag<Base> t(tag<Derived>(d), 0/{} /nullptr)` 静默通过）→ 改空类 `move_detail::__tag_ctor_pass` 类类型默认实参（`move.hpp:119-125`、`:480-487`）。
+- **iterator（1 项）**：`reverse_iterator`/`ostream_iterator` 用户提供拷贝构造 + 隐式拷贝赋值在 GCC>=9/Clang 触发 `-Wdeprecated-copy`（消费方 `-Werror` 失败）→ C++11+ 显式默认化同型拷贝赋值（`iterator.hpp:657-660`、`:1605-1608`），保持平凡/noexcept/逐成员语义。
+- **atomic（1 项）**：`using namespace detail::atomic_builtin_shim;` 位于 `namespace cxx14` 顶层且仅受 `!CXX14_HAS_ATOMIC_BUILTINS` 门控，回退配置下把 17 个内部 shim 名泄漏为 `cxx14::NAME` → using-directive 移入 `namespace detail` 内（`atomic.hpp:1047`），负向 #21 锁定。
+- **umbrella-version（1 项）**：`select/exception_ops.hpp` 声明 11 个非 `inline` `exception_ptr_abi_*`，而 `inline` 定义只在 `abi/eh.hpp` 选入后端后可见 → 跨 TU inline 声明不一致 IFNDR、纯平台 TU odr-use 报 `undefined reference`；按 B 方案分发/特化归位 `abi/eh.hpp`，`exception_ops.hpp` 仅保留 `template<platform_id P> struct exception_ptr_ops;` 前置声明；Win32 `gthread.hpp`/`wait_address.hpp` 6 处 `static inline`→`inline`（未实机，B-15）。
+- **其余模块**：algorithm / bitset / chrono / cstddef / cstdint / tuple / type_traits / typeindex / variadic 审查完成，P0=0 或按报告登记 B/C 边界；`type_traits` BUG-TT-017 补 4 条 detail 探针 `value` 类外定义（2-TU odr-use 修复前 LINKFAIL，登记 B39）；`variadic` 修 `tuple_size<null_type>::value` const& odr-use 测试（`+value`）。
+
+### 测试与跨平台适配
+
+- 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（C++14 **136 TU**、负向 **458 条**；新增 2-TU 链接/ODR 测试覆盖全部模块）；1.1.6/1.1.7/1.1.8 的 constexpr/auto、override/final、属性/对齐/TLS 回归保持全绿。
+- 测试可移植性：C++98 档 `functional_hash` 的 `T&&` 保护（w118b-7）；`src/libs.cpp` 改经 `functional/functional.hpp` 聚合头包含以满足 L6（lead）；`utility`/`move`/`error`/`container` 等负向/2-TU 用例按 C++14 `NEG-STD` 分档；本机全量构建 1026 targets、ctest 491、负向 458/458。
+- 1.1.9 模块报告逐模块记录 P0/P1/P2、B/C 边界、2-TU 与负向证据；`docs/test-contract/*.md` 同步（`cxx14.md` 251 行、147 标记/37 文件；`utility.md` A/B 39 行、标记 187/20 文件；`memory.md` 47 行；`container` 45/136 行等）。
+- API 快照重生成：`docs/API分析/api-surface/` 更新至 1.1.9（rows=4636；`target/version.md` = `1.1.9`）；门禁 `api_inventory_guard` 因缺 clang-query 资产跳过，`api_guard` 通过。
+
+### 验证
+
+| 范围 | 结果 |
+|---|---|
+| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 1026/1026 targets；ctest **491/491**（490 通过 + 1 skipped `api_inventory_guard`，52.53 s）；负向 g++/clang++ 各 **458/458** |
+| `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **341/341**（旧编译器裁 136 个 C++14 TU） |
+| `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **477/477** |
+| `macos`（AppleClang、Homebrew GCC 14） | 各 **477/477** |
+| 三机合计 | **8/8 配置、3544 项次全部通过、0 failed、0 skipped** |
+
+- 未执行：coverage 独立配置、GCC 6.4 实机、`九机验证报告.md` 更新（保留 1.1.0 快照，按计划仅 1.2.0 更新）；MSVC/Apple/老编译器之外的宿主未实机。
+- 文档：`README.md`、本 CHANGELOG、`docs/接口属性版本路线图.md`、`接口属性审查范围.md`、`docs/1.1.9计划书.md`、`交接文档.md`、`docs/验证/1.1.9/README.md`、`docs/验证/1.1.9-three-machine.md` 按 1.1.9 发布口径更新。
+
 ## 1.1.8（2026-12-22）
 
 > 状态：已发布（2026-12-22）。`include/cxx14/version.hpp` = `1.1.8` / `10108`；发布源码提交为 `93819743`（主体）+ `75254aa6` / `bd83d30c` / `a265ed8b` / `93538236` / `e9eb578b` / `343d08f6` / `91d2f524` / `ecd39469` / `7efd3b55`（修复；最终代码/测试提交 `7efd3b55`；合并提交由 annotated tag `1.1.8` 指向，精确值见 `git rev-parse '1.1.8^{}'`）；20/20 模块报告归档 `docs/验证/1.1.8/`；三机（`centos6` / `win11` / `macos`）八配置 **3344 项次全部通过**（`docs/验证/1.1.8-three-machine.md`）；本机 `build-1.1.8-lead` **935/935 targets、ctest 460/460（1 skipped `api_inventory_guard`）**。

@@ -112,7 +112,15 @@ namespace cxx14
 /// piecewise_construct_t
 struct piecewise_construct_t
 {
+#if CXX14_TT_CXX11
+    // C++11+：与 utility.hpp 同口径，C++14 [pair.piecewise] / GCC 6.4
+    // stl_pair.h:76 为 `explicit piecewise_construct_t() = default;`：
+    // 隐式 constexpr、平凡默认构造（1.1.9 F1：此前用户提供 `{}` 使默认
+    // 构造非平凡，先包含 tuple 时 trait 与 std/utility-first 不一致）。
+    explicit piecewise_construct_t() = default;
+#else
     explicit CXX14_DETAIL_CONSTEXPR piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
+#endif
 };
 /// piecewise_construct
 static CXX14_DETAIL_CONSTEXPR const piecewise_construct_t piecewise_construct = piecewise_construct_t();
