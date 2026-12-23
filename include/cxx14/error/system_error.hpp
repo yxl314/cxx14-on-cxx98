@@ -320,12 +320,16 @@ namespace error
    默认构造声明为私有、仅对 error_code/error_condition 友元开放，使
    `error_condition(errc::x, {})`、`error_code(user_errc::x, {})` 这类空
    花括号实参也不能借默认构造越权（std/GCC 6.4 拒绝）；公开调用仍只用
-   省略第二实参或写完整合法实参。 */
+   省略第二实参或写完整合法实参。拷贝构造保持公开：AppleClang 17 严格
+   C++98 要求按值传递默认实参的临时量具有可访问拷贝构造
+   （`-Wbind-to-temporary-copy`）；公开拷贝构造不开放 `{}` 越权（仍受
+   私有默认构造约束）。 */
 struct __error_ctor_pass
 {
+  __error_ctor_pass(const __error_ctor_pass &) CXX14_DETAIL_NOEXCEPT { }
+
  private:
   __error_ctor_pass() CXX14_DETAIL_NOEXCEPT { }
-  __error_ctor_pass(const __error_ctor_pass &) CXX14_DETAIL_NOEXCEPT { }
   friend struct ::cxx14::error_code;
   friend struct ::cxx14::error_condition;
 };
