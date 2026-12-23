@@ -46,7 +46,7 @@
    - `to_string` 重载族（GCC `:1189-1248`）↔ 本库 `:1134-1193`；`to_ulong` 溢出抛 `overflow_error`（GCC `_M_do_to_ulong` `:293` / 本库 `:352-356`）与 `to_ullong` 溢出（GCC `:305` / 本库 `:362-367`）语义对拍一致；
    - GCC 6.4 无 `npos` 成员、无 `bitset::npos`；本库一致。
 4. **2-TU 证据**（`tests/cxx14/bitset/bitset_cxx14_linkage_test.cpp` + `bitset_cxx14_linkage_test_tu2.cpp` + `bitset_cxx14_linkage_shared.hpp`；CMake 自动按 `<stem>_test.cpp` + `<stem>_test_*.cpp` 链接，未改 CMake）：
-   - 共享 `AddressTable` **53** 个精确成员指针/函数指针字段：观察与查询 6（`test/count/size/all/any/none`）、修改 6（`set_all/set_pos/reset_all/reset_pos/flip_all/flip_pos`）、下标与 `reference` 代理 7（`index/index_const` + 5 个 `reference` 成员）、转换与 `to_string` 重载族 10（`to_ulong/to_ullong` + 8 个 `to_string` 形态）、复合赋值/比较/位运算成员 10（`and_assign/or_assign/xor_assign/shl_eq/shr_eq/eq/ne/complement/shl/shr`）、SGI 扩展 7（`find_first/find_next` + 5 个 `_Unchecked_*`）、自由/流/哈希 7（`op_and/op_or/op_xor/op_ostream/op_istream/hash_65/hash_0`）；主 TU 逐项 `EXPECT_TRUE(__a.f == __b.f)`（53 个断言，覆盖 #45–#47/#50–#54 与 #1/#4–#8/#21–#26/#28–#37/#43–#44）。
+   - 共享 `AddressTable` **53** 个精确成员指针/函数指针字段：观察与查询 6（`test/count/size/all/any/none`）、修改 6（`set_all/set_pos/reset_all/reset_pos/flip_all/flip_pos`）、下标与 `reference` 代理 7（`index/index_const` + 5 个 `reference` 成员）、转换与 `to_string` 重载族 10（`to_ulong/to_ullong` + 8 个共享 inline 包装函数指针；MSVC 不支持对重载成员函数模板 `to_string` 取成员指针，包装函数内部调用对应重载，ODR/调用覆盖不变）、复合赋值/比较/位运算成员 10（`and_assign/or_assign/xor_assign/shl_eq/shr_eq/eq/ne/complement/shl/shr`）、SGI 扩展 7（`find_first/find_next` + 5 个 `_Unchecked_*`）、自由/流/哈希 7（`op_and/op_or/op_xor/op_ostream/op_istream/hash_65/hash_0`）；主 TU 逐项 `EXPECT_TRUE(__a.f == __b.f)`（53 个断言，覆盖 #45–#47/#50–#54 与 #1/#4–#8/#21–#26/#28–#37/#43–#44）。
    - 默认实参/构造/`set`/`reset`/`flip`/`to_string` 跨 TU 结果一致；`tu2_to_ulong_overflow`/`tu2_to_ullong_overflow` 置 bit 64 后均抛 `std::overflow_error`；`tu2_stream_roundtrip` 65 位输入输出往返一致；`tu2_find_checksum` 由 `_Find_first()`/`_Find_next(3/9/60)` 得 4565；`bitset<0>` 的 `all/none/to_string/to_ulong/to_ullong/hash` 跨 TU 一致。
    - 仅公开接口：共享头与辅助 TU 只 include 聚合头 `<cxx14/bitset/bitset.hpp>` 与标准头（`<cxx14/cstdint.hpp>`、`<cstddef>`、`<iosfwd>`、`<string>`），无 `detail/`、无内部宏、无 `using`。
 5. **符号/ODR 探针**（辅助 TU 目标文件 `nm -C`，`-O2`，`.../bitset_cxx14_linkage_test_tu2.cpp.o`）：
@@ -128,6 +128,8 @@
 | 包含/许可/差异检查 | `python3 tools/check_test_includes.py --repo .`；`python3 tools/check_license_headers.py --repo .`；`git diff --check` | includes PASS（1476 条 include、21 允许头、0 细粒度/detail）；license bad=2 均在 atomic 写域（见 §8）；`git diff --check` rc=0 |
 
 ## 8. 跨模块风险与遗留
+
+- **MSVC 测试可移植性（非库 P0）**：2-TU 用例原对 `to_string` 8 个重载取成员指针；MSVC 对 2 参/1 参模板形态 `&bitset<65>::to_string<char, std::char_traits<char>>` 等报 C2440（overloaded-function 不能转成员指针）。改为共享头 8 个 inline 包装函数指针（`call_to_string_*`），`AddressTable` 仍 53 字段/53 断言、8 个 `to_string` 重载调用覆盖保留；库 `bitset.hpp` 不改。
 
 - **`check_license_headers.py --repo .` bad=2**：`tests/cxx14/atomic/atomic_cxx14_linkage_shared.hpp`、`tests/cxx14/atomic/atomic_cxx14_linkage_test_tu2.cpp` 缺少自研版权/SPDX 行；属 atomic 模块写域（task-227，非本模块改动），**已交接 lead/atomic owner**；bitset 新文件 license 头自查通过。
 - `docs/验证/1.1.9/README.md` 中 bitset 状态与 `docs/验证/1.1.9-three-machine.md` 由 lead/T1 统一维护；本模块不更新九机报告。

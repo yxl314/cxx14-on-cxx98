@@ -1,12 +1,12 @@
 ## 1.1.9（2026-12-23）
 
-> 状态：已发布（2026-12-23）。`include/cxx14/version.hpp` = `1.1.9` / `10109`；发布源码提交为 `6cee3cf4`（主体；合并提交由 annotated tag `1.1.9` 指向，精确值见 `git rev-parse '1.1.9^{}'`）；20/20 模块报告归档 `docs/验证/1.1.9/`；三机（`centos6` / `win11` / `macos`）八配置 **3544 项次全部通过**（`docs/验证/1.1.9-three-machine.md`）；本机 `build-1.1.9-lead` **1026/1026 targets、ctest 491/491（490 通过 + 1 skipped `api_inventory_guard`，52.53 s）**、负向 **458/458**（g++/clang++ 各 458）。
+> 状态：已发布（2026-12-23）。`include/cxx14/version.hpp` = `1.1.9` / `10109`；发布源码提交为 `cc587924`（在主体 `6cee3cf4` 之上的最终测试可移植性修复链 `7636517d` → `14b6a36c` → `85849fd7` → `cc587924`；合并提交由 annotated tag `1.1.9` 指向，精确值见 `git rev-parse '1.1.9^{}'`）；20/20 模块报告归档 `docs/验证/1.1.9/`；三机（`centos6` / `win11` / `macos`）八配置 **3544 项次全部通过**（`docs/验证/1.1.9-three-machine.md`）；本机 `build-1.1.9-final` **1026/1026 targets、ctest 491/491（全部通过，50.86 s）**、负向 **459/459**（g++/clang++ 各 459）。
 
 接口属性审查第九轮：**声明与链接 / ODR**，覆盖全部 20 个模块；工作树 `cxx14-111-base`、分支 `ver119/integration`，基线 `1df01f22`（1.1.8 发布）。
 
 ### P0 修复与关键语义
 
-- **共享前置 T0/T1**：`cxx14::placeholders::_1.._29` 由内部链接常量对象改为 `extern const` 声明 + `src/libs.cpp` 29 个唯一强定义（标准 [func.bind.place] / GCC 6.4 `functional:687-696`），2-TU 地址一致测试锁定；`cxx14::less` 主模板统一到 `detail/container/functional.hpp` 的 `cxx14` 顶层，`functional/function_objects.hpp` 仅保留 `less<void>` 特化，map/multimap/set/multiset/priority_queue 默认比较器改 `cxx14::less`（GCC 6.4 `bits/stl_function.h:381-405` 口径）；`tests/cxx14/` 由 116 TU 增至 **136 TU**；负向 408 增至 **458 条**（304 C++98 + 154 C++14）；`src/libs.cpp` 经 `functional/functional.hpp` 聚合头包含（布局 L6）。
+- **共享前置 T0/T1**：`cxx14::placeholders::_1.._29` 由内部链接常量对象改为 `extern const` 声明 + `src/libs.cpp` 29 个唯一强定义（标准 [func.bind.place] / GCC 6.4 `functional:687-696`），2-TU 地址一致测试锁定；`cxx14::less` 主模板统一到 `detail/container/functional.hpp` 的 `cxx14` 顶层，`functional/function_objects.hpp` 仅保留 `less<void>` 特化，map/multimap/set/multiset/priority_queue 默认比较器改 `cxx14::less`（GCC 6.4 `bits/stl_function.h:381-405` 口径）；`tests/cxx14/` 由 116 TU 增至 **136 TU**；负向 408 增至 **459 条**（304 C++98 + 155 C++14）；`src/libs.cpp` 经 `functional/functional.hpp` 聚合头包含（布局 L6）。
 - **functional（5 项）**：`hash<T>` 禁用主模板泄漏 `result_type`/`argument_type`；`hash<const int>` 等 cv 限定整型误入启用面；禁用 `hash<T>` 声明面偏离 GCC 6.4 `__hash_enum<T,false>`（可默认构造/拷贝/析构）；单独包含 `<cxx14/functional/result_of.hpp>` 不暴露 `cxx14::result_of`；缺 GCC 6.4 `functional:483/486` 的 deleted 右值重载（C++11+ `cref(42)` 绑定临时量）；C++98 下 `functional_hash` 的 `T&&` 由 `#if CXX14_TT_CXX11` 保护。
 - **smart_ptr（3 项）**：`hash<unique_ptr<T,D>>` 补 `__hash_base` 继承（`argument_type`/`result_type`）；`shared_ptr::owner_before` 删除自带转发器、恢复继承 `__shared_ptr` 两重载（GCC 6.4 `shared_ptr_base.h:1447/1452`）；`unique_ptr`→`shared_ptr`/`__shared_ptr` 接管构造按 `_Convertible<typename unique_ptr<_Tp1,_Del>::pointer>` 约束（LWG 2399；修前 `is_constructible` 误报 true 且错误类型为硬错）。
 - **memory（2 项）**：C++14 档 `allocator<T>`/`new_allocator<T>` 补变参 `construct` + 模板 `destroy`；`allocator_traits::construct` C++14 档恢复值类别转发（move-only 右值与自定义变参分配器钩子不再被 `const&` 错位）；C++98 档原逻辑保留。
@@ -22,16 +22,18 @@
 
 ### 测试与跨平台适配
 
-- 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（C++14 **136 TU**、负向 **458 条**；新增 2-TU 链接/ODR 测试覆盖全部模块）；1.1.6/1.1.7/1.1.8 的 constexpr/auto、override/final、属性/对齐/TLS 回归保持全绿。
-- 测试可移植性：C++98 档 `functional_hash` 的 `T&&` 保护（w118b-7）；`src/libs.cpp` 改经 `functional/functional.hpp` 聚合头包含以满足 L6（lead）；`utility`/`move`/`error`/`container` 等负向/2-TU 用例按 C++14 `NEG-STD` 分档；本机全量构建 1026 targets、ctest 491、负向 458/458。
+- 新增/更新 `tests/cxx14/**` 20 个模块测试与负向用例（C++14 **136 TU**、负向 **459 条**；新增 2-TU 链接/ODR 测试覆盖全部模块）；1.1.6/1.1.7/1.1.8 的 constexpr/auto、override/final、属性/对齐/TLS 回归保持全绿。
+- 测试可移植性：C++98 档 `functional_hash` 的 `T&&` 保护（w118b-7）；`src/libs.cpp` 改经 `functional/functional.hpp` 聚合头包含以满足 L6（lead）；`utility`/`move`/`error`/`container` 等负向/2-TU 用例按 C++14 `NEG-STD` 分档；本机全量构建 1026 targets、ctest 491、负向 459/459。
 - 1.1.9 模块报告逐模块记录 P0/P1/P2、B/C 边界、2-TU 与负向证据；`docs/test-contract/*.md` 同步（`cxx14.md` 251 行、147 标记/37 文件；`utility.md` A/B 39 行、标记 187/20 文件；`memory.md` 47 行；`container` 45/136 行等）。
-- API 快照重生成：`docs/API分析/api-surface/` 更新至 1.1.9（rows=4636；`target/version.md` = `1.1.9`）；门禁 `api_inventory_guard` 因缺 clang-query 资产跳过，`api_guard` 通过。
+- API 快照重生成：`docs/API分析/api-surface/` 更新至 1.1.9（rows=4636；`target/version.md` = `1.1.9`）；`api_inventory_guard` 与 `api_guard` 本机均通过（`docs/API分析/api-inventory-report.md` 同步刷新）。
+- 发布前复核修复（`7636517d`，在主体 `6cee3cf4` 之后）：F1 `tuple::piecewise_construct_t` C++11+ 默认构造改 `= default`（先包含 tuple 时平凡性与 `utility`/std 一致）；F2 `container` 契约/报告如实登记 `{}` 9/10 形态的既有边界（不改库）；F3 `__sp_unique_ptr_tag` 默认构造私有、拷贝构造公开并友元 `shared_ptr`/`__shared_ptr`，拒绝 `shared_ptr<T> sp(move(u), {})`；`functional_hash` 用 `__hash_enabled` 规避 GCC 4.4.7 `-Wparentheses`；`error` C++14 测试移除 AppleClang/libc++ 不存在的 `std::system_error` 默认构造对拍；`adapters_ctor_constraints_test` 正测改实际构造（GCC 4.4.7 `is_constructible` 对 explicit 构造的既有假阴性），负测不变；新增 `neg_cxx14_shared_ptr_unique_ptr_brace.cpp`（负向 459 条）。
+- 最终三机可移植性修复（`14b6a36c` → `85849fd7` → `cc587924`，在 `7636517d` 之后）：`functional_hash` 的 `hash` 主模板加 MSVC C4624 诊断窗口（R18 库头既有窗口先例）；10 个 cxx14 linkage 测试的 `__in`/`__out` 改名避开 Windows SAL 宏；`bitset` `to_string` 重载取址改共享 inline 包装函数指针（MSVC C2440）；`algorithm` 4 处指针差窄化 `static_cast<int>`（MSVC C4244）；`iterator`/`smart_ptr` 2-TU 用例 `operator==`/`operator<` 取址去掉显式模板实参（MSVC 实例化 `queue<...>` 硬错）；`error` 测试 message 文本固定 GCC 6.4/`strerror` 口径（MSVC 宿主表小写）；`typeindex`/`error`/`umbrella` 老编译器测试可移植性（枚举值、`hash` 值初始化、删除不可达 `return -2`）；`error_linkage_odr_test`/`error_cxx14_link_odr_test` 将 `rethrow_exception` 后的 `FAIL()` 改为标志 + `catch (...)`（MSVC x86 `/O2` C4702，noreturn 后不可达代码）；`functional_cxx14_decl_link_test` 的 `size_t(1)<<40` 改为 `size_t(1LL<<40)`（MSVC x86 C4293，32 位移位越界）；`src/libs.cpp` 聚合头包含（L6 布局）。库语义不变，测试/契约/报告同步。
 
 ### 验证
 
 | 范围 | 结果 |
 |---|---|
-| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 1026/1026 targets；ctest **491/491**（490 通过 + 1 skipped `api_inventory_guard`，52.53 s）；负向 g++/clang++ 各 **458/458** |
+| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 1026/1026 targets；ctest **491/491**（全部通过，50.86 s）；负向 g++/clang++ 各 **459/459** |
 | `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **341/341**（旧编译器裁 136 个 C++14 TU） |
 | `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **477/477** |
 | `macos`（AppleClang、Homebrew GCC 14） | 各 **477/477** |

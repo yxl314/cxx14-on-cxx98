@@ -141,6 +141,7 @@
 
 ## 8. 跨模块风险与遗留
 
+- **MSVC 测试可移植性（非库 P0）**：2-TU 用例原用 `&cxx14::operator==<int*, int*>` / `<char, std::char_traits<char>>` 取址；MSVC 下这些显式模板实参同时匹配 `queue<_Tp,_Seq>::operator==`，实例化 `queue<int*, int*>` 触发 `queue.hpp:103` C2825 等硬错（GCC/Clang 容忍）。改为 `&cxx14::operator==`，由 `AddressTable` 字段函数指针类型消歧；库 `iterator.hpp` 不改。
 - **并发编辑（已消解）**：首轮（2026-12-22）期间其它 worker 并发修改 `concurrency`、`container`、`functional`、`smart_ptr` 等；`detail/container/functional_hash.hpp` 一度在 C++98 严格档因 `__hash_primary(__hash_primary &&)` 缺 `CXX14_TT_CXX11` 守卫而失败（非本模块写域，本模块未碰）；对方于 18:07:40 修复后本模块 15/15 unit TU 重跑通过。2026-12-23 工作区重建后全量重跑：15/15 unit TU 一次通过，无并发失败；最终 ctest 25/25 通过。该文件归属 `container`/`functional` worker，登记供 lead 复核。
 - **跨模块依赖**：无新增。iterator 仅经公开头依赖宿主 `<iterator>/<iosfwd>/<ostream>/<istream>/<valarray>` 等；2-TU 测试使用宿主 `std::vector`/`std::valarray`/`std::istringstream`/`std::ostringstream` 只作容器/流环境。
 - **遗留/交接**：三机矩阵（Win11/MSVC、macOS/Clang、CentOS 6/GCC 4.4）与 GCC 6.4 实机由 lead 收口时统一执行；本机未跑全量 ctest（仅 iterator 标签 25 项）；覆盖率门禁未跑（本轮不改库接口面，新增行为由 trait `static_assert` + 运行用例覆盖）；`docs/验证/1.1.9/README.md` 索引项由 lead/收口 worker 更新。

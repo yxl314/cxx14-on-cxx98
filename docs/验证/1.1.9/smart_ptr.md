@@ -222,6 +222,8 @@ git diff --check   # → rc=0
 
 ## 8. 跨模块风险、遗留与未执行声明
 
+- **MSVC 测试可移植性（非库 P0）**：2-TU 用例原用 `&cxx14::operator==<int,int>` / `&cxx14::operator< <int,int>` 及 unique_ptr 4 参形态取址；MSVC 下显式模板实参同时匹配 `queue<_Tp,_Seq>::operator==`，实例化 `queue<int,int>` 触发 `queue.hpp:103` C2825 等硬错（GCC/Clang 容忍）。改为 `&cxx14::operator==` / `&cxx14::operator<`，由 `AddressTable` 字段函数指针类型消歧；库 `smart_ptr/**` 不改。
+
 - **未执行**：未做三机（三个编译环境）复测；未做独立 CMake/Ninja 全量 ctest（本机以等价严格档直编 + gtest 静态库链接运行覆盖全部 26 个既有/新增目标；1.1.8 基线 25/25 与构建系统未改）；未做 `-m32`/i386 探针（smart_ptr 1.1.9 声明/链接项无 32 位特有面，1.1.8 已有 `-m32` 对齐探针结论不回退）；未做覆盖率/变异（非本轮门禁）。
 - **跨模块**：未改 `detail/platform/**`、`tools/**`、`tests/CMakeLists.txt`、其它模块；GLOB 自动收拢新 2-TU 文件符合既有约定。未发现需 lead 处理的共享/跨模块问题。
 - **残留风险**：数组接管扩展与哈希对象是已登记 B 边界；`shared_ptr<T[]>` 接受 `unique_ptr<T[]>` 行为由 S6 既有测试 + 新 L4 负向/正向锁定；`_Sp_less` 自定义 `binary_function` 与锁池形态为既有实现边界，本轮不扩面。

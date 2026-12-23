@@ -146,13 +146,16 @@
 
 ## 8. 跨模块风险交接
 
+- **MSVC 测试可移植性（非库 P0）**：MSVC 宿主 `std::error_category::message(22)` 为小写 `"invalid argument"`，而 cxx14 走 `::std::strerror` 为 `"Invalid argument"`（与 GCC 6.4/glibc 一致）；`error_cxx14_link_odr_test` 的 message/what 断言改为固定 GCC 6.4 文本，不再对拍宿主 message（AppleClang 的 `std::system_error` 默认构造差异此前已移除）；库 `error/**` 不改。
+
 1. **`check_test_includes.py` 全仓 2 条 FAIL（functional 写域，非 error）**：`tests/cxx14/functional/functional_cxx14_decl_link_test_tu4.cpp:15` include `cxx14/functional/result_of.hpp`、`functional_cxx14_decl_link_test_tu5.cpp:15` include `cxx14/functional/reference_wrapper.hpp`（规则只允许伞头或模块聚合头）。属 functional worker 任务写域，error 模块 0 违规；已在本报告与回报 lead，请 functional owner 修正（不改该模块文件以免越界）。
 2. **CMake glob 发现时序**：`tests/CMakeLists.txt` 以 GLOB 收集 `<stem>_test_*.cpp`（未用 `CONFIGURE_DEPENDS`）；新增 2-TU 辅助文件后必须重新 configure 才进入构建（本轮独立构建已 reconfigure 验证；共享 build 如未 reconfigure 可能缺测，属构建使用注意，非库缺陷）。其余模块落盘后同理。
 3. **并发写域 / 新纪律**：本任务期间工作树含 concurrency/container/functional/iterator/smart_ptr/tuple/type_traits 等其它 worker 未提交改动；`error` 只依赖已提交 T0/T1（`966ce70c`）与自身源文件，`error` 测试不依赖其它模块实现；`error` 新测试与其它模块测试同台 ctest 全过（22/22 本模块，独立构建）。09:20 重启后按 lead 新规矩：本机所有编译/构建/ctest/负向/探针经 `flock /home/wpx/桌面/tmp/cxx14-build.lock` 串行、`≤ -j2`、只写 `桌面/tmp`、不跑全量构建。
 4. **GCC 6.4 路径勘误**：vendored 源实际在 `third_party/gcc-6.4/src/system_error.cc`（`src/` 下还有 `eh_ptr.cc`、`condition_variable.cc` 等），非 `src/c++11/`；已同步契约 §0/§17 与本报告；其它模块若引用同一路径请注意。
 5. **1.1.9 报告索引**：`docs/验证/1.1.9/README.md` 由 lead 收口回填本模块行与全量/三机数字；本报告不修改索引。
 6. **既有跨模块边界不回退**：`error`/`functional` placeholders 等 1.1.9 T0 已由 lead 提交 `966ce70c`；`-fno-exceptions` 延续 1.1.8 边界；三机/老编译器未在本机验证。
-7. **AppleClang/libc++（w118b-5 实机）**：`std::system_error` 无默认构造、libc++ 宿主 `std::` 对拍面小于 libstdc++；已按 §4 同步测试（删除 std 默认构造断言/对拍，保留 cxx14 默认构造与 `code().message()` 自洽断言）；本机无法执行 AppleClang，最终以 w118b-5 苹果机复跑为准。
+7. **MSVC x86 C4702（测试可移植性，最终提交 `85849fd7`）**：`error_linkage_odr_test`（348/368 行）与 `error_cxx14_link_odr_test`（762/782 行）在 `rethrow_exception`（`[[noreturn]]`）后写 `FAIL()`，MSVC x86 `/O2` 报 C4702→C2220；改为 `caught` 标志 + `catch (...)` 分支，语义保留；库不改；本机 g++/clang++ 严格档 2/2 PASS，x86 最终轮以三机报告为准。
+8. **AppleClang/libc++（w118b-5 实机）**：`std::system_error` 无默认构造、libc++ 宿主 `std::` 对拍面小于 libstdc++；已按 §4 同步测试（删除 std 默认构造断言/对拍，保留 cxx14 默认构造与 `code().message()` 自洽断言）；本机无法执行 AppleClang，最终以 w118b-5 苹果机复跑为准。
 
 ## 9. 未执行声明与结论
 

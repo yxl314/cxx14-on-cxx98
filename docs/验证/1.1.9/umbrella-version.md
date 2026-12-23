@@ -95,7 +95,7 @@
 - 结构（利用 `tests/CMakeLists.txt` 的 `<stem>_test_*.cpp` 自动链接规则；也为手写编译提供 3 TU 列表）：
   - `umbrella_linkage_test_shared.hpp`（48 行）：声明跨 TU 接口（`version_fn_type`、`platform_only_*`、`error_tu_*`），仅 include `<cxx14/error/error.hpp>` 供共享异常类型。
   - `umbrella_linkage_test_platform_only.cpp`（45 行）：仅 include `version.hpp` 与 `algorithm/algorithm.hpp`（纯平台链，不含 error/异常后端）；导出 `smart_ptr_module_version` 函数指针、`CXX14_VERSION_STRING`、`reverse({1,2,3})` 结果。
-  - `umbrella_linkage_test_error_tu.cpp`（76 行）：include 错误/函数式模块；导出 version 函数指针、`placeholders::_1`/`_29` 地址、`make_exception_ptr` 构造、`current_exception` 捕获、`rethrow_exception` 重抛值。
+  - `umbrella_linkage_test_error_tu.cpp`（75 行）：include 错误/函数式模块；导出 version 函数指针、`placeholders::_1`/`_29` 地址、`make_exception_ptr` 构造、`current_exception` 捕获、`rethrow_exception` 重抛值。
   - 主 TU 3 个 TEST：`UmbrellaLinkage.VersionFunctionHasSingleExternalAddressAcrossTUs`（两 TU 取 `&smart_ptr_module_version` 相等且调用返回 `"cxx14::smart_ptr 1.1.8 (pure C++98, ported from GCC 6.4 libstdc++)"`）、`UmbrellaLinkage.PlaceholdersAndExceptionPtrAreConsistentAcrossTUs`（`_1`/`_29` 跨 TU 地址唯一、`exception_ptr` 制造/复制/比较/重抛往返）、`UmbrellaLinkage.PlatformOnlyAndBackendTranslationUnitsLinkTogether`（纯平台 TU 与后端 TU 共同链接运行）。
 - 结果：g++/clang++ `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread` 均 3/3 PASS；`-flto -Wodr` 均 3/3 PASS、0 告警；`ctest` 目标 `cxx14_test_unit_cxx14_umbrella_linkage_test` PASS。
 
@@ -164,6 +164,8 @@
 | 探针：`abi/eh.hpp` 直含 | `eh_direct.cpp` 两编译器 | 2/2 编译运行 rc=0 |
 
 ## 8. 跨模块风险与遗留
+
+- **发布前 MSVC 测试可移植性修订（仅测试，不改库）**：MSVC x64 `/W4 /WX` 对 `umbrella_linkage_test_error_tu.cpp:73` 的 `return -2;` 报 `C4702`（`rethrow_exception` 为 `CXX14_NORETURN`，其后不可达）；已删除该不可达 return（各 catch 分支均返回；GCC/Clang 严格 C++98 编译通过）。同时 `typeindex_odr_link_test.cpp` 的 `hasher` 改值初始化、`error_linkage_odr_test.cpp` 的 `same_type::value` 改 `enum` 并在 `EXPECT_TRUE` 中显式 `!= 0`，以兼容 GCC 4.4.7/Clang 3.4.2；均为测试侧修订，契约 A/B 计数不变。
 
 - **error 模块（task-237 写域）**：B 方案后已重跑：`ctest` error 19/19、负向 error 26/26、purity 16/16、契约 5 项 PASS；error 模块的 `docs/test-contract/error.md` / 报告若需记录「平台层不再声明原语、ABI 只经 `abi/eh.hpp`」的边界，请 error worker/lead 按需引用本报告 B-15（本任务未改 error 写域文件）。
 - **w118b-6 独立复核（已完成，无阻断缺陷）**：独立复核（`/home/wpx/桌面/tmp/w118b6-review` + `cxx14-119-build-w118b6-review`）结论为 P0 修复通过：冻结 mtime 一致；旧头 `odr_a` 探针 plain/LTO 两编译器均失败 `undefined reference`、新头编译期报错；`include/` 中异常原语消费者仅 `error/exception.hpp`；3-TU 正测、LTO、ctest、负向 16/16、purity/includes/license/contract/platform/layer/error 回归（28 TEST、负向 26/26）与其本地 60/60、per-TU 76/76 一致。复核发现的报告文字问题（原语名单与 ABI 行号）已在本报告回修。
