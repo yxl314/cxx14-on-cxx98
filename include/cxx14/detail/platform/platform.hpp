@@ -14,7 +14,9 @@
 //   platform.hpp  本文件：detect + select/* + compiler 聚合 + os/backend glue
 //                 的总入口；旧宏兼容语义在此收口
 //   select/       platform_id / platform_traits / platform_backend /
-//                 exception_ptr_ops（局部 TMP 分发，只消费归一化宏/ID）
+//                 exception_ops（仅 exception_ptr_ops 模板前置声明；转发体与
+//                 特化在 abi/eh.hpp，1.1.9 起不再把 ABI 原语声明暴露给
+//                 platform-only TU；只消费归一化宏/ID）
 //   compiler/ os/ arch/ abi/   各轴后端（允许系统头/原始宏）
 //
 // 说明：本头聚合 compiler/* 归一化设施，并在**文件末尾**包含

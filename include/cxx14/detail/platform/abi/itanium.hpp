@@ -437,10 +437,12 @@ __host_exception_ptr_type(const void *__this)
 
 // 四、exception_ptr ABI 原语（Itanium EH 实现）
 //
-// select/exception_ops.hpp 声明接口、exception_ptr_ops<platform_id> 按
-// platform_id 转发；本后端是「当前 ABI」的实现。存储契约见
-// select/exception_ops.hpp 文件头：Itanium 后端的 storage 指向公开
-// exception_ptr 的 ABI 存储单元（单 void* 成员，对象地址 == 成员地址）。
+// 本后端是「当前 ABI」的原语实现：11 个 exception_ptr_abi_* 原语在本节前置声明
+// 并以 inline 定义（1.1.9 起原语声明不再出现在 platform-only 的
+// select/exception_ops.hpp；exception_ptr_ops 转发体与特化定义于 abi/eh.hpp，
+// 在 include 本后端之后可见）。存储契约见 select/exception_ops.hpp 文件头：
+// Itanium 后端的 storage 指向公开 exception_ptr 的 ABI 存储单元（单 void* 成员，
+// 对象地址 == 成员地址）。
 //
 // P17：唯一的公开 exception_ptr/nested_exception 壳在
 // <cxx14/error/exception.hpp>，壳内全部操作经 exception_ptr_ops 分发到本节
@@ -454,6 +456,20 @@ namespace platform
  * 地址；公开布局/ABI 与迁移前一致）。exception_ptr_ops 的 storage 契约见
  * select/exception_ops.hpp。 */
 typedef void *exception_ptr_abi_storage;
+
+/* 原语前置声明（1.1.9）：原语间互相调用，先集中声明；随后给出 inline 定义。
+ * 只在本后端头 + abi/eh.hpp 可见（platform-only 的 TU 不引入本后端）。 */
+inline void exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT;
+inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT;
+inline bool exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_rethrow(const void *__storage);
+inline const void *exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT;
 
 /* 置空（不释放旧值；storage 视为尚未持有引用）。 */
 inline void

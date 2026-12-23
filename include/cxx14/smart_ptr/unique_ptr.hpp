@@ -1161,8 +1161,7 @@ using std::size_t;
   // 私有顶层 detail adapter 引入。
   template<typename _Tp, typename _Dp>
     struct hash<unique_ptr<_Tp, _Dp> >
-      // 注：GCC 原版本行在此处继承 __hash_base<size_t, unique_ptr<...>>；
-      // 本库 hash 特化不依赖该基类成员 typedef，故不继承。
+    : public detail::container::__hash_base<size_t, unique_ptr<_Tp, _Dp> >
     {
       size_t
       operator()(const unique_ptr<_Tp, _Dp>& __u) const CXX14_DETAIL_NOEXCEPT

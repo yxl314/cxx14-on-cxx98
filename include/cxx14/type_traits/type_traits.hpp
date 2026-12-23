@@ -699,6 +699,10 @@ struct pointer_converts_to_voidp
 	static const bool value = sizeof(test(*static_cast<P *>(0))) == 1;
 };
 
+/* 类外定义（odr-use 链接期需要单一强符号；1.1.9 BUG-TT-017）。 */
+template <typename P>
+const bool pointer_converts_to_voidp<P>::value;
+
 /* 抽象类判定（按值构造/转换场景先分派，避免对抽象类直接实例化按值探针
    造成硬错误，BUG-TT-008/BUG-TT-010）。先 is_class 分派，绝不对非类类型
    实例化 is_abstract（is_abstract 要求完整类类型）。 */
@@ -1561,6 +1565,10 @@ struct is_function_size_probe
 
 	static const bool value = sizeof(test<T>(0)) == 1;
 };
+
+/* 类外定义（odr-use 链接期需要单一强符号；1.1.9 BUG-TT-017）。 */
+template <typename T>
+const bool is_function_size_probe<T>::value;
 
 template <typename T>
 struct is_function_dispatch
@@ -2562,6 +2570,10 @@ struct is_convertible_probe
 	static const bool value = sizeof(test(declval<From>())) == 1;
 };
 
+/* 类外定义（odr-use 链接期需要单一强符号；1.1.9 BUG-TT-017）。 */
+template <typename From, typename To>
+const bool is_convertible_probe<From, To>::value;
+
 /* 探针安全入口（1.1.2 左右值探针修复）：abominable（cv/ref 限定函数类型）
    作为转换源时 std::is_convertible 恒为 false；旧探针的 declval<From>() 对这种
    类型是硬错误（引用限定函数类型不能形成引用），故分派为假。 */
@@ -2616,6 +2628,10 @@ struct is_convertible_prvalue_probe
 
 	static const bool value = sizeof(test(make_rvalue())) == 1;
 };
+
+/* 类外定义（odr-use 链接期需要单一强符号；1.1.9 BUG-TT-017）。 */
+template <typename T, typename To>
+const bool is_convertible_prvalue_probe<T, To>::value;
 
 #if defined(CXX14_TT_CLASSIC)
 /* 右值源类别（0/1/2/3 见 is_convertible_rvalue_dispatch 注释）。C++98 里

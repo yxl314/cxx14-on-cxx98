@@ -81,9 +81,10 @@
 //     detail/container/tree.hpp 的 _M_*_tr 助手（B 类边界）。
 //
 // 分配器/比较器的 C++98 适配：`std::allocator<_Key>` → `detail::container::
-// allocator<_Key>`；`std::less<_Key>` → `detail::container::less<_Key>`（顶层
-// cxx14::less 由 smart_ptr 兼容层提供，容器聚合头在它之前被包含，故默认模板实参
-// 必须用 detail 层的同名设施；两者语义一致，见 docs/cxx14差分-02-STL.md §6）；
+// allocator<_Key>`；`std::less<_Key>` → `cxx14::less<_Key>`（1.1.9 起 cxx14::less
+// 主模板定义在容器支撑层 detail/container/functional.hpp，是唯一实体；
+// detail::container::less / cxx14::container::less 为同一实体别名，默认模板实参
+// 与 GCC 6.4 的 std::less 同型）；
 // `GCC 的 __alloc_traits` → `detail::container::__alloc_traits`，
 // `__alloc_traits<A>::rebind<U>::other` → `__alloc_rebind<A, U>::type`；
 // `_Identity<value_type>` 复用 detail/container/hashtable_policy.hpp 的同名设施
@@ -142,7 +143,7 @@ namespace cxx14
    *  called (*_unique versus *_equal, same as the standard).
   */
   template<typename _Key,
-	   typename _Compare = detail::container::less<_Key>,
+	   typename _Compare = cxx14::less<_Key>,
 	   typename _Alloc = detail::container::allocator<_Key> >
     class multiset
     {

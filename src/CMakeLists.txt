@@ -21,10 +21,11 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT CXX14_ROOT_BOOTSTR
   return()
 endif()
 
-# 库本体：header-only 主体 + 唯一实现 TU（版本标识 libs.cpp）。
+# 库本体：header-only 主体 + 唯一实现 TU（版本标识与 placeholders::_1.._29 外部定义）。
 #
 # 构建只要求支持 C++98 的编译器，不使用 -nostdinc++，也不依赖第三方头文件树。
-# 本目标提供统一的 include 路径/线程/原子依赖，模块接口目标与测试都从它继承。
+# 本目标提供统一的 include 路径/线程/原子依赖，模块接口目标与测试都从它继承；
+# 使用 cxx14::placeholders 的下游需要链接本库目标（标准要求占位符外部链接）。
 add_library(cxx14_smart_ptr STATIC "${CMAKE_CURRENT_SOURCE_DIR}/libs.cpp")
 if(NOT CXX14_OLD_CMAKE)
   add_library(cxx14::smart_ptr ALIAS cxx14_smart_ptr)

@@ -319,6 +319,53 @@ template<typename _Alloc, typename _Up>
   template<typename _Tp, typename _Del>
     class unique_ptr;
 
+  // 1.1.9 P0-3（LWG 2399）：shared_ptr / __shared_ptr 的 unique_ptr 接管构造
+  // 仅当 unique_ptr<Y, D>::pointer 可隐式转换为 element_type* 时参与重载决议。
+  // GCC 6.4 用类模板默认实参 `= _Convertible<typename unique_ptr<...>::pointer>`；
+  // C++98 函数模板不能带默认模板实参，故用“默认标签形参”承载 enable_if
+  // （与 shared_ptr.hpp 的 __sp_convertible_enable 同一手法）。
+  // 数组形态按 remove_extent<_Tp>::type*（element_type*）判断：本库的
+  // shared_ptr<T[]> 接受 unique_ptr<T[]> 属既有扩展（GCC 6.4 以 _Tp* 指向
+  // 数组类型作判断，会拒绝该数组形态）。
+  //
+  // F3：标签默认构造私有（仅构造这些默认实参的 friend 可造），拷贝构造公开
+  // （AppleClang 严格 C++98 要求按值传递的默认实参临时量可拷贝）。越权调用
+  // `shared_ptr<T> sp(cxx14::move(u), {})`（以及 __shared_ptr 同形态）里 `{}`
+  // 无法默认构造标签，重载不可行，与旧 1.1.8、GCC 6.4 和宿主 std 的拒绝面一致。
+  // 前置声明不带默认实参；默认实参仍留在下方 __shared_ptr / shared_ptr 声明处
+  // （先声明不带默认、后声明补默认，C++98/C++14 均合法）。
+  template<typename _Tp>
+    class shared_ptr;
+
+  template<typename _Tp, _Lock_policy _Lp>
+    class __shared_ptr;
+
+  namespace detail { namespace smart_ptr {
+  struct __sp_unique_ptr_tag
+  {
+  private:
+    __sp_unique_ptr_tag() CXX14_DETAIL_NOEXCEPT { }
+
+  public:
+    __sp_unique_ptr_tag(const __sp_unique_ptr_tag&) CXX14_DETAIL_NOEXCEPT { }
+
+    template<typename _Tp>
+      friend class ::cxx14::shared_ptr;
+
+    template<typename _Tp, _Lock_policy _Lp>
+      friend class ::cxx14::__shared_ptr;
+  };
+
+  template<typename _Up, typename _Del, typename _Tp>
+  struct __sp_unique_ptr_convertible_enable
+    : ::cxx14::enable_if<
+        ::cxx14::is_convertible<
+          typename unique_ptr<_Up, _Del>::pointer,
+          typename remove_extent<_Tp>::type*>::value,
+        __sp_unique_ptr_tag>
+  { };
+  } }
+
 
  /**
    *  @brief  Exception possibly thrown by @c shared_ptr.
@@ -1455,7 +1502,10 @@ template<typename _Alloc, typename _Up>
 
       // If an exception is thrown this constructor has no effect.
       template<typename _Tp1, typename _Del>
-	__shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
+	__shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r,
+		     typename ::cxx14::detail::smart_ptr::__sp_unique_ptr_convertible_enable<
+		       _Tp1, _Del, _Tp>::type
+		     = ::cxx14::detail::smart_ptr::__sp_unique_ptr_tag())
 	: _M_ptr(__r.get().get()), _M_refcount()
 	{
 	  typename remove_extent<_Tp1>::type* __raw = _S_raw_ptr(__r.get().get());

@@ -1,7 +1,7 @@
 # cxx14_on_cxx98 —— 顶层 CMake 入口（标准化模块化布局：目录即模块）
 #
 #   include/cxx14/<module>/  17 个公开模块（模块目录自带 CMakeLists.txt → 接口目标）
-#   src/                     库实现（header-only 主体之外的唯一 TU：libs.cpp）
+#   src/                     库实现（header-only 主体之外的唯一 TU：libs.cpp；版本标识 + placeholders 外部定义）
 #   tests/                   全部测试与门禁（唯一 tests/CMakeLists.txt）
 #   third_party/             vendored 资产（googletest 1.8.1 / GCC 6.4 基线）
 #

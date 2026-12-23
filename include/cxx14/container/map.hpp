@@ -110,7 +110,7 @@ using ::std::ptrdiff_t;
  *  called (*_unique versus *_equal, same as the standard).
  */
 template<typename _Key, typename _Tp,
-	 typename _Compare = detail::container::less<_Key>,
+	 typename _Compare = cxx14::less<_Key>,
 	 typename _Alloc = detail::container::allocator<pair<const _Key, _Tp> > >
   class map
   {

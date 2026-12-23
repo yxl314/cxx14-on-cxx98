@@ -645,6 +645,20 @@ __addressof(_Tp &__r)
       reverse_iterator(const reverse_iterator& __x)
       : current(__x.current) { }
 
+      // 1.1.9（声明与链接）：C++11+ 显式默认化同型拷贝赋值（= default）。
+      //   * 与 GCC 6.4 的隐式逐成员赋值语义等价：平凡（trivial）、noexcept；
+      //     1.1.5 结论（拷贝构造非 noexcept）与 1.1.6 非 constexpr 面保持不变。
+      //   * 保留用户提供的拷贝构造时，隐式拷贝赋值在宿主严格档被判弃用
+      //     （GCC: -Wdeprecated-copy；Clang: -Wdeprecated-copy-with-user-
+      //     provided-copy），C++14 消费方 `a = b` 在 -Werror 下编译失败；
+      //     显式默认化后告警消失且平凡性/异常规范不变（现代 libstdc++ 同样
+      //     显式 `operator=(const reverse_iterator&) = default`）。
+      //   * C++98 不声明：隐式逐成员赋值天然平凡、无该诊断（1.1.3 同型先例）。
+#if CXX14_TT_CXX11
+      reverse_iterator&
+      operator=(const reverse_iterator&) = default;
+#endif
+
       /**
        *  A %reverse_iterator across other types can be copied if the
        *  underlying %iterator can be converted to the type of @c current.
@@ -1582,6 +1596,16 @@ __addressof(_Tp &__r)
       /// Copy constructor.
       ostream_iterator(const ostream_iterator& __obj)
       : _M_stream(__obj._M_stream), _M_string(__obj._M_string)  { }
+
+      // 1.1.9（声明与链接）：同 reverse_iterator——C++11+ 显式默认化同型拷贝
+      // 赋值（= default；与 GCC 6.4 隐式逐成员赋值等价：平凡、noexcept），
+      // 消除「用户提供拷贝构造 + 隐式拷贝赋值」在宿主严格档触发的
+      // -Wdeprecated-copy / -Wdeprecated-copy-with-user-provided-copy；
+      // C++98 不声明，保留隐式逐成员赋值（天然平凡、无该诊断）。
+#if CXX14_TT_CXX11
+      ostream_iterator&
+      operator=(const ostream_iterator&) = default;
+#endif
 
       /// Writes @a value to underlying ostream using operator<<.  If
       /// constructed with delimiter string, writes delimiter to ostream.

@@ -56,7 +56,10 @@ struct cv_status
 {
   enum _enum { no_timeout, timeout };
 
-  CXX14_DETAIL_CONSTEXPR cv_status(_enum __e = no_timeout) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  // 值初始化口径同 GCC 6.4 `enum class cv_status`：`cv_status()`/`cv_status{}`/
+  // 默认初始化均为值 0（no_timeout）；带值构造只接受 _enum。
+  CXX14_DETAIL_CONSTEXPR cv_status() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
+  CXX14_DETAIL_CONSTEXPR cv_status(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
   CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;

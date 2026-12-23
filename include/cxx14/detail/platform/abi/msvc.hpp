@@ -51,8 +51,9 @@
 #include <typeinfo>
 #include <utility>
 
-/* ABI 操作原语接口 + exception_ptr_ops 分发（select/exception_ops.hpp 经
- * platform.hpp 引入；这里显式 include 以说明依赖）。 */
+/* 1.1.9：exception_ptr 原语声明/定义在本后端头；exception_ptr_ops 转发体与
+ * 特化在 abi/eh.hpp（include 本头之后）。这里显式 include select/exception_ops.hpp
+ * 仅为保留 exception_ptr_ops 模板前置声明（与 platform.hpp 路径一致）。 */
 #include <cxx14/detail/platform/select/exception_ops.hpp>
 
 namespace cxx14
@@ -263,10 +264,24 @@ exception_type_of(const ::std::exception_ptr &__ep) CXX14_DETAIL_NOEXCEPT
  * exception_ptr_ops 的 storage 契约见 select/exception_ops.hpp。 */
 typedef ::std::exception_ptr exception_ptr_abi_storage;
 
-// 三、exception_ptr ABI 原语（MSVC EH 实现；select/exception_ops.hpp 接口）
+// 三、exception_ptr ABI 原语（MSVC EH 实现）
 //
+// 1.1.9 起原语声明与 inline 定义只在本后端头（及 abi/eh.hpp 的转发体）可见；
+// select/exception_ops.hpp 仅保留 exception_ptr_ops 模板前置声明。先集中前置
+// 声明（原语间互相调用），随后逐个 inline 定义。
 // 存储契约：storage 指向公开壳的 exception_ptr_abi_storage（= 宿主 std::exception_ptr）；
 // 生命周期/引用计数/重抛全部委托 vcruntime，本库不碰 SEH 内部状态。
+inline void exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_copy(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_assign(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_move(void *__dst, const void *__src) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_destroy(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_swap(void *__lhs, void *__rhs) CXX14_DETAIL_NOEXCEPT;
+inline bool exception_ptr_abi_equal(const void *__lhs, const void *__rhs) CXX14_DETAIL_NOEXCEPT;
+inline bool exception_ptr_abi_to_bool(const void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_current(void *__storage) CXX14_DETAIL_NOEXCEPT;
+inline void exception_ptr_abi_rethrow(const void *__storage);
+inline const void *exception_ptr_abi_type(const void *__storage) CXX14_DETAIL_NOEXCEPT;
 inline void
 exception_ptr_abi_create(void *__storage) CXX14_DETAIL_NOEXCEPT
 {

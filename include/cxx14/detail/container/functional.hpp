@@ -36,10 +36,11 @@
 // 来源（GCC 6.4 libstdc++，third_party 只读参考）：bits/stl_function.h
 //
 // C++98 改造约定：
-//   - namespace std → cxx14::detail::container（**全部函数对象都放这个命名
-//     空间**：cxx14 顶层的 `less` 唯一实体在 functional 模块，
-//     为不重复定义，顶层只对无冲突的名字做 using 引入，`less` 留在 detail；
-//     冲突点与整合建议见 docs/cxx14差分-02-STL.md §6）。
+//   - namespace std → cxx14::detail::container（普通函数对象放这个命名空间，
+//     顶层对无冲突的名字做 using 引入）。
+//   - 1.1.9 起 `less` 主模板统一在 cxx14 顶层定义（见下方），容器侧仅
+//     `using ::cxx14::less;`；map/multimap/set/multiset/priority_queue 默认
+//     比较器与公开 `cxx14::less` 为同一实体（对齐 GCC 6.4 的 std::less）。
 //   - C++11 的透明函数对象（less<void> 等）不实现。
 //   - C++17 废弃接口**不实现**：unary_function/binary_function 基类、
 //     bind1st/bind2nd/binder1st/binder2nd、not1/not2、pointer_to_unary_function/
@@ -48,6 +49,28 @@
 
 namespace cxx14
 {
+
+// cxx14::less：GCC bits/stl_function.h 第 381-405 行主模板逐段改造。
+// C++14 透明比较器契约（docs/test-contract/functional.md #2）：主模板带
+// `= void` 默认实参，使 `cxx14::less<>` 在 C++98/11/14 下都合法；空模板
+// 实参由 function_objects.hpp 的 less<void> 特化提供透明语义，非空实参仍走
+// 同质比较。1.1.9 从 functional/function_objects.hpp 迁到此处统一实体：
+// 容器默认比较器、smart_ptr 的 less 偏特化与公开 cxx14::less 不再分裂；
+// detail::container 与 cxx14::container 通过 using 引用同一实体。
+template <typename _Tp = void>
+struct less
+{
+	typedef _Tp first_argument_type;
+	typedef _Tp second_argument_type;
+	typedef bool result_type;
+
+	CXX14_DETAIL_CONSTEXPR bool
+	operator()(const _Tp &__x, const _Tp &__y) const
+	{
+		return __x < __y;
+	}
+};
+
 namespace detail
 {
 namespace container
@@ -137,20 +160,8 @@ struct negate
 	}
 };
 
-// 比较运算（less 放 detail：顶层被 smart_ptr 兼容层占用，见文件头）
-template <typename _Tp>
-struct less
-{
-	typedef _Tp first_argument_type;
-	typedef _Tp second_argument_type;
-	typedef bool result_type;
-
-	CXX14_DETAIL_CONSTEXPR bool
-	operator()(const _Tp &__x, const _Tp &__y) const
-	{
-		return __x < __y;
-	}
-};
+// 1.1.9：less 主模板统一在 cxx14 顶层；容器支撑层与容器公开命名空间引用同一实体。
+using ::cxx14::less;
 
 // C++14 透明比较器：主模板带 `= void` 默认实参，`cxx14::greater<>` 等合法；
 // 空实参由 function_objects.hpp 的 <T>void 特化提供透明语义（equal_to/not_equal_to/
@@ -349,7 +360,7 @@ struct identity
 } // namespace container
 } // namespace detail
 
-// 顶层引入（`less` 除外：顶层 cxx14::less 由 smart_ptr 兼容层提供）
+// 顶层引入（`less` 已由上方 cxx14 顶层主模板提供，不在此重复 using）
 using detail::container::bit_and;
 using detail::container::bit_not;
 using detail::container::bit_or;

@@ -195,6 +195,13 @@ TEST(SpecialMembers, StreamIteratorCopySemantics)
   *output_copy = 5;
   EXPECT_EQ("5", output.str());
 
+  // 1.1.9：ostream_iterator 同型拷贝赋值（C++98 隐式逐成员赋值；C++14 档由
+  // 头文件显式默认化，二者语义一致）——分隔符与流指针随源对象复制。
+  cxx14::ostream_iterator<int> output_delimited(output, ",");
+  output_first = output_delimited;
+  *output_first = 6;
+  EXPECT_EQ("56,", output.str());
+
   // istreambuf_iterator：拷贝构造/赋值可用，相等语义保持。
   ::std::istringstream buffer_input("Z");
   cxx14::istreambuf_iterator<char> buffer_first(buffer_input);
@@ -331,11 +338,18 @@ TEST(SpecialMembers, CopyableNoDeletedMembers)
         cxx14::back_insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<
+        cxx14::front_insert_iterator< host_int_vector > >::value));
+  EXPECT_TRUE(
+    (cxx14::is_copy_assignable<
         cxx14::insert_iterator< host_int_vector > >::value));
   EXPECT_TRUE(
     (cxx14::is_copy_assignable<cxx14::istream_iterator<int> >::value));
   EXPECT_TRUE(
+    (cxx14::is_copy_assignable<cxx14::ostream_iterator<int> >::value));
+  EXPECT_TRUE(
     (cxx14::is_copy_assignable<cxx14::istreambuf_iterator<char> >::value));
+  EXPECT_TRUE(
+    (cxx14::is_copy_assignable<cxx14::ostreambuf_iterator<char> >::value));
 }
 
 // CONTRACT: iterator:12

@@ -71,7 +71,7 @@ using ::std::ptrdiff_t;
  *  内部树数据与 map 相同，区别只在树函数调用（*_equal vs *_unique）。
  */
 template<typename _Key, typename _Tp,
-	 typename _Compare = detail::container::less<_Key>,
+	 typename _Compare = cxx14::less<_Key>,
 	 typename _Alloc = detail::container::allocator<pair<const _Key, _Tp> > >
   class multimap
   {

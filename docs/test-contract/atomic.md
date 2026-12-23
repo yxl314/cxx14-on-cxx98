@@ -7,18 +7,19 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `atomic`（聚合头 `#include <cxx14/atomic/atomic.hpp>`） |
-| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2764 行）；共 **1** 个公开头（排除 `detail/`；合计 2764 行） |
+| 公开头文件 | `include/cxx14/atomic/atomic.hpp`（2769 行）；共 **1** 个公开头（排除 `detail/`；合计 2769 行） |
 | 标准依据 | C++14 **[atomics.types.generic]** 29.5、**[atomics.types.operations]** 29.6、**[atomics.flag]** 29.7、**[atomics.fences]** 29.8（本库 C 类不提供）、**[atomics.order]** 29.3（C 类）、**[atomics.lockfree]** 29.4；GCC 6.4 libstdc++ `<atomic>`/`bits/atomic_base.h` 的 C++14 分支语义；cppreference `std::atomic` C++14 页面 |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md`、`docs/API分析/02-atomic.md`（单序政策与后端矩阵） |
-| 测试目录 | `tests/unit/atomic/`（14 个 TU / 75 个 TEST）；`tests/cxx14/atomic/`（5 个 TU / 20 个 TEST，C++14 标准模式对拍）；`tests/negative/atomic/`（23 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/atomic/`（14 个 TU / 75 个 TEST）；`tests/cxx14/atomic/`（7 个 TU / 25 个 TEST，C++14 标准模式对拍；含 2-TU 声明/链接/ODR 目标 `atomic_cxx14_linkage_test.cpp` + `_tu2.cpp`）；`tests/negative/atomic/`（24 条负向用例）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.8 当前快照**：契约 55 行（A 32 / B 11 / C 8 / D 4；含 §1.8 兼容设施 5 行 A27–A31，不含兼容 50 行 = A27/B11/C8/D4；1.1.8 增 B9–B11 共 3 行）；`tests/unit/atomic/` 14 个 TU / 75 TEST；`tests/cxx14/atomic/` 5 个 TU / 20 TEST；负向 23 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
+| 完成状态 | **1.1.9 当前快照**：§1 A/B/C/D 56 行（A 33 / B 11 / C 8 / D 4；含 §1.8 兼容设施 5 行 A27–A31，不含兼容 51 行 = A28/B11/C8/D4；1.1.8 增 B9–B11 共 3 行，1.1.9 增 A33 共 1 行）＋ §1.11 1.1.9 B 类边界 2 行（B12–B13，不计入 §1 合计）= 逻辑 58 行；`tests/unit/atomic/` 14 个 TU / 75 TEST；`tests/cxx14/atomic/` 7 个 TU / 25 TEST（含 2-TU 链接目标）；负向 24 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module atomic`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module atomic --gate` 输出为准 |
 | 1.1.6 变更 | `A-ATOMIC-1.1.6-001`：14 个公开值构造（bool/指针/12 整型）+ 2 个公开兼容基类值构造 + 私有指针基类 `_M_type_size` 加 `CXX14_DETAIL_CONSTEXPR`；新增 `tests/cxx14/atomic/atomic_cxx14_constexpr_test.cpp`（2 TEST / 39 `static_assert`）；详见 `docs/验证/1.1.6/atomic.md` |
 | 1.1.8 变更 | 标准属性 / 对齐 / TLS 只读审计：`include/cxx14/atomic/**` **未改**（1.1.6 MSVC x86 8 字节原子对齐/constexpr 修复保持）；标准属性零消费点（B10）、对齐 `_S_alignment`/over-aligned/operator new 边界（B11）、TLS 载体边界（B9）登记；新增 `tests/cxx14/atomic/atomic_cxx14_attrs_align_tls_test.cpp`（6 TEST / 3 个 `CONTRACT:` 标记 B9–B11）与 2 条 C++14 负向（§3 #19–#20）；详见 `docs/验证/1.1.8/atomic.md` |
+| 1.1.9 变更 | 声明与链接（跨 TU / ODR / 可见性）审计：**P0-1** `atomic.hpp` 的 `using namespace detail::atomic_builtin_shim;` 由 `cxx14` 顶层移入 `detail` 作用域（`!CXX14_HAS_ATOMIC_BUILTINS` 下 17 个内部 shim 名不再泄漏为 `cxx14::NAME`；头 2764→2769 行）；新增 2-TU 声明/链接/ODR 测试（`atomic_cxx14_linkage_test.cpp` + `_tu2.cpp` + 共享头，5 TEST / 53 字段地址表，且流水线与后端无关）与负向 #21；B12（shim 可见性，P0-1 修复锁定）、B13（全局 `__cxx14_futex_ll` 遗留，跨模块）登记；详见 `docs/验证/1.1.9/atomic.md` |
 | 1.1.7 变更 | virtual / override / final 只读审计：`include/cxx14/atomic/**` **未改**（`atomic.hpp` 源码 0 处 `virtual`/`override`/`final`，无用户声明虚析构，无多态类，13 条公开非虚继承边；1.1.6 MSVC x86 constexpr 修复未回退）；新增 `tests/cxx14/atomic/atomic_cxx14_virtual_final_test.cpp`（3 TEST / 90 处 `static_assert`）、`tests/unit/atomic/atomic_virtual_final_test.cpp`（3 TEST，C++98）、负向 5 条（§3 #14–#18）；详见 `docs/验证/1.1.7/atomic.md` |
 | 背景（为什么重写） | 旧测试分支覆盖≠行为正确（曾逃逸有符号 `++/--/+=/-=` 回绕 UB、`-m32` 宏与 `is_lock_free()` 不一致、sync 后端非原子 load/store 等缺陷）；本轮重写补语义维度（回绕返回值、宏/运行期一致性、三后端同断言、`-m32`、UBSan/TSan） |
 
-**A/B/C/D 计数**：A 类 32 行、B 类 11 行、C 类 8 行、D 类 4 行（共 55 行；其中 §1.8 兼容设施 5 行 A27–A31 不计 C++14 面；不含兼容 50 行 = A27/B11/C8/D4）。
+**A/B/C/D 计数**：A 类 33 行、B 类 11 行、C 类 8 行、D 类 4 行（共 56 行；其中 §1.8 兼容设施 5 行 A27–A31 不计 C++14 面；不含兼容 51 行 = A28/B11/C8/D4；1.1.9 增 A33）；另 §1.11 1.1.9 B 类边界 2 行（B12–B13，不计入 §1 合计；逻辑合计 58 行）。
 
 ---
 
@@ -138,6 +139,23 @@
 | D3 | `ATOMIC_FLAG_INIT` | D | C++20 移除；本库 flag 默认 clear（B2） | `tests/negative/atomic/neg_atomic_flag_init_not_provided.cpp` |
 | D5 | 拷贝构造 / 拷贝赋值 | D（标准要求不可拷贝） | [atomics.types.operations]：atomic 不可拷贝 | `tests/negative/atomic/neg_copy_constructor_private.cpp` |
 
+### 1.10 1.1.9 声明与链接（跨 TU / ODR；A33）
+
+> 口径：`接口属性审查范围.md` §6、`docs/1.1.9计划书.md`；逐项证据见 `docs/验证/1.1.9/atomic.md`。
+
+| # | 接口/语义 | 类 | 标准条款/依据 | 声明/链接要求 | 测试用例/证据 |
+|---|---|---|---|---|---|
+| A33 | 跨 TU 声明一致性与 ODR（2-TU） | A | [basic.def.odr]、[dcl.fct.spec] inline、模板弱符号 | 公开头内类模板/成员模板/内联函数/类模板静态成员均为 inline/弱定义，无强符号冲突；2 个 TU 各自取地址/成员指针/调用内联流水线：53 个地址字段（49 个函数/成员指针 + 4 个共享对象指针）逐项相等，流水线结果一致，共享对象（`shared_counter`/`shared_const`/`shared_target`/`shared_raw`）跨 TU 地址唯一且写入互见；公开头无匿名命名空间、`extern "C"`、`extern template`、显式实例化、`friend` 注入、命名空间级静态数据；`spinlock_pool<Tag>::locks_` 为类模板静态成员（类外定义，弱 COMDAT）；`nm` 无重复强符号 | `cxx14/atomic/atomic_cxx14_linkage_test.cpp:TEST(AtomicLinkageCxx14Test, AddressTableMatchesAcrossTranslationUnits)`、`...PipelineMatchesAcrossTranslationUnits`、`...SharedObjectAddressesAreIdenticalAcrossTranslationUnits`、`...CrossTranslationUnitWritesAreObservable`、`...FutexOperationsAcrossTranslationUnits`（共享头 `atomic_cxx14_linkage_shared.hpp` + 第二 TU `atomic_cxx14_linkage_test_tu2.cpp`）；`docs/验证/1.1.9/atomic.md` §2/§3 |
+
+### 1.11 1.1.9 声明与链接 B 类边界（task-227）
+
+> 逐条登记、不判缺陷；不计入 §1 的 56 行 A/B/C/D（逻辑合计 58 行）。表头含「契约点」，由 `check_contract_refs.py` 计为 B 边界行；公开面/可见性负向锁定见 §3 #21。
+
+| # | 契约点 | 类 | 标准条款/依据 | 语义/边界 | 测试证据 |
+|---|---|---|---|---|---|
+| B12 | 公开头可见性：内部 shim 名不泄漏（P0-1 已修） | B | [basic.lookup]、命名空间作用域；公开面分类（§1.8 内部/兼容名不进入 `cxx14::`，1.0.3 收缩口径） | `detail::atomic_builtin_shim` 的 17 个内部 shim 名（`CXX14_ATOMIC_LOAD_N_SHIM`/`STORE_N`/`COMPARE_EXCHANGE_N` 等）仅应在 `detail` 作用域内按名可见；旧 `atomic.hpp:1044` 的 `using namespace detail::atomic_builtin_shim;` 位于 `cxx14` 顶层，`!CXX14_HAS_ATOMIC_BUILTINS`（MSVC 默认后端/无 `__atomic_*` 内建老编译器/显式 `-DCXX14_HAS_ATOMIC_BUILTINS=0`）下 17 名可经 `cxx14::NAME` 查到；1.1.9 将 using-directive 移入 `namespace detail`（`atomic.hpp:1047`；`detail` 闭合移到 `#endif` 后），默认与回退配置下 `cxx14::NAME` 均不可查。`cxx14::detail::atomic_builtin_shim::*` 仍属 detail 内部名，不承诺公开面（非 A 类标准语义等价项） | 负向 `tests/negative/atomic/neg_atomic_shim_names_not_leaked.cpp`（#21；默认与 `-DCXX14_HAS_ATOMIC_BUILTINS=0` 两配置、g++/clang++ 均按期望编译失败）；`docs/验证/1.1.9/atomic.md` §2/§3 |
+| B13 | 全局作用域遗留 typedef `__cxx14_futex_ll`（跨模块兼容名） | B | 跨模块遗留（非 C++14 公开面）；`include/cxx14/detail/atomic/atomic_futex.hpp:63` | 该头在**全局作用域** `typedef ::cxx14::detail::atomic_futex_platform::futex_ll __cxx14_futex_ll;`（注释称既有测试引用，实测 `tests/`、`docs/` 0 命中），被 `include/cxx14/concurrency/future.hpp:728,749` 使用；`include/` 内唯一全局作用域声明（其余公开头/`detail/atomic` 无全局注入）；改需同批改 concurrency 写域，1.1.9 登记不改并报 lead | —（跨模块遗留登记；`docs/验证/1.1.9/atomic.md` §5/§8） |
+
 ---
 
 ## 2. oracle 双标准差分清单
@@ -148,7 +166,7 @@
 ## 3. 负向测试清单（全部 `NEG-EXPECT` 措辞无关 + `NEG-LINE`）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module atomic --cxx g++`
-> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 23 个源文件，下表登记主要契约点（既有 21 条 + 1.1.8 新增 #19–#20；另 3 个既有兼容/访问控制负向文件见 §1.8/历史节）。
+> 结果以脚本实测为准；当前 `tests/negative/atomic/` 含 24 个源文件，下表登记主要契约点（既有 21 条 + 1.1.8 新增 #19–#20 + 1.1.9 新增 #21；另 3 个既有兼容/访问控制负向文件见 §1.8/历史节）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（摘要） | 期望 |
 |---|---|---|---|---|
@@ -172,6 +190,7 @@
 | 18 | 1.1.7 `final` 语言语义：含 atomic 成员的 `final` 用户类不可派生（C++14 关键字语义，非库面） | `neg_atomic_final_holder_derivation.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
 | 19 | 1.1.8 对齐上界（B11）：标准原子类型自然对齐不越过 `max_align_t`（非 over-aligned） | `neg_atomic_not_overaligned.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
 | 20 | 1.1.8 对齐下界/i386 ABI（B11）：`atomic<long long>` 对齐不弱于 GCC 6.4 `_S_alignment = max(sizeof, alignof)`（8） | `neg_atomic_alignment_not_weakened.cpp` | 同上 | 编译失败 |
+| 21 | 1.1.9 公开面/可见性（B12，P0-1 修复锁定）：内部 shim 名 `CXX14_ATOMIC_LOAD_N_SHIM` 不得经 `cxx14::` 限定查到（默认配置与 `-DCXX14_HAS_ATOMIC_BUILTINS=0` 回退配置均拒） | `neg_atomic_shim_names_not_leaked.cpp` | `no member named\|is not a member\|has not been declared\|not declared\|does not name a type\|undeclared` | 编译失败（`NEG-STD: c++14`） |
 
 ---
 
@@ -232,15 +251,16 @@
 ## 7. 完成核对清单
 
 - [x] 公开头每个公开名字在契约表有行：`atomic<T>` 泛型（C6）、bool/12 整型/指针特化（A1–A15）、`atomic_flag`（A16）、自由函数 8 类（A17–A22）、43 个别名（§1.5）、10 个锁宏（A9）、非标准兼容设施 5 项（§1.8）、C/D 类 13 项（§1.9）
-- [x] A 类等价验证；B 类边界（B1–B11）已登记并测试/说明；C/D 类有 23 条负向用例（1.1.7 新增 5 条见 §3 #14–#18；1.1.8 新增 2 条见 §3 #19–#20）
-- [x] 每契约簇有 gtest 断言（unit 75 TEST + cxx14 20 TEST；无恒真、无运行时跳过、无 detail include）
+- [x] A 类等价验证；B 类边界（B1–B11 + 1.1.9 §1.11 B12–B13）已登记并测试/说明；C/D 类与边界锁定有 24 条负向用例（1.1.7 新增 5 条见 §3 #14–#18；1.1.8 新增 2 条见 §3 #19–#20；1.1.9 新增 1 条见 §3 #21）
+- [x] 每契约簇有 gtest 断言（unit 75 TEST + cxx14 25 TEST，含 2-TU 链接 5 TEST；无恒真、无运行时跳过、无 detail include）
 - [x] oracle 双标准差分 18/18 两侧一致；已知差异/平台量口径写明
 - [x] 覆盖率 `--module atomic --gate` **PASS**（line 406/406、branch 127/127、raw 146/352；27 条 always_inline 伪影例外逐条登记）
 - [x] mutation **4/4 断言级 KILLED**（回绕/is_lock_free/指针单位/flag 返回值）
-- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.8 当前：unit 14 + std14 5 = 19，以集成实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
+- [x] `ctest -L cxx14_module_atomic` 全绿（历史 14/14；1.1.8：unit 14 + std14 5 = 19；1.1.9 当前：unit 14 + std14 6 = 20，`ctest -R "cxx14_test_(cxx14_atomic|unit_atomic)"` 20/20 Passed，以实际输出为准）；`test_purity` PASS；0 告警（`-std=c++98 -Wall -Wextra -pedantic`）
 - [x] 三后端矩阵、UBSan 6 格、TSan 0 race、ASan 0 error/leak、-m32 复核（报告 §6）
 - [x] 未解决项/新发现缺陷登记：`test-rewrite-atomic.md`（git 历史归档）§6 + `test-found-bugs.md`（git 历史归档；B4 sync/-m32 宏-运行期不一致，边界登记；当前测试不判红）
 - [x] 1.1.8 标准属性 / 对齐 / TLS 只读审计：P0=0（库头 0 改动）；B9–B11 登记；新 C++14 TU（6 TEST）+ 2 条 C++14 负向；详见文末「1.1.8 标准属性 / 对齐 / TLS 审查」与 `docs/验证/1.1.8/atomic.md`
+- [x] 1.1.9 声明与链接（跨 TU / ODR / 可见性）审查：P0-1（shim 名泄漏）已修；P2：新增 2-TU 链接测试（5 TEST）+ 1 条 C++14 负向；B12–B13 登记；详见文末「1.1.9 声明与链接审查」与 `docs/验证/1.1.9/atomic.md`
 
 ---
 
@@ -325,3 +345,26 @@
 - **未执行（留 lead 集成轮）**：全量 `ctest`/`build-1.1.8`；MSVC 多机矩阵（1.1.6 x86 8 字节 load 修复仅源码未改确认）；`-m32` 完整 gtest 套件（仅探针）；TSan/UBSan/ASan 复跑、覆盖率、mutation；GCC 6.4 实机（仅源码对照）。
 - **B 边界 / 残余风险**：B9（TLS 载体/无公开 TLS API）、B10（标准属性零消费点）、B11（对齐：`CXX14_ALIGNED_TYPE` 保留 GNU 扩展、C++14 无 aligned-new、`atomic_flag` 无 `alignas`、`atomic<bool>/<T*>` 组合结构）均已在 §1.7 登记；`attributes.hpp` 标准拼写映射属 T0/lead 写域未改，若 lead 调整需重跑本模块探针/测试；残余风险低，新 TU 与 #19/#20 已锁定对齐上下界与公开面可用性。
 - 报告：`docs/验证/1.1.8/atomic.md`（9 节：摘要、口径、三族明细、P0/P1/P2、契约同步、真实命令结果、跨模块风险、文件清单、结论）；1.1.6/1.1.7 历史报告保留不回改。
+
+---
+
+## 1.1.9 声明与链接（跨 TU / ODR / 可见性）审查（w118b-6，task-227）
+
+> 范围：`include/cxx14/atomic/atomic.hpp`（2769 行）、`include/cxx14/detail/atomic/` 2 个支撑头（`atomic_futex.hpp` / `atomic_futex_platform.hpp`）、`tests/{unit,cxx14,negative}/atomic/`；口径 `接口属性审查范围.md` §6、`docs/1.1.9计划书.md`、`docs/铁面测试规范.md`；逐项证据与命令输出见 `docs/验证/1.1.9/atomic.md`。
+
+- **P0 = 1（已修）**：`atomic.hpp` 旧 `:1044` 的 `using namespace detail::atomic_builtin_shim;` 位于 `namespace detail` 关闭之后、`namespace cxx14` 顶层，且仅受 `#if !CXX14_HAS_ATOMIC_BUILTINS` 门控 → 在 `-DCXX14_HAS_ATOMIC_BUILTINS=0`（模拟 MSVC 默认后端/无 `__atomic_*` 内建老编译器/显式回退配置）下把 17 个内部 shim 名（`CXX14_ATOMIC_LOAD_N_SHIM`/`STORE_N`/`COMPARE_EXCHANGE_N`/`RAW_*` 等）泄漏为 `cxx14::NAME` 可查名（旧头副本探针：`cxx14::CXX14_ATOMIC_LOAD_N_SHIM` 可解析、rc=0；正常配置 rc=1）。**修复**：using-directive 移入 `namespace detail`（现 `atomic.hpp:1047`），`} // namespace detail` 移到 `#endif` 之后；审计 `detail` 7 个块与 82 处 raw 调用：76 处在 `detail` 内按未限定名消费 shim；`detail` 外 6 处全在 `class spinlock`（`:189–:219`）条件编译分支，走平台宏（`RAW_TEST_AND_SET`/`RAW_CLEAR`/`RAW_SYNC_*`）而非未限定 shim 名；`RAW_LOAD_N/STORE_N/COMPARE_EXCHANGE_N` 回退配置由 `atomic_raw.hpp` 宏显式限定 `::cxx14::detail::atomic_builtin_shim::*`。`atomic.hpp` 2764→2769 行；修后旧头副本泄漏探针两编译器均按期望编译失败。**锁定**：负向 `tests/negative/atomic/neg_atomic_shim_names_not_leaked.cpp`（§3 #21，`NEG-STD: c++14`，`NEG-LINE` 指向 `using cxx14::CXX14_ATOMIC_LOAD_N_SHIM;`），默认与回退两配置、g++/clang++ 均 `PASS`（按期望失败）；默认/回退全量负向均 **24/24 PASS**。
+- **P1 = 0；B 类登记 2 项（§1.11）**：B12 = shim 可见性（上条 P0-1 的边界登记，`cxx14::detail::atomic_builtin_shim::*` 仍属 detail 内部名、不承诺公开面；负向锁定）；B13 = 全局作用域遗留 `typedef ... __cxx14_futex_ll;`（`include/cxx14/detail/atomic/atomic_futex.hpp:63`，`include/` 内唯一全局声明，注释称既有测试引用、实测 `tests/` 与 `docs/` 0 命中；被 `include/cxx14/concurrency/future.hpp:728,749` 消费；移除需同步 concurrency 写域，本轮登记不改并报 lead）。
+- **声明/链接全景（无缺陷项）**：`atomic.hpp` 与 `detail/atomic` 无匿名命名空间、`extern "C"`、`extern template`、显式实例化、`friend` 注入、命名空间级 `static` 函数/变量；`spinlock_pool<Tag>::locks_` 为**类模板**静态成员（类外定义 `atomic.hpp:280-281`，弱 COMDAT 跨 TU 合并，非 ODR 违规）；命名空间作用域 `using` 声明（`detail::int_least*` 等、`using ::cxx14::detail::minimal::remove_cv`、12 处 `using __base_type::operator __integral_type`、尾部 `atomic_contract`/`atomic_futex` using）仅为名字引入、不产生实体；默认实参仅 futex 模板（既有 B/接口口径）；`atomic_contract`/`atomic_futex`/`CXX14_ATOMIC_LOCK_GUARD` 等尾部 inline 函数为弱定义；宏消费点 4 个（`ATOMIC_*_LOCK_FREE`、`CXX14_ATOMIC_*` 后端选择）均为既有接口，无新增无消费点宏。
+- **P2 = 4（测试/证据/契约/报告）**：
+  - 2-TU 声明/链接/ODR 目标：`tests/cxx14/atomic/atomic_cxx14_linkage_shared.hpp`（`AddressTable` 49 个函数/成员指针 + 4 个共享对象指针 = 53 字段；`run_pipeline` 期望 `15617601`、`tu2_*` 声明）、`atomic_cxx14_linkage_test.cpp`（5 TEST：地址表、流水线、共享对象地址唯一、跨 TU 写可见、futex 跨 TU）、`atomic_cxx14_linkage_test_tu2.cpp`；流水线去掉 `atomic_is_lock_free` 项加数使结果与后端无关（原 `15618317` 在 LOCK 后端差 716，已修）；5 个 TEST 均加 `// CONTRACT: atomic:A33` 标记。
+  - `nm -C --defined-only` 探针（严格档 g++ 编译两 TU 对象）：主 TU `51` 个 `cxx14::` 弱符号 / **0 强符号**，第二 TU `50` 弱 / **0 强**；强符号仅测试函数与共享对象定义（`atomic_linkage_test::shared_{raw,const,target,counter,pointer}`、`main_addresses`/`tu2_*`）；两 TU 无重复强符号（公共强符号仅 `.LC0` 只读常量）。`CXX14_ATOMIC_LOCK_GUARD`/`spinlock_pool` 地址/成员函数指针 53 项逐项相等（`AddressTableMatchesAcrossTranslationUnits`）。
+  - 新增负向 #21（见上）；契约：§0 计数（§1 A/B/C/D 56 行 = A33/B11/C8/D4，含兼容 5 行；§1.11 B 边界 2 行；逻辑 58 行）、§1.10 A33、§1.11 B12–B13、§3 #21、§7 清单、本 §16。
+  - 报告：`docs/验证/1.1.9/atomic.md`（9 节）。
+- **验证（真实执行，独立目录 `/home/wpx/桌面/tmp/cxx14-119-build-w118b6`；`flock` + `-j2`；1.1.9 基线 HEAD `966ce70c`）**：
+  - g++ 15.2.0 / clang++ 22.1.2 严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`（gtest 1.8.1 头/静态库自建）：cxx14 **6 目标 / 25 TEST** 两编译器全 PASS（含 linkage 5/5）；unit（C++98）**14 TU / 75 TEST** 两编译器全 PASS。
+  - 负向 `python3 tools/run_negative_tests.py --repo . --module atomic --cxx {g++,clang++} --jobs 2`：默认 **24/24 PASS**、回退 `--cxxflags=-DCXX14_HAS_ATOMIC_BUILTINS=0` **24/24 PASS**（两编译器各 2 轮）；#21 两配置两编译器均按期望失败。
+  - 独立 CMake/Ninja（`-DBUILD_TESTING=ON`，`/home/wpx/桌面/tmp/cxx14-119-build-w118b6/cmake-atomic`）：build rc=0；`ctest -R "cxx14_test_(cxx14_atomic|unit_atomic)" --output-on-failure -j2` **20/20 Passed**（unit 14 + cxx14 6；`cxx14_module_atomic` 标签 20）。
+  - 门禁：`check_contract_refs.py --repo . --module atomic` **5/5 PASS**（A/B 接口契约行 27 条、B 边界行 18 条、契约标记 73 个 / 15 文件）；`test_purity.py --module atomic --gate` **16/16 PASS**；`check_license_headers.py` total=1193 bad=0；`check_test_includes.py` PASS（1492 条 cxx14 include、0 细粒度/detail）；`platform_guard.py --gate` 10/10 FAIL 0（含既存 R9 警告级提示 2 处）；`layer_guard.py --gate` PASS（162 头/652 边/违规 0/悬空 0）；`check_layout.py` 仅 1 项既存违规 `src/libs.cpp <- <cxx14/functional/bind.hpp>`（lead 写域 `functional/bind.hpp`，非本模块改动）；`git diff --check` rc=0。
+  - 三后端/回退矩阵（`-DCXX14_FORCE_SYNC_BACKEND`、`-DCXX14_FORCE_LOCK_BACKEND`/强制锁、`-DCXX14_HAS_ATOMIC_BUILTINS=0`）：本模块 cxx14 除 `constexpr` 用例（sync rc=139 段错误；lock/强制锁 1 PASS/1 FAIL，`is_lock_free()==false` 与 std 常量对拍期望不符）外全 PASS，unit 14/75 四配置全 PASS；该 `constexpr` 行为 1.1.8 即存在（旧头副本复跑同 rc），不属 1.1.9 回归；2-TU 链接 5 TEST 四配置两编译器全 PASS。
+- **未执行（留 lead 集成轮）**：全量 `ctest`/`build-1.1.9`；MSVC/三机矩阵；GCC 6.4 实机（仅 `third_party/gcc-6.4/` 源码对照）；TSan/UBSan/ASan/覆盖率/mutation 复跑；`-m32` 2-TU 复跑（既有 `-m32` 探针见 1.1.6/1.1.8 报告）。
+- **跨模块/接口风险**：B13 全局 `__cxx14_futex_ll` 需 lead 决定是否在 concurrency 轮次迁移（本模块只登记）；`functional/bind.hpp` 的 `check_layout` 既存项与 `platform_guard` R9 警告均非本模块；`attributes.hpp` 只读未动。1.1.6/1.1.7/1.1.8 结论保留不回退。

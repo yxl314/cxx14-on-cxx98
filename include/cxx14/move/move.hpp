@@ -106,6 +106,27 @@ using ::cxx14::detail::minimal::remove_cv;
 struct yes_type { char _M_pad[2]; };
 struct no_type  { char _M_pad; };
 
+// 1.1.9 P0（默认实参吸参）：tag 转换构造的 SFINAE“通过”载体。
+// C++14 的 `T&&` 转换构造不带第二形参；C++98 实现需要一处默认实参承载
+// `enable_if`。若通过类型是指针（旧写法 `enable_if<...>::type* = 0`），
+// 调用方可写 `tag<Base>(tag<Derived>(d), 0)`、`(..., {})`、`(..., nullptr)`
+// 把默认实参显式喂满，从而绕过“仅当指针可隐式转换才允许”的约束。
+// 改为空类后：合法单参调用由私有默认实参 `__tag_ctor_pass()` 填充（经友元
+// `tag<...>` 构造，空类复制省略无运行期开销）；越权调用里的 0/指针/整数
+// 不能转换为空类，重载不可行；`{}`/`nullptr` 则因构造私有或无转换而拒绝。
+// 拷贝构造保持公开：AppleClang 17 严格 C++98 要求按值传递默认实参的临时量
+// 具有可访问拷贝构造（`-Wbind-to-temporary-copy`）；`{}` 仍受私有默认构造约束。
+// 约束不满足时 `enable_if<false, ...>::type` 仍缺失，在模板实参替换阶段
+// SFINAE 掉（与 GCC 6.4 / 宿主 std 的拒绝面一致）。
+struct __tag_ctor_pass
+{
+	__tag_ctor_pass(const __tag_ctor_pass&) CXX14_DETAIL_NOEXCEPT { }
+
+private:
+	__tag_ctor_pass() CXX14_DETAIL_NOEXCEPT { }
+	template<typename> friend class ::cxx14::tag;
+};
+
 // tag 形态判定：tag<U> 与“载体”rvalue<U> 都算 tag 形态（载体派生自 tag）。
 template<typename T> struct is_tag_impl : false_type { };
 template<typename T> struct is_tag_impl<tag<T> > : true_type { };
@@ -463,7 +484,9 @@ public:
 	    typename move_detail::enable_if<
 	      ::cxx14::is_convertible<
 	        typename move_detail::tag_value<_Up>::type*,
-	        _M_value_type*>::value>::type* = 0) CXX14_DETAIL_NOEXCEPT
+	        _M_value_type*>::value,
+	      move_detail::__tag_ctor_pass>::type
+	      = move_detail::__tag_ctor_pass()) CXX14_DETAIL_NOEXCEPT
 		: _M_ptr(move_detail::tag_address_of<_M_value_type>::get(__o.get())) { }
 
 	// 注意返回引用（不是 const 引用）：即使拿到的是 const tag<T>&，

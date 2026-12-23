@@ -50,6 +50,9 @@
 // 载体 `get(const tag<pair>&)`）与 [pair] 的 piecewise_construct 为 constexpr；
 // 统一用 `CXX14_DETAIL_CONSTEXPR`（C++14+ 落成 constexpr，C++98/11 展开为空，
 // 登记 B 类）。`swap(pair&,pair&)` 在 C++14 标准中不是 constexpr，保持不标。
+// 1.1.9：piecewise_construct_t 默认构造在 C++11+ 按 [pair.piecewise] /
+// GCC 6.4 stl_pair.h:75-77 写 `explicit ... = default`（隐式 constexpr、
+// 平凡默认构造）；C++98 无 `= default`，保留用户提供 `{}`（B 类边界）。
 
 #include <cstddef>
 
@@ -68,7 +71,15 @@ namespace cxx14
 #define CXX14_PIECEWISE_CONSTRUCT_DEFINED 1
 struct piecewise_construct_t
 {
+#if CXX14_TT_CXX11
+    // C++11+：C++14 [pair.piecewise] / GCC 6.4 stl_pair.h:75-79 为
+    // `explicit piecewise_construct_t() = default;`：隐式 constexpr、平凡默认
+    // 构造（1.1.9 P0：此前用 `{}` 使默认构造非平凡，trait 可观察不一致）。
+    explicit piecewise_construct_t() = default;
+#else
+    // C++98 无 `= default`；显式默认构造只能用户提供（B 类边界）。
     explicit CXX14_DETAIL_CONSTEXPR piecewise_construct_t() CXX14_DETAIL_NOEXCEPT {}
+#endif
 };
 static CXX14_DETAIL_CONSTEXPR const piecewise_construct_t piecewise_construct =
     piecewise_construct_t();

@@ -55,14 +55,16 @@
 // C++98 改造约定：
 //   - 右值引用 → tag/rvalue；emplace 0~8 元委派容器 emplace_back 后
 //     cxx14::push_heap；
-//   - 默认 Compare：GCC 用 std::less<value_type>；本库顶层 cxx14::less 由
-//     smart_ptr 兼容层提供（含伞头时可见），容器聚合头单独使用时不可见，
-//     故默认参数用 cxx14::detail::container::less<value_type>（明确依赖，
-//     不依赖 include 顺序，文档 §2 写明）；
+//   - 默认 Compare：GCC 用 std::less<value_type>；本库用
+//     cxx14::less<value_type>（1.1.9 起 cxx14::less 主模板定义在容器支撑层
+//     detail/container/functional.hpp，是唯一实体；detail::container::less /
+//     cxx14::container::less 为同一实体别名，默认比较器与 GCC 6.4 同型）；
 //   - 分配器扩展构造（C++14 [priority.queue]：`(const Alloc&)`、
 //     `(const Compare&, const Alloc&)`、`(const Compare&, const Container&,
 //     const Alloc&)`、`(const priority_queue&, const Alloc&)`）按 A 类实现：
-//     C++14 `_Uses<_Alloc>` 约束由默认实参 SFINAE 等价表达；`(Compare,
+//     C++14 `_Uses<_Alloc>` 约束由**类类型**默认实参 SFINAE 等价表达（1.1.9
+//     改为空类 `__adaptor_ctor_pass`，原 `void* = 0` 形态会把多余实参
+//     `0`/`nullptr` 吸收进调用，比 C++14/GCC 6.4 宽松）；`(Compare,
 //     Container, Alloc)` 按 LWG 2537 调 make_heap（GCC 6.4 原文漏调，语义
 //     以修正后的 C++14 标准口径为准）。
 //
@@ -76,6 +78,7 @@
 
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/container/adaptor_ctor_pass.hpp>
 #include <cxx14/detail/container/functional.hpp>
 #include <cxx14/detail/memory/uses_allocator.hpp>	// uses_allocator / enable_if 约束
 #include <cxx14/container/vector.hpp>
@@ -83,9 +86,48 @@
 namespace cxx14
 {
 
+namespace detail
+{
+namespace container
+{
+
+// 1.1.9：priority_queue::swap 的比较器交换，按 GCC 6.4 stl_queue.h:600-613 的
+// 两阶段无限定 swap 语义（`using std::swap; swap(comp, __pq.comp)`）分派：
+//   * 比较器带 ADL 定制 swap（如用户命名空间内 `friend void swap`）→ 无限定
+//     调用，定制 swap 必须被调用（C++14 [priority.queue] swap 语义；仅可拷贝
+//     不可赋值的 ADL-swappable 比较器也能 swap，与 GCC 6.4 一致）；
+//   * 其余（含默认/公开 cxx14::less 与其它 cxx14 命名空间类型）→ ::std::swap，
+//     与 GCC 6.4 对 std::less 的解析结果一致。
+// 不能直接写无限定 swap：cxx14::less 位于 cxx14 命名空间，ADL 会同时带出
+// cxx14::swap 泛型与 std::swap 二义（1.1.9 less 迁入 cxx14 顶层后的回归）。
+template <typename _Compare>
+inline void __pq_swap_compare_adl(_Compare &__a, _Compare &__b, cxx14::true_type)
+{
+	using ::std::swap;
+	swap(__a, __b);
+}
+
+template <typename _Compare>
+inline void __pq_swap_compare_adl(_Compare &__a, _Compare &__b, cxx14::false_type)
+{
+	::std::swap(__a, __b);
+}
+
+template <typename _Compare>
+inline void __pq_swap_compare(_Compare &__a, _Compare &__b)
+{
+	__pq_swap_compare_adl(
+		__a, __b,
+		cxx14::integral_constant<
+			bool, cxx14::move_detail::has_adl_swap<_Compare>::value>());
+}
+
+} // namespace container
+} // namespace detail
+
 template <typename _Tp, typename _Sequence = cxx14::vector<_Tp>,
 		  typename _Compare =
-			  cxx14::detail::container::less<typename _Sequence::value_type> >
+			  cxx14::less<typename _Sequence::value_type> >
 class priority_queue
 {
 	typedef typename _Sequence::value_type _Sequence_value_type;
@@ -159,13 +201,17 @@ class priority_queue
 	 *
 	 * 分配器传入底层容器、比较器默认构造；仅在
 	 * `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++14 的
-	 * `_Uses<_Alloc>` 约束；C++98 用默认实参 SFINAE 等价实现）。
+	 * `_Uses<_Alloc>` 约束；C++98 用**类类型**默认实参 SFINAE 等价实现——
+	 * 1.1.9 改为空类 `__adaptor_ctor_pass`，原 `void* = 0` 形态会把多余实参
+	 * `0`/`nullptr`/指针常量吸收进调用，比 C++14/GCC 6.4 宽松）。
 	 */
 	template <typename _Alloc>
 	explicit
 	priority_queue(const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__a), comp()
 	{
 	}
@@ -174,7 +220,9 @@ class priority_queue
 	template <typename _Alloc>
 	priority_queue(const _Compare &__x, const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__a), comp(__x)
 	{
 	}
@@ -185,7 +233,9 @@ class priority_queue
 	priority_queue(const _Compare &__x, const _Sequence &__s,
 		  const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__s, __a), comp(__x)
 	{
 		cxx14::make_heap(c.begin(), c.end(), comp);
@@ -195,7 +245,9 @@ class priority_queue
 	template <typename _Alloc>
 	priority_queue(const priority_queue &__q, const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__q.c, __a), comp(__q.comp)
 	{
 	}
@@ -383,7 +435,12 @@ class priority_queue
 	{
 		using ::std::swap;
 		swap(c, __pq.c);
-		swap(comp, __pq.comp);
+		// 1.1.9：cxx14::less 主模板迁入 cxx14 顶层后，未限定的
+		// swap(comp, __pq.comp) 会同时通过 ADL 命中 cxx14::swap 泛型，
+		// 与 std::swap 二义；改经 __pq_swap_compare 分派：带 ADL 定制
+		// swap 的比较器仍走两阶段无限定调用（GCC 6.4 语义），默认
+		// cxx14::less 等走 ::std::swap（见契约 §1.5 行 45 / 报告 §3）。
+		detail::container::__pq_swap_compare(comp, __pq.comp);
 	}
 };
 

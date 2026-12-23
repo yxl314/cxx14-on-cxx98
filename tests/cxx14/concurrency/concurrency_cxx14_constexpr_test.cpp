@@ -149,8 +149,10 @@ constexpr cxx14::future_errc::_enum c_fe_e_far = c_fe_far;
 constexpr cxx14::future_errc::_enum c_fe_e_bp = c_fe_bp;
 
 static_assert(::std::is_literal_type<cxx14::future_errc>::value, "future_errc 应为字面类型");
-static_assert(static_cast<int>(c_fe_default) == static_cast<int>(c_fe_far),
-              "future_errc 默认值应为 future_already_retrieved");
+// 1.1.9 P0（task-219）：C++14 enum class 的值初始化/默认初始化在 GCC 6.4 为 0
+// （枚举无默认成员初始化器；`future_errc()` 值初始化为零），不是首枚举值 1。
+static_assert(static_cast<int>(c_fe_default) == 0,
+              "future_errc 默认值应为 0（GCC 6.4 enum class 值初始化口径）");
 static_assert(static_cast<int>(c_fe_far) == 1,
               "future_errc::future_already_retrieved 与本地 GCC 6.4 参考不一致（应为 1）");
 static_assert(static_cast<int>(c_fe_pas) == 2,
@@ -201,7 +203,9 @@ constexpr cxx14::launch::_enum c_l_e_async = c_l_async;
 constexpr cxx14::launch::_enum c_l_e_any = c_l_any;
 
 static_assert(::std::is_literal_type<cxx14::launch>::value, "launch 应为字面类型");
-static_assert(static_cast<int>(c_l_default) == 1, "launch 默认值应为 async(1)");
+// 1.1.9 P0（task-219）：同 future_errc，`launch()` 值初始化为 0，不是 async=1。
+static_assert(static_cast<int>(c_l_default) == 0,
+              "launch 默认值应为 0（GCC 6.4 enum class 值初始化口径）");
 static_assert(static_cast<int>(c_l_async) == 1,
               "launch::async 与本地 GCC 6.4 参考不一致（应为 1）");
 static_assert(static_cast<int>(c_l_deferred) == 2,
