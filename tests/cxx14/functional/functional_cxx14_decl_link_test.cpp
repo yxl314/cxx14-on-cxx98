@@ -297,7 +297,7 @@ TEST(FunctionalCxx14DeclLink, PlaceholdersAndInlineValuesStableAcrossTus)
 	EXPECT_FALSE((std::is_same<decltype(_1), decltype(_2)>::value));
 
 	// 值函数/哈希结果跨 TU 一致。
-	EXPECT_EQ(static_cast<std::size_t>(1) << 40,
+	EXPECT_EQ(static_cast<std::size_t>(1LL << 40),
 	          functional_cxx14_decl_link_test::tu2_hash_long_long(1LL << 40));
 	EXPECT_EQ(static_cast<std::size_t>(42),
 	          functional_cxx14_decl_link_test::tu2_hash_enum(
