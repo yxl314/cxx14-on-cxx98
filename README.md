@@ -43,14 +43,16 @@ find_package(cxx14 CONFIG REQUIRED)
 target_link_libraries(app PRIVATE cxx14::cxx14)     # 整库；或按模块 cxx14::container
 ```
 
-库为 header-only，`src/libs.cpp` 只是版本标识 TU（`cxx14::smart_ptr_module_version()`）；
+库主体为 header-only，`src/libs.cpp` 是唯一实现 TU，提供版本标识
+`cxx14::smart_ptr_module_version()` 与标准要求的 `cxx14::placeholders::_1.._29`
+外部链接定义（使用 placeholders 的下游须链接库目标，如 `cxx14::cxx14`）；
 17 个模块各导出接口目标 `cxx14::<module>`（单库多模块头，不拆二进制）。
 
 ## 目录布局
 
 ```text
 include/cxx14/       伞头 cxx14.hpp、version.hpp、17 个公开模块、detail/ 内部实现层
-src/                 唯一 TU libs.cpp（库目标 cxx14_smart_ptr，导出名 cxx14::cxx14）
+src/                 唯一 TU libs.cpp（版本标识 + placeholders 外部定义；库目标 cxx14_smart_ptr，导出名 cxx14::cxx14）
 tests/               全部测试与门禁：unit/<module>/、integration/、negative/、oracle 差分资产
 tools/               Python 门禁/探针（无编译依赖）：layout、层叠、平台、API、覆盖率、反假绿…
 example/             三个开源项目的移植验证基线（不参与本仓构建）

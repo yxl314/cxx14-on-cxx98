@@ -36,8 +36,9 @@
 //   2. 在 detail::container 上补齐 C++14 的透明函数对象（<void> 特化）：
 //      比较与逻辑运算返回 bool，C++98 无 decltype 无法推导异构算术/位运算
 //      返回类型，故算术/位运算透明特化跳过（见 docs/cxx14差分-02-STL.md）；
-//   3. 在 cxx14 顶层提供 less 主模板与 less<void>（容器支撑层不导出 less，
-//      smart_ptr 兼容层占用该名字；合并计划见 docs/cxx14差分-02-STL.md §7）。
+//   3. 提供 less<void> 透明特化；less 主模板自 1.1.9 起统一在
+//      detail/container/functional.hpp 的 cxx14 顶层定义（容器默认比较器、
+//      smart_ptr 的 less 偏特化与公开 cxx14::less 共用同一实体）。
 //
 // C++17 移除项（negators / pointer_to_* / mem_fun* / binders / unary_function /
 // binary_function）不实现。
@@ -182,26 +183,10 @@ struct logical_not<void>
 // bits/stl_function.h:412-493/555-591；比较/逻辑运算可能抛，不可误加 CXX14_DETAIL_NOEXCEPT）。
 // 非透明函数对象（less<T> 等）在 GCC 6.4 亦无 noexcept，本文件保持一致。
 
-// cxx14::less：GCC bits/stl_function.h 第 381-405 行主模板逐段改造。
-// C++14 透明比较器契约（docs/test-contract/functional.md #2）：主模板带
-// `= void` 默认实参，使 `cxx14::less<>` 在 C++98/11/14 下都合法；空模板
-// 实参选择下面的 less<void> 特化（透明语义），非空实参仍走同质比较。
-template <typename _Tp = void>
-struct less
-{
-  typedef _Tp first_argument_type;
-  typedef _Tp second_argument_type;
-  typedef bool result_type;
-
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __x, const _Tp& __y) const
-  {
-    return __x < __y;
-  }
-};
-
 // C++14 透明比较（less<void>）：返回 bool（C++98 无 decltype）。
+// less 主模板（`= void` 默认实参）自 1.1.9 起统一在
+// detail/container/functional.hpp 的 cxx14 顶层定义；此处只保留空实参的
+// 透明特化，避免与容器支撑层重复定义（契约 #2）。
 template <>
 struct less<void>
 {
