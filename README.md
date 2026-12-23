@@ -9,7 +9,7 @@
 
 > **当前发布：1.1.9（2026-12-23）** —— 声明与链接 / ODR 审查版本，覆盖全部 20 个模块。三机（`centos6` / `win11` / `macos`）八配置严格验证 3544 项次全部通过，报告见 [docs/验证/1.1.9-three-machine.md](docs/验证/1.1.9-three-machine.md)；本机全量 `build-1.1.9-final` 1026/1026 targets、ctest 491 项（全部通过，50.86 s）、负向 459/459（g++/clang++ 各 459）。20 模块审查报告索引见 [docs/验证/1.1.9/README.md](docs/验证/1.1.9/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.8 及更早的严格复验见 `docs/验证/1.1.8-three-machine.md`、`docs/验证/1.1.7-three-machine.md`、`docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
 >
-> **下一版（计划）：1.1.10（类型 / 成员 / 模板属性）** —— 1.1.9 已发布（2026-12-23），1.1.10 待启动，详见 [docs/1.1.10计划书.md](docs/1.1.10计划书.md) 与 [接口属性审查范围.md](接口属性审查范围.md)。当前已发布版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.9` / `10109`）。
+> **下一版（开发中）：1.1.10（类型 / 成员 / 模板属性）** —— 1.1.9 已发布（2026-12-23），1.1.10 进行中（分支 `ver1110/integration`，自 `main` `b591ff97` 分出；T1 文档与 20 模块任务已建），详见 [docs/1.1.10计划书.md](docs/1.1.10计划书.md)、[接口属性审查范围.md](接口属性审查范围.md) §7 与 [docs/验证/1.1.10/README.md](docs/验证/1.1.10/README.md)。当前已发布版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.9` / `10109`）。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -144,7 +144,9 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
-| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（已发布 1.1.9：声明与链接 / ODR，见 §6） |
+| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（1.1.10 开发中：类型 / 成员 / 模板属性，见 §7；1.1.9 已发布：声明与链接 / ODR，见 §6） |
+| [docs/验证/README.md](docs/验证/README.md) | 验证报告索引（按版本） |
+| [docs/验证/1.1.10/README.md](docs/验证/1.1.10/README.md) | 1.1.10 模块审查报告索引（进行中） |
 | [docs/验证/1.1.9/README.md](docs/验证/1.1.9/README.md) | 1.1.9 模块审查报告索引（20 模块结论/P0/未执行声明） |
 | [docs/验证/1.1.9-three-machine.md](docs/验证/1.1.9-three-machine.md) | 1.1.9 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
 | [docs/验证/1.1.8/README.md](docs/验证/1.1.8/README.md) | 1.1.8 模块审查报告索引（历史快照） |
