@@ -74,9 +74,9 @@ const AddressTable& tu2_addresses()
   return __table;
 }
 
-int tu2_pipeline(int (&__out)[8])
+int tu2_pipeline(int (&__output)[8])
 {
-  return run_pipeline(__out);
+  return run_pipeline(__output);
 }
 
 } // namespace algorithm_linkage_test

@@ -47,7 +47,7 @@ TEST(TypeIndexOdrLink, HashFunctorMemberHasSingleEntityAcrossTUs)
   EXPECT_TRUE(hash_fun_tu1 == hash_fun_tu2);
 
   const cxx14::type_index value(typeid(typeindex_odr_shared_type));
-  const cxx14::hash<cxx14::type_index> hasher;
+  const cxx14::hash<cxx14::type_index> hasher = cxx14::hash<cxx14::type_index>();
   EXPECT_EQ((hasher.*hash_fun_tu1)(value), (hasher.*hash_fun_tu2)(value));
   EXPECT_EQ(value.hash_code(), (hasher.*hash_fun_tu2)(value));
 }
@@ -85,7 +85,7 @@ TEST(TypeIndexOdrLink, ValuesAndHashesAreInterchangeableAcrossTUs)
   EXPECT_EQ(shared_tu1 < other_tu2, other_tu2 > shared_tu1);
   EXPECT_EQ(shared_tu1 <= other_tu2, !(other_tu2 < shared_tu1));
 
-  const cxx14::hash<cxx14::type_index> hasher;
+  const cxx14::hash<cxx14::type_index> hasher = cxx14::hash<cxx14::type_index>();
   EXPECT_EQ(hasher(shared_tu1), hasher(shared_tu2));
   EXPECT_EQ(shared_tu1.hash_code(), shared_tu2.hash_code());
   EXPECT_EQ(hasher(shared_tu1), shared_tu1.hash_code());

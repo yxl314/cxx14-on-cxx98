@@ -434,10 +434,10 @@ TEST(AlgorithmLinkageCxx14, DirectCallsAgreeWithSecondTranslationUnit)
 
   int __nums[4] = {1, 2, 3, 4};
   EXPECT_EQ(20, cxx14::accumulate(__nums, __nums + 4, 10));
-  int __out[4] = {0};
-  cxx14::iota(__out, __out + 4, 7);
-  EXPECT_EQ(7, __out[0]);
-  EXPECT_EQ(10, __out[3]);
+  int __output[4] = {0};
+  cxx14::iota(__output, __output + 4, 7);
+  EXPECT_EQ(7, __output[0]);
+  EXPECT_EQ(10, __output[3]);
 
   int __tu2_out[8] = {0};
   int __main_out[8] = {0};

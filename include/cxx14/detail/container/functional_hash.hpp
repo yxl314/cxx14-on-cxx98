@@ -3,6 +3,7 @@
 
 
 #include <cxx14/detail/platform/compiler/noexcept_spec.hpp>
+#include <cxx14/detail/platform/compiler/attributes.hpp>
 
 //
 // 版权与许可 —— 本文件改造自 GCC 6.4 libstdc++ <bits/functional_hash.h>（third_party 只读参考），
@@ -210,10 +211,17 @@ struct __hash_primary<_Tp, true>
 } // namespace container
 } // namespace detail
 
+/* R18：MSVC /W4 对「继承私有析构基类的禁用主模板」在实例化 `hash<T>`
+ * 时把隐式析构标为 deleted 并报 C4624；该私有析构是 GCC 6.4
+ * `__hash_enum<T,false>` 的声明面（#60），语义不可改。此处按库头 MSVC
+ * 告警窗口定点关闭 C4624（非 MSVC 展开为空，不改变任何声明/语义）。 */
+CXX14_DIAGNOSTIC_PUSH_MSVC()
+CXX14_DIAGNOSTIC_IGNORE_MSVC(4624)
 template <typename _Tp>
 struct hash : public detail::container::__hash_primary<_Tp>
 {
 };
+CXX14_DIAGNOSTIC_POP_MSVC()
 
 // GCC: bits/functional_hash.h 的 `hash<_Tp*>` 偏特化（指针直接取地址值）。
 template <typename _Tp>

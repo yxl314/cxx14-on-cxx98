@@ -30,6 +30,26 @@ typedef cxx14::bitset<65> bitset65;
 typedef cxx14::bitset<8> bitset8;
 typedef cxx14::bitset<0> bitset0;
 
+// `to_string` 有 8 个重载（模板/非模板 × 无参/带参），MSVC 不支持对重载
+// 成员函数模板取地址后 static_cast 到成员指针（C2440）；用共享头内 inline
+// 包装函数跨 TU 取地址并调用，既保留 ODR/链接覆盖，也避免依赖该编译器扩展。
+inline std::string call_to_string_3(const bitset65& __b)
+{ return __b.to_string<char, std::char_traits<char>, std::allocator<char> >(); }
+inline std::string call_to_string_3_zo(const bitset65& __b)
+{ return __b.to_string<char, std::char_traits<char>, std::allocator<char> >('x', 'y'); }
+inline std::string call_to_string_2(const bitset65& __b)
+{ return __b.to_string<char, std::char_traits<char> >(); }
+inline std::string call_to_string_2_zo(const bitset65& __b)
+{ return __b.to_string<char, std::char_traits<char> >('x', 'y'); }
+inline std::string call_to_string_1(const bitset65& __b)
+{ return __b.to_string<char>(); }
+inline std::string call_to_string_1_zo(const bitset65& __b)
+{ return __b.to_string<char>('x', 'y'); }
+inline std::string call_to_string_0(const bitset65& __b)
+{ return __b.to_string(); }
+inline std::string call_to_string_0_zo(const bitset65& __b)
+{ return __b.to_string('x', 'y'); }
+
 // 公开成员的精确成员指针类型与公开非成员实体的精确函数指针类型。
 // 每个字段都跨 TU 直接比较；默认实参不改变函数类型，故同一字段同时覆盖
 // 默认实参与显式实参两种调用点。
@@ -61,14 +81,14 @@ struct AddressTable
   // 转换与 to_string 默认实参族（8 个重载）。
   unsigned long (bitset65::*to_ulong)() const;
   cxx14::uint64_t (bitset65::*to_ullong)() const;
-  std::string (bitset65::*to_string_3)() const;
-  std::string (bitset65::*to_string_3_zo)(char, char) const;
-  std::string (bitset65::*to_string_2)() const;
-  std::string (bitset65::*to_string_2_zo)(char, char) const;
-  std::string (bitset65::*to_string_1)() const;
-  std::string (bitset65::*to_string_1_zo)(char, char) const;
-  std::string (bitset65::*to_string_0)() const;
-  std::string (bitset65::*to_string_0_zo)(char, char) const;
+  std::string (*to_string_3)(const bitset65&);
+  std::string (*to_string_3_zo)(const bitset65&);
+  std::string (*to_string_2)(const bitset65&);
+  std::string (*to_string_2_zo)(const bitset65&);
+  std::string (*to_string_1)(const bitset65&);
+  std::string (*to_string_1_zo)(const bitset65&);
+  std::string (*to_string_0)(const bitset65&);
+  std::string (*to_string_0_zo)(const bitset65&);
   // 复合赋值、比较、位运算成员（大小写不敏感重载集合按公开签名取址）。
   bitset65& (bitset65::*and_assign)(const bitset65&);
   bitset65& (bitset65::*or_assign)(const bitset65&);

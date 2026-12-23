@@ -51,10 +51,10 @@ const AddressTable& tu2_addresses()
       &cxx14::back_inserter<std::vector<int> >,
       &cxx14::front_inserter<std::vector<int> >,
       &cxx14::inserter<std::vector<int> >,
-      &cxx14::operator==<int*, int*>,
-      &cxx14::operator==<int*, int*>,
-      &cxx14::operator==<int, char, std::char_traits<char>, std::ptrdiff_t>,
-      &cxx14::operator==<char, std::char_traits<char> >,
+      &cxx14::operator==,
+      &cxx14::operator==,
+      &cxx14::operator==,
+      &cxx14::operator==,
   };
   return table;
 }
@@ -76,25 +76,25 @@ std::ptrdiff_t tu2_distance(int* __first, int* __last)
 
 int tu2_read_istream_default()
 {
-  std::istringstream __in("7 8");
-  cxx14::istream_iterator<int> __it(__in);
+  std::istringstream __input("7 8");
+  cxx14::istream_iterator<int> __it(__input);
   return *__it;
 }
 
 std::string tu2_copy_streambuf_default(const char* __text)
 {
-  std::istringstream __in(__text);
-  std::ostringstream __out;
-  cxx14::copy(cxx14::istreambuf_iterator<char>(__in),
+  std::istringstream __input(__text);
+  std::ostringstream __output;
+  cxx14::copy(cxx14::istreambuf_iterator<char>(__input),
               cxx14::istreambuf_iterator<char>(),
-              cxx14::ostreambuf_iterator<char>(__out));
-  return __out.str();
+              cxx14::ostreambuf_iterator<char>(__output));
+  return __output.str();
 }
 
 bool tu2_find_streambuf_default(const char* __text, char __target)
 {
-  std::istringstream __in(__text);
-  cxx14::istreambuf_iterator<char> __first(__in);
+  std::istringstream __input(__text);
+  cxx14::istreambuf_iterator<char> __first(__input);
   cxx14::istreambuf_iterator<char> __last;
   cxx14::istreambuf_iterator<char> __hit =
       cxx14::find(__first, __last, __target);

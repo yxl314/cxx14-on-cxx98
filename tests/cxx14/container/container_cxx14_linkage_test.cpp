@@ -336,10 +336,10 @@ TEST(ContainerLinkage, UnorderedInternalLinkageConsistent)
   EXPECT_EQ(__m.bucket_count(),
             container_linkage_test::tu2_unordered_bucket_count(__m));
 
-  int __out = 0;
-  EXPECT_TRUE(container_linkage_test::tu2_unordered_lookup(__m, 250, &__out));
-  EXPECT_EQ(751, __out);
-  EXPECT_FALSE(container_linkage_test::tu2_unordered_lookup(__m, 1000, &__out));
+  int __output = 0;
+  EXPECT_TRUE(container_linkage_test::tu2_unordered_lookup(__m, 250, &__output));
+  EXPECT_EQ(751, __output);
+  EXPECT_FALSE(container_linkage_test::tu2_unordered_lookup(__m, 1000, &__output));
   EXPECT_TRUE(container_linkage_test::tu2_unordered_set_contains(300,
                                                                 7 * 123 + 1));
   EXPECT_FALSE(container_linkage_test::tu2_unordered_set_contains(300,

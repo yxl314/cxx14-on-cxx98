@@ -70,7 +70,6 @@ int error_tu_rethrow_code(const ::cxx14::exception_ptr &__ptr)
     {
       return -1;
     }
-  return -2;
 }
 
 } // namespace cxx14_test_umbrella_linkage

@@ -168,12 +168,12 @@ std::size_t tu2_unordered_bucket_count(
 }
 
 bool tu2_unordered_lookup(const cxx14::unordered_map<int, int>& __m, int __key,
-                          int* __out)
+                          int* __output)
 {
   cxx14::unordered_map<int, int>::const_iterator __it = __m.find(__key);
   if (__it == __m.end())
     return false;
-  *__out = __it->second;
+  *__output = __it->second;
   return true;
 }
 

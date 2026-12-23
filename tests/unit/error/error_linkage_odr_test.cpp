@@ -81,13 +81,13 @@ namespace
 template <typename _A, typename _B>
 struct same_type
 {
-  static const bool value = false;
+  enum { value = false };
 };
 
 template <typename _T>
 struct same_type<_T, _T>
 {
-  static const bool value = true;
+  enum { value = true };
 };
 
 ::std::string
@@ -385,27 +385,27 @@ TEST(ErrorLinkageOdr, UsingAliasesShareStdEntitiesAndHierarchy)
 
   // using 引入宿主 C++98 实体：类型同一（不是复制定义），异常层级跨模块
   // 一致（catch std::runtime_error/exception 能接住 cxx14 抛出的对象）。
-  EXPECT_TRUE((same_type<cxx14::exception, ::std::exception>::value));
-  EXPECT_TRUE((same_type<cxx14::bad_exception, ::std::bad_exception>::value));
+  EXPECT_TRUE((same_type<cxx14::exception, ::std::exception>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::bad_exception, ::std::bad_exception>::value != 0));
   EXPECT_TRUE((same_type<cxx14::terminate_handler,
-			 ::std::terminate_handler>::value));
-  EXPECT_TRUE((same_type<cxx14::logic_error, ::std::logic_error>::value));
-  EXPECT_TRUE((same_type<cxx14::runtime_error, ::std::runtime_error>::value));
-  EXPECT_TRUE((same_type<cxx14::domain_error, ::std::domain_error>::value));
+			 ::std::terminate_handler>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::logic_error, ::std::logic_error>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::runtime_error, ::std::runtime_error>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::domain_error, ::std::domain_error>::value != 0));
   EXPECT_TRUE((same_type<cxx14::invalid_argument,
-			 ::std::invalid_argument>::value));
-  EXPECT_TRUE((same_type<cxx14::length_error, ::std::length_error>::value));
-  EXPECT_TRUE((same_type<cxx14::out_of_range, ::std::out_of_range>::value));
-  EXPECT_TRUE((same_type<cxx14::overflow_error, ::std::overflow_error>::value));
-  EXPECT_TRUE((same_type<cxx14::range_error, ::std::range_error>::value));
+			 ::std::invalid_argument>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::length_error, ::std::length_error>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::out_of_range, ::std::out_of_range>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::overflow_error, ::std::overflow_error>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::range_error, ::std::range_error>::value != 0));
   EXPECT_TRUE((same_type<cxx14::underflow_error,
-			 ::std::underflow_error>::value));
-  EXPECT_TRUE((same_type<cxx14::bad_alloc, ::std::bad_alloc>::value));
-  EXPECT_TRUE((same_type<cxx14::bad_cast, ::std::bad_cast>::value));
-  EXPECT_TRUE((same_type<cxx14::bad_typeid, ::std::bad_typeid>::value));
-  EXPECT_TRUE((same_type<cxx14::type_info, ::std::type_info>::value));
-  EXPECT_TRUE((same_type<cxx14::nothrow_t, ::std::nothrow_t>::value));
-  EXPECT_TRUE((same_type<cxx14::new_handler, ::std::new_handler>::value));
+			 ::std::underflow_error>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::bad_alloc, ::std::bad_alloc>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::bad_cast, ::std::bad_cast>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::bad_typeid, ::std::bad_typeid>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::type_info, ::std::type_info>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::nothrow_t, ::std::nothrow_t>::value != 0));
+  EXPECT_TRUE((same_type<cxx14::new_handler, ::std::new_handler>::value != 0));
 
   // 函数/对象造物与宿主同一实体（地址一致）。
   EXPECT_TRUE(&cxx14::terminate == &::std::terminate);

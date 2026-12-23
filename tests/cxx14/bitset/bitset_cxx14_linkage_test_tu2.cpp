@@ -51,23 +51,14 @@ AddressTable make_addresses()
       &bitset65::reference::flip,
       &bitset65::to_ulong,
       &bitset65::to_ullong,
-      static_cast<std::string (bitset65::*)() const>(
-          &bitset65::to_string<char, std::char_traits<char>,
-                               std::allocator<char> >),
-      static_cast<std::string (bitset65::*)(char, char) const>(
-          &bitset65::to_string<char, std::char_traits<char>,
-                               std::allocator<char> >),
-      static_cast<std::string (bitset65::*)() const>(
-          &bitset65::to_string<char, std::char_traits<char> >),
-      static_cast<std::string (bitset65::*)(char, char) const>(
-          &bitset65::to_string<char, std::char_traits<char> >),
-      static_cast<std::string (bitset65::*)() const>(
-          &bitset65::to_string<char>),
-      static_cast<std::string (bitset65::*)(char, char) const>(
-          &bitset65::to_string<char>),
-      static_cast<std::string (bitset65::*)() const>(&bitset65::to_string),
-      static_cast<std::string (bitset65::*)(char, char) const>(
-          &bitset65::to_string),
+      &call_to_string_3,
+      &call_to_string_3_zo,
+      &call_to_string_2,
+      &call_to_string_2_zo,
+      &call_to_string_1,
+      &call_to_string_1_zo,
+      &call_to_string_0,
+      &call_to_string_0_zo,
       static_cast<bitset65& (bitset65::*)(const bitset65&)>(
           &bitset65::operator&=),
       static_cast<bitset65& (bitset65::*)(const bitset65&)>(
@@ -213,31 +204,31 @@ std::string tu2_to_string_defaults()
   __b.set(2);
   __b.set(4);
 
-  std::string __out;
-  __out += __b.to_string<char, std::char_traits<char>, std::allocator<char> >();
-  __out += '|';
-  __out += __b.to_string<char, std::char_traits<char>, std::allocator<char> >('x');
-  __out += '|';
-  __out += __b.to_string<char, std::char_traits<char>, std::allocator<char> >('x', 'y');
-  __out += '|';
-  __out += __b.to_string<char, std::char_traits<char> >();
-  __out += '|';
-  __out += __b.to_string<char, std::char_traits<char> >('x');
-  __out += '|';
-  __out += __b.to_string<char, std::char_traits<char> >('x', 'y');
-  __out += '|';
-  __out += __b.to_string<char>();
-  __out += '|';
-  __out += __b.to_string<char>('x');
-  __out += '|';
-  __out += __b.to_string<char>('x', 'y');
-  __out += '|';
-  __out += __b.to_string();
-  __out += '|';
-  __out += __b.to_string('x');
-  __out += '|';
-  __out += __b.to_string('x', 'y');
-  return __out;
+  std::string __output;
+  __output += __b.to_string<char, std::char_traits<char>, std::allocator<char> >();
+  __output += '|';
+  __output += __b.to_string<char, std::char_traits<char>, std::allocator<char> >('x');
+  __output += '|';
+  __output += __b.to_string<char, std::char_traits<char>, std::allocator<char> >('x', 'y');
+  __output += '|';
+  __output += __b.to_string<char, std::char_traits<char> >();
+  __output += '|';
+  __output += __b.to_string<char, std::char_traits<char> >('x');
+  __output += '|';
+  __output += __b.to_string<char, std::char_traits<char> >('x', 'y');
+  __output += '|';
+  __output += __b.to_string<char>();
+  __output += '|';
+  __output += __b.to_string<char>('x');
+  __output += '|';
+  __output += __b.to_string<char>('x', 'y');
+  __output += '|';
+  __output += __b.to_string();
+  __output += '|';
+  __output += __b.to_string('x');
+  __output += '|';
+  __output += __b.to_string('x', 'y');
+  return __output;
 }
 
 unsigned long tu2_to_ulong_overflow()

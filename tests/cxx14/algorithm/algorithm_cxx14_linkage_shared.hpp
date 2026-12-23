@@ -134,18 +134,18 @@ const AddressTable& tu2_addresses();
 // 在第二翻译单元中独立执行公开算法流水线：写入 8 个结果并返回校验和。
 // 流水线主体在共享头以 inline 函数给出，两 TU 各自实例化全部公开模板，
 // 链接器须合并为同一弱符号集合（无多重定义）。
-int tu2_pipeline(int (&__out)[8]);
+int tu2_pipeline(int (&__output)[8]);
 
 // 共享流水线：只调用 cxx14 公开算法（不引用 detail/内部名）；确定性输入、
 // 确定性输出，两 TU 输出数组与校验和必须一致。
-inline int run_pipeline(int (&__out)[8])
+inline int run_pipeline(int (&__output)[8])
 {
   // 排序/选择 + 极值两值/比较器形态。
   int __a[8] = {7, 2, 9, 4, 2, 8, 1, 5};
   cxx14::sort(__a, __a + 8);
   cxx14::stable_sort(__a, __a + 8, Less());
   cxx14::nth_element(__a, __a + 3, __a + 8);
-  __out[0] = __a[3] * 100 + cxx14::min(3, 9) * 10 + cxx14::max(3, 9);
+  __output[0] = __a[3] * 100 + cxx14::min(3, 9) * 10 + cxx14::max(3, 9);
 
   // 二分族（在有序数组上）。
   int __sorted[8] = {1, 2, 3, 4, 5, 6, 7, 8};
@@ -153,8 +153,8 @@ inline int run_pipeline(int (&__out)[8])
   int* __ub = cxx14::upper_bound(__sorted, __sorted + 8, 4);
   cxx14::pair<int*, int*> __er = cxx14::equal_range(__sorted, __sorted + 8, 4);
   bool __bs = cxx14::binary_search(__sorted, __sorted + 8, 8);
-  __out[1] = (__lb - __sorted) * 1000 + (__ub - __sorted) * 100
-             + (__er.first - __er.second == 0 ? 10 : 0) + (__bs ? 1 : 0);
+  __output[1] = static_cast<int>((__lb - __sorted) * 1000 + (__ub - __sorted) * 100
+             + (__er.first - __er.second == 0 ? 10 : 0) + (__bs ? 1 : 0));
 
   // 极值族：min/max/minmax 比较器形态与元素迭代器（实参用左值，避免临时量
   // 被返回引用悬垂）。
@@ -169,7 +169,7 @@ inline int run_pipeline(int (&__out)[8])
   int* __min_el = cxx14::min_element(__sorted, __sorted + 8);
   int* __max_el = cxx14::max_element(__sorted, __sorted + 8);
   cxx14::pair<int*, int*> __mm_el = cxx14::minmax_element(__sorted, __sorted + 8);
-  __out[2] = __min_ref * 10000 + __max_ref * 1000 + __mm.first * 100
+  __output[2] = __min_ref * 10000 + __max_ref * 1000 + __mm.first * 100
              + __mm.second * 10 + (__min_el == __sorted ? 1 : 0)
              + (__max_el == __sorted + 7 ? 1 : 0)
              + (__mm_el.first == __sorted && __mm_el.second == __sorted + 7
@@ -196,10 +196,10 @@ inline int run_pipeline(int (&__out)[8])
   int __part2[6] = {5, 2, 8, 3, 6, 1};
   int* __cut2 = cxx14::stable_partition(__part2, __part2 + 6, IsEven());
   bool __eq = cxx14::equal(__left, __left + 4, __uni);
-  __out[3] = (__merged_end - __merged) * 100000
+  __output[3] = static_cast<int>((__merged_end - __merged) * 100000
              + (__uni_end - __uni) * 10000 + (__hit - __sorted) * 1000
              + (__dup_end - __dup) * 100 + (__cut - __part) * 10
-             + (__cut2 - __part2) + (__eq ? 10000000 : 0);
+             + (__cut2 - __part2) + (__eq ? 10000000 : 0));
 
   // 拷贝/变换/填充/生成/for_each。
   int __filled[4] = {0};
@@ -211,7 +211,7 @@ inline int run_pipeline(int (&__out)[8])
   Counter __counter = cxx14::for_each(__squared, __squared + 4, Counter());
   int __gen[4] = {0};
   cxx14::generate(__gen, __gen + 4, Sequence());
-  __out[4] = __counter.total * 1000 + __gen[3] * 100 + __squared[3];
+  __output[4] = __counter.total * 1000 + __gen[3] * 100 + __squared[3];
 
   // 反转/旋转/堆/有序/排列。
   int __rev[4] = {1, 2, 3, 4};
@@ -230,9 +230,9 @@ inline int run_pipeline(int (&__out)[8])
   int __perm[3] = {1, 2, 3};
   bool __next = cxx14::next_permutation(__perm, __perm + 3);
   bool __prev = cxx14::prev_permutation(__perm, __perm + 3);
-  __out[5] = __rev_copy[0] * 10000 + (__rot_cut - __rot) * 1000
+  __output[5] = static_cast<int>(__rev_copy[0] * 10000 + (__rot_cut - __rot) * 1000
              + (__heap_ok ? 100 : 0) + __heap[5]
-             + (__next ? 10 : 0) + (__prev ? 1 : 0);
+             + (__next ? 10 : 0) + (__prev ? 1 : 0));
 
   // shuffle（引擎左值）+ 有序判定（含 until）。
   int __sh[6] = {1, 2, 3, 4, 5, 6};
@@ -242,8 +242,8 @@ inline int run_pipeline(int (&__out)[8])
   bool __sorted_ok = cxx14::is_sorted(__sorted, __sorted + 8);
   int* __until = cxx14::is_sorted_until(__broken, __broken + 5);
   int* __heap_until = cxx14::is_heap_until(__heap, __heap + 5);
-  __out[6] = __sh[3] * 1000 + (__sorted_ok ? 100 : 0) * 1
-             + (__until - __broken) * 10 + (__heap_until - __heap);
+  __output[6] = static_cast<int>(__sh[3] * 1000 + (__sorted_ok ? 100 : 0) * 1
+             + (__until - __broken) * 10 + (__heap_until - __heap));
 
   // numeric 全族。
   int __nums[4] = {1, 2, 3, 4};
@@ -255,11 +255,11 @@ inline int run_pipeline(int (&__out)[8])
   cxx14::partial_sum(__iota, __iota + 4, __ps);
   int __ad[4] = {0};
   cxx14::adjacent_difference(__nums, __nums + 4, __ad);
-  __out[7] = __acc * 10000 + __ip * 100 + __ps[3] * 10 + __ad[3];
+  __output[7] = __acc * 10000 + __ip * 100 + __ps[3] * 10 + __ad[3];
 
   long long __sum = 0;
   for (int __i = 0; __i < 8; ++__i)
-    __sum = (__sum * 31 + __out[__i]) % 1000000007LL;
+    __sum = (__sum * 31 + __output[__i]) % 1000000007LL;
   return static_cast<int>(__sum);
 }
 

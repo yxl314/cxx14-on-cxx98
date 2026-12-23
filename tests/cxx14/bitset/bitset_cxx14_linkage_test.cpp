@@ -70,30 +70,14 @@ bitset_linkage_test::AddressTable main_addresses()
       &bitset_linkage_test::bitset65::reference::flip,
       &bitset_linkage_test::bitset65::to_ulong,
       &bitset_linkage_test::bitset65::to_ullong,
-      static_cast<std::string (bitset_linkage_test::bitset65::*)() const>(
-          &bitset_linkage_test::bitset65::to_string<char,
-                                                    std::char_traits<char>,
-                                                    std::allocator<char> >),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)(char, char)
-                      const>(
-          &bitset_linkage_test::bitset65::to_string<char,
-                                                    std::char_traits<char>,
-                                                    std::allocator<char> >),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)() const>(
-          &bitset_linkage_test::bitset65::to_string<char,
-                                                    std::char_traits<char> >),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)(char, char)
-                      const>(
-          &bitset_linkage_test::bitset65::to_string<char,
-                                                    std::char_traits<char> >),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)() const>(
-          &bitset_linkage_test::bitset65::to_string<char>),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)(char, char)
-                      const>(&bitset_linkage_test::bitset65::to_string<char>),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)() const>(
-          &bitset_linkage_test::bitset65::to_string),
-      static_cast<std::string (bitset_linkage_test::bitset65::*)(char, char)
-                      const>(&bitset_linkage_test::bitset65::to_string),
+      &bitset_linkage_test::call_to_string_3,
+      &bitset_linkage_test::call_to_string_3_zo,
+      &bitset_linkage_test::call_to_string_2,
+      &bitset_linkage_test::call_to_string_2_zo,
+      &bitset_linkage_test::call_to_string_1,
+      &bitset_linkage_test::call_to_string_1_zo,
+      &bitset_linkage_test::call_to_string_0,
+      &bitset_linkage_test::call_to_string_0_zo,
       static_cast<bitset_linkage_test::bitset65& (
           bitset_linkage_test::bitset65::*)(const bitset_linkage_test::bitset65&)>(
           &bitset_linkage_test::bitset65::operator&=),
@@ -174,14 +158,14 @@ std::string to_string_expected()
     }
   const std::string* __seq[12] = { &__base, &__x, &__xy, &__base, &__x, &__xy,
                                    &__base, &__x, &__xy, &__base, &__x, &__xy };
-  std::string __out;
+  std::string __output;
   for (int __i = 0; __i < 12; ++__i)
     {
       if (__i != 0)
-	__out += '|';
-      __out += *__seq[__i];
+	__output += '|';
+      __output += *__seq[__i];
     }
-  return __out;
+  return __output;
 }
 
 } // namespace
@@ -331,11 +315,11 @@ TEST(BitsetLinkage, ConversionsAndOverflowAcrossTus)
 // CONTRACT: bitset:51
 TEST(BitsetLinkage, StreamRoundTripAcrossTus)
 {
-  std::string __in(65, '0');
-  __in[0] = '1';
-  __in[10] = '1';
-  __in[64] = '1';
-  EXPECT_EQ(bitset_linkage_test::tu2_stream_roundtrip(__in), __in);
+  std::string __input(65, '0');
+  __input[0] = '1';
+  __input[10] = '1';
+  __input[64] = '1';
+  EXPECT_EQ(bitset_linkage_test::tu2_stream_roundtrip(__input), __input);
 }
 
 // CONTRACT: bitset:43

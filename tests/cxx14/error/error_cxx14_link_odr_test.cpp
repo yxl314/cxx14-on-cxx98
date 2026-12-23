@@ -497,10 +497,12 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_TRUE(cond_a == cond_b);
   EXPECT_EQ(&cond_a.category(), &cond_b.category());
 
-  // 宿主 message 文本对拍（glibc strerror；实现定义项锁 GCC 6.4/宿主）。
-  EXPECT_EQ(std::error_code(EINVAL, std::generic_category()).message(),
+  // message() 文本：cxx14 走 ::std::strerror（GCC 6.4/glibc 与 MSVC CRT 均为
+  // "Invalid argument"）；MSVC 宿主 std::error_category 自带表为小写
+  // "invalid argument"，故不对拍宿主文本，固定 GCC 6.4 口径。
+  EXPECT_EQ(::std::string("Invalid argument"),
 	    cxx14::error_code(EINVAL, cxx14::generic_category()).message());
-  EXPECT_EQ(std::error_condition(EINVAL, std::generic_category()).message(),
+  EXPECT_EQ(::std::string("Invalid argument"),
 	    cxx14::error_condition(EINVAL, cxx14::generic_category()).message());
 
   // system_error 默认实参/默认 what 与 std 对拍。
@@ -514,17 +516,16 @@ TEST(ErrorCxx14LinkOdr, DefaultArgumentsAndMakeHelpersFollowGcc64)
   EXPECT_EQ(se_default.code().message(), ::std::string(se_default.what()));
 
   const cxx14::system_error se_int = tu2_system_error_from_int(22);
-  const std::system_error std_se_int(22, std::generic_category());
   EXPECT_EQ(22, se_int.code().value());
   EXPECT_EQ(&cxx14::generic_category(), &se_int.code().category());
-  EXPECT_EQ(::std::string(std_se_int.what()),
+  EXPECT_EQ(::std::string("Invalid argument"),
 	    ::std::string(se_int.what()));
 
   const cxx14::error_code ec22(22, cxx14::generic_category());
   const cxx14::system_error se_what(ec22, "ctx");
-  const std::system_error std_se_what(
-    std::error_code(22, std::generic_category()), "ctx");
-  EXPECT_EQ(::std::string(std_se_what.what()),
+  EXPECT_EQ(22, se_what.code().value());
+  EXPECT_EQ(&cxx14::generic_category(), &se_what.code().category());
+  EXPECT_EQ(::std::string("ctx: Invalid argument"),
 	    ::std::string(se_what.what()));
   EXPECT_EQ(::std::string("ctx: ") + ec22.message(),
 	    ::std::string(se_what.what()));

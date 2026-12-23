@@ -249,12 +249,10 @@ AddressTable main_addresses()
       &cxx14::swap<int>,
       &cxx14::swap<int>,
       &cxx14::swap<int, cxx14::default_delete<int> >,
-      &cxx14::operator==<int, int>,
-      &cxx14::operator< <int, int>,
-      &cxx14::operator==<int, cxx14::default_delete<int>, int,
-                         cxx14::default_delete<int> >,
-      &cxx14::operator< <int, cxx14::default_delete<int>, int,
-                        cxx14::default_delete<int> >,
+      &cxx14::operator==,
+      &cxx14::operator<,
+      &cxx14::operator==,
+      &cxx14::operator<,
       static_cast<bool (cxx14::__shared_ptr<int>::*)(
           const cxx14::__shared_ptr<int>&) const>(
           &cxx14::shared_ptr<int>::owner_before<int>),

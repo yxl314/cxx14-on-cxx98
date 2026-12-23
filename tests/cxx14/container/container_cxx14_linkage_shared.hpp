@@ -100,7 +100,7 @@ void tu2_swap_queues(cxx14::queue<int>& __a, cxx14::queue<int>& __b);
 std::size_t tu2_unordered_bucket_count(
     const cxx14::unordered_map<int, int>& __m);
 bool tu2_unordered_lookup(const cxx14::unordered_map<int, int>& __m, int __key,
-                          int* __out);
+                          int* __output);
 bool tu2_unordered_set_contains(int __count, int __probe);
 
 int tu2_default_arg_vector_value();

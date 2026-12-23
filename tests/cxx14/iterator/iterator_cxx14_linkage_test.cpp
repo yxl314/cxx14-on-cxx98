@@ -94,10 +94,10 @@ iterator_linkage_test::AddressTable main_addresses()
       &cxx14::back_inserter<std::vector<int> >,
       &cxx14::front_inserter<std::vector<int> >,
       &cxx14::inserter<std::vector<int> >,
-      &cxx14::operator==<int*, int*>,
-      &cxx14::operator==<int*, int*>,
-      &cxx14::operator==<int, char, std::char_traits<char>, std::ptrdiff_t>,
-      &cxx14::operator==<char, std::char_traits<char> >,
+      &cxx14::operator==,
+      &cxx14::operator==,
+      &cxx14::operator==,
+      &cxx14::operator==,
   };
   return __t;
 }
@@ -197,8 +197,8 @@ TEST(IteratorLinkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)
   // 流迭代器的模板默认实参：istream_iterator<T, char, char_traits<char>,
   // ptrdiff_t>、ostream_iterator<T, char, char_traits<char>>。
   EXPECT_EQ(iterator_linkage_test::tu2_read_istream_default(), 7);
-  std::istringstream __in("9 10");
-  cxx14::istream_iterator<int> __it(__in);
+  std::istringstream __input("9 10");
+  cxx14::istream_iterator<int> __it(__input);
   cxx14::istream_iterator<int> __end;
   EXPECT_EQ(*__it, 9);
   ++__it;
@@ -206,11 +206,11 @@ TEST(IteratorLinkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)
   ++__it;
   EXPECT_TRUE(__it == __end);
 
-  std::ostringstream __out;
-  cxx14::ostream_iterator<int> __oi(__out);
+  std::ostringstream __output;
+  cxx14::ostream_iterator<int> __oi(__output);
   *__oi++ = 4;
   *__oi++ = 2;
-  EXPECT_EQ(__out.str(), "42");
+  EXPECT_EQ(__output.str(), "42");
 
   // 迭代器范围工厂的数组重载与容器/valarray 重载（同一公开模板族）。
   EXPECT_EQ(cxx14::begin(__arr), __arr);
@@ -238,8 +238,8 @@ TEST(IteratorLinkage, GenericAlgorithmsUseOnlyPublicIteratorInterface)
 {
   // 迭代器无隐藏友元依赖：通用算法只经 * / ++ / == / != 等公开成员与自由
   // 运算符工作（streambuf 迭代器不含容器式成员类型，仍可被 copy/find 使用）。
-  std::istringstream __in("abc");
-  cxx14::istreambuf_iterator<char> __first(__in);
+  std::istringstream __input("abc");
+  cxx14::istreambuf_iterator<char> __first(__input);
   cxx14::istreambuf_iterator<char> __last;
   cxx14::istreambuf_iterator<char> __hit =
       cxx14::find(__first, __last, 'b');
@@ -248,9 +248,9 @@ TEST(IteratorLinkage, GenericAlgorithmsUseOnlyPublicIteratorInterface)
   std::istringstream __in2("abc");
   cxx14::istreambuf_iterator<char> __first2(__in2);
   cxx14::istreambuf_iterator<char> __last2;
-  std::ostringstream __out;
-  cxx14::copy(__first2, __last2, cxx14::ostreambuf_iterator<char>(__out));
-  EXPECT_EQ(__out.str(), "abc");
+  std::ostringstream __output;
+  cxx14::copy(__first2, __last2, cxx14::ostreambuf_iterator<char>(__output));
+  EXPECT_EQ(__output.str(), "abc");
 
   // 跨 TU：tu2 的 copy/find 与主 TU 使用同一批 inline 迭代器模板。
   EXPECT_EQ(iterator_linkage_test::tu2_copy_streambuf_default("xyz"), "xyz");
