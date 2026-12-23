@@ -483,8 +483,9 @@ TEST(VariadicCxx14AttrAlignTls,
 
 TEST(VariadicCxx14AttrAlignTls,
      PublicSurfaceIsUsableWithoutStandardAttributeConsumption) {
-  // 元查询公开面。
-  EXPECT_EQ(0u, (::cxx14::tuple_size<::cxx14::null_type>::value));
+  // 元查询公开面。全特化 tuple_size<null_type>::value 按 B4 不可 odr-use：
+  // 一元 + 强制值读取，避免 -O0 / -m32 链接期取址（常量表达式读取面不变）。
+  EXPECT_EQ(0u, (+::cxx14::tuple_size<::cxx14::null_type>::value));
   EXPECT_EQ(1u, (::cxx14::tuple_size<tl1>::value));
   EXPECT_EQ(3u, (::cxx14::tuple_size<tl3>::value));
   EXPECT_EQ(8u, (::cxx14::tuple_size<tl8>::value));

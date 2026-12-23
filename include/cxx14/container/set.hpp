@@ -68,7 +68,9 @@
 //   - 变参 emplace/emplace_hint → 0~8 元定长重载；
 //   - initializer_list 与 C++17/20 接口（node handle/merge/extract/contains）不实现；
 //   - C++14 is_transparent 透明查找已实现（SFINAE + tree 的 _M_*_tr 助手）。
-// 分配器/比较器用 detail::container::allocator/less（聚合头包含早于 cxx14::less）；
+// 分配器/比较器用 detail::container::allocator 与 cxx14::less（1.1.9 起 cxx14::less
+// 主模板定义在容器支撑层，默认模板实参与 GCC 6.4 std::less 同型；
+// detail::container::less / cxx14::container::less 为同一实体别名）；
 // 分配器扩展构造在 C++98 树底层无对应构造：拷贝+分配器逐元素复制 O(n)。
 // 可观察差异：无 noexcept/constexpr；无 initializer_list；迭代器稳定性同 GCC 6.4。
 
@@ -116,7 +118,7 @@ namespace cxx14
    *  called (*_unique versus *_equal, same as the standard).
   */
   template<typename _Key,
-	   typename _Compare = detail::container::less<_Key>,
+	   typename _Compare = cxx14::less<_Key>,
 	   typename _Alloc = detail::container::allocator<_Key> >
     class set
     {

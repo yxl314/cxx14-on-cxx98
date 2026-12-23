@@ -15,7 +15,7 @@
 // 这里只做字面量拼接（编译期完成，无运行期分配、不引入 C++98 之外特性），
 // 保证「包版本 / 编译期版本宏 / 运行期函数」三者永不漂移。
 #include <cxx14/version.hpp>
-#include <cxx14/functional/bind.hpp>
+#include <cxx14/functional/functional.hpp>
 
 namespace cxx14
 {

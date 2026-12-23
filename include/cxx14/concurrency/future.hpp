@@ -108,7 +108,12 @@ struct future_errc
     broken_promise
   };
 
-  CXX14_DETAIL_CONSTEXPR future_errc(_enum __e = future_already_retrieved) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  // 值初始化口径与 GCC 6.4 `enum class future_errc` 同形：`future_errc()`、
+  // `future_errc{}` 与默认初始化均得到值 0，而不是首枚举值（=1）。C++98 无
+  // scoped enum，用 struct+enum 模拟时不能用「默认实参 = 首枚举值」代替值
+  // 初始化；这里显式给出零值默认构造，带值构造只接受 _enum（不隐式收 int）。
+  CXX14_DETAIL_CONSTEXPR future_errc() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
+  CXX14_DETAIL_CONSTEXPR future_errc(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
   CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
@@ -214,7 +219,10 @@ struct launch
     _all_bits = -1
   };
 
-  CXX14_DETAIL_CONSTEXPR launch(_enum __e = async) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  // 值初始化口径同 GCC 6.4 `enum class launch`：`launch()`/`launch{}`/默认初始
+  // 化均为值 0（不是 async=1）；带值构造只接受 _enum（不隐式收 int）。
+  CXX14_DETAIL_CONSTEXPR launch() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
+  CXX14_DETAIL_CONSTEXPR launch(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
   CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;
@@ -330,7 +338,10 @@ struct future_status
     deferred
   };
 
-  CXX14_DETAIL_CONSTEXPR future_status(_enum __e = ready) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
+  // 值初始化口径同 GCC 6.4 `enum class future_status`：`future_status()`/
+  // `future_status{}`/默认初始化均为值 0（ready）；带值构造只接受 _enum。
+  CXX14_DETAIL_CONSTEXPR future_status() CXX14_DETAIL_NOEXCEPT : _M_e(static_cast<_enum>(0)) { }
+  CXX14_DETAIL_CONSTEXPR future_status(_enum __e) CXX14_DETAIL_NOEXCEPT : _M_e(__e) { }
   CXX14_DETAIL_CONSTEXPR operator _enum() const CXX14_DETAIL_NOEXCEPT { return _M_e; }
 
   _enum _M_e;

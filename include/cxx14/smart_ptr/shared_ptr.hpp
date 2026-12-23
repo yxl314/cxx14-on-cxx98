@@ -213,17 +213,11 @@ namespace cxx14
 
     public:
 
-      // owner_before 在 GCC 里由基类 __shared_ptr 继承；这里显式转发，
-      // 语义与 GCC 完全相同，也让公开头文件自身可见该接口。
-      template<typename _Tp1>
-	bool
-	owner_before(const shared_ptr<_Tp1>& __rhs) const CXX14_DETAIL_NOEXCEPT
-	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
-
-      template<typename _Tp1>
-	bool
-	owner_before(const weak_ptr<_Tp1>& __rhs) const CXX14_DETAIL_NOEXCEPT
-	{ return this->__shared_ptr<_Tp>::owner_before(__rhs); }
+      // 1.1.9 P0-2：owner_before 不再在 shared_ptr 显式转发，直接继承基类
+      // __shared_ptr 的 const __shared_ptr<_Tp1, _Lp>& / const __weak_ptr<_Tp1, _Lp>&
+      // 两个重载（GCC 6.4 shared_ptr.h 同样不在 shared_ptr 声明 owner_before；
+      // 基类声明见 shared_ptr_base.h:1447/1452）。标准语义等价：shared_ptr /
+      // weak_ptr 实参经基类转换后仍可调用，且公开头声明的重载集与 GCC 6.4 一致。
       /**
        *  @brief  Construct an empty %shared_ptr.
        *  @post   use_count()==0 && get()==0
@@ -398,7 +392,10 @@ namespace cxx14
       // LWG 缺陷
       // 2399. shared_ptr's constructor from unique_ptr should be constrained
       template<typename _Tp1, typename _Del>
-	shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
+	shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r,
+		   typename ::cxx14::detail::smart_ptr::__sp_unique_ptr_convertible_enable<
+		     _Tp1, _Del, _Tp>::type
+		   = ::cxx14::detail::smart_ptr::__sp_unique_ptr_tag())
 	: __shared_ptr<_Tp>(cxx14::move(__r)) { }
 
       /**

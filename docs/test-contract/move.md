@@ -6,14 +6,16 @@
 
 | 项 | 内容 |
 |---|---|
-| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,343 行） |
-| 公开头文件 | `include/cxx14/move/move.hpp`（1343 行）；共 **1** 个公开头（排除 `detail/`；合计 1343 行） |
+| 模块 | `move`（聚合头 `#include <cxx14/move/move.hpp>`；**单头模块**，1,363 行） |
+| 公开头文件 | `include/cxx14/move/move.hpp`（1363 行）；共 **1** 个公开头（排除 `detail/`；合计 1363 行） |
 | 标准依据 | 本模块是**本库扩展**（C++98 无右值引用）：以 `[utility.arg.requirements]`（MoveConstructible/MoveAssignable/Swappable）、`[utility.swap]`、`[utility.exchange]`、`[forward]` 的**可观察语义**为基准，用 `tag<T>`/`rvalue<T>` 载体复刻 C++14 的移动调用点形状；另见本库 `docs/cxx14兼容说明.md §3`（移动语义）、`docs/API分析/14-move.md`。无直接对应的 std 名字（`std::move`/`std::move_if_noexcept`/`std::forward`/`std::swap`/`std::exchange`）按“可观察等价/边界”分类。 |
-| 测试目录 | `tests/unit/move/`（12 个测试 TU + 1 个辅助 TU `rvalue_test_allocation.cpp` / 113 个 TEST）；`tests/cxx14/move/`（6 个 TU / 23 个 TEST）；`tests/negative/move/`（17 条负向用例）；跨模块断言见 `tests/integration/`（1 个 TU / 2 个 TEST） |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）+ 1.1.7 virtual/override/final 属性审查（task-178，同步 cxx14 5 TU / 18 TEST、负向 15 条、§11）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，同步 cxx14 6 TU / 23 TEST、负向 17 条、§12）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8 复核报告见 `docs/验证/1.1.6/move.md`、`docs/验证/1.1.7/move.md`、`docs/验证/1.1.8/move.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）+ 1.1.7 属性审查（task-178，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，P0=0、库文件 0 改动）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 12 个测试 TU + 1 个辅助 TU / 113 TEST；`tests/cxx14/move/` 6 个 TU / 23 TEST；负向 17 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
+| 测试目录 | `tests/unit/move/`（13 个测试 TU + 2 个辅助 TU `rvalue_test_allocation.cpp`、`move_linkage_odr_test_tu2.cpp` + 1 个共享头 `move_linkage_shared.hpp` / 117 个 TEST）；`tests/cxx14/move/`（7 个测试 TU + 1 个辅助 TU `move_cxx14_link_odr_test_tu2.cpp` / 28 个 TEST）；`tests/negative/move/`（21 条负向用例：既有 17 + 1.1.9 默认实参约束 4）；跨模块断言见 `tests/integration/`（1 个 TU / 2 个 TEST） |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-108）+ 1.1.7 virtual/override/final 属性审查（task-178，同步 cxx14 5 TU / 18 TEST、负向 15 条、§11）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，同步 cxx14 6 TU / 23 TEST、负向 17 条、§12）+ 1.1.9 声明与链接审查（task-232，同步 unit 13 测试 TU + 2 辅助 TU + 1 共享头 / 117 TEST、cxx14 7 TU + 1 辅助 TU / 28 TEST、负向 21 条、§1.4 边界 B1–B3、§13）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8/1.1.9 复核报告见 `docs/验证/1.1.6/move.md`、`docs/验证/1.1.7/move.md`、`docs/验证/1.1.8/move.md`、`docs/验证/1.1.9/move.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 复核 + 1.1.6 属性族复核（task-108）+ 1.1.7 属性审查（task-178，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（task-198，P0=0、库文件 0 改动）+ 1.1.9 声明与链接审查（task-232，P0=1 已修：`move.hpp` 净 +21/−1 行、1343→1363 行；cxx14 7 TU + 1 辅助 TU / 28 TEST；unit 13 测试 TU + 2 辅助 TU + 1 共享头 / 117 TEST；负向 21 条；契约 35 行 + §1.4 边界 3 行；见 §13）**：契约 35 行（A 20 / B 10 / C 5 / D 0；1.0.5 复核 #11/#22/#23 由「A（B）」明确为 B——语义等价、载体/交付形态边界）；`tests/unit/move/` 13 个测试 TU + 2 个辅助 TU + 1 共享头 / 117 TEST；`tests/cxx14/move/` 7 个测试 TU + 1 个辅助 TU / 28 TEST；负向 21 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module move`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module move --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 20 行、B 类 10 行、C 类 5 行、D 类 0 行（共 35 行）。
+
+**§1.4 1.1.9 B 类边界**：另登记边界 3 条（B1–B3；表头含「契约点」，由 `check_contract_refs.py` 计为 B 边界行、不计入 §1 的 35 行 A/B/C/D；逻辑合计 38 行）。
 
 **1.0.5 B 复核（meta-extensions B 组，12 行 diff）**：逐边界组复现结论见
 `docs/API分析/api-surface/b-actions/meta-extensions.md` §4。12 行 B 全部为 C++98
@@ -88,14 +90,24 @@
 | 34 | `rvalue<T>` 未被消费时析构回收（不泄漏） | A | 本库契约（RAII） | 载体析构必须 destroy 存储中对象（未消费/未 release 时），不泄漏、不双删 | 与 #6 配套：destroy 违约时吞下且不二次 destroy | 吞下（违约场景） | O(1) | `unit/move/rvalue_test.cpp:TEST(MoveRvalue, HeapPointerConstructorStealsAndRecyclesShell)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, ReleaseMovesBackToHeap)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, CopyOnlyTypeUsesCopyFallbackProtocol)`；`unit/move/rvalue_test.cpp:TEST(MoveRvalue, UnconsumedCarrierRecyclesStoredObject)` | `[x]` |
 | 35 | `move_traits_base<T>` 默认协议异常路径 | A | 本库契约 | 默认 `steal_from`/`move_to_heap` 的构造/分配抛异常原样传播；`destroy` 调 T 析构 | 分配失败经类级 operator new 注入；放置构造抛经抛异常拷贝/tag 构造注入；`release` 在分配失败时不动载体、可重试 | 异常透传（回收见 #5） | O(1) | `unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, StealConstructionThrowPropagates)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, HeapDispatchAllocationThrowPropagates)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, ReleaseAllocationThrowKeepsCarrierIntact)`；`unit/move/exception_safety_test.cpp:TEST(MoveExceptionSafety, MakeRvalueCopyAllocationOrCopyThrow)` | `[x]` |
 
+### 1.4 1.1.9 声明与链接 B 类边界（task-232）
+
+> 逐条登记、不判缺陷；不计入 §1 的 35 行 A/B/C/D。表头含「契约点」，由 `check_contract_refs.py` 计为 B 边界行；测试证据列由 `// CONTRACT: move:B1` 等标记回填。
+
+| # | 契约点 | 类 | 标准条款 | 语义/边界 | 测试证据 |
+|---|---|---|---|---|---|
+| B1 | `tag` 转换构造的默认实参约束载体（P0 已修） | B | `[dcl.init.ref]` 8.5.3 / `[over.match]`（C++14 `Base&& r(std::move(d))` 可绑定；`Base&& r(std::move(d), 0)` 无匹配） | GCC 6.4 无本库 `tag` 对应物；C++14 参照式按引用绑定/重载决议。约束写在默认实参上：C++98 无模板默认实参，改用 `move_detail::__tag_ctor_pass` 类类型默认实参（`move.hpp:119-125`，空类、默认/拷贝构造私有、`friend tag<...>`；转换构造 `:480-487`）。合法：派生→基类单参直接/复制初始化、`const`/左值/右值标签、`rvalue<T>` 载体切片；拒绝：`(tag<Derived>, 0)`、`(..., nullptr)`、`(..., {})`、非派生 `tag<Other>`、`tag<void>` 构造；`is_constructible`/`is_convertible` 与 C++14 参照式同值。诊断措辞/内部类型名不同（`{}` 命中私有构造/无匹配）；约束不满足阶段 SFINAE 淘汰，不产生硬错误。 | `tests/cxx14/move/move_cxx14_link_odr_test.cpp:75` 起静态矩阵 + `:190`（`TagConversionRuntimeAndStdParity`）+ `:210`（`ValidConversionPathsAndCarrierSlicing`）；`tests/unit/move/move_linkage_odr_test.cpp:141`（`TagConversionBindsSameBaseSubobjectAcrossTUs`）；负向 #18–#21 |
+| B2 | 声明/链接/ODR 的 C++98 兼容载体（2-TU） | B | 本库契约（C++98 无 `noexcept`/`constexpr`/inline 变量）；`[basic.def.odr]` 3.2 | GCC 6.4 函数模板全部头内定义；本库 `move.hpp` 的自由函数全部 `inline`、模板头内定义、无类外定义/类外静态数据成员定义；`using` 13 处：minimal 7 别名（`:97-103`）、`aligned_buffer`（`:256`）、adl 探针 `using a::swap; using b::swap;`（`:1096-1097`，仅声明不定义）；函数局部静态（含用户类型内联函数 `movable::count()`）跨 TU 同一实体；`friend` 仅 `tag` 访问 `__tag_ctor_pass`（`:124`）；0 `extern`/`extern "C"`/`extern template`/显式实例化/匿名命名空间/`using namespace`/命名空间 `static`/`thread_local`/`__thread`/`pthread_key`/`FlsAlloc`；内部默认模板实参 2 处（`:179` `tag_address_of`、`:1120` `has_adl_swap_impl`，非公开 API）；`tag<void>` 惰性特化私有未定义构造（FIND-MOVE-003，不泄漏为可构造）。 | `tests/unit/move/move_linkage_odr_test.cpp:70`（`InlineFunctionsAndTemplateInstantiationsShareAddresses`）+ `:116`（`FunctionLocalSingletonStateIsSharedAcrossTUs`）+ `:174`；`tests/cxx14/move/move_cxx14_link_odr_test.cpp:156`（`InlineFunctionsAndTemplateAddressesMatchAcrossTUs`）+ `:254`（`CarrierSwapExchangeAndSingletonAcrossTUs`） |
+| B3 | `noexcept` 面与 `swap`/`exchange` 既有边界 | B | `[utility.swap]` 20.2.2（C++14 `swap` 条件 `noexcept`）、`[utility.exchange]` 20.2.6（GCC 6.4 `exchange` 无 `noexcept`）；X-1 同源（1.1.5 登记） | `move`/`move_if_noexcept`/`forward`/`fwd`/转换构造/`tag` 值构造均 `CXX14_DETAIL_NOEXCEPT`，与 GCC 6.4 `bits/move.h:78-123` 的 `noexcept` 面一致；`cxx14::swap` 无 `noexcept` 规范（`!noexcept(cxx14::swap(movable&, movable&))` 锁定，属既有 X-1 边界不升级）；`cxx14::exchange` 无 `noexcept`（与 GCC 6.4 `utility:252-256` 同形）；`move_if_noexcept` 仍为公开申报位制（#32 边界不升级）；`move_traits<T>::nothrow_move` 值语义不变（有 tag 构造=1、纯拷贝=0、特化可覆盖）。 | `tests/cxx14/move/move_cxx14_link_odr_test.cpp:132` 起 noexcept 静态矩阵 + `:239`（`NothrowTraitAndNoexceptStateAcrossTUs`） |
+
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/move/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module move`）。
 
-## 3. 负向测试清单（17 条，全部 PASS）
+## 3. 负向测试清单（21 条，全部 PASS）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module move` → 17/17 PASS。
+运行：`python3 tools/run_negative_tests.py --repo . --module move --cxx g++` / `--cxx clang++` → 21/21 PASS（两编译器；1.1.9 新增 #18–#21 均 `NEG-STD: c++14`，既有 17 条口径不变）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -116,8 +128,14 @@
 | 15 | 1.1.7 访问控制证据（C++14）：`tag<void>` 占位默认构造私有、不可构造 | `neg_move_tag_void_ctor_private.cpp` | `is private within this context\|calling a private constructor` | 编译失败 |
 | 16 | 1.1.8 对齐属性证据（C++14）：`rvalue<T>` 对齐桶上限 256，`alignas(512)` 类型进入载体须实例化期拒绝（不静默截断对齐） | `neg_move_rvalue_align_over_256_bucket.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
 | 17 | 1.1.8 TLS 证据（C++14）：`thread_local const T` 仍为 const 对象，`rvalue<T>` 窃取入口拒绝 const 源（载体不做 `const_cast` 窃取） | `neg_move_tls_const_not_movable.cpp` | `discards qualifiers\|no matching constructor\|no matching function\|cannot bind\|would lose const qualifier` | 编译失败 |
+| 18 | 1.1.9 A 约束（C++14）：`tag<Base>(tag<Derived>(d), 0)` 越权第二实参不得被默认实参吸收（P0） | `neg_move_tag_convert_extra_arg.cpp` | `no matching function\|no matching constructor\|no known conversion\|cannot convert` | 编译失败 |
+| 19 | 1.1.9 A 约束（C++14）：`tag<Base>(tag<Derived>(d), {})` 花括号第二实参不得借私有默认构造通过（P0） | `neg_move_tag_convert_brace_arg.cpp` | `private\|no matching function\|no matching constructor\|no known conversion\|cannot convert` | 编译失败 |
+| 20 | 1.1.9 A 约束（C++14）：`tag<Base>(tag<Derived>(d), nullptr)` 指针第二实参不得被默认实参吸收（P0） | `neg_move_tag_convert_nullptr_arg.cpp` | `no matching function\|no matching constructor\|no known conversion\|cannot convert` | 编译失败 |
+| 21 | 1.1.9 B 边界（C++14）：无继承关系的 `tag<Other>` 不得转换为 `tag<Base>`（SFINAE 删除） | `neg_move_tag_convert_not_convertible.cpp` | `no matching function\|no matching constructor\|no known conversion\|cannot convert` | 编译失败 |
 
 > 1.1.8 复核时 `tests/negative/move/` 共 **17 条**负向用例（既有 15 条 + 新增 2 条：`#16` 以 `aligned_storage` 主模板未定义（incomplete type）锁定 `rvalue<T>` 对齐桶上限 256、超桶对齐不静默截断；`#17` 以 const 限定/无匹配构造锁定 `thread_local const T` 不可被 `rvalue<T>` 窃取、载体不绕过 const），全部 `run_negative_tests.py --module move` PASS（g++/clang++ 两编译器，见 §12）；新增用例声明 `NEG-STD: c++14`，既有 12 条 C++98 口径不变、#13–#17 为 C++14 口径。
+>
+> 1.1.9 复核时 `tests/negative/move/` 共 **21 条**负向用例（既有 17 条 + 新增 #18–#21：`#18` 额外 `0`、`#19` 花括号 `{}`、`#20` `nullptr` 第二实参借默认实参吸收 P0 的三条锁定；`#21` 非派生 `tag<Other>` 转换的 B 边界锁定），均声明 `NEG-STD: c++14`，`run_negative_tests.py --module move --cxx g++`/`clang++` 各 **21/21 PASS**（见 §13）。
 
 ## 4. 覆盖率记录（公开接口口径，v1.3 arm 并集归并 + v1.1 例外登记）
 
@@ -134,8 +152,8 @@
 1. **类型层 B 边界（差分表不混入）**：`std::move` 返回 `T&&`/`T(&&)[N]`，本库返回 `tag<T>`/`const T&`/`T(&)[N]`；`move_if_noexcept` 用公开申报位代替 `noexcept` 运算符；`std::forward<T>` 的任意显式模板实参形态不可表达。这些差异均已在 §1 对应行登记，并由单元测试/负向用例锁定，不伪装成 A 类。
 2. **C++98 语言边界**：裸临时量/字面量不能作 move 实参（`T&` 绑不上右值）；`T d = f()`（f 返回载体）的 copy-init 仍要求可访问拷贝构造（C++98 8.5/14，即便拷贝被省略）；move-only 类型不能按值返回（返回语句要求可访问拷贝构造）→ exchange tag 入口以载体交付旧值。
 3. **rvalue<T> 是 C++98 模拟载体，非标准类型**（属实现机制）：契约只承诺其对外行为（就地存储/窃取/单次消费/析构回收/异常兜底），不承诺与 C++11 移动构造 ABI/语法等价；`empty()==false` 但内容已搬空的“空壳”状态是契约的一部分（单次消费契约）。
-4. **已知逃逸边界（历史报告“存疑”项的负向/正向锁定）**：`rvalue(T*)` 构造中 `delete __p` 在 try/catch 之外（`move.hpp:470` 登记的 EH 臂）；若 T 析构违反契约抛异常，异常逸出构造函数且已窃取对象泄漏（触发条件是析构违约，属契约外，仍由 `move.coverage-exceptions` 登记该 EH 臂，未伪装成测试覆盖）。空载体的 `move()/fwd()` 后消费是契约外用法（#30 登记）。
-5. **对齐/over-aligned**：载体就地存储复用 `detail/aligned_storage`（`aligned_buffer<T>` 经 `platform/support/aligned_buffer.hpp` 转发；对齐桶 1/2/4/8/16/32/64/128/256）；`rvalue<T>` 的 `alignof` 等于 `alignof(T)`、`get()` 返回对象地址按 `alignof(T)` 对齐，桶外（如 `alignas(512)`）/非法对齐在实例化期由 `aligned_storage` 主模板声明未定义拒绝（负向 #16，`1.1.8` 锁定）。**B 环境边界**：C++14 全局 `new` 只保证 `max_align_t`，over-aligned T 的堆路径（`release()` 的 `new T`、`make_rvalue_copy` 的 `new T`，以及用户 `new T` 后交 `make_rvalue` 接管）的对齐是 C++17 前的环境级限制（非本模块缺陷）：实测 g++ 15.2.0 `new T` 返回地址不满足对齐（`%align != 0`），clang++ 22.1.2 恰好对齐但非标准保证；且 GCC `-Wall` 隐含 `-Waligned-new=`，在 `new T` 实例化点（`move.hpp:365/:372` 经 `release()`、`:707` 经 `make_rvalue_copy`）告警、`-Werror` 严格档下用户编译失败，GCC 不接受 `#pragma GCC diagnostic ignored "-Waligned-new"`（`attributes.hpp` 1c 已登记）；Clang 由 `CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW()` 压住。载体就地使用不受影响（始终对齐，本模块测试在 `max_align_t` 级堆路径与 1..256 载体对齐上断言）。
+4. **已知逃逸边界（历史报告“存疑”项的负向/正向锁定）**：`rvalue(T*)` 构造中 `delete __p` 在 try/catch 之外（`move.hpp:544/:550` 登记的 EH 臂；1.1.9 插入 P0 载体后行号重定位，原引 470 一带）；若 T 析构违反契约抛异常，异常逸出构造函数且已窃取对象泄漏（触发条件是析构违约，属契约外，仍由 `move.coverage-exceptions` 登记该 EH 臂，未伪装成测试覆盖）。空载体的 `move()/fwd()` 后消费是契约外用法（#30 登记）。
+5. **对齐/over-aligned**：载体就地存储复用 `detail/aligned_storage`（`aligned_buffer<T>` 经 `platform/support/aligned_buffer.hpp` 转发；对齐桶 1/2/4/8/16/32/64/128/256）；`rvalue<T>` 的 `alignof` 等于 `alignof(T)`、`get()` 返回对象地址按 `alignof(T)` 对齐，桶外（如 `alignas(512)`）/非法对齐在实例化期由 `aligned_storage` 主模板声明未定义拒绝（负向 #16，`1.1.8` 锁定）。**B 环境边界**：C++14 全局 `new` 只保证 `max_align_t`，over-aligned T 的堆路径（`release()` 的 `new T`、`make_rvalue_copy` 的 `new T`，以及用户 `new T` 后交 `make_rvalue` 接管）的对齐是 C++17 前的环境级限制（非本模块缺陷）：实测 g++ 15.2.0 `new T` 返回地址不满足对齐（`%align != 0`），clang++ 22.1.2 恰好对齐但非标准保证；且 GCC `-Wall` 隐含 `-Waligned-new=`，在 `new T` 实例化点（`move.hpp:384/:391` 经 `steal_dispatch`、`:728` 经 `make_rvalue_copy`；1.1.9 行号重定位）告警、`-Werror` 严格档下用户编译失败，GCC 不接受 `#pragma GCC diagnostic ignored "-Waligned-new"`（`attributes.hpp` 1c 已登记）；Clang 由 `CXX14_DIAGNOSTIC_PUSH_ALIGNED_NEW()` 压住。载体就地使用不受影响（始终对齐，本模块测试在 `max_align_t` 级堆路径与 1..256 载体对齐上断言）。
 6. **BUG-MOVE-001/002/003/005 回归**：见 §0 表；均为修后转绿的正向回归，无新逃逸。
 7. **新发现缺陷：0 条**（本轮测试未发现与文档承诺不一致的行为；`test-found-bugs.md`（git 历史归档）未新增条目）。
 8. **MSVC/win32 未在本机验证**：本分支基于 `feat/test-rewrite`，Windows 侧由六机验收复跑（`CXX14_COMPILER_MSVC` 分支在 `has_tag_ctor` 用 trailing return type，语义等价）。
@@ -157,6 +175,7 @@
     重载决议中因无法转换到 `tag<void>` 被正常淘汰，而非 move_detail
     `tag_value<void>` 的 `void&` 硬错误；move 契约登记该边界。
 11. **1.1.8 标准属性/对齐/TLS 边界（`task-198`）**：①标准属性——`[[noreturn]]` 在 move 公开面无适用消费点（`swap`/`exchange` 可抛、无“永不返回/终止”函数；`tag<void>` 私有构造非 `noreturn`），`[[deprecated]]`/`[[carries_dependency]]` 无任何消费点（无废弃 API、无依赖链/原子转发）；C++98 档 `[[...]]` 拼写不可用（T0 `CXX14_NORETURN` 回退 `__attribute__((noreturn))/__declspec(noreturn)`，move 0 引用），不新增无消费点宏。②对齐——`tag<T>` 只存 `T*`（对齐为指针）；`rvalue<T>` 就地存储对齐见 §6.5；over-256 对齐由负向 #16 锁定拒绝。③TLS——move 公开面 0 个 `thread_local` API，库头/目录内 0 个 `thread_local`/`__thread`/`pthread_key_*`/`FlsAlloc` 载体（内部 TLS 载体位于 `concurrency`/`platform` 层：`os/posix/gthread.hpp` 的 `pthread_key_t`、`os/win32/gthread.hpp` 的 `FlsAlloc`），C++98 无 `thread_local` 关键字；不新增公开 TLS API、不伪造。④`tag<T>` 与 `fwd`/`forward` 的裸左值入口不存储对象，无对齐要求；`rvalue<T>` 是唯一持有式载体，承担全部 `alignas`/对齐义务。详见 `docs/验证/1.1.8/move.md`。
+12. **1.1.9 声明与链接边界（`task-232`）**：①P0（默认实参吸参）——`tag` 转换构造旧写法 `enable_if<...>::type* = 0` 允许 C++14 显式第二实参 `(tag<Derived>, 0)`/`(..., nullptr)` 借默认实参完成调用，`(td, {})` 经空指针初始化通过，与 C++14 参照式 `Base&& r(std::move(d), ...)`（二参皆不可构造）不一致；已改 `move_detail::__tag_ctor_pass` 类类型默认实参（`move.hpp:119-125`：空类、默认/拷贝构造私有、`friend tag<...>`；转换构造 `move.hpp:480-487`），合法单参/派生→基类/标签/载体切片保持，越权二参/花括号/非派生被拒；见 §1.4 B1、§13、`docs/验证/1.1.9/move.md`。②声明/链接——自由函数全 `inline`/模板头内定义；无 `extern "C"`/`extern template`/显式实例化/匿名命名空间/`using namespace`/命名空间 `static`/类外静态数据成员定义/隐藏友元泄漏；`using` 13 处（minimal 7 别名 + `aligned_buffer` + adl 探针 2 声明）；`friend` 仅 `template<typename> friend class ::cxx14::tag;`；内部默认模板实参 2 处（`tag_address_of`、`has_adl_swap_impl`，非公开 API）；函数局部静态/模板实例化/inline 函数跨 TU 同一实体（2-TU 锁定）；`tag<void>` 惰性特化私有构造不泄漏。③noexcept 面见 B3（`swap`/`exchange` 既有 X-1 边界不升级，`exchange` 与 GCC 6.4 `utility:252-256` 同形；`move`/`forward`/`move_if_noexcept` 与 GCC 6.4 `bits/move.h:78-123` 一致）。④TLS 0/属性 0（1.1.8 结论沿用）；C 类 5 项沿用（§1 #24–#27、#29）。⑤`move_traits`/`swap`/`exchange` 行为回归两编译器全绿。
 
 ## 7. 验收核对清单
 
@@ -171,6 +190,7 @@
 - [x] 历史 2026-12-11 `ctest -L cxx14_module_move` 11/11 PASS；1.1.6 复核：`tests/unit/move/` 12 个测试 TU（另 1 个辅助 TU）/ 113 TEST 与 `tests/cxx14/move/` 4 TU / 15 TEST 双编译器全 PASS（见 §10）；FIND-MOVE-001/002/003 回归用例全绿
 - [x] 历史 1.0.x：未修改库实现，只改 `tests/{unit,negative}/move/**` + 本契约 + 报告 + 例外登记；1.1.6 复核修改 `include/cxx14/move/move.hpp`（constexpr 补齐，见 §10）并新增 `tests/cxx14/move/move_cxx14_constexpr_test.cpp`
 - [x] 1.1.8 标准属性/对齐/TLS 审查：**P0 = 0**（`include/cxx14/move/move.hpp` 0 改动）；新增 `tests/cxx14/move/move_cxx14_align_tls_test.cpp`（562 行 / 5 TEST / 48 条 `static_assert` / 73 `EXPECT_EQ` + 34 `EXPECT_TRUE` + 4 `EXPECT_NE` + 1 `ASSERT_TRUE`）与负向 `#16/#17`；cxx14 **6 TU / 23 TEST**、unit 12 TU+1 辅助 / 113 TEST、负向 **17/17 PASS**（g++/clang++ 严格档）、对齐桶 1..256 两编译器实测 + over-256 实例化拒绝锁定；`check_contract_refs --module move`（133 标记/17 文件，新 TU 无契约标记）PASS、`test_purity --module move --gate` FAIL 0；详见 §12 与 `docs/验证/1.1.8/move.md`
+- [x] 1.1.9 声明与链接审查（`task-232`）：**P0 = 1 已修**（`move.hpp` 净 +21/−1 行，1343→1363 行；`__tag_ctor_pass` 默认实参载体）；新增 `tests/cxx14/move/move_cxx14_link_odr_test.cpp`（301 行 / 5 TEST / 25 `static_assert` / 52 gtest 断言 / 3 标记）+ `_tu2.cpp`（131 行）、`tests/unit/move/move_linkage_odr_test.cpp`（217 行 / 4 TEST / 58 断言 / 2 标记）+ `_tu2.cpp`（131 行）+ 共享头 `move_linkage_shared.hpp`（107 行）、负向 #18–#21；cxx14 **7 测试 TU + 1 辅助 / 28 TEST**、unit **13 测试 TU + 2 辅助 + 1 共享头 / 117 TEST**、负向 **21/21 PASS**（两编译器严格档）；独立 Ninja `ctest -R move -E algorithm` **27/27 PASS**；`check_contract_refs --module move` 5/5（A/B 30、B 边界 3、标记 138/19 文件）；`test_purity --module move --gate` 16/16；详见 §13 与 `docs/验证/1.1.9/move.md`
 
 ---
 
@@ -242,3 +262,17 @@
 - **P0 / P1 / P2**：**P0 = 0**（无库内修复；1.1.6 constexpr 与 1.1.7 多态结论均保持）；**P1 = 0**；**B 类登记 4 项**（B-1 标准属性 C++98 拼写边界/T0 回退扩展、B-2 对齐桶 256 上限（跨模块 `type_traits`，over-256 实例化拒绝）、B-3 over-aligned 堆路径环境限制 + GCC `-Waligned-new`、B-4 TLS 无内部载体/C++98 无 `thread_local`）；**C 类 3 项**（`[[deprecated]]` 不提供、`[[carries_dependency]]` 不提供、公开 TLS API 不提供）；**P2 = 4**（新增 cxx14 对齐/TLS TU、新增负向 #16/#17、本契约同步、新建 `docs/验证/1.1.8/move.md`）。
 - **测试与验证**：`tests/cxx14/move/move_cxx14_align_tls_test.cpp`（562 行 / 5 TEST / 48 条 `static_assert` / 73 `EXPECT_EQ` + 34 `EXPECT_TRUE` + 4 `EXPECT_NE` + 1 `ASSERT_TRUE`；g++/clang++ 严格档 5/5 PASS、0 告警）；`tests/cxx14/move/` 合计 **6 TU / 23 TEST**；负向 `#16`（`neg_move_rvalue_align_over_256_bucket.cpp`，30 行）、`#17`（`neg_move_tls_const_not_movable.cpp`，44 行）均 `NEG-STD: c++14`，g++/clang++ `run_negative_tests.py --module move` **17/17 PASS**；独立 CMake `ctest` move 子集 19 目标全 PASS（cxx14 6 + unit_move 12 + integration 1；move 相关 23+113+2 TEST）；`check_contract_refs --module move` PASS（5/5，133 标记/17 文件）；`test_purity --module move --gate` FAIL 0（16 项）；`git diff --check` rc=0。GCC 6.4 仅源码对照未实机运行；三机/六机未重跑（本机验证）。
 - **报告**：`docs/验证/1.1.8/move.md`（头部表 + §0–§9：摘要、范围与口径、C++14 规范清单与对照、审计方法与证据、P0 判定、P1/B/C 登记、P2 与测试、验证命令与结果、跨模块登记与风险、未执行声明与结论）。
+
+---
+
+## 13. 1.1.9 声明与链接审查（worker w118b-8，task-232）
+
+> 范围：`include/cxx14/move/move.hpp`、`tests/{unit,cxx14,negative}/move/`；口径 `接口属性审查范围.md` §6、`docs/1.1.9计划书.md`、`docs/铁面测试规范.md`；逐项证据与命令输出见 `docs/验证/1.1.9/move.md`。
+
+- **结论**：**P0 1 项（已修：`move.hpp` 净 +21/−1 行，1343→1363 行）**、P1 0 项、P2 4 项；B 边界 3 项（B1 P0 修复约束载体、B2 声明/链接 C++98 载体、B3 noexcept 面与既有 X-1 边界）；C 类 5 项沿用（§1 #24–#27、#29）；TLS 0 新增；1.1.5/1.1.6/1.1.7/1.1.8 结论不回退。
+- **声明/链接审计**：`extern`/`extern "C"`/`extern template`/显式实例化/匿名命名空间/`using namespace`/命名空间作用域 `static`/类外静态数据成员定义/`thread_local`/`__thread`/`pthread_key`/`FlsAlloc` 均 0 命中；自由函数全部 `inline`（`make_rvalue`/`make_rvalue_copy`/`move` 各重载/`move_if_noexcept`/`fwd`/`forward`/`swap`/`exchange`）或模板头内定义，无类外定义/隐藏友元泄漏；`using` 13 处（minimal 7 别名 `:97-103` + `aligned_buffer` `:256` + adl 探针 `using a::swap; using b::swap;` `:1096-1097` 仅声明不定义）；`friend` 仅 `template<typename> friend class ::cxx14::tag;`（`:124`，`__tag_ctor_pass` 访问）；内部默认模板实参 2 处（`tag_address_of` `:179`、`has_adl_swap_impl` `:1120`，非公开 API）；公开默认实参仅转换构造约束载体 `__tag_ctor_pass()`（`:486`）；`tag<void>` 惰性特化私有未定义构造（`:508-516`，FIND-MOVE-003）；无 `[[...]]`/`__attribute__`/`virtual`/`override`/`final`/`noreturn`/`deprecated`/`carries_dependency`，无 `__cplusplus`/`_MSC_VER`/`__GNUC__`/`__clang__` 极性分支（0 命中）。
+- **P0（已修）**：`tag` 转换构造旧写法 `enable_if<is_convertible<...>, ...>::type* = 0`（基线 1343 行版 `move.hpp:462-468`；现 `:480-487`）在 C++14 下可被显式第二实参 `(tag<Derived>(d), 0)`、`(..., nullptr)` 借默认实参完成调用，`(td, {})` 经空指针初始化通过；与 C++14 参照式 `Base&& r(std::move(d), 0)`（二参不可构造）不一致。改 `move_detail::__tag_ctor_pass` 类类型默认实参（`move.hpp:119-125`：空类、默认/拷贝构造私有、`friend tag<...>`；转换构造 `:480-487` 的 `= move_detail::__tag_ctor_pass()`）；合法单参/派生→基类/标签/载体切片保持，越权二参/花括号/非派生被拒。
+- **新增测试**：C++98 `tests/unit/move/move_linkage_odr_test.cpp`（217 行 / 4 TEST / 58 gtest 断言 / 2 标记）+ `_tu2.cpp`（131 行）+ 共享头 `move_linkage_shared.hpp`（107 行）；C++14 `tests/cxx14/move/move_cxx14_link_odr_test.cpp`（301 行 / 5 TEST / 25 `static_assert` / 52 gtest 断言 / 3 标记）+ `_tu2.cpp`（131 行）；负向 4 条（§3 #18–#21）；既有测试 0 改动。
+- **验证**（本机 g++ 15.2.0 / clang++ 22.1.2；独立目录 `/home/wpx/桌面/tmp/cxx14-119-build-w118b-8`，所有编译/运行经 `flock /home/wpx/桌面/tmp/cxx14-build.lock` 串行）：严格档（`-O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）unit/move 13 测试 TU + 2 辅助 TU **117/117 PASS**、cxx14/move 7 测试 TU + 1 辅助 **28/28 PASS**（两编译器均 0 告警）；负向 **21/21 PASS**（g++/clang++）；独立 Ninja `ctest -R move -E algorithm` **27/27 PASS**；`check_contract_refs --module move` 5/5（A/B 30、B 边界 3、标记 138/19 文件）；`test_purity --module move --gate` 16/16；`check_test_includes` move 0 违规；`check_license_headers` move 0 违规（全局 bad=2 属 `tests/cxx14/atomic/` 并行 worker）；`layer_guard`/`platform_guard`/`git diff --check` PASS。
+- **未执行**：全仓全量 ctest、三机矩阵（GCC 4.4.7 / Clang 3.4 / MSVC）、GCC 6.4 实机、`-fno-exceptions` 重跑、覆盖率门禁、链接期 ODR 冲突负向（负向仅 `-c`；2-TU 链接成功为 ODR 正向证据）、ASan/UBSan/valgrind、`-m32`（沿用 1.1.8 结论/由 lead 收口）。
+- **交接口径**：本轮不改 `functional/bind.hpp`、`src/libs.cpp`、`function_objects.hpp`、`detail/container/functional.hpp`；不改 `docs/验证/1.1.9/README.md`（索引由 lead 收口）；`tests/cxx14/atomic/` 两条许可头缺失为并行 worker 文件，未越界修改。

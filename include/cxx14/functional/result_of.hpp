@@ -860,6 +860,13 @@ struct result_of<_F(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8)>
 
 } // namespace functional
 } // namespace detail
+
+// 1.1.9 P0-4：`result_of` 所在的公开头 `<cxx14/functional/result_of.hpp>`
+// 单独包含时也必须导出 `cxx14::result_of`（此前仅聚合头 functional.hpp 做
+// using 提升，独立包含本头时 `cxx14::result_of` 不存在）。与 invoke.hpp 一致
+// 在本头末尾提升；functional.hpp 的同一 using 声明指向同一实体。
+using detail::functional::result_of;
+
 } // namespace cxx14
 
 #endif // CXX14_FUNCTIONAL_RESULT_OF_HPP

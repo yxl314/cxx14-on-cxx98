@@ -359,14 +359,14 @@ struct __gthread_once_t
   long _M_state;		// 0 = 未执行，1 = 执行中，2 = 已完成
 };
 
-static inline SRWLOCK &
+inline SRWLOCK &
 __gthread_once_lock (void)
 {
   static SRWLOCK __lock = SRWLOCK_INIT;
   return __lock;
 }
 
-static inline CONDITION_VARIABLE &
+inline CONDITION_VARIABLE &
 __gthread_once_cond (void)
 {
   static CONDITION_VARIABLE __cond = CONDITION_VARIABLE_INIT;

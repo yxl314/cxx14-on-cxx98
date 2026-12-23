@@ -5,82 +5,82 @@
 | kind | qualname | signature | template/constraints | 多态 | include | source |
 |---|---|---|---|---|---|---|
 | class | cxx14::spinlock |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:180 |
-| class_partial_specialization | cxx14::CXX14_ATOMIC_BASE |  | template<typename _PTp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1531 |
-| class_partial_specialization | cxx14::atomic |  | template<typename _Tp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1823 |
-| class_template | cxx14::CXX14_ATOMIC_BASE |  | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1270 |
+| class_partial_specialization | cxx14::CXX14_ATOMIC_BASE |  | template<typename _PTp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1536 |
+| class_partial_specialization | cxx14::atomic |  | template<typename _Tp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1828 |
+| class_template | cxx14::CXX14_ATOMIC_BASE |  | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1275 |
 | class_template | cxx14::CXX14_ATOMIC_LOCK_GUARD |  | template<typename Lock> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:235 |
-| class_template | cxx14::atomic |  | template<typename _Tp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1150 |
-| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<_IntTp> | CXX14_ATOMIC_BASE() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1304 |
-| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<_IntTp> | CXX14_ATOMIC_BASE(__int_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1309 |
-| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<type-parameter-0-0 *> | CXX14_ATOMIC_BASE() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1568 |
-| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<type-parameter-0-0 *> | CXX14_ATOMIC_BASE(__pointer_type __p) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1573 |
+| class_template | cxx14::atomic |  | template<typename _Tp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1155 |
+| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<_IntTp> | CXX14_ATOMIC_BASE() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1309 |
+| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<_IntTp> | CXX14_ATOMIC_BASE(__int_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1314 |
+| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<type-parameter-0-0 *> | CXX14_ATOMIC_BASE() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1573 |
+| constructor | cxx14::CXX14_ATOMIC_BASE::CXX14_ATOMIC_BASE<type-parameter-0-0 *> | CXX14_ATOMIC_BASE(__pointer_type __p) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1578 |
 | constructor | cxx14::CXX14_ATOMIC_LOCK_GUARD::CXX14_ATOMIC_LOCK_GUARD<Lock> | CXX14_ATOMIC_LOCK_GUARD(Lock& lock) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:238 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1740 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1982 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2013 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2044 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2075 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2106 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2137 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2168 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2199 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2230 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2263 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2295 |
-| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2326 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1984 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2015 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2046 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2077 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2108 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2139 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2170 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2201 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2232 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2265 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2297 |
-| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2328 |
-| constructor | cxx14::atomic::atomic | atomic(bool __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1743 |
-| constructor | cxx14::atomic::atomic<type-parameter-0-0 *> | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1830 |
-| constructor | cxx14::atomic::atomic<type-parameter-0-0 *> | atomic(__pointer_type __p) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1833 |
-| constructor | cxx14::atomic_flag::atomic_flag | atomic_flag() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1232 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1745 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1987 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2018 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2049 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2080 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2111 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2142 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2173 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2204 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2235 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2268 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2300 |
+| constructor | cxx14::atomic::atomic | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2331 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1989 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2020 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2051 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2082 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2113 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2144 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2175 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2206 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2237 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2270 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2302 |
+| constructor | cxx14::atomic::atomic | atomic(__integral_type __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2333 |
+| constructor | cxx14::atomic::atomic | atomic(bool __i) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1748 |
+| constructor | cxx14::atomic::atomic<type-parameter-0-0 *> | atomic() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1835 |
+| constructor | cxx14::atomic::atomic<type-parameter-0-0 *> | atomic(__pointer_type __p) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1838 |
+| constructor | cxx14::atomic_flag::atomic_flag | atomic_flag() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1237 |
 | constructor | cxx14::spinlock::spinlock | spinlock() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:183 |
-| conversion_function | cxx14::CXX14_ATOMIC_BASE::operator type-parameter-0-0 | __int_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1428 |
-| conversion_function | cxx14::CXX14_ATOMIC_BASE::operator type-parameter-0-0 * | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1650 |
-| conversion_function | cxx14::atomic::operator bool | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1784 |
-| conversion_function | cxx14::atomic::operator type-parameter-0-0 * | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1904 |
+| conversion_function | cxx14::CXX14_ATOMIC_BASE::operator type-parameter-0-0 | __int_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1433 |
+| conversion_function | cxx14::CXX14_ATOMIC_BASE::operator type-parameter-0-0 * | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1655 |
+| conversion_function | cxx14::atomic::operator bool | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1789 |
+| conversion_function | cxx14::atomic::operator type-parameter-0-0 * | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1909 |
 | destructor | cxx14::CXX14_ATOMIC_LOCK_GUARD::~CXX14_ATOMIC_LOCK_GUARD<Lock> | ~CXX14_ATOMIC_LOCK_GUARD() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:239 |
 | destructor | cxx14::spinlock::~spinlock | ~spinlock() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:184 |
-| function | cxx14::atomic_flag_clear | void (atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2445 |
-| function | cxx14::atomic_flag_clear | void (volatile atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2454 |
-| function | cxx14::atomic_flag_test_and_set | bool (atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2441 |
-| function | cxx14::atomic_flag_test_and_set | bool (volatile atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2450 |
-| function_template | cxx14::atomic_compare_exchange_strong | bool (atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2486 |
-| function_template | cxx14::atomic_compare_exchange_strong | bool (volatile atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2519 |
-| function_template | cxx14::atomic_compare_exchange_weak | bool (atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2480 |
-| function_template | cxx14::atomic_compare_exchange_weak | bool (volatile atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2513 |
-| function_template | cxx14::atomic_exchange | _ITp (atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2475 |
-| function_template | cxx14::atomic_exchange | _ITp (volatile atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2508 |
-| function_template | cxx14::atomic_fetch_add | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2530 |
-| function_template | cxx14::atomic_fetch_add | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2556 |
-| function_template | cxx14::atomic_fetch_add | _ITp *(atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2583 |
-| function_template | cxx14::atomic_fetch_add | _ITp *(volatile atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2594 |
-| function_template | cxx14::atomic_fetch_and | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2540 |
-| function_template | cxx14::atomic_fetch_and | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2566 |
-| function_template | cxx14::atomic_fetch_or | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2545 |
-| function_template | cxx14::atomic_fetch_or | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2571 |
-| function_template | cxx14::atomic_fetch_sub | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2535 |
-| function_template | cxx14::atomic_fetch_sub | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2561 |
-| function_template | cxx14::atomic_fetch_sub | _ITp *(atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2588 |
-| function_template | cxx14::atomic_fetch_sub | _ITp *(volatile atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2599 |
-| function_template | cxx14::atomic_fetch_xor | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2550 |
-| function_template | cxx14::atomic_fetch_xor | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2576 |
-| function_template | cxx14::atomic_is_lock_free | bool (const atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2460 |
-| function_template | cxx14::atomic_is_lock_free | bool (const volatile atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2493 |
-| function_template | cxx14::atomic_load | _ITp (const atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2470 |
-| function_template | cxx14::atomic_load | _ITp (const volatile atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2503 |
-| function_template | cxx14::atomic_store | void (atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2465 |
-| function_template | cxx14::atomic_store | void (volatile atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2498 |
+| function | cxx14::atomic_flag_clear | void (atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2450 |
+| function | cxx14::atomic_flag_clear | void (volatile atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2459 |
+| function | cxx14::atomic_flag_test_and_set | bool (atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2446 |
+| function | cxx14::atomic_flag_test_and_set | bool (volatile atomic_flag *) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2455 |
+| function_template | cxx14::atomic_compare_exchange_strong | bool (atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2491 |
+| function_template | cxx14::atomic_compare_exchange_strong | bool (volatile atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2524 |
+| function_template | cxx14::atomic_compare_exchange_weak | bool (atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2485 |
+| function_template | cxx14::atomic_compare_exchange_weak | bool (volatile atomic<_ITp> *, _ITp *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2518 |
+| function_template | cxx14::atomic_exchange | _ITp (atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2480 |
+| function_template | cxx14::atomic_exchange | _ITp (volatile atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2513 |
+| function_template | cxx14::atomic_fetch_add | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2535 |
+| function_template | cxx14::atomic_fetch_add | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2561 |
+| function_template | cxx14::atomic_fetch_add | _ITp *(atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2588 |
+| function_template | cxx14::atomic_fetch_add | _ITp *(volatile atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2599 |
+| function_template | cxx14::atomic_fetch_and | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2545 |
+| function_template | cxx14::atomic_fetch_and | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2571 |
+| function_template | cxx14::atomic_fetch_or | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2550 |
+| function_template | cxx14::atomic_fetch_or | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2576 |
+| function_template | cxx14::atomic_fetch_sub | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2540 |
+| function_template | cxx14::atomic_fetch_sub | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2566 |
+| function_template | cxx14::atomic_fetch_sub | _ITp *(atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2593 |
+| function_template | cxx14::atomic_fetch_sub | _ITp *(volatile atomic<_ITp *> *, ptrdiff_t) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2604 |
+| function_template | cxx14::atomic_fetch_xor | _ITp (CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2555 |
+| function_template | cxx14::atomic_fetch_xor | _ITp (volatile CXX14_ATOMIC_BASE<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2581 |
+| function_template | cxx14::atomic_is_lock_free | bool (const atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2465 |
+| function_template | cxx14::atomic_is_lock_free | bool (const volatile atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2498 |
+| function_template | cxx14::atomic_load | _ITp (const atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2475 |
+| function_template | cxx14::atomic_load | _ITp (const volatile atomic<_ITp> *) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2508 |
+| function_template | cxx14::atomic_store | void (atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2470 |
+| function_template | cxx14::atomic_store | void (volatile atomic<_ITp> *, _ITp) throw() | template<typename _ITp> |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2503 |
 | macro | ATOMIC_BOOL_LOCK_FREE | __GCC_ATOMIC_BOOL_LOCK_FREE |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_backend.hpp:224 |
 | macro | ATOMIC_CHAR16_T_LOCK_FREE | __GCC_ATOMIC_CHAR16_T_LOCK_FREE |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_backend.hpp:238 |
 | macro | ATOMIC_CHAR32_T_LOCK_FREE | __GCC_ATOMIC_CHAR32_T_LOCK_FREE |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_backend.hpp:245 |
@@ -128,232 +128,232 @@
 | macro | CXX14_ATOMIC_RAW_TEST_AND_SET | (__p,__o) __atomic_test_and_set((__p), (__o)) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_raw.hpp:48 |
 | macro | CXX14_ATOMIC_RAW_XOR_FETCH | (__p,__v,__o) __atomic_xor_fetch((__p), (__v), (__o)) |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_raw.hpp:46 |
 | macro | CXX14_ATOMIC_SEQ_CST_ONLY | 1 |  |  | cxx14/atomic/atomic.hpp | include/cxx14/detail/platform/compiler/atomic_backend.hpp:30 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__int_type &, __int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1397 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__int_type &, __int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1492 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1635 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1709 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__int_type &, __int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1390 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__int_type &, __int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1488 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1703 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1384 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1484 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1629 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1694 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1404 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1496 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1641 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1715 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_and | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1412 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_and | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1504 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_or | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1416 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_or | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1508 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1408 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1500 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1645 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1719 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_xor | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1420 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_xor | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1512 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1363 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1610 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1472 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1682 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::load | __int_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1377 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::load | __int_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1480 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::load | __pointer_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1623 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::load | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1690 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator&= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1351 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator&= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1460 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1335 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1444 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1326 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1436 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1594 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1666 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1586 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1658 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1343 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1452 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1602 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1674 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1339 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1448 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1330 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1440 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1598 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1670 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1590 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1662 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1347 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1456 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1606 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1678 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1319 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1432 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1579 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1654 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator^= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1359 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator^= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1468 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator\|= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1355 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::operator\|= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1464 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1370 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1476 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1617 |
-| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1686 |
-| member_function | cxx14::atomic::compare_exchange_strong | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1891 |
-| member_function | cxx14::atomic::compare_exchange_strong | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1957 |
-| member_function | cxx14::atomic::compare_exchange_strong | bool (bool &, bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1775 |
-| member_function | cxx14::atomic::compare_exchange_strong | bool (bool &, bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1808 |
-| member_function | cxx14::atomic::compare_exchange_weak | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1887 |
-| member_function | cxx14::atomic::compare_exchange_weak | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1952 |
-| member_function | cxx14::atomic::compare_exchange_weak | bool (bool &, bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1771 |
-| member_function | cxx14::atomic::compare_exchange_weak | bool (bool &, bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1804 |
-| member_function | cxx14::atomic::exchange | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1883 |
-| member_function | cxx14::atomic::exchange | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1948 |
-| member_function | cxx14::atomic::exchange | bool (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1767 |
-| member_function | cxx14::atomic::exchange | bool (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1800 |
-| member_function | cxx14::atomic::fetch_add | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1895 |
-| member_function | cxx14::atomic::fetch_add | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1963 |
-| member_function | cxx14::atomic::fetch_sub | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1899 |
-| member_function | cxx14::atomic::fetch_sub | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1967 |
-| member_function | cxx14::atomic::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1756 |
-| member_function | cxx14::atomic::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1871 |
-| member_function | cxx14::atomic::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1788 |
-| member_function | cxx14::atomic::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1936 |
-| member_function | cxx14::atomic::load | __pointer_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1879 |
-| member_function | cxx14::atomic::load | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1944 |
-| member_function | cxx14::atomic::load | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1763 |
-| member_function | cxx14::atomic::load | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1796 |
-| member_function | cxx14::atomic::operator++ | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1855 |
-| member_function | cxx14::atomic::operator++ | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1920 |
-| member_function | cxx14::atomic::operator++ | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1847 |
-| member_function | cxx14::atomic::operator++ | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1912 |
-| member_function | cxx14::atomic::operator+= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1863 |
-| member_function | cxx14::atomic::operator+= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1928 |
-| member_function | cxx14::atomic::operator-- | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1859 |
-| member_function | cxx14::atomic::operator-- | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1924 |
-| member_function | cxx14::atomic::operator-- | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1851 |
-| member_function | cxx14::atomic::operator-- | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1916 |
-| member_function | cxx14::atomic::operator-= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1867 |
-| member_function | cxx14::atomic::operator-= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1932 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1993 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2024 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2055 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2086 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2117 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2148 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2179 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2210 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2241 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2274 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2306 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2337 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1997 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2028 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2059 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2090 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2121 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2152 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2183 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2214 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2245 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2278 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2310 |
-| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2341 |
-| member_function | cxx14::atomic::operator= | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1843 |
-| member_function | cxx14::atomic::operator= | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1908 |
-| member_function | cxx14::atomic::operator= | bool (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1749 |
-| member_function | cxx14::atomic::operator= | bool (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1780 |
-| member_function | cxx14::atomic::store | void (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1875 |
-| member_function | cxx14::atomic::store | void (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1940 |
-| member_function | cxx14::atomic::store | void (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1759 |
-| member_function | cxx14::atomic::store | void (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1792 |
-| member_function | cxx14::atomic_flag::clear | void () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1241 |
-| member_function | cxx14::atomic_flag::clear | void () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1255 |
-| member_function | cxx14::atomic_flag::test_and_set | bool () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1235 |
-| member_function | cxx14::atomic_flag::test_and_set | bool () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1249 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__int_type &, __int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1402 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__int_type &, __int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1497 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1640 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_strong | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1714 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__int_type &, __int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1395 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__int_type &, __int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1493 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::compare_exchange_weak | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1708 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1389 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1489 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1634 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::exchange | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1699 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1409 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1501 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1646 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_add | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1720 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_and | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1417 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_and | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1509 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_or | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1421 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_or | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1513 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1413 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1505 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1650 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_sub | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1724 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_xor | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1425 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::fetch_xor | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1517 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1368 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1615 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1477 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1687 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::load | __int_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1382 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::load | __int_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1485 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::load | __pointer_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1628 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::load | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1695 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator&= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1356 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator&= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1465 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1340 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1449 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1331 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __int_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1441 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1599 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1671 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1591 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator++ | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1663 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1348 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1457 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1607 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator+= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1679 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1344 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1453 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1335 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __int_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1445 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1603 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1675 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1595 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-- | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1667 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1352 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1461 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1611 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator-= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1683 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1324 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1437 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1584 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator= | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1659 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator^= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1364 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator^= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1473 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator\|= | __int_type (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1360 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::operator\|= | __int_type (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1469 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__int_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1375 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__int_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1481 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1622 |
+| member_function | cxx14::CXX14_ATOMIC_BASE::store | void (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1691 |
+| member_function | cxx14::atomic::compare_exchange_strong | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1896 |
+| member_function | cxx14::atomic::compare_exchange_strong | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1962 |
+| member_function | cxx14::atomic::compare_exchange_strong | bool (bool &, bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1780 |
+| member_function | cxx14::atomic::compare_exchange_strong | bool (bool &, bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1813 |
+| member_function | cxx14::atomic::compare_exchange_weak | bool (__pointer_type &, __pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1892 |
+| member_function | cxx14::atomic::compare_exchange_weak | bool (__pointer_type &, __pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1957 |
+| member_function | cxx14::atomic::compare_exchange_weak | bool (bool &, bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1776 |
+| member_function | cxx14::atomic::compare_exchange_weak | bool (bool &, bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1809 |
+| member_function | cxx14::atomic::exchange | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1888 |
+| member_function | cxx14::atomic::exchange | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1953 |
+| member_function | cxx14::atomic::exchange | bool (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1772 |
+| member_function | cxx14::atomic::exchange | bool (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1805 |
+| member_function | cxx14::atomic::fetch_add | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1900 |
+| member_function | cxx14::atomic::fetch_add | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1968 |
+| member_function | cxx14::atomic::fetch_sub | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1904 |
+| member_function | cxx14::atomic::fetch_sub | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1972 |
+| member_function | cxx14::atomic::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1761 |
+| member_function | cxx14::atomic::is_lock_free | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1876 |
+| member_function | cxx14::atomic::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1793 |
+| member_function | cxx14::atomic::is_lock_free | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1941 |
+| member_function | cxx14::atomic::load | __pointer_type () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1884 |
+| member_function | cxx14::atomic::load | __pointer_type () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1949 |
+| member_function | cxx14::atomic::load | bool () const throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1768 |
+| member_function | cxx14::atomic::load | bool () const volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1801 |
+| member_function | cxx14::atomic::operator++ | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1860 |
+| member_function | cxx14::atomic::operator++ | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1925 |
+| member_function | cxx14::atomic::operator++ | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1852 |
+| member_function | cxx14::atomic::operator++ | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1917 |
+| member_function | cxx14::atomic::operator+= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1868 |
+| member_function | cxx14::atomic::operator+= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1933 |
+| member_function | cxx14::atomic::operator-- | __pointer_type () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1864 |
+| member_function | cxx14::atomic::operator-- | __pointer_type () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1929 |
+| member_function | cxx14::atomic::operator-- | __pointer_type (int) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1856 |
+| member_function | cxx14::atomic::operator-- | __pointer_type (int) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1921 |
+| member_function | cxx14::atomic::operator-= | __pointer_type (ptrdiff_t) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1872 |
+| member_function | cxx14::atomic::operator-= | __pointer_type (ptrdiff_t) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1937 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1998 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2029 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2060 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2091 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2122 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2153 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2184 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2215 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2246 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2279 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2311 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2342 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2002 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2033 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2064 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2095 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2126 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2157 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2188 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2219 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2250 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2283 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2315 |
+| member_function | cxx14::atomic::operator= | __integral_type (__integral_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2346 |
+| member_function | cxx14::atomic::operator= | __pointer_type (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1848 |
+| member_function | cxx14::atomic::operator= | __pointer_type (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1913 |
+| member_function | cxx14::atomic::operator= | bool (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1754 |
+| member_function | cxx14::atomic::operator= | bool (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1785 |
+| member_function | cxx14::atomic::store | void (__pointer_type) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1880 |
+| member_function | cxx14::atomic::store | void (__pointer_type) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1945 |
+| member_function | cxx14::atomic::store | void (bool) throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1764 |
+| member_function | cxx14::atomic::store | void (bool) volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1797 |
+| member_function | cxx14::atomic_flag::clear | void () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1246 |
+| member_function | cxx14::atomic_flag::clear | void () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1260 |
+| member_function | cxx14::atomic_flag::test_and_set | bool () throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1240 |
+| member_function | cxx14::atomic_flag::test_and_set | bool () volatile throw() |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1254 |
 | member_function | cxx14::spinlock::lock | void () |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:186 |
 | member_function | cxx14::spinlock::try_lock | bool () |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:200 |
 | member_function | cxx14::spinlock::unlock | void () |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:211 |
-| namespace | cxx14::atomic_contract |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2750 |
-| struct | cxx14::CXX14_ATOMIC_FLAG_BASE |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1223 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1733 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1977 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2007 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2038 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2069 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2100 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2131 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2162 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2193 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2224 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2257 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2288 |
-| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2320 |
-| struct | cxx14::atomic_flag |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1230 |
-| type_alias | cxx14::CXX14_ATOMIC_BASE::difference_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1299 |
-| type_alias | cxx14::CXX14_ATOMIC_BASE::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1298 |
-| type_alias | cxx14::atomic::difference_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1837 |
-| type_alias | cxx14::atomic::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1746 |
-| type_alias | cxx14::atomic::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1836 |
-| type_alias | cxx14::atomic_bool |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2350 |
-| type_alias | cxx14::atomic_char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2352 |
-| type_alias | cxx14::atomic_int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2362 |
-| type_alias | cxx14::atomic_int16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2380 |
-| type_alias | cxx14::atomic_int32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2384 |
-| type_alias | cxx14::atomic_int64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2388 |
-| type_alias | cxx14::atomic_int8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2376 |
-| type_alias | cxx14::atomic_int_fast16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2412 |
-| type_alias | cxx14::atomic_int_fast32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2416 |
-| type_alias | cxx14::atomic_int_fast64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2420 |
-| type_alias | cxx14::atomic_int_fast8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2408 |
-| type_alias | cxx14::atomic_int_least16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2396 |
-| type_alias | cxx14::atomic_int_least32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2400 |
-| type_alias | cxx14::atomic_int_least64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2404 |
-| type_alias | cxx14::atomic_int_least8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2392 |
-| type_alias | cxx14::atomic_intmax_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2430 |
-| type_alias | cxx14::atomic_intptr_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2424 |
-| type_alias | cxx14::atomic_llong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2370 |
-| type_alias | cxx14::atomic_long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2366 |
-| type_alias | cxx14::atomic_ptrdiff_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2434 |
-| type_alias | cxx14::atomic_schar |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2354 |
-| type_alias | cxx14::atomic_short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2358 |
-| type_alias | cxx14::atomic_size_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2428 |
-| type_alias | cxx14::atomic_uchar |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2356 |
-| type_alias | cxx14::atomic_uint |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2364 |
-| type_alias | cxx14::atomic_uint16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2382 |
-| type_alias | cxx14::atomic_uint32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2386 |
-| type_alias | cxx14::atomic_uint64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2390 |
-| type_alias | cxx14::atomic_uint8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2378 |
-| type_alias | cxx14::atomic_uint_fast16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2414 |
-| type_alias | cxx14::atomic_uint_fast32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2418 |
-| type_alias | cxx14::atomic_uint_fast64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2422 |
-| type_alias | cxx14::atomic_uint_fast8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2410 |
-| type_alias | cxx14::atomic_uint_least16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2398 |
-| type_alias | cxx14::atomic_uint_least32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2402 |
-| type_alias | cxx14::atomic_uint_least64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2406 |
-| type_alias | cxx14::atomic_uint_least8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2394 |
-| type_alias | cxx14::atomic_uintmax_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2432 |
-| type_alias | cxx14::atomic_uintptr_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2426 |
-| type_alias | cxx14::atomic_ullong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2372 |
-| type_alias | cxx14::atomic_ulong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2368 |
-| type_alias | cxx14::atomic_ushort |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2360 |
-| type_alias | cxx14::atomic_wchar_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2374 |
-| using_declaration | cxx14::atomic::operator char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1986 |
-| using_declaration | cxx14::atomic::operator int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2141 |
-| using_declaration | cxx14::atomic::operator long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2203 |
-| using_declaration | cxx14::atomic::operator long long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2267 |
-| using_declaration | cxx14::atomic::operator short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2079 |
-| using_declaration | cxx14::atomic::operator signed char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2017 |
-| using_declaration | cxx14::atomic::operator unsigned char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2048 |
-| using_declaration | cxx14::atomic::operator unsigned int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2172 |
-| using_declaration | cxx14::atomic::operator unsigned long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2234 |
-| using_declaration | cxx14::atomic::operator unsigned long long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2299 |
-| using_declaration | cxx14::atomic::operator unsigned short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2110 |
-| using_declaration | cxx14::atomic::operator wchar_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2330 |
-| using_declaration | cxx14::atomic_contract::CXX14_ATOMIC_FUTEX_UNSIGNED |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2758 |
-| using_declaration | cxx14::atomic_contract::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2759 |
-| using_declaration | cxx14::atomic_contract::atomic_ref_add |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2753 |
-| using_declaration | cxx14::atomic_contract::atomic_ref_compare_exchange |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2757 |
-| using_declaration | cxx14::atomic_contract::atomic_ref_exchange_add |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2754 |
-| using_declaration | cxx14::atomic_contract::atomic_ref_fence_acq_rel |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2755 |
-| using_declaration | cxx14::atomic_contract::atomic_ref_load_relaxed |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2756 |
+| namespace | cxx14::atomic_contract |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2755 |
+| struct | cxx14::CXX14_ATOMIC_FLAG_BASE |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1228 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1738 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1982 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2012 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2043 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2074 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2105 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2136 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2167 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2198 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2229 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2262 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2293 |
+| struct | cxx14::atomic |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2325 |
+| struct | cxx14::atomic_flag |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1235 |
+| type_alias | cxx14::CXX14_ATOMIC_BASE::difference_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1304 |
+| type_alias | cxx14::CXX14_ATOMIC_BASE::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1303 |
+| type_alias | cxx14::atomic::difference_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1842 |
+| type_alias | cxx14::atomic::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1751 |
+| type_alias | cxx14::atomic::value_type |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1841 |
+| type_alias | cxx14::atomic_bool |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2355 |
+| type_alias | cxx14::atomic_char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2357 |
+| type_alias | cxx14::atomic_int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2367 |
+| type_alias | cxx14::atomic_int16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2385 |
+| type_alias | cxx14::atomic_int32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2389 |
+| type_alias | cxx14::atomic_int64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2393 |
+| type_alias | cxx14::atomic_int8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2381 |
+| type_alias | cxx14::atomic_int_fast16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2417 |
+| type_alias | cxx14::atomic_int_fast32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2421 |
+| type_alias | cxx14::atomic_int_fast64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2425 |
+| type_alias | cxx14::atomic_int_fast8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2413 |
+| type_alias | cxx14::atomic_int_least16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2401 |
+| type_alias | cxx14::atomic_int_least32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2405 |
+| type_alias | cxx14::atomic_int_least64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2409 |
+| type_alias | cxx14::atomic_int_least8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2397 |
+| type_alias | cxx14::atomic_intmax_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2435 |
+| type_alias | cxx14::atomic_intptr_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2429 |
+| type_alias | cxx14::atomic_llong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2375 |
+| type_alias | cxx14::atomic_long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2371 |
+| type_alias | cxx14::atomic_ptrdiff_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2439 |
+| type_alias | cxx14::atomic_schar |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2359 |
+| type_alias | cxx14::atomic_short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2363 |
+| type_alias | cxx14::atomic_size_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2433 |
+| type_alias | cxx14::atomic_uchar |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2361 |
+| type_alias | cxx14::atomic_uint |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2369 |
+| type_alias | cxx14::atomic_uint16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2387 |
+| type_alias | cxx14::atomic_uint32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2391 |
+| type_alias | cxx14::atomic_uint64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2395 |
+| type_alias | cxx14::atomic_uint8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2383 |
+| type_alias | cxx14::atomic_uint_fast16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2419 |
+| type_alias | cxx14::atomic_uint_fast32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2423 |
+| type_alias | cxx14::atomic_uint_fast64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2427 |
+| type_alias | cxx14::atomic_uint_fast8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2415 |
+| type_alias | cxx14::atomic_uint_least16_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2403 |
+| type_alias | cxx14::atomic_uint_least32_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2407 |
+| type_alias | cxx14::atomic_uint_least64_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2411 |
+| type_alias | cxx14::atomic_uint_least8_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2399 |
+| type_alias | cxx14::atomic_uintmax_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2437 |
+| type_alias | cxx14::atomic_uintptr_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2431 |
+| type_alias | cxx14::atomic_ullong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2377 |
+| type_alias | cxx14::atomic_ulong |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2373 |
+| type_alias | cxx14::atomic_ushort |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2365 |
+| type_alias | cxx14::atomic_wchar_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2379 |
+| using_declaration | cxx14::atomic::operator char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:1991 |
+| using_declaration | cxx14::atomic::operator int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2146 |
+| using_declaration | cxx14::atomic::operator long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2208 |
+| using_declaration | cxx14::atomic::operator long long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2272 |
+| using_declaration | cxx14::atomic::operator short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2084 |
+| using_declaration | cxx14::atomic::operator signed char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2022 |
+| using_declaration | cxx14::atomic::operator unsigned char |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2053 |
+| using_declaration | cxx14::atomic::operator unsigned int |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2177 |
+| using_declaration | cxx14::atomic::operator unsigned long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2239 |
+| using_declaration | cxx14::atomic::operator unsigned long long |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2304 |
+| using_declaration | cxx14::atomic::operator unsigned short |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2115 |
+| using_declaration | cxx14::atomic::operator wchar_t |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2335 |
+| using_declaration | cxx14::atomic_contract::CXX14_ATOMIC_FUTEX_UNSIGNED |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2763 |
+| using_declaration | cxx14::atomic_contract::CXX14_ATOMIC_FUTEX_UNSIGNED_BASE |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2764 |
+| using_declaration | cxx14::atomic_contract::atomic_ref_add |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2758 |
+| using_declaration | cxx14::atomic_contract::atomic_ref_compare_exchange |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2762 |
+| using_declaration | cxx14::atomic_contract::atomic_ref_exchange_add |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2759 |
+| using_declaration | cxx14::atomic_contract::atomic_ref_fence_acq_rel |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2760 |
+| using_declaration | cxx14::atomic_contract::atomic_ref_load_relaxed |  |  |  | cxx14/atomic/atomic.hpp | include/cxx14/atomic/atomic.hpp:2761 |

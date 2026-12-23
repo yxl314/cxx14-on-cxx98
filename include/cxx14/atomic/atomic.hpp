@@ -1034,15 +1034,20 @@ CXX14_ATOMIC_RAW_CLEAR(void* __p, int __order)
 } // namespace atomic_builtin_shim
 #endif // !CXX14_HAS_ATOMIC_BUILTINS
 
-} // namespace detail
-
 #if !CXX14_HAS_ATOMIC_BUILTINS
 /* 无内建时：GCC 源码里的 __atomic_* 名字解析到 detail 的同名 shim；其余名字用
  * using-directive 引入。CXX14_ATOMIC_RAW_{LOAD_N,STORE_N,COMPARE_EXCHANGE_N}
  * 的 shim 路由定义在平台层 compiler/atomic_raw.hpp（唯一 raw token 入口），本头
- * 只消费，并在末尾恢复包含前状态（#undef）。 */
-using namespace detail::atomic_builtin_shim;
+ * 只消费，并在末尾恢复包含前状态（#undef）。
+ * 1.1.9 声明/链接审查 P0 修复：using-directive 只能位于 detail 作用域内（本头只在
+ * detail 内以未限定名消费 shim 名）；旧位置在 cxx14 命名空间顶层，会在
+ * !CXX14_HAS_ATOMIC_BUILTINS 配置（MSVC 默认、无 __atomic_* 内建的老编译器、
+ * -DCXX14_HAS_ATOMIC_BUILTINS=0）下把 17 个 shim 名泄漏为 cxx14::NAME 可观察名。
+ * 负向用例 tests/negative/atomic/neg_atomic_shim_names_not_leaked.cpp 锁定。 */
+using namespace atomic_builtin_shim;
 #endif
+
+} // namespace detail
 
   /* ---- 5b. 指针原子 fetch 操作按后端分派 ----
    * ATOMIC/MSVC 沿用 GCC 6.4 原文内建路径（第二参数是字节偏移，与 _M_type_size 配套）；

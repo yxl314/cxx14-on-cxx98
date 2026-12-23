@@ -7,11 +7,11 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `algorithm`（聚合头 `#include <cxx14/algorithm/algorithm.hpp>` / `<cxx14/algorithm/numeric.hpp>`） |
-| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2868 行）、`include/cxx14/algorithm/numeric.hpp`（181 行）；共 **2** 个公开头（排除 `detail/`；合计 3049 行） |
+| 公开头文件 | `include/cxx14/algorithm/algorithm.hpp`（2896 行）、`include/cxx14/algorithm/numeric.hpp`（181 行）；共 **2** 个公开头（排除 `detail/`；合计 3077 行） |
 | 标准依据 | C++14 [algorithms]（25.1–25.5）、[alg.*] 各节；[numeric.ops]（26.7）；[alg.random.shuffle]、[alg.heap.operations]、[alg.permutation.generators] |
-| 测试目录 | `tests/unit/algorithm/`（22 个测试 TU + 1 个辅助 TU `exception_fallback_test_allocation.cpp` / **266 个 TEST**）；`tests/cxx14/algorithm/`（4 个 TU / **28 个 TEST**）；`tests/negative/algorithm/`（15 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/algorithm.md`；1.1.7 复核报告见 `docs/验证/1.1.7/algorithm.md`；1.1.8 标准属性/对齐/TLS 复核（task-186）报告见 `docs/验证/1.1.8/algorithm.md` |
-| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）+ 1.1.8 标准属性/对齐/TLS 复核（task-186，P0 over-aligned 临时缓冲对齐修复）**：契约 102 行（A 90 / B 3 / C 8 / D 1）；`tests/unit/algorithm/` 22 个测试 TU + 1 个辅助 TU / **266 TEST**；`tests/cxx14/algorithm/` 4 个 TU / **28 TEST**；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
+| 测试目录 | `tests/unit/algorithm/`（22 个测试 TU + 1 个辅助 TU `exception_fallback_test_allocation.cpp` / **266 个 TEST**）；`tests/cxx14/algorithm/`（6 个 TU / **31 个 TEST**，其中 1 个为 2-TU 链接用例的辅助 TU `algorithm_cxx14_linkage_test_tu2.cpp`）；`tests/negative/algorithm/`（17 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）+ 1.1.8 标准属性/对齐/TLS 复核（task-186）+ 1.1.9 声明与链接复核（task-221）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/algorithm.md`；1.1.7 复核报告见 `docs/验证/1.1.7/algorithm.md`；1.1.8 复核报告见 `docs/验证/1.1.8/algorithm.md`；1.1.9 复核报告见 `docs/验证/1.1.9/algorithm.md` |
+| 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 属性族复核（task-109）+ 1.1.7 接口属性族复核（task-167）+ 1.1.8 标准属性/对齐/TLS 复核（task-186，P0 over-aligned 临时缓冲对齐修复）+ 1.1.9 声明与链接复核（task-221，P0=0、P1=0）**：契约 102 行（A 90 / B 3 / C 8 / D 1）；`tests/unit/algorithm/` 22 个测试 TU + 1 个辅助 TU / **266 TEST**；`tests/cxx14/algorithm/` 6 个 TU / **31 TEST**；负向 17 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module algorithm`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module algorithm --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 90 行、B 类 3 行、C 类 8 行、D 类 1 行（共 102 行）；1.0.5 复核把 #79/#80 `min`/`max` 两值形态由 B 升 A（见 §9）；1.1.6 复核把 #84 `minmax` 两值形态由 B 升 A（见 §11）。
 
@@ -133,7 +133,7 @@
 > **历史记录**：旧 `tests/unit/algorithm/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module algorithm`）。
 
-## 3. 负向测试清单（15 条，g++ 15.2 与 clang++ 22.1 全部 PASS）
+## 3. 负向测试清单（17 条，g++ 15.2 与 clang++ 22.1 全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -152,8 +152,10 @@
 | 13 | 同上，C++14 档访问控制不回退（1.1.7 新增，`// NEG-STD: c++14`） | `tests/negative/algorithm/neg_algorithm_temporary_buffer_copy_cxx14.cpp` | `is private\|within this context\|private constructor\|cannot access` | 编译失败（`NEG-LINE` 定位；拷贝 C++14 档） |
 | 14 | over-aligned 临时缓冲区仍须逐个构造/搬移元素，不得对可平凡复制类型改用字节拷贝绕过私有拷贝（1.1.8 新增，`// NEG-STD: c++14`；对应 #51/#56/#67 的 P0 对齐修复） | `tests/negative/algorithm/neg_algorithm_overaligned_private_copy.cpp` | `is private\|within this context\|private constructor\|cannot access` | 编译失败（`NEG-LINE` 定位；`alignas(64)` 类型拷贝构造/赋值 default 且 private 仍可平凡复制，走 memcpy 捷径会误通过） |
 | 15 | TLS/over-aligned 不豁免元素可构造/可赋值要求：`thread_local alignas(64)` 类型拷贝/移动删除且无 tag 入口（1.1.8 新增，`// NEG-STD: c++14`） | `tests/negative/algorithm/neg_algorithm_overaligned_thread_local_deleted_copy.cpp` | `use of deleted\|deleted function\|deleted constructor\|no matching constructor\|no matching function` | 编译失败（`NEG-LINE` 定位；库不做字节拷贝或伪造入口） |
+| 16 | 公开算法名只位于 `cxx14` 命名空间，不向全局命名空间泄露（1.1.9 新增，`// NEG-STD: c++14`；对应 #55/#79 等公开声明） | `tests/negative/algorithm/neg_algorithm_global_namespace_no_leak.cpp` | `not a member of '::'\|no member named 'sort'\|not declared in this scope\|has not been declared\|no matching function\|no match for` | 编译失败（`NEG-LINE` 定位；不注入 `using namespace std` 或全局别名） |
+| 17 | 两值 `min/max/minmax` 函数模板要求两个实参推导出同一 `_Tp`，不做隐式转换（1.1.9 新增，`// NEG-STD: c++14`；对应 #79/#80） | `tests/negative/algorithm/neg_algorithm_min_mixed_types.cpp` | `no matching function\|deduced conflicting types\|no match for` | 编译失败（`NEG-LINE` 定位；`min(int, long)` 推导冲突；与 GCC 6.4 `std::min` 同构） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 15/15 PASS（g++；1.1.8 复核含 clang++ 15/15）；本轮实测 `--filter algorithm` 亦 15/15 PASS（g++ 15.2.0、clang++ 22.1.2）。
+运行：`python3 tools/run_negative_tests.py --repo . --module algorithm --jobs 2` → 17/17 PASS（g++；1.1.9 复核含 clang++ 17/17）；本轮实测 `--filter algorithm` 亦 17/17 PASS（g++ 15.2.0、clang++ 22.1.2）。
 
 ## 4. 覆盖率记录（公开接口口径，v8.3 实测）
 
@@ -230,18 +232,20 @@
 3. **BUG-ALGO-001..009**（历史缺陷）已由基线修复提交 `51093c6` 修复；本模块回归覆盖见 `sort_heap_test.cpp`（复杂度/等价性）、`modify_test.cpp`（stable_partition 单元素）、`search_test.cpp`（find_end 谓词版）。
 4. **1.1.8 对齐缺陷（已修复，P0）**：`__get_temporary_buffer` 原先对所有元素统一用 `::operator new` 取原始存储；在 C++98/C++11/C++14 档 `::operator new` 只保证基础对齐（`alignof(long double)`，i386 为 4、x86-64 为 16），over-aligned 元素（如 `alignas(64)`/`alignas(1024)`）被静默放进未对齐地址（UB），影响 `stable_sort`/`stable_partition`/`inplace_merge` 的临时缓冲。1.1.8 改为与 `cxx14::allocator` 扩展对齐路径同一判据与助手（`detail/container/allocator.hpp` 的 `__aligned_alloc`/`__aligned_free`），基础对齐类型仍走 `::operator new/delete`；`__return_temporary_buffer` 对称分支并补空指针守卫。正向证据：`AlgorithmCxx14AlignTls.*` 7 TEST（含 `alignas(1024)` 无 256 上限、拷贝抛异常清理、TLS 隔离）；负向 #14/#15；i386/64 位 ABI 探针 8 组。详见 §13 与 `docs/验证/1.1.8/algorithm.md`。
 
+5. **1.1.9 声明与链接复核（P0=0 / P1=0）**：公开函数全部为模板或 `inline`（header-only）；`nm -C` 对辅助 TU 目标文件显示模板/内联公开函数均为弱符号 `W`、无 `cxx14::*` 强符号 `T`，两 TU 函数地址逐项相等且流水线结果一致（`algorithm_cxx14_linkage_test` 3 TEST；1.1.9 跨 TU 用例）。GCC 6.4 的 `__lg` 为 6 个 `constexpr` 重载（`bits/stl_algobase.h:999-1021`），本实现为 `int`/`long` 两个 `inline` 重载 + 模板兜底（`algorithm.hpp:147/151/160`，C++14 档亦非 `constexpr`）；`__lg` 仅内部使用、非公开 API，沿用 1.1.6 限定的实现定义 B 边界，不新增契约行（详见 §14.1）。`generate`/`generate_n` 的 `tag<_Generator>` 重载仍为 1.1.6 已登记 B；无 inline 变量、无匿名 namespace、无 `using` 导出；负向 #16 锁定全局命名空间无泄漏、#17 锁定 `min` 混合类型不可推导。详见 §14 与 `docs/验证/1.1.9/algorithm.md`。
+
 ## 8. 验收核对清单
 
 - [x] 所有公开接口在本文件有行（102 行：A 90 / B 3 / C 8 / D 1；1.1.6 复核后计数）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / oracle / 负向 / mutation）
-- [x] 22 个 unit 测试 TU（另 1 个辅助 TU）/ 266 个 gtest 用例 + 4 个 cxx14 TU / 28 个 gtest 用例全绿（1.1.8 本机独立 CMake/Ninja 构建 `ctest -R 'cxx14_test_(unit|cxx14)_algorithm'` 26/26 PASS；历史 2026-12-11 于 main `519a21bf` 实测 16 TU/201 用例；1.1.6 轻量验证见 §11，1.1.7 轻量验证见 §12，1.1.8 见 §13）
+- [x] 22 个 unit 测试 TU（另 1 个辅助 TU）/ 266 个 gtest 用例 + 6 个 cxx14 TU（5 个测试 TU + 1 个 2-TU 链接辅助 TU）/ 31 个 gtest 用例全绿（1.1.9 本机独立 CMake/Ninja 构建 `ctest -R 'cxx14_test_(unit|cxx14)_algorithm'` 27/27 PASS；1.1.8 为 4 个 cxx14 TU / 28 用例、26/26 PASS；历史 2026-12-11 于 main `519a21bf` 实测 16 TU/201 用例；1.1.6 轻量验证见 §11，1.1.7 轻量验证见 §12，1.1.8 见 §13，1.1.9 见 §14）
 - [x] oracle 双标准：29 值语义 + 42 复杂度场景，两侧逐名同值
-- [x] 负向 15/15 PASS（g++ 与 clang++；措辞无关正则，不绑定编译器；1.1.7 新增 2 条见 §12，1.1.8 新增 2 条见 §13）
+- [x] 负向 17/17 PASS（g++ 与 clang++；措辞无关正则，不绑定编译器；1.1.7 新增 2 条见 §12，1.1.8 新增 2 条见 §13，1.1.9 新增 2 条见 §14）
 - [x] `coverage_report.py --module algorithm --gate` PASS（line 100% / branch 100%，21 条例外登记，两数分布见 §4）
 - [x] `test_purity.py --module algorithm --gate` PASS
 - [x] mutation 2 条 KILLED（含仅由复杂度断言杀死 1 条）
 - [x] 复杂度断言：42 场景同阶 + checksum；排序族比较次数与 std 逐字节相同
-- [x] 1.1.6/1.1.7 未修改库代码；1.1.8 在 algorithm 写域修改 `include/cxx14/algorithm/algorithm.hpp`（P0 over-aligned 临时缓冲区对齐修复，见 §13），其余仅 `tests/{unit,negative,cxx14}/algorithm/**` + 本契约 + 覆盖率例外文件；共享平台头/其它模块/`numeric.hpp`/`tests/CMakeLists.txt` 未改
+- [x] 1.1.6/1.1.7 未修改库代码；1.1.8 在 algorithm 写域修改 `include/cxx14/algorithm/algorithm.hpp`（P0 over-aligned 临时缓冲区对齐修复，见 §13）；1.1.9 未改库代码（`include/cxx14/algorithm/**` 零差异），仅新增 2-TU 链接用例/负向用例 + 本契约 + 报告；共享平台头/其它模块/`numeric.hpp`/`tests/CMakeLists.txt` 未改
 
 ---
 
@@ -390,3 +394,46 @@
 - 内部类 `_Temporary_buffer` 的实现细节（`__uninitialized_construct_buf` 等）仍不承诺稳定（沿用 §12 P2）；1.1.8 未新增公开类/虚面/TLS API。
 - 负向诊断措辞随编译器变化，已用措辞无关正则并在 g++ 15.2/Clang 22.1 双编译器实测；其他编译器/平台由 lead 三机矩阵覆盖。
 - 未跑全量 22 TU 之外的集成/回归测试（本轮 C++98 单元全量与 C++14 4 TU 已实测；integration/regression 由 lead 最终轮统一执行）。
+
+## 14. 1.1.9 声明与链接复核（task-221）
+
+### 14.1 审计结论（只读复核 + 探针；P0=0、P1=0）
+
+- **声明与可见性**：`algorithm.hpp` 的 `namespace cxx14`（`algorithm.hpp:79-2891`）顶层仅 186 个 `FunctionTemplateDecl`（含 `__` 内部助手）、4 个 `FunctionDecl`（`__lg(int)`/`__lg(long)` 两个 `inline`，加编译器合成的 `__builtin_clz`/`__builtin_clzl` 两个 `extern` 引用）、2 个 `EnumDecl`（`_S_threshold` :1675、`_S_chunk_size` :2197）、1 个 `ClassTemplateDecl`（内部类 `_Temporary_buffer` :390）；无 `static`/`extern` 函数定义、无 inline 变量、无匿名 namespace、无 `using`/`using namespace` 导出、无默认实参（`ParmVarDecl` 的 `cinit` 0 处）、无模板默认实参（0 处）。`numeric.hpp:40-179` 的公开函数均为模板或 `inline`。公开函数签名/重载/返回类型沿用 1.1.6/1.1.7 对 GCC 6.4 的逐项复核，本轮未发现公开面遗漏或新增默认实参。
+- **链接属性**：所有公开函数均为函数模板或 `inline`（header-only，无强符号定义）。两 TU 独立编译后链接（`tests/cxx14/algorithm/algorithm_cxx14_linkage_test.cpp` + `algorithm_cxx14_linkage_test_tu2.cpp` + 共享头 `algorithm_cxx14_linkage_shared.hpp`）：50 个公开函数地址逐项 `==`（`sort/min/max/minmax/...` 含模板实例），流水线结果与校验和一致；`nm -C` 辅助 TU 目标文件：模板/内联公开函数均为弱符号 `W`（如 `cxx14::sort<int*>`、`cxx14::min<int>`、`cxx14::minmax<int>`、`cxx14::iota<int*, int>` 等），无 `cxx14::*` 强符号 `T`，强 `T` 仅辅助 TU 自身的 `tu2_addresses`/`tu2_pipeline`（57 `W` / 2 `T` / 27 `t`）。`inline` 函数/模板在 2-TU 下无多重定义（`-O2` 链接成功即证）。
+- **`__lg` 实现定义变体（沿用 1.1.6 B，不新增契约行）**：GCC 6.4 `bits/stl_algobase.h:999-1021` 提供 `__lg` 六个 `constexpr` 重载；本实现 `algorithm.hpp:147`/`151` 为 `inline`（非 `constexpr`），`160` 为模板兜底（非 `constexpr`、C++14 档亦同）；`__lg` 仅内部（排序阈值/堆深度等）使用、非公开 API。`generate`/`generate_n` 的 `tag<_Generator>` 重载（`algorithm.hpp:1098-1100`/`1109-1110`）仍为 1.1.6 已登记 B，不属于 1.1.9 链接缺陷。
+- **全局命名空间与宏面**：算法两公开头 `grep` 无 `using namespace`/`using std::`/`static`/`extern` 定义；`min`/`max` 在 `cxx14` 命名空间内经 `detail/container/algorithm.hpp` 的 `(min)`/`(max)`（:386/:379，comp 版 :400/:393）定义并防宏；`tag` 位于 `cxx14` 命名空间（`move.hpp:435`/`tag<void>` :489），无 `using` 导出到全局。负向 #16 锁定 `::sort` 不可见；负向 #17 锁定 `cxx14::min(int, long)` 推导冲突（不引入混合类型重载）。
+- **多标准/多平台**：两公开头在 g++/clang++ × c++98/11/14/17/20 严格档全部通过（10/10）；头内仅 include guard 与 `CXX14_COMPILER_GNU_BEFORE_4006` 诊断 pragma 等既有平台宏，不改变声明/链接面。2-TU 地址与结果在 i386（`-m32`）与 x86-64 的 g++/clang++ 上均成立（4/4 exit 0；i386: `sizeof(void*)=4, alignof(long double)=4`；x86-64: `8/16`）。
+- **TLS / 对齐**：算法两公开头无 `thread_local`/`__thread`/属性宏/`alignas`/`alignof` 公开消费点（1.1.8 已复核；内部临时缓冲走 `detail/container` 助手）；1.1.9 未新增任何公开 TLS/对齐 API。
+
+### 14.2 本模块改动（algorithm 写域）
+
+- 新增 `tests/cxx14/algorithm/algorithm_cxx14_linkage_test.cpp`（449 行；3 TEST、46 个 `static_assert`、15 行 EXPECT/ASSERT、86 个 `// CONTRACT` 标记）、`algorithm_cxx14_linkage_test_tu2.cpp`（82 行，辅助 TU，无 TEST）、`algorithm_cxx14_linkage_shared.hpp`（268 行；共享声明/50 字段地址表/流水线，仅聚合头 + 标准头，无 `detail/`/内部宏）。
+- 新增 `tests/negative/algorithm/neg_algorithm_global_namespace_no_leak.cpp`（21 行；#16）、`neg_algorithm_min_mixed_types.cpp`（22 行；#17）；均 `NEG-STD: c++14`，带 `NEG-EXPECT` 措辞无关正则与 `NEG-LINE`。
+- 更新本契约：§0、§3（17 条）、§7（新增第 5 条）、§8、本 §14。`include/cxx14/algorithm/**` 零改动；未改 `tests/CMakeLists.txt`、共享平台头或其它模块写域。
+- 新建 `docs/验证/1.1.9/algorithm.md`（9 节）。
+
+### 14.3 真实验证（2026-12-22，worker `w118b-5`，独立路径 `/tmp/cxx14-118b-5/a119`）
+
+| 项 | 命令（要点） | 结果 |
+|---|---|---|
+| 新 2-TU 用例 g++/clang++ | `{g++,clang++} -std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include tests/cxx14/algorithm/algorithm_cxx14_linkage_test.cpp tests/cxx14/algorithm/algorithm_cxx14_linkage_test_tu2.cpp /tmp/cxx14-118b-5/a119/build-cmake/tests/libcxx14_gtest{,_main}.a` | 两编译器编译 0 警告、**3/3 PASS** |
+| 既有 cxx14 回归 | `align_tls`/`constexpr_return`/`noexcept`/`virtual_final`（严格档，同上 gtest 链接） | **7/7、5/5、12/12、4/4 PASS**（两编译器；合计 5 TU / **31 TEST**） |
+| C++98 单元全量 | `tests/unit/algorithm/*_test.cpp`（22 测试 TU + `exception_fallback` 辅助 TU 链入）`-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests` + gtest | g++ **22 TU / 266 TEST PASS**；clang++ **22 TU / 266 TEST PASS** |
+| 负向测试 | `python3 tools/run_negative_tests.py --repo . --module algorithm --cxx g++`；`--cxx clang++` | **17/17 PASS**（g++ 15.2.0）、**17/17 PASS**（clang++ 22.1.2） |
+| 纯度门禁 | `python3 tools/test_purity.py --repo . --module algorithm --gate` | 16 项 FAIL 0 |
+| 契约对账 | `python3 tools/check_contract_refs.py --repo . --module algorithm` | 5/5 PASS（A/B 行 93、B 边界 0、标记 **459 个/29 文件**） |
+| 独立 CMake/Ninja 构建 + ctest | `cmake -S . -B /tmp/cxx14-118b-5/a119/build-cmake -G Ninja -DCMAKE_BUILD_TYPE=Release`；`ninja` 27 个 algorithm 目标；`ctest -R 'cxx14_test_(cxx14|unit)_algorithm' --output-on-failure` | 构建 exit 0；**27/27 PASS**（cxx14 5 + unit 22） |
+| 多标准头检查 | `algorithm.hpp` + `numeric.hpp`，g++/clang++ × c++98/11/14/17/20，`-O2 -Wall -Wextra -Werror -pedantic-errors -c` | **10/10 PASS** |
+| 2-TU 符号检查 | `nm -C` TU2 目标文件 | 公开模板/内联函数全 `W`；无 `cxx14::*` 强 `T`；57 `W`/2 `T`/27 `t` |
+| i386/64 2-TU ABI 探针 | `/tmp/cxx14-118b-5/a119/probe/abi_{tu1,tu2,shared}`，g++/clang++ × `-m32/-m64` 严格档 | **4/4 exit 0**；`addr_ok=1 pipe_ok=1 ref_ok=1 sorted=1`；i386 `ptr=4 align_ld=4`、x86-64 `8/16` |
+| 其它检查 | `python3 tools/check_license_headers.py --repo .`；`git diff --check -- include/cxx14/algorithm/ tests/cxx14/algorithm/ tests/negative/algorithm/ docs/test-contract/algorithm.md` | license total=1132 derived=68 self=1064 bad=0；diff --check rc=0 |
+
+> 注：未跑三机矩阵与全量 `ctest`（由 lead 最终轮统一执行）；未跑 `coverage_report.py`（本轮无库代码改动）、mutation、ASan；本轮以独立路径真实执行结果为准。`check_test_includes.py --repo .` 报 2 条 FAIL，均位于 functional 写域（`tests/cxx14/functional/functional_cxx14_decl_link_test.cpp:28` 与 `..._tu2.cpp:11` include `cxx14/functional/result_of.hpp`），非本模块改动，已在 1.1.9 报告 §8 交接。
+
+### 14.4 残留风险与边界
+
+- 2-TU 地址相等是「同一实例化/同一 inline 函数跨 TU 合并」的实测证据；不同实例化（不同迭代器/比较器类型）不承诺地址相同（与 GCC/Itanium ABI 一致）。
+- 辅助 TU `algorithm_cxx14_linkage_test_tu2.cpp` 按 CMake 规则自动链接（`<stem>_test.cpp` + `<stem>_test_*.cpp`），不含 `TEST()`，不参与契约标记覆盖计数；其 82 行计入 cxx14 目录 TU 数但不计入 31 个 TEST。
+- `__lg` 非 `constexpr`（C++14 档亦同）沿用 1.1.6 限定的实现定义边界；若未来标准要求公开可见的 `constexpr` 辅助或新增公开 `__lg` 契约行，需另行评估，本轮不改。
+- 负向正则已实测 g++ 15.2 / Clang 22.1；其它编译器诊断措辞由三机矩阵覆盖。

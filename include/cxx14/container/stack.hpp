@@ -55,13 +55,16 @@
 // `(const Container&, const Alloc&)`、`(const stack&, const Alloc&)`）按 A 类
 // 实现：语义与 C++14 一致（分配器传入底层容器），并用 C++14 `_Uses<_Alloc>`
 // 的等价约束——仅当 `uses_allocator<_Sequence, _Alloc>::value` 为真时参与
-// 重载（C++98 用默认实参 SFINAE 表达）。`uses_allocator<stack<_Tp,_Seq>,
-// _Alloc>` 偏特化在本头末尾。
+// 重载（C++98 用默认实参 SFINAE 表达：1.1.9 起默认实参为类类型
+// `__adaptor_ctor_pass`，原 `void* = 0` 形态会把多余实参 `0`/`nullptr` 吸收
+// 进调用，比 C++14/GCC 6.4 宽松）。`uses_allocator<stack<_Tp,_Seq>, _Alloc>`
+// 偏特化在本头末尾。
 
 #include <algorithm>	// C++98 标准头：std::swap（成员 swap 的兜底/转发）
 
 #include <cxx14/move/move.hpp>
 #include <cxx14/detail/container/algorithm.hpp>
+#include <cxx14/detail/container/adaptor_ctor_pass.hpp>
 #include <cxx14/detail/memory/uses_allocator.hpp>	// uses_allocator / enable_if 约束
 #include <cxx14/container/deque.hpp>
 
@@ -145,13 +148,17 @@ class stack
 	 *
 	 * 分配器传入底层容器（`c(__a)`），与 C++14 [stack.defn] 一致。仅在
 	 * `uses_allocator<_Sequence, _Alloc>::value` 为真时参与重载（C++14 的
-	 * `_Uses<_Alloc>` 约束；C++98 用默认实参 SFINAE 等价实现）。
+	 * `_Uses<_Alloc>` 约束；C++98 用**类类型**默认实参 SFINAE 等价实现——
+	 * 1.1.9 改为空类 `__adaptor_ctor_pass`，原 `void* = 0` 形态会把多余实参
+	 * `0`/`nullptr`/指针常量吸收进调用，比 C++14/GCC 6.4 宽松）。
 	 */
 	template <typename _Alloc>
 	explicit
 	stack(const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__a)
 	{
 	}
@@ -163,7 +170,9 @@ class stack
 	template <typename _Alloc>
 	stack(const _Sequence &__c, const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__c, __a)
 	{
 	}
@@ -175,7 +184,9 @@ class stack
 	template <typename _Alloc>
 	stack(const stack &__q, const _Alloc &__a,
 		  typename ::cxx14::enable_if<
-			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value>::type * = 0)
+			  ::cxx14::uses_allocator<_Sequence, _Alloc>::value,
+			  ::cxx14::detail::container::__adaptor_ctor_pass>::type
+			  = ::cxx14::detail::container::__adaptor_ctor_pass())
 		: c(__q.c, __a)
 	{
 	}

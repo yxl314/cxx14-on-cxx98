@@ -299,6 +299,40 @@ const error_category &generic_category() CXX14_DETAIL_NOEXCEPT;
 
 error_code make_error_code(errc::_enum) CXX14_DETAIL_NOEXCEPT;
 
+namespace detail
+{
+namespace error
+{
+
+/* 1.1.9：C++98 模板构造 SFINAE 的默认实参防护（与 tuple 1.1.3 的
+   __tuple_ctor_pass、pair 1.1.4 的 __pair_ctor_pass、chrono 1.1.3 的
+   __chrono_ctor_pass 同因同治）。
+   GCC 6.4 把 error_code / error_condition 的枚举模板构造约束写在**模板默认
+   实参**上（`template<typename _E, typename = enable_if<is_error_*_enum<_E>::value>::type>`，
+   C++11 特性，C++98 不可写）；本库改用「enable_if 形参」。若该形参写成
+   `enable_if<..., void>::type * = 0`，默认值 0 是空指针常量，会让 C++14 明确
+   禁止的多参调用（`error_condition(errc::x, 0)`、已特化 trait 的用户枚举
+   `error_code(user_errc::x, 0)`，以及 `nullptr` 同形）静默可编译——比 GCC 6.4
+   和宿主 std 宽松。改为**类类型默认实参**后：合法单参调用由默认实参
+   __error_ctor_pass() 填充；越权调用里的 0/指针/整数不能转换为空类 ->
+   重载不可行（与 GCC 6.4/std 同样拒绝）；约束不满足时
+   enable_if<false, ...>::type 仍缺失，在模板实参替换阶段 SFINAE 掉。
+   默认构造声明为私有、仅对 error_code/error_condition 友元开放，使
+   `error_condition(errc::x, {})`、`error_code(user_errc::x, {})` 这类空
+   花括号实参也不能借默认构造越权（std/GCC 6.4 拒绝）；公开调用仍只用
+   省略第二实参或写完整合法实参。 */
+struct __error_ctor_pass
+{
+ private:
+  __error_ctor_pass() CXX14_DETAIL_NOEXCEPT { }
+  __error_ctor_pass(const __error_ctor_pass &) CXX14_DETAIL_NOEXCEPT { }
+  friend struct ::cxx14::error_code;
+  friend struct ::cxx14::error_condition;
+};
+
+} // namespace error
+} // namespace detail
+
 // Implementation-specific error identification
 struct error_code
 {
@@ -311,7 +345,9 @@ struct error_code
   template <typename _ErrorCodeEnum>
   error_code(_ErrorCodeEnum __e,
 	     typename cxx14::enable_if<
-	       is_error_code_enum<_ErrorCodeEnum>::value>::type * = 0) CXX14_DETAIL_NOEXCEPT
+	       is_error_code_enum<_ErrorCodeEnum>::value,
+	       detail::error::__error_ctor_pass>::type
+	       = detail::error::__error_ctor_pass()) CXX14_DETAIL_NOEXCEPT
   { *this = make_error_code(__e); }
 
   void
@@ -388,7 +424,9 @@ struct error_condition
   template <typename _ErrorConditionEnum>
   error_condition(_ErrorConditionEnum __e,
 		  typename cxx14::enable_if<
-		    is_error_condition_enum<_ErrorConditionEnum>::value>::type * = 0) CXX14_DETAIL_NOEXCEPT
+		    is_error_condition_enum<_ErrorConditionEnum>::value,
+		    detail::error::__error_ctor_pass>::type
+		    = detail::error::__error_ctor_pass()) CXX14_DETAIL_NOEXCEPT
   { *this = make_error_condition(__e); }
 
   void

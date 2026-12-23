@@ -35,16 +35,19 @@
 // 来源：GCC 6.4 libstdc++ bits/alloc_traits.h（C++14 分支）；保留其公开成员与
 // 语义（allocator_type / value_type / pointer 族 / difference_type / size_type /
 // propagate_on_container_* / is_always_equal / allocate(2 参、3 参 hint) /
-// deallocate / max_size / select_on_container_copy_construction / construct 0~8 /
-// destroy / rebind_traits）。
+// deallocate / max_size / select_on_container_copy_construction / construct /
+// destroy / rebind_traits）；1.1.9 起 construct/destroy 由共享基类
+// `__alloc_construct_ops` 承载：C++14 档单一变参转发（分配器成员钩子优先，缺失
+// 回退 placement new/直接析构），C++98 档 0~8 元固定重载。
 //
 // C++98 词汇替换：GCC 用表达式 SFINAE（__void_t/__detected_or）探测可选成员，
 // 这里用 sizeof 重载探测 + bool 特化选择；回退类型按 GCC 6.4 推导链派生
 // （const/void 指针经 pointer_traits<pointer>::rebind、difference_type 经
 // pointer_traits、size_type 经 make_unsigned）。allocate hint 与 max_size 的
-// 探测分派、propagate_* 的「有则用、无则默认」语义同 GCC；construct 统一
-// placement new / p->~T()（不探测旧式钩子，与 detail::container::allocator_traits
-// 一致）；变参 construct -> 0~8 元固定重载。
+// 探测分派、propagate_* 的「有则用、无则默认」语义同 GCC；construct/destroy 由
+// 共享基类 __alloc_construct_ops 承载（LWG2070：分配器成员钩子优先、缺失回退
+// placement new / p->~T()，与 detail::container::allocator_traits 一致）；C++14 档
+// 变参转发，C++98 档 0~8 元固定重载。
 //
 // 注：本头只定义公开的 cxx14::allocator_traits；容器继续用
 // detail::container::allocator_traits 子集，两者互不替换。

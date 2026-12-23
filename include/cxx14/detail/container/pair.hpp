@@ -54,6 +54,13 @@
 //     关系运算符为 constexpr；C++98 语法无 constexpr，统一用平台宏
 //     `CXX14_DETAIL_CONSTEXPR`（C++14+ 落成 constexpr，C++98/11 展开为空，登记
 //     B 类）。`pair::swap` / `operator=` 在 C++14 标准中不是 constexpr，保持不标。
+//   - 1.1.9：声明面与 GCC 6.4 / C++14 [pairs.pair] 对齐。C++11+ 拷贝构造恢复
+//     `constexpr pair(const pair&) = default;`（GCC 6.4 `stl_pair.h:288`），
+//     平凡/不抛拷贝可观察、不可拷贝元素隐式删除；C++98 无 `= default`，条件
+//     形参回退到 `const __pair_unusable&`（任意 pair 源均不可绑定）。拷贝赋值
+//     不可赋值回退形参同样改为 `const __pair_unusable&`（对应 GCC 6.4
+//     `stl_pair.h:362-378` 的 deleted `__wrap_nonesuch` 分支），使
+//     is_constructible / is_assignable 的 trait 值与 std / GCC 6.4 一致。
 // std::get<pair>（C++14 新增）在 <cxx14/utility/utility.hpp> 实现；本文件不引入
 // utility 依赖（避免容器 ↔ utility 循环包含），容器只用 first/second。
 // 比较运算保留 stl_pair.h 的 ==/!=/</>/<=/>= 六件套。
@@ -622,17 +629,24 @@ struct pair
     {
     }
 
-    /* 拷贝构造（C++14 `pair(const pair&) = default` 的 C++98 等价）。
-       元素不可拷贝时形参退化为 pair&，
-       const pair& 源不可绑定 -> 重载不可行，使
-       is_copy_constructible<pair<NonCopy,int>> 与 std 一致为 false。 */
+    /* 拷贝构造（C++14 `pair(const pair&) = default`）。
+       C++11+ 直接 `= default`（GCC 6.4 `stl_pair.h:288` / [pairs.pair]）：平凡
+       拷贝构造与不抛属性可观察，元素不可拷贝时隐式删除（与 std 同）。
+       C++98 无 `= default`，以条件形参近似：元素不可拷贝时形参退化为
+       `const __pair_unusable&`（任意 pair 实参均不可绑定）使重载不可行，
+       is_copy_constructible / is_constructible<pair<NonCopy>, pair&> 为 false。 */
+#if CXX14_TT_CXX11
+    constexpr pair(const pair &) = default;
+#else
     CXX14_DETAIL_CONSTEXPR pair(typename conditional<
                                 detail::__pair_constructible<_T1>::value
                                     && detail::__pair_constructible<_T2>::value,
-                                const pair &, pair &>::type __p)
+                                const pair &,
+                                const detail::__pair_unusable &>::type __p)
         : first(__p.first), second(__p.second)
     {
     }
+#endif
 
     /* tag 移动构造（C++14 `pair(pair&&)` 的 C++98 载体）：
        逐元素 tag 移动/拷贝回退；引用元素绑定同一 referent。
@@ -687,12 +701,15 @@ struct pair
 
     /* 拷贝赋值（C++14 显式声明 `pair& operator=(const pair&)`）。
        C++11 起引用成员使隐式拷贝赋值被删除，故必须显式声明；元素不可赋值时
-       形参退化为 pair&（const pair& 源不可绑定）使重载不可行，traits 得
-       std 语义的 false（对应 GCC 的 __wrap_nonesuch 分支）。 */
+       形参退化为 `const __pair_unusable&`（任意 pair 源均不可绑定）使重载不可行，
+       traits 得 std 语义的 false（对应 GCC 6.4 `stl_pair.h:362-378` 的
+       deleted `__wrap_nonesuch` 分支：is_assignable<pair&, const pair&> 与
+       is_assignable<pair&, pair&> 同为 false）。 */
     pair &operator=(typename conditional<
                    detail::__pair_assignable<_T1>::value
                            && detail::__pair_assignable<_T2>::value,
-                   const pair &, pair &>::type __p)
+                   const pair &,
+                   const detail::__pair_unusable &>::type __p)
     {
         first = __p.first;
         second = __p.second;

@@ -7,13 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2208 行；1.1.8 以 `wc -l` 核正，1.1.6/1.1.7 历史报告记 2207）；共 **1** 个公开头（排除 `detail/`；合计 2208 行） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2232 行；1.1.9 以 `wc -l` 核正，较 1.1.8 的 2208 行 +24 行为两处 `= default` 拷贝赋值声明及注释；1.1.6/1.1.7 历史报告记 2207）；共 **1** 个公开头（排除 `detail/`；合计 2232 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（6 个 TU / 21 个 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（13 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md`，1.1.8 复核报告见 `docs/验证/1.1.8/iterator.md` |
-| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196，P0 0 项，新增 over-aligned/TLS 用例与 2 条负向）**：契约 40 行（A 34 / B 3 / C 2 / D 1，未新增接口行）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 6 个 TU / 21 TEST；回归 2 TU；负向 13 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（8 个 TU / 28 个 TEST，含 1.1.9 的 2-TU 链接/ODR 用例与拷贝赋值用例）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（15 条负向用例）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196）+ 1.1.9 声明与链接复核（task-222）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md`，1.1.8 复核报告见 `docs/验证/1.1.8/iterator.md`，1.1.9 复核报告见 `docs/验证/1.1.9/iterator.md` |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196，P0 0 项）+ 1.1.9 声明与链接复核（task-222，P0 1 项：reverse_iterator/ostream_iterator C++14 档显式默认化拷贝赋值，消宿主 -Wdeprecated-copy；新增 2-TU 链接/ODR 用例、拷贝赋值用例与 2 条负向，新增契约行 #41–#44）**：契约 44 行（A 38 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 8 个 TU / 28 TEST；回归 2 TU；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 34 行、B 类 3 行、C 类 2 行、D 类 1 行（共 40 行）。
+**A/B/C/D 计数**：A 类 38 行、B 类 3 行、C 类 2 行、D 类 1 行（共 44 行；1.1.9 新增 #41–#44 均 A 类，其中 #44 附 B 类边界注记）。
 
 ## 1. 接口契约表
 
@@ -63,6 +63,12 @@
 | 39 | `normalize_iterator_tag<Tag>（公开 tag 归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 宿主 `::std::*_iterator_tag` → 对应 `cxx14::*_iterator_tag`；派生自 std tag 的用户 tag 按最派生类别归一；本库 tag（含派生自本库 tag 的用户 tag）与非类 tag 原样保留 | 与 distance/advance、algorithm 入口**同一实现**（同一个 `__host_iterator_tag`），语义完全一致；反向互操作仍为 #38 B 类边界；消费方用它替代手工 `normalize_iterator_tag` 绕行 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicNormalizeIteratorTag)` | `[x]` |
 | 40 | `iterator_category_t<Iter>` / `normalize_iterator_category(it)（公开迭代器类别归一）` | A | [iterator.traits] 24.4.1（B6 / HUNT-EX-B6 互操作承诺） | 迭代器类型/值的归一类别：trait `iterator_category_t<Iter>::type`（C++98 无 alias template，以带 `::type` 的 trait 等价消费方 C++14 `iterator_category_t` 别名）；值入口 `normalize_iterator_category(it)` 返回同一 tag | 宿主 std 迭代器（vector/list/deque/istream_iterator/派生 std tag 迭代器）归一为 cxx14 tag；指针 → cxx14 random_access；本库容器/适配器迭代器保持 cxx14 tag（含派生 cxx14 tag 原样）；与 distance/advance 入口一致 | 不抛 | O(1) | `unit/iterator/traits_test.cpp:TEST(IteratorTraits, PublicIteratorCategoryEntryPoints)` | `[x]` |
 
+| 41 | `inline/链接与 ODR：公开自由函数模板与运算符模板跨 TU 同一实体` | A | [basic.def.odr]（inline 函数/模板与 ODR-use）、[iterator.operations]、[iterator.range] | 公开命名空间作用域自由函数模板、范围重载与比较运算符模板均为 `inline`（GCC 6.4 同形）；跨 TU 取同一特化地址得到同一实体（弱符号合并，不重复生成强符号、不各自持有内部链接副本）；`static` 仅出现在局部类模板探测成员函数（无命名空间级 `static` 函数/变量、无匿名命名空间、无 `extern "C"`、无 `extern template`/显式实例化/静态数据成员类外定义） | C++98 无 `= default`/inline 变量语法；函数模板与 inline 语义由 C++98 与 C++14 共同支持（C++98 目标同源）；链接期负向不可由 `run_negative_tests.py` 表达（仅 `-c`）→ 以 2-TU 正向地址一致锁定 | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, InlineFunctionTemplatesShareOneAddressAcrossTUs)`；`cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, ComparisonOperatorTemplatesAreInlineAcrossTUs)` | `[x]` |
+| 42 | `默认实参/模板默认实参（next/prev __n=1；advance 无默认；流迭代器模板默认）` | A | [iterator.operations] 24.4/10-11、[istream.iterator]/[ostream.iterator]/[streambuf.iterator] 24.6 | `next`/`prev` 的 `difference_type __n = 1` 与 GCC 6.4 `bits/stl_iterator_base_funcs.h:205-206/217-218` 同形；`advance(it,n)` 无默认实参（GCC 6.4 `:194`）；`istream_iterator<T, char, char_traits<char>, ptrdiff_t>`、`ostream_iterator<T, char, char_traits<char>>`、`istreambuf_iterator<C, char_traits<C>>`、`ostreambuf_iterator<C, char_traits<C>>` 模板默认实参与标准/GCC 6.4 类型等价 | 单参 `advance(it)` 必须编译失败（负向 #14）；C++98 不支持默认模板实参 → 由 C++98 显式写全 + C++14 默认实参两边各自锁定（B 类语言边界）；C++98 无 `= default` 等新语法 | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)` | `[x]` |
+| 43 | `using 声明与无隐藏友元依赖（cxx14::size_t/ptrdiff_t 同实体；比较运算符为公开自由模板）` | A | [basic.lookup.qual]、[over.match.oper]、[iterator.requirements] | 仅以 `using ::std::size_t; using ::std::ptrdiff_t;` 两个指定 using 声明引入 cxx14 别名（与 std 同实体，无 `using namespace std`、无其它 std 名泄漏）；`cxx14::operator==` 等比较运算为命名空间作用域 inline 模板（无 hidden friend 依赖、无 friend 声明）；通用算法只经公开成员/自由运算符工作 | C++98 无 `[[...]]`/`= default` 等新语法；host std 互操作边界仍按 #38/#39/#40（B/A）；`using` 泄漏由负向 #15 锁定 | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, ComparisonOperatorTemplatesAreInlineAcrossTUs)`；`cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, GenericAlgorithmsUseOnlyPublicIteratorInterface)` | `[x]` |
+| 44 | `迭代器适配器拷贝赋值（reverse_iterator/ostream_iterator；C++11+ 显式默认化）` | A（B：C++98 隐式赋值载体 / 宿主诊断差异） | [reverse.iterator]、[ostream.iterator]、[class.copy.assign] | 同型拷贝赋值保持平凡、noexcept、逐成员语义（复制底层迭代器 / 流指针 + 分隔符串）；C++14 档显式 `operator=(const T&) = default` 消除宿主 GCC>=9/Clang `-Wdeprecated-copy`/`-Wdeprecated-copy-with-user-provided-copy`（`-Werror` 下消费方 `a = b` 编译失败）；1.1.5「拷贝构造非 noexcept」与 1.1.6 非 constexpr 面不变 | C++98 不声明该赋值：隐式逐成员赋值等价（平凡/noexcept/无该诊断）；GCC 6.4 亦为隐式赋值（无告警）；现代 libstdc++ 显式 `= default`；仅 C++11+ 声明（`CXX14_TT_CXX11`） | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_copy_assign_test.cpp:TEST(IteratorCxx14CopyAssign, ReverseIteratorAssignmentIsTrivialAndUsable)`；`...:TEST(IteratorCxx14CopyAssign, OstreamIteratorAssignmentCopiesStreamAndDelimiter)`；`...:TEST(IteratorCxx14CopyAssign, AllAdaptersAreCopyAssignableAndNothrow)` | `[x]` |
+
+> 1.1.9 复核（task-222）：公开接口签名/语义无破坏性变更；新增 #41–#44 共 4 行（A 类；#44 附 B 类边界注记）与 2 条负向（#14/#15）；2-TU 链接/ODR 用例见 `tests/cxx14/iterator/iterator_cxx14_linkage_test.cpp` + `iterator_cxx14_linkage_test_tu2.cpp`（`<stem>_test_*.cpp` 自动链接，不改 CMake）；P0 1 项（#44）已修，详见 §14 与 `docs/验证/1.1.9/iterator.md`。
 > 1.1.8 复核（task-196）：接口签名/语义/边界未变，本节 40 行定义保持；新增 C++14 对齐/TLS 用例（31 条 `// CONTRACT:` 标记）与 2 条负向，覆盖 #7–#21（#22 除外）、#23/#24、#28–#31、#35–#37、#39/#40，映射见 §13.4；负向清单见 §3 #12/#13。
 
 ## 2. oracle 双标准差分清单
@@ -70,7 +76,7 @@
 > **历史记录**：旧 `tests/unit/iterator/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module iterator`）。
 
-## 3. 负向测试清单（13 条，全部 PASS）
+## 3. 负向测试清单（15 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -87,8 +93,10 @@
 | 11 | 1.1.7 访问控制：`istream_iterator::_M_stream` 等状态保持 private，外部代码访问被拒绝 | `neg_iterator_stream_private_member_access.cpp` | `is private\|private member\|within this context` | 编译失败 |
 | 12 | 1.1.8 对齐/TLS 不豁免流元素可拷贝约束（C++14）：`alignas(64)` 字面类型删除拷贝构造/赋值但提供 `operator>>`，`istream_iterator<T>` 拷贝构造仍须失败（1.1.6 删手写拷贝后走隐式删除，不对 over-aligned 伪造入口） | `neg_iterator_overaligned_stream_deleted_copy.cpp` | `deleted\|call to deleted constructor` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 | 13 | 1.1.8 对齐/TLS 不豁免流提取要求（C++14）：`alignas(64)` 字面类型无 `operator>>`，`istream_iterator<T>` 流构造必须失败（对齐只影响地址/布局，不改变 [istream.iterator] 可观察约束） | `neg_iterator_overaligned_stream_missing_extract.cpp` | `no match for\|no viable\|invalid operands\|no operator\|cannot convert` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
+| 14 | 1.1.9/C 类默认实参边界：`advance(it, n)` 的 n 无默认实参（GCC 6.4 `bits/stl_iterator_base_funcs.h:194` 与 [iterator.operations] 仅 next/prev 默认 `__n=1`）；单参 `cxx14::advance(it)` 必须失败（不擅自添加默认实参） | `neg_iterator_advance_requires_count.cpp` | `no matching function\|too few arguments\|candidate expects\|requires [0-9]+ argument\|not enough arguments` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
+| 15 | 1.1.9/A 类可见性：`<cxx14/iterator/iterator.hpp>` 仅以两个指定 using 声明引入 `cxx14::size_t`/`ptrdiff_t`，不得 `using namespace std` 或把其它 std 名漏入全局命名空间（非限定 `iterator_traits` 必须失败） | `neg_iterator_global_std_leak.cpp` | `no template named\|was not declared\|unknown type name\|does not name a type\|no member named\|not a member of\|undeclared identifier` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → 13/13 PASS（g++ 与 clang++ 均 PASS；1.1.8 新增 #12/#13 另以 `--filter overaligned` 双编译器实测 2/2 PASS）。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → **15/15 PASS**（g++ 15.2.0 与 clang++ 22.1.2 均 PASS；#12/#13 为 1.1.8 新增，#14/#15 为 1.1.9 新增）。
 
 ## 4. 覆盖率记录（lcov 门禁口径，纯 C++98 单一标准）
 
@@ -193,14 +201,17 @@
     （`HuntExB9MemberOnlyRangeAccess`、`HuntExB9NonRangeStaysSfinaeFriendly`）；单测
     `range_access_test:MemberOnlyRangeBeginEnd`、`range_access_test:MemberOnlyRangeReverseAccess`。
 
+14. **迭代器适配器显式默认拷贝赋值（`-Wdeprecated-copy` 修复，1.1.9，A + B 边界）**：`reverse_iterator`/`ostream_iterator` 保留用户提供的同型拷贝构造（1.1.5：拷贝构造非 noexcept、非平凡），C++14 档曾沿用隐式拷贝赋值；宿主 GCC>=9/Clang 的 `-Wdeprecated-copy`（Clang 为 `-Wdeprecated-copy-with-user-provided-copy`）在消费方 `a = b` 且 `-Werror` 时导致编译失败。1.1.9 在 C++11+ 档显式 `operator=(const T&) = default`（`CXX14_TT_CXX11` 守卫）：赋值侧保持平凡/noexcept/逐成员语义（与 GCC 6.4 隐式赋值一致），告警消失；C++98 不声明（隐式赋值等价、无该诊断）。证据：`cxx14/iterator/iterator_cxx14_copy_assign_test.cpp`（3 TEST，两编译器严格档）+ `unit/iterator/special_members_test.cpp`（C++98 ostream 赋值运行用例）+ 负向 #14/#15；详见 §14 与 `docs/验证/1.1.9/iterator.md`。
+
 ## 7. 验收核对清单
 
-- [x] 所有公开接口在本文件有行（40 行：A 34 / B 3 / C 2 / D 1）
+- [x] 所有公开接口在本文件有行（44 行：A 38 / B 3 / C 2 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
-- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 6 个 TU / 21 个 TEST（1.1.8 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
+- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 8 个 TU / 28 个 TEST（1.1.9 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
 - [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
-- [x] 负向 13/13 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增；#12/#13 为 1.1.8 新增）
+- [x] 负向 15/15 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增；#12/#13 为 1.1.8 新增；#14/#15 为 1.1.9 新增）
 - [x] 1.1.8 对齐/TLS/标准属性复核（task-196）：`iterator.hpp` 零修改（2208 行；无原始存储分配、无 TLS 载体、无标准属性消费点）；新增 C++14 over-aligned/TLS 用例与 2 条负向；多标准头 10/10、i386/64 ABI 探针 4/4、独立 CMake/Ninja 构建 ctest 21/21 PASS；对照见 §13
+- [x] 1.1.9 声明与链接复核（task-222）：`iterator.hpp` +24 行（2232 行；两处 `operator=(const T&) = default`）；2-TU 链接/ODR 用例 1 个目标（4 TEST，含跨 TU 地址一致/默认实参/仅公开接口）；新增 C++14 拷贝赋值用例（3 TEST）与 C++98 unit ostream 赋值用例；负向 15/15（+2）；多标准头 10/10、nm 强符号探针、独立 CMake/Ninja 构建 ctest 见 §14 与 `docs/验证/1.1.9/iterator.md`
 - [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
 - [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
@@ -353,3 +364,51 @@
 - **`__addressof` 位置**：`reverse_iterator`/`istream_iterator`/插入器所用 `__addressof` 定义在 `iterator.hpp:169-174`（厚度转发/实现自足，GCC 6.4 `bits/move.h` 等价物）；`detail/iterator` 仅薄转发（共享平台头只读）。本轮未改。
 - 负向诊断措辞随编译器变化，已用措辞无关正则并在 g++ 15.2/clang++ 22.1 双编译器实测；其他编译器/平台由 lead 三机矩阵覆盖。
 - 未跑全量 ctest/集成/回归（本模块 6 cxx14 TU + 15 unit TU + 13 负向已实测；integration/regression 由 lead 最终轮统一执行）；GCC 6.4 未实机运行。
+
+---
+
+## 14. 1.1.9 声明 / 链接 / ODR 复核（task-222）
+
+> 输入：`接口属性审查范围.md` §6（1.1.9：static/inline/friend/using/默认实参、extern/显式实例化、匿名命名空间、静态成员类外定义、跨 TU 链接/ODR）、`docs/1.1.9计划书.md`、`docs/铁面测试规范.md`、`tests/cxx14/README.md`；基准 GCC 6.4 `third_party/gcc-6.4`（`bits/stl_iterator.h`、`bits/stream_iterator.h`、`bits/streambuf_iterator.h`、`bits/stl_iterator_base_funcs.h`、`iosfwd`），宿主 std 仅作标准强制可观察语义补充。
+> 写域：`include/cxx14/iterator/**`、`tests/{unit,cxx14,negative}/iterator/**`、本契约、`docs/验证/1.1.9/iterator.md`；未改 `detail/platform/**` 与其它模块、未改 CMake。完整证据见 `docs/验证/1.1.9/iterator.md`。
+
+### 14.1 审计结论（P0 1 项已修）
+
+- **A. 声明修饰/可见性**：扫描 `iterator.hpp`（2232 行）：`extern` 0、`extern "C"` 0、`friend` 0、`static` 4（均为局部类内 `__range_probe` 成员函数声明，非命名空间级静态实体）、`using` 仅 2 条 `using ::std::size_t; using ::std::ptrdiff_t;`（:84-85，无 `using namespace std`）、匿名命名空间 0、`CXX14_NORETURN` 0、`throw` 0、`= default` 2（1.1.9 新增）；83 行 `inline` 声明覆盖公开自由函数模板/运算符模板（`grep -cE '^[[:space:]]*inline '`=83，无注释误计）；命名空间仅 `cxx14`（:81）与其下 `detail`/`detail::iterator`（:96/:98，:254/:1890 续开），无匿名命名空间；无显式实例化/`extern template`/静态数据成员类外定义。
+- **B. 链接/ODR**：新增 2-TU 链接测试（`iterator_cxx14_linkage_test.cpp` + `iterator_cxx14_linkage_test_tu2.cpp` + `iterator_cxx14_linkage_shared.hpp`，4 TEST；`<stem>_test_*.cpp` 自动链接，不改 CMake）：跨 TU 取 33 个函数模板/运算符模板/工厂特化地址逐项 `EXPECT_EQ`（inline 函数模板同一实体）；`next`/`prev` 默认实参、`distance`/`advance`、流迭代器模板默认实参跨 TU 一致；仅经公开成员/自由运算符的泛型用法成立（无 hidden friend 依赖）。`nm -C` 符号探针（`-O0`，两编译器）：`cxx14::` 强符号 `T/t/D/B` **0**，弱符号 `W` g++ 22 / clang++ 19（内联/模板合并），无重复强符号。
+- **C. 边界**：GCC 6.4 `reverse_iterator`/`ostream_iterator` 为隐式同型赋值（`stl_iterator.h:132/140`、`stream_iterator.h:187/193` 无 `operator=(const T&)`）；宿主 libstdc++ 15 显式 `= default`（`stl_iterator.h:205`、`stream_iterator.h:239`）。`istreambuf_iterator`/`ostreambuf_iterator` 模板默认实参 GCC 6.4 经 `iosfwd:125-128` 前向声明提供（定义处 `streambuf_iterator.h:50/216` 省略），与我方 `iterator.hpp:1636-1637/1772-1773` 一致。`next`/`prev` 默认 `__n=1`（`stl_iterator_base_funcs.h:205-206/217-218`）、`advance` 无默认（`:194`）与我方 `next`/`prev` 默认实参（:569/:580）及 `advance` 无默认（:555）一致。
+- **D. 风险**：无新增公开接口/宏/跨模块依赖；C++98 不声明 `= default`（`CXX14_TT_CXX11` 守卫，与 `allocator.hpp`/`vector.hpp` 同型；C++98 隐式赋值等价且无该诊断）。
+
+### 14.2 本模块改动（写域内）
+
+- `include/cxx14/iterator/iterator.hpp`（2208 → 2232 行，+24）：`reverse_iterator` 拷贝赋值（:659）与 `ostream_iterator` 拷贝赋值（:1607）在 `#if CXX14_TT_CXX11` 下显式 `= default`；修正 P0-1（宿主 GCC>=9/Clang `-Wdeprecated-copy`/`-Wdeprecated-copy-with-user-provided-copy` 在 `-Werror` 下使消费方 `a = b` 编译失败）。保留 1.1.5（拷贝构造非 noexcept/非平凡）与 1.1.6（istream_iterator 平凡拷贝构造/非 constexpr 面）结论。
+- 新增 `tests/cxx14/iterator/iterator_cxx14_copy_assign_test.cpp`（152 行 / 3 TEST）：两适配器赋值平凡/noexcept、跨 const 转换赋值、链式赋值、ostream 分隔符复制；`static_assert` 锁定 1.1.5/1.1.6 既有结论与宿主 std 语义对拍。
+- 新增 2-TU：`iterator_cxx14_linkage_shared.hpp`（96 行）、`iterator_cxx14_linkage_test.cpp`（259 行 / 4 TEST / 5 标记）、`iterator_cxx14_linkage_test_tu2.cpp`（104 行）。
+- 扩展 `tests/unit/iterator/special_members_test.cpp`（+14 行）：C++98 ostream 同型赋值运行用例（`"56,"`）与 front_insert/ostream/ostreambuf 的 `is_copy_assignable` 断言。
+- 新增负向 `tests/negative/iterator/neg_iterator_advance_requires_count.cpp`、`neg_iterator_global_std_leak.cpp`（均 `// NEG-STD: c++14` + `NEG-EXPECT`/`NEG-LINE`）；负向 13 → 15 条。
+- 契约：§0 计数、§1 新增 #41–#44（A 类；#44 附 B 类边界注记，40 → 44 行：A 38/B 3/C 2/D 1）、§3 15 条、§6 第 14 条、§7 清单、本节；契约标记 185（13 文件）→ 193（15 文件）。
+
+### 14.3 新测试 → 契约行覆盖映射
+
+| 契约行 | 用例 |
+|---|---|
+| #41 | `iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, InlineFunctionTemplatesShareOneAddressAcrossTUs)`、`...ComparisonOperatorTemplatesAreInlineAcrossTUs` |
+| #42 | `iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)`；负向 #14 |
+| #43 | `iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, ComparisonOperatorTemplatesAreInlineAcrossTUs)`、`...GenericAlgorithmsUseOnlyPublicIteratorInterface`；负向 #15 |
+| #44 | `iterator_cxx14_copy_assign_test.cpp:TEST(IteratorCxx14CopyAssign, ReverseIteratorAssignmentIsTrivialAndUsable / OstreamIteratorAssignmentCopiesStreamAndDelimiter / AllAdaptersAreCopyAssignableAndNothrow)`；`unit/iterator/special_members_test.cpp:StreamIteratorCopySemantics`、`CopyableNoDeletedMembers` |
+
+### 14.4 真实验证（2026-12-23 重建工作区复测，worker `w118b-6`，独立路径 `/tmp/w118b6-recover/iter`；首轮 2026-12-22 结果一致）
+
+- 严格档直编（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include`，g++ 15.2.0 / clang++ 22.1.2）：cxx14 `tests/cxx14/iterator/` 8 TU / 28 TEST 全 PASS（含新增 copy_assign 3/3、linkage 4/4；两编译器）；C++98 unit（`-std=c++98` 同严格档）15 TU / 80 TEST PASS（两编译器）。
+- 负向：`run_negative_tests.py --repo . --module iterator --cxx g++` = 15/15 PASS；`--cxx clang++` = 15/15 PASS。
+- 契约：`check_contract_refs.py --repo . --module iterator` = 5/5 PASS（A/B 接口契约行 41、标记 193 个/15 文件）；纯度：`test_purity.py --module iterator --gate` = 16/16 PASS（R1–R16 全 0）；`check_license_headers.py --repo .` bad=0；`git diff --check` 本模块 rc=0。
+- 独立 CMake/Ninja：`cmake -S . -B <build> -G Ninja` rc=0；构建 iterator 25 目标 rc=0；`ctest -L iterator --output-on-failure` = **25/25 PASS**（8 cxx14 + 15 unit + 2 regression）。
+- 多标准头：`iterator.hpp` 在 C++98/11/14/17/20 × g++/clang++ 严格档 10/10 编译 PASS。
+- 符号/ODR 探针：`-O0` `nm -C` 两编译器 `cxx14::` 强符号 0，弱符号 g++ 22 / clang++ 19。
+- 未执行：三机（Win11/MSVC、macOS、CentOS 6）实机；GCC 6.4 实机；链接期负向（`-c` 工具无法表达，改以 2-TU + nm 正向锁定）；覆盖率门禁（无库接口新增，未跑）。
+
+### 14.5 残留风险与边界
+
+- **C++98**：`= default` 不声明；隐式逐成员赋值等价（平凡/noexcept/无 `-Wdeprecated-copy`）；`CXX14_TT_CXX11` 为平台头宏，测试不直接使用（纯度 R14=0）。
+- **宿主诊断差异**：GCC>=9/Clang 警告宿主实现细节；显式默认化后两编译器严格档均 0 告警；不保证其它编译器（未在三机跑）。
+- **并发编辑**：首轮（2026-12-22）期间 `container`/`functional` 等 worker 并发改动曾短暂使 C++98 严格档 unit 编译失败（`detail/container/functional_hash.hpp` 缺 `CXX14_TT_CXX11` 守卫）；对方 18:07:40 修复后本模块 15/15 unit 重跑通过，本模块未碰该文件。2026-12-23 工作区重建后全量重跑，15/15 unit 一次通过、无并发失败。

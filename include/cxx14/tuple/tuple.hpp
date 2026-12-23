@@ -821,6 +821,16 @@ struct __tuple_occurrences<const volatile _TL, _Tp>
 {
 };
 
+/* C++98 类内 static const 仅提供“常量表达式”，被 odr-use（绑引用/取地址）时
+   必须有类外定义；否则 -O0 / 多 TU 链接会 undefined reference（BUG-TUPLE-010，
+   1.1.9 按 type_traits BUG-TT-017 同口径补齐）。__tuple_occurrences 是内部探测
+   名，不属公开契约；cv 转发偏特化无自有成员，odr-use 落到下列两个定义。 */
+template <typename _Tp>
+const ::std::size_t __tuple_occurrences<null_type, _Tp>::value;
+
+template <typename _H, typename _Tail, typename _Tp>
+const ::std::size_t __tuple_occurrences<typelist<_H, _Tail>, _Tp>::value;
+
 /* get<T> 的返回类型守卫：条件在**模板实参替换**阶段求值，假分支无 type →
    SFINAE 移除 get<T> 重载（与 GCC __find_exactly_one_t 的硬错等价：都是
    编译期、且在重载决议/返回类型推导阶段可见）。 */

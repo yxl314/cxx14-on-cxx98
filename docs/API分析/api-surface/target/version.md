@@ -9,5 +9,5 @@
 | macro | CXX14_VERSION_ENCODE | (major,minor,patch) (((major) * 10000) + ((minor) * 100) + (patch)) |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:30 |
 | macro | CXX14_VERSION_MAJOR | 1 |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:25 |
 | macro | CXX14_VERSION_MINOR | 1 |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:26 |
-| macro | CXX14_VERSION_PATCH | 8 |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:27 |
-| macro | CXX14_VERSION_STRING | "1.1.8" |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:37 |
+| macro | CXX14_VERSION_PATCH | 9 |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:27 |
+| macro | CXX14_VERSION_STRING | "1.1.9" |  |  | cxx14/cxx14.hpp | include/cxx14/version.hpp:37 |

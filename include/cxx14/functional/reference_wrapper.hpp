@@ -414,6 +414,20 @@ cref(const _Tp& __t) CXX14_DETAIL_NOEXCEPT
   return reference_wrapper<const _Tp>(__t);
 }
 
+// 1.1.9 P0-5：GCC 6.4 functional:483/486 的 deleted 右值重载
+//   template<typename _Tp> void ref(const _Tp&&) = delete;
+//   template<typename _Tp> void cref(const _Tp&&) = delete;
+// 防止 `ref(42)` / `cref(42)` 把临时量交给 `const _Tp&` 重载后悬垂；C++98
+// 无右值引用语法，保留旧行为（`ref(42)` 由 `_Tp&` 拒绝、`cref(42)` 仍可
+// 编译；1.1.9 报告登记 C++98 B 边界）。包装器实参优先命中上面的按值重载。
+#if CXX14_TT_CXX11
+template <typename _Tp>
+void ref(const _Tp&&) = delete;
+
+template <typename _Tp>
+void cref(const _Tp&&) = delete;
+#endif
+
 
 template <typename _Tp>
 inline reference_wrapper<_Tp>

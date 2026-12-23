@@ -140,32 +140,55 @@ _hash_bytes(const void *__ptr, ::std::size_t __clength)
 
 // hash 主模板（GCC: primary `hash : __hash_enum<_Tp>` 的 C++98 等价）
 //
-// std 语义（GCC 6.4 bits/functional_hash.h:52-76）：主模板对枚举提供
-// operator()（经底层整型哈希），对**非枚举类型 SFINAE-毒化**（无可调用
-// operator()）；整型另由 _Cxx_hashtable_define_trivial_hash 一族显式特化。
+// std 语义（GCC 6.4 bits/functional_hash.h:55-98）：主模板经 `__hash_enum<_Tp>`
+// 只对**枚举**提供 operator() 与 result_type/argument_type；非枚举类型由
+// `__hash_enum<_Tp,false>` 私有移动构造/析构 SFINAE-毒化（无可调用
+// operator()、无成员 typedef、不可默认构造/拷贝/析构）；整型由
+// `_Cxx_hashtable_define_trivial_hash` 一族**非 cv 显式特化**提供
+// （`hash<const int>` 不是启用类型）。
 //
-// 本库落地：
+// 本库落地（1.1.9 声明/链接修正）：
 //   - 枚举/整型（含 C++98 下无法拼写的 long long/unsigned long long，构造成
 //     员/参数可写但类型由平台层别名给出）由 __hash_primary<T, true> 提供
 //     operator()，结果 == static_cast<size_t>(值)，与 std 显式特化同值；
-//   - 非枚举且非整型（普通类/构造函数可转换到 size_t 的类等）由
-//     __hash_primary<T, false> 承接、不提供 operator()，与 std 主模板
-//     “不支持类型无 operator()”一致（1.0.7 A 复审修正：此前主模板对任意可
-//     转换到 size_t 的类型均可用，std 会拒绝，属超范围的可调用面）。
-//   - result_type/argument_type 仍由 __hash_base 提供（同 GCC __hash_enum
-//     的非枚举基类形态）。
+//   - **P0-1**：`result_type`/`argument_type` 只由启用分支
+//     `__hash_primary<T, true>` 继承；禁用主模板不得泄漏这两个 typedef
+//     （GCC 6.4 主模板仅 `: __hash_enum<T>`，非枚举分支无基类）。
+//   - **P0-2**：cv 限定整型（`const int`/`volatile int`/`const long long`）
+//     不得进入启用分支。GCC 6.4 的整型启用面来自 `hash<int>` 等非 cv 显式
+//     特化，主模板本身只认枚举；本库 `is_integral<const int>` 为真，故显式
+//     排除 cv（`is_enum` 保持 GCC 口径：`hash<const E>` 仍启用）。
+//   - **P0-3**：禁用主模板镜像 GCC 6.4 `__hash_enum<T,false>` 的私有声明面
+//     （私有移动构造 + 私有析构 → 不可默认构造/拷贝/析构、非平凡可拷贝）；
+//     C++98 无右值引用，私有形参退化为 `__hash_primary&`（负向用例已锁）；
+//     `__hash_base` 继承在 `__hash_primary<T,true>` 内，不进入禁用分支。
 namespace detail
 {
 namespace container
 {
 template <typename _Tp,
-          bool = ::cxx14::is_enum<_Tp>::value || ::cxx14::is_integral<_Tp>::value>
+          bool = ::cxx14::is_enum<_Tp>::value
+                 || (::cxx14::is_integral<_Tp>::value
+                     && !::cxx14::is_const<_Tp>::value
+                     && !::cxx14::is_volatile<_Tp>::value)>
 struct __hash_primary
 {
+private:
+#if CXX14_TT_CXX11
+	// GCC 6.4 bits/functional_hash.h:57-63：私有而非 =delete，以保持非平凡
+	// 可拷贝且抑制隐式默认构造。
+	__hash_primary(__hash_primary &&);
+#else
+	// C++98 无右值引用：用私有拷贝构造达到等价的不可默认构造/不可拷贝声明面
+	// （is_move_constructible 等 C++11 trait 在 C++98 档不可用）。
+	__hash_primary(__hash_primary &);
+#endif
+	~__hash_primary();
 };
 
 template <typename _Tp>
 struct __hash_primary<_Tp, true>
+	: public __hash_base< ::std::size_t, _Tp>
 {
 	::std::size_t
 	operator()(_Tp __val) const CXX14_DETAIL_NOEXCEPT
@@ -177,8 +200,7 @@ struct __hash_primary<_Tp, true>
 } // namespace detail
 
 template <typename _Tp>
-struct hash : public detail::container::__hash_base< ::std::size_t, _Tp>,
-              public detail::container::__hash_primary<_Tp>
+struct hash : public detail::container::__hash_primary<_Tp>
 {
 };
 

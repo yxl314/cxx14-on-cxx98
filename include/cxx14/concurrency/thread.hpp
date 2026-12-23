@@ -579,8 +579,13 @@ namespace cxx14
   namespace concurrency
   {
   // 1.0.3 公开面收缩（extra-audit L4）：线程启动例程是 thread 的内部实现，
-  // 收进 detail::concurrency，不在 cxx14 顶层公开（static，无外部 ABI）。
-  static void*
+  // 收进 detail::concurrency，不在 cxx14 顶层公开（无外部 ABI）。
+  // 1.1.9（task-219）：原 `static`（内部链接）被 `inline` 成员
+  // `thread::_M_start_thread` 取地址，违反 C++14 [basic.def.odr]/6（inline
+  // 函数/模板中 odr-use 的实体须在所有 TU 为同一实体）；改 `inline` 弱符号，
+  // 名称仍只在 detail::concurrency（负向 neg_execute_native_thread_routine_not_exported.cpp
+  // 继续锁定 cxx14 顶层不可见）。
+  inline void*
   execute_native_thread_routine(void* __p)
   {
     thread::_State* __t = static_cast<thread::_State*>(__p);

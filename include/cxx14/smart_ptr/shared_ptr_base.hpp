@@ -319,6 +319,27 @@ template<typename _Alloc, typename _Up>
   template<typename _Tp, typename _Del>
     class unique_ptr;
 
+  // 1.1.9 P0-3（LWG 2399）：shared_ptr / __shared_ptr 的 unique_ptr 接管构造
+  // 仅当 unique_ptr<Y, D>::pointer 可隐式转换为 element_type* 时参与重载决议。
+  // GCC 6.4 用类模板默认实参 `= _Convertible<typename unique_ptr<...>::pointer>`；
+  // C++98 函数模板不能带默认模板实参，故用“默认标签形参”承载 enable_if
+  // （与 shared_ptr.hpp 的 __sp_convertible_enable 同一手法）。
+  // 数组形态按 remove_extent<_Tp>::type*（element_type*）判断：本库的
+  // shared_ptr<T[]> 接受 unique_ptr<T[]> 属既有扩展（GCC 6.4 以 _Tp* 指向
+  // 数组类型作判断，会拒绝该数组形态）。
+  namespace detail { namespace smart_ptr {
+  struct __sp_unique_ptr_tag { };
+
+  template<typename _Up, typename _Del, typename _Tp>
+  struct __sp_unique_ptr_convertible_enable
+    : ::cxx14::enable_if<
+        ::cxx14::is_convertible<
+          typename unique_ptr<_Up, _Del>::pointer,
+          typename remove_extent<_Tp>::type*>::value,
+        __sp_unique_ptr_tag>
+  { };
+  } }
+
 
  /**
    *  @brief  Exception possibly thrown by @c shared_ptr.
@@ -1455,7 +1476,10 @@ template<typename _Alloc, typename _Up>
 
       // If an exception is thrown this constructor has no effect.
       template<typename _Tp1, typename _Del>
-	__shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r)
+	__shared_ptr(const cxx14::tag<unique_ptr<_Tp1, _Del> >& __r,
+		     typename ::cxx14::detail::smart_ptr::__sp_unique_ptr_convertible_enable<
+		       _Tp1, _Del, _Tp>::type
+		     = ::cxx14::detail::smart_ptr::__sp_unique_ptr_tag())
 	: _M_ptr(__r.get().get()), _M_refcount()
 	{
 	  typename remove_extent<_Tp1>::type* __raw = _S_raw_ptr(__r.get().get());

@@ -6,11 +6,11 @@
 
 // 1.1.9 T0：placeholders::_1.._29 外部链接与跨 TU 地址一致性（契约 #24；
 // 标准 [func.bind.place] / GCC 6.4 functional:687-696）。
-// 只使用公开头 <cxx14/functional/bind.hpp>；辅助 TU 由 `_test_*.cpp` 自动链接。
+// 只使用公开头 <cxx14/functional/functional.hpp>；辅助 TU 由 `_test_*.cpp` 自动链接。
 
 #include <gtest/gtest.h>
 
-#include <cxx14/functional/bind.hpp>
+#include <cxx14/functional/functional.hpp>
 
 #include <cstddef>
 

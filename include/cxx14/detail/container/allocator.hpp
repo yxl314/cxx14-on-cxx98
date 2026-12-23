@@ -48,8 +48,12 @@
 //     cxx14 顶层的 cxx14::allocator 由 container 聚合头与 memory 模块统一
 //     using 暴露，放本头会重复定义；冲突点见
 //     docs/cxx14差分-02-STL.md §6）。
-//   - C++11 的变参 construct(...) → 0~8 元固定重载，转发用
-//     cxx14::variadic::construct<...>::in_place（引用实参由 construct_param 折叠）。
+//   - 1.1.9：C++14 档（CXX14_TT_CXX11）的 construct/destroy 按 GCC 6.4 的 C++11+
+//     分支实现为变参 construct(_Up*, _Args&&...) + 模板 destroy(_Up*)（引用实参
+//     按值类别转发）；allocator_traits 的 construct 转发在 C++14 档同样变为单一
+//     变参模板（见 __alloc_construct_ops）。C++98 档的变参 construct(...) → 0~8 元
+//     固定重载，转发用 cxx14::variadic::construct<...>::in_place（引用实参由
+//     construct_param 折叠）。
 //   - noexcept / GCC 的 noexcept 宏 在 C++98 下落地为 CXX14_DETAIL_NOEXCEPT。
 //   - C++17 从 std::allocator 删除的成员（address/construct/destroy/pointer/
 //     reference）按 GCC 6.4 的 C++98 分支实现，故 new_allocator 保留它们；
@@ -237,6 +241,25 @@ __aligned_free(void* __p)
 
       // LWG 缺陷
       // 402. wrong new expression in [some_] allocator::construct
+      //
+      // 1.1.9 P0（allocator C++14 成员面）：GCC 6.4 的 C++11+ 分支
+      // （ext/new_allocator.h 的 `#if __cplusplus >= 201103L` 段）把 construct
+      // 改成变参模板、destroy 改成模板（实参按值类别完美转发，destroy(pDerived)
+      // 调派生类析构）；C++14 的 std::allocator 直接继承这两行。本库 C++14 档
+      // （CXX14_TT_CXX11）按 GCC 6.4 同步：0~N 元 construct 均可直调、move-only
+      // 实参不再被降级为 const& 拷贝。C++98 档保留 GCC 6.4 C++98 分支的 1 元
+      // construct(pointer, const _Tp&) + 模板保引用重载 + destroy(pointer) 载体
+      // （契约 #6 / #10 的 C++98 边界）。
+#if CXX14_TT_CXX11
+      template<typename _Up, typename... _Args>
+	void
+	construct(_Up* __p, _Args&&... __args)
+	{ ::new((void *)__p) _Up(static_cast<_Args&&>(__args)...); }
+
+      template<typename _Up>
+	void
+	destroy(_Up* __p) { __p->~_Up(); }
+#else
       void
       construct(pointer __p, const _Tp& __val)
       { ::new((void *)__p) _Tp(__val); }
@@ -265,6 +288,7 @@ __aligned_free(void* __p)
 
       void
       destroy(pointer __p) { __p->~_Tp(); }
+#endif
     };
 
   template<typename _Tp>
@@ -610,7 +634,12 @@ template<typename _Alloc, typename _Up>
   { };
 
 
-// cxx14 适配（LWG2070 分派）：0~8 元 construct/destroy 转发家族。
+// cxx14 适配（LWG2070 分派）：construct/destroy 转发家族。
+//
+// 1.1.9 P0：C++14 档（CXX14_TT_CXX11）用单一变参 construct(_Alloc&, _Up*,
+// _Args&&...) 按实参值类别转发（分配器有变参成员钩子则转发之、否则 placement new；
+// 右值/move-only 不再绑定 const& 拷贝），destroy 用模板；C++98 档保留 0~8 元固定
+// 重载家族（在 1~8 元 const 引用重载之后、非 const 左值重载之前，C++14 档不含）。
 //
 // 容器子集 traits（本文件 allocator_traits）与完整版 traits
 // （detail/memory/allocator_traits.hpp）的 pointer/size/传播探测不同，保持两个实体；
@@ -1220,9 +1249,87 @@ template<typename _Alloc, typename _Up>
     { __p->~_Up(); }
   };
 
+#if CXX14_TT_CXX11
+// 1.1.9 P0（construct 转发）：C++14 档的 allocator_traits::construct 按 GCC 6.4
+// allocator_traits::_S_construct 语义实现（bits/alloc_traits.h 的 __construct_helper /
+// _S_construct）：实参按值类别完美转发；以同样的右值/左值形态探测分配器成员
+// construct（LWG2070），可调用则优先调成员，否则就地 placement new。C++98 档无
+// 变参模板，继续用上方 0~8 元定长分派与 variadic::construct 载体（契约 #21 的
+// C++98 边界）。探测按 `_Args&&` 形态而非 `*__b` 左值形态，既避免把只接受左值的
+// 成员误判为可调用，也避免只接受右值的成员被漏判（GCC 6.4 用 declval<_Args>()）。
+// 探测采用表达式 SFINAE 的 decltype 尾置返回形式（C++11+ 全编译器一致）：
+// 成员 construct 以 `_Args&&` 形态探测，与调用点 `static_cast<_Args&&>(__args)`
+// 完全同形。1.1.9 实现注意：原先“形参类型 sizeof + 省略号”的探测把 `_B*... __b`
+// 放在非末尾参数位，Clang 对显式模板实参下的非末尾函数形参包判定为不可用 →
+// 探测恒为 false，成员钩子被跳过（静默退化为 placement new）。改用 decltype
+// 后两编译器探测结果一致（自定义转发分配器钩子计数实测 g++/clang++ 均为 3）。
+template<typename _Alloc, typename _Tp, typename... _Args>
+  struct __alloc_has_construct_fwd
+  {
+    template<typename _A, typename _T, typename... _B>
+      static auto
+      _S_test(int) -> decltype(
+	  (static_cast<_A*>(0)->construct(static_cast<_T*>(0),
+		static_cast<_Args&&>(*static_cast<_B*>(0))...),
+	   char()));
+    template<typename _A, typename _T, typename... _B>
+      static char (&_S_test(...))[2];
+    enum
+    {
+      value = sizeof(_S_test<_Alloc, _Tp, typename cxx14::remove_reference<_Args>::type...>(0)) == 1
+    };
+  };
+
+template<typename _Alloc, typename _Up, bool, typename... _Args>
+  struct __alloc_construct_fwd_impl;
+
+template<typename _Alloc, typename _Up, typename... _Args>
+  struct __alloc_construct_fwd_impl<_Alloc, _Up, true, _Args...>
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _Args&&... __args)
+    { __a.construct(__p, static_cast<_Args&&>(__args)...); }
+  };
+
+template<typename _Alloc, typename _Up, typename... _Args>
+  struct __alloc_construct_fwd_impl<_Alloc, _Up, false, _Args...>
+  {
+    static void
+    _S_do(_Alloc&, _Up* __p, _Args&&... __args)
+    {
+      ::new (const_cast<void *>(static_cast<const void *>(__p)))
+	_Up(static_cast<_Args&&>(__args)...);
+    }
+  };
+
+template<typename _Alloc, typename _Up, typename... _Args>
+  struct __alloc_construct_fwd
+  {
+    static void
+    _S_do(_Alloc& __a, _Up* __p, _Args&&... __args)
+    {
+      __alloc_construct_fwd_impl<_Alloc, _Up,
+	  __alloc_has_construct_fwd<_Alloc, _Up, _Args...>::value,
+	  _Args...>::_S_do(__a, __p, static_cast<_Args&&>(__args)...);
+    }
+  };
+#endif
+
 template<typename _Alloc>
   struct __alloc_construct_ops
   {
+#if CXX14_TT_CXX11
+    // C++14 档：单一变参完美转发入口（GCC 6.4 _S_construct 同构）。0 元调用也走
+    // 这里（空包）；tag 载体实参不再特殊排除——探测以 `tag&&` 形态进行，分配器
+    // 成员不可调用时自动落到就地构造，由目标类型的 tag 移动构造消费。
+    template<typename _Up, typename... _Args>
+      static void
+      construct(_Alloc& __a, _Up* __p, _Args&&... __args)
+      {
+	__alloc_construct_fwd<_Alloc, _Up, _Args...>::_S_do(
+	    __a, __p, static_cast<_Args&&>(__args)...);
+      }
+#else
     template<typename _Up>
       static void
       construct(_Alloc& __a, _Up* __p)
@@ -1384,6 +1491,7 @@ template<typename _Alloc>
 	__alloc_construct_refdispatch8<_Alloc, _Up, _A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8>::_S_do(
 	    __a, __p, __a1, __a2, __a3, __a4, __a5, __a6, __a7, __a8);
       }
+#endif
 
     template<typename _Up>
       static void
@@ -1488,7 +1596,8 @@ template<typename _Alloc>
     select_on_container_copy_construction(const _Alloc& __rhs)
     { return __select_select<_Alloc>::_S_select(__rhs); }
 
-    // construct/destroy 的 0~8 元转发家族由 __alloc_construct_ops 共享：
+    // construct/destroy 转发家族（C++14 档变参转发 / C++98 档 0~8 元）由
+    // __alloc_construct_ops 共享：
     // 容器子集 traits（本文件）与完整版 traits
     // （detail/memory/allocator_traits.hpp）共用同一实现，避免逐字重复漂移
     // （仅共享 construct/destroy 转发家族；select_on_container_copy_construction

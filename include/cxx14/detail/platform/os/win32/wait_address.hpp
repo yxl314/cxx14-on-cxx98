@@ -80,7 +80,7 @@ struct wait_on_address_api
 
 // inline 函数内函数级 static：C++98 7.1.2/4 保证跨 TU 唯一。初始化竞态是
 // 良性的（所有线程解析出相同地址/相同结果）。
-static inline wait_on_address_api &
+inline wait_on_address_api &
 wait_on_address_api_state (void)
 {
   static wait_on_address_api __api = { 0, 0, 0, false };
@@ -118,21 +118,21 @@ struct entry
   entry *_M_next;
 };
 
-static inline SRWLOCK &
+inline SRWLOCK &
 fallback_lock (void)
 {
   static SRWLOCK __lock = SRWLOCK_INIT;
   return __lock;
 }
 
-static inline CONDITION_VARIABLE &
+inline CONDITION_VARIABLE &
 fallback_cond (void)
 {
   static CONDITION_VARIABLE __cond = CONDITION_VARIABLE_INIT;
   return __cond;
 }
 
-static inline entry *&
+inline entry *&
 fallback_head (void)
 {
   static entry *__head = 0;

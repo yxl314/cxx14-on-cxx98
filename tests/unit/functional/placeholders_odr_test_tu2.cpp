@@ -9,7 +9,7 @@
 // 外部链接与跨 TU 同一实体（标准 [func.bind.place] / GCC 6.4 functional:687-696）。
 // 不单独注册 CTest；命名 `_test_*.cpp` 由既有测试构建规则自动链接。
 
-#include <cxx14/functional/bind.hpp>
+#include <cxx14/functional/functional.hpp>
 
 namespace
 {
