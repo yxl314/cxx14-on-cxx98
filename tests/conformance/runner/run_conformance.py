@@ -48,7 +48,7 @@ def compile_one(case, compiler, mode, std, out, repo):
     inc = ["-I", str(repo / "tests/conformance"), "-I", str(repo / "include")]
     if is_msvc(compiler):
         # MSVC 无 C++98 模式：两侧都用 /std:c++14；cxx14 侧仍以 CONFORMANCE_STD=0 选择头/命名空间。
-        cmd = [compiler, "/std:c++14", "/O2", "/W4", "/WX", "/EHsc",
+        cmd = [compiler, "/nologo", "/utf-8", "/std:c++14", "/O2", "/W4", "/WX", "/EHsc",
                "/DCONFORMANCE_STD=" + ("1" if mode == "std" else "0"),
                *inc, str(case), "/Fe:" + str(out)]
     else:
