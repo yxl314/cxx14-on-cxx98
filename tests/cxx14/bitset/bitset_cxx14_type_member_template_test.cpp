@@ -80,21 +80,15 @@ void std_type_trait_parity()
   static_assert(std::is_trivially_default_constructible<C>::value
                 == std::is_trivially_default_constructible<S>::value,
                 "trivially default constructible parity");
-  static_assert(std::is_trivially_copy_constructible<C>::value
-                == std::is_trivially_copy_constructible<S>::value,
-                "trivially copy constructible parity");
-  static_assert(std::is_trivially_move_constructible<C>::value
-                == std::is_trivially_move_constructible<S>::value,
-                "trivially move constructible parity");
+  // 1.1.10 收口修订：平凡拷贝/移动构造与平凡析构属实现定义可观察面
+  // （std::bitset::reference：libc++ 1/1/1、libstdc++ 0/0/0）；此三项不再
+  // 与宿主对拍，由下方固定 GCC 6.4 断言锁定。
   static_assert(std::is_trivially_copy_assignable<C>::value
                 == std::is_trivially_copy_assignable<S>::value,
                 "trivially copy assignable parity");
   static_assert(std::is_trivially_move_assignable<C>::value
                 == std::is_trivially_move_assignable<S>::value,
                 "trivially move assignable parity");
-  static_assert(std::is_trivially_destructible<C>::value
-                == std::is_trivially_destructible<S>::value,
-                "trivially destructible parity");
   static_assert(std::is_nothrow_default_constructible<C>::value
                 == std::is_nothrow_default_constructible<S>::value,
                 "nothrow default constructible parity");
@@ -141,6 +135,10 @@ void std_observable_parity()
   typedef std::bitset<N> S;
 
   std_type_trait_parity<C, S>();
+  static_assert(std::is_trivially_copy_constructible<C>::value
+                && std::is_trivially_move_constructible<C>::value
+                && std::is_trivially_destructible<C>::value,
+                "bitset<N> 平凡拷贝/移动构造与平凡析构（GCC 6.4）");
   static_assert(sizeof(C) == sizeof(S), "bitset object size parity");
   static_assert(alignof(C) == alignof(S), "bitset object alignment parity");
 
@@ -242,13 +240,44 @@ TEST(BitsetTypeMemberTemplate, PublicTypeTraitsFollowGcc64Baseline)
   std_observable_parity<100>();
   std_observable_parity<128>();
 
-  // reference 与 hash 的类型属性对拍。
-  std_type_trait_parity<cxx14::bitset<8>::reference,
-                        std::bitset<8>::reference>();
+  // hash 的类型属性对拍；并固定平凡拷贝/析构（GCC 6.4 空仿函数）。
   std_type_trait_parity<cxx14::hash< cxx14::bitset<8> >,
                         std::hash< std::bitset<8> > >();
   std_type_trait_parity<cxx14::hash< cxx14::bitset<0> >,
                         std::hash< std::bitset<0> > >();
+  static_assert(
+      std::is_trivially_copy_constructible<cxx14::hash<cxx14::bitset<8> > >::value
+          && std::is_trivially_move_constructible<cxx14::hash<cxx14::bitset<8> > >::value
+          && std::is_trivially_destructible<cxx14::hash<cxx14::bitset<8> > >::value
+          && std::is_trivially_copyable<cxx14::hash<cxx14::bitset<0> > >::value,
+      "hash<bitset<N>> 平凡可拷贝/析构（GCC 6.4 空仿函数）");
+
+  // reference：宿主 std::bitset::reference 的平凡拷贝/移动/析构属性为实现定义
+  // （libc++ tcc/tmc/tdc=1/1/1、libstdc++ 6.4/15 为 0/0/0），不以宿主对拍；
+  // 固定锁定 GCC 6.4 基线（用户提供构造/赋值/析构，C++14 观察值为 0）。
+  typedef cxx14::bitset<8>::reference Ref8;
+  static_assert(std::is_copy_constructible<Ref8>::value
+                && std::is_move_constructible<Ref8>::value
+                && std::is_copy_assignable<Ref8>::value
+                && std::is_move_assignable<Ref8>::value,
+                "reference 可拷贝/移动构造与赋值（GCC 6.4）");
+  static_assert(std::is_nothrow_copy_constructible<Ref8>::value
+                && std::is_nothrow_move_constructible<Ref8>::value
+                && std::is_nothrow_copy_assignable<Ref8>::value
+                && std::is_nothrow_move_assignable<Ref8>::value
+                && std::is_nothrow_destructible<Ref8>::value,
+                "reference 拷贝/移动/赋值/析构均 noexcept（GCC 6.4）");
+  // 注：trivially copy/move constructible 的判定随实现对“用户提供析构”的处理
+  // 而异（LWG 2116；GNU/Clang 为 0，不排除其它宿主实现为 1），故此两项不固定；
+  // 与用户提供成员直接相关的非平凡析构/赋值/可平凡拷贝则固定。
+  static_assert(!std::is_trivially_destructible<Ref8>::value
+                && !std::is_trivially_copy_assignable<Ref8>::value
+                && !std::is_trivially_move_assignable<Ref8>::value
+                && !std::is_trivially_copyable<Ref8>::value,
+                "reference 非平凡析构/赋值（GCC 6.4 用户提供成员）");
+  static_assert(!std::is_empty<Ref8>::value
+                && !std::is_literal_type<Ref8>::value,
+                "reference 非空、非 literal（GCC 6.4）");
 
   // bitset 的 reference 是每个实例化各自嵌套的类型。
   static_assert(!std::is_same<cxx14::bitset<8>::reference,
@@ -261,6 +290,14 @@ TEST(BitsetTypeMemberTemplate, PublicTypeTraitsFollowGcc64Baseline)
   static_assert(std::is_base_of<cxx14::_Base_bitset<1>,
                                 cxx14::bitset<8> >::value,
                 "bitset<8> derives from _Base_bitset<1>");
+  // 内部基类 standard-layout 的精确断言（C++98 老编译器只能以 __is_pod
+  // 近似，无法判非 POD 标准布局类，故该矩阵在 C++14 档锁定）。
+  static_assert(std::is_standard_layout<cxx14::_Base_bitset<0> >::value,
+                "_Base_bitset<0> standard layout");
+  static_assert(std::is_standard_layout<cxx14::_Base_bitset<1> >::value,
+                "_Base_bitset<1> standard layout");
+  static_assert(std::is_standard_layout<cxx14::_Base_bitset<2> >::value,
+                "_Base_bitset<2> standard layout");
   // reference：非默认构造、可拷贝/移动构造、非多态、非 final。
   typedef cxx14::bitset<8>::reference Ref;
   static_assert(!std::is_default_constructible<Ref>::value,

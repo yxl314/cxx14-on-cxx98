@@ -154,9 +154,11 @@ struct default_ctor_parity
   static_assert(cxx14::is_default_constructible<C>::value
                     == std::is_default_constructible<S>::value,
                 "is_default_constructible 与 std 对拍失败");
-  static_assert(cxx14::is_nothrow_default_constructible<C>::value
-                    == std::is_nothrow_default_constructible<S>::value,
-                "is_nothrow_default_constructible 与 std 对拍失败");
+  // 1.1.10 收口修订：GCC 6.4 stl_pair.h:214-230 `pair()` 无 noexcept，
+  // cxx14 同（ndc=false）；宿主 std::pair 的 ndc 是实现细节（libc++=1、
+  // libstdc++=0），不再与宿主对拍，固定按 GCC 6.4 基线锁 false。
+  static_assert(!cxx14::is_nothrow_default_constructible<C>::value,
+                "GCC 6.4 pair() 无 noexcept：is_nothrow_default_constructible 须为 false");
   static_assert(cxx14::is_trivially_default_constructible<C>::value
                     == std::is_trivially_default_constructible<S>::value,
                 "is_trivially_default_constructible 与 std 对拍失败");

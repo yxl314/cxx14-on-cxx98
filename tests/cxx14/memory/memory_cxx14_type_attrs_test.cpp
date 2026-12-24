@@ -190,72 +190,61 @@ static_assert(!std::is_convertible<cxx14::allocator_arg_t, bool>::value,
 /* ---------- T2：公开类型属性与成员矩阵（编译期） ---------- */
 
 /* allocator<T>：GCC 6.4 用户提供 0/拷贝/跨型构造与析构 → 非 trivial，
-   但空类、标准布局、可平凡赋值；与 std::allocator<T> 对照一致。 */
+   但空类、标准布局、可平凡赋值。1.1.10 收口修订：这些属性是宿主实现细节
+   （libc++ 的 std::allocator<int> 为 1/1/1，GCC 6.4/libstdc++ 为 0/0/0，
+   MSVC 亦不同），不再与宿主 std::allocator 对拍，固定锁定 GCC 6.4 基线。 */
 static_assert(!std::is_trivial<cxx14::allocator<int> >::value,
               "allocator<int> 用户提供构造/析构，非 trivial（GCC 6.4 同）");
-static_assert(std::is_trivial<cxx14::allocator<int> >::value
-                == std::is_trivial<std::allocator<int> >::value,
-              "allocator<int> trivial 判定须与 std 一致");
-static_assert(std::is_trivially_default_constructible<cxx14::allocator<int> >::value
-                == std::is_trivially_default_constructible<std::allocator<int> >::value,
-              "allocator<int> tdc 须与 std 一致");
-static_assert(std::is_trivially_copyable<cxx14::allocator<int> >::value
-                == std::is_trivially_copyable<std::allocator<int> >::value,
-              "allocator<int> trivially_copyable 须与 std 一致");
-static_assert(std::is_trivially_destructible<cxx14::allocator<int> >::value
-                == std::is_trivially_destructible<std::allocator<int> >::value,
-              "allocator<int> td 须与 std 一致");
-static_assert(std::is_pod<cxx14::allocator<int> >::value
-                == std::is_pod<std::allocator<int> >::value,
-              "allocator<int> POD 须与 std 一致");
+static_assert(!std::is_trivially_default_constructible<cxx14::allocator<int> >::value,
+              "allocator<int> 默认构造用户提供，tdc=0（GCC 6.4）");
+static_assert(!std::is_trivially_copyable<cxx14::allocator<int> >::value,
+              "allocator<int> 拷贝构造/析构用户提供，非 trivially_copyable（GCC 6.4）");
+static_assert(!std::is_trivially_destructible<cxx14::allocator<int> >::value,
+              "allocator<int> 析构用户提供，td=0（GCC 6.4）");
+static_assert(!std::is_pod<cxx14::allocator<int> >::value,
+              "allocator<int> 非 POD（GCC 6.4）");
 static_assert(std::is_standard_layout<cxx14::allocator<int> >::value,
               "allocator<int> 标准布局");
 static_assert(std::is_empty<cxx14::allocator<int> >::value,
               "allocator<int> 无数据成员");
-static_assert(!std::is_literal_type<cxx14::allocator<int> >::value
-                == !std::is_literal_type<std::allocator<int> >::value,
-              "allocator<int> literal 判定的标准对照一致（均非 literal）");
-static_assert(std::is_literal_type<cxx14::allocator<int> >::value
-                == std::is_literal_type<std::allocator<int> >::value,
-              "allocator<int> literal 判定须与 std 一致");
+static_assert(!std::is_literal_type<cxx14::allocator<int> >::value,
+              "allocator<int> 析构用户提供，非 literal（GCC 6.4）");
 static_assert(!std::is_polymorphic<cxx14::allocator<int> >::value
                 && !std::is_final<cxx14::allocator<int> >::value,
               "公开 allocator 非多态、非 final（可派生）");
 static_assert(std::is_nothrow_default_constructible<cxx14::allocator<int> >::value,
               "allocator<int> 默认构造不抛（GCC 6.4 throw()）");
-static_assert(sizeof(cxx14::allocator<int>) == sizeof(std::allocator<int>),
-              "allocator<int> sizeof 与 std 一致（空类）");
+static_assert(sizeof(cxx14::allocator<int>) == 1,
+              "allocator<int> 为空类（sizeof == 1）");
 
 /* allocator<void>：C++14 标准最小面特化（GCC 6.4 bits/allocator.h:66-97
-   无用户特殊成员）→ trivial/POD；与 std 对照一致。 */
+   无用户特殊成员）→ trivial/POD/literal；固定 GCC 6.4 基线，不依赖宿主。 */
 static_assert(std::is_trivial<cxx14::allocator<void> >::value,
               "allocator<void> 无用户特殊成员，C++14 为 trivial");
-static_assert(std::is_trivial<cxx14::allocator<void> >::value
-                == std::is_trivial<std::allocator<void> >::value,
-              "allocator<void> trivial 须与 std 一致");
-static_assert(std::is_pod<cxx14::allocator<void> >::value
-                == std::is_pod<std::allocator<void> >::value,
-              "allocator<void> POD 须与 std 一致");
+static_assert(std::is_pod<cxx14::allocator<void> >::value,
+              "allocator<void> 为 POD（GCC 6.4）");
 static_assert(std::is_empty<cxx14::allocator<void> >::value,
               "allocator<void> 为空类");
 static_assert(std::is_standard_layout<cxx14::allocator<void> >::value,
               "allocator<void> 标准布局");
-static_assert(std::is_literal_type<cxx14::allocator<void> >::value
-                == std::is_literal_type<std::allocator<void> >::value,
-              "allocator<void> literal 须与 std 一致");
+static_assert(std::is_literal_type<cxx14::allocator<void> >::value,
+              "allocator<void> 为 literal（GCC 6.4）");
 
 /* new_allocator<T>：与 GCC 6.4 ext/new_allocator.h 一致的用户提供构造/析构 →
-   非 trivial/非 POD/非 literal；默认构造 noexcept；与 allocator<T> 同族属性。 */
+   非 trivial/非 POD/非 literal；默认构造 noexcept；固定 GCC 6.4 基线，
+   不引用宿主 std::allocator 属性。 */
 static_assert(!std::is_trivial<cxx14::new_allocator<int> >::value,
               "new_allocator<int> 用户提供构造/析构（GCC 6.4），非 trivial");
 static_assert(!std::is_trivially_default_constructible<cxx14::new_allocator<int> >::value,
               "new_allocator<int> 默认构造用户提供，tdc=0");
-static_assert(std::is_trivially_copyable<cxx14::new_allocator<int> >::value
-                == std::is_trivially_copyable<std::allocator<int> >::value,
-              "new_allocator trivially_copyable 与 allocator/std 同口径");
-static_assert(std::is_pod<cxx14::new_allocator<int> >::value
-                == std::is_pod<std::allocator<int> >::value,
-              "new_allocator POD 与 allocator/std 同口径");
+static_assert(!std::is_trivially_copyable<cxx14::new_allocator<int> >::value,
+              "new_allocator<int> 拷贝构造/析构用户提供，非 trivially_copyable（GCC 6.4）");
+static_assert(!std::is_trivially_destructible<cxx14::new_allocator<int> >::value,
+              "new_allocator<int> 析构用户提供，td=0（GCC 6.4）");
+static_assert(!std::is_pod<cxx14::new_allocator<int> >::value,
+              "new_allocator<int> 非 POD（GCC 6.4）");
+static_assert(!std::is_literal_type<cxx14::new_allocator<int> >::value,
+              "new_allocator<int> 非 literal（GCC 6.4）");
 static_assert(std::is_standard_layout<cxx14::new_allocator<int> >::value
                 && std::is_empty<cxx14::new_allocator<int> >::value,
               "new_allocator<int> 标准布局空类");

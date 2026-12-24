@@ -390,7 +390,6 @@ typedef bool (cxx14_ti::*cxx14_eq_pmf)(const cxx14_ti&) const;
 typedef const char* (std_ti::*std_name_pmf)() const;
 typedef std::size_t (std_ti::*std_hashcode_pmf)() const;
 typedef std::size_t (cxx14_ti_hash::*cxx14_call_pmf)(const cxx14_ti&) const;
-typedef std::size_t (std_ti_hash::*std_call_pmf)(const std_ti&) const;
 
 static_assert(std::is_same<decltype(&cxx14_ti::name), cxx14_name_pmf>::value,
               "name() 成员指针类型 const char* (type_index::*)() const");
@@ -406,8 +405,10 @@ static_assert(std::is_same<decltype(&std_ti::name), std_name_pmf>::value,
               "宿主 name() 成员指针类型 const char* (std::type_index::*)() const");
 static_assert(std::is_same<decltype(&std_ti::hash_code), std_hashcode_pmf>::value,
               "宿主 hash_code() 成员指针类型 size_t (std::type_index::*)() const");
-static_assert(std::is_same<decltype(&std_ti_hash::operator()), std_call_pmf>::value,
-              "宿主 hash::operator() 成员指针类型 size_t (hash::*)(const type_index&) const");
+// 1.1.10 收口修订：宿主 std::hash<type_index>::operator() 的形参签名是宿主
+// 实现细节——GCC 6.4 与 libstdc++-darwin 为 `const type_index&`，libc++ 与
+// libstdc++ 15 改为按值 `type_index`（两种均满足标准）；cxx14 锁定 GCC 6.4
+// 形态（上方 cxx14_call_pmf 断言），不再断言宿主成员指针签名。
 
 // 布局（B6）：单指针薄封装 + 空类仿函数。
 static_assert(sizeof(cxx14_ti) == sizeof(const ::std::type_info*),

@@ -57,11 +57,15 @@ struct unit_target4
   short d_;
 };
 
-// construct 目标（8 元）：对 bool 末参的转换同样按目标构造形参。
+// construct 目标（8 元）：形参类型与 tl8 逐元一致（避免 MSVC /W4 在
+// construct::in_place 内对 const float&/const double& → int 的隐式收窄报
+// C4244；与 1.1.10 其它 C++98 单元测试的老编译器/宿主告警可移植性同口径）。
 struct unit_target8
 {
-  unit_target8(int a, int b, int c, int d, int e, int f, int g, bool h)
-    : sum(a + b + c + d + e + f + g + (h ? 1 : 0))
+  unit_target8(int a, char b, double c, short d, long e, float f, unsigned g, bool h)
+    : sum(a + static_cast<int>(b) + static_cast<int>(c) + static_cast<int>(d)
+          + static_cast<int>(e) + static_cast<int>(f) + static_cast<int>(g)
+          + (h ? 1 : 0))
   {
   }
   int sum;
@@ -242,7 +246,8 @@ TEST(VariadicTypeMember, ConstructMemberTypedefsAndRuntime)
 
   // 8 元 in_place：参数经目标形参转换（bool 末元）。
   vtest::storage<unit_target8> s8;
-  unit_target8* q8 = c8::in_place(s8.address(), 1, 2, 3, 4, 5, 6, 7, true);
+  unit_target8* q8 = c8::in_place(s8.address(), 1, static_cast<char>(2), 3.0,
+                                  static_cast<short>(4), 5L, 6.0f, 7u, true);
   ASSERT_TRUE(q8 != 0);
   EXPECT_EQ(29, q8->sum); // 1..7 + bool(1)
   q8->~unit_target8();

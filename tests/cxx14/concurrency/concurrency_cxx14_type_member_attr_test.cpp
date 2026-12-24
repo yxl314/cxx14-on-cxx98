@@ -147,45 +147,31 @@ TEST(ConcurrencyTypeMemberAttr, LockTagTraitsAndConstantsMatchGcc64)
 // GCC 6.4 bits/std_mutex.h:96-98 `mutex(const mutex&) = delete;`（C++14
 // 静态初始化路径：`~mutex() = default;`）与 <mutex>:559,570,572
 // `once_flag(const once_flag&) = delete;`。两者 is_trivially_copyable 应为真。
+// 1.1.10 收口修订：不再以宿主 ::std::mutex / ::std::once_flag 作 oracle——
+// 宿主对这些实现定义属性取值不一致（libc++ 的 std::mutex 为 0/0/0，
+// MinGW libstdc++ 与 Linux libstdc++ 不同，libstdc++-darwin 的 timed_mutex
+// 等亦不同）；此处一律固定 GCC 6.4 基线值（见各报告 §8 移植性记录）。
 static_assert(::std::is_trivially_copyable<cxx14::mutex>::value,
               "mutex 应 trivially copyable（GCC 6.4 = delete + 平凡析构）");
-static_assert(::std::is_trivially_copyable<::std::mutex>::value,
-              "::std::mutex 参照应 trivially copyable");
 static_assert(::std::is_trivially_copyable<cxx14::once_flag>::value,
               "once_flag 应 trivially copyable（GCC 6.4 = delete + 平凡析构）");
-static_assert(::std::is_trivially_copyable<::std::once_flag>::value,
-              "::std::once_flag 参照应 trivially copyable");
-static_assert(::std::is_trivially_destructible<cxx14::mutex>::value
-                == ::std::is_trivially_destructible<::std::mutex>::value,
-              "mutex is_trivially_destructible 与 ::std 对拍");
-static_assert(::std::is_trivially_destructible<cxx14::once_flag>::value
-                == ::std::is_trivially_destructible<::std::once_flag>::value,
-              "once_flag is_trivially_destructible 与 ::std 对拍");
-static_assert(::std::is_literal_type<cxx14::mutex>::value
-                == ::std::is_literal_type<::std::mutex>::value,
-              "mutex is_literal_type 与 ::std 对拍");
-static_assert(::std::is_literal_type<cxx14::once_flag>::value
-                == ::std::is_literal_type<::std::once_flag>::value,
-              "once_flag is_literal_type 与 ::std 对拍");
+static_assert(::std::is_trivially_destructible<cxx14::mutex>::value,
+              "mutex 平凡析构（GCC 6.4 ~mutex() = default）");
+static_assert(::std::is_trivially_destructible<cxx14::once_flag>::value,
+              "once_flag 平凡析构（GCC 6.4 默认化析构）");
+static_assert(::std::is_literal_type<cxx14::mutex>::value,
+              "mutex 为 literal 类型（GCC 6.4 静态初始化路径）");
+static_assert(::std::is_literal_type<cxx14::once_flag>::value,
+              "once_flag 为 literal 类型（GCC 6.4 静态初始化路径）");
 static_assert(::std::is_standard_layout<cxx14::mutex>::value
                 && ::std::is_standard_layout<cxx14::once_flag>::value,
-              "mutex/once_flag 应 standard layout（与 GCC 6.4/::std 一致）");
+              "mutex/once_flag 应 standard layout（GCC 6.4）");
 static_assert(!::std::is_copy_constructible<cxx14::mutex>::value
                 && !::std::is_copy_assignable<cxx14::mutex>::value,
               "mutex 不可拷贝（= delete）");
 static_assert(!::std::is_copy_constructible<cxx14::once_flag>::value
                 && !::std::is_copy_assignable<cxx14::once_flag>::value,
               "once_flag 不可拷贝（= delete）");
-static_assert(!::std::is_copy_constructible<cxx14::mutex>::value
-                == !::std::is_copy_constructible<::std::mutex>::value
-                && !::std::is_copy_assignable<cxx14::mutex>::value
-                == !::std::is_copy_assignable<::std::mutex>::value,
-              "mutex 拷贝不可用性与 ::std 对拍");
-static_assert(!::std::is_copy_constructible<cxx14::once_flag>::value
-                == !::std::is_copy_constructible<::std::once_flag>::value
-                && !::std::is_copy_assignable<cxx14::once_flag>::value
-                == !::std::is_copy_assignable<::std::once_flag>::value,
-              "once_flag 拷贝不可用性与 ::std 对拍");
 static_assert(::std::is_nothrow_default_constructible<cxx14::mutex>::value
                 && ::std::is_nothrow_default_constructible<cxx14::once_flag>::value,
               "mutex/once_flag 默认构造应 noexcept");
@@ -265,11 +251,10 @@ static_assert(!::std::is_trivially_destructible<cxx14::recursive_mutex>::value
                 && !::std::is_trivially_destructible<cxx14::recursive_timed_mutex>::value
                 && !::std::is_trivially_destructible<shared_timed_mutex_type>::value,
               "B 边界：recursive/timed/shared_timed 析构非平凡（GCC 6.4 平凡）");
-static_assert(::std::is_trivially_destructible<::std::recursive_mutex>::value
-                && ::std::is_trivially_destructible<::std::timed_mutex>::value
-                && ::std::is_trivially_destructible<::std::recursive_timed_mutex>::value
-                && ::std::is_trivially_destructible<::std::shared_timed_mutex>::value,
-              "GCC 6.4/::std 参照：四类静态初始化路径析构平凡");
+// 1.1.10 收口修订：删除“宿主四类 std 互斥量析构平凡”参照断言——该性质为
+// 实现定义，libc++ 四类皆为 0、libstdc++-darwin timed/recursive_timed/
+// shared_timed 为 0、MinGW libstdc++ 亦不同；cxx14 的 B 边界固定值已在上方
+// 锁定，不再依赖宿主。
 
 // CONTRACT: concurrency:24
 // CONTRACT: concurrency:36

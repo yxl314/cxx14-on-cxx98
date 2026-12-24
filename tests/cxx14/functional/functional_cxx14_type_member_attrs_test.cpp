@@ -180,6 +180,24 @@ struct functor_attributes_match
 {
 };
 
+// reference_wrapper 成员 typedef 的固定 GCC 6.4 期望检查（不依赖宿主 std）：
+// 存在性 + 值类型逐项比较，缺失项用 void 占位。
+template <typename W, bool HasR, typename R, bool HasA, typename A,
+          bool HasF, typename F, bool HasS, typename S>
+struct rw_typedefs_are
+    : std::integral_constant<
+          bool,
+          has_result_type<W>::value == HasR &&
+              std::is_same<typename result_type_or_void<W>::type, R>::value &&
+              has_argument_type<W>::value == HasA &&
+              std::is_same<typename argument_type_or_void<W>::type, A>::value &&
+              has_first_argument_type<W>::value == HasF &&
+              std::is_same<typename first_argument_type_or_void<W>::type, F>::value &&
+              has_second_argument_type<W>::value == HasS &&
+              std::is_same<typename second_argument_type_or_void<W>::type, S>::value>
+{
+};
+
 #define CXX14_CHECK_TYPEDEFS(C, S)                                         \
   static_assert(member_typedefs_match<C, S>::value,                        \
                 #C " 成员 typedef 与 std 对拍不一致（1.1.10 P0 锁定）")
@@ -351,22 +369,59 @@ typedef std::reference_wrapper<NestedResultOnly> s_rw_nested_rt;
 typedef cxx14::reference_wrapper<Plain> c_rw_plain;
 typedef std::reference_wrapper<Plain> s_rw_plain;
 
-CXX14_CHECK_TYPEDEFS(c_rw_f1, s_rw_f1);
-CXX14_CHECK_TYPEDEFS(c_rw_f2, s_rw_f2);
-CXX14_CHECK_TYPEDEFS(c_rw_f3, s_rw_f3);
-CXX14_CHECK_TYPEDEFS(c_rw_fp1, s_rw_fp1);
-CXX14_CHECK_TYPEDEFS(c_rw_fp2, s_rw_fp2);
-CXX14_CHECK_TYPEDEFS(c_rw_fp0, s_rw_fp0);
-CXX14_CHECK_TYPEDEFS(c_rw_pmf0c, s_rw_pmf0c);
-CXX14_CHECK_TYPEDEFS(c_rw_pmf0, s_rw_pmf0);
-CXX14_CHECK_TYPEDEFS(c_rw_pmf1, s_rw_pmf1);
-CXX14_CHECK_TYPEDEFS(c_rw_pmf2, s_rw_pmf2);
-CXX14_CHECK_TYPEDEFS(c_rw_nested_all, s_rw_nested_all);
-CXX14_CHECK_TYPEDEFS(c_rw_nested_arg, s_rw_nested_arg);
-CXX14_CHECK_TYPEDEFS(c_rw_nested_first, s_rw_nested_first);
-CXX14_CHECK_TYPEDEFS(c_rw_nested_second, s_rw_nested_second);
-CXX14_CHECK_TYPEDEFS(c_rw_nested_rt, s_rw_nested_rt);
-CXX14_CHECK_TYPEDEFS(c_rw_plain, s_rw_plain);
+// 1.1.10 收口修订：reference_wrapper 成员 typedef 固定锁定 GCC 6.4
+// `_Reference_wrapper_base` 基线（functional:425-515），不再与宿主 std 对拍：
+// 函数/函数指针/成员函数指针形态两宿主一致；类类型嵌套 typedef 传播
+// （NestedAll 等）是 GCC 6.4 `_Reference_wrapper_base_impl` 的扩展形态，
+// libc++ 仅提供 result_type（NestedAll 的 argument/first/second 缺失）。
+static_assert(rw_typedefs_are<c_rw_f1, true, int, true, int,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(int)> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_f2, true, int, false, void,
+                              true, int, true, long>::value,
+              "reference_wrapper<int(int,long)> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_f3, true, int, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(int,long,short)> 仅 result_type（GCC 6.4）");
+static_assert(rw_typedefs_are<c_rw_fp1, true, int, true, int,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(*)(int)> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_fp2, true, int, false, void,
+                              true, int, true, long>::value,
+              "reference_wrapper<int(*)(int,long)> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_fp0, true, int, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(*)()> 仅 result_type（GCC 6.4）");
+static_assert(rw_typedefs_are<c_rw_pmf0c, true, int, true, const Sample*,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(Sample::*)() const> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_pmf0, true, int, true, Sample*,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(Sample::*)()> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_pmf1, true, int, false, void,
+                              true, Sample*, true, int>::value,
+              "reference_wrapper<int(Sample::*)(int)> typedefs 按 GCC 6.4");
+static_assert(rw_typedefs_are<c_rw_pmf2, true, int, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<int(Sample::*)(int,long)> 仅 result_type（GCC 6.4）");
+static_assert(rw_typedefs_are<c_rw_nested_all, true, int, true, short,
+                              true, long, true, unsigned>::value,
+              "reference_wrapper<NestedAll> 按 GCC 6.4 透出 4 个 typedef");
+static_assert(rw_typedefs_are<c_rw_nested_arg, false, void, true, short,
+                              false, void, false, void>::value,
+              "reference_wrapper<NestedArgumentOnly> 仅 argument_type（GCC 6.4）");
+static_assert(rw_typedefs_are<c_rw_nested_first, false, void, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<NestedFirstOnly> 无 typedef（缺 second）");
+static_assert(rw_typedefs_are<c_rw_nested_second, false, void, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<NestedSecondOnly> 无 typedef（缺 first）");
+static_assert(rw_typedefs_are<c_rw_nested_rt, true, int, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<NestedResultOnly> 仅 result_type（GCC 6.4）");
+static_assert(rw_typedefs_are<c_rw_plain, false, void, false, void,
+                              false, void, false, void>::value,
+              "reference_wrapper<Plain> 无 typedef（GCC 6.4）");
 
 // `type` 必须为 T 本身（即使 T 自带嵌套 type 也不得被遮蔽）。
 static_assert(std::is_same<cxx14::reference_wrapper<int>::type, int>::value,
@@ -634,13 +689,13 @@ static_assert(cxx14::is_placeholder<decltype(cxx14::placeholders::_1)>::value ==
               "placeholders::_1 的声明类型（const _Placeholder<1>）是占位符");
 static_assert(cxx14::is_placeholder<decltype(cxx14::placeholders::_29)>::value == 29,
               "placeholders::_29 是 29 号占位符");
-// std 对拍：std 自己的 _Placeholder 形态数值一致。
+// 1.1.10 收口修订：`_Placeholder` 是宿主内部名（libc++ 无 `std::_Placeholder`），
+// 且 volatile/cv 的 is_placeholder 取值为实现定义（libstdc++ 为 0、libc++ 为 3）；
+// cxx14 按 GCC 6.4 仅特化 `_Placeholder<N>` 与 `const _Placeholder<N>`（上面已锁定）。
+// 与宿主仅按标准公开占位符对象类型对拍 const 形态数值。
 static_assert(cxx14::is_placeholder<const cxx14::_Placeholder<3> >::value ==
-                  std::is_placeholder<const std::_Placeholder<3> >::value,
-              "const _Placeholder 对拍 std");
-static_assert(cxx14::is_placeholder<volatile cxx14::_Placeholder<3> >::value ==
-                  std::is_placeholder<volatile std::_Placeholder<3> >::value,
-              "volatile _Placeholder 对拍 std");
+                  std::is_placeholder<decltype(std::placeholders::_3)>::value,
+              "const _Placeholder 形态数值与 std::placeholders::_3 一致");
 
 // is_bind_expression：bind 结果 8 个 cv 特化（GCC 6.4 functional:1323-1335）。
 typedef decltype(cxx14::bind(cxx14::plus<int>(), 1, 2)) c_bind_obj;
@@ -711,7 +766,11 @@ CXX14_CHECK_TRAIT(std::is_move_constructible, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_copy_assignable, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_move_assignable, c_fn1, s_fn1);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, c_fn2, s_fn2);
-CXX14_CHECK_TRAIT(std::is_standard_layout, c_fn2, s_fn2);
+// 1.1.10 收口修订：std::function 的 is_standard_layout 为宿主实现细节
+// （libc++=1、libstdc++(含 GCC 6.4)=0，因 _Function_base 含数据成员）；
+// cxx14 按 GCC 6.4 固定非标准布局，不再与宿主对拍。
+static_assert(!std::is_standard_layout<cxx14::function<int(int, long)> >::value,
+              "function 非 standard layout（GCC 6.4 _Function_base 基类含数据）");
 
 // bad_function_call：多态、非空、noexcept 可移动（1.1.7 已有结论不回退）。
 CXX14_CHECK_TRAIT(std::is_polymorphic, cxx14::bad_function_call, std::bad_function_call);
@@ -721,12 +780,13 @@ CXX14_CHECK_TRAIT(std::is_nothrow_move_constructible, cxx14::bad_function_call,
 CXX14_CHECK_TRAIT(std::is_nothrow_move_assignable, cxx14::bad_function_call,
                   std::bad_function_call);
 
-// _Placeholder 与 hash<T> 属性。
-CXX14_CHECK_TRAIT(std::is_empty, cxx14::_Placeholder<1>, std::_Placeholder<1>);
-CXX14_CHECK_TRAIT(std::is_trivially_copyable, cxx14::_Placeholder<1>,
-                  std::_Placeholder<1>);
-CXX14_CHECK_TRAIT(std::is_literal_type, cxx14::_Placeholder<1>, std::_Placeholder<1>);
-CXX14_CHECK_TRAIT(std::is_standard_layout, cxx14::_Placeholder<1>, std::_Placeholder<1>);
+// _Placeholder 与 hash<T> 属性。_Placeholder 固定按 GCC 6.4：空、平凡可拷贝、
+// literal、标准布局（不引用宿主内部名 std::_Placeholder）。
+static_assert(std::is_empty<cxx14::_Placeholder<1> >::value
+                  && std::is_trivially_copyable<cxx14::_Placeholder<1> >::value
+                  && std::is_literal_type<cxx14::_Placeholder<1> >::value
+                  && std::is_standard_layout<cxx14::_Placeholder<1> >::value,
+              "_Placeholder<1> 属性按 GCC 6.4：空/平凡可拷贝/literal/标准布局");
 CXX14_CHECK_TRAIT(std::is_empty, cxx14::hash<int>, std::hash<int>);
 CXX14_CHECK_TRAIT(std::is_trivially_copyable, cxx14::hash<int>, std::hash<int>);
 CXX14_CHECK_TRAIT(std::is_literal_type, cxx14::hash<int>, std::hash<int>);
@@ -799,8 +859,10 @@ TEST(FunctionalCxx14TypeMemberAttrs, ReferenceWrapperMemberTypedefsMatchStd)
   EXPECT_TRUE((member_typedefs_match<c_rw_pmf0, s_rw_pmf0>::value));
   EXPECT_TRUE((member_typedefs_match<c_rw_pmf1, s_rw_pmf1>::value));
   EXPECT_TRUE((member_typedefs_match<c_rw_pmf2, s_rw_pmf2>::value));
-  EXPECT_TRUE((member_typedefs_match<c_rw_nested_all, s_rw_nested_all>::value));
-  EXPECT_TRUE((member_typedefs_match<c_rw_plain, s_rw_plain>::value));
+  EXPECT_TRUE((rw_typedefs_are<c_rw_nested_all, true, int, true, short,
+                               true, long, true, unsigned>::value));
+  EXPECT_TRUE((rw_typedefs_are<c_rw_plain, false, void, false, void,
+                               false, void, false, void>::value));
 
   NestedAll nested = NestedAll();
   cxx14::reference_wrapper<NestedAll> wrapped(nested);

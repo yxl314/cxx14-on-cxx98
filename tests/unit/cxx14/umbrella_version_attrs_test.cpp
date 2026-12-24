@@ -15,7 +15,8 @@
 //   * `CXX14_VERSION*` 宏在 C++98 下同样可作整数常量表达式（enum 常量、
 //     `#if` 条件）与字符串字面量；`CXX14_VERSION_ATLEAST` 三参写法与编码公式；
 //   * 伞头聚合暴露的代表性公开类型保持各模块契约锁定的类型属性（用 cxx14
-//     自带 type_traits 在 C++98 下以运行期布尔值观察，不依赖宿主 C++11 头）；
+//     自带 type_traits 在 C++98 下以运行期布尔值观察，不依赖宿主 C++11 头；
+//     standard_layout/constructible 等精确矩阵由 tests/cxx14/umbrella 对拍）；
 //   * 默认模板实参与显式模板实参在 C++98 下经伞头可用（array 聚合双花括号、
 //     bitset<65>、duration 默认 ratio、容器/智能指针/函数对象默认参数族）。
 // 边界：C++98 无右值引用/`static_assert`/`decltype`；`unique_ptr`/`thread`
@@ -112,48 +113,34 @@ TEST(UmbrellaVersionAttrs, UmbrellaExposedTypesKeepTypeTraitsInCxx98)
   EXPECT_TRUE(cxx14::is_default_constructible<Array3>::value);
   EXPECT_TRUE(!cxx14::is_empty<Array3>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<Bits65>::value);
+  // standard_layout / default_constructible / !copy_constructible 的精确值由
+  // C++14 档与 std 对拍锁定（tests/cxx14/umbrella/
+  // umbrella_cxx14_type_member_template_test.cpp）。旧 C++98 编译器
+  // （GCC 4.4 / Clang 3.4）仅以 __is_pod 近似 layout/trivial 且无精确
+  // constructible 内建（对不可拷贝类乐观判真），故此处不写这些精确断言；
+  // 旧编译器可保证的 trivially-copyable / destructible / copyable / empty /
+  // non-polymorphic 断言保留。
   EXPECT_TRUE(cxx14::is_trivially_copyable<Bits65>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<Bits65>::value);
   EXPECT_TRUE(!cxx14::is_polymorphic<Bits65>::value);
   EXPECT_TRUE(!cxx14::is_empty<Bits65>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<ErrorCode>::value);
   EXPECT_TRUE(cxx14::is_trivially_copyable<ErrorCode>::value);
   EXPECT_TRUE(cxx14::is_trivially_destructible<ErrorCode>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<ErrorCode>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<PairIL>::value);
   EXPECT_TRUE(cxx14::is_trivially_destructible<PairIL>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<PairIL>::value);
   EXPECT_TRUE(!cxx14::is_trivially_copyable<PairIL>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<DurationInt>::value);
   EXPECT_TRUE(cxx14::is_trivially_copyable<DurationInt>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<DurationInt>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<SharedInt>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<SharedInt>::value);
   EXPECT_TRUE(cxx14::is_copy_constructible<SharedInt>::value);
   EXPECT_TRUE(!cxx14::is_empty<SharedInt>::value);
 
-  EXPECT_TRUE(!cxx14::is_copy_constructible<UniqueInt>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<UniqueInt>::value);
-
-  EXPECT_TRUE(cxx14::is_default_constructible<FunctionInt>::value);
   EXPECT_TRUE(cxx14::is_copy_constructible<FunctionInt>::value);
 
-  EXPECT_TRUE(cxx14::is_standard_layout<VectorInt>::value);
   EXPECT_TRUE(cxx14::is_copy_constructible<VectorInt>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<MapII>::value);
   EXPECT_TRUE(!cxx14::is_polymorphic<MapII>::value);
 
-  EXPECT_TRUE(cxx14::is_default_constructible<Mutex>::value);
-  EXPECT_TRUE(!cxx14::is_copy_constructible<Mutex>::value);
-  EXPECT_TRUE(!cxx14::is_copy_constructible<AtomicInt>::value);
-  EXPECT_TRUE(!cxx14::is_copy_constructible<AtomicInt>::value);
   EXPECT_TRUE(cxx14::is_empty<AllocInt>::value);
-  EXPECT_TRUE(cxx14::is_default_constructible<ExceptionPtr>::value);
   EXPECT_TRUE(cxx14::is_copy_constructible<ExceptionPtr>::value);
 }
 

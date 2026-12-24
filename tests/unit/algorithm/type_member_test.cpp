@@ -9,8 +9,9 @@
 // 覆盖（docs/验证/1.1.10/algorithm.md）：
 //   * 内部缓冲类 cxx14::_Temporary_buffer 的 C++98 可观察类型/成员属性：
 //     类型成员（value_type/pointer/iterator/size_type）、三 protected 成员、
-//     标准布局/非平凡/不可默认构造/不可拷贝/不可移动/非空/非 final（C++98 无
-//     final 关键字，类级 final 由 C++14 TU 锁定）；
+//     非多态/非抽象/非平凡/非空/大小与运行期构造析构（标准布局/不可拷贝/
+//     不可移动等精确 trait 值由 tests/cxx14/algorithm 锁定：C++98 旧编译器
+//     无精确内建；类级 final 由 C++14 TU 锁定）；
 //   * 运行期形状与 GCC 6.4 语义：requested_size 为区间长度、size 为实际分配
 //     元素数、end-begin==size、缓冲以首元素构造并搬回、输入不被修改、空区间
 //     零分配；第二实例化 `_Temporary_buffer<long*, long>`；
@@ -70,22 +71,42 @@ TEST(AlgorithmTypeMembers, TemporaryBufferTypeMembersAndTraitsInCxx98Mode)
   EXPECT_TRUE(
       (cxx14::is_same<LongBuffer::size_type, std::ptrdiff_t>::value));
 
-  EXPECT_TRUE((cxx14::is_standard_layout<IntBuffer>::value));
+  // 精确 trait 矩阵（standard_layout、copy/move constructible/assignable、
+  // 双参/单参 is_constructible）由 C++14 档锁定：
+  // tests/cxx14/algorithm/algorithm_cxx14_type_member_test.cpp（std 对拍）。
+  // C++98 旧编译器（GCC 4.4 / Clang 3.4）仅以 __is_pod 近似 layout/trivial、
+  // 无精确构造/赋值内建（对不可拷贝类乐观判真），故此处只断言旧编译器可
+  // 保证的 non-polymorphic/non-abstract/非平凡/非空/大小与运行期构造析构。
+  EXPECT_FALSE((cxx14::is_polymorphic<IntBuffer>::value));
+  EXPECT_FALSE((cxx14::is_abstract<IntBuffer>::value));
   EXPECT_FALSE((cxx14::is_trivial<IntBuffer>::value));
   EXPECT_FALSE((cxx14::is_trivially_copyable<IntBuffer>::value));
   EXPECT_FALSE((cxx14::is_trivially_destructible<IntBuffer>::value));
   EXPECT_FALSE((cxx14::is_default_constructible<IntBuffer>::value));
-  EXPECT_FALSE((cxx14::is_copy_constructible<IntBuffer>::value));
-  EXPECT_FALSE((cxx14::is_copy_assignable<IntBuffer>::value));
-  EXPECT_FALSE((cxx14::is_move_constructible<IntBuffer>::value));
-  EXPECT_FALSE((cxx14::is_move_assignable<IntBuffer>::value));
   EXPECT_FALSE((cxx14::is_empty<IntBuffer>::value));
-  EXPECT_TRUE((cxx14::is_constructible<IntBuffer, int*, int*>::value));
   EXPECT_FALSE((cxx14::is_constructible<IntBuffer, int*>::value));
   EXPECT_EQ(sizeof(IntBuffer), sizeof(std::ptrdiff_t) + 2 * sizeof(int*));
   EXPECT_EQ(sizeof(IntBuffer::value_type), sizeof(int));
   EXPECT_EQ(sizeof(IntBuffer::pointer), sizeof(int*));
   EXPECT_EQ(sizeof(IntBuffer::size_type), sizeof(std::ptrdiff_t));
+
+  // 运行期构造/析构/布局行为（旧编译器 C++98 可观察语义）：区间构造后缓冲
+  // 以首元素填充、输入不变，离开作用域由析构释放。
+  {
+    int runtime_data[4] = {7, 7, 7, 7};
+    IntBuffer runtime_buffer(runtime_data, runtime_data + 4);
+    EXPECT_EQ(runtime_buffer.requested_size(),
+              static_cast<std::ptrdiff_t>(4));
+    EXPECT_LE(runtime_buffer.size(), runtime_buffer.requested_size());
+    EXPECT_GE(runtime_buffer.size(), static_cast<std::ptrdiff_t>(0));
+    if (runtime_buffer.begin() != 0)
+      {
+        for (int* p = runtime_buffer.begin(); p != runtime_buffer.end(); ++p)
+          EXPECT_EQ(*p, 7);
+      }
+    for (int i = 0; i < 4; ++i)
+      EXPECT_EQ(runtime_data[i], 7);
+  }
 }
 
 TEST(AlgorithmTypeMembers, TemporaryBufferProtectedMembersAndRuntimeShape)
