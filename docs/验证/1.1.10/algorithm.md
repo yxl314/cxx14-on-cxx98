@@ -77,7 +77,7 @@
 
 | 文件 | 行数 | 内容 |
 |---|---|---|
-| `tests/unit/algorithm/type_member_test.cpp` | 249 | 4 TEST：`TemporaryBufferTypeMembersAndTraitsInCxx98Mode`（`cxx14::is_*` 运行期 trait 断言）、`TemporaryBufferProtectedMembersAndRuntimeShape`、`ExplicitTemplateArgumentsUseDeducedAndNamedParameters`（显式模板实参 `sort/stable_sort/reverse/min/max/minmax/find/count/accumulate/transform` 与对象/函数指针）、`InternalLgOverloadsAndTemplateFallback`（`__lg` 重载/模板兜底值）；10 个 `// CONTRACT` 标记 |
+| `tests/unit/algorithm/type_member_test.cpp` | 270 | 4 TEST：`TemporaryBufferTypeMembersAndTraitsInCxx98Mode`（旧 C++98 编译器可保证的 trait + 运行期构造/首元素填充/输入不变/析构行为断言；精确标准布局/拷贝移动/2 参 `is_constructible` 矩阵移入 C++14 档，见 §8 final3 收口）、`TemporaryBufferProtectedMembersAndRuntimeShape`、`ExplicitTemplateArgumentsUseDeducedAndNamedParameters`（显式模板实参 `sort/stable_sort/reverse/min/max/minmax/find/count/accumulate/transform` 与对象/函数指针）、`InternalLgOverloadsAndTemplateFallback`（`__lg` 重载/模板兜底值）；10 个 `// CONTRACT` 标记 |
 
 ### 4.3 负向用例（均带 `NEG-EXPECT` 措辞无关正则 + `NEG-LINE`；C++14 档带 `NEG-STD: c++14`）
 
@@ -135,10 +135,11 @@
 - **README 索引**：`docs/验证/1.1.10/README.md` 中 algorithm 行仍为「待处理」；请 T1/lead 更新为完成、P0=0、报告 `docs/验证/1.1.10/algorithm.md`。本 worker 未越界改 README。
 - **报告口径**：既有 1.1.6–1.1.9 结论（`__lg` 非 constexpr B、`shuffle` 左值引擎 B、over-aligned 临时缓冲、2-TU 地址一致等）均未回退；未发现跨模块共享平台问题。
 - **`check_test_includes` 交接**：type_traits 收尾发现本模块 3 个新测试直连 `numeric.hpp`（Grep FAIL），已按规则删除直连、改经聚合入口；现 `check_test_includes.py --repo .` PASS（1554 条/21 头/0 违规）。此修复发生在报告定稿前，已验证。
+- **final3 收口修订（C++98 旧编译器 trait 近似去化，`ebea6440`）**：centos6 final2 轮（GCC 4.4.7 / Clang 3.4.2，C++98 严格档）`#22 cxx14_test_unit_algorithm_type_member_test` 6 项断言失败——旧编译器 C++98 档无精确 `__is_standard_layout`/`__is_trivially_*`/constructible/assignable 内建：`standard_layout`/`trivial` 以 `__is_pod` 近似（非 POD 标准布局类/非 POD 平凡类假阴性）、2 参 `is_constructible` 回退 `false_type`、copy/assign 回退对同型类乐观判真。按「C++98 档只断言旧编译器可保证行为 + 精确矩阵移入 C++14 档」最小修订：`type_member_test.cpp` 移除 `IntBuffer` 的 `standard_layout`、copy/move constructible/assignable、`is_constructible<IntBuffer,int*,int*>` 精确断言，保留 trivial/trivially_*、非多态/非抽象/非空/大小、单参不可构造，新增运行期构造/首元素填充/输入不变/析构行为断言；TEST 数 4 不变、无 `#if`、无 TEST 删除。精确矩阵覆盖：`tests/cxx14/algorithm/algorithm_cxx14_type_member_test.cpp:79-105,140-152`（`static_assert` + 运行期 `EXPECT_*`，与宿主 std 对拍）。库头 0 改动；final3 终验：本机 g++/clang++ 严格档 4/4，centos6 GCC 4.4.7/Clang 3.4.2 全量 **350/350 PASS**（final3 归档 `94a27b07f73c3ede4f7ac4c265a66614`，源码 `ebea6440`；三机结果见 `docs/验证/1.1.10-three-machine.md`）。
 
 ## 9. 未执行声明与结论
 
-- **未执行**：三机 8 配置严格矩阵（由 lead 在打 tag 前统一执行）；全量 `ctest`（本模块 30 项已跑，全量由 lead 统一跑）；`coverage_report.py`（本轮无库代码改动，未跑）；mutation/先红后绿（1.1.10 未要求，沿用 1.1.9 结论）；ASan/UBSan；Windows/MSVC 与 macOS 构建（仅 Linux x86-64 本机实测）；未更新 `九机验证报告.md`、未改 `docs/1.1.10计划书.md`、`接口属性审查范围.md`、`docs/验证/1.1.10/README.md`。
+- **未执行（本报告范围）**：三机 8 配置严格矩阵由 lead 统一执行并记录于 `docs/验证/1.1.10-three-machine.md`（final3 归档 `94a27b07f73c3ede4f7ac4c265a66614`，源码 `ebea6440`；本报告不重复记录三机结果；centos6 final3 全量 350/350 及本机修订后复验见 §8）；本机全量 `ctest`（本模块 30 项及 final3 修订后本机 4 项已跑，全量由 lead 统一跑）；`coverage_report.py`（本轮无库代码改动，未跑）；mutation/先红后绿（1.1.10 未要求，沿用 1.1.9 结论）；ASan/UBSan；Windows/MSVC 与 macOS 构建（仅 Linux x86-64 本机实测；centos6 由 lead 统一验证）；未更新 `九机验证报告.md`、未改 `docs/1.1.10计划书.md`、`接口属性审查范围.md`、`docs/验证/1.1.10/README.md`。
 - **结论**：algorithm 模块 1.1.10 类型/成员/模板属性复核 **P0=0、P1=0、P2=3（已完成）**；库零改动；新增 C++14 用例 2 个（+2 辅助 TU/1 共享头）、C++98 用例 1 个、负向 4 条；契约 §15 与报告落盘；本机两编译器、负向、纯度、包含守卫、契约、i386/64 探针、头矩阵、独立 ctest 全部真实通过。无遗留 P0/P1；唯一待办为 README 索引由 T1/lead 更新。
 
 ---

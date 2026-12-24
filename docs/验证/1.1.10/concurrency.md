@@ -87,7 +87,7 @@
 - 现象（修前）：`mutex`（经 `__mutex_base` 与自身）与 `once_flag` 的拷贝构造/拷贝赋值在 C++11+ 档为 private 未定义声明；`is_copy_constructible`/`is_copy_assignable` 虽为假，但 GCC 6.4 为公开 `= delete`（`bits/std_mutex.h:97-98`、`<mutex>:570-572`）；且私有未定义声明使 `is_trivially_copyable` 为假（GCC 6.4 的 `= delete` 不影响其余平凡性 → 真）。错误形态（`private` vs `deleted`）与可观察类型属性均偏离 `[thread.mutex.class]`/GCC 6.4。
 - 判定：公开类型属性/错误形态，可修 → P0。
 - 修复（`mutex.hpp:113-121,169-177,1126-1136`）：`#if CXX14_TT_CXX11` 档：`__mutex_base`、`mutex`、`once_flag` 的拷贝构造/拷贝赋值改 `= delete`；`#else`（C++98）保留私有未定义声明不变（C++98 无 `= delete`，与 1.1.9 及负向 #3/#6 私有路径兼容）。
-- 验证：`TEST(ConcurrencyTypeMemberAttr, MutexAndOnceFlagTrivialityAndSealMatchGcc64)`（`is_trivially_copyable`/`is_copy_constructible`/`is_copy_assignable`/`is_literal_type`/`is_trivially_destructible` 与 `::std` 对拍）；负向 #31–#34 以 `NEG-STD: c++14` 断言拷贝 `= delete` 诊断；旧负向 #3/#6（C++98 默认档）继续 PASS。
+- 验证：`TEST(ConcurrencyTypeMemberAttr, MutexAndOnceFlagTrivialityAndSealMatchGcc64)`（`is_trivially_copyable`/`is_trivially_destructible`/`is_literal_type`/`is_standard_layout` 等按 GCC 6.4 基线固定断言；`is_copy_constructible`/`is_copy_assignable` 以负向锁 `= delete`）；负向 #31–#34 以 `NEG-STD: c++14` 断言拷贝 `= delete` 诊断；旧负向 #3/#6（C++98 默认档）继续 PASS。final 收口后不再以宿主 `::std::mutex`/`::std::once_flag` 作平凡性 oracle（见 §8 第 8 项）。
 - 回归：1.1.9 的 `concurrency_cxx14_link_odr_test`/`constexpr_test`/`attributes_align_test`/`noexcept_test`/`override_final_test`/`traits_test` 全 PASS；`mutex_test`/`condition_variable`/`future`/`thread`/`shared_mutex` 的 unit 19 TU/224 TEST 与 regression 3 TU/11 TEST 全 PASS。
 
 ## 4. 测试变更
@@ -97,8 +97,8 @@
 - 458 行，5 `TEST`，66 `static_assert`，18 `EXPECT_*`/`ASSERT_*`，10 个 `// CONTRACT: concurrency:<行>` 标记（:8/:31/:5/:10/:37/:24/:36/:22/:38/:39）。
 - `TEST`：
   1. `LockTagTraitsAndConstantsMatchGcc64`（P0-1 属性对拍、constexpr 构造、标签对象地址/decltype）；
-  2. `MutexAndOnceFlagTrivialityAndSealMatchGcc64`（P0-2 封印与平凡性/字面对拍、尺寸对齐）；
-  3. `MutexFamilyStandardBehavior`（`mutex`/`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`/`shared_timed_mutex` 的 copy 不可、`noexcept`、standard-layout/可运行行为、`!is_literal_type` 等 B-1 边界）；
+  2. `MutexAndOnceFlagTrivialityAndSealMatchGcc64`（P0-2 封印与平凡性/字面性、尺寸对齐；平凡/字面值按 GCC 6.4 固定，final 收口见 §8）；
+  3. `MutexFamilyStandardBehavior`（`mutex`/`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`/`shared_timed_mutex` 的 copy 不可、`noexcept`、standard-layout/可运行行为、`!is_literal_type` 等 B-1 边界；final 收口删除宿主四类互斥量析构平凡参照断言，见 §8）；
   4. `LaunchTildeAndCarrierBoundary`（`~launch` 返回 `launch`、值 `-2/-3/-4`；四枚举载体 `is_enum=0`/trivial/POD 边界、枚举值、`_all_bits`、`&/|/^` 运算与 `==` 返回值）；`CONTRACT` 标记 :22/:38 等；
   5. `TagMoveDerivedTraitsAreBoundary`（五类 tag 移动与 `future<T>` 移动属性、`is_move_*` 边界；tag 移动语义与 `thread` swap/`unique_lock`/`shared_lock` 运行期转移）。
 - 严格档编译配置：`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests`（gtest 头/静态库）；`-m32` 同参数 + 32 位 gtest 对象。
@@ -190,6 +190,7 @@
 5. **宿主版本差异**：宿主 libstdc++ 15 的 `recursive_mutex`/`timed_mutex`/`shared_timed_mutex` 为 trivially destructible/literal（与 GCC 6.4 一致），`once_flag` 布局不同仅作补充；本库实现定义项锁 GCC 6.4（`B-2`、`B-1` 已登记）。
 6. **未改共享平台头**：`include/cxx14/detail/platform/**` 与 `include/cxx14/concurrency/{future,condition_variable,thread,shared_mutex,concurrency}.hpp` 行数不变（`future.hpp` 等）；仅 `mutex.hpp` 改动。
 7. 与其它 1.1.10 模块写域无重叠（`tests/unit/concurrency/**`、`tests/cxx14/concurrency/**`、`tests/negative/concurrency/**`、`docs/test-contract/concurrency.md`、本报告）；`tests/negative/concurrency/` 新增 4 文件不与其它 worker 冲突（`git status` 中其它模块改动为并发 worker 产物，未触碰）。
+8. **final 收口修订（宿主 std 实现定义 oracle 去化，`cc508d85`）**：三机预验证发现本测试以宿主 `::std::mutex`/`::std::once_flag` 及四类互斥量的平凡性作 oracle 不跨库成立——libc++ 的 `std::mutex` 平凡复制/析构/字面为 `0/0/0`、`libstdc++-darwin` 的 `timed_mutex`/`recursive_timed_mutex`/`shared_timed_mutex` 非平凡析构（MinGW libstdc++ 亦不同），而 GCC 6.4/Linux libstdc++ 为 `1`。修订：① `MutexAndOnceFlagTrivialityAndSealMatchGcc64` 删除与 `::std::mutex`/`::std::once_flag` 的 `is_trivially_copyable`/`is_trivially_destructible`/`is_literal_type`/拷贝不可用性对拍，改为固定断言 `cxx14::mutex`/`cxx14::once_flag`：trivially copyable、平凡析构、literal、标准布局、不可拷贝、默认构造 noexcept（GCC 6.4 `= delete` + 默认化析构）；② `MutexFamilyStandardBehavior` 删除「宿主四类 std 互斥量析构平凡」参照断言，cxx14 的 B 边界固定值（`recursive_mutex`/`timed_mutex`/`recursive_timed_mutex`/`shared_timed_mutex` 析构非平凡）保持不变；③ 标签类型与 `::std` 的标准强制属性对拍保留。库头 0 改动，测试计数不变（5 TEST）；本机 g++/clang++ 严格档复验 5/5 TEST PASS；三机结果见 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告）。
 
 ## 9. 结论与未执行声明
 
@@ -201,7 +202,7 @@
 
 ### 9.2 未执行声明
 
-- **未实机**：Win32/MSVC、macOS/AppleClang、CentOS6 老编译器、三机 8 配置（按计划由 lead 在打 tag 前执行）；本轮未跑 `-m32` 之外的其它 ABI/平台。
+- **未实机（本报告范围）**：Win32/MSVC、macOS/AppleClang、CentOS6 老编译器；三机 8 配置由 lead 统一执行并记录于 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告），本报告不重复记录三机结果；本轮未跑 `-m32` 之外的其它 ABI/平台。
 - **未重跑**：TSan/ASan/UBSan、覆盖率/变异门禁、全仓 ctest（仅 `-R concurrency` 30 项）；`coverage_report` 未更新。
 - **未验证**：GCC 6.4 实际编译（本地仅有 aarch64 配置）；三机交叉验证；`cxx14.md`/`README` 索引/`API分析` 同步由 lead 处理。
 - 本报告所有命令均为本机 2026-12-24 真实执行结果；scratch 路径不入库。

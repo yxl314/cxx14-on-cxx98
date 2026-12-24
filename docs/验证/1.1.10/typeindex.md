@@ -93,7 +93,7 @@
 - 新增 `tests/cxx14/typeindex/typeindex_cxx14_type_member_template_test.cpp`（1 TU / 5 TEST / 15 `CONTRACT:` 标记 A1–A12/A16/B6/B8；仅 include 公开聚合头 `<cxx14/typeindex/typeindex.hpp>`、`<cxx14/type_traits/type_traits.hpp>` 与宿主标准头；无 detail include/内部宏/平台宏/条件编译）：
   - `TypeIndexTraitsAndLayoutMatchGcc64Baseline`：`type_index` 类型属性矩阵、构造/转换/赋值 SFINAE、sizeof/alignof/非 over-aligned，`cxx14::is_*` 与宿主对拍；
   - `HashFunctorTraitsAndLayoutMatchGcc64Baseline`：`hash<type_index>` 类型属性/空类/大小对齐与 `cxx14::is_*` 对拍；
-  - `MemberAccessLayoutAndCvBinding`：成员指针类型/绑定/调用、const 左值/非 const 左值/右值、`hash::operator()` 成员指针、唯一 private 成员布局；
+  - `MemberAccessLayoutAndCvBinding`：成员指针类型/绑定/调用、const 左值/非 const 左值/右值、`hash::operator()` 成员指针（cxx14 侧固定 GCC 6.4 签名，final 收口删除宿主 `std::hash<type_index>::operator()` 成员指针签名对拍，见 §8）、唯一 private 成员布局；
   - `TemplateSpecializationAndSfinaeBoundaries`：隐式转换参与比较/赋值/hash、反向 `type_info == type_index` 不可用、`hash<type_index>` 拒绝指针/int/void*、`hash<const type_index>` 主模板默认构造不可用（编译期 SFINAE 断言）；
   - `RuntimeComparisonAndHashParity`：同类型/异类型比较与序公理、`name()` 非空/稳定、`hash_code()` 关系不变量、`hash<type_index>()(x)==x.hash_code()`、宿主 `std::type_index` 对拍。
 - 新增 4 条 C++14 负向（`tests/negative/typeindex/`，均 `NEG-STD: c++14` + `NEG-LINE` + 措辞无关 `NEG-EXPECT`，仅 `-c` 编译失败即 PASS）：
@@ -135,8 +135,9 @@
 - 未改库头/共享平台头/CMake/其它模块；未新增宏/可选设施；无跨模块风险需上报。
 - 风险/注意：① `hash<const type_index>` 在只 include 模块头时与 GCC 6.4 诊断形态不同（B8 已登记），若未来更换 `typeindex.hpp` 的容器头依赖或给 `hash` 主模板加 cv 特化，负向 #11 会变红并暴露差异；② `hash_code()` 数值仍不跨实现承诺（B2，未变）；③ `typeindex.hpp:50` 的 `container.hpp` 传递包含是 B8 的来源，不是缺陷，不建议为对齐 GCC 6.4 主模板可见性而删（会破坏 `_Hash_impl` 使用，且宿主 15 在 C++14 亦不依赖该可见性）。
 - 交接：`docs/test-contract/cxx14.md` 总计数如由 lead 汇总，typeindex 30 行（A18/B8/C2/D2）、负向 12、cxx14 5 TU/20 TEST；README 索引（`docs/验证/1.1.10/README.md`）中 typeindex 行状态由 lead/T1 更新。
+- **final 收口修订（宿主 std 实现定义 oracle 去化，`cc508d85`）**：三机预验证发现 `tests/cxx14/typeindex/typeindex_cxx14_type_member_template_test.cpp` 曾断言宿主 `std::hash<type_index>::operator()` 的成员指针签名 `std::size_t (std::hash<std::type_index>::*)(const std::type_index&) const`；该形参形态为实现细节——GCC 6.4 与 libstdc++-darwin 为 `const type_index&`，libc++ 与 libstdc++ 15 为按值 `type_index`（均满足 `[type.index.hash]` 标准要求），导致 AppleClang 构建失败。修订：删除 `std_call_pmf` 与对应的宿主成员指针签名断言，保留 cxx14 侧 `std::size_t (cxx14::hash<cxx14::type_index>::*)(const cxx14::type_index&) const` 绑定与运行期 `hash(x)==x.hash_code()` 断言（锁 GCC 6.4 形态），其余宿主标准强制语义对拍保持。库头 0 改动，测试计数不变（1 TU/5 TEST，743 行）；本机 g++/clang++ 严格档复验 5/5 TEST PASS；三机结果见 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告）。
 
 ## 9. 结论与未执行声明
 
 - **结论**：typeindex 1.1.10 类型/成员/模板属性审计完成；**P0 = 0、P1 = 0、P2 = 2（已落盘）**；B 类新增 B8（7→8 项）；C/D 不变；库实现 0 改动；新增 1 TU/5 TEST + 4 负向；正/负向、纯度、契约、独立 ctest 全部通过；既有 1.1.5–1.1.9 结论不回退。
-- **未执行声明**：① 未在旧编译器（GCC 4.4.7 / Clang 3.4.2）、MSVC、macOS 上运行本新增 TU/负向；② 未执行三机 8 配置总回归（打 tag 前由 lead 统一执行，`docs/验证/1.1.10-three-machine.md`）；③ 未跑覆盖率门禁（由 lead 统一执行）；④ 未在 GCC 6.4 真机编译（本机仅有 aarch64 配置，按 GCC 6.4 源码逐行对拍 + 宿主标准可观察语义；三机阶段补测）；⑤ 未改 CMake/库头/平台头/其它模块，未 commit；⑥ 不更新 `九机验证报告.md`。
+- **未执行声明（本报告范围）**：① 本机未在旧编译器（GCC 4.4.7 / Clang 3.4.2）、MSVC、macOS 上运行本新增 TU/负向；三机 8 配置总回归由 lead 统一执行并记录于 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告），本报告不重复记录三机结果；③ 未跑覆盖率门禁（由 lead 统一执行）；④ 未在 GCC 6.4 真机编译（本机仅有 aarch64 配置，按 GCC 6.4 源码逐行对拍 + 宿主标准可观察语义；三机阶段补测）；⑤ 未改 CMake/库头/平台头/其它模块，未 commit；⑥ 不更新 `九机验证报告.md`。

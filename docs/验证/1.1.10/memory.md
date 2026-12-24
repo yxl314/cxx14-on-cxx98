@@ -85,9 +85,9 @@
 
 ### 4.1 新增 `tests/cxx14/memory/memory_cxx14_type_attrs_test.cpp`
 
-- 633 行；`TEST(MemoryCxx14TypeAttrs, T1AllocatorArgTagTraitsMatchCxx14Default)`、`T2PublicTypeMemberAndDataTraitsMatchStd`、`T3DataMemberAndConstexprConstantSurface`、`T4TemplateDefaultsSpecializationsAndFinalBoundary`；99 条 `static_assert` + 87 条 `EXPECT_*`/`ASSERT_*`；`CONTRACT:` 标记 11 条（#48/#39、#48/#45、#48/#45/#11、#49/#26/#27/#38；另 #48/#49 各自新增）。
+- final 收口后 622 行；`TEST(MemoryCxx14TypeAttrs, T1AllocatorArgTagTraitsMatchCxx14Default)`、`T2PublicTypeMemberAndDataTraitsMatchStd`、`T3DataMemberAndConstexprConstantSurface`、`T4TemplateDefaultsSpecializationsAndFinalBoundary`；98 条 `static_assert` + 87 条 `EXPECT_*`/`ASSERT_*`；`CONTRACT:` 标记 11 条（#48/#39、#48/#45、#48/#45/#11、#49/#26/#27/#38；另 #48/#49 各自新增）。
 - T1：修前失败 6 条均在此；修后以宿主 `std::allocator_arg_t` 为参照逐项对拍 `is_trivial`/`is_trivially_default_constructible`/`is_trivially_copyable`/`is_pod`/`is_standard_layout`/`is_literal_type`/`is_empty`/`is_nothrow_default_constructible`/`sizeof/alignof`；显式阻断 `allocator_arg_t x = {};` 由负向与 SFINAE/ `is_convertible` 断言；`CXX14_TT_CXX11` 仅在库内，不动测试。
-- T2：`allocator<T>`/`allocator<void>`/`new_allocator<T>`/`allocator_traits`/`pointer_traits`/`uses_allocator`/`pointer_safety` 属性与成员 typedef 矩阵（与宿主 std 对照，`std::allocator` 族配对比较避免跨库 allocator 转换伪差）；`pointer_safety` 载体按既有 B #45 锁定（`is_enum=0`、trivial/POD=0；不做 std oracle 断言，避免宿主差异）。
+- T2：`allocator<T>`/`allocator<void>`/`new_allocator<T>`/`allocator_traits`/`pointer_traits`/`uses_allocator`/`pointer_safety` 属性与成员 typedef 矩阵（`allocator_traits`/`pointer_traits`/`uses_allocator` 与宿主 std 的标准强制语义对拍；`allocator` 族平凡性按 final 固定 GCC 6.4 基线，见 §8）；`pointer_safety` 载体按既有 B #45 锁定（`is_enum=0`、trivial/POD=0；不做 std oracle 断言，避免宿主差异）。
 - T3：`allocator_arg`/`pointer_safety` 常量对象 `constexpr`、`allocator_traits` 静态成员（`allocator_traits.hpp:236`）、GC 钩子 `noexcept` 面、`get_pointer_safety()` `noexcept`。
 - T4：`pointer_traits<P>` 主模板回退、`pointer_traits<T*>` 偏特化、`uses_allocator` 转换方向、`__alloc_rebind` Note A 兜底（`FinalAlloc final` 嵌套 `rebind`、`MinimalAlloc` 单参模板），`rebind_traits` 以 `is_base_of`（非 `is_same`）锁定成员等价并记录 #49 载体。
 - 文件放 `tests/cxx14/memory/`（自动编入 C++14 标准模式 + GLOB 归 `cxx14_module_memory`）；不改 CMake。
@@ -164,6 +164,7 @@
 - **契约计数汇总**：memory 新 cxx14 主 TU（9）、负向 25 反映在 `docs/test-contract/memory.md`；`docs/test-contract/cxx14.md` 的 TU/计数总表、`docs/验证/1.1.10/README.md` 的 memory 行需 T1/lead 同步（本轮未改）。
 - **风险/边界**：① `rebind_traits` 类型身份（#49）与 `rebind_alloc`（#18 C）沿用 C++98 载体，C++14 用户若依赖 `is_same`/alias 特化会观察到差异；若未来要求严格 C++14 身份需重构分配器 traits 载体（影响 C++98 兼容与 #17/#18，需单独任务）。② `allocator_arg_t` 的 C++98 档属性差保留（#39）。③ ABI/布局：`allocator_arg_t` 仍为空类（size/align=1），`= default` 不改变布局；不保证旧目标文件符号（inline 默认构造弱符号）层面兼容，仅源码级。④ 本模块未跑 `-m32`；`allocator_arg_t` 为空类，i386 布局应同为 1/1，未实测。
 - **交接**：task-251 完成后按 lead 队列（m04374：245–256）领取下一 ready 1.1.10 模块任务，遵守写域隔离；本模块改动文件清单见 §0/§1.1。
+- **final 收口修订（宿主 std 实现定义 oracle 去化，`cc508d85`）**：三机预验证发现本测试以宿主 `std::allocator<T>`/`std::allocator<void>` 的平凡性作 oracle 不跨库成立——libc++ 的 `std::allocator<int>` 为 `trivial/tdc/tc = 1/1/1`、GCC 6.4/libstdc++ 为 `0/0/0`，MSVC 亦不同；且 libc++ 的 `std::allocator<void>` 属性形态不同。按「实现定义项锁 GCC 6.4」修订 `memory_cxx14_type_attrs_test.cpp` 的 T2：① 删除 `allocator<int>` 的 `is_trivial`/`is_trivially_default_constructible`/`is_trivially_copyable`/`is_trivially_destructible`/`is_pod`/`is_literal_type` 与 `std::allocator<int>` 的等值对拍及 `sizeof == sizeof(std::allocator<int>)`，改为固定断言 GCC 6.4 值：`!trivial`、`!tdc`、`!trivially_copyable`、`!trivially_destructible`、`!POD`、`!literal`、`standard_layout`、`empty`、`sizeof==1`、默认构造 `noexcept`；② `allocator<void>` 保留 `trivial`/`POD`/`literal`/`empty`/`standard_layout` 固定断言，删除与 `std::allocator<void>` 的等值对拍；③ `new_allocator<int>` 以固定 GCC 6.4 断言（`!trivial`、`!tdc`、`!trivially_copyable`、`!trivially_destructible`、`!POD`、`!literal`、`empty`、`standard_layout`）替代与宿主 `std::allocator` 同口径断言；④ `allocator_traits`/`pointer_traits`/`uses_allocator`/`allocator_arg_t` 的标准强制对拍保留。库头 0 改动，测试计数不变（4 TEST）；本机 g++/clang++ 严格档复验 4/4 TEST PASS；三机结果见 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告）。
 
 ## 9. 结论与未执行声明
 
@@ -173,7 +174,7 @@
 
 ### 9.2 未执行声明
 
-- 未运行三机/九机验证（`九机验证报告.md` 与历史验证报告未更新）；本报告仅本机 x86_64 实证。
+- 未在本机运行三机/九机验证（`九机验证报告.md` 与历史验证报告未更新）；三机/八配置由 lead 统一执行并记录于 `docs/验证/1.1.10-three-machine.md`（final8 归档 `89f822584dd4dc1616360a40fd9de040`，源码 `cc508d85`，最终三机报告），本报告不重复记录三机结果；本报告仅本机 x86_64 实证。
 - 未运行 `-m32`（i386）编译/运行；未运行覆盖率 `coverage_report.py`；未运行全仓 `ctest`/全量 `check_contract_refs.py --repo .`（仅 memory 模块范围与 21 个 memory 目标）。
 - 未修改/未验证 `docs/test-contract/cxx14.md` 与 `docs/验证/1.1.10/README.md` 汇总（lead/T1 维护）；未修复 §8 所述 functional 链接失败（其它模块）。
 - 未 commit、未切分支、未 push、未动共享平台头与其它模块写域。

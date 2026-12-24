@@ -6,7 +6,7 @@
 | 版本 | 属性族 / 主题 | 状态 | 报告索引 | 三机 / 验证记录 |
 | --- | --- | --- | --- | --- |
 | 1.1.11 | 负向测试修订 | 进行中（1.1.10 已发布；N1/N2/N3 负向重分类，清除实现假设型负向） | 待建 `1.1.11/README.md` | 待打 tag 前执行三机 |
-| 1.1.10 | 类型 / 成员 / 模板属性 | 已发布（tag `1.1.10`，发布源码 `@@FINAL_SOURCE_COMMIT@@`；三机 @@TM_TOTAL@@ 项次） | [1.1.10/README.md](1.1.10/README.md) | [1.1.10-three-machine.md](1.1.10-three-machine.md) |
+| 1.1.10 | 类型 / 成员 / 模板属性 | 已发布（tag `1.1.10`，发布源码 `cc508d85`；三机 3754 项次） | [1.1.10/README.md](1.1.10/README.md) | [1.1.10-three-machine.md](1.1.10-three-machine.md) |
 | 1.1.9 | 声明与链接 / ODR | 已发布（tag `1.1.9`，源码 `cc587924`；三机 3544 项次） | [1.1.9/README.md](1.1.9/README.md) | [1.1.9-three-machine.md](1.1.9-three-machine.md) |
 | 1.1.8 | 标准属性 / 对齐 / TLS | 已发布（tag `1.1.8`；三机 3344 项次） | [1.1.8/README.md](1.1.8/README.md) | [1.1.8-three-machine.md](1.1.8-three-machine.md) |
 | 1.1.7 | virtual / override / final | 已发布（tag `1.1.7`；三机 3224 项次） | [1.1.7/README.md](1.1.7/README.md) | [1.1.7-three-machine.md](1.1.7-three-machine.md) |

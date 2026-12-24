@@ -1,6 +1,6 @@
 ## 1.1.10（2026-12-24）
 
-> 状态：已发布（2026-12-24）。`include/cxx14/version.hpp` = `1.1.10` / `10110`；发布源码提交 `@@FINAL_SOURCE_COMMIT@@`（@@FINAL_SOURCE_NOTE@@；合并提交与 annotated tag `1.1.10` 精确值见 `git rev-parse '1.1.10^{}'`）；20/20 模块报告归档 `docs/验证/1.1.10/`；三机（`centos6` / `win11` / `macos`）八配置 **@@THREE_MACHINE_RESULT@@**（`docs/验证/1.1.10-three-machine.md`）；本机 `cxx14-1110-final` **1096/1096 targets、ctest 523/523（全部通过，57.96 s）**、负向 **527/527（g++）/527/527（clang++）**。
+> 状态：已发布（2026-12-24）。`include/cxx14/version.hpp` = `1.1.10` / `10110`；发布源码提交 `cc508d85`（三机验证所用源码提交；验证后仅回填文档/发布记录，不改源码/测试；合并提交与 annotated tag `1.1.10` 精确值见 `git rev-parse '1.1.10^{}'`）；20/20 模块报告归档 `docs/验证/1.1.10/`；三机（`centos6` / `win11` / `macos`）八配置 **8/8 配置通过、3754 项次全过**（`docs/验证/1.1.10-three-machine.md`）；本机 `cxx14-1110-final` **1096/1096 targets、ctest 523/523（全部通过，55.39 s）**、负向 **527/527（g++）/527/527（clang++）**。
 
 接口属性审查第十轮：**类型 / 成员 / 模板属性**，覆盖全部 20 个模块；工作树 `cxx14-111-base`、分支 `ver1110/integration`，基线 `b591ff97`（1.1.9 发布）。
 
@@ -26,6 +26,7 @@
 - 新增/更新 `tests/cxx14/**` 20 模块测试与负向：C++ 测试集 **509 项**（292 unit + 17 integration + 41 regression + 159 C++14 标准模式；1.1.9 为 477，+32）；负向 **527 条**（`neg_*.cpp` 515 + utility 12 条非 neg 前缀名；`NEG-STD: c++14` 215、`NEG-STD: c++98` 1、无标记 311；1.1.9 为 459，+68）。
 - 2-TU/3-TU 链接与 ODR 测试扩展（各模块 `<stem>_test.cpp` + `<stem>_test_*.cpp` 自动链接）；公共测试不依赖 `__is_aggregate` 内建（探针仅本机使用；非聚合由负向锁定）。
 - 本轮开发期修复：`tests/cxx14/error/error_cxx14_link_odr_test.cpp` 移除 AppleClang/libc++ 不存在的 `std::system_error` 默认构造对拍（`cxx14::system_error` 侧行为断言保留）；`error/system_error.hpp` 与 `move/move.hpp` 的 `*_ctor_pass` 拷贝构造改 public（AppleClang C++98 `-Wbind-to-temporary-copy`）；`tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp` 移除对 libstdc++ 扩展 `std::bitset::_Find_first/_Find_next` 的宿主对拍（AppleClang/libc++ 无该成员；`cxx14::bitset` 扩展语义由 unit `FindFirst/FindNext` 与 cxx14 成员断言锁定）；`functional_hash` 的 MSVC C4624 窗口保持；负向 `neg_cxx14_shared_ptr_unique_ptr_brace.cpp` 等沿用。
+- 最终三机可移植性修复（`ebea6440` + `cffcc80c` + `cc508d85`，在 `c501ae61` 之后；仅测试，库语义不变）：① macOS AppleClang/libc++、win11 MinGW 与 MSVC 暴露的宿主对拍假设——`bitset`/`concurrency`/`functional`/`memory`/`typeindex`/`utility` 6 个 C++14 测试去除宿主 `std::` 实现细节 oracle（`std::mutex`/`timed_mutex` 平凡性、`reference_wrapper` 成员 typedef、`std::_Placeholder`、`std::allocator` traits、`hash<type_index>::operator()` 签名、`std::pair` nothrow 默认构造、`std::bitset::reference` 平凡性），改为固定 GCC 6.4 期望/标准语义（`cc508d85`：`memory_cxx14_type_attrs_test` T2 运行时 `EXPECT_EQ` 也从宿主 `std::allocator` 对拍改为固定 GCC 6.4 断言，Apple libc++ 的 `std::allocator<int>` 为 trivial/literal 而 cxx14 按 GCC 6.4 为 false）；② centos6 GCC 4.4.7/Clang 3.4.2 的 C++98 unit 精确 trait 断言（`algorithm`/`bitset`/`umbrella-version`/`utility`）因老编译器仅有 `__is_pod`/`__has_trivial_constructor` 近似而假阴性，改为旧编译器可观察行为断言，精确矩阵保留在 C++14 测试（`_Base_bitset<0/1/2>` standard_layout 补入 C++14 测试）；③ `variadic` unit `unit_target8` 形参改为与 `tl8` 逐元一致，避免 MSVC `/W4` 在 `construct::in_place` 内对 `const float&`/`const double&`→`int` 报 C4244/C2220；④ `cc508d85`：`bitset_cxx14_type_member_template_test` 的 `to_ulong` 对拍限定 `N <= sizeof(unsigned long)*8`（LLP64 win11 的 `unsigned long` 为 32 位，N=33+ 高位放不下时按标准抛 overflow_error；完整 64 位值仍由 `to_ullong` 对拍）；⑤ final8（`cc508d85`）：MSVC x64/x86 运行期 4 处平台假设修正——`container` 的 `sizeof(list) < sizeof(std::list)` 放宽为 `<=`（MSVC `std::list` 16B 与本库同尺寸）、`utility` 的 `pair<int,int>` trivially_copyable 运行期断言改为固定 GCC 6.4 `false`、`atomic` 的 8B `aligned_storage` 与 `cstddef` 的 16B `max_align_t` 栈对象改静态存储（MSVC x86 栈帧仅 4B 对齐）；x64/x86 复测各 **509/509**。
 - 契约：20 模块契约同步（§0 计数、A/B/C/D 行、负向清单、B-16/B-17/B-18/B-19 等）；`docs/test-contract/cxx14.md` 251→**314 行**（A14/B3/C6/D3=26 行；**173 标记/41 文件**）；API 快照重生成（rows=**4644**；`target/version.md` = `1.1.10`）。
 - 本轮 8 个 worker 分工与贡献：**w118b-1**（container、cstddef、cstdint）、**w118b-2**（smart_ptr、tuple、memory）、**w118b-3**（concurrency、typeindex）、**w118b-4**（type_traits、chrono、utility）、**w118b-5**（algorithm、bitset、umbrella-version，版本 bump 与发布文档收口）、**w118b-6**（iterator、atomic）、**w118b-7**（functional、variadic，T1 文档专章/计划/README）、**w118b-8**（error、move）；lead 负责跨模块 P0（container/functional 的 `<void>` 特化、adaptor/tuple/error 载体等）、发布与三机收口。各模块 P0/P1/P2 与 B/C/D 边界以 `docs/验证/1.1.10/<module>.md` 为准。
 
@@ -33,11 +34,11 @@
 
 | 范围 | 结果 |
 |---|---|
-| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 1096/1096 targets；ctest **523/523**（全部通过，57.96 s）；负向 g++ **527/527** / clang++ **527/527** |
-| `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **@@C6_COUNT@@/@@C6_COUNT@@**（旧编译器裁 @@STD14_COUNT@@ 个 C++14 TU） |
-| `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **@@CTEST_TOTAL@@/@@CTEST_TOTAL@@** |
-| `macos`（AppleClang、Homebrew GCC 14） | 各 **@@CTEST_TOTAL@@/@@CTEST_TOTAL@@** |
-| 三机合计 | **8/8 配置、@@TM_TOTAL@@ 项次全部通过、0 failed、0 skipped** |
+| 本机 Ubuntu 26.04（GCC 15.2 / Clang 22.1，严格档） | 1096/1096 targets；ctest **523/523**（全部通过，55.39 s）；负向 g++ **527/527** / clang++ **527/527** |
+| `centos6`（GCC 4.4.7 / Clang 3.4.2） | 各 **350/350**（旧编译器裁 159 个 C++14 TU） |
+| `win11`（MSYS2 GCC/Clang、MSVC x64/x86） | 各 **509/509** |
+| `macos`（AppleClang、Homebrew GCC 14） | 各 **509/509** |
+| 三机合计 | **8/8 配置、3754 项次全部通过、0 failed、0 skipped** |
 
 - 未执行：九机（64 位/五机 32 位）完整矩阵、Sanitizer 与三机覆盖率（按路线图留给 1.2.0）；`coverage` 独立配置本轮未跑（1.1.10 不新增覆盖基线，见交接文档）；`九机验证报告.md` 保持 1.1.0 快照。
 - 文档：`README.md`、`CHANGELOG.md`、`docs/接口属性版本路线图.md`、`docs/1.1.10计划书.md`、`交接文档.md`、`docs/验证/README.md`、`docs/验证/1.1.10-three-machine.md`、`docs/验证/1.1.10/README.md`（T1）、API 快照同步；`1.1.11`（负向测试修订）进行中（`docs/1.1.11计划书.md`），`1.1.12`（std ↔ cxx14 对照）计划。

@@ -70,9 +70,9 @@
 
 ### 4.2 新增 C++98 用例
 
-- `tests/unit/cxx14/umbrella_version_attrs_test.cpp`（227 行，3 TEST，3 个 `CONTRACT: cxx14:27`，C++98 严格档）：
+- `tests/unit/cxx14/umbrella_version_attrs_test.cpp`（216 行，3 TEST，3 个 `CONTRACT: cxx14:27`，C++98 严格档；final3 收口：代表类型精确 trait 矩阵移入 C++14 档，见 §8）：
   1. `VersionFunctionTypeAndMacrosInCxx98`：`CXX14_VERSION_*` 类型/取值/`ENCODE`/`ATLEAST`、`const char* (*)()` 函数型与只读串、逐字符校验 `CXX14_VERSION_STRING` 与运行时返回串（不用 `std::strcmp`，满足 R10）；
-  2. `UmbrellaExposedTypesKeepTypeTraitsInCxx98`：C++98 可用的 cxx14 类型 trait 对拍（`is_standard_layout` 等）与代表类型属性；
+  2. `UmbrellaExposedTypesKeepTypeTraitsInCxx98`：旧 C++98 编译器可保证的 cxx14 类型 trait（`trivially_copyable`/`trivially_destructible`/copy constructible/empty/`!polymorphic` 等）与代表类型属性（精确 `standard_layout`/`default_constructible`/`!copy_constructible` 由 C++14 档对拍，见 §8）；
   3. `TemplateDefaultsAndExplicitArgumentsInCxx98`：C++98 下默认模板实参/显式实参/`bitset` 等可用性。
 
 ### 4.3 负向用例（均带 `NEG-EXPECT` 措辞无关正则 + `NEG-LINE`；C++14 档带 `NEG-STD: c++14`）
@@ -129,15 +129,16 @@
 
 ## 8. 跨模块风险与遗留
 
-1. **1.1.10 版本 bump（已执行，2026-12-24 15:00，lead m06461 授权）**：`version.hpp` 已更新为 `1.1.10`/`10110`/`"1.1.10"`（PATCH 9→10，4 行）；`umbrella_macro_test.cpp:122`、`hunt_r1_c9_01_test.cpp:73` 断言已改 10；`umbrella_version_attrs_test.cpp` 与 `umbrella_cxx14_type_member_template_test.cpp` 断言/gate 已同步；bump 后严格档复跑全 PASS（§7）；CMake 重配抽取 `1.1.10`。**仍待 lead**：① API 快照 `docs/API分析/api-surface/target/version.md:13` 仍记 `"1.1.9"`（不在本任务写域，需 `python3 tools/api_surface.py --repo . --surface all` 重生成）；② 集成/tag 相关动作。
+1. **1.1.10 版本 bump（已执行，2026-12-24 15:00，lead m06461 授权）**：`version.hpp` 已更新为 `1.1.10`/`10110`/`"1.1.10"`（PATCH 9→10，4 行）；`umbrella_macro_test.cpp:122`、`hunt_r1_c9_01_test.cpp:73` 断言已改 10；`umbrella_version_attrs_test.cpp` 与 `umbrella_cxx14_type_member_template_test.cpp` 断言/gate 已同步；bump 后严格档复跑全 PASS（§7）；CMake 重配抽取 `1.1.10`。API 快照 `docs/API分析/api-surface/target/version.md:13` 已同步为 `"1.1.10"`（本报告定稿前复验）；集成/tag 相关动作由 lead 统一完成。
 2. **`src/libs.cpp` 与 `CXX14_VERSION_STRING` 同步**：bump 只改 `version.hpp` 宏即可使运行时串自动变为 `"1.1.10"`；`p98` 探针验证机制；不需要改 `src/libs.cpp`。
 3. **共享契约竞态**：`docs/test-contract/cxx14.md` 同时被 cstddef/cstdint/umbrella 与本任务写；本任务按 lead 指示待 cstdint §6 落盘后一次合并（已合入 cstddef+cstdint+umbrella/version；合并后 5 项 PASS、173/41）。后续若 cstdint/cstddef 更新计数/宏残留，需以本任务 §15/§16 与 B-8 为准再对账；`tests/unit/cxx14` / `tests/negative/cxx14` 文件前缀已隔离（`umbrella_*`/`version_*`/`neg_version_*`/`neg_umbrella_*`），未覆盖他人文件。
 4. **其它 worker 未提交改动**：工作树包含 container/iterator/atomic/functional/move/tuple/smart_ptr/utility/error/type_traits 等并发改动（`git status` 37 文件 + 报告）；本任务未改其文件；`detail/container/adaptor_ctor_pass.hpp` 引入的 guard 计入宏残留（B-8）已登记；若其最终命名/归属变化，需同步 B-8 计数。
 5. **探针未入库**：`p98`/`p_umbrella`/`p_traits_cmp`/`p_inst`/`probe_*` 位于 scratch；报告引用的 trait 差异与宏计数需复现时可按 §2.1 方法重跑。
 6. **独立复核**：1.1.9 的 B 方案改造有 w118b-6 独立复核；本任务为只读审计 + 测试/契约/报告，未单独请求复核（如需可交 lead 安排 cross-review）。
 7. **1.1.9 B-15 的 Win32 路径**：Windows 未实机，本任务未改变其结论；`neg_umbrella_*` 与 `umbrella_linkage_test` 复跑通过。
+8. **final3 收口修订（C++98 旧编译器 trait 近似去化，`ebea6440`）**：centos6 final2 轮（GCC 4.4.7 / Clang 3.4.2，C++98 严格档）`#143 cxx14_test_unit_cxx14_umbrella_version_attrs_test` 20 项断言失败——旧编译器 C++98 档无精确 `__is_standard_layout`/`__is_trivially_*`/constructible/assignable 内建：`standard_layout`/`trivial` 以 `__is_pod` 近似、2 参 `is_constructible` 回退 `false_type`、copy/assign 回退乐观判真。按「C++98 档只断言旧编译器可保证行为 + 精确矩阵移入 C++14 档」最小修订：`umbrella_version_attrs_test.cpp` 移除 `standard_layout<Bits65/ErrorCode/PairIL/DurationInt/SharedInt/VectorInt>`、`default_constructible<Bits65/ErrorCode/PairIL/DurationInt/SharedInt/UniqueInt/FunctionInt/MapII/Mutex/ExceptionPtr>`、`!copy_constructible<UniqueInt/Mutex/AtomicInt>` 精确断言，保留 `trivially_copyable`/`trivially_destructible`/copyable/empty/`!polymorphic` 等旧编译器可保证断言；TEST 数 3 不变、无 `#if`、无 TEST 删除。精确矩阵覆盖：`tests/cxx14/umbrella/umbrella_cxx14_type_member_template_test.cpp:158-217`（逐条 `static_assert`，与宿主 std 对拍；覆盖全部被移除类型/属性）。库头 0 改动；final3 终验：本机 g++/clang++ 严格档 3/3，centos6 GCC 4.4.7/Clang 3.4.2 全量 **350/350 PASS**（final3 归档 `94a27b07f73c3ede4f7ac4c265a66614`，源码 `ebea6440`；见 `docs/验证/1.1.10-three-machine.md`）。
 
 ## 9. 未执行声明与结论
 
-- **未执行**：① MSVC（x64/x86）/Win32/mingw/macOS/GCC 6.4/4.4–5.4 实机编译运行（仅本机 g++ 15.2.0 / clang++ 22.1.2 x64）；② API 快照重生成（`docs/API分析/api-surface/target/version.md`，不在本任务写域，待 lead）与 tag 相关动作；③ 未重跑全量 158 个 `tests/cxx14/` 目标（仅本模块 + cstddef/cstdint/error 子集 64 目标构建/运行；全量单元/回归/六机矩阵未复跑）；④ 未重跑六机矩阵与 `九机验证报告`；⑤ 未改 `docs/README`/根文档/CMake/API 快照；⑥ 未运行 1.1.9 特有的 `platform_guard`/`layer_guard` 全套（本任务除 version.hpp 外无库头改动；1.1.9 基线已过）。
+- **未执行（本报告范围）**：① MSVC（x64/x86）/Win32/mingw/macOS/GCC 6.4/4.4–5.4 实机编译运行（仅本机 g++ 15.2.0 / clang++ 22.1.2 x64；centos6 GCC 4.4.7 / Clang 3.4.2 final3 全量 350/350 由 lead 统一组织验证并记录于 `docs/验证/1.1.10-three-machine.md`，见 §8 第 8 项；本报告不重复记录三机结果）；② API 快照重生成（`docs/API分析/api-surface/target/version.md:13` 已由 lead 同步为 `"1.1.10"`，本报告定稿前复验）与 tag 相关动作（由 lead 统一完成）；③ 本机未重跑全量 158 个 `tests/cxx14/` 目标（仅本模块 + cstddef/cstdint/error 子集 64 目标构建/运行；全量由 final3 在 centos6 完成 350/350，见 §8）；④ 未重跑六机矩阵与 `九机验证报告`；⑤ 未改 `docs/README`/根文档/CMake/API 快照；⑥ 未运行 1.1.9 特有的 `platform_guard`/`layer_guard` 全套（本任务除 version.hpp 外无库头改动；1.1.9 基线已过）。
 - **结论**：umbrella/version 1.1.10 类型/成员/模板属性审计 **P0=0 / P1=0 / P2=3**，审计阶段无库改动；新增 C++14 4 TEST + C++98 3 TEST + 5 负向，抽检 20 组公开类型 trait 与模板/显式实例化/版本宏函数语义全部通过；契约三块增量（cstddef §15、cstdint §16、umbrella/version §17）与 B-16/B-17/B-18 已落盘，负向 30/30、per-TU 84/84、ctest 64/64、LTO 4/4、契约 5 项、纯度 16/16、includes/license 全过。审计后经 lead 授权完成 **1.1.10 版本 bump**（`version.hpp` 4 行 + 硬编码断言同步；bump 后严格档复跑全 PASS、CMake 抽取 `1.1.10`）。未闭环项：**API 快照待 lead 重生成** 与实机平台矩阵（按计划留待三机/九机验收）。

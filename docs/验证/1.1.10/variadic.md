@@ -82,7 +82,7 @@ C 类保持 2 条（#32 裸模板逗号、#33 可变参数模板/完美转发，
 
 ### 4.2 新增 C++98 单元测试
 
-- `tests/unit/variadic/type_member_test.cpp`（249 行 / 3 TEST / 20 `// CONTRACT:` 标记 / 91 处期望断言）：复用 `tests/unit/variadic/support_variadic_types.hpp` 的 `vtest::meta_value`/`meta_bool` 与 gtest，C++98 严格档下同语义覆盖 `typelist` 成员/变换、`tuple_size`/`tuple_element`/`contains`/`index_of`/`npos`（含 cv、重复、空表、深表）、`construct` 成员面（0/4/8 元、`arity`/`paramN`/`lparamN`、`apply`/`in_place`）与载体属性。`tests/unit/variadic/` 合计 **15 TU / 82 TEST**（16 test cases）。
+- `tests/unit/variadic/type_member_test.cpp`（254 行 / 3 TEST / 20 `// CONTRACT:` 标记 / 90 处期望断言）：复用 `tests/unit/variadic/support_variadic_types.hpp` 的 `vtest::meta_value`/`meta_bool` 与 gtest，C++98 严格档下同语义覆盖 `typelist` 成员/变换、`tuple_size`/`tuple_element`/`contains`/`index_of`/`npos`（含 cv、重复、空表、深表）、`construct` 成员面（0/4/8 元、`arity`/`paramN`/`lparamN`、`apply`/`in_place`）与载体属性。**final3 可移植性修订**：`unit_target8` 的 8 个形参改为与 `tl8`（`int, char, double, short, long, float, unsigned, bool`）逐元对齐并显式转换 `in_place` 实参，避免 MSVC `/W4` 在 `construct::in_place` 内 `const float&`/`const double& → int` 隐式收窄触发 C4244（期望和 29 与全部断言不变；见 §6）。`tests/unit/variadic/` 合计 **15 TU / 82 TEST**（16 test cases）。
 
 ### 4.3 新增负向 2 条（`tests/negative/variadic/`，`NEG-STD: c++14`）
 
@@ -111,10 +111,11 @@ C 类保持 2 条（#32 裸模板逗号、#33 可变参数模板/完美转发，
 - **与 1.1.6–1.1.9 的关系**：1.1.6 的 `apply`/`in_place` 不可 constexpr、`tuple_size<null_type>::value` 只读（B4）保持；1.1.7 私有判定器 2 条负向保持；1.1.8 attr/align/TLS 结论保持（本模块无相关库改动）；1.1.9 声明/链接 B4–B7 保持。未发现回归。
 - **风险/边界**：B8 是"值语义与标准一致、成员面小于 std 形状"的 scoped 边界，若后续版本希望与 `std::tuple_size` 的 UnaryTypeTrait 面完全一致，需单独立项（非本轮 P0）；B10 仅内部使用，不承诺 odr-use。
 - **无阻塞**：所有交付项均在会话内完成并实跑验证。
+- **final3 可移植性修订（`ebea6440`，C4244 口径）**：`tests/unit/variadic/type_member_test.cpp` 的 `unit_target8` 原以 8 个全 `int` 形参承接 `tl8` 实参，`construct::in_place` 内 `const float&`/`const double& → int` 隐式收窄，在 MSVC `/W4` 下会触发 C4244（不得用 `/WX` 压掉而掩盖其它告警；非库头缺陷——按目标形参转换是 `construct` 的 C++14 契约行为）。修订为目标形参逐一为 `int, char, double, short, long, float, unsigned, bool`、`in_place` 实参显式 `static_cast`，期望和 29 与全部断言不变；库头 0 改动、TEST 数 3 不变、无 `#if`。final3 终验：本机 g++/clang++ 严格档 3/3，centos6 GCC 4.4.7/Clang 3.4.2 全量 **350/350 PASS**（final3 归档 `94a27b07f73c3ede4f7ac4c265a66614`，源码 `ebea6440`；见 `docs/验证/1.1.10-three-machine.md`）。
 
 ## 7. 验证命令与结果（真实执行，2026-12-24，本机）
 
-环境：`g++ 15.2.0`、`clang++ 22.1.2`（x86_64 Linux），仓库 `/home/wpx/桌面/tmp/cxx14-111-base`（`ver1110/integration` @ `c64f4bf7` + 未提交改动）。严格档：C++14 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`；C++98 `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`。
+环境：`g++ 15.2.0`、`clang++ 22.1.2`（x86_64 Linux），仓库 `/home/wpx/桌面/tmp/cxx14-111-base`（`ver1110/integration` @ `c64f4bf7` + 未提交改动；final3 归档源码 `ebea6440`，见 §6）。严格档：C++14 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`；C++98 `-std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`。
 
 | 验证 | 命令 / 配置 | 结果 |
 |---|---|---|
@@ -132,11 +133,11 @@ C 类保持 2 条（#32 裸模板逗号、#33 可变参数模板/完美转发，
 
 ## 8. 未执行声明
 
-- **未执行**：全量构建/全部模块 `ctest`（只跑本模块 22 个 variadic 目标与既有 `xintegration_utility_traits_variadic_test`）；其它模块/其它 worker 改动的构建与测试；`-O0`、`-m32`（i386）、`-fsanitize=*`（含 TSan）档下的 variadic 1.1.10 新测试（时间未投入；1.1.9 及以前三档结果仅作历史，不冒充本轮执行）；GCC 4.4.7（centos6）/Clang 3.4.2 实机验证（本轮本机执行，跨平台由 lead 汇总）；覆盖率/mutation 工具；`tests/regression/variadic/**` 未重跑（本轮未独立运行，1.1.9 历史结果不作本轮结论）。
+- **未执行（本报告范围）**：本机全量构建/全部模块 `ctest`（只跑本模块 22 个 variadic 目标与既有 `xintegration_utility_traits_variadic_test`；centos6 final3 由 lead 统一做全量 make + ctest 350/350，见 `docs/验证/1.1.10-three-machine.md`）；其它模块/其它 worker 改动的构建与测试（本机）；`-O0`、`-m32`（i386）、`-fsanitize=*`（含 TSan）档下的 variadic 1.1.10 新测试（时间未投入；1.1.9 及以前三档结果仅作历史，不冒充本轮执行）；GCC 4.4.7（centos6）/Clang 3.4.2 实机验证由 lead 统一组织并记录于 `docs/验证/1.1.10-three-machine.md`（本报告不重复记录三机结果；final3 修订见 §6）；覆盖率/mutation 工具；`tests/regression/variadic/**` 未重跑（本轮未独立运行，1.1.9 历史结果不作本轮结论）。
 - **未改动**：`include/cxx14/variadic/**`、`include/cxx14/detail/**`、`detail/platform/**`、`tests/CMakeLists.txt`、其它模块文件、根文档、CMake、version；`docs/验证/1.1.10/README.md` 只读核对（T1/lead 维护）。
 - 所有上表结果均为本机真实执行输出摘要；日志与二进制位于 `/tmp/w118b7-10/verify/` 与 `/home/wpx/桌面/tmp/cxx14-1110-build-w118b7`（前者为 scratch，不在仓库内）。
 
 ## 9. 结论与遗留
 
 - **结论**：variadic 1.1.10 类型 / 成员 / 模板属性审查 **P0 = 0**，库实现头 0 改动；新增 B 边界 3 条（B8–B10）已登记契约 §1.6；新增 C++14 2-TU 对拍 6 TEST、C++98 单元 3 TEST、负向 2 条（12→14），双编译器严格档全 PASS；契约/报告/门禁/独立 ctest 全通过；1.1.6–1.1.9 结论不回退。
-- **遗留**：① 无 P0/P1 待修；B8 载体成员面若未来要对齐 `std::tuple_size`（UnaryTypeTrait）需另立项（非本轮缺陷）；② B10 仅内部边界，不承诺 odr-use；③ 三机/centos6/覆盖率等不在本轮范围（由 lead 汇总/历史轮）；④ `docs/验证/1.1.10/README.md` 索引收口见 lead 协作记录（T1 维护）；⑤ 自检：报告与契约数值（44 行、32 A/B + 10 B 边界、261 标记/20 文件、14 负向、24/82 TEST）均以最终命令输出为准。
+- **遗留**：① 无 P0/P1 待修；B8 载体成员面若未来要对齐 `std::tuple_size`（UnaryTypeTrait）需另立项（非本轮缺陷）；② B10 仅内部边界，不承诺 odr-use；③ 三机矩阵/centos6 由 lead 统一汇总记录于 `docs/验证/1.1.10-three-machine.md`（final3 350/350）；覆盖率等不在本轮范围；④ `docs/验证/1.1.10/README.md` 索引收口见 lead 协作记录（T1 维护）；⑤ 自检：报告与契约数值（44 行、32 A/B + 10 B 边界、261 标记/20 文件、14 负向、24/82 TEST）均以最终命令输出为准。
