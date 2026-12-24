@@ -54,23 +54,45 @@ using algorithm_template_instantiation_test::Square;
 // CONTRACT: algorithm:88
 TEST(AlgorithmCxx14TemplateInstantiation, ExplicitInstantiationSharesSingleAddressAcrossTUs)
 {
-  EXPECT_EQ(&cxx14::sort<int*>,
+  // 先落盘到显式函数指针类型再比较：MSVC 19.52 对 gtest EXPECT_EQ 内
+  // 直接写重载函数模板地址（&cxx14::sort<int*> 等）的 null-literal 重载
+  // 解析会报 C2665/C2672；与 _tu2 返回的函数指针类型逐项一致。
+  typedef void (*sort_fn)(int*, int*);
+  typedef void (*sort_desc_fn)(int*, int*, Descending);
+  typedef void (*sort_fp_fn)(int*, int*, bool (*)(int, int));
+  typedef void (*stable_sort_fn)(int*, int*);
+  typedef void (*reverse_fn)(int*, int*);
+  typedef const int& (*min_fn)(const int&, const int&);
+  typedef const int& (*max_fn)(const int&, const int&);
+  typedef int (*accumulate_fn)(int*, int*, int);
+  typedef int* (*transform_square_fn)(int*, int*, int*, Square);
+  sort_fn sort_address = &cxx14::sort<int*>;
+  sort_desc_fn sort_desc_address = &cxx14::sort<int*, Descending>;
+  sort_fp_fn sort_fp_address = &cxx14::sort<int*, bool (*)(int, int)>;
+  stable_sort_fn stable_sort_address = &cxx14::stable_sort<int*>;
+  reverse_fn reverse_address = &cxx14::reverse<int*>;
+  min_fn min_address = &cxx14::min<int>;
+  max_fn max_address = &cxx14::max<int>;
+  accumulate_fn accumulate_address = &cxx14::accumulate<int*, int>;
+  transform_square_fn transform_square_address =
+      &cxx14::transform<int*, int*, Square>;
+  EXPECT_EQ(sort_address,
             algorithm_template_instantiation_test::tu2_sort_int_address());
-  EXPECT_EQ((&cxx14::sort<int*, Descending>),
+  EXPECT_EQ(sort_desc_address,
             algorithm_template_instantiation_test::tu2_sort_int_desc_address());
-  EXPECT_EQ((&cxx14::sort<int*, bool (*)(int, int)>),
+  EXPECT_EQ(sort_fp_address,
             algorithm_template_instantiation_test::tu2_sort_int_fp_address());
-  EXPECT_EQ(&cxx14::stable_sort<int*>,
+  EXPECT_EQ(stable_sort_address,
             algorithm_template_instantiation_test::tu2_stable_sort_int_address());
-  EXPECT_EQ(&cxx14::reverse<int*>,
+  EXPECT_EQ(reverse_address,
             algorithm_template_instantiation_test::tu2_reverse_int_address());
-  EXPECT_EQ(&cxx14::min<int>,
+  EXPECT_EQ(min_address,
             algorithm_template_instantiation_test::tu2_min_int_address());
-  EXPECT_EQ(&cxx14::max<int>,
+  EXPECT_EQ(max_address,
             algorithm_template_instantiation_test::tu2_max_int_address());
-  EXPECT_EQ((&cxx14::accumulate<int*, int>),
+  EXPECT_EQ(accumulate_address,
             algorithm_template_instantiation_test::tu2_accumulate_int_address());
-  EXPECT_EQ((&cxx14::transform<int*, int*, Square>),
+  EXPECT_EQ(transform_square_address,
             algorithm_template_instantiation_test::tu2_transform_square_address());
 }
 
