@@ -1,28 +1,17 @@
-## 1.1.11（未发布 / 开发中）
+## 1.1.11（2026-12-24）
 
-> 状态：**开发中**（2026-12-24 启动，未打 tag；不虚构验证/发布结果）。基线 1.1.10 已发布（tag `1.1.10`，发布源码 `cc508d85`，`main` 合并 `7660218f`）；集成分支 `ver1111/integration`（当前基线 `40de7fe5`）；工作树 `cxx14-111-base`；T1 文档 `task-258`，20 模块负向修订任务 `task-259`–`task-278`。
-> 主题：**负向测试修订**（N1/N2/N3 分类，清除实现假设型负向用例），目标把 `tests/negative/` 从“实现假设的固化”修订为“C++14 属性的反例证据”；本轮**不改库源码**（确属库缺陷先留证据并回报 lead 统筹）。计划书 `docs/1.1.11计划书.md`、专章 `接口属性审查范围.md` §8、索引 `docs/验证/1.1.11/README.md`。
+> 状态：**已发布（2026-12-24）**。`include/cxx14/version.hpp` = `1.1.11` / `10111`；发布源码提交 `5b1327ae`（三机验证所用源码；验证后仅回填文档/发布记录，不改源码/测试；合并提交与 annotated tag `1.1.11` 精确值见 `git rev-parse '1.1.11^{}'`）；20/20 模块报告归档 `docs/验证/1.1.11/`；三机（`centos6` / `win11` / `macos`）八配置 **8 配置、3754 项次全部通过**（`docs/验证/1.1.11-three-machine.md`）；本机 `cxx14-1111-final` **1096/1096 targets、ctest 522/522 通过（+1 skipped `api_inventory_guard`，44.22 s）**、负向 **473/473（g++）/473/473（clang++）**。
 
-### 背景与基线
+负向测试修订版本：把 `tests/negative/` 从“实现假设的固化”修订为“C++14 属性的反例证据”，全部 20 模块逐条按 N1/N2/N3 分类；本轮**不改库源码、正测、CMake**，只动负向测试、契约、报告与版本号。计划书 `docs/1.1.11计划书.md`、专章 `接口属性审查范围.md` §8、索引 `docs/验证/1.1.11/README.md`。
 
-- 旧负向把部分 C++14 合法接口误判为 C 类、反而阻止修复：`atomic` 的 volatile 操作被当成 C++20 才移除；`array` 右值 `get` 被登记为 C1；`tuple` 的 `get<T>(tag<tuple>)` 被负向用例锁定为不提供。问题根源是旧负向的错误基线（实现假设/旧分类），不是单个库实现 bug。
-- 负向基线（实测）：**527** 个源文件 = `neg_*.cpp` **515** + utility 非 `neg_` 前缀 **12**；`NEG-STD: c++14` **215**、`NEG-STD: c++98` **1**、无标记 **311**。
-- 目录计数（`tests/negative/<module>/`）：container 55、smart_ptr 38、concurrency 34、type_traits 58、algorithm 21、iterator 17、functional 34、error 28、chrono 30、tuple 30、atomic 27、bitset 14、cstddef 3、cstdint 7、memory 25、move 24、typeindex 12、utility 26（含 12 条非 `neg_` 前缀）、variadic 14、`cxx14` 共享池 30；合计 527。
-- 模块归属（负向修订任务维度）：`cxx14` 池 30 = umbrella-version **18** + cstddef **7** + cstdint **5**；按模块归属后 cstddef **10**、cstdint **12**、umbrella-version **18**，其余 17 模块同目录计数；合计 527（共享池不重复求和）。
+### 关键结果
 
-### 判定规则
-
-| 类别 | 含义 | 处理 |
-|---|---|---|
-| **N1 C++14 明确禁止** | 标准 ill-formed / deleted / 无匹配 / 明确不提供 | 保留，补 C++14 依据（标准条款 + GCC 6.4 锚点 + 稳定诊断 `NEG-EXPECT`/`NEG-LINE`） |
-| **N2 C++98 语言边界** | C++14 合法但纯 C++98 不可表达（或仅 C++11+ 才有的标准设施），库明确不提供 | 保留为 B/C，写清替代写法 |
-| **N3 实现假设** | 旧契约/旧分类/实现细节推导，非标准要求；锁定本应支持的 C++14 合法接口 | 删除或改写，N3 清零；释放的合法接口按 lead 确认写域补正测/契约 |
-
-### 当前进展（进行中，未验证/未发布）
-
-- **T1（task-258）文档已落盘**：`docs/1.1.11计划书.md`（527 基线与 N1/N2/N3 口径、20 模块队列/写域、验证与完成条件）、`docs/验证/1.1.11/README.md`（20 模块索引与待回填表）、`接口属性审查范围.md` §8（1.1.11 专章，旧 §8–§12 顺延为 §9–§13）、`README.md`、本文件、`docs/接口属性版本路线图.md`、`交接文档.md`、`docs/验证/README.md`。
-- **20 模块负向修订（task-259–task-278）进行/排队中**：分类表、删除/改写清单、N1 依据、N2 登记、新负向计数、契约同步与模块报告见 `docs/验证/1.1.11/README.md` 与各模块报告。
-- **未执行/未发布**：本版验证（本机简单编译/测试、负向 g++/clang++ 严格档、三机 8 配置）尚未完成；三机严格验证在打 tag 前执行并输出 `docs/验证/1.1.11-three-machine.md`；tag `1.1.11` 未打；`九机验证报告.md` 保持 1.1.0 快照不更新。
+- **负向计数**：527 → **473**（删 56 / 增 2，净 -54）；分类 **N1 340 / N2 133 / N3 0**，N3 清零。保留项全部补 C++14 条款/GCC 6.4 锚点/真实诊断或替代写法；删除项均为 N3（锁公开面收缩政策/实现细节/旧分类）。
+- **20/20 模块完成**（container 55→53、smart_ptr 38→34、concurrency 34→27、type_traits 58→56、algorithm 21→16、iterator 17→14、functional 34→28、error 28→24、chrono 30→29、tuple 30→30、atomic 27→25、bitset 14→8、cstddef 10→9、cstdint 12→12、memory 25→24、move 24→23、typeindex 12→10、utility 26→24、variadic 14→10、umbrella-version 18→17）；共享 `tests/negative/cxx14/` 池 30→28。
+- **跨模块**：`functional_hash.hpp` 补 C++98 被 `T&&` 阻断的编译门（`__hash_enabled`），恢复 C++98 单头自足；`whole-program` 负向与 `cxx14` 共享池由 umbrella-version 串行合并契约 `cxx14.md`（314→357 行，A/B 行不变）。
+- **N3 释放/边界**：`atomic` 2 条公开面收缩负向删除（`CXX14_ATOMIC_FLAG_DATA_TYPE`、`atomic_pointer_ops`）；`error` 删 4 条（`uncaught_exception`/`unexpected`/`set_unexpected` 与 `cxx14::string` 公开面）；`umbrella-version` 删 `version_function_not_noexcept`（未 `noexcept` 为当前实现形状，释放为 1.1.12 P0 候选，正测仍锁 `!noexcept` 需 1.1.12 同步）；`cstddef`/`utility`/`typeindex` 等按报告清单。
+- **验证**：本机 1096/1096 targets、ctest 522/522（+1 skipped，44.22 s）、负向 473/473×2；门禁 license 1266/0、test_includes、layer、platform、layout、`git diff --check` 全过。
+- **未执行/说明**：`九机验证报告.md` 保持 1.1.0 快照不更新（仅 1.2.0）；1.1.0–1.1.10 历史轮次未复跑（库/正测/CMake 零改动）。
 
 ## 1.1.10（2026-12-24）
 
