@@ -247,7 +247,7 @@ struct explicit_int
   int value;
 };
 
-// 不能默认构造（契约 #2 的 C++98 已知差异 K1 用）。
+// 不能默认构造（契约 #2 的 C++98 已知差异 K1 残留边界用；1.1.10 起 C++14 档已约束化）。
 struct no_default
 {
   explicit no_default(int);

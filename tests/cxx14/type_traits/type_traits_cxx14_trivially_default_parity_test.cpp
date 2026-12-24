@@ -237,12 +237,12 @@ TEST(TypeTraitsCxx14TriviallyDefaultParity, ZeroArgConstructibleFormsAgree)
 // CONTRACT: type_traits:B05
 TEST(TypeTraitsCxx14TriviallyDefaultParity, SfinaeDispatchUsesTriviallyDefaultConstructible)
 {
-    EXPECT_EQ(1, tt110_trivial_default_dispatch<tt110_fixtures::DefaultedDefaultWithUserCopy>(0));
-    EXPECT_EQ(1, tt110_trivial_default_dispatch<tt110_fixtures::ImplicitTriv>(0));
-    EXPECT_EQ(0, tt110_trivial_default_dispatch<tt110_fixtures::DeletedDefault>(0));
-    EXPECT_EQ(0, tt110_trivial_default_dispatch<tt110_fixtures::UserCopyCtorOnly>(0));
-    EXPECT_EQ(0, tt110_trivial_copy_dispatch<tt110_fixtures::DefaultedDefaultWithUserCopy>(0));
-    EXPECT_EQ(1, tt110_trivial_copy_dispatch<tt110_fixtures::ImplicitTriv>(0));
+    EXPECT_EQ(1, (tt110_trivial_default_dispatch<tt110_fixtures::DefaultedDefaultWithUserCopy>(0)));
+    EXPECT_EQ(1, (tt110_trivial_default_dispatch<tt110_fixtures::ImplicitTriv>(0)));
+    EXPECT_EQ(0, (tt110_trivial_default_dispatch<tt110_fixtures::DeletedDefault>(0)));
+    EXPECT_EQ(0, (tt110_trivial_default_dispatch<tt110_fixtures::UserCopyCtorOnly>(0)));
+    EXPECT_EQ(0, (tt110_trivial_copy_dispatch<tt110_fixtures::DefaultedDefaultWithUserCopy>(0)));
+    EXPECT_EQ(1, (tt110_trivial_copy_dispatch<tt110_fixtures::ImplicitTriv>(0)));
 }
 
 // CONTRACT: type_traits:A29
@@ -260,10 +260,10 @@ TEST(TypeTraitsCxx14TriviallyDefaultParity, TypeMembersAndFinalUserTypes)
     EXPECT_TRUE((::cxx14::true_type::value));
     EXPECT_FALSE((::cxx14::false_type::value));
     EXPECT_TRUE((::cxx14::integral_constant<int, 7>::value == 7));
-    EXPECT_EQ(7, ::cxx14::integral_constant<int, 7>::value);
+    EXPECT_EQ(7, (::cxx14::integral_constant<int, 7>::value));
     EXPECT_TRUE((::cxx14::is_same<::cxx14::is_trivial<tt110_fixtures::ImplicitTriv>::value_type,
                                   bool>::value));
-    EXPECT_EQ(sizeof(::cxx14::integral_constant<int, 7>::value), sizeof(int));
+    EXPECT_EQ((sizeof(::cxx14::integral_constant<int, 7>::value)), sizeof(int));
 
     /* final 用户类型：多态/平凡性/虚析构（1.1.10 C 轴 final 类型作实参）。 */
     EXPECT_TRUE((::cxx14::is_polymorphic<tt110_fixtures::FinalPoly>::value));
@@ -274,3 +274,5 @@ TEST(TypeTraitsCxx14TriviallyDefaultParity, TypeMembersAndFinalUserTypes)
     EXPECT_FALSE((::cxx14::has_virtual_destructor<tt110_fixtures::FinalTriv>::value));
     EXPECT_TRUE((::cxx14::is_standard_layout<tt110_fixtures::FinalTriv>::value));
 }
+
+}  // namespace

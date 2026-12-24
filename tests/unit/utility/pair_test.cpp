@@ -135,7 +135,7 @@ TEST(UtilityPair, Constructors)
 TEST(UtilityPair, TraitsConstraints)
 {
   // 类目标 is_default_constructible / is_constructible 的精确 trait 值在 C++14
-  // 档与本库 public trait 及 std 对拍（tests/cxx14/utility/utility_cxx14_std_parity_test.cpp）；
+  // 档与本库 public trait 及 std 对拍（tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp）；
   // C++98 侧只断言可实例化行为、转换探针与负向约束。
   cxx14::pair<int, host_string> defaulted;
   defaulted = cxx14::pair<int, host_string>(5, "y");
@@ -162,6 +162,16 @@ TEST(UtilityPair, TraitsConstraints)
   // 为 A&，const int& 不能绑定 int&）。
   EXPECT_FALSE((cxx14::is_constructible<
                 cxx14::pair<int&, int>, const int&, int>::value));
+
+  // #2 / K1（C++98 档残留边界）：C++98 无法表达函数模板默认实参约束，pair() 保持
+  // 无条件声明，故 is_default_constructible<pair<no_default,int>> 本库=1（std=0）。
+  // C++14 档已由约束化默认构造对齐 std（BUG-UTILITY-009 修复，见
+  // tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp 与负向
+  // neg_cxx14_pair_default_ctor_no_default_element.cpp）。
+  EXPECT_TRUE((cxx14::is_default_constructible<
+               cxx14::pair<utility_test::no_default, int> >::value));
+  EXPECT_TRUE((cxx14::is_default_constructible<
+               cxx14::pair<int&, int> >::value));
 }
 
 // CONTRACT: utility:7

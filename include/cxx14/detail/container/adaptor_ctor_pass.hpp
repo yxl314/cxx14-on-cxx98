@@ -20,12 +20,33 @@
 // `include/cxx14/tuple/tuple.hpp` 的 `__tuple_ctor_pass`、
 // `include/cxx14/error/system_error.hpp` 的 `__error_ctor_pass`。
 //
+// 1.1.10（A-CONTAINER-1.1.10-004，F2 收口）：默认构造改私有、仅对
+// `queue`/`stack`/`priority_queue` 友元开放（同 `__error_ctor_pass` 模式）：
+// 1.1.9 默认构造 public 时 `{}` 空花括号可值初始化该空类，使 9 种越权形态
+// （`queue(alloc, {})`、`queue(seq, alloc, {})`、`queue(copy, alloc, {})`、
+// `stack` 3 种、`priority_queue(cmp, cont, alloc, {})`、
+// `priority_queue(pq, alloc, {})`）仍被接受（C++14 / GCC 6.4 全拒）。私有默认
+// 构造后这些形态均被拒（§3 负向 `neg_cxx14_adapter_empty_brace_pass_argument.cpp`）；
+// 合法调用仍由省略实参或完整合法实参完成。拷贝构造保持公开：AppleClang 严格
+// C++98 要求按值传递默认实参的临时量具有可访问拷贝构造
+// （`-Wbind-to-temporary-copy`）；公开拷贝构造不开放 `{}` 越权（仍受私有默认
+// 构造约束）。
+//
 // 本头不导出任何公开 API，只被 queue.hpp / stack.hpp / priority_queue.hpp 包含。
 #ifndef CXX14_CONTAINER_ADAPTOR_CTOR_PASS_HPP
 #define CXX14_CONTAINER_ADAPTOR_CTOR_PASS_HPP 1
 
 namespace cxx14
 {
+
+// 前向声明（适配器定义在各自公开头；默认模板实参在那些定义处给出，此处不重复）。
+template<typename _Tp, typename _Sequence>
+class queue;
+template<typename _Tp, typename _Sequence>
+class stack;
+template<typename _Tp, typename _Sequence, typename _Compare>
+class priority_queue;
+
 namespace detail
 {
 namespace container
@@ -34,7 +55,16 @@ namespace container
 /** @brief 适配器分配器扩展构造的 SFINAE 默认实参载体（空类，仅用于约束）。 */
 struct __adaptor_ctor_pass
 {
+  __adaptor_ctor_pass(const __adaptor_ctor_pass &) { }
+
+ private:
   __adaptor_ctor_pass() { }
+  template<typename _Tp, typename _Sequence>
+  friend class ::cxx14::queue;
+  template<typename _Tp, typename _Sequence>
+  friend class ::cxx14::stack;
+  template<typename _Tp, typename _Sequence, typename _Compare>
+  friend class ::cxx14::priority_queue;
 };
 
 } // namespace container

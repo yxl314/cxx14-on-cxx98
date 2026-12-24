@@ -39,8 +39,11 @@
 //     形成“引用的引用”硬错）；C++98 等价见 detail::__pair_param。
 //   - 显式声明拷贝赋值（C++11 起非静态引用成员使隐式拷贝赋值被删除），按 std
 //     语义逐个赋值；拷贝/转换赋值、转换/二参构造按 _PCC* 约束做 SFINAE。
-//   - 默认构造保持 C++98 值初始化语义；C++11 的“元素默认可构造才参与重载”
-//     在 C++98 无法表达（C++98 语言边界）。
+//   - 默认构造：C++11+ 档对齐 GCC 6.4 `stl_pair.h:211-230` 的隐式/显式两条
+//     约束构造模板（元素既须可默认构造，隐式默认构造的才走非 explicit 重载）；
+//     元素不可默认构造时 pair 不可默认构造（SFINAE，`is_default_constructible`
+//     与 std 一致，GCC 15 上不再实例化元素默认构造硬错误）；C++98 档保留无
+//     约束值初始化（C++98 语言边界 K1）。
 //   - make_pair 按 C++14 __decay_and_strip 对 reference_wrapper<T> 解包为 T&。
 //   - tag 转发构造/赋值：C++14 pair(U1&&,U2&&) 与 pair& operator=(pair&&)
 //     的 C++98 载体（容器节点就地构造 pair<const K,V>、move-only 键/元素）；
@@ -564,6 +567,38 @@ struct __pair_tag_ctor_ok<const _Tp, false> : true_type
 {
 };
 
+#if CXX14_TT_CXX11
+/* 1.1.10：默认构造的隐式/显式双约束（GCC 6.4 `type_traits:1372-1399` 的
+   __is_implicitly_default_constructible + `stl_pair.h:211-230`）。
+   `{}` 初始化只对隐式默认构造可行；`const _Tp&` 绑定失败时 SFINAE 回退到
+   `__test(...)`。C++11+ 才可用（C++98 无变参/默认模板实参，见 K1）。 */
+template <typename _Tp>
+struct __pair_implicit_default_probe
+{
+  private:
+    template <typename _U1>
+    static void __helper(const _U1 &);
+
+    template <typename _U1>
+    static true_type __test(const _U1 &,
+                            decltype(__helper<const _U1 &>({})) * = 0);
+
+    static false_type __test(...);
+
+  public:
+    typedef decltype(__test(declval<_Tp>())) type;
+    static const bool value = type::value;
+};
+
+template <typename _Tp>
+struct __pair_implicitly_default_constructible
+    : integral_constant<bool,
+                        is_default_constructible<_Tp>::value
+                            && __pair_implicit_default_probe<_Tp>::value>
+{
+};
+#endif
+
 } // namespace detail
 
 template <typename _T1, typename _T2>
@@ -575,11 +610,34 @@ struct pair
     _T1 first;
     _T2 second;
 
-    /* 默认构造：保持 C++98 的“值初始化”语义。
-       C++11 的 SFINAE 约束（仅当元素默认可构造才参与重载）在 C++98 无法
-       表达——函数模板默认模板实参是 C++11 特性；条件默认实参则在 Clang
-       的 __is_constructible 下是硬错误。见文件头 “C++98 语言边界”。 */
+    /* 默认构造。
+       C++11+ 档按 GCC 6.4 `stl_pair.h:211-230` 的两条约束模板：
+         * 非 explicit：两元素均隐式默认构造可行（`{}` 可行）；
+         * explicit：两元素均可默认构造（`is_default_constructible`），但至少
+           一个不是隐式默认构造（典型：`explicit` 默认构造的元素）。
+       两者均不满足时本 pair 不可默认构造（SFINAE；元素不可默认构造时
+       `is_default_constructible<pair<...>>` = false 且不实例化元素默认构造）。
+       C++98 档无函数模板默认实参/`{}` 隐式判定，保留无约束值初始化
+       （C++98 语言边界 K1，见文件头与 docs/test-contract/utility.md §7.1）。 */
+#if CXX14_TT_CXX11
+    template <typename _U1 = _T1, typename _U2 = _T2,
+              typename enable_if<
+                  detail::__pair_implicitly_default_constructible<_U1>::value
+                      && detail::__pair_implicitly_default_constructible<_U2>::value,
+                  bool>::type = true>
     CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
+
+    template <typename _U1 = _T1, typename _U2 = _T2,
+              typename enable_if<
+                  is_default_constructible<_U1>::value
+                      && is_default_constructible<_U2>::value
+                      && !(detail::__pair_implicitly_default_constructible<_U1>::value
+                           && detail::__pair_implicitly_default_constructible<_U2>::value),
+                  bool>::type = false>
+    explicit CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
+#else
+    CXX14_DETAIL_CONSTEXPR pair() : first(), second() {}
+#endif
 
     /* 二参构造（GCC C++14: pair(const _T1&, const _T2&) + _ConstructiblePair
        约束；引用元素参数类型折叠为 A&，避免“引用的引用”硬错）。 */

@@ -7,15 +7,15 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`） |
-| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（438 行）、vector.hpp（4633 行）、deque.hpp（3913 行）、list.hpp（2409 行）、forward_list.hpp（2584 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-21 1.1.6 工作树 `wc -l` 实测，task-152 同步） |
+| 本文件范围 | `include/cxx14/container/` 下序列容器公开头 5 个：array.hpp（438 行）、vector.hpp（4644 行）、deque.hpp（3913 行）、list.hpp（2409 行）、forward_list.hpp（2584 行）；聚合头 `container.hpp`（75 行）另计（行数按 2026-12-24 1.1.10 工作树 `wc -l` 实测（vector.hpp 1.1.10 +11 行）） |
 | 标准依据 | C++14 `[container.requirements]` 23.2；`[array]` 23.3.2；`[deque]` 23.3.3；`[forwardlist]` 23.3.4；`[list]` 23.3.5；`[vector]` 23.3.6；`[vector.bool]` 23.3.7；cppreference C++14 对应页面；GCC 5.4/7.5 libstdc++ 公开头 |
-| 测试目录 | `tests/unit/container/`（**37 个 TU / 417 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 13 TU / 104 TEST（含 1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（6 个 TU / 32 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST）；`tests/negative/container/`（50 条负向用例，1.1.9 新增 4 条 `NEG-STD: c++14` 适配器旁路实参负向）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**38 个 TU / 420 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 14 TU / 107 TEST（1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST 之外，1.1.10 新增 `assoc_transparent_single_header_test.cpp` 3 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（7 个 TU / 42 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST；1.1.10 新增 `container_cxx14_type_attrs_test.cpp` 10 TEST）；`tests/negative/container/`（55 条负向用例，1.1.9 新增 4 条、1.1.10 新增 5 条 `NEG-STD: c++14`：2 条 `value_compare` 构造面 + 3 条适配器 `{}` 空花括号越权）；跨模块断言见 `tests/integration/` |
 | 分差依据 | `docs/API分析/06-container.md`；`docs/cxx14兼容说明.md` §3/§6 |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9 补记**：契约 136 行（A 106 / B 23 / C 7 / D 0）；`tests/unit/container/` 37 个 TU / 417 TEST；`tests/cxx14/container/` 6 个 TU / 32 TEST；负向 50 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；1.1.7 已修 unordered 空 final 类型 EBO（A-CONTAINER-1.1.7-001）并登记顺序容器 final 分配器为 B（见 §1.7、§11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.7 #130-#134 与 §12，负向 #16-#18）；1.1.9 完成声明/链接/ODR 与默认实参审查（P0 = 1：适配器分配器扩展构造旁路实参吸收，修复与负向在关联半区 `container-associative.md` §13/§3 #13；序列半区新增 A #135/#136 与 6-TEST 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp`+`_tu2.cpp`，无新 B、无新负向）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9/1.1.10 补记**：契约 139 行（A 108 / B 24 / C 7 / D 0）；`tests/unit/container/` 38 个 TU / 420 TEST；`tests/cxx14/container/` 7 个 TU / 42 TEST；负向 55 条；1.1.6 已修 array constexpr、get noexcept 与 min/max constexpr（见 `docs/验证/1.1.6/container.md`）；1.1.7 已修 unordered 空 final 类型 EBO（A-CONTAINER-1.1.7-001）并登记顺序容器 final 分配器为 B（见 §1.7、§11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.7 #130-#134 与 §12，负向 #16-#18）；1.1.9 完成声明/链接/ODR 与默认实参审查（P0 = 1：适配器分配器扩展构造旁路实参吸收，修复与负向在关联半区 `container-associative.md` §13/§3 #13；序列半区新增 A #135/#136 与 6-TEST 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp`+`_tu2.cpp`，无新 B、无新负向）；1.1.10 完成类型/成员/模板属性审查（P0 = 2：① `vector<int>::iterator`/`const_iterator` 迭代器非字面类型（GCC 6.4 `__normal_iterator` 构造 constexpr）→ 4 处构造补 `CXX14_DETAIL_CONSTEXPR`（#137）；② 适配器 `{}` 空花括号越权由关联半区 `__adaptor_ctor_pass` 默认构造私有+友元收口（见 `container-associative.md` §13/#43 注记/负向 #14-#16）；另新增 A #138 序列类型属性表、B #139 `vector<bool>` 位迭代器/reference 与 `list` 标准布局边界登记；负向 #14-#16 共 5 条 C++14（两条 `value_compare` + 三条适配器 `{}`，新增于负向清单）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | 判定口径 | **A** = 与 C++14 std 语义等价；**B** = 有边界近似（写明边界）；**C** = C++98 不可诚实模拟（不提供）；**D** = 标准已废弃/移除（不提供）。C/D 类用负向测试证明「真的没有」 |
 
-**A/B/C/D 计数**：A 类 106 行、B 类 23 行、C 类 7 行、D 类 0 行（共 136 行）。
+**A/B/C/D 计数**：A 类 108 行、B 类 24 行、C 类 7 行、D 类 0 行（共 139 行）。
 
 ## 1. 接口契约表
 
@@ -265,12 +265,24 @@
 | 135 | 序列半区命名空间/可见性/链接/ODR：公开自由函数（`operator==/!=/</<=/>/>=`、`swap`、`get`）、成员模板（`emplace` 0~8 元、`insert`/`assign` 等）、默认分配器 `cxx14::container::allocator`、`array::get`/`vector::push_back`/`size` 的 inline 实体 | A（1.1.9 审查） | [container.requirements] 23.2；[array] 23.3.2；[vector] 23.3.6；C++14 [basic.def.odr] 3.2；GCC 6.4 `bits/stl_vector.h` 等 | 公开 inline 函数/函数模板/类模板成员在两 TU 各自 odr-use（取址+调用）后：主程序比较函数指针/成员指针相等（单一实体地址）、无重复强符号、无未定义符号；默认分配器为 `cxx14::container::allocator<T>` 同一实体；`array::get`、`vector::push_back/size`、比较运算符、`swap` 均跨 TU 可调用且地址一致 | 无 B 边界：本库全部 inline 定义（无 `extern template`/显式实例化/匿名命名空间）；`detail/container/hashtable_policy.hpp` 的 `__prime_list`（`const` 数组）为内部链接、`__fast_bkt` 为局部 static，均不泄漏为强符号；GCC 6.4 `_Prime_rehash_policy::_M_next_bkt` 在 `src/hashtable_c++0x.cc` 非 inline 定义，本库按 `inline` 头文件实现（header-only 约定） | `tests/cxx14/container/container_cxx14_linkage_test.cpp:TEST(ContainerLinkage, InlineFunctionTemplatesShareOneAddressAcrossTUs)`、`AddressTableEntriesAreCallableAcrossTus` |
 | 136 | 序列半区默认实参与构造签名：`vector(size_type)` / `vector(size_type, const allocator_type&)`、`deque`/`list`/`forward_list` 对应构造、`resize(n)` 与 `resize(n, value)`、`vector(n, value, alloc)`、`insert` 默认实参、`assign(n, value)` 等 | A（1.1.9 审查） | [vector] 23.3.6.2；[deque] 23.3.3.2；[list] 23.3.5.2；[forwardlist] 23.3.4.2；GCC 6.4 C++14 分支（`vector(size_type n, const allocator_type& a = allocator_type())` 等） | 与 GCC 6.4 C++14 分支逐项对齐：`resize(n)` / `resize(n, value)` 为两个重载（`value_type()` 默认实参不暴露第二参数默认形态）；`vector(size_type)` 与 `vector(size_type, allocator)`、`deque`/`list` 同形（`explicit` 保持）；默认实参（`deque(n, value)` 的 `value_type()`、`forward_list(n, alloc)` 等）跨 TU 语义一致（两 TU 构造结果相同、`size`/内容一致）；`vector<bool>::insert(pos, bool = bool())` 默认实参与 GCC 6.4 `stl_bvector.h` 同形 | 无 B 边界：与 GCC 6.4 的差异仅 C++98 兼容分支（GCC C++14 分支已分拆为多载，本库同样分拆）；`vector(size_type n, const allocator_type&)` 与 GCC 6.4 的 `vector(size_type n, const allocator_type& a = allocator_type())` 在 C++14 可观察等价（后者调用 `vector(n, value_type(), a)` 语义） | `tests/cxx14/container/container_cxx14_linkage_test.cpp:TEST(ContainerLinkage, DefaultArgumentsAreConsistentAcrossTus)`；既有 `unit/container/seq_*` 正向与 `neg_sequence_*` 负向 |
 
+### 1.9 1.1.10 类型/成员/模板属性与 GCC 6.4 对拍（A/B 类新增）
+
+> 依据：`接口属性审查范围.md` §7（1.1.10 类型/成员/模板属性专章）；`docs/1.1.10计划书.md`；GCC 6.4 基线
+> `bits/stl_vector.h`、`bits/stl_deque.h`、`bits/stl_array.h`、`bits/stl_bvector.h`、`bits/stl_iterator.h`、`bits/c++config.h`；
+> 宿主 libstdc++ 15 对照；完整报告见 `docs/验证/1.1.10/container.md`。序列半区公开头仅改 `vector.hpp`（P0-2）。
+
+| # | 接口/用法 | 类 | 标准依据 | 口径 | 边界 / 备注 | 测试锁定 |
+|---|---|---|---|---|---|---|
+| 137 | `vector<T>::iterator`/`const_iterator` 字面类型与常量构造：默认构造与 `explicit` 单参构造为 `constexpr`（`constexpr vector<int>::iterator it;` / `constexpr iterator it(ptr);` 可常量求值） | A（1.1.10 修复，P0-2） | [vector.overview] 23.3.6；[iterator.requirements] 24.2；GCC 6.4 `bits/stl_iterator.h:757-760`（`__normal_iterator` 默认/`explicit` 构造带 `_GLIBCXX_CONSTEXPR`=C++11 起 `constexpr`；转换构造非 constexpr） | `CXX14_DETAIL_CONSTEXPR` 仅加在 `__normal_iterator` 默认构造与 `explicit` 单参构造（`vector.hpp` 通用与 const 特化共 4 处），转换构造保持非 constexpr；`vector<int>::iterator`/`const_iterator` 在 C++14 下 `is_literal_type`=1、`is_trivially_copyable`=1、`is_standard_layout`=1、`sizeof`=8、`is_default_constructible`=1，与 GCC 6.4/宿主一致；`vector<bool>::iterator`、`deque`/`list`/`forward_list`/`map`/`unordered_*` 迭代器保持非字面类型（GCC 6.4 无 constexpr 构造）；C++98 模式 `CXX14_DETAIL_CONSTEXPR` 为空（无回归） | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible)`；既有 `unit/container/` 迭代器测试 |
+| 138 | 序列容器公开类型属性表：`vector`/`deque`/`list`/`forward_list` 的 `is_trivial`/`is_trivially_copyable`/`is_standard_layout`/`is_literal_type`/`is_empty`/`is_default_constructible`/`is_copy_constructible`/`sizeof` 与 GCC 6.4 头基线逐项对拍 | A（1.1.10 审查） | [container.requirements] 23.2；[vector.overview] 23.3.6；[deque.overview] 23.3.3；[list.overview] 23.3.5；[forwardlist.overview] 23.3.4；GCC 6.4 `bits/stl_vector.h:360+`、`bits/stl_deque.h:548+`、`bits/stl_list.h:503+`、`bits/forward_list.h:282+`；`-nostdinc++ -isystem third_party/gcc-6.4/include/c++/6` 直测 | `vector<int>`/`deque<int>`/`forward_list<int>`：`0/0/1/0/0/1/1`；`list<int>`：`0/0/1/0/0/1/1`（其布局差异见 #139）；`array<int,3>`：`1/1/1/1/0/1/1`、`sizeof`=12；`array<int,0>`：`1/1/1/1/0/1/1`、`sizeof`=1；`deque`/`vector` `sizeof` 与 GCC 6.4 对拍（容器对象大小属实现定义，按 GCC 6.4 锁定，宿主 libstdc++ 15 若不同不随漂移） | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, SequenceTypeAttributesMatchGcc64Baseline)` |
+| 139 | `vector<bool>` 位迭代器/`reference` 与 `list` 标准布局边界：`vector<bool>::iterator`/`const_iterator` 非字面类型；`vector<bool>::reference` 默认构造在 GCC 6.4/本库为真（宿主 libstdc++ 15 为假）；`list<int>` `is_standard_layout`=1、`sizeof`=16（GCC 6.4 为 0/24、宿主为 0/24） | B（1.1.10 登记） | [vector.bool] 23.3.7；C++14 [class.prop] 9；GCC 6.4 `bits/stl_bvector.h:70-78`、`bits/stl_list.h:323-350/503`；宿主 libstdc++ 15 对照 | `vector<bool>::iterator`/`const_iterator`：`is_literal_type`=0、`is_trivially_copyable`=1、`is_standard_layout`=1、`is_default_constructible`=1、`sizeof`=16（与 GCC 6.4/宿主一致）；`vector<bool>::reference`：`is_literal_type`=0、`is_trivially_copyable`=1、`is_standard_layout`=1、`is_trivially_default_constructible`=0、`is_default_constructible`=1（锁 GCC 6.4 `_Bit_reference() noexcept`，宿主 15 移除该默认构造 → 不随宿主漂移、不作标准承诺）；`list<int>`：本库 `_List_node_base` 仅两指针且直接嵌入 `_List_base::_List_impl`（`list.hpp:304/527-531`）→ SL=1、16B；GCC 6.4 `_List_impl` 继承 `_Node_alloc_type` 且含 `_List_node<size_t>` 哨兵 → SL=0、24B；布局/标准布局为可观察表示差异、非接口语义，不修（改布局会破坏节点基类复用/EBO 与既有 ABI），如实登记为 B，标准可观察语义（遍历/size/splice/reverse）不受影响 | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, VectorBoolIteratorAndReferenceBoundaries)`、`ListStandardLayoutBoundaryIsImplementationDefined` |
+
 ## 2. oracle 双标准差分清单
 
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单
+## 3. 负向测试清单（55 条；全模块 55 条，g++ 15.2 / clang++ 22.1 均 55/55 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -294,7 +306,7 @@
 | 18 | vector tag 移动插入（容量富余路径）不支持 >256 对齐元素（B 类边界；1.1.8 新增） | `neg_sequence_vector_move_insert_over_256_align.cpp` | 同上（`incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template`） | 编译失败 |
 
 运行：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
-实际结果：**总计 50 项，FAIL 0 项**（g++ 15.2 与 clang++ 22.1 均 50/50 PASS；本节序列半区负向 18 条全部编译失败且命中措辞无关正则；1.1.7 的 4 条 final 分配器用例与 1.1.8 的 3 条 >256 对齐用例均为 `NEG-STD: c++14`；1.1.9 的 4 条适配器旁路实参负向属关联半区 §3 #13）。
+实际结果：**总计 55 项，FAIL 0 项**（g++ 15.2 与 clang++ 22.1 均 55/55 PASS；本节序列半区负向 18 条全部编译失败且命中措辞无关正则；1.1.7 的 4 条 final 分配器用例与 1.1.8 的 3 条 >256 对齐用例均为 `NEG-STD: c++14`；1.1.9 的 4 条适配器旁路实参负向与 1.1.10 的 5 条 `{}`/`value_compare` 用例属关联半区 §3 #13-#16，模块总数 50→55）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -417,3 +429,24 @@
   `detail/platform/**` 未改。
 
 > 不破坏声明：未改 §1.1–§1.6 既有行与 §1.7 #123-#134；仅新增 §1.8 #135-#136、§3 计数行、本节与 §0 计数。
+
+## 14. 1.1.10 类型/成员/模板属性审查补记（task-237）
+
+> 依据：`接口属性审查范围.md` §7（1.1.10 专章）；GCC 6.4 基线 `bits/stl_vector.h`、`bits/stl_deque.h`、
+> `bits/stl_list.h`、`bits/stl_array.h`、`bits/stl_bvector.h`、`bits/stl_iterator.h`、`bits/c++config.h`；
+> 宿主 libstdc++ 15 对照；报告 `docs/验证/1.1.10/container.md`。
+
+- **P0 = 1（序列半区，P0-2）**：`vector<int>::iterator`/`const_iterator` 非字面类型（GCC 6.4 `__normal_iterator`
+  默认构造与 `explicit` 单参构造为 `_GLIBCXX_CONSTEXPR`）；`vector.hpp` 4 处构造补 `CXX14_DETAIL_CONSTEXPR`
+  （`vector.hpp:362/364` 通用与 `:513/515` const 特化），转换构造保持非 constexpr（GCC 6.4 同）。
+- **A 新增（§1.9）**：#137 vector 迭代器字面类型与常量构造（P0-2 修复）；#138 序列容器公开类型属性表
+  与 GCC 6.4 逐项对拍。
+- **B 登记**：#139 `vector<bool>` 位迭代器/reference 与 `list<int>` 标准布局边界（`vector<bool>::reference`
+  默认构造锁 GCC 6.4；`list` SL=1/16B vs GCC 6.4 0/24B、不修只登记，标准语义不变）。
+- **负向**：序列半区无新增负向；container 负向 50→55（5 条均在关联半区 §3 #14-#16：`value_compare`
+  构造面 2 条、适配器 `{}` 空花括号 3 条）。
+- **未改**：`array`/`deque`/`list`/`forward_list`/`container.hpp` 未改；`vector.hpp` 仅 P0-2 的 4 处 `CXX14_DETAIL_CONSTEXPR`
+  与注释；`detail/container/**` 中适配器支撑头 `adaptor_ctor_pass.hpp` 归属容器适配器修复（见 `container-associative.md` §14）；
+  `detail/platform/**` 未改。跨模块 `functional/function_objects.hpp` 由 w118b-7 删除 9 个透明特化旧定义（见关联半区 §14）。
+
+> 不破坏声明：未改 §1.1–§1.8 既有行；仅新增 §1.9 #137-#139、§3 计数行、§14 与 §0 计数；1.1.6–1.1.9 既有 A/B/C/D 行零改动。

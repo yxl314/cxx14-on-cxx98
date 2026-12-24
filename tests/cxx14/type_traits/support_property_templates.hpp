@@ -30,6 +30,13 @@ struct tt110_da8
     static const int sum = A + B + C + D + E + F + G + H;
 };
 
+/* 0–4 元模板参数默认实参函数模板：取实例函数地址做跨 TU ODR 检查。 */
+template <typename A, typename B = int, typename C = long, typename D = short>
+int tt110_da4_fn()
+{
+    return static_cast<int>(sizeof(A) + sizeof(B) + sizeof(C) + sizeof(D));
+}
+
 /* 偏特化：主模板 + 3 个偏特化。 */
 template <typename T, typename U>
 struct tt110_ps
@@ -54,5 +61,25 @@ struct tt110_ps<const T, U>
 {
     static const int id = 3;
 };
+
+/* 静态数据成员的类外定义：gtest EXPECT_EQ 按 const& 取值会 odr-use。
+ * 与 libstdc++ integral_constant 同形（契约 A31 ODR 边界）。 */
+template <int I, int J, int K>
+const int tt110_da3<I, J, K>::value;
+
+template <int A, int B, int C, int D, int E, int F, int G, int H>
+const int tt110_da8<A, B, C, D, E, F, G, H>::sum;
+
+template <typename T, typename U>
+const int tt110_ps<T, U>::id;
+
+template <typename T>
+const int tt110_ps<T, T>::id;
+
+template <typename T, typename U>
+const int tt110_ps<T*, U>::id;
+
+template <typename T, typename U>
+const int tt110_ps<const T, U>::id;
 
 #endif  // CXX14_TESTS_CXX14_TYPE_TRAITS_SUPPORT_PROPERTY_TEMPLATES_HPP

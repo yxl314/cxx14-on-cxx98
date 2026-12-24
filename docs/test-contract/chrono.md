@@ -10,11 +10,11 @@
 | 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1292 行）、`include/cxx14/chrono/ratio.hpp`（729 行）；共 **2** 个公开头（排除 `detail/`；合计 2021 行） |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/04-chrono.md`（57 项：A43/B12/C2/D0）、`docs/cxx14兼容说明.md` §10 |
-| 测试目录 | `tests/unit/chrono/`（12 个主 TU + 2 个辅助 TU / 93 个 TEST）；`tests/cxx14/chrono/`（7 个 TU / 30 个 TEST）；`tests/negative/chrono/`（28 条负向用例）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步；task-160 按当前树实测同步测试行号/计数与 GCC 6.4 基准口径）+ 1.1.7 virtual/override/final 属性审查（task-171 同步 cxx14 5 TU / 21 TEST、负向 20 条，见 §14）+ 1.1.8 标准属性/对齐/TLS 审查（task-189 同步 cxx14 6 TU / 26 TEST、负向 23 条、契约 59 行 A40/B9/C9/D1，见 §15）+ 1.1.9 声明与链接审查（task-225 同步 cxx14 7 TU / 30 TEST、负向 28 条、B-1..B-3 边界，见 §16）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8 复核报告见 `docs/验证/1.1.6/chrono.md`、`docs/验证/1.1.7/chrono.md`、`docs/验证/1.1.8/chrono.md` |
-| 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§13）+ 1.1.7 virtual/override/final 属性审查（§14；task-171，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（§15；task-189，P0=0、库文件 0 改动）+ 1.1.9 声明与链接审查（§16；task-225，P0=0、库文件 0 改动；新增 cxx14 1 TU / 4 TEST、负向 5 条、B-1..B-3 登记）**：契约 59 行（A 40 / B 9 / C 9 / D 1）；公开头 `chrono.hpp` 1292 行 / `ratio.hpp` 729 行；`tests/unit/chrono/` 12 个主 TU + 2 个辅助 TU / 93 TEST；`tests/cxx14/chrono/` 7 个 TU / 30 TEST；负向 28 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
+| 测试目录 | `tests/unit/chrono/`（13 个主 TU + 2 个辅助 TU / 98 个 TEST）；`tests/cxx14/chrono/`（8 个 TU / 36 个 TEST）；`tests/negative/chrono/`（30 条负向用例）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步；task-160 按当前树实测同步测试行号/计数与 GCC 6.4 基准口径）+ 1.1.7 virtual/override/final 属性审查（task-171 同步 cxx14 5 TU / 21 TEST、负向 20 条，见 §14）+ 1.1.8 标准属性/对齐/TLS 审查（task-189 同步 cxx14 6 TU / 26 TEST、负向 23 条、契约 59 行 A40/B9/C9/D1，见 §15）+ 1.1.9 声明与链接审查（task-225 同步 cxx14 7 TU / 30 TEST、负向 28 条、B-1..B-3 边界，见 §16）+ 1.1.10 标准属性域审查（task-245 同步 cxx14 8 TU / 36 TEST、unit 13 主 TU / 98 TEST、负向 30 条、契约 61 行 A41/B10/C9/D1，见 §17）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8/1.1.9/1.1.10 复核报告见 `docs/验证/1.1.6/chrono.md`、`docs/验证/1.1.7/chrono.md`、`docs/验证/1.1.8/chrono.md`、`docs/验证/1.1.9/chrono.md`、`docs/验证/1.1.10/chrono.md` |
+| 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§13）+ 1.1.7 virtual/override/final 属性审查（§14；task-171，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（§15；task-189，P0=0、库文件 0 改动）+ 1.1.9 声明与链接审查（§16；task-225，P0=0、库文件 0 改动；新增 cxx14 1 TU / 4 TEST、负向 5 条、B-1..B-3 登记）+ 1.1.10 标准属性域审查（§17；task-245，P0=0、库文件 0 改动；新增 cxx14 1 TU / 6 TEST、unit 1 主 TU / 5 TEST、负向 2 条、B-1..B-3 登记）**：契约 61 行（A 41 / B 10 / C 9 / D 1）；公开头 `chrono.hpp` 1292 行 / `ratio.hpp` 729 行；`tests/unit/chrono/` 13 个主 TU + 2 个辅助 TU / 98 TEST；`tests/cxx14/chrono/` 8 个 TU / 36 TEST；负向 30 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 40 行、B 类 9 行（#9、#11、#36 为 B/C 按 B 计、#51、#56、#57–#60）、C 类 9 行（#45–#50、#52–#54）、D 类 1 行（#55），共 **59 行**（§1 编号沿用上游清单，跳号 #40；#57–#60 为 1.1.8 标准属性/对齐/TLS 边界登记）。
+**A/B/C/D 计数**：A 类 41 行（含 #62）、B 类 10 行（#9、#11、#36 为 B/C 按 B 计、#51、#56、#57–#61）、C 类 9 行（#45–#50、#52–#54）、D 类 1 行（#55），共 **61 行**（§1 编号沿用上游清单，跳号 #40；#57–#60 为 1.1.8 标准属性/对齐/TLS 边界登记；#61/#62 为 1.1.10 类型/成员/模板属性审查的 B 边界与 A 矩阵）。
 
 **模块性质（覆盖率口径关键）**：chrono 是「模板 + 少量运行期时钟」混合模块。公开头里的
 `ratio` 四则/比较、`duration`/`time_point` 算术、`common_type` 特化全部是编译期模板；
@@ -127,6 +127,8 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 | 58 | `chrono` 的公开 TLS API 与内部 TLS 载体 | B（不提供/无载体） | [time.clock]；[basic.link] | 标准 `[time]` 未要求任何 TLS 公开接口 → 本库不提供公开 TLS API（公开头无 `thread_local` 声明）；内部无 TLS 载体（`chrono.hpp`/`ratio.hpp` 零 `thread_local`/`pthread_key`/`FlsAlloc` 引用；时钟为无状态空类型，见 #60）；用户 `thread_local` 可正常承载 chrono 对象：逐线程隔离、布局不变 | `...:TEST(ChronoAttrAlignTlsCxx14, ThreadLocalChronoObjectsArePerThread)`；负向 `neg_chrono_clock_stateless_empty.cpp` | `[x]` |
 | 59 | `duration`/`time_point` 布局与对齐（含 over-aligned rep 与 i386 ABI） | B（实现定义，锁 GCC 6.4） | [time.duration]/[time.point]；[basic.align] | 单数据成员直存：`alignof(duration<R>)==alignof(R)`、`sizeof(duration<long long>)==sizeof(long long)`，`time_point<Clock,D>` 同理；over-aligned rep（32/64/128）对齐自然传播、无对齐桶上限；i386 `alignof(long long)==4`、`sizeof(long long)==8`（与宿主 std 对拍一致）；`duration`/`time_point` 标准布局且可平凡复制 | `...:TEST(ChronoAttrAlignTlsCxx14, DurationTimePointAlignmentPropagation)`；负向 `neg_chrono_duration_natural_align.cpp` | `[x]` |
 | 60 | `system_clock`/`steady_clock`/`high_resolution_clock`/`ratio` 空类型布局与无状态 | B（实现定义，锁 GCC 6.4） | [time.clock]；[ratio] | 均为空类型（`is_empty`，`size==1`/`align==1`）：无数据成员、无内部同步/TLS 状态；`high_resolution_clock` 别名 `system_clock`（GCC 6.4 `chrono:777`）；`ratio<N,D>` 同为单空类型 | `...:TEST(ChronoAttrAlignTlsCxx14, StatelessEmptyClocksAndRatio)`；负向 `neg_chrono_clock_stateless_empty.cpp` | `[x]` |
+| 61 | 类型属性/构造性/布局边界（1.1.10）：`duration` 默认构造保持用户提供；cv 限定 rep 的 `duration` 可默认构造；时钟与 `ratio*` 类均非聚合（1.1.10 新增 B 边界，继承 #11/#59/#60） | B（实现定义/已登记，锁 GCC 6.4 与 std 强制面） | [time.duration]/[time.point]/[time.clock]/[ratio]；[meta.unary.prop] | ① `duration` 默认构造为用户提供 `duration() : __r()`（B #11 兼容 C++98 零初始化 rep）→ `is_trivial`/`is_trivially_default_constructible`/`is_nothrow_default_constructible` 为 false，GCC 6.4（`constexpr duration() = default;`）与宿主 std C++14 为 true；② `duration<const int>`/`<const volatile int>`/`<const double>` 于本库 `is_default_constructible` 为 true（rep 仅用于成员/算术，未收紧 cv 限定），宿主 std 为 false；`duration<volatile int>` 两者皆 true；③ `system_clock`/`steady_clock`/`high_resolution_clock` 继承 `__clock_steady_flag`、`ratio_add/subtract/multiply/divide` 与 `ratio_equal/not_equal/less/...` 继承 `integral_constant` 或 `__ratio_*` 基类 → 非聚合（GCC 6.4 C++14 为聚合）；C++14 标准无 `is_aggregate` 可观察面，仅内置探针登记；④ 其余 700 项类型属性矩阵（trivial/standard-layout/literal/empty/polymorphic/final/constructible/assignable/noexcept/sizeof/alignof）与宿主 std 一致 | `tests/cxx14/chrono/chrono_cxx14_type_attr_matrix_test.cpp:TEST(ChronoTypeAttrCxx14, DurationDefaultCtorTrivialityBoundary)`、`...:TEST(ChronoTypeAttrCxx14, CvRepConstructibilityBoundary)`、`...:TEST(ChronoTypeAttrCxx14, ClockAndRatioLayoutBoundary)`；负向 `neg_chrono_duration_triviality_boundary.cpp`、`neg_chrono_duration_cv_rep_std_boundary.cpp`（§3.2 #29/#30） | `[x]` |
+| 62 | 公开类型属性、成员 typedef/常量、默认模板实参与 SFINAE 边界矩阵（1.1.10） | A（语义等价；除 #61 三项边界） | [time.duration]/[time.point]/[time.clock]/[ratio]/[meta.trans.other]；[temp.arg]/[temp.deduct] | 700 项类型属性矩阵 + 成员/默认实参/转换边界与 GCC 6.4 及宿主 std（g++ 15.2 / clang++ 22.1，C++14）穷举对拍一致：`duration`/`time_point`/时钟/`ratio`/`ratio_*`/`duration_values`/`treat_as_floating_point` 的 trivial/standard-layout/literal/empty/polymorphic/final/sizeof/alignof、成员 typedef（`rep`/`period`/`duration`/`time_point`/`clock`/`duration_type` 等）、静态成员（`is_steady` 的 `const bool` 类型、`num`/`den`）、默认模板实参（`duration<_Rep, ratio<1>>`、`time_point<_Clock, typename _Clock::duration>`、各时钟默认 duration、`ratio_add` 等）、`common_type` 2 元 duration/time_point、构造/转换/赋值 `is_constructible`/`is_convertible` 边界（非等价 rep、不同 period、跨时钟 time_point）、`declval` 可用性 | `tests/cxx14/chrono/chrono_cxx14_type_attr_matrix_test.cpp:TEST(ChronoTypeAttrCxx14, PublicTypeAttributeMatrix)`、`...:TEST(ChronoTypeAttrCxx14, DefaultTemplateArgumentsAndMemberTypes)`、`...:TEST(ChronoTypeAttrCxx14, SfinaeAndConversionBoundaries)`；`tests/unit/chrono/type_member_test.cpp:TEST(ChronoTypeMemberCxx98, DefaultTemplateArguments)`、`...:TEST(ChronoTypeMemberCxx98, RatioMembersAndArithmetic)`、`...:TEST(ChronoTypeMemberCxx98, DurationTimePointMembers)`、`...:TEST(ChronoTypeMemberCxx98, ClockMembersAndSteadyConstants)`、`...:TEST(ChronoTypeMemberCxx98, HelperTraitsAndLayout)` | `[x]` |
 
 **task-21（chrono 狩猎修复，2026-12-07）补充登记**（不改标准语义，仅显式化/防御）：
 - **#35/#56 精度口径显式化（B 类实现定义，不改实现）**：POSIX `system_clock::now()`
@@ -155,8 +157,8 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 属平台实现边界而非库缺陷；极值等待（`wait_until`/`wait_for`）语义见 `concurrency.md`
 §7.2，且 32 位下**宿主 std 的极值等待行为不是合格差分 oracle**（同报告 §3-S2）。
 
-> A 类 40 行 / B 类 9 行（#9、#11、#36 为 B/C 按 B 计、#51、#56、#57–#60）/ C 类 9 行 / D 类 1 行；
-> 合计 **59** 条接口行（§1 编号沿用上游清单，跳号 #40；#57–#60 为 1.1.8 标准属性/对齐/TLS 边界登记）。与 `docs/API分析/04-chrono.md` 的 57 项矩阵一一对应（另加本库实现提供项：
+> A 类 41 行 / B 类 10 行（#9、#11、#36 为 B/C 按 B 计、#51、#56、#57–#61）/ C 类 9 行 / D 类 1 行；
+> 合计 **61** 条接口行（§1 编号沿用上游清单，跳号 #40；#57–#60 为 1.1.8 标准属性/对齐/TLS 边界登记；#61/#62 为 1.1.10 类型/成员/模板属性审查）。与 `docs/API分析/04-chrono.md` 的 57 项矩阵一一对应（另加本库实现提供项：
 > ODR 定义、能力宏、用户宏保留），C++17 项单列为 D 行。
 >
 > **平台层内部注记（不属公开契约/跨平台测试矩阵）**：`CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY`
@@ -184,6 +186,7 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 | `odr_test.cpp` | #2、#36、#38 | 取 `&ratio<1,2>::num/den`、`&ratio_add<…>::num`、`&system_clock::is_steady`、`&steady_clock::is_steady`、绑定 const 引用、多 TU 链接（本 TU 即多 TU 链接面之一）；`-O0` 证据见 §5 |
 | `user_macro_test.cpp` | #41 | 用户 `#define noexcept throw()`/`#define constexpr const` → include 聚合头后宏仍可用（`#ifdef` 断言 + 宏语义可用性编译）；未定义时 include 后不残留 |
 | `headers_hygiene_test.cpp` | #41（无用户宏分支）+ 聚合头自足性 | 先 include 聚合头再 include gtest；`constexpr`/`noexcept` 无残留；ratio/duration/time_point/clock 公开面单头可用 |
+| `type_member_test.cpp` | #62、#61（C++98 侧成员/默认实参/布局） | 默认模板实参、ratio 成员与四则别名 `::type/::num/::den` 用法、duration/time_point 成员与默认/转换构造约束、时钟成员与 `is_steady` 静态常量、`treat_as_floating_point`/`duration_values`/`common_type` 最小集（5 TEST；C++98 严格档） |
 | `oracle_contract_test.cpp` | §2 组 1（跨契约） | 124 项 oracle 逐项名/值比对（表规模哨兵 ≥100）+ 4 个关键点显式双向核对 |
 
 ### 3.2 负向用例（`tests/negative/chrono/`，必须编译失败 + NEG-EXPECT 措辞无关正则）
@@ -217,10 +220,12 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 | 26 | 1.1.9 声明边界（B-1）：`time_point` 无 `(time_point, int)` 构造（#28） | `neg_chrono_time_point_ctor_second_arg_int.cpp` | `no matching function\|no matching constructor\|no viable constructor\|cannot convert` |
 | 27 | 1.1.9 声明边界：跨 clock `time_point` 转换构造拒绝（#28/#48） | `neg_chrono_time_point_cross_clock_ctor.cpp` | `no matching function\|no matching constructor\|no viable constructor\|cannot convert\|conversion from` |
 | 28 | 1.1.9 声明边界：`duration_cast` 无目标类型调用不存在（#19/#47） | `neg_chrono_duration_cast_without_target.cpp` | `no matching function\|no match for\|candidate template ignored\|requires explicit template arguments` |
+| 29 | 1.1.10 类型属性边界（B #61 / B-3）：`duration` 默认构造保持用户提供（非平凡）；若平凡化（`= default`）则本用例编译通过而失败 | `neg_chrono_duration_triviality_boundary.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` |
+| 30 | 1.1.10 类型属性边界（B #61 / B-1）：`duration<const int>` 在本库可默认构造（区别于宿主 std 收紧）；若收紧为拒绝 cv rep 则本用例编译通过而失败 | `neg_chrono_duration_cv_rep_std_boundary.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` |
 
 > `neg_duration_mod_float_rep.cpp` 与 `neg_common_type_*` 属登记边界（B/C），拒绝原因不是
 > “本库没实现”，而是 C++98 的 SFINAE/硬错误差异；正则同时接受诊断路径。
-> 1.1.6/1.1.7/1.1.8 复核时 `tests/negative/chrono/` 共 **23 条**负向用例（既有 18 条 + 1.1.7 新增 2 条无多态证据 + 1.1.8 新增 3 条属性/对齐/TLS 证据，见上表 #17/#18、#19–#21）；1.1.9 新增 5 条声明边界（#24–#28），共 **28 条**，全部 `run_negative_tests.py --module chrono` PASS（见 §9、§14、§15、§16）。
+> 1.1.6/1.1.7/1.1.8 复核时 `tests/negative/chrono/` 共 **23 条**负向用例（既有 18 条 + 1.1.7 新增 2 条无多态证据 + 1.1.8 新增 3 条属性/对齐/TLS 证据，见上表 #17/#18、#19–#21）；1.1.9 新增 5 条声明边界（#24–#28），共 **28 条**；1.1.10 新增 2 条类型属性边界（#29/#30），共 **30 条**，全部 `run_negative_tests.py --module chrono` PASS（两编译器，见 §9、§14、§15、§16、§17）。
 > `CXX14_CHRONO_HAS_STEADY_CLOCK=0` 裁剪档、`#error` 型拒绝（`=1` 且无单调源）与
 > `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` 钩子均属平台/构建配置边界，按铁面测试规范
 > 不进入 `tests/`（不写能力宏/平台宏测试）；`#error` 文本由平台层实现评审保证。
@@ -241,15 +246,15 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 
 ## 6. 完成核对清单
 
-- [x] 公开头逐接口列尽（`chrono.hpp`+`ratio.hpp`，59 行契约：A40/B9/C9/D1；`check_contract_refs.py --module chrono` A/B 行 49 PASS）
-- [x] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例（28 条，`run_negative_tests --module chrono --gate` 28/28 PASS）
+- [x] 公开头逐接口列尽（`chrono.hpp`+`ratio.hpp`，61 行契约：A41/B10/C9/D1；`check_contract_refs.py --module chrono` A/B 行 51 PASS）
+- [x] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例（30 条，`run_negative_tests --module chrono --gate` 30/30 PASS）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include —— `test_purity --module chrono --gate` PASS）
 - [x] oracle 双标准差分：历史记录见 §2（测试重写后已移除，当前证据以契约标记对账承担）
-- [x] 负向用例 28 条编译失败且 NEG-EXPECT 命中（28/28 PASS）
+- [x] 负向用例 30 条编译失败且 NEG-EXPECT 命中（30/30 PASS）
 - [ ] `coverage_report.py --module chrono --gate` PASS（历史基线；1.1.6 复核未重跑覆盖率，以 lead 集成门禁为准）
 - [x] mutation KILLED 证据（§5.2 历史存档）
 - [x] 六机 ≥4 机编译+运行全绿（§9 历史记录；1.1.6 未重跑六机）
-- [x] `ctest -R chrono` 全绿（21 个：12 unit + 2 integration + 7 cxx14；`-L cxx14_module_chrono` 只含其中 18 个 unit+cxx14，2 个 integration 标签为 `cxx14_integration`/`cxx14_timing`）；`test_purity` 全绿 —— 1.1.8 复核（worker w118b-7 独立构建 `/tmp/w118b-7/cmake-build`）：chrono 20/20 PASS；`test_purity` PASS；全量 ctest 以 lead 集成为准
+- [x] `ctest -R chrono` 全绿（1.1.10 复核 23/23 PASS：13 unit + 2 integration + 8 cxx14；`-L cxx14_module_chrono` 含其中 21 个 unit+cxx14，2 个 integration 标签为 `cxx14_integration`/`cxx14_timing`；历史 1.1.8 为 21 个：12 unit + 2 integration + 7 cxx14）；`test_purity` 全绿 —— 1.1.8 复核（worker w118b-7 独立构建 `/tmp/w118b-7/cmake-build`）：chrono 20/20 PASS；`test_purity` PASS；全量 ctest 以 lead 集成为准
 
 ## 9. 六机验证记录（被测提交 `43d694c`；库内容与 `feat/test-rewrite` `eafcdaa` 同一）
 
@@ -427,3 +432,84 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 ### 16.5 门禁与验证
 
 - 以报告 `docs/验证/1.1.9/chrono.md` §7 的真实命令输出为准（负向 28/28 两编译器；cxx14 7 TU / 30 TEST 两编译器严格档；`-m32` 抽测；`test_purity --module chrono --gate`；`check_contract_refs --module chrono`；独立 CMake/Ninja `ctest -R chrono`）。
+
+## 17. 1.1.10 标准属性域（类型 / 成员 / 模板属性）审查（task-245，worker w118b-4）
+
+审计范围：chrono 2 个公开头（`include/cxx14/chrono/chrono.hpp` 1292 行、`include/cxx14/chrono/ratio.hpp` 729 行），
+按 `接口属性审查范围.md` §7 的 1.1.10「类型 / 成员 / 模板属性」口径：公开类型属性（trivial / standard-layout /
+aggregate / literal / empty / polymorphic / final / constructible / assignable / noexcept / sizeof / alignof）、
+成员 typedef 与成员常量、默认模板实参与偏特化、构造/转换 SFINAE 边界。基准为本地 GCC 6.4
+（`third_party/gcc-6.4/include/c++/6/{chrono,ratio}` 与 `bits/`），宿主 `::std`（g++ 15.2 / clang++ 22.1，`-std=c++14`）
+仅作标准强制可观察语义补充，实现定义项锁 GCC 6.4；1.1.6–1.1.9 既有结论不重开（B 边界沿用 #11 / #26 / #36 / #57–#60）。
+
+### 17.1 结论（P0 = 0；P1 = 0；P2 = 3）
+
+- **P0 = 0**：公开头零改动（`chrono.hpp` / `ratio.hpp` / `detail/platform/**` 均未改）。外部探针 700 项类型/成员/模板属性
+  矩阵与宿主 std 对拍（g++ 15.2 与 clang++ 22.1 独立编译运行；仓库内矩阵测试 592 项运行时对拍）仅 3 类差异，
+  全部为已登记或本轮新登记 B 边界：
+  ① `duration` 默认构造用户提供 → 非平凡/非平凡默认构造/非 noexcept 默认构造（沿用 #11，B-3）；
+  ② cv 限定 rep 的 `duration<const int>` / `<const volatile int>` / `<const double>` 仍可默认构造（GCC 6.4 同为本库行为，
+  宿主 std 收紧为 false；新登记 B-1，见 #61）；③ 时钟与 `ratio*` 类因继承基类而非聚合（GCC 6.4 C++14 为聚合；
+  C++14 标准无 `is_aggregate` 可观察面，仅内置探针登记；B-2）。
+- **P1 = 0**：无公开 API 增删改、无声明/链接/ODR 变化、无标准属性/TLS/对齐新消费点（1.1.8 结论不变）。
+- **P2 = 3**：① 新增正测 2 目标（`tests/cxx14/chrono/chrono_cxx14_type_attr_matrix_test.cpp` 6 TEST / 522 行 / 173 处 `EXPECT_*`；
+  `tests/unit/chrono/type_member_test.cpp` 5 TEST / 203 行 / 76 处 `EXPECT_*`，C++98 严格档）与负向 2 条（§3.2 #29/#30）；
+  ② 契约同步（§0 计数、#61/#62、§3.1/§3.2、§6、本节）；③ 报告 `docs/验证/1.1.10/chrono.md`（9 节）。
+
+### 17.2 类型 / 成员 / 模板属性证据（对照 GCC 6.4 与宿主 std）
+
+- **类型属性矩阵**（`PublicTypeAttributeMatrix`，592 项运行时对拍（EXPECT）；外部探针另有 700 项含 sizeof/alignof/
+  `__is_aggregate` 等）：32 个公开类型 × 17 项 trait（16 项公共：`is_empty`、`is_trivially_copyable`、
+  `is_trivially_copy_constructible`、`is_trivially_move_constructible`、`is_trivially_destructible`、
+  `is_standard_layout`、`is_polymorphic`、`is_abstract`、`has_virtual_destructor`、`is_copy_constructible`、
+  `is_move_constructible`、`is_nothrow_copy_constructible`、`is_nothrow_destructible`、`is_destructible`、
+  `is_signed`、`is_unsigned`，加 `is_default_constructible`）+ 3 个 cv-rep `duration` 只对拍 16 项公共 trait；
+  另 `DurationDefaultCtorTrivialityBoundary` 显式锁定 `is_trivial` / `is_trivially_default_constructible` /
+  `is_nothrow_default_constructible` 三项 B #11 差异。cxx14 与宿主 std 逐项对拍，cxx14 值在
+  g++ 15.2 与 clang++ 22.1 一致，差异仅 #61 三类。
+- **成员 typedef / 静态成员**（`DefaultTemplateArgumentsAndMemberTypes`）：`duration<Rep,Period>::rep/period`、
+  `time_point<Clock,Dur>::clock/duration/duration_type`、`system_clock`/`steady_clock`/`high_resolution_clock`
+  的 `rep`/`period`/`duration`/`time_point`、`ratio` 的 `type` 与 `num`/`den`（`intmax_t`）、`ratio_*` 的
+  `type`/`num`/`den`（本库四则与比较为类模板，`::type/::num/::den` 可用，B 沿用 1.0.5 登记）、
+  `is_steady` 类型为 `const bool`、`treat_as_floating_point` 与 `duration_values` 派生关系——均与 GCC 6.4 一致。
+- **默认模板实参与偏特化**（`DefaultTemplateArguments` 与矩阵段）：`duration<Rep, ratio<1>>`、
+  `time_point<Clock, typename Clock::duration>` 默认实参在 GCC 6.4 与本库等价可用；`common_type` 2 元
+  duration/time_point 特化与 GCC 6.4 同形（3–8 元为既有 #44 范围）；显式实例化/偏特化边界无差异。
+- **SFINAE / 构造约束**（`SfinaeAndConversionBoundaries`）：非等价 rep、不同 period、跨时钟 `time_point`、
+  duration→time_point、`duration_cast` 显式目标等边界与 std 一致（`is_constructible` / `is_convertible` /
+  负向 #24–#28 双向锁定）；GCC 6.4 采用 C++14 函数模板默认实参、本库以尾随标签参数模拟（1.1.9 B-1），
+  标准强制面一致。
+- **GCC 6.4 基准要点**：`duration` `constexpr duration() = default;` 等默认化成员（`chrono:252-273`）、
+  `time_point` 用户提供 `constexpr time_point() : __d(duration::zero())`（`chrono:553`）、
+  `system_clock`/`steady_clock` 为无基类 `struct`（`chrono:717/756`）、`ratio_add` 等为别名模板
+  （`ratio:313/489` 等）——本库对应为 `duration() : __r()`（`chrono.hpp:422`）、`time_point()` 用户提供
+  （`:725`）、`__clock_steady_flag` 基类（`:880-886`）、`ratio_*` 类模板（`ratio.hpp`）。
+- 内置探针证据（不进入 `tests/`，仅报告）：g++ 15.2 `-std=c++14` 下 std 时钟/`ratio*` 聚合为 true、
+  本库为 false（基类）；宿主 clang++ 对 cv-rep duration 的 `is_trivial` 为 true（g++ 为 false），
+  本库两编译器均为 false，仍属 B-1/#61 边界。
+
+### 17.3 B 类边界登记（3 项；C/D 不新增，维持 C 9 / D 1）
+
+| 编号 | 类别 | 边界 | 处置/证据 |
+|---|---|---|---|
+| B-1 | B（#61） | cv 限定 rep 的 `duration`（`const int` / `const volatile int` / `const double`）在本库 `is_default_constructible` 为 true，宿主 std 为 false（GCC 6.4 语义同本库：rep 仅作成员/算术，未对构造加 cv 约束） | 正测 `CvRepConstructibilityBoundary` 锁定当前行为；负向 #30 `neg_chrono_duration_cv_rep_std_boundary.cpp` 作反向 tripwire（未来收紧为 std 语义则 FAIL） |
+| B-2 | B（#61） | 时钟与 `ratio_*` 类因继承 `__clock_steady_flag` / `integral_constant` / `__ratio_*` 基类而非聚合（GCC 6.4 C++14 为聚合）；C++14 无 `is_aggregate` 标准 trait，仅内置 `__is_aggregate` 探针可观察，不影响标准强制属性（trivial/standard-layout/literal/empty/sizeof/alignof 对拍一致） | 正测 `ClockAndRatioLayoutBoundary` 锁定布局/属性对拍；报告记录内置探针值；不新增公开 API |
+| B-3 | B（#61，沿用 #11） | `duration` 默认构造为用户提供 `duration() : __r()`（兼容 C++98 零初始化 rep）→ `is_trivial` / `is_trivially_default_constructible` / `is_nothrow_default_constructible` 为 false，GCC 6.4/宿主 std C++14 为 true | 正测 `DurationDefaultCtorTrivialityBoundary` 与既有 `special_members_test.cpp` / `noexcept_parity_test.cpp` 一致；负向 #29 `neg_chrono_duration_triviality_boundary.cpp` 作 tripwire |
+
+### 17.4 测试、负向与契约同步
+
+- 新增 `tests/cxx14/chrono/chrono_cxx14_type_attr_matrix_test.cpp`（522 行 / 6 TEST / 173 处 `EXPECT_*`）+ 负向
+  `tests/negative/chrono/neg_chrono_duration_triviality_boundary.cpp`、`neg_chrono_duration_cv_rep_std_boundary.cpp`
+  （`NEG-STD: c++14`，§3.2 #29/#30）。
+- 新增 `tests/unit/chrono/type_member_test.cpp`（203 行 / 5 TEST / 76 处 `EXPECT_*`，`-std=c++98` 严格档）。
+- 契约同步：§0 计数（unit 13 主 TU / 98 TEST、cxx14 8 TU / 36 TEST、负向 30 条、完成状态/契约维护/计数行）；
+  §1.6 新增 #61（B）/ #62（A）；§3.1 新增 `type_member_test.cpp` 行；§3.2 新增 #29/#30 并更新计数说明；
+  §6 完成清单计数；§17（本节）。
+- 新增 CONTRACT 标记：`chrono:61`（3 处，cxx14 矩阵边界 TEST）与 `chrono:62`（8 处：cxx14 矩阵 3 处 + unit 成员 5 处）；共 11 处。
+
+### 17.5 门禁与验证
+
+- 以报告 `docs/验证/1.1.10/chrono.md` §7 的真实命令输出为准（cxx14 8 TU / 36 TEST 两编译器严格档 6/6；
+  unit 13+2 TU / 98 TEST 两编译器 `-std=c++98` 严格档 5/5；负向 30/30 两编译器；`test_purity --module chrono --gate`
+  16/16 PASS；`check_contract_refs --module chrono` 5/5 PASS（51 A/B 行、113 标记/15 文件）；独立 CMake/Ninja
+  `ctest -R chrono` **23/23 PASS**；`-m32` 探针 156 项 0 失配（两编译器））。

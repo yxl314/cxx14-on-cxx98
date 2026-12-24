@@ -8,22 +8,22 @@
 |---|---|
 | 模块 | `smart_ptr`（聚合头 `#include <cxx14/smart_ptr/smart_ptr.hpp>`） |
 | 公开头文件 | `include/cxx14/smart_ptr/smart_ptr.hpp`（36 行）、`include/cxx14/smart_ptr/shared_ptr.hpp`（1014 行）、`include/cxx14/smart_ptr/shared_ptr_atomic.hpp`（329 行）、`include/cxx14/smart_ptr/shared_ptr_base.hpp`（2413 行）、`include/cxx14/smart_ptr/unique_ptr.hpp`（1419 行）；共 **5** 个公开头（排除 `detail/`；合计 5211 行；1.1.9 含 F3 复核后实测） |
-| 测试目录 | `tests/unit/smart_ptr/`（15 个测试 TU / **163 个 TEST** + 1 个辅助 TU `shared_ptr_test_allocation.cpp`；另回归 4 TU / 4 TEST）；`tests/cxx14/smart_ptr/`（7 TU / 43 TEST；1.1.9 新增 2-TU 链接/ODR 用例 3 文件 / 5 TEST）；`tests/negative/smart_ptr/`（35 条负向用例；1.1.9 新增 3 条）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核同步（task-137）：§0 行数/测试计数、§1 测试列与 U 组注记、§3 负向 24 例、§6 计数、§11 复核；1.1.7 接口属性同步（task-164）：§0 行数/计数、§1 测试列与 1.1.7 注记、§3 负向 28 例、§6 计数、§12 接口属性复核；1.1.8 标准属性/对齐/TLS 同步（task-199）：§0 行数/计数、§1 测试列与 1.1.8 注记、§3 负向 32 例、§6 计数、§13 接口属性复核；1.1.9 声明/链接/ODR 同步（task-218）：§0 行数/计数、§1 新增 L 组 6 行与测试列、§3 负向 34 例、§6 计数、§7 边界、§14 声明/链接/ODR 复核；1.1.9 F3 复核修复（发布前）：§0 行数/计数（35 例）、§1 L4 注、§3 NEG-35、§6 计数、§14 |
-| 完成状态 | **1.1.9 声明/链接/ODR 同步（task-218，承接 1.1.8 task-199）**：契约 53 行（A 13 / B 40 / C 0 / D 0）；`tests/unit/smart_ptr/` 15 个测试 TU（+1 辅助 TU）/**163 TEST**；`tests/cxx14/smart_ptr/` 7 TU / 43 TEST；回归 4 TU；负向 35 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
-| A/B/C/D | A 类 13 行、B 类 40 行、C 类 0 行、D 类 0 行（共 53 行；1.1.9 新增 L 组 6 行：L1–L5 为 A、L6 为 B） |
+| 测试目录 | `tests/unit/smart_ptr/`（15 个测试 TU / **163 个 TEST** + 1 个辅助 TU `shared_ptr_test_allocation.cpp`；另回归 4 TU / 4 TEST）；`tests/cxx14/smart_ptr/`（**8 TU / 47 TEST**；1.1.9 新增 2-TU 链接/ODR 用例 3 文件 / 5 TEST；1.1.10 新增属性 TU `smart_ptr_cxx14_attr_traits_test.cpp` / 4 TEST）；`tests/negative/smart_ptr/`（**38 条负向用例**；1.1.9 新增 3 条、1.1.10 新增 NEG-36/37/38 三条 C++14）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核同步（task-137）：§0 行数/测试计数、§1 测试列与 U 组注记、§3 负向 24 例、§6 计数、§11 复核；1.1.7 接口属性同步（task-164）：§0 行数/计数、§1 测试列与 1.1.7 注记、§3 负向 28 例、§6 计数、§12 接口属性复核；1.1.8 标准属性/对齐/TLS 同步（task-199）：§0 行数/计数、§1 测试列与 1.1.8 注记、§3 负向 32 例、§6 计数、§13 接口属性复核；1.1.9 声明/链接/ODR 同步（task-218）：§0 行数/计数、§1 新增 L 组 6 行与测试列、§3 负向 34 例、§6 计数、§7 边界、§14 声明/链接/ODR 复核；1.1.9 F3 复核修复（发布前）：§0 行数/计数（35 例）、§1 L4 注、§3 NEG-35、§6 计数、§14；1.1.10 类型/成员/模板属性同步（task-238）：§0 行数/计数、§1 新增 T 组 4 行与测试列、§3 负向 38 例、§6 计数、§7 边界第 10 项、§15 属性复核 |
+| 完成状态 | **1.1.10 类型/成员/模板属性同步（task-238，承接 1.1.9 task-218）**：契约 **57 行（A 16 / B 41 / C 0 / D 0）**；`tests/unit/smart_ptr/` 15 个测试 TU（+1 辅助 TU）/**163 TEST**；`tests/cxx14/smart_ptr/` **8 TU / 47 TEST**；回归 4 TU / 4 TEST；负向 **38 条**；契约对账 `python3 tools/check_contract_refs.py --repo . --module smart_ptr`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module smart_ptr --gate` 输出为准 |
+| A/B/C/D | A 类 16 行、B 类 41 行、C 类 0 行、D 类 0 行（共 57 行；1.1.9 新增 L 组 6 行：L1–L5 为 A、L6 为 B；1.1.10 新增 T 组 4 行：T1–T3 为 A、T4 为 B） |
 
 公开头（`include/cxx14/smart_ptr/`）：
 
 | 头文件 | 行数 | 内容 | 契约覆盖 |
 |---|---|---|---|
 | `smart_ptr.hpp` | 36 | 聚合头（include type_traits/move/variadic/atomic + 三个实体头） | 仅聚合转发（0 可执行行，见覆盖率说明） |
-| `unique_ptr.hpp` | 1419 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete` / `make_unique` / 比较 / `hash<unique_ptr>`（1.1.9 P0-1 补 `__hash_base` 继承） | 本文 §1 U 组、L2 |
+| `unique_ptr.hpp` | 1419 | `unique_ptr<T>` / `unique_ptr<T[]>` / `default_delete`（实现于 `detail/default_delete.hpp`，1.1.10 P0-1 `= default`）/ `make_unique` / 比较 / `hash<unique_ptr>`（1.1.9 P0-1 补 `__hash_base` 继承） | 本文 §1 U 组、L2、T1–T2 |
 | `shared_ptr_base.hpp` | 2413 | `bad_weak_ptr` / `__shared_ptr` / `__weak_ptr` / 控制块 / `__sp_array_delete` / `__make_shared` 族 / `__sp_unique_ptr_convertible_enable`（1.1.9 P0-3）/ `__sp_unique_ptr_tag` 私有默认构造与前置声明（1.1.9 F3） | 本文 §1 S/B 组、L3–L4 |
 | `shared_ptr.hpp` | 1014 | `shared_ptr` / `weak_ptr` / `enable_shared_from_this` / `owner_less` / cast / make_shared / allocate_shared / hash / less（1.1.9 P0-2 删 `owner_before` 转发器、P0-3 约束） | 本文 §1 S 组、L3–L4 |
 | `shared_ptr_atomic.hpp` | 329 | shared_ptr 原子自由函数（load/store/exchange/compare_exchange_weak/strong + `_Sp_locker`） | 本文 §1 A 组 |
 
-> 行数为 1.1.6 复核实测（`wc -l`，2026-12-21；见 `docs/验证/1.1.6/smart_ptr.md` §1.1）；1.1.7 复核实测 36/1017/329/2330/1420 = 5132（`wc -l`，2026-12-21；见 `docs/验证/1.1.7/smart_ptr.md` §1.1）；1.1.8 复核实测 36/1017/329/**2363**/1420 = **5165**（`wc -l`，2026-12-22；P0 修复使 `shared_ptr_base.hpp` +36/-3 行；见 `docs/验证/1.1.8/smart_ptr.md` §1.1）；1.1.9 复核实测 36/**1014**/329/**2387**/**1419** = **5185**（`wc -l`，2026-12-23；P0-1/P0-2/P0-3 三头合计 +35/-15 行；见 `docs/验证/1.1.9/smart_ptr.md` §0/§1）；1.1.9 F3 复核后实测 36/**1014**/329/**2413**/**1419** = **5211**（`wc -l`，2026-12-23；`shared_ptr_base.hpp` F3 标签私有化/前置声明 +27/-1 行；三头合计 +62/-16 行）。
+> 行数为 1.1.6 复核实测（`wc -l`，2026-12-21；见 `docs/验证/1.1.6/smart_ptr.md` §1.1）；1.1.7 复核实测 36/1017/329/2330/1420 = 5132（`wc -l`，2026-12-21；见 `docs/验证/1.1.7/smart_ptr.md` §1.1）；1.1.8 复核实测 36/1017/329/**2363**/1420 = **5165**（`wc -l`，2026-12-22；P0 修复使 `shared_ptr_base.hpp` +36/-3 行；见 `docs/验证/1.1.8/smart_ptr.md` §1.1）；1.1.9 复核实测 36/**1014**/329/**2387**/**1419** = **5185**（`wc -l`，2026-12-23；P0-1/P0-2/P0-3 三头合计 +35/-15 行；见 `docs/验证/1.1.9/smart_ptr.md` §0/§1）；1.1.9 F3 复核后实测 36/**1014**/329/**2413**/**1419** = **5211**（`wc -l`，2026-12-23；`shared_ptr_base.hpp` F3 标签私有化/前置声明 +27/-1 行；三头合计 +62/-16 行）。 1.1.10 复核实测公开头 36/1014/329/**2413**/**1419** = **5211**（`wc -l`，2026-12-24；公开头未改；`include/cxx14/smart_ptr/detail/default_delete.hpp` 156 行，1.1.10 P0-1 +19 行，`= default` 仅 `CXX14_TT_CXX11` 档；见 `docs/验证/1.1.10/smart_ptr.md` §1/§3）。
 >
 > 纯 C++98 单一口径：本模块头文件没有标准版本宏分档分支；`nullptr` 统一为 `_Sp_nullptr_t*` 标记类型。1.1.6 补充：`std::nullptr_t` 识别按类型本身（`_Is_nullptr_t`：`is_fundamental && !is_void && !is_arithmetic`）自然分档——C++98 无该类型、恒不参与重载；C++14 仅 `std::nullptr_t` 为真，开放 `unique_ptr(nullptr_t)` 构造族（见 §1 U 组注记与 §11）。
 > **1.0.3 公开面收缩**：该标记类型收进 `detail::smart_ptr::nullptr_t`，`cxx14::nullptr_t` 不提供（cstddef 契约 #20）；shared_ptr/unique_ptr 的空指针构造与比较语义不变。
@@ -139,6 +139,17 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 | L5 | 默认实参 / 模板默认实参跨 TU | A（+B C++98） | [unique.ptr.single.ctor], [unique.ptr.create], [util.smartptr.shared.create]；GCC 6.4 `bits/unique_ptr.h:204/494/1383` | `unique_ptr<T>` 默认 `_Dp=default_delete<T>`（数组同）；`__shared_ptr<T>` 默认 `_Lp=__default_lock_policy`；`make_shared`/`make_unique` 0 元、1 元与数组默认实参；`unique_ptr::reset(pointer = pointer())` 跨 TU 一致 | 默认实参不被吸参；`unique_ptr` 移动/转换仅 `cxx14::move`/`tag` 载体（§7.6）；C++98 默认实参由标签/默认形参手法实现（B） | `tests/cxx14/smart_ptr/smart_ptr_cxx14_linkage_test.cpp:TEST(SmartPtrCxx14Linkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)` |
 | L6 | `using` 声明 / ADL / 无隐藏友元 | B | [namespace.udecl], [over.match.oper] | `using cxx14::swap; swap(a,b)` 与限定 `cxx14::swap` 可用；非成员比较运算符模板经 ADL/限定调用；`cxx14::memory::make_unique` using 声明转发 | `memory::make_unique` 为 1.1.8 既有 using 转发；无隐藏友元依赖（`swap` 经 using 声明可见）；C++98/C++14 均适用 | `tests/cxx14/smart_ptr/smart_ptr_cxx14_linkage_test.cpp:TEST(SmartPtrCxx14Linkage, DefaultArgumentsAndTemplateDefaultsAcrossTUs)` |
 
+### T 组：1.1.10 类型 / 成员 / 模板属性（C++14 属性拼写与 GCC 6.4 对拍）
+
+> 1.1.10 复核（task-238）：新增 T1–T4 共 4 行（T1–T3 为 A、T4 为 B），与 C++14 正向 TU `tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_traits_test.cpp`（4 TEST / 4 个 `// CONTRACT: smart_ptr:T*` 标记）及 3 条 C++14 负向（NEG-36/NEG-37/NEG-38）成对；P0-1 `default_delete` 默认构造 `= default` 已修，详见 §15 与 `docs/验证/1.1.10/smart_ptr.md`。
+
+| # | 签名 / 属性 | 类 | 条款 / GCC 6.4 参照 | 语义 | 边界/差异 | 测试 |
+|---|---|---|---|---|---|---|
+| T1 | `default_delete<T>` / `default_delete<T[]>` 默认构造 `constexpr ... noexcept = default` | A | [unique.ptr.dltr.dflt]；GCC 6.4 `bits/unique_ptr.h:55-58/85-89` | C++11+ 档默认构造非用户提供：`is_trivial`/`is_trivially_default_constructible`/`is_trivially_copyable`/`is_trivially_copy_constructible`/`is_trivially_move_constructible`/`is_trivially_destructible`/`is_pod`/`is_standard_layout`/`is_literal_type`/`is_empty`/`is_nothrow_default_constructible` 与宿主 `std::default_delete` 逐项一致；`sizeof==1`/`alignof==1`；`constexpr` 对象、运行期单对象/数组删除 | **P0-1 修复**：1.1.9 及以前为 `{ }` 用户提供空体（C++14 下 `is_trivial`/`is_pod`/`is_literal_type` 等失败）；C++98 无 `= default`，保留 `{ }` 近似（B 边界，§7.10） | `tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_traits_test.cpp:TEST(SmartPtrCxx14AttrTraits, DefaultDeleteDefaultCtorIsTrivialLiteralAndNoexcept)` |
+| T2 | `default_delete<T>` / `default_delete<T[]>` 转换构造 `is_convertible<_Up*, _Tp*>` / `is_convertible<_Up(*)[], _Tp(*)[]>` 约束 | A | [unique.ptr.dltr.dflt]；GCC 6.4 `bits/unique_ptr.h:62-66/110-114` | 仅当删除器指针可隐式转换时参与重载；派生→基、`T*`→`const T*`、`T[]`→`const T[]`、`int*`→`const int*` 允许；反向（去 const/降派生/跨类型/数组↔单对象/`double*`→`int*`）被剔除（SFINAE/无匹配函数）；运行期删除经虚析构、`const` 删除器、数组 `delete[]` | 实现用类模板 `_Conv_enable` 默认模板实参垫片表达同一约束（C++98 载体手法，B，§7.10）；拒绝面由 NEG-36/NEG-37 锁定（`NEG-STD: c++14`） | `smart_ptr_cxx14_attr_traits_test.cpp:TEST(SmartPtrCxx14AttrTraits, DefaultDeleteConversionConstraintsGcc64)`；负向 NEG-36/NEG-37 |
+| T3 | `unique_ptr<T[]>` 转换移动构造（`unique_ptr<U[]>`→`unique_ptr<T[]>`）约束 | A | [unique.ptr.runtime.ctor]；GCC 6.4 `bits/unique_ptr.h:752-764` | 仅当 `U(*)[]` 可转 `T(*)[]` 时参与；元素 `const` 限定允许（`T[]`→`const T[]`）、去 const 拒绝、跨类型/数组↔单对象拒绝；`unique_ptr<Base[]>` 不得接管 `unique_ptr<Derived[]>`；`const T[]` 目标接受 `T[]`、裸指针构造正反；运行期 `delete[]` 计数 | 数组不协变是标准强制面；GCC 6.4 与宿主 std 同拒绝；拒绝面由 NEG-38 锁定（`NEG-STD: c++14`） | `smart_ptr_cxx14_attr_traits_test.cpp:TEST(SmartPtrCxx14AttrTraits, UniquePtrArrayConversionConstraintsGcc64)`；负向 NEG-38 |
+| T4 | 公开类非 `final`/非多态/无虚析构 + `bad_weak_ptr` 多态异常；空删除器/比较器/哈希 | B | GCC 6.4 公开类声明（`bits/shared_ptr.h`/`bits/shared_ptr_base.h`/`bits/unique_ptr.h`/`bits/shared_ptr_atomic.h`）；[util.smartptr.badweak] | 13 个公开类 `is_final==false`；仅 `bad_weak_ptr` `is_polymorphic` 且 `has_virtual_destructor`（`is_base_of<std::exception, bad_weak_ptr>`）；`default_delete`/`less`/`owner_less`/`hash` 为 `is_empty`；`throw bad_weak_ptr()` 经 `catch(const std::exception&)` 捕获 | 标准不要求公开类型非 final/非多态，属 GCC 6.4/ABI 对齐属性（B，不构成标准强制承诺）；`is_final` 为 C++14 库特征（宿主 std 与 GCC 6.4 同） | `smart_ptr_cxx14_attr_traits_test.cpp:TEST(SmartPtrCxx14AttrTraits, PublicClassesNonFinalAndGcc64Attributes)` |
+
 ---
 
 ## §2 双标准 oracle 差分（[test-spec §3]）
@@ -146,7 +157,7 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 > **历史记录**：旧 `tests/unit/smart_ptr/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module smart_ptr`）。
 
-## §3 负向测试清单（`tests/negative/smart_ptr/`，35 例）
+## §3 负向测试清单（`tests/negative/smart_ptr/`，38 例）
 
 | # | 用例 | 拒绝的语义 | NEG-EXPECT（措辞无关） |
 |---|---|---|---|
@@ -185,8 +196,11 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 | NEG-33 | `neg_cxx14_shared_ptr_from_unique_ptr_pointer_mismatch.cpp` | `unique_ptr<double>` → `shared_ptr<int>` 接管构造：`double*` 不可转 `int*`，须无匹配构造函数（P0-3/LWG 2399；`NEG-STD: c++14`） | `no matching function\|no matching constructor\|no viable\|cannot convert` |
 | NEG-34 | `neg_cxx14_shared_ptr_from_unique_ptr_const_mismatch.cpp` | `unique_ptr<const int>` → `shared_ptr<int>` 接管构造：`const int*` 不可转 `int*`，须无匹配构造函数（P0-3/LWG 2399 经典可观察面；`NEG-STD: c++14`） | `no matching function\|no matching constructor\|no viable\|cannot convert` |
 | NEG-35 | `neg_cxx14_shared_ptr_unique_ptr_brace.cpp` | `shared_ptr<Base> sp(cxx14::move(u), {})`（含直接构造表达式与数组形态）：默认标签 `__sp_unique_ptr_tag` 默认构造私有，显式 `{}` 不得填充内部标签形参（F3；旧 1.1.8、GCC 6.4、宿主 std 均拒绝；`NEG-STD: c++14`） | `private\|no matching function\|no matching constructor\|no viable\|cannot convert\|no match for\|not accessible\|inaccessible` |
+| NEG-36 | `neg_cxx14_default_delete_const_mismatch.cpp` | `default_delete<int>` 不得从 `default_delete<const int>` 转换构造：`const int*` 不可转 `int*`，须被 `_Conv_enable` 剔除（T2；GCC 6.4 / 宿主 std 同拒绝；`NEG-STD: c++14`） | `no matching function\|no matching constructor\|no viable\|cannot convert\|no match for\|no type named` |
+| NEG-37 | `neg_cxx14_default_delete_array_const_mismatch.cpp` | `default_delete<int[]>` 不得从 `default_delete<const int[]>` 转换构造：数组去 const 反向（`const int(*)[]` 不可转 `int(*)[]`），须被 `is_convertible<_Up(*)[], _Tp(*)[]>` 剔除（T2；GCC 6.4 / 宿主 std 同拒绝；`NEG-STD: c++14`） | `no matching function\|no matching constructor\|no viable\|cannot convert\|no match for\|no type named` |
+| NEG-38 | `neg_cxx14_unique_ptr_array_derived_to_base.cpp` | `unique_ptr<Base[]>` 不得接管 `unique_ptr<Derived[]>`：数组不协变（`Derived(*)[]` 不可转 `Base(*)[]`），须无匹配构造函数，否则 `delete[]` 经基类指针释放派生数组（T3；GCC 6.4 / 宿主 std 同拒绝；`NEG-STD: c++14`） | `no matching function\|no matching constructor\|no viable\|cannot convert\|no match for\|no type named` |
 
-运行证据（2026-12-21，1.1.6 复核）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --jobs 4 --cxx g++` 与 `--cxx clang++` → 均 **PASS 24/24**（FAIL 0）。1.1.7 复核（NEG-25…NEG-28 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --jobs 4 --cxx g++` 与 `--cxx clang++` → 均 **PASS 28/28**（FAIL 0）。1.1.8 复核（NEG-29…NEG-32 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --cxx g++` 与 `--cxx clang++` → 均 **PASS 32/32**（FAIL 0；2026-12-22）。1.1.9 复核（NEG-33/NEG-34 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --cxx g++` 与 `--cxx clang++` → 均 **PASS 34/34**（FAIL 0；2026-12-23）。F3 复核（NEG-35 新增，`NEG-STD: c++14`）：g++ 与 clang++ 均 **PASS 35/35**（FAIL 0；2026-12-23；g++ 诊断 `__sp_unique_ptr_tag::__sp_unique_ptr_tag() is private`，clang++ 诊断 `calling a private constructor of class __sp_unique_ptr_tag`）。
+运行证据（2026-12-21，1.1.6 复核）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --jobs 4 --cxx g++` 与 `--cxx clang++` → 均 **PASS 24/24**（FAIL 0）。1.1.7 复核（NEG-25…NEG-28 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --jobs 4 --cxx g++` 与 `--cxx clang++` → 均 **PASS 28/28**（FAIL 0）。1.1.8 复核（NEG-29…NEG-32 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --cxx g++` 与 `--cxx clang++` → 均 **PASS 32/32**（FAIL 0；2026-12-22）。1.1.9 复核（NEG-33/NEG-34 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --module smart_ptr --cxx g++` 与 `--cxx clang++` → 均 **PASS 34/34**（FAIL 0；2026-12-23）。F3 复核（NEG-35 新增，`NEG-STD: c++14`）：g++ 与 clang++ 均 **PASS 35/35**（FAIL 0；2026-12-23；g++ 诊断 `__sp_unique_ptr_tag::__sp_unique_ptr_tag() is private`，clang++ 诊断 `calling a private constructor of class __sp_unique_ptr_tag`）。 1.1.10 复核（NEG-36/NEG-37/NEG-38 新增，均为 `NEG-STD: c++14`）：`python3 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4 --module smart_ptr` 与 `--cxx clang++` → 均 **PASS 38/38**（FAIL 0；2026-12-24；g++ 诊断 `no matching function for call to ...default_delete<int>::default_delete(...)`/`...unique_ptr<base []>::unique_ptr(...)`，clang++ 诊断 `no matching constructor for initialization of ...`）。
 
 ---
 
@@ -203,24 +217,25 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 ## §6 完成检查清单
 
 - [x] 契约文件（本文件）：§0–§6 完整；A/B/C/D 分类与标准条款逐条对应
-- [x] 黑盒测试：`tests/unit/smart_ptr/` 15 个测试 TU / 163 条 TEST（+1 辅助 TU `shared_ptr_test_allocation.cpp`；另回归 4 TU / 4 TEST；`tests/cxx14/smart_ptr/` 7 TU / 43 TEST；1.1.9 复核实测）；只 include
+- [x] 黑盒测试：`tests/unit/smart_ptr/` 15 个测试 TU / 163 条 TEST（+1 辅助 TU `shared_ptr_test_allocation.cpp`；另回归 4 TU / 4 TEST；`tests/cxx14/smart_ptr/` 8 TU / 47 TEST；1.1.10 复核实测）；只 include
       `<cxx14/smart_ptr/smart_ptr.hpp>`（或伞头），无 detail 依赖
 - [x] 历史缺陷回归：SMARTPTR-001（`shared_ptr<T[]>` delete[] 析构计数 3）、
       SMARTPTR-002（MI 异型比较严格弱序，`common_type<_Tp1*,_Tp2*>`）、
       SMARTPTR-003（`shared_ptr(nullptr_t, Deleter[,Alloc])` 编译通过）
 - [x] 双标准 oracle：3 组 43 例（unique_ptr 16 / shared_ptr 17 / weak+owner+atomic 10），
       参考侧 C++14 独立编译，运行期逐项比对
-- [x] 负向测试：35 例全 PASS（C/D 类不提供接口 + 语言约束拒绝 + 1.0.3 公开面收缩锁定 + 1.1.7 override/final 属性拒绝 + 1.1.8 对齐桶/异常规范守护 + 1.1.9 unique_ptr→shared_ptr 可转换性约束 + F3 `{}` 拒绝私有标签；2026-12-23 g++/clang++ 各 35/35）
+- [x] 负向测试：38 例全 PASS（C/D 类不提供接口 + 语言约束拒绝 + 1.0.3 公开面收缩锁定 + 1.1.7 override/final 属性拒绝 + 1.1.8 对齐桶/异常规范守护 + 1.1.9 unique_ptr→shared_ptr 可转换性约束 + F3 `{}` 拒绝私有标签 + 1.1.10 default_delete 转换约束/unique_ptr 数组协变；2026-12-24 g++/clang++ 各 38/38）
 - [x] 覆盖率：`coverage_report.py --module smart_ptr --gate` → **line 100% / branch 100%**
       （原 1013/1029 行、509/644 臂 + 87 条例外登记）
 - [x] 变异：3 处注入全部 KILLED（先红后绿）
 - [x] ASan/LSan：smart_ptr 全部模块测试可执行文件（`ctest -R smart_ptr` 13 个）0 error / 0 leak（见报告）
 - [x] TSan：`（已归档）`（承接 task-36 harness，scale=1/3）0 data race；仓库并发路径 `smart_ptr_concurrent_paths_test` 在 TSan 构建下 0 race（见报告）
 - [x] purity（全库扫描）PASS；scope matrix（1.0.x 口径：smart_ptr 13 TU 注册 = 9 单元 + 4 回归）PASS；1.1.8 当前注册目标为 25 个（15 单元 + 4 回归 + 6 cxx14，见 §13）
-- [x] `ctest -R smart_ptr`：13/13 全绿（单元 9 + 回归 4；2026-12-11 于 main `519a21bf` 实测）；1.1.8 实测 25/25 全绿（15 单元 + 4 回归 + 6 cxx14，见 §13）；1.1.9 实测 26/26 全绿（15 单元 + 4 回归 + 7 cxx14，g++/clang++ 双编译器，见 §14）
-- [x] 库代码仅 P3-4 注释修正（`shared_ptr_atomic.hpp` 的 atomic_is_lock_free 语义注释按实测/契约 A1 改成「链接 pthread 后恒 false」），无实现/接口/语义变更；1.1.7 接口属性修复仅 `shared_ptr_base.hpp`（`CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL`、`_Sp_alloc_rebind` 组合化）；1.1.8 标准属性/对齐/TLS 审计仅 `shared_ptr_base.hpp`（`__throw_bad_weak_ptr` 补 `CXX14_NORETURN` + `-fno-exceptions` 降级 + `_M_init_ptr/_M_init_deleter` 异常块守卫；+36/-3 行，公开面 0 语义变更），见 §13；1.1.9 声明/链接/ODR 修复仅 `unique_ptr.hpp`（P0-1 `hash<unique_ptr>` 继承 `__hash_base`，+1/-2）、`shared_ptr.hpp`（P0-2 删 `owner_before` 转发器、P0-3 ctor 增约束标签形参，+9/-12）、`shared_ptr_base.hpp`（P0-3 helper + ctor 约束，+25/-1；F3 前置声明 + `__sp_unique_ptr_tag` 私有默认构造/公开拷贝/两 friend，+27/-1），三头合计 +62/-16 行，见 §14
+- [x] `ctest -R smart_ptr`：13/13 全绿（单元 9 + 回归 4；2026-12-11 于 main `519a21bf` 实测）；1.1.8 实测 25/25 全绿（15 单元 + 4 回归 + 6 cxx14，见 §13）；1.1.9 实测 26/26 全绿（15 单元 + 4 回归 + 7 cxx14，g++/clang++ 双编译器，见 §14）；1.1.10 独立 Ninja 构建实测 **27/27 全绿**（15 单元 + 4 回归 + 8 cxx14，2026-12-24，见 §15）
+- [x] 库代码仅 P3-4 注释修正（`shared_ptr_atomic.hpp` 的 atomic_is_lock_free 语义注释按实测/契约 A1 改成「链接 pthread 后恒 false」），无实现/接口/语义变更；1.1.7 接口属性修复仅 `shared_ptr_base.hpp`（`CXX14_DETAIL_OVERRIDE/FINAL/IS_FINAL`、`_Sp_alloc_rebind` 组合化）；1.1.8 标准属性/对齐/TLS 审计仅 `shared_ptr_base.hpp`（`__throw_bad_weak_ptr` 补 `CXX14_NORETURN` + `-fno-exceptions` 降级 + `_M_init_ptr/_M_init_deleter` 异常块守卫；+36/-3 行，公开面 0 语义变更），见 §13；1.1.9 声明/链接/ODR 修复仅 `unique_ptr.hpp`（P0-1 `hash<unique_ptr>` 继承 `__hash_base`，+1/-2）、`shared_ptr.hpp`（P0-2 删 `owner_before` 转发器、P0-3 ctor 增约束标签形参，+9/-12）、`shared_ptr_base.hpp`（P0-3 helper + ctor 约束，+25/-1；F3 前置声明 + `__sp_unique_ptr_tag` 私有默认构造/公开拷贝/两 friend，+27/-1），三头合计 +62/-16 行，见 §14；1.1.10 类型/成员/模板属性修复仅 `detail/default_delete.hpp`（主模板与数组特化默认构造 C++11+ `= default`、C++98 保留 `{ }` 近似；+19 行；5 个公开头行数不变），见 §15
 - [x] **1.1.8 标准属性/对齐/TLS（task-199）**：新增 C++14 正向 TU `tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_align_tls_test.cpp`（946 行 / 3 suite / 6 TEST / 69 `CONTRACT:` 标记）+ 负向 4 条（28→32）；`tests/cxx14/smart_ptr/` 6 TU / 38 TEST；两编译器严格档 6/6 PASS、负向 32/32、`ctest -R smart_ptr` 25/25、purity 16/16、contract refs 5/5；证据见 §13 与 `docs/验证/1.1.8/smart_ptr.md`
 - [x] **1.1.9 声明/链接/ODR（task-218 + F3 复核）**：新增 2-TU 链接/ODR 用例 `tests/cxx14/smart_ptr/smart_ptr_cxx14_linkage_{shared.hpp,test.cpp,test_tu2.cpp}`（5 TEST / 6 `CONTRACT:` 标记覆盖 L1–L6）+ 负向 3 条（NEG-33/NEG-34/NEG-35，32→35）；P0 修复 3 项（`hash<unique_ptr>` 基类、`shared_ptr::owner_before` 继承基类重载、`unique_ptr`→`shared_ptr` 接管构造约束）+ F3（`__sp_unique_ptr_tag` 默认构造私有，`{}` 拒绝）；两编译器严格档 26/26 PASS、负向 35/35、contract refs 5/5、purity gate PASS；证据见 §14 与 `docs/验证/1.1.9/smart_ptr.md`
+- [x] **1.1.10 类型/成员/模板属性（task-238）**：新增 C++14 正向 TU `tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_traits_test.cpp`（4 TEST / 4 个 `CONTRACT:` 标记覆盖 T1–T4）+ 负向 3 条（NEG-36/NEG-37/NEG-38，35→38）；P0 修复 1 项（`default_delete` 默认构造 C++11+ 档 `= default`，trivial/POD/literal/empty/nothrow 与 GCC 6.4/宿主 std 对拍）；两编译器严格档 27/27 PASS、负向 38/38、contract refs 5/5（57 行 A/B、292 标记/22 文件）、purity gate 16/16、独立 Ninja 构建 + `ctest -R smart_ptr` 27/27；证据见 §15 与 `docs/验证/1.1.10/smart_ptr.md`
 
 ---
 
@@ -287,6 +302,23 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
    - **C++98 载体手法**：默认实参与默认模板实参按既有 `tag<T>`/默认形参/`enable_if` 标签手法实现
      （不依赖 C++11 默认模板实参），行为在两标准档一致，B 类登记。
 
+
+10. **1.1.10 类型 / 成员 / 模板属性边界（B 类登记，不修 / 不改公开语义）**：
+    - `default_delete` 默认构造：C++11+ 档按 GCC 6.4 `bits/unique_ptr.h:55-58/85-89` 与
+      `[unique.ptr.dltr.dflt]` 为 `constexpr default_delete() noexcept = default;`（非用户提供，
+      `is_trivial`/`is_pod`/`is_literal_type` 等与宿主 `std::default_delete` 一致）；
+      **C++98 档保留 `{ }` 空体近似**（纯 C++98 无 `= default`，无法表达 trivial/POD 属性，
+      登记 B，不伪造）。1.1.9 及以前两档均为 `{ }`（P0-1，已修 C++11+ 档）。
+    - `default_delete` 转换约束：C++98 载体以类模板 `_Conv_enable<_Up>` 默认模板实参垫片表达
+      `is_convertible<_Up*, _Tp*>` / `is_convertible<_Up(*)[], _Tp(*)[]>`；GCC 6.4 用函数模板默认
+      模板实参（C++11 语法）。行为（正/负向）两档一致，手法属 C++98 兼容边界（B）。
+    - 宿主 std 对照口径：仅以「标准强制可观察属性 + GCC 6.4 对拍」做逐项断言；既有 B-1 差异
+      （`is_move_constructible`/`is_convertible<nullptr_t, unique_ptr>` 等宿主 C++17 起语义变化）
+      不新增断言，保持 1.1.9 登记。
+    - 公开类非 `final`/非多态/无虚析构：标准不要求公开类必须非 final；本库按 GCC 6.4/ABI 公开声明
+      对齐（仅 `bad_weak_ptr` 为多态异常派生自 `std::exception`），登记 B（T4）。
+    - `default_delete` 空类（`is_empty`/`sizeof==1`）与空基类优化属 GCC/ABI 口径，非标准强制
+      （标准只要求对象大小可表示）；按 GCC 6.4 对拍，登记 B。
 ---
 
 ## §8 1.0.3 公开面收缩（task-4）
@@ -499,3 +531,52 @@ A/B/C/D 分类（与 `docs/API分析/15-smart_ptr.md` 一致）：
 - **实现定义差异**：`_Sp_less` 基类、锁池载体、`atomic_is_lock_free` 口径、数组哈希对象与 C++98 载体手法均已登记 §7 B-9 / §14.1；不构成可移植性承诺。
 - **跨模块**：未改 `detail/platform/**`、`tools/**`、其它模块；本轮未发现需 lead 处理的共享问题。`docs/验证/1.1.9/README.md` 由 lead/T1 维护，本模块不改。
 - **遗留**：无未决 P0/P1；P2 全落地；F3 复核修复已落盘（`shared_ptr_base.hpp` + 负向 + 契约/报告）。当前相对 HEAD 的未提交改动仅 `shared_ptr_base.hpp`、`tests/negative/smart_ptr/neg_cxx14_shared_ptr_unique_ptr_brace.cpp`、本契约、本报告；task-218 主体（3 头修复、3 个新 cxx14 文件、2 条负向、契约/报告）已在 `db0279bd` 落库（未 commit 新增/切分支）。
+
+---
+
+## §15 1.1.10 类型 / 成员 / 模板属性复核（task-238，契约同步）
+
+> 输入：`docs/1.1.10计划书.md`、`docs/验证/1.1.10/README.md`、`docs/铁面测试规范.md`、`tests/cxx14/README.md`；唯一基准 GCC 6.4（`third_party/gcc-6.4/include/c++/6/bits/`）；C++14 标准条款为语义准绳，宿主 std 仅作标准强制可观察语义对照；详细探针、差分与证据见 `docs/验证/1.1.10/smart_ptr.md`。
+
+### 15.1 审计结论
+
+- **范围**：公开头 5 个（36/1014/329/2413/1419 = 5211 行，本轮未改）+ `include/cxx14/smart_ptr/detail/default_delete.hpp`（156 行；相对 1.1.9 +19 行）+ 既有 detail 头；对照 GCC 6.4 `bits/unique_ptr.h`、`bits/shared_ptr.h`、`bits/shared_ptr_base.h`、`bits/shared_ptr_atomic.h`；对照面：C++14 类型/成员/模板属性（`is_trivial`/`is_pod`/`is_literal_type`/`is_empty`/`is_final`/`is_polymorphic`/`has_virtual_destructor`/转换约束/默认实参与默认模板实参）。
+- **审计发现**：
+  - **P0-1（唯一 P0，已修）`default_delete` 默认构造 `{ }` 用户提供**：1.1.9 及以前 `detail/default_delete.hpp` 主模板与数组特化默认构造写成 `CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }`，使 C++11+ 档下 `default_delete<T>` 非 trivial/POD/literal（`is_trivial`/`is_pod`/`is_literal_type` 等 false，宿主 std/GCC 6.4 为 true）；违反 `[unique.ptr.dltr.dflt]` 的 `constexpr default_delete() noexcept = default;` 可观察属性（C++14 标准强制面）。修复：`#if CXX14_TT_CXX11 → default_delete() ... = default; #else → { }` 两处（主模板与数组特化），与 GCC 6.4 `bits/unique_ptr.h:55-58/85-89` 同形；C++98 档无 `= default`，保留 `{ }` 近似并登记 B（§7.10）。
+  - **B 类边界（登记不修）**：① C++98 `default_delete` 默认构造无法表达 trivial/POD；② `default_delete` 转换约束及 `unique_ptr<T[]>` 转换移动约束在 C++98 载体上使用类模板 `_Conv_enable<_Up>` 默认模板实参垫片，GCC 6.4 用函数模板默认模板实参（C++11 语法），正/负向行为一致；③ 宿主 std 仅作标准强制可观察语义补充：既有 B-1 差异（`is_move_constructible`/`is_convertible<nullptr_t, unique_ptr>` 等宿主 C++17 起语义变化）不新增断言；④ 公开类非 `final`/非多态/无虚析构、`default_delete` 空类与 EBO 属 GCC 6.4/ABI 对齐属性，标准不强制；⑤ 默认实参与默认模板实参的 C++98 载体手法沿用既有 `tag`/默认形参/`enable_if`（§7.9）。
+- **审计口径**：属性探针分两组——`static_assert`/`is_*` 编译期对拍（宿主 `std::` 仅取标准强制属性与 GCC 6.4 声明，不把宿主扩展当契约）；`grep` 源码证据（`= default` 现状、类声明 `final`/虚析构、转换约束 helper）；负向用编译失败固化拒绝面（仅 `-c`）。
+- **结论**：smart_ptr 1.1.10 唯一 P0 为 `default_delete` 默认构造属性（1 项，已修）；公开头未改、无新增公开名字/宏/TLS/属性消费点；其余属性项与 GCC 6.4/标准一致或登记 B；P2 新增 T1–T4 契约、负向 NEG-36/37/38、报告与本节。
+
+### 15.2 改动清单
+
+- **库头（1 个 detail 头，+19 行；公开头 5 个不变）**：`include/cxx14/smart_ptr/detail/default_delete.hpp`：增 `#include <cxx14/detail/platform/compiler/type_traits_language.hpp>`；主模板与数组特化的默认构造改为 `#if CXX14_TT_CXX11 → CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT = default; #else → { }`（+19 行；C++98 分支保留原样）。
+- **新增正向测试**：`tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_traits_test.cpp`（4 TEST / 4 `CONTRACT:` 标记 T1–T4）：T1 default_delete trivial/POD/literal/empty/nothrow/sizeof/alignof + 运行期删除；T2 default_delete 转换约束正反 + 运行期；T3 `unique_ptr<T[]>` 转换移动约束正反 + 运行期；T4 公开类非 final/`bad_weak_ptr` 多态异常/空比较器与哈希。
+- **新增负向**：`tests/negative/smart_ptr/neg_cxx14_default_delete_const_mismatch.cpp`（NEG-36）、`neg_cxx14_default_delete_array_const_mismatch.cpp`（NEG-37）、`neg_cxx14_unique_ptr_array_derived_to_base.cpp`（NEG-38）；均 `NEG-STD: c++14`、`NEG-EXPECT`/`NEG-LINE` 各恰一；仅公开聚合头。
+- **契约**：本文件 §0（计数/行数/维护注记/完成状态/A-D）、§1 T 组 4 行与 `unique_ptr.hpp` 覆盖列、§3 负向 38 例与证据、§6 计数与 1.1.10 条目、§7 第 10 项、§15（本节）；§13/§14 历史不动。
+- **未改**：`include/cxx14/detail/platform/**`、`tests/CMakeLists.txt`、`tools/**`、其它模块、其它既有测试/负向、公开头与公开语义；未新增宏/公开名字/公开 TLS/属性消费点；未 commit/切分支。
+
+### 15.3 测试与契约行映射
+
+| 契约行 | 测试锚点 | 覆盖 |
+|---|---|---|
+| T1 | `SmartPtrCxx14AttrTraits.DefaultDeleteDefaultCtorIsTrivialLiteralAndNoexcept` | 主模板/数组特化（`int`/`const int`/`int[]`/`const int[]`）`is_trivial`/`is_trivially_default_constructible`/`is_trivially_copyable`/`is_trivially_copy_constructible`/`is_trivially_move_constructible`/`is_trivially_destructible`/`is_pod`/`is_standard_layout`/`is_literal_type`/`is_empty`/`is_nothrow_default_constructible`/`sizeof==1`/`alignof==1` 与宿主 `std::default_delete` 逐项对拍；`constexpr` 对象；运行期单对象/数组删除 |
+| T2 | `DefaultDeleteConversionConstraintsGcc64`；负向 NEG-36/NEG-37 | `is_convertible`/`is_constructible` 正反（派生→基、`T*`→`const T*`、`int*`→`const int*`、数组 `T[]`→`const T[]` 允许；反向/跨类型/数组↔单对象拒绝）；运行期虚析构/const 删除器/`delete[]` 计数；负向锁定 `const` 反向去限定与数组去 const 拒绝 |
+| T3 | `UniquePtrArrayConversionConstraintsGcc64`；负向 NEG-38 | `unique_ptr<Base[]>`/`unique_ptr<const Base[]>` 接管正反、`const T[]` 目标接受 `T[]`、裸指针构造正反、数组↔单对象拒绝；运行期 `delete[]` 计数；负向锁定 `derived[]`→`base[]` 拒绝 |
+| T4 | `PublicClassesNonFinalAndGcc64Attributes` | 13 个公开类 `is_final==false`；仅 `bad_weak_ptr` `is_polymorphic`/`has_virtual_destructor`/`is_base_of<std::exception>`；`default_delete`/`less`/`owner_less`/`hash` `is_empty`；`throw bad_weak_ptr()` 经 `catch(const std::exception&)` |
+| §3 NEG-36/37/38 | 三文件 | `default_delete` 主模板/数组转换约束、`unique_ptr<T[]>` 数组协变约束负向；均 `NEG-STD: c++14`；两编译器 38/38 |
+
+### 15.4 验证（2026-12-24，本机真实执行）
+
+- **严格档正向（g++ 15.2.0 / clang++ 22.1.2）**：`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include -isystem third_party/googletest` 链接 gtest：`tests/cxx14/smart_ptr/` 8 TU/47 TEST + `tests/unit/smart_ptr/` 15 TU/163 TEST（C++98）+ `tests/regression/smart_ptr/` 4 TU/4 TEST（C++98）→ g++ **27/27 PASS**、clang++ **27/27 PASS**（新 TU 4/4 ×2；`run_tests.sh` g++ 27/27、自写 clang 循环 27/27）。
+- **负向**：`python3 tools/run_negative_tests.py --repo . --cxx g++ --jobs 4 --module smart_ptr` → **38/38 PASS**（FAIL 0）；`--cxx clang++` → **38/38 PASS**（FAIL 0）；新三例 `NEG-EXPECT` 命中 `no matching function`/`no matching constructor`，error 落在 `NEG-LINE` 窗口。
+- **宿主 std 交叉验证**：三条负向场景以 `std::default_delete`/`std::unique_ptr` 编译 `-std=c++14` 同样被 g++/clang++ 拒绝（`no matching function`/`no matching constructor` + `enable_if<false>`），确认约束方向正确。
+- **契约/纯度/格式**：`python3 tools/check_contract_refs.py --repo . --module smart_ptr` → 5/5 PASS（**57 条 A/B 行、292 个标记 / 22 文件**）；`python3 tools/test_purity.py --repo . --module smart_ptr --gate` → **16/16 PASS**（R1–R16 均 0）；`git diff --check` rc=0。
+- **独立 Ninja 构建 + ctest**：`cmake -S . -B /home/wpx/桌面/tmp/cxx14-1110-build-w118b-2 -G Ninja -DCMAKE_BUILD_TYPE=Release` 成功；`ninja` 构建 27 个 smart_ptr 目标（62 步）RC=0；`ctest -R smart_ptr --output-on-failure -j4` → **100% tests passed, 0 tests failed out of 27**（`cxx14_module_smart_ptr` 27、`cxx14_std14` 8、`cxx14_regression` 4）。
+- **未执行声明**：未 commit/切分支/推送；未做三机 8 配置验证（1.1.10 打 tag 前由 lead 安排）；未做覆盖率/变异/ASan/TSan 重跑（非本轮门禁；1.1.9 历史结论保持）；未做 `-m32`/i386 探针（本轮属性项无 32 位特有面）；未改 `docs/验证/1.1.10/README.md` 索引（由 lead/T1 维护）。
+
+### 15.5 残留风险与交接
+
+- **标准强制语义**：`default_delete` 默认构造在 C++11+ 档已与 `[unique.ptr.dltr.dflt]`/GCC 6.4 同形（trivial/POD/literal 等）；转换约束正/负向与标准及宿主 std 一致；`unique_ptr<T[]>` 数组不协变约束由 NEG-38 锁定。
+- **实现定义/载体边界**：C++98 `{}` 近似与 `_Conv_enable` 类模板垫片、公开类非 final 等 GCC/ABI 对齐属性均登记 §7.10；不构成标准强制承诺。
+- **跨模块**：未改 `detail/platform/**`、`tools/**`、其它模块；1.1.10 其它模块（container/concurrency/type_traits 等）由各自 worker 负责；本轮未发现需 lead 处置的共享问题。
+- **遗留**：无未决 P0/P1；P2 全部落盘（T 组契约、NEG-36/37/38、报告、§15、README 状态由 T1/lead 更新）。当前工作树改动仅 `tests/cxx14/smart_ptr/smart_ptr_cxx14_attr_traits_test.cpp`、3 条负向、本契约、`docs/验证/1.1.10/smart_ptr.md`；P0-1 头改动已含于 HEAD `c64f4bf7`（暂停快照 `02d60606`）。

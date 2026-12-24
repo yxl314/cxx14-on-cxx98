@@ -7,14 +7,14 @@
 | class | cxx14::condition_variable |  | template<typename _Predicate> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:95 |
 | class | cxx14::condition_variable_any |  | template<typename _Lock> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:352 |
 | class | cxx14::future_error |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:185 |
-| class | cxx14::mutex |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:119 |
+| class | cxx14::mutex |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:127 |
 | class | cxx14::promise |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2959 |
-| class | cxx14::recursive_mutex |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:194 |
-| class | cxx14::recursive_timed_mutex |  | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:351 |
+| class | cxx14::recursive_mutex |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:208 |
+| class | cxx14::recursive_timed_mutex |  | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:365 |
 | class | cxx14::shared_timed_mutex |  | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:195 |
 | class | cxx14::thread |  | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:140 |
 | class | cxx14::thread::id |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:153 |
-| class | cxx14::timed_mutex |  | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:284 |
+| class | cxx14::timed_mutex |  | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:298 |
 | class_partial_specialization | cxx14::packaged_task |  | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3124 |
 | class_partial_specialization | cxx14::packaged_task |  | template<typename _Res, typename _A0> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3226 |
 | class_partial_specialization | cxx14::packaged_task |  | template<typename _Res, typename _A0, typename _A1> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3325 |
@@ -26,16 +26,16 @@
 | class_partial_specialization | cxx14::packaged_task |  | template<typename _Res, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3919 |
 | class_partial_specialization | cxx14::promise |  | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2875 |
 | class_template | cxx14::future |  | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2553 |
-| class_template | cxx14::lock_guard |  | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:453 |
+| class_template | cxx14::lock_guard |  | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:485 |
 | class_template | cxx14::packaged_task |  | template<typename _Signature> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:526 |
 | class_template | cxx14::promise |  | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2781 |
 | class_template | cxx14::shared_future |  | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2647 |
 | class_template | cxx14::shared_lock |  | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:281 |
-| class_template | cxx14::unique_lock |  | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:482 |
-| constructor | cxx14::adopt_lock_t::adopt_lock_t | adopt_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:435 |
+| class_template | cxx14::unique_lock |  | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:514 |
+| constructor | cxx14::adopt_lock_t::adopt_lock_t | adopt_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:466 |
 | constructor | cxx14::condition_variable::condition_variable | condition_variable() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:111 |
 | constructor | cxx14::condition_variable_any::condition_variable_any | condition_variable_any() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:365 |
-| constructor | cxx14::defer_lock_t::defer_lock_t | defer_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:422 |
+| constructor | cxx14::defer_lock_t::defer_lock_t | defer_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:441 |
 | constructor | cxx14::future::future<_Res> | future() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2597 |
 | constructor | cxx14::future::future<_Res> | future(_Future_ref __ref) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2594 |
 | constructor | cxx14::future::future<_Res> | future(const tag<future> &__uf) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2599 |
@@ -46,10 +46,10 @@
 | constructor | cxx14::future_status::future_status | future_status(_enum __e) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:344 |
 | constructor | cxx14::launch::launch | launch() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:224 |
 | constructor | cxx14::launch::launch | launch(_enum __e) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:225 |
-| constructor | cxx14::lock_guard::lock_guard<_Mutex> | lock_guard(mutex_type &__m) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:458 |
-| constructor | cxx14::lock_guard::lock_guard<_Mutex> | lock_guard(mutex_type &__m, adopt_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:461 |
-| constructor | cxx14::mutex::mutex | mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:128 |
-| constructor | cxx14::once_flag::once_flag | once_flag() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1112 |
+| constructor | cxx14::lock_guard::lock_guard<_Mutex> | lock_guard(mutex_type &__m) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:490 |
+| constructor | cxx14::lock_guard::lock_guard<_Mutex> | lock_guard(mutex_type &__m, adopt_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:493 |
+| constructor | cxx14::mutex::mutex | mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:136 |
+| constructor | cxx14::once_flag::once_flag | once_flag() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1150 |
 | constructor | cxx14::packaged_task::packaged_task<type-parameter-0-0 ()> | packaged_task() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3137 |
 | constructor | cxx14::packaged_task::packaged_task<type-parameter-0-0 ()> | packaged_task(const tag<packaged_task> &__t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3188 |
 | constructor | cxx14::packaged_task::packaged_task<type-parameter-0-0 (type-parameter-0-1)> | packaged_task() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3239 |
@@ -74,8 +74,8 @@
 | constructor | cxx14::promise::promise<_Res> | promise(const tag<promise> &__rhs) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2799 |
 | constructor | cxx14::promise::promise<type-parameter-0-0 &> | promise() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2891 |
 | constructor | cxx14::promise::promise<type-parameter-0-0 &> | promise(const tag<promise> &__rhs) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2893 |
-| constructor | cxx14::recursive_mutex::recursive_mutex | recursive_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:199 |
-| constructor | cxx14::recursive_timed_mutex::recursive_timed_mutex | recursive_timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:358 |
+| constructor | cxx14::recursive_mutex::recursive_mutex | recursive_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:213 |
+| constructor | cxx14::recursive_timed_mutex::recursive_timed_mutex | recursive_timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:372 |
 | constructor | cxx14::shared_future::shared_future<_Res> | shared_future() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2652 |
 | constructor | cxx14::shared_future::shared_future<_Res> | shared_future(const shared_future &__sf) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2656 |
 | constructor | cxx14::shared_future::shared_future<_Res> | shared_future(const tag<future<_Res> > &__uf) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2654 |
@@ -91,26 +91,26 @@
 | constructor | cxx14::thread::id::id | id(native_handle_type __id) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:161 |
 | constructor | cxx14::thread::thread | thread() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:197 |
 | constructor | cxx14::thread::thread | thread(const cxx14::tag<thread>& __t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:280 |
-| constructor | cxx14::timed_mutex::timed_mutex | timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:290 |
-| constructor | cxx14::try_to_lock_t::try_to_lock_t | try_to_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:428 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:487 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(const cxx14::tag<unique_lock> &__u) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:527 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:491 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, adopt_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:506 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, defer_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:498 |
-| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, try_to_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:502 |
+| constructor | cxx14::timed_mutex::timed_mutex | timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:304 |
+| constructor | cxx14::try_to_lock_t::try_to_lock_t | try_to_lock_t() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:453 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:519 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(const cxx14::tag<unique_lock> &__u) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:559 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:523 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, adopt_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:538 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, defer_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:530 |
+| constructor | cxx14::unique_lock::unique_lock<_Mutex> | unique_lock(mutex_type &__m, try_to_lock_t) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:534 |
 | conversion_function | cxx14::future::operator _Future_ref | _Future_ref () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2591 |
 | conversion_function | cxx14::future_errc::operator cxx14::future_errc::_enum | _enum () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:117 |
 | conversion_function | cxx14::future_status::operator cxx14::future_status::_enum | _enum () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:345 |
 | conversion_function | cxx14::launch::operator cxx14::launch::_enum | _enum () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:226 |
 | conversion_function | cxx14::shared_lock::operator void (shared_lock<_Mutex>::*)() const | _Bool_type () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:441 |
-| conversion_function | cxx14::unique_lock::operator void (unique_lock<_Mutex>::*)() const | _Bool_type () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:656 |
+| conversion_function | cxx14::unique_lock::operator void (unique_lock<_Mutex>::*)() const | _Bool_type () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:688 |
 | destructor | cxx14::condition_variable::~condition_variable | ~condition_variable() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:112 |
 | destructor | cxx14::condition_variable_any::~condition_variable_any | ~condition_variable_any() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:366 |
 | destructor | cxx14::future_error::~future_error | ~future_error() |  | virtual | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:195 |
-| destructor | cxx14::lock_guard::~lock_guard<_Mutex> | ~lock_guard() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:464 |
-| destructor | cxx14::mutex::~mutex | ~mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:129 |
-| destructor | cxx14::once_flag::~once_flag | ~once_flag() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1119 |
+| destructor | cxx14::lock_guard::~lock_guard<_Mutex> | ~lock_guard() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:496 |
+| destructor | cxx14::mutex::~mutex | ~mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:137 |
+| destructor | cxx14::once_flag::~once_flag | ~once_flag() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1157 |
 | destructor | cxx14::packaged_task::~packaged_task<type-parameter-0-0 ()> | ~packaged_task() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3208 |
 | destructor | cxx14::packaged_task::~packaged_task<type-parameter-0-0 (type-parameter-0-1)> | ~packaged_task() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3307 |
 | destructor | cxx14::packaged_task::~packaged_task<type-parameter-0-0 (type-parameter-0-1, type-parameter-0-2)> | ~packaged_task() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3406 |
@@ -123,13 +123,13 @@
 | destructor | cxx14::promise::~promise | ~promise() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3011 |
 | destructor | cxx14::promise::~promise<_Res> | ~promise() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2834 |
 | destructor | cxx14::promise::~promise<type-parameter-0-0 &> | ~promise() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2927 |
-| destructor | cxx14::recursive_mutex::~recursive_mutex | ~recursive_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:200 |
-| destructor | cxx14::recursive_timed_mutex::~recursive_timed_mutex | ~recursive_timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:359 |
+| destructor | cxx14::recursive_mutex::~recursive_mutex | ~recursive_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:214 |
+| destructor | cxx14::recursive_timed_mutex::~recursive_timed_mutex | ~recursive_timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:373 |
 | destructor | cxx14::shared_lock::~shared_lock<_Mutex> | ~shared_lock() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:319 |
 | destructor | cxx14::shared_timed_mutex::~shared_timed_mutex | ~shared_timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:210 |
 | destructor | cxx14::thread::~thread | ~thread() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:340 |
-| destructor | cxx14::timed_mutex::~timed_mutex | ~timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:291 |
-| destructor | cxx14::unique_lock::~unique_lock<_Mutex> | ~unique_lock() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:534 |
+| destructor | cxx14::timed_mutex::~timed_mutex | ~timed_mutex() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:305 |
+| destructor | cxx14::unique_lock::~unique_lock<_Mutex> | ~unique_lock() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:566 |
 | function | cxx14::future_category | const error_category &() throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:139 |
 | function | cxx14::make_error_code | error_code (future_errc) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:175 |
 | function | cxx14::make_error_condition | error_condition (future_errc) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:180 |
@@ -207,23 +207,23 @@
 | function_template | cxx14::async | future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, null_type> > > > > > > >::type> (cons… | template<typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6>; defaults=typename __async_enable_policy_less<_Fn>::type *… |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:4880 |
 | function_template | cxx14::async | future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > … | template<typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>; defaults=typename __async_enable_policy_les… |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:608 |
 | function_template | cxx14::async | future<typename __async_result_or_void<_Fn, typelist<_A0, typelist<_A1, typelist<_A2, typelist<_A3, typelist<_A4, typelist<_A5, typelist<_A6, typelist<_A7, null_type> > > > > > > … | template<typename _Fn, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7>; defaults=typename __async_enable_policy_les… |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:4888 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable) | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1131 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &) | template<typename _Callable, typename _A1> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1133 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &) | template<typename _Callable, typename _A1, typename _A2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1135 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1137 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1140 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1143 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1147 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &, _A7 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1151 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &, _A7 &, _A8 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1156 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &) | template<typename _Callable, typename _A1> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1455 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &) | template<typename _Callable, typename _A1, typename _A2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1464 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1473 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1484 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1495 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1507 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &, const _A7 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1519 |
-| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &, const _A7 &, const _A8 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1532 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable) | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1169 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &) | template<typename _Callable, typename _A1> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1171 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &) | template<typename _Callable, typename _A1, typename _A2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1173 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1175 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1178 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1181 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1185 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &, _A7 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1189 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, _A1 &, _A2 &, _A3 &, _A4 &, _A5 &, _A6 &, _A7 &, _A8 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1194 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &) | template<typename _Callable, typename _A1> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1493 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &) | template<typename _Callable, typename _A1, typename _A2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1502 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1511 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1522 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1533 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1545 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &, const _A7 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1557 |
+| function_template | cxx14::call_once | void (once_flag &, _Callable, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &, const _A7 &, const _A8 &) | template<typename _Callable, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7, typename _A8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1570 |
 | function_template | cxx14::condition_variable::wait | void (unique_lock<mutex> &, _Predicate) | template<typename _Predicate> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:125 |
 | function_template | cxx14::condition_variable::wait_for | bool (unique_lock<mutex> &, const chrono::duration<_Rep, _Period> &, _Predicate) | template<typename _Rep, typename _Period, typename _Predicate> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:166 |
 | function_template | cxx14::condition_variable::wait_for | cv_status (unique_lock<mutex> &, const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:156 |
@@ -235,13 +235,13 @@
 | function_template | cxx14::condition_variable_any::wait_for | cv_status (_Lock &, const chrono::duration<_Rep, _Period> &) | template<typename _Lock, typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:476 |
 | function_template | cxx14::condition_variable_any::wait_until | bool (_Lock &, const chrono::time_point<_Clock, _Duration> &, _Predicate) | template<typename _Lock, typename _Clock, typename _Duration, typename _Predicate> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:462 |
 | function_template | cxx14::condition_variable_any::wait_until | cv_status (_Lock &, const chrono::time_point<_Clock, _Duration> &) | template<typename _Lock, typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:429 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &) | template<typename _L1, typename _L2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:954 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &) | template<typename _L1, typename _L2, typename _L3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:969 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &) | template<typename _L1, typename _L2, typename _L3, typename _L4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:985 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1001 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1018 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &, _L7 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6, typename _L7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1035 |
-| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &, _L7 &, _L8 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6, typename _L7, typename _L8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1053 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &) | template<typename _L1, typename _L2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:986 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &) | template<typename _L1, typename _L2, typename _L3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1001 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &) | template<typename _L1, typename _L2, typename _L3, typename _L4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1017 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1033 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1050 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &, _L7 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6, typename _L7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1067 |
+| function_template | cxx14::lock | void (_L1 &, _L2 &, _L3 &, _L4 &, _L5 &, _L6 &, _L7 &, _L8 &) | template<typename _L1, typename _L2, typename _L3, typename _L4, typename _L5, typename _L6, typename _L7, typename _L8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1085 |
 | function_template | cxx14::packaged_task::packaged_task<type-parameter-0-0 ()> | void (allocator_arg_t, const _Allocator &) throw() | template<typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3159 |
 | function_template | cxx14::packaged_task::packaged_task<type-parameter-0-0 ()> | void (allocator_arg_t, const _Allocator &, const _Fn &) | template<typename _Fn, typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3166 |
 | function_template | cxx14::packaged_task::packaged_task<type-parameter-0-0 ()> | void (allocator_arg_t, const _Allocator &, const cxx14::tag<_Fn> &) | template<typename _Fn, typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3173 |
@@ -311,8 +311,8 @@
 | function_template | cxx14::promise::promise<_Res> | void (allocator_arg_t, const _Allocator &, const tag<promise<_Res> > &) | template<typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2818 |
 | function_template | cxx14::promise::promise<type-parameter-0-0 &> | void (allocator_arg_t, const _Allocator &) | template<typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2903 |
 | function_template | cxx14::promise::promise<type-parameter-0-0 &> | void (allocator_arg_t, const _Allocator &, const tag<promise<type-parameter-0-0 &> > &) | template<typename _Allocator> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2912 |
-| function_template | cxx14::recursive_timed_mutex::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:380 |
-| function_template | cxx14::recursive_timed_mutex::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<class _Clock, class _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:385 |
+| function_template | cxx14::recursive_timed_mutex::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:394 |
+| function_template | cxx14::recursive_timed_mutex::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<class _Clock, class _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:399 |
 | function_template | cxx14::shared_lock::shared_lock<_Mutex> | void (mutex_type &, const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:314 |
 | function_template | cxx14::shared_lock::shared_lock<_Mutex> | void (mutex_type &, const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:308 |
 | function_template | cxx14::shared_lock::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:382 |
@@ -333,7 +333,7 @@
 | function_template | cxx14::swap | void (promise<_Res &> &, promise<_Res &> &) throw() | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2953 |
 | function_template | cxx14::swap | void (promise<_Res> &, promise<_Res> &) throw() | template<typename _Res> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2869 |
 | function_template | cxx14::swap | void (shared_lock<_Mutex> &, shared_lock<_Mutex> &) throw() | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:470 |
-| function_template | cxx14::swap | void (unique_lock<_Mutex> &, unique_lock<_Mutex> &) throw() | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:676 |
+| function_template | cxx14::swap | void (unique_lock<_Mutex> &, unique_lock<_Mutex> &) throw() | template<typename _Mutex> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:708 |
 | function_template | cxx14::this_thread::sleep_for | void (const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:537 |
 | function_template | cxx14::this_thread::sleep_until | void (const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:551 |
 | function_template | cxx14::thread::thread | void (const _Callable &) | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:289 |
@@ -353,19 +353,19 @@
 | function_template | cxx14::thread::thread | void (const cxx14::tag<_Callable> &, const _A0 &, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &) | template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:256 |
 | function_template | cxx14::thread::thread | void (const cxx14::tag<_Callable> &, const _A0 &, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &) | template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:265 |
 | function_template | cxx14::thread::thread | void (const cxx14::tag<_Callable> &, const _A0 &, const _A1 &, const _A2 &, const _A3 &, const _A4 &, const _A5 &, const _A6 &, const _A7 &) | template<typename _Callable, typename _A0, typename _A1, typename _A2, typename _A3, typename _A4, typename _A5, typename _A6, typename _A7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:274 |
-| function_template | cxx14::timed_mutex::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:312 |
-| function_template | cxx14::timed_mutex::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<class _Clock, class _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:317 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &) | template<typename _Lock1, typename _Lock2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:685 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &) | template<typename _Lock1, typename _Lock2, typename _Lock3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:699 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:719 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:747 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:784 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &, _Lock7 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6, typename _Lock7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:830 |
-| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &, _Lock7 &, _Lock8 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6, typename _Lock7, typename _Lock8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:886 |
-| function_template | cxx14::unique_lock::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:604 |
-| function_template | cxx14::unique_lock::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:589 |
-| function_template | cxx14::unique_lock::unique_lock<_Mutex> | void (mutex_type &, const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:520 |
-| function_template | cxx14::unique_lock::unique_lock<_Mutex> | void (mutex_type &, const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:513 |
+| function_template | cxx14::timed_mutex::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<class _Rep, class _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:326 |
+| function_template | cxx14::timed_mutex::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<class _Clock, class _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:331 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &) | template<typename _Lock1, typename _Lock2> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:717 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &) | template<typename _Lock1, typename _Lock2, typename _Lock3> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:731 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:751 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:779 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:816 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &, _Lock7 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6, typename _Lock7> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:862 |
+| function_template | cxx14::try_lock | int (_Lock1 &, _Lock2 &, _Lock3 &, _Lock4 &, _Lock5 &, _Lock6 &, _Lock7 &, _Lock8 &) | template<typename _Lock1, typename _Lock2, typename _Lock3, typename _Lock4, typename _Lock5, typename _Lock6, typename _Lock7, typename _Lock8> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:918 |
+| function_template | cxx14::unique_lock::try_lock_for | bool (const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:636 |
+| function_template | cxx14::unique_lock::try_lock_until | bool (const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:621 |
+| function_template | cxx14::unique_lock::unique_lock<_Mutex> | void (mutex_type &, const chrono::duration<_Rep, _Period> &) | template<typename _Rep, typename _Period> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:552 |
+| function_template | cxx14::unique_lock::unique_lock<_Mutex> | void (mutex_type &, const chrono::time_point<_Clock, _Duration> &) | template<typename _Clock, typename _Duration> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:545 |
 | member_function | cxx14::condition_variable::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:176 |
 | member_function | cxx14::condition_variable::notify_all | void () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:118 |
 | member_function | cxx14::condition_variable::notify_one | void () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:115 |
@@ -379,10 +379,10 @@
 | member_function | cxx14::future_error::code | const error_code &() const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:202 |
 | member_function | cxx14::future_error::what | const char *() const throw() |  | virtual | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:197 |
 | member_function | cxx14::hash::operator() | ::std::size_t (const thread::id &) const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:504 |
-| member_function | cxx14::mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:133 |
-| member_function | cxx14::mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:157 |
-| member_function | cxx14::mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:143 |
-| member_function | cxx14::mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:150 |
+| member_function | cxx14::mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:141 |
+| member_function | cxx14::mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:165 |
+| member_function | cxx14::mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:151 |
+| member_function | cxx14::mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:158 |
 | member_function | cxx14::packaged_task::operator() | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3211 |
 | member_function | cxx14::packaged_task::operator() | void (_A0) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3310 |
 | member_function | cxx14::packaged_task::operator() | void (_A0, _A1) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3409 |
@@ -402,14 +402,14 @@
 | member_function | cxx14::promise::set_value | void (_Res &) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2932 |
 | member_function | cxx14::promise::set_value | void (const _Res &) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2839 |
 | member_function | cxx14::promise::set_value | void (const tag<_Res> &) |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2848 |
-| member_function | cxx14::recursive_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:203 |
-| member_function | cxx14::recursive_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:227 |
-| member_function | cxx14::recursive_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:213 |
-| member_function | cxx14::recursive_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:220 |
-| member_function | cxx14::recursive_timed_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:362 |
-| member_function | cxx14::recursive_timed_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:396 |
-| member_function | cxx14::recursive_timed_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:372 |
-| member_function | cxx14::recursive_timed_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:389 |
+| member_function | cxx14::recursive_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:217 |
+| member_function | cxx14::recursive_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:241 |
+| member_function | cxx14::recursive_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:227 |
+| member_function | cxx14::recursive_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:234 |
+| member_function | cxx14::recursive_timed_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:376 |
+| member_function | cxx14::recursive_timed_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:410 |
+| member_function | cxx14::recursive_timed_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:386 |
+| member_function | cxx14::recursive_timed_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:403 |
 | member_function | cxx14::shared_future::get | typename detail::_Shared_future_get_result<_Res>::type () const |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2667 |
 | member_function | cxx14::shared_future::operator= | shared_future<_Res> &(const tag<shared_future<_Res> > &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2660 |
 | member_function | cxx14::shared_future::swap | void (shared_future<_Res> &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2673 |
@@ -436,41 +436,41 @@
 | member_function | cxx14::thread::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:375 |
 | member_function | cxx14::thread::operator= | thread &(const cxx14::tag<thread> &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:346 |
 | member_function | cxx14::thread::swap | void (thread &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:355 |
-| member_function | cxx14::timed_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:294 |
-| member_function | cxx14::timed_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:328 |
-| member_function | cxx14::timed_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:304 |
-| member_function | cxx14::timed_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:321 |
-| member_function | cxx14::unique_lock::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:560 |
-| member_function | cxx14::unique_lock::mutex | mutex_type *() const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:660 |
-| member_function | cxx14::unique_lock::operator= | unique_lock<_Mutex> &(const cxx14::tag<unique_lock<_Mutex> > &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:542 |
-| member_function | cxx14::unique_lock::operator= | unique_lock<_Mutex> &(cxx14::rvalue<unique_lock<_Mutex> >) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:556 |
-| member_function | cxx14::unique_lock::owns_lock | bool () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:650 |
-| member_function | cxx14::unique_lock::release | mutex_type *() throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:641 |
-| member_function | cxx14::unique_lock::swap | void (unique_lock<_Mutex> &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:630 |
-| member_function | cxx14::unique_lock::try_lock | bool () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:574 |
-| member_function | cxx14::unique_lock::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:618 |
+| member_function | cxx14::timed_mutex::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:308 |
+| member_function | cxx14::timed_mutex::native_handle | native_handle_type () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:342 |
+| member_function | cxx14::timed_mutex::try_lock | bool () throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:318 |
+| member_function | cxx14::timed_mutex::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:335 |
+| member_function | cxx14::unique_lock::lock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:592 |
+| member_function | cxx14::unique_lock::mutex | mutex_type *() const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:692 |
+| member_function | cxx14::unique_lock::operator= | unique_lock<_Mutex> &(const cxx14::tag<unique_lock<_Mutex> > &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:574 |
+| member_function | cxx14::unique_lock::operator= | unique_lock<_Mutex> &(cxx14::rvalue<unique_lock<_Mutex> >) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:588 |
+| member_function | cxx14::unique_lock::owns_lock | bool () const throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:682 |
+| member_function | cxx14::unique_lock::release | mutex_type *() throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:673 |
+| member_function | cxx14::unique_lock::swap | void (unique_lock<_Mutex> &) throw() |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:662 |
+| member_function | cxx14::unique_lock::try_lock | bool () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:606 |
+| member_function | cxx14::unique_lock::unlock | void () |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:650 |
 | namespace | cxx14::detail |  |  |  | cxx14/type_traits/type_traits.hpp, cxx14/variadic/variadic.hpp, cxx14/atomic/atomic.hpp, cxx14/iterator/iterator.hpp, cxx14/error/error.hpp, cxx14/container/container.hpp, cxx14/t… | include/cxx14/concurrency/future.hpp:4898 |
 | namespace | cxx14::this_thread |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:514 |
-| struct | cxx14::adopt_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:433 |
-| struct | cxx14::defer_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:420 |
+| struct | cxx14::adopt_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:459 |
+| struct | cxx14::defer_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:434 |
 | struct | cxx14::future_errc |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:101 |
 | struct | cxx14::future_status |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:332 |
 | struct | cxx14::hash |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:500 |
 | struct | cxx14::is_error_code_enum |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:123 |
 | struct | cxx14::is_error_code_enum |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:135 |
 | struct | cxx14::launch |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:205 |
-| struct | cxx14::once_flag |  | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1082 |
-| struct | cxx14::try_to_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:426 |
+| struct | cxx14::once_flag |  | template<typename _Callable> |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:1114 |
+| struct | cxx14::try_to_lock_t |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:446 |
 | type_alias | cxx14::condition_variable::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:109 |
 | type_alias | cxx14::cv_status |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/condition_variable.hpp:93 |
-| type_alias | cxx14::lock_guard::mutex_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:456 |
-| type_alias | cxx14::mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:122 |
-| type_alias | cxx14::recursive_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:197 |
-| type_alias | cxx14::recursive_timed_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:356 |
+| type_alias | cxx14::lock_guard::mutex_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:488 |
+| type_alias | cxx14::mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:130 |
+| type_alias | cxx14::recursive_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:211 |
+| type_alias | cxx14::recursive_timed_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:370 |
 | type_alias | cxx14::shared_lock::mutex_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/shared_mutex.hpp:284 |
 | type_alias | cxx14::thread::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/thread.hpp:151 |
-| type_alias | cxx14::timed_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:288 |
-| type_alias | cxx14::unique_lock::mutex_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:485 |
+| type_alias | cxx14::timed_mutex::native_handle_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:302 |
+| type_alias | cxx14::unique_lock::mutex_type |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:517 |
 | using_declaration | cxx14::packaged_task::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3206 |
 | using_declaration | cxx14::packaged_task::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3305 |
 | using_declaration | cxx14::packaged_task::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3404 |
@@ -483,6 +483,6 @@
 | using_declaration | cxx14::promise::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2832 |
 | using_declaration | cxx14::promise::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:2925 |
 | using_declaration | cxx14::promise::operator= |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/future.hpp:3009 |
-| variable | cxx14::adopt_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:445 |
-| variable | cxx14::defer_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:439 |
-| variable | cxx14::try_to_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:442 |
+| variable | cxx14::adopt_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:477 |
+| variable | cxx14::defer_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:471 |
+| variable | cxx14::try_to_lock |  |  |  | cxx14/concurrency/concurrency.hpp | include/cxx14/concurrency/mutex.hpp:474 |

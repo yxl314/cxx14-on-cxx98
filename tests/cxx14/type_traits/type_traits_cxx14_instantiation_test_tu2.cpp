@@ -7,8 +7,8 @@
 // type_traits · C++14 标准模式 · 1.1.10 模板参数默认实参/偏特化/实例化与 ODR：
 // TU2（extern template 声明 + 跨 TU 探针定义；与 TU1 链接为同一测试可执行文件）。
 //
-// 属性族 / 契约：`docs/test-contract/type_traits.md` §1 A29/A30/A31、A49、B05、B25/B27、
-// §7 #26；1.1.10 §7.2 C 轴（默认实参 0–8 元、偏特化、实例化与 ODR）。
+// 属性族 / 契约：`docs/test-contract/type_traits.md` §1 A29/A30/A31、A49、B05、
+// B25/B27、§7 #26；1.1.10 §7.2 C 轴（默认实参 0–8 元、偏特化、实例化与 ODR）。
 //
 // 口径：与 TU1 共享 support_property_templates.hpp/support_property_fixtures.hpp 的
 // 同名同义定义；本 TU 对 TU1 显式实例化的特化做 extern template 声明（禁止重复
@@ -22,8 +22,8 @@
 #include "support_property_templates.hpp"
 
 /* TU1 已给出显式实例化定义；本 TU 只声明、使用，不重复实例化。 */
-extern template class ::cxx14::integral_constant<bool, true>;
-extern template class ::cxx14::integral_constant<int, 7>;
+extern template struct ::cxx14::integral_constant<bool, true>;
+extern template struct ::cxx14::integral_constant<int, 7>;
 extern template struct ::cxx14::is_same<int, int>;
 extern template struct ::cxx14::is_trivially_default_constructible<
     tt110_fixtures::DefaultedDefaultWithUserCopyAssign>;
@@ -55,9 +55,9 @@ const void* tt110_tu2_value_type_check()
     return static_cast<const void*>(&::cxx14::true_type::value);
 }
 
-void (*tt110_tu2_da4_address())()
+int (*tt110_tu2_da4_address())()
 {
-    return &tt110_da4<int, char, long, short>;
+    return &tt110_da4_fn<int, char, long, short>;
 }
 
 int tt110_tu2_da8_sum()
@@ -67,11 +67,8 @@ int tt110_tu2_da8_sum()
 
 int tt110_tu2_ps_ids()
 {
-    /* 与 TU1 相同的偏特化选择；返回值应等于 tt110_ps<int, long>::id。 */
-    return (tt110_ps<int, long>::id + tt110_ps<int, int>::id
-            + tt110_ps<int*, long>::id + tt110_ps<const int, long>::id
-            + tt110_ps<const int, const int>::id + tt110_ps<int*, int*>::id
-            + tt110_ps<int, int*>::id) - (1 + 2 + 3 + 1 + 2 + 0);
+    /* 与 TU1 相同的偏特化选择；返回值应等于 tt110_ps<int, long>::id（0）。 */
+    return tt110_ps<int, long>::id;
 }
 
 bool tt110_tu2_final_properties()

@@ -67,7 +67,9 @@ CXX14_SYSTEM_HEADER
  *   _Interlocked* > 锁池；无内建时同名 shim 路由，见「后端原语」「B 边界」注释。
  * C++98 词汇映射：noexcept->CXX14_DETAIL_NOEXCEPT、constexpr->CXX14_DETAIL_CONSTEXPR（C++14+
  *   落成 constexpr、C++98/C++11 展开为空；1.1.6 起值构造与指针基类 _M_type_size 走该宏）、alignas(...) 删除；
- *   `= delete` 改私有未定义、`= default` 改显式初始化（文件内逐处标注）。
+ *   C++11+ 档 `= delete` 保持原形（1.1.10 起：标准要求删除拷贝构造/赋值，私有
+ *   未定义会破坏 trivially copyable），C++98 档无 `= delete` 语法，改私有未定义；
+ *   `= default` 改显式值初始化（文件内逐处标注）。
  */
 
 #include <cstddef>
@@ -86,6 +88,23 @@ CXX14_SYSTEM_HEADER
  * 头内不直接写标准版本分支或裸 C++11 关键字。 */
 /* 内联提示统一走平台层属性宏（GNU: inline + always_inline；MSVC: __forceinline）。 */
 /* C 类不提供 atomic_char16_t/atomic_char32_t：C++98 无该类型，也不用宏伪造标准类型名。 */
+
+/* 1.1.10：标准 [atomics.types.generic]/3 与 [atomics.flag]/3 要求拷贝构造/拷贝赋值
+ * （及 volatile 拷贝赋值）已删除；GCC 6.4 对 atomic_flag/atomic 特化/__atomic_base
+ * 均写 `= delete`。C++11+ 档保持 `= delete`（错误形态与 GCC 6.4 一致，且不破坏
+ * is_trivially_copyable）；C++98 无 `= delete` 语法，保留私有未定义（负向
+ * neg_copy_constructor_private.cpp 锁定）。 */
+#if CXX14_TT_CXX11
+# define CXX14_DETAIL_ATOMIC_COPY_SEAL(_Type) \
+    _Type(const _Type&) = delete; \
+    _Type& operator=(const _Type&) = delete; \
+    _Type& operator=(const _Type&) volatile = delete
+#else
+# define CXX14_DETAIL_ATOMIC_COPY_SEAL(_Type) \
+    _Type(const _Type&); \
+    _Type& operator=(const _Type&); \
+    _Type& operator=(const _Type&) volatile
+#endif
 
 namespace cxx14
 {
@@ -1263,10 +1282,9 @@ using namespace atomic_builtin_shim;
     }
 
   private:
-    // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
-    atomic_flag(const atomic_flag&);
-    atomic_flag& operator=(const atomic_flag&);
-    atomic_flag& operator=(const atomic_flag&) volatile;
+    /* 1.1.10：GCC 6.4 `atomic_flag` 三连 `= delete`；C++11+ 同形（保持
+     * is_trivially_copyable 与错误形态），C++98 保留私有未定义。 */
+    CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic_flag);
   };
 
   /* 原子整型基类；typedef 别名族见下方 atomic_<integral>。假设 _ITp 是 1/2/4/8 字节
@@ -1523,10 +1541,7 @@ using namespace atomic_builtin_shim;
        * 此前本基类隐式可拷贝（公开类型，用户可复制/赋值 CXX14_ATOMIC_BASE），
        * 现与参考实现对齐：基类本身 move-only（不可拷贝）；具体 atomic<T>
        * 的拷贝由各特化各自封印，值赋值由特化显式转发。 */
-      CXX14_ATOMIC_BASE(const CXX14_ATOMIC_BASE &);
-      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &);
-      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &) volatile;
-
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(CXX14_ATOMIC_BASE);
     };
 
   // cxx14 适配（T1）：非 volatile 成员 `&_M_p` 直接就是 `__pointer_type*`。
@@ -1727,10 +1742,7 @@ using namespace atomic_builtin_shim;
     private:
       /* 1.1.3：同整型基类 —— GCC 6.4 `__atomic_base<_Tp*>` 的拷贝构造/拷贝赋值/
        * volatile 拷贝赋值均 = delete，本库此前隐式可拷贝，现对齐封印。 */
-      CXX14_ATOMIC_BASE(const CXX14_ATOMIC_BASE &);
-      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &);
-      CXX14_ATOMIC_BASE &operator=(const CXX14_ATOMIC_BASE &) volatile;
-
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(CXX14_ATOMIC_BASE);
     };
 
   // NB: No operators or fetch-operations for this type.
@@ -1814,10 +1826,9 @@ using namespace atomic_builtin_shim;
     { return const_cast<atomic*>(this)->compare_exchange_strong(__i1, __i2); }
 
   private:
-    // cxx14 适配：GCC 的 `= delete` → 私有未定义（C++98 无该语法）。
-    atomic(const atomic&);
-    atomic& operator=(const atomic&);
-    atomic& operator=(const atomic&) volatile;
+    /* 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable
+     * 与错误形态），C++98 保留私有未定义。 */
+    CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
   };
 
   /* C 类不提供泛型 atomic<T>：主模板只声明不定义；C++98 无法判定 trivially-copyable，
@@ -1973,9 +1984,9 @@ using namespace atomic_builtin_shim;
       { return const_cast<atomic*>(this)->fetch_sub(__d); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2003,9 +2014,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2034,9 +2045,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2065,9 +2076,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2096,9 +2107,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2127,9 +2138,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2158,9 +2169,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2189,9 +2200,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2220,9 +2231,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2251,9 +2262,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   // cxx14 适配：C++98 无 `long long` 的 ISO 拼写（-pedantic 报错），
@@ -2284,9 +2295,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2316,9 +2327,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   template<>
@@ -2347,9 +2358,9 @@ using namespace atomic_builtin_shim;
       { return __base_type::operator=(__i); }
 
     private:
-      atomic(const atomic&);
-      atomic& operator=(const atomic&);
-      atomic& operator=(const atomic&) volatile;
+      // 1.1.10：GCC 6.4 三连 `= delete`；C++11+ 同形（保持 trivially copyable），
+      // C++98 保留私有未定义（CXX14_DETAIL_ATOMIC_COPY_SEAL 按标准档展开）。
+      CXX14_DETAIL_ATOMIC_COPY_SEAL(atomic);
     };
 
   typedef atomic<bool>			atomic_bool;
@@ -2721,6 +2732,7 @@ atomic_ref_compare_exchange(int *__p, int &__expected, int __desired)
 /* 内部宏清理（不污染包含方）：CPU relax、后端判据宏。 */
 #undef CXX14_DETAIL_ATOMIC_USE_COMPILER_LF_MACROS
 #undef CXX14_DETAIL_CPU_RELAX
+#undef CXX14_DETAIL_ATOMIC_COPY_SEAL
 
 /* 无 __atomic_* 内建时按名路由到 detail shim 的 3 个 raw 宏（定义在平台层
  * compiler/atomic_raw.hpp）；保持「本头包含窗口内才可见」的纪律。 */

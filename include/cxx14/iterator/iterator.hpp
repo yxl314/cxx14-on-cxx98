@@ -70,9 +70,9 @@
 #include <valarray>
 
 #include <cxx14/detail/iterator/addressof.hpp>
-// 平台薄入口：CXX14_TYPEOF（GNU: __typeof__ / MSVC: decltype，B9 成员-only
-// range 的返回类型推导）与 CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
-// （成员/嵌套 typedef 探测的 SFINAE 写法分档）。与 move.hpp / container 的
+// 平台薄入口：CXX14_TT_CXX11（C++11+ 档；B9 range access 的 decltype 探针/
+// 返回类型精确档、1.1.9 适配器拷贝赋值默认化）与 CXX14_TYPEOF（C++98 档
+// __typeof__，B9 成员-only range 返回类型推导）。与 move.hpp / container 的
 // 同源用法一致，业务头不写编译器/语言标准分支。
 #include <cxx14/detail/platform/platform.hpp>
 #include <cxx14/type_traits/type_traits.hpp>
@@ -1861,17 +1861,20 @@ __addressof(_Tp &__r)
   //      reverse_iterator / const_reverse_iterator）→ 用该 typedef（与 GCC 6.4
   //      参考实现逐字一致，既有行为完全不变）；
   //   2) 否则若对应**成员可调用**（c.begin()/c.end()/c.rbegin()/c.rend()，
-  //      const 形态按 const 对象调用）→ 返回类型取成员调用表达式类型
-  //      （CXX14_TYPEOF：GNU/Clang 为 __typeof__、MSVC 为 decltype；C++98 无
-  //      decltype，无法用标准词汇推导）。这一档让「只有成员 begin/end、没有
-  //      嵌套 typedef」的 range（cpp-sort 的 span/sized_range/string_wrapper
-  //      形态）按 std::begin/end 语义可用；
+  //      const 形态按 const 对象调用）→ 返回类型取成员调用表达式类型：
+  //      C++11+ 档用 `decltype(成员调用)`（与 [iterator.range] 的
+  //      `decltype(c.begin())` 及 GCC 6.4 `bits/range_access.h` 逐字一致，
+  //      保留引用、void、按值不完整类型）；C++98 无 decltype，用
+  //      `CXX14_TYPEOF`（GNU/Clang `__typeof__`）。这一档让「只有成员
+  //      begin/end、没有嵌套 typedef」的 range（cpp-sort 的 span/sized_range/
+  //      string_wrapper 形态）按 std::begin/end 语义可用；
   //   3) 两者皆无 → 返回类型探针无 ::type，函数模板替换失败：`cxx14::begin(x)`
   //      对非 range 仍是 SFINAE 友好的「无匹配函数」，不是硬错误。
-  // 成员/嵌套 typedef 探测在 C++98 下用 SFINAE 探针（sizeof 数组形参档）实现；
-  // MSVC 的形参依赖 SFINAE 不可靠，按平台能力宏
-  // CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER 改用尾置返回 decltype
-  // （与 move.hpp has_tag_ctor / vector.hpp __vector_has_tag_assign 同口径）。
+  // 成员/嵌套 typedef 探测：C++11+ 档统一用尾置返回 decltype 的表达式 SFINAE
+  // （含 MSVC；与 move.hpp has_tag_ctor / vector.hpp __vector_has_tag_assign
+  // 同口径）；C++98 档用 sizeof 数组形参 SFINAE，表达式改写为
+  // `sizeof((_expr, 0))`——逗号左操作数可为 void，避免成员返回 void 时
+  // `sizeof(void)` 的硬失败（C++11+ decltype 档无此问题）。
   // 数组与 valarray 特化行为不变（数组无成员/typedef → 落 3 后由数组重载命中；
   // 宿主 valarray 在 C++98 模式无成员 begin/iterator typedef → 由下面的 valarray
   // 互操作重载命中）。
@@ -1883,16 +1886,28 @@ __addressof(_Tp &__r)
   //   - 宿主 libstdc++ 的泛型 std::begin 在 C++14 非 constexpr（LWG 2325），
   //     故泛型 cbegin/cend 的常量求值用局部 constexpr range 验证，不与 std 对拍。
   //
-  // B 类边界（诚实登记）：成员 begin()/end() 返回**引用类型**时，GNU/Clang 的
-  // __typeof__ 按 C 语义剥掉引用（MSVC decltype 保留），第 2 档按值返回该迭代器
-  // 值类型 —— 成员返回迭代器引用的形态极罕见，且值返回不改变可观察遍历语义；
-  // 需要精确引用时用提供嵌套 typedef 的 range。
+  // B 类边界（诚实登记，1.1.10 起仅 C++98 档）：C++98 无 decltype，返回类型
+  // 用 __typeof__ 推导——成员 begin()/end() 返回**引用类型**时按 C 语义剥掉
+  // 引用，第 2 档按值返回该迭代器值类型；成员按值返回**不完整类型**时 sizeof
+  // 探针无法成立（无匹配重载）。C++11+ 档（含 MSVC）经 decltype 探针/
+  // decltype 返回类型，与 [iterator.range]/GCC 6.4 一致（引用保留、void/
+  // 不完整类型可探测；按值不完整类型仍受标准限制：实际调用需类型完整，
+  // decltype/SFINAE 探测可用）。
   namespace detail
   {
   namespace iterator
   {
   struct __range_probe_yes { char _M_pad[2]; };
   struct __range_probe_no { char _M_pad; };
+  // decltype 探针的恒等包装：任意类型（含 void/引用/不完整类型）均给
+  // __range_probe_yes。表达式非法时 decltype 在即时上下文替换失败 → 探针落
+  // 省略号重载；因此表达式必须是 decltype 的直接操作数（不能包进逗号表达式：
+  // 不完整返回类型的函数调用仅允许作为 decltype 操作数，见 [expr.call]）。
+  template <typename _Tp>
+  struct __range_probe_yes_of
+  {
+    typedef __range_probe_yes type;
+  };
 
   // 仅声明、不定义的「不取值表达式」辅助：等价于 std::declval。
   // 用途：在 sizeof / __typeof__ 等不取值上下文中代替 (*(_Tp *)0) 空指针
@@ -1903,30 +1918,32 @@ __addressof(_Tp &__r)
   _U &__range_declval();
 
   // 依赖表达式 SFINAE 探针：表达式良构 → yes 重载；否则替换失败落省略号重载。
-  // 形参档（GNU/Clang）把表达式放进 sizeof 数组形参；MSVC 档改用尾置返回
-  // decltype（形参里的依赖表达式 SFINAE 会误判，见平台能力宏说明）。
-#if !CXX14_COMPILER_HAS_DEPENDENT_SFINAE_IN_PARAMETER
+  // C++11+ 档：尾置返回 decltype（表达式可 void/不完整/引用）；C++98 档：
+  // sizeof 数组形参 + 逗号表达式（void 合法，不完整按值类型受限，见 B 边界）。
+#if CXX14_TT_CXX11
 # define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
   template <typename _U>                                                      \
   struct _name                                                                \
   {                                                                           \
     template <typename _V>                                                    \
-    static auto test(int) -> decltype(_expr, __range_probe_yes());            \
+    static typename __range_probe_yes_of<decltype(_expr)>::type test(int);    \
     template <typename _V>                                                    \
     static __range_probe_no test(...);                                        \
     enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
   }
+# define CXX14_ITERATOR_RANGE_RESULT_TYPE(_expr) decltype(_expr)
 #else
 # define CXX14_ITERATOR_RANGE_PROBE(_name, _expr)                             \
   template <typename _U>                                                      \
   struct _name                                                                \
   {                                                                           \
     template <typename _V>                                                    \
-    static __range_probe_yes test(char (*)[sizeof(_expr)]);                   \
+    static __range_probe_yes test(char (*)[sizeof((_expr, 0))]);              \
     template <typename _V>                                                    \
     static __range_probe_no test(...);                                        \
     enum { value = sizeof(test<_U>(0)) == sizeof(__range_probe_yes) };        \
   }
+# define CXX14_ITERATOR_RANGE_RESULT_TYPE(_expr) CXX14_TYPEOF(_expr)
 #endif
 
   // 嵌套 typedef 探测（4 种返回类型各一个；缺 typedef 时替换失败）。
@@ -1958,7 +1975,7 @@ __addressof(_Tp &__r)
 
   // 返回类型选择：<对应嵌套 typedef 是否存在, 对应成员是否可调用>。
   //   (true,  *)   → typedef 档（既有行为）
-  //   (false, true)→ 成员档（CXX14_TYPEOF 推导成员调用类型）
+  //   (false, true)→ 成员档（C++11+ decltype / C++98 CXX14_TYPEOF 推导成员调用类型）
   //   (false, false) → 无 ::type（SFINAE 失败）
 #define CXX14_ITERATOR_RANGE_RESULT(_name, _typedef_name, _probe_typedef,      \
                                     _probe_member, _member_expr)              \
@@ -1975,7 +1992,7 @@ __addressof(_Tp &__r)
   template <typename _U>                                                      \
   struct _name<_U, false, true>                                               \
   {                                                                           \
-    typedef CXX14_TYPEOF(_member_expr) type;                                  \
+    typedef CXX14_ITERATOR_RANGE_RESULT_TYPE(_member_expr) type;              \
   }
 
   CXX14_ITERATOR_RANGE_RESULT(__range_begin_result, iterator,
@@ -2009,6 +2026,7 @@ __addressof(_Tp &__r)
                               __range_declval<const _U>().rend());
 
 #undef CXX14_ITERATOR_RANGE_RESULT
+#undef CXX14_ITERATOR_RANGE_RESULT_TYPE
   } // namespace iterator
   } // namespace detail
 

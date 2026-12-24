@@ -6,24 +6,24 @@
 
 | 模块 | 参考符号 | 目标符号 | 缺失(顶层) | 缺失(成员) | 多余(顶层) | 多余(成员) | 签名偏差(顶层) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| algorithm | 86 | 145 | 0 | 0 | 48 | 16 | 8 |
+| algorithm | 86 | 178 | 0 | 0 | 51 | 46 | 8 |
 | atomic | 123 | 128 | 0 | 7 | 27 | 13 | 0 |
-| bitset | 40 | 120 | 0 | 1 | 65 | 16 | 2 |
+| bitset | 40 | 153 | 0 | 1 | 68 | 46 | 2 |
 | chrono | 102 | 118 | 0 | 9 | 4 | 21 | 0 |
-| concurrency | 219 | 283 | 0 | 36 | 60 | 41 | 13 |
-| container | 643 | 803 | 0 | 0 | 57 | 107 | 6 |
+| concurrency | 219 | 316 | 0 | 36 | 63 | 71 | 13 |
+| container | 643 | 811 | 0 | 0 | 57 | 115 | 6 |
 | cstddef | 1 | 3 | 0 | 0 | 2 | 0 | 0 |
 | cstdint | 28 | 28 | 0 | 0 | 0 | 0 | 0 |
 | error | 59 | 82 | 0 | 15 | 29 | 16 | 3 |
-| functional | 32 | 116 | 0 | 3 | 63 | 24 | 4 |
+| functional | 32 | 150 | 0 | 3 | 66 | 55 | 4 |
 | iterator | 104 | 169 | 0 | 5 | 16 | 55 | 1 |
-| memory | 81 | 102 | 0 | 45 | 50 | 25 | 3 |
+| memory | 81 | 135 | 0 | 45 | 53 | 55 | 3 |
 | move（扩展） | - | 108 | - | - | - | - | - |
-| smart_ptr | 92 | 157 | 0 | 18 | 64 | 26 | 3 |
-| tuple | 34 | 97 | 0 | 0 | 56 | 7 | 12 |
+| smart_ptr | 92 | 190 | 0 | 18 | 67 | 56 | 3 |
+| tuple | 34 | 130 | 0 | 0 | 59 | 37 | 12 |
 | type_traits | 186 | 208 | 0 | 24 | 1 | 78 | 1 |
-| typeindex | 14 | 90 | 0 | 0 | 63 | 13 | 0 |
-| utility | 39 | 100 | 0 | 1 | 56 | 14 | 3 |
+| typeindex | 14 | 123 | 0 | 0 | 66 | 43 | 0 |
+| utility | 39 | 133 | 0 | 1 | 59 | 44 | 3 |
 | variadic（扩展） | - | 82 | - | - | - | - | - |
 
 ## algorithm
@@ -32,7 +32,7 @@
 
 （无）
 
-### 未登记多余（顶层）（48）
+### 未登记多余（顶层）（51）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -72,10 +72,13 @@
 - `pair`（class）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `rotate`（function）
 - `sort_heap`（function）
+- `stack`（class）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
 - `uninitialized_default_n`（function）
@@ -85,7 +88,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 16、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 46、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（8）
 
@@ -163,7 +166,7 @@
 
 （无）
 
-### 未登记多余（顶层）（65）
+### 未登记多余（顶层）（68）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -217,11 +220,14 @@
 - `pair`（class）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `ptrdiff_t`（alias）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `size_t`（alias）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -233,7 +239,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 1、多余 16、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
+- 缺失 1、多余 46、签名偏差 4（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（6）
 
@@ -276,7 +282,7 @@
 
 （无）
 
-### 未登记多余（顶层）（60）
+### 未登记多余（顶层）（63）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -327,9 +333,12 @@
 - `plus`（alias）
 - `pointer_traits`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -341,7 +350,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 36、多余 41、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
+- 缺失 36、多余 71、签名偏差 27（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（40）
 
@@ -454,7 +463,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 107、签名偏差 93（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 115、签名偏差 93（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（99）
 
@@ -635,8 +644,8 @@
 - `error_code::operator=`（function）：reference=['typename enable_if<is_error_code_enum<_ErrorCodeEnum>::value, error_code &>::type()'] target=['typename cxx14::enable_if<is_error_code_enum<_ErrorCodeEnum>::value, error_code &>::type()']
 - `error_condition::message`（member）：reference=['string()'] target=['::std::string()']
 - `error_condition::operator=`（function）：reference=['typename enable_if<is_error_condition_enum<_ErrorConditionEnum>::value, error_condition &>::type()'] target=['typename cxx14::enable_if<is_error_condition_enum<_ErrorConditionEnum>::value, error_condition &>::type()']
-- `make_error_code`（function）：reference=['error_code(errc)'] target=['error_code(errc::_enum)']
-- `make_error_condition`（function）：reference=['error_condition(errc)'] target=['error_condition(errc::_enum)']
+- `make_error_code`（function）：reference=['error_code(errc)'] target=['error_code(errc)', 'error_code(errc::_enum)']
+- `make_error_condition`（function）：reference=['error_condition(errc)'] target=['error_condition(errc)', 'error_condition(errc::_enum)']
 - `operator<<`（function）：reference=['basic_ostream<_CharT, _Traits> &()'] target=['::std::basic_ostream<_CharT, _Traits> &()']
 - `system_error::system_error`（member）：reference=['void(error_code)', 'void(error_code,const char *)', 'void(error_code,const string &)'] target=['void(error_code)', 'void(error_code,const ::std::string &)', 'void(error_code,const char *)']
 
@@ -646,7 +655,7 @@
 
 （无）
 
-### 未登记多余（顶层）（63）
+### 未登记多余（顶层）（66）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -700,9 +709,12 @@
 - `pair`（class）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `result_of`（alias）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -714,7 +726,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 3、多余 24、签名偏差 9（类继承/using 展开的完整比对见后续阶段）
+- 缺失 3、多余 55、签名偏差 9（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（13）
 
@@ -775,7 +787,7 @@
 
 （无）
 
-### 未登记多余（顶层）（50）
+### 未登记多余（顶层）（53）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -821,16 +833,19 @@
 - `pair`（class）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `sort_heap`（function）
+- `stack`（class）
 - `uninitialized_default_n`（function）
 - `upper_bound`（function）
 - `uses_allocator`（alias）
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 45、多余 25、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
+- 缺失 45、多余 55、签名偏差 0（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（3）
 
@@ -858,7 +873,7 @@
 
 （无）
 
-### 未登记多余（顶层）（64）
+### 未登记多余（顶层）（67）
 
 - `addressof`（function）
 - `allocator`（alias）
@@ -912,10 +927,13 @@
 - `plus`（alias）
 - `pointer_traits`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `size_t`（alias）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -927,7 +945,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 18、多余 26、签名偏差 13（类继承/using 展开的完整比对见后续阶段）
+- 缺失 18、多余 56、签名偏差 13（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（16）
 
@@ -954,7 +972,7 @@
 
 （无）
 
-### 未登记多余（顶层）（56）
+### 未登记多余（顶层）（59）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -1001,9 +1019,12 @@
 - `not_equal_to`（alias）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -1015,7 +1036,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 7、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 37、签名偏差 7（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（19）
 
@@ -1063,7 +1084,7 @@
 
 （无）
 
-### 未登记多余（顶层）（63）
+### 未登记多余（顶层）（66）
 
 - `addressof`（function）
 - `allocator_arg`（alias）
@@ -1117,9 +1138,12 @@
 - `pair`（class）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -1131,7 +1155,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 0、多余 13、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 0、多余 43、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（3）
 
@@ -1145,7 +1169,7 @@
 
 （无）
 
-### 未登记多余（顶层）（56）
+### 未登记多余（顶层）（59）
 
 - `allocator_arg`（alias）
 - `allocator_arg_t`（alias）
@@ -1191,10 +1215,13 @@
 - `not_equal_to`（alias）
 - `plus`（alias）
 - `pop_heap`（function）
+- `priority_queue`（class）
 - `push_heap`（function）
+- `queue`（class）
 - `reference_wrapper`（class）
 - `seq_at`（class）
 - `sort_heap`（function）
+- `stack`（class）
 - `swap_ranges`（function）
 - `uninitialized_copy`（function）
 - `uninitialized_copy_n`（function）
@@ -1206,7 +1233,7 @@
 
 ### 成员级差异（v1 仅报告，未纳入门禁）
 
-- 缺失 1、多余 14、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
+- 缺失 1、多余 44、签名偏差 3（类继承/using 展开的完整比对见后续阶段）
 
 ### 签名偏差（6）
 

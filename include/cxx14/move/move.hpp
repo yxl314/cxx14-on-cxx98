@@ -507,12 +507,16 @@ protected:
 // _Func=void，从而实例化形参类型 tag<void>；主模板会为 void 形成 void& 硬错误
 // （move_detail::tag_value<void>，非立即上下文、无法在 functional 侧 SFINAE 淘汰）。
 // void 没有可标记对象，本特化只提供“类型良构但不可构造”的占位：该候选在重载决议中
-// 因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误；私有构造有意不可构造，不标 CXX14_DETAIL_NOEXCEPT。
+// 因“无法把可调用体转成 tag<void>”被正常淘汰，而不是硬编译错误；私有构造/拷贝/赋值
+// 均只声明不定义（1.1.10 类型属性补齐：使 is_copy_constructible/is_copy_assignable 等
+// 类型 trait 与“不可构造占位”一致），不标 CXX14_DETAIL_NOEXCEPT。
 template<>
 class tag<void>
 {
 private:
 	tag();
+	tag(const tag<void>&);
+	tag& operator=(const tag<void>&);
 };
 
 // ---------------------------------------------------------------------------
@@ -1238,7 +1242,9 @@ swap(T (&a)[N], T (&b)[N])
 }
 
 // ---------------------------------------------------------------------------
-// exchange：C++14 std::exchange 的两个入口
+// exchange：C++14 std::exchange 的入口（1.1.10 起 C++11+ 档：非 tag 新值统一走
+// 泛型入口 `exchange(T&, U&&)`；tag/rvalue 新值走载体入口 `exchange(T&, const tag<T>&)`；
+// C++98 档保留 `exchange(T&, const T&)` 拷贝入口 + 载体入口）
 // ---------------------------------------------------------------------------
 // 1) exchange(T& obj, const T& new_value)：
 //    旧值以移动（move_traits<T>::nothrow_move 为假时拷贝）取出并返回，再拷贝
@@ -1247,6 +1253,7 @@ swap(T (&a)[N], T (&b)[N])
 //    constexpr（1.1.6）：不标 —— C++14 标准未要求 exchange 为 constexpr（C++17
 //    才要求；GCC 6.4 / libc++ C++14 档均非 constexpr），且实现含赋值/地址比较与
 //    tag 载体分支，本库 C++14 档不承诺常量求值；见报告 A/B 边界登记。
+#if !CXX14_TT_CXX11
 template<typename T>
 inline T exchange(T& obj, const T& new_value)
 {
@@ -1260,6 +1267,7 @@ inline T exchange(T& obj, const T& new_value)
 	}
 	return old;
 }
+#endif // !CXX14_TT_CXX11
 
 // 2) exchange(T& obj, const tag<T>& new_value)：
 //    旧值就地搬进 rvalue<T> 载体（零拷贝，支持 move-only），新值经移动赋值进
@@ -1345,6 +1353,66 @@ struct exchange_tag_apply<false>
 	}
 };
 
+#if CXX14_TT_CXX11
+/* 1.1.10 P0：C++14 std::exchange 的第二个模板参数 U（默认 T）与 U&& 转发。
+   GCC 6.4 `utility:252-256` / `bits/move.h:139-148`：
+     template<typename _Tp, typename _Up = _Tp>
+     _Tp exchange(_Tp& __obj, _Up&& __new_val);
+   判据：
+     * 新值实参经 remove_reference/remove_cv 后是 tag/rvalue 载体 -> 不属于
+       泛型转发面，仍由 tag 入口处理（保持 tag 赋值/拷贝回退/自交换保护与
+       负向 neg_exchange_purecopy_tag_entry 的拒绝面）；
+     * 同型左值引用新值（T& / const T& / cv T&）-> 仍走入口 1 的拷贝/自交换
+       语义（保持既有自交换保护、拷贝计数与 `&cxx14::exchange<T>` 的
+       `T(*)(T&, const T&)` 函数指针形态不变）；
+     * 其余新值（同型左值/右值、异型实参、显式 `<T, U>` 模板实参，含
+       `<T, T&>` / `<T, const T&>`）-> 泛型入口：旧值
+       `T(move_if_noexcept(obj))`，同型时做地址自交换保护（同型左值新值
+       保持既有拷贝/自交换语义与拷贝计数），赋值
+       `obj = static_cast<U&&>(new_value)`（GCC 6.4 同形 forward/赋值）。
+   U 缺省时按标准默认实参 `U = T`（例如 `exchange(x, {})` 与
+   `exchange<T, U>` 显式模板实参均可达）。 */
+template<typename U>
+struct exchange_is_tag_arg
+	: is_tag_impl<typename ::cxx14::remove_cv<
+		typename ::cxx14::remove_reference<U>::type>::type>
+{
+};
+
+template<typename T, typename U>
+struct exchange_same_decayed
+{
+	typedef typename ::cxx14::remove_cv<T>::type _TDecayed;
+	typedef typename ::cxx14::remove_cv<
+		typename ::cxx14::remove_reference<U>::type>::type _UDecayed;
+
+	enum { value = ::cxx14::is_same<_TDecayed, _UDecayed>::value ? 1 : 0 };
+};
+
+template<typename T, typename U>
+struct exchange_forward_enable
+{
+	enum { value = exchange_is_tag_arg<U>::value ? 0 : 1 };
+};
+
+/* 自交换保护（仅同型新值）：异型实参不可能与 obj 同地址，直接允许赋值。 */
+template<typename T, typename U>
+inline typename ::cxx14::enable_if<
+	exchange_same_decayed<T, U>::value != 0, bool>::type
+exchange_should_assign(T& obj, U&& new_value)
+{
+	return ::cxx14::addressof(obj) != ::cxx14::addressof(new_value);
+}
+
+template<typename T, typename U>
+inline typename ::cxx14::enable_if<
+	exchange_same_decayed<T, U>::value == 0, bool>::type
+exchange_should_assign(T&, U&&)
+{
+	return true;
+}
+#endif // CXX14_TT_CXX11
+
 } // namespace move_detail
 
 template<typename T>
@@ -1358,6 +1426,29 @@ inline rvalue<T> exchange(T& obj, const tag<T>& new_value)
 	}
 	return old;
 }
+
+#if CXX14_TT_CXX11
+// 3) 1.1.10 P0：C++14 标准形态 `template<typename T, typename U = T> T exchange(T&, U&&)`
+//    —— 第二模板参数（默认 T）、异型新值与 U&& 转发赋值（GCC 6.4 utility:252-256）。
+//    非 tag/rvalue 新值（同型左值/右值、异型、显式 `<T, U>`）走本入口；tag/rvalue
+//    新值由上面的载体入口承担；返回旧值 T（move_if_noexcept 取出）。不标
+//    constexpr/noexcept（GCC 6.4 / libc++ C++14 档均非 constexpr；noexcept 口径
+//    沿用原入口 1/2）。`&cxx14::exchange<T>` 在目标类型
+//    `T(*)(T&, const T&)` 下仍唯一解析到本入口（U 推为 `const T&`）。
+template<typename T, typename U = T>
+inline typename ::cxx14::enable_if<
+	move_detail::exchange_forward_enable<T, U>::value != 0, T>::type
+exchange(T& obj, U&& new_value)
+{
+	T old(cxx14::move_if_noexcept(obj));
+	if (move_detail::exchange_should_assign<T, U>(
+			obj, static_cast<U&&>(new_value)))
+	{
+		obj = static_cast<U&&>(new_value);
+	}
+	return old;
+}
+#endif // CXX14_TT_CXX11
 
 } // namespace cxx14
 

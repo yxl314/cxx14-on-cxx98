@@ -7,12 +7,12 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
-| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1260 行）、multimap.hpp（917 行）、set.hpp（1052 行）、multiset.hpp（1097 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（449 行）、priority_queue.hpp（480 行）、stack.hpp（444 行）；聚合头 `container.hpp`（75 行）另计；实现支撑头 `include/cxx14/detail/container/adaptor_ctor_pass.hpp`（44 行，1.1.9 新增，适配器分配器扩展构造的 SFINAE 旁路类类型）——行数按 2026-12-23 1.1.9 工作树 `wc -l` 实测 |
+| 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1267 行）、multimap.hpp（924 行）、set.hpp（1052 行）、multiset.hpp（1097 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（449 行）、priority_queue.hpp（480 行）、stack.hpp（444 行）；聚合头 `container.hpp`（75 行）另计；实现支撑头 `include/cxx14/detail/container/adaptor_ctor_pass.hpp`（74 行，1.1.9 新增、1.1.10 收口：默认构造私有+友元；适配器分配器扩展构造的 SFINAE 旁路类类型）——行数按 2026-12-24 1.1.10 工作树 `wc -l` 实测 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**37 个 TU / 417 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 13 TU / 104 TEST（含 1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（6 个 TU / 32 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST）；`tests/negative/container/`（50 条负向用例，1.1.9 新增 4 条 `NEG-STD: c++14` 适配器旁路实参负向）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**38 个 TU / 420 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 14 TU / 107 TEST（1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST 之外，1.1.10 新增 `assoc_transparent_single_header_test.cpp` 3 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（7 个 TU / 42 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST；1.1.10 新增 `container_cxx14_type_attrs_test.cpp` 10 TEST）；`tests/negative/container/`（55 条负向用例，1.1.9 新增 4 条、1.1.10 新增 5 条 `NEG-STD: c++14`：2 条 `value_compare` 构造面 + 3 条适配器 `{}` 空花括号越权）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9 补记**：契约 45 行（A 33 / B 4 / C 4 / D 4）；`tests/unit/container/` 37 个 TU / 417 TEST；`tests/cxx14/container/` 6 个 TU / 32 TEST；负向 50 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.5 #40-#41 与 §12，负向 #12）；1.1.9 完成声明/链接/ODR 与适配器审查（P0 = 1：适配器分配器扩展构造 `void* = 0` 旁路实参吸收，见 §13 与 §1.3 #43；另修 `priority_queue::swap` 的 ADL 二义（#45）与默认比较器迁回公开 `cxx14::less`（#44）；新增 B #42、A #43-#45、负向 #13 4 条 C++14）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
-| A/B/C/D | A 类 33 行、B 类 4 行、C 类 4 行、D 类 4 行（共 45 行） |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9/1.1.10 补记**：契约 50 行（A 36 / B 6 / C 4 / D 4）；`tests/unit/container/` 38 个 TU / 420 TEST；`tests/cxx14/container/` 7 个 TU / 42 TEST；负向 55 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.5 #40-#41 与 §12，负向 #12）；1.1.9 完成声明/链接/ODR 与适配器审查（P0 = 1：适配器分配器扩展构造 `void* = 0` 旁路实参吸收，见 §13 与 §1.3 #43；另修 `priority_queue::swap` 的 ADL 二义（#45）与默认比较器迁回公开 `cxx14::less`（#44）；新增 B #42、A #43-#45、负向 #13 4 条 C++14）；1.1.10 完成类型/成员/模板属性审查（P0 = 3：P0-1 `map`/`multimap::value_compare` 补 GCC 6.4 三别名 `first_argument_type`/`second_argument_type`/`result_type`（#46，1.1.9 报告残留）；P0-2 `vector` 迭代器字面类型/常量构造（序列半区 #137）；P0-3 9 个透明 `<void>` 特化由 `functional/function_objects.hpp` 迁入 `detail/container/functional.hpp` 并单头可达（#47，跨 functional 协作）；另 P0-4 `__adaptor_ctor_pass` 默认构造私有+友元收口 `{}` 空花括号越权（1.1.9 F2，负向 #16；注记于 #43 与 §14）；新增 A #48 类型属性对拍表、B #49 宿主 libstdc++ 15 `standard_layout` 漂移及 B #50 无序容器 `local_iterator` 平凡性边界登记；负向 50→55）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| A/B/C/D | A 类 36 行、B 类 6 行、C 类 4 行、D 类 4 行（共 50 行） |
 
 ## 1. 接口契约表
 
@@ -95,12 +95,27 @@
 
 | 42 | 适配器右值底层容器构造（C++14 `queue(_Sequence&&)`、`stack(_Sequence&&)`、`priority_queue(const Compare&, _Sequence&&)` 等） | B（tag 载体边界；1.1.9 登记） | 本库以 `tag<T>` 载体表达右值/移动语义；`queue`/`stack`/`priority_queue` 只提供 `(const Sequence&)` 与 `tag<适配器>` 入口，**没有** `tag<Sequence>` 的右值底层容器入口：`cxx14::queue<int>(cxx14::move(seq))` 经 `deque` 的 `tag` 构造（`tag<deque>`→`deque` 隐式转换）按 `(const _Sequence&)` 复制降级（实测：`queue` 3 次拷贝、`stack` 2 次、`priority_queue(cmp, seq)` 5 次，源容器被清空，GCC 6.4/`std` 同形态 0 次拷贝）；`tag<Sequence>` 不可构造、`tag<queue>` 可构造（`is_constructible` 锁定）；`priority_queue` 的 `(const Compare&, _Sequence&&)` 同理缺失 | **非 GCC 6.4 基线**：GCC 6.4 C++14 分支 `stl_queue.h:130,156,570` 有 `explicit queue(_Sequence&& __c = _Sequence())` 等零拷贝入口；本库未新增 tag 载体入口（避免 1.1.9 扩展公开面）；按 B 类登记，用户需改用 `queue<...> q(cxx14::move(q_other))` 或预先构造容器 | `unit/container/adapters_ctor_constraints_test.cpp:TEST(AdaptersCtorConstraints, RvalueSequenceCtorUsesCopyFallbackBoundary)`、`RvalueSequenceCtorCopiesElementsAtBoundary` |
 
+### 1.6 1.1.10 类型/成员/模板属性与 GCC 6.4 对拍（A/B 类新增）
+
+> 依据：`接口属性审查范围.md` §7（1.1.10 类型/成员/模板属性专章）；`docs/1.1.10计划书.md`；GCC 6.4 基线
+> `bits/stl_map.h`、`bits/stl_multimap.h`、`bits/stl_tree.h`、`bits/hashtable.h`、`bits/hashtable_policy.h`、
+> `bits/stl_queue.h`、`bits/stl_stack.h`、`bits/stl_function.h`；宿主 libstdc++ 15 对照；完整报告见
+> `docs/验证/1.1.10/container.md`。
+
+| # | 接口/用法 | 类 | 标准依据 | 口径 | 边界 / 备注 | 测试锁定 |
+|---|---|---|---|---|---|---|
+| 46 | `map`/`multimap::value_compare` 的二元谓词别名：`first_argument_type`、`second_argument_type`（均 = `value_type`）、`result_type`（= `bool`）；受保护构造/不可默认构造/可拷贝/`is_trivially_copyable`=1/`is_standard_layout`=1/`sizeof`=1 | A（1.1.10 修复，P0-1） | [associative.map] 23.4.4.1/23.4.4.2；[associative] 23.4.4；GCC 6.4 `bits/stl_map.h:108-140`（`value_compare : public binary_function<value_type, value_type, bool>`）、`bits/stl_multimap.h` 同构 | 1.1.9 只读复核发现 `value_compare` 缺 `binary_function` 三别名（`std`/GCC 6.4 经 `binary_function` 继承可得）；1.1.10 直接内联声明 3 个 `typedef`（不引入 C++17 已移除的 `binary_function` 基类，语义等价），`map`/`multimap` 均补齐；构造面保持 GCC 6.4 口径：`value_compare(const key_compare&)` 受保护、不可默认构造（`!is_default_constructible`、`!is_constructible<value_compare, key_compare>`）、可拷贝、`is_trivially_copyable`=1、`is_standard_layout`=1、`sizeof`=1；调用行为与 `::std` 对拍；不改变 `key_compare`/`value_comp()` 语义 | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, MapAndMultimapValueCompareArgumentTypes)`、`MapAndMultimapValueCompareTraitsAndCall`；负向 `tests/negative/container/neg_cxx14_map_value_compare_default_ctor.cpp`（§3 #14）、`neg_cxx14_map_value_compare_ctor_protected.cpp`（§3 #15） |
+| 47 | 透明比较器 `<void>` 特化在容器聚合头下的可达性与异构查找：仅 `#include <cxx14/container/container.hpp>`（或 `map.hpp`/`set.hpp`/`unordered_set.hpp` 等容器头）即可用 `cxx14::less<>`、`greater<>`、`equal_to<>`、`not_equal_to<>`、`less_equal<>`、`greater_equal<>`、`logical_and<>`、`logical_or<>`、`logical_not<>`，`is_transparent` 为真且 `map`/`set`/`unordered_*` 异构查找生效；主模板 `less<int>` 等非透明、`is_transparent` 不存在 | A（1.1.10 修复，P0-3） | [associative] 23.4.4；[unord] 23.5；[comparison] 20.14 / [func.require]；GCC 6.4 `bits/stl_map.h:52`（`#include <bits/stl_function.h>`）、`bits/stl_function.h:382`（`struct less` 及 `less<void>` 透明特化）、`bits/stl_tree.h` 异构查找；宿主 libstdc++ 15 同 | 1.1.9 时 9 个透明 `<void>` 特化只在 `functional/function_objects.hpp`（仅经 `functional/functional.hpp` 或伞头可达），容器聚合头下 `less<>` 落到主模板 `less<void>`（`cannot form a reference to 'void'`，1.1.10 探针实测），与 GCC 6.4 `map` 经 `stl_function.h` 即得 `less<void>` 不一致；1.1.10 将 9 个特化（`less<void>` 在 `cxx14` 层，其余 8 个在 `detail::container` 层，与主模板同层）迁入 `detail/container/functional.hpp`（唯一实体）；`functional/function_objects.hpp` 旧定义由 functional 写域 w118b-7 删除；三条包含路径（仅容器聚合头 / 仅 `functional/functional.hpp` / 伞头）均可用，无重复定义/ODR 冲突；仅 `<void>` 特化带 `is_transparent`，`less<int>` 等保持非透明；`less<>` 等作为 `key_compare` 模板参数可配 `map`/`set`/`unordered_*`；`less<void>` 在容器头下 `is_empty`=1、`operator()` 可调用 | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, TransparentSpecializationsHaveIsTransparentAndWork)`、`TransparentComparatorsEnableHeterogeneousLookupFromSingleHeader`；`tests/unit/container/assoc_transparent_single_header_test.cpp`（C++98 单头 3 TEST：仅 `container.hpp` 下 `less<void>`/`greater<void>`/`equal_to<void>` 实例化与异构 `find`） |
+| 48 | 关联/无序容器与适配器公开类型属性表：`map`/`multimap`/`set`/`multiset`/`unordered_map`/`unordered_multimap`/`unordered_set`/`unordered_multiset`/`queue`/`stack`/`priority_queue` 的 `is_trivial`/`is_trivially_copyable`/`is_standard_layout`/`is_literal_type`/`is_empty`/`is_default_constructible`/`is_copy_constructible`/`sizeof` 与 GCC 6.4 逐项对拍；默认比较器别名 `key_compare` = `cxx14::less<int>`（`priority_queue::value_compare` 同） | A（1.1.10 审查） | [associative] 23.4；[unord] 23.5；[container.adaptors] 23.6；GCC 6.4 `bits/stl_map.h`、`bits/stl_set.h`、`bits/stl_multiset.h`、`bits/hashtable.h:170+`、`bits/stl_queue.h:120/450+`、`bits/stl_stack.h:110+`；`-nostdinc++ -isystem third_party/gcc-6.4/include/c++/6` 直测 | 表值（triv/tc/sl/lit/empty/def/copy/sizeof）：`map`/`multimap`/`set`/`multiset` `0/0/1/0/0/1/1`，`sizeof` 48；`unordered_map`/`unordered_set`（及 multi）`0/0/1/0/0/1/1`，`sizeof` 56；`queue`/`stack` `0/0/1/0/0/1/1`，`sizeof` 80；`priority_queue` `0/0/1/0/0/1/1`，`sizeof` 32；`map`/`multimap::value_compare` `0/1/1/0/0/0/1`，`sizeof` 1；均与 GCC 6.4 直测一致；`standard_layout=1` 与 GCC 6.4 一致而宿主 libstdc++ 15 的有序/无序容器为 0（见 #49）；适配器类型别名（`container_type`/`value_compare`/`size_type` 等）与 GCC 6.4 对拍 | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Baseline)`；既有 `unit/container/` 适配器/关联正向 |
+| 49 | 宿主 libstdc++ 15 与 GCC 6.4 的类型属性漂移边界：`map`/`multimap`/`set`/`multiset`/`unordered_*` 的 `is_standard_layout`（GCC 6.4=1，宿主 15=0）；`vector<bool>::reference` 默认构造（GCC 6.4=1，宿主 15=0）；`vector<bool>::iterator` 字面类型（GCC 6.4=0，宿主 15=1） | B（1.1.10 登记） | C++14 [class.prop] 9、[vector.bool] 23.3.7；GCC 6.4 与宿主 libstdc++ 15 对照（实现定义属性） | 实现定义类型属性以 GCC 6.4 唯一直测基线锁定：`map` 等 `is_standard_layout`=1（GCC 6.4；宿主 15 为 0，不随宿主漂移）；`vector<bool>::reference` 默认构造=1（GCC 6.4 `_Bit_reference() noexcept`；宿主 15 无）；`vector<bool>::iterator` 非字面类型（GCC 6.4；宿主 15 为字面类型）→ 锁 GCC 6.4；不修改标准可观察行为；`is_standard_layout`/`sizeof` 等不作标准跨实现承诺 | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, AssociativeAndAdaptorTypeAttributesMatchGcc64Baseline)`（B 注记）、`VectorBoolIteratorAndReferenceBoundaries` |
+| 50 | 无序容器 `local_iterator`/`const_local_iterator` 的 `is_trivially_copyable` 边界：本库 `tc=1`，GCC 6.4（及宿主 libstdc++ 15）`tc=0`；`is_standard_layout=1`、`is_default_constructible=1`、`is_copy_constructible=1`、`sizeof`=24（x86-64）与 GCC 6.4 一致；桶内遍历/递增/比较语义一致 | B（1.1.10 登记） | C++14 [iterator.requirements] 24.2、[unord] 23.5.4；GCC 6.4 `bits/hashtable_policy.h:1338-1375`（`_Local_iterator_base<...,true>` 全默认）与 `1420-1495`（`<...,false>` 用户拷贝/赋值/析构）；宿主 libstdc++ 15 同 | 实现定义属性：`is_trivially_copyable` 对迭代器非标准强制；根因是缓存策略差异——GCC 6.4 对 `std::hash<int>` 走 `__cache_default=false` → `_Local_iterator_base<false>` 带用户拷贝/赋值/析构 → `tc=0`；本库 `_Hashtable_traits<true,…>` 固定 cached（`unordered_map.hpp:51`、`unordered_multimap.hpp:56` 已注明设计取舍）→ `<true>` 平凡 → `tc=1`；改 cache 会牵动节点布局与既有设计，且非标准可观察语义 → 登记 B 不修；测试锁定当前值与 GCC 6.4 基线（宿主 `local_iterator` 亦 `tc=0`，反证非标准强制） | `tests/cxx14/container/container_cxx14_type_attrs_test.cpp:TEST(ContainerCxx14TypeAttrs, UnorderedLocalIteratorTriviallyCopyableBoundary)` |
+
 ## 2. oracle 双标准差分清单（3 组，全部逐项一致）
 
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单（13 条；全模块 50 条，g++ 15.2 / clang++ 22.1 PASS）
+## 3. 负向测试清单（16 条；全模块 55 条，g++ 15.2 / clang++ 22.1 均 55/55 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 结果 |
 |---|---|---|---|---|
@@ -117,9 +132,12 @@
 | 11 | 有序关联容器（tree）不支持 final 分配器（B 类边界；1.1.7 新增，与 GCC 6.4 `stl_tree.h:594`/stdlib++ 15 一致） | `neg_assoc_tree_final_allocator.cpp` | `cannot derive from .final.\|is marked .final.` | PASS |
 | 12 | 无序关联容器不支持 >256 对齐元素（B 类边界；1.1.8 新增；hashtable 节点经 `aligned_buffer` 1..256 对齐桶） | `neg_assoc_unordered_set_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | PASS |
 | 13 | 适配器分配器扩展构造的旁路参数不可再吸收多余实参（P0 修复；1.1.9 新增；`(alloc,0)`/`(seq,alloc,0)`/`(cmp,alloc,0)`/`(pq,alloc,0)` 等 10 形态） | `neg_cxx14_adapter_queue_allocator_pass_argument.cpp`、`neg_cxx14_adapter_stack_allocator_pass_argument.cpp`、`neg_cxx14_adapter_priority_queue_allocator_pass_argument.cpp`、`neg_cxx14_adapter_queue_sequence_allocator_pass_argument.cpp` | `no matching function\|no matching constructor` | PASS |
+| 14 | `map`/`multimap::value_compare` 不可默认构造（P0-1 修复面；GCC 6.4 `value_compare` 构造受保护，1.1.10 新增，C++14） | `neg_cxx14_map_value_compare_default_ctor.cpp` | `is private\|is protected\|within this context\|no matching function\|no matching constructor\|calling a private\|calling a protected` | PASS |
+| 15 | `map::value_compare` 不能由 `key_compare` 公开构造（P0-1 修复面；GCC 6.4 构造受保护，1.1.10 新增，C++14） | `neg_cxx14_map_value_compare_ctor_protected.cpp` | `is private\|is protected\|within this context\|no matching function\|no matching constructor\|calling a private\|calling a protected` | PASS |
+| 16 | 适配器分配器扩展构造 `{}` 空花括号越权（1.1.9 F2，1.1.10 收口；3 条 C++14：queue/stack/priority_queue 各 3 种形态） | `neg_cxx14_adapter_queue_empty_brace_pass_argument.cpp`、`neg_cxx14_adapter_stack_empty_brace_pass_argument.cpp`、`neg_cxx14_adapter_priority_queue_empty_brace_pass_argument.cpp` | `private\|no matching function\|no matching constructor\|calling a private\|is private`（pq 另含 `no type named .iterator_category.`） | PASS |
 
 命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
-（实际结果：`总计 50 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 50/50 PASS；本节关联半区负向 13 条全部 PASS；1.1.9 的 4 条为 `NEG-STD: c++14` 适配器旁路实参负向；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
+（实际结果：`总计 55 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 55/55 PASS；本节关联半区负向 16 条全部 PASS；1.1.9 的 4 条与 1.1.10 的 5 条均为 `NEG-STD: c++14`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -334,11 +352,12 @@
   `_Uses<_Alloc>` 与 GCC 6.4 宽松）。1.1.9 改为类类型默认实参 `detail::container::__adaptor_ctor_pass`
   （`adaptor_ctor_pass.hpp`，空类、无转换构造），`queue.hpp`/`stack.hpp`/`priority_queue.hpp` 10 处构造同步；
   4 条 C++14 负向锁定（§3 #13）。`is_constructible` 正/负证据在 `tests/unit/container/adapters_ctor_constraints_test.cpp`。
-  **F2（1.1.9 只读复核发现，1.1.10 处理）**：`__adaptor_ctor_pass` 默认构造为 public，`{}` 空花括号可值初始化该空类，
+  **F2（1.1.9 只读复核发现；1.1.10 已修，P0-4）**：`__adaptor_ctor_pass` 默认构造原为 public，`{}` 空花括号可值初始化该空类，
   10 种越权形态中 9 种 `{}` 形态（`queue(alloc,{})`、`queue(seq,alloc,{})`、`queue(copy,alloc,{})`、`stack` 3 种、
-  `priority_queue(cmp,cont,alloc,{})`、`priority_queue(pq,alloc,{})` 等）仍被接受，`priority_queue(alloc,{})` 硬错；
-  旧 `void* = 0` 同样接受 `{}`（非 1.1.9 回归），但严格性弱于 GCC 6.4 `_Uses`（`{}` 在 C++14/std 全拒）。
-  建议 1.1.10 将默认构造改私有+公开拷贝构造+friend 适配器（同 `__error_ctor_pass`/`__tag_ctor_pass` 模式）并补负向。
+  `priority_queue(cmp,alloc,{})`、`priority_queue(cmp,cont,alloc,{})`、`priority_queue(pq,alloc,{})`）被接受，
+  `priority_queue(alloc,{})` 硬错（经范围构造误匹配 `iterator_traits<allocator<int>>`，1.1.9 即硬错）。
+  1.1.10 将 `__adaptor_ctor_pass` 默认构造改私有、公开拷贝构造、`friend` 三个适配器（同 `__error_ctor_pass` 模式；
+  公开拷贝构造避免 AppleClang 严格 C++98 `-Wbind-to-temporary-copy`），9 种 `{}` 形态全部被拒；3 条 C++14 负向锁定（§3 #16）。
 - **跨模块 P0（lead/w118b-7 协作，已修）**：`cxx14::less` 主模板由 smart_ptr 兼容层迁入容器支撑层
   `detail/container/functional.hpp`（唯一实体）；本半区同步把 `map`/`multimap`/`set`/`multiset` 默认 `Compare`
   改为 `cxx14::less<_Key>`、`priority_queue` 改为 `cxx14::less<value_type>`（删除旧 B 口径，见 #44）；随后
@@ -352,3 +371,39 @@
 
 > 不破坏声明：未改 §1.1/§1.2/§1.4 既有行；#27/#28/#29 仅更新分配器约束/默认比较器/swap 证据与边界文字并保持 A 类；
 > §1.5 仅新增 #42；§1.3 新增 #43-#45；§3 新增 #13；§0 计数按 45 行（A33/B4/C4/D4）同步；另行更新已改头文件行数与测试数。
+
+## 14. 1.1.10 类型/成员/模板属性审查补记（task-237）
+
+> 依据：`接口属性审查范围.md` §7（1.1.10 专章）；GCC 6.4 基线 `bits/stl_map.h`、`bits/stl_multimap.h`、
+> `bits/stl_tree.h`、`bits/hashtable.h`、`bits/hashtable_policy.h`、`bits/stl_queue.h`、`bits/stl_stack.h`、
+> `bits/stl_function.h`；宿主 libstdc++ 15 对照；报告 `docs/验证/1.1.10/container.md`。
+
+- **P0 = 3（关联半区）+ 1 条跨半区/跨模块协作**：
+  - P0-1 `map`/`multimap::value_compare` 缺 GCC 6.4 三别名 `first_argument_type`/`second_argument_type`/`result_type`
+    （`std` 经 `binary_function` 继承可得；1.1.9 报告残留）；`map.hpp`/`multimap.hpp` 各补 3 个 `typedef`，不引入
+    C++17 移除的 `binary_function`；负向 2 条（§3 #14-#15）。
+  - P0-2 `vector<int>::iterator` 非字面类型（序列半区 #137；`vector.hpp` 4 处 `CXX14_DETAIL_CONSTEXPR`，详见 `container-sequences.md` §14）。
+  - P0-3 9 个透明 `<void>` 特化迁入 `detail/container/functional.hpp`，容器聚合头可达 `less<>` 等（#47）；跨模块
+    functional 写域由 w118b-7 删除 `function_objects.hpp` 旧定义并同步 functional 契约。
+  - P0-4（1.1.9 F2 收口）`__adaptor_ctor_pass` 默认构造私有 + 公开拷贝构造 + `friend` 三个适配器，`{}` 9 种越权形态全部被拒
+    （负向 #16 三条；#43 注记已更新）。
+- **A 新增（§1.6）**：#46 `value_compare` 三别名；#47 透明 `<void>` 特化单头可达/异构查找；#48 关联/无序/适配器类型属性表
+  与 GCC 6.4 对拍。
+- **B 登记**：#49 宿主 libstdc++ 15 `standard_layout` 等实现定义属性与 GCC 6.4 漂移（锁 GCC 6.4，不随宿主漂移）；#50 无序容器
+  `local_iterator`/`const_local_iterator` 的 `is_trivially_copyable`（本库 cache=true → `tc=1`，GCC 6.4 对 `hash<int>` 走
+  `__cache_default=false` → `tc=0`；非标准强制属性，登记不修）。
+- **负向**：关联半区 13→16 条（#14-#15 `value_compare` 构造面、#16 适配器 `{}` 三条），container 负向 50→55；g++ 15.2 /
+  clang++ 22.1 均 55/55 PASS。
+- **改动文件**：`include/cxx14/container/map.hpp`、`multimap.hpp`（+3 typedef 各）；`include/cxx14/container/vector.hpp`（序列半区，1.1.10 修正 `__normal_iterator` 构造 constexpr）；
+  `include/cxx14/detail/container/functional.hpp`（+9 透明特化，386→530 行）；`include/cxx14/detail/container/adaptor_ctor_pass.hpp`
+  （默认构造私有+友元）；`tests/cxx14/container/container_cxx14_type_attrs_test.cpp`（新增，10 TEST）；
+  `tests/unit/container/assoc_transparent_single_header_test.cpp`（新增，C++98，3 TEST）；`tests/negative/container/` 新增 5 条 C++14 负向。
+- **跨模块同步**：`include/cxx14/functional/function_objects.hpp`（w118b-7 删除旧 9 特化，206→68 行）；
+  `docs/test-contract/functional.md`（w118b-7 同步 1.1.10 行/计数/§14）；`docs/验证/1.1.10/functional.md`（w118b-7 记录）；
+  `docs/test-contract/README.md` 等由 lead/伞头收口。
+- **未改**：`set`/`multiset`/`unordered_*` 公开头、`forward_list`/`deque`/`list`/`array`/`container.hpp`、`detail/container/functional_hash.hpp`
+  （functional 写域）、`detail/container/allocator.hpp`（memory 写域）、`detail/platform/**` 未改；`functional/function_objects.hpp`
+  由 w118b-7 修改。
+
+> 不破坏声明：未改 §1.1–§1.5 既有行号语义（#43 仅更新 F2 注记与负向引用、#27/#28/#29 未动）；仅新增 §1.6 #46-#50、§3 #14-#16、
+> §14 与 §0 计数；1.1.7–1.1.9 既有 A/B/C/D 行零删除。
