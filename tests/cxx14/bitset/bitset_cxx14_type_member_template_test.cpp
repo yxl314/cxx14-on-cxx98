@@ -167,8 +167,9 @@ void std_observable_parity()
   // 在 `unsigned long` 放不下时 `to_ulong()` 按标准抛 overflow_error，
   // 故仅在 N <= sizeof(unsigned long)*8 时比较（Windows N=33+ 会抛）。
   // 完整 64 位值仍由下方 to_ullong 对拍覆盖。
-  if (N <= sizeof(unsigned long) * 8)
+  if (N <= sizeof(unsigned long) * 8) {
     EXPECT_EQ(c1.to_ulong(), s1.to_ulong());
+  }
   EXPECT_EQ(static_cast<cxx14::uint64_t>(c1.to_ullong()),
             static_cast<cxx14::uint64_t>(s1.to_ullong()));
 
