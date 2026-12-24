@@ -77,7 +77,7 @@
 
 ## 4. 测试变更
 
-1. **新增 C++14 类型/成员/模板测试**：`tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp`（834 行，6 TEST，严格档 0 告警）+
+1. **新增 C++14 类型/成员/模板测试**：`tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp`（835 行，6 TEST，严格档 0 告警；三机预验证后删除对 `std::bitset::_Find_*` 的宿主对拍，见 §8）+
    `bitset_cxx14_type_member_template_test_tu2.cpp`（78 行，辅助 TU，无 `TEST()`；按 CMake `<stem>_test.cpp` + `<stem>_test_*.cpp` 自动链接）。TEST 覆盖：
    - `PublicTypeTraitsFollowGcc64Baseline`（`CONTRACT: bitset:1`）：`bitset<0/8/65>`、`reference`、`hash<8>`、`hash<0>` 的 24 项标准 trait 对拍宿主 std（`cxx14` vs `std` 布尔等值断言；两编译器严格档；不含聚合 trait——C++14 无标准 `is_aggregate`，非聚合由负向 #11 行为锁）。
    - `MemberTypesCvQualificationAndSignatures`（`CONTRACT: bitset:2`）：`bitset<8>::reference`/`hash`/成员函数指针类型、const 限定、`to_ullong` 返回型 B#29 边界说明、`to_string` 成员指针族。
@@ -146,7 +146,7 @@
 ## 8. 跨模块风险与遗留
 
 - **三机可移植性（已核查，无 `__is_aggregate` 风险）**：仓库测试**不**使用 `__is_aggregate`（`grep -rn '__is_aggregate' tests/ include/` 仅命中既有负向注释）；`__is_aggregate` 仅出现于 scratch 探针 `probe_bitset.cpp`（本机两编译器验证），不入仓库、不参与三机构建。C++14 测试使用的 `std::is_final`/`std::is_literal_type` 在 MSVC 2015+/libstdc++/libc++ 的 C++14 档均提供；centos6 的 GCC 4.4/Clang 3.4 不编译 C++14 测试（源文件级 `-std=c++14` 仅在支持 C++14 的配置构建，C++14 TU 自动裁减）。故三机风险仅为常规 MSVC/libc++ 行为差异（三机矩阵覆盖），不涉及 `__is_aggregate`；库头无任何内建依赖。
-- **libc++/macOS 差异**：宿主 std 对拍中 `std::hash<std::bitset<N>>` 在 libc++ 可能为 C++11+ 且数值实现不同（本测试只对拍 trait/类型，不比对 hash 数值）；`probe_members` 的 `to_ullong` 成员指针差异不受影响；macOS 未实跑（三机矩阵覆盖）。
+- **libc++/macOS 差异（预验证修复）**：AppleClang 17 预验证发现本测试的 `std_observable_parity` 曾以 `std::bitset::_Find_first/_Find_next` 作宿主 oracle；该成员是 GCC 6.4/libstdc++ 保留的 SGI 扩展，libc++ 的 `std::bitset` 不提供，导致 AppleClang 构建失败。已删除这 3 条宿主对拍（非库缺陷；`_Find_*` 为既有 B#53/#54 扩展边界），cxx14 自身 `_Find_first/_Find_next` 语义由 `tests/unit/bitset/bitset_members_test.cpp`（FindFirst/FindNext）与 `tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp` 成员断言/签名断言锁定；测试计数不变（cxx14 11 TU/42 TEST）。其余 libc++ 差异：`std::hash<std::bitset<N>>` 在 libc++ 可能为 C++11+ 且数值实现不同（本测试只对拍 trait/类型，不比对 hash 数值）；`probe_members` 的 `to_ullong` 成员指针差异不受影响。
 - **既有边界延续**：`to_ullong` 返回型（B#29）、`bitset(detail::uint64_t)` 载体（B#3）、C++98 `hash` 提供（#52）、内部助手分类（B4）、`_Base_bitset<0>::_M_getword` 漂移（1.1.5 P2-1）——均不属 1.1.10 修复范围。
 - **`hash<bitset<0>>` 全特化**：不可显式实例化；本轮未纳入 `extern template` 测试（设计边界，与 GCC 6.4/标准一致）。
 - 未改共享平台头、`include/cxx14/detail/**`、`tests/CMakeLists.txt`、其它模块、`docs/验证/1.1.10/README.md`；未 commit/切分支/push。

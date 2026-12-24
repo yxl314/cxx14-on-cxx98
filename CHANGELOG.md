@@ -25,7 +25,7 @@
 
 - 新增/更新 `tests/cxx14/**` 20 模块测试与负向：C++ 测试集 **509 项**（292 unit + 17 integration + 41 regression + 159 C++14 标准模式；1.1.9 为 477，+32）；负向 **527 条**（`neg_*.cpp` 515 + utility 12 条非 neg 前缀名；`NEG-STD: c++14` 215、`NEG-STD: c++98` 1、无标记 311；1.1.9 为 459，+68）。
 - 2-TU/3-TU 链接与 ODR 测试扩展（各模块 `<stem>_test.cpp` + `<stem>_test_*.cpp` 自动链接）；公共测试不依赖 `__is_aggregate` 内建（探针仅本机使用；非聚合由负向锁定）。
-- 本轮开发期修复：`tests/cxx14/error/error_cxx14_link_odr_test.cpp` 移除 AppleClang/libc++ 不存在的 `std::system_error` 默认构造对拍（`cxx14::system_error` 侧行为断言保留）；`error/system_error.hpp` 与 `move/move.hpp` 的 `*_ctor_pass` 拷贝构造改 public（AppleClang C++98 `-Wbind-to-temporary-copy`）；`functional_hash` 的 MSVC C4624 窗口保持；负向 `neg_cxx14_shared_ptr_unique_ptr_brace.cpp` 等沿用。
+- 本轮开发期修复：`tests/cxx14/error/error_cxx14_link_odr_test.cpp` 移除 AppleClang/libc++ 不存在的 `std::system_error` 默认构造对拍（`cxx14::system_error` 侧行为断言保留）；`error/system_error.hpp` 与 `move/move.hpp` 的 `*_ctor_pass` 拷贝构造改 public（AppleClang C++98 `-Wbind-to-temporary-copy`）；`tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp` 移除对 libstdc++ 扩展 `std::bitset::_Find_first/_Find_next` 的宿主对拍（AppleClang/libc++ 无该成员；`cxx14::bitset` 扩展语义由 unit `FindFirst/FindNext` 与 cxx14 成员断言锁定）；`functional_hash` 的 MSVC C4624 窗口保持；负向 `neg_cxx14_shared_ptr_unique_ptr_brace.cpp` 等沿用。
 - 契约：20 模块契约同步（§0 计数、A/B/C/D 行、负向清单、B-16/B-17/B-18/B-19 等）；`docs/test-contract/cxx14.md` 251→**314 行**（A14/B3/C6/D3=26 行；**173 标记/41 文件**）；API 快照重生成（rows=**4644**；`target/version.md` = `1.1.10`）。
 - 本轮 8 个 worker 分工与贡献：**w118b-1**（container、cstddef、cstdint）、**w118b-2**（smart_ptr、tuple、memory）、**w118b-3**（concurrency、typeindex）、**w118b-4**（type_traits、chrono、utility）、**w118b-5**（algorithm、bitset、umbrella-version，版本 bump 与发布文档收口）、**w118b-6**（iterator、atomic）、**w118b-7**（functional、variadic，T1 文档专章/计划/README）、**w118b-8**（error、move）；lead 负责跨模块 P0（container/functional 的 `<void>` 特化、adaptor/tuple/error 载体等）、发布与三机收口。各模块 P0/P1/P2 与 B/C/D 边界以 `docs/验证/1.1.10/<module>.md` 为准。
 
@@ -40,7 +40,7 @@
 | 三机合计 | **8/8 配置、@@TM_TOTAL@@ 项次全部通过、0 failed、0 skipped** |
 
 - 未执行：九机（64 位/五机 32 位）完整矩阵、Sanitizer 与三机覆盖率（按路线图留给 1.2.0）；`coverage` 独立配置本轮未跑（1.1.10 不新增覆盖基线，见交接文档）；`九机验证报告.md` 保持 1.1.0 快照。
-- 文档：`README.md`、`CHANGELOG.md`、`docs/接口属性版本路线图.md`、`docs/1.1.10计划书.md`、`docs/交接文档.md`、`docs/验证/README.md`、`docs/验证/1.1.10-three-machine.md`、`docs/验证/1.1.10/README.md`（T1）、API 快照同步；`1.1.11`（负向测试修订）进行中（`docs/1.1.11计划书.md`），`1.1.12`（std ↔ cxx14 对照）计划。
+- 文档：`README.md`、`CHANGELOG.md`、`docs/接口属性版本路线图.md`、`docs/1.1.10计划书.md`、`交接文档.md`、`docs/验证/README.md`、`docs/验证/1.1.10-three-machine.md`、`docs/验证/1.1.10/README.md`（T1）、API 快照同步；`1.1.11`（负向测试修订）进行中（`docs/1.1.11计划书.md`），`1.1.12`（std ↔ cxx14 对照）计划。
 
 ## 1.1.9（2026-12-23）
 

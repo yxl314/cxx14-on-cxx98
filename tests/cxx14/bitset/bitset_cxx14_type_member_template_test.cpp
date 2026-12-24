@@ -208,9 +208,10 @@ void std_observable_parity()
       pc->flip(0);
       ps->flip(0);
       EXPECT_EQ(pc->to_string(), ps->to_string());
-      EXPECT_EQ(pc->_Find_first(), ps->_Find_first());
-      EXPECT_EQ(pc->_Find_next(0), ps->_Find_next(0));
-      EXPECT_EQ(pc->_Find_next(N - 1), ps->_Find_next(N - 1));
+      // _Find_first/_Find_next 是 GCC 6.4 保留的 SGI 扩展，libc++ 的
+      // std::bitset 不提供这两个成员，不能用于宿主对拍；cxx14::bitset
+      // 的扩展语义由 unit/bitset/bitset_members_test.cpp 的
+      // FindFirst/FindNext 与下方成员签名断言单独锁定。
     }
 }
 
