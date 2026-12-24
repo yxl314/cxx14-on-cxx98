@@ -463,23 +463,18 @@ TEST(MemoryCxx14TypeAttrs, T2PublicTypeMemberAndDataTraitsMatchStd)
   EXPECT_TRUE((std::is_same<cxx14::allocator<void>::rebind<int>::other,
                            cxx14::allocator<int> >::value));
 
-  /* 类型属性与 std 对照（T2 核心矩阵）。 */
-  EXPECT_EQ(std::is_trivial<cxx14::allocator<int> >::value,
-            std::is_trivial<std::allocator<int> >::value);
-  EXPECT_EQ(std::is_trivially_default_constructible<cxx14::allocator<int> >::value,
-            std::is_trivially_default_constructible<std::allocator<int> >::value);
-  EXPECT_EQ(std::is_trivially_copyable<cxx14::allocator<int> >::value,
-            std::is_trivially_copyable<std::allocator<int> >::value);
-  EXPECT_EQ(std::is_pod<cxx14::allocator<int> >::value,
-            std::is_pod<std::allocator<int> >::value);
+  /* 类型属性（T2 核心矩阵）：固定 GCC 6.4 基线，不与宿主 std::allocator
+     对拍（libc++ 的 std::allocator<int> 为 1/1/1，GCC 6.4/libstdc++ 为
+     0/0/0；与上方 static_assert 块同口径）。 */
+  EXPECT_FALSE(std::is_trivial<cxx14::allocator<int> >::value);
+  EXPECT_FALSE(std::is_trivially_default_constructible<cxx14::allocator<int> >::value);
+  EXPECT_FALSE(std::is_trivially_copyable<cxx14::allocator<int> >::value);
+  EXPECT_FALSE(std::is_pod<cxx14::allocator<int> >::value);
   EXPECT_TRUE(std::is_empty<cxx14::allocator<int> >::value);
   EXPECT_TRUE(std::is_standard_layout<cxx14::allocator<int> >::value);
-  EXPECT_EQ(std::is_literal_type<cxx14::allocator<int> >::value,
-            std::is_literal_type<std::allocator<int> >::value);
-  EXPECT_EQ(std::is_trivial<cxx14::allocator<void> >::value,
-            std::is_trivial<std::allocator<void> >::value);
-  EXPECT_EQ(std::is_pod<cxx14::allocator<void> >::value,
-            std::is_pod<std::allocator<void> >::value);
+  EXPECT_FALSE(std::is_literal_type<cxx14::allocator<int> >::value);
+  EXPECT_TRUE(std::is_trivial<cxx14::allocator<void> >::value);
+  EXPECT_TRUE(std::is_pod<cxx14::allocator<void> >::value);
   EXPECT_TRUE(std::is_empty<cxx14::allocator<void> >::value);
 
   /* new_allocator<T> 与 GCC 6.4 同族（非 trivial/tdc=0；空、标准布局、不抛）。 */
