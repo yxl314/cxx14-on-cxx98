@@ -939,7 +939,9 @@ TEST(ContainerCxx14TypeAttrs, ListStandardLayoutBoundaryIsImplementationDefined)
 
   // 布局证据：当前节点基类仅两指针（64 位 16B）；GCC 6.4 CXX11 ABI 为 24B。
   EXPECT_EQ(sizeof(CxxList), static_cast<std::size_t>(2) * sizeof(void *));
-  EXPECT_TRUE(sizeof(CxxList) < sizeof(StdList));
+  // 宿主 std::list 大小是实现定义；MSVC 16/32 位下可与本库同为两指针，
+  // 故不要求严格小于，只记录本库布局并验证后续语义不变。
+  EXPECT_LE(sizeof(CxxList), sizeof(StdList));
 
   // 标准可观察语义不因布局差异改变：双向遍历、size、splice、reverse 正常。
   CxxList __l;

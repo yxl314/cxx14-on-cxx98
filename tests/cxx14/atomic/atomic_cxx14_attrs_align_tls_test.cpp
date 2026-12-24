@@ -267,8 +267,10 @@ TEST(AtomicCxx14AttrAlignTls,
   EXPECT_EQ(23, alignas_object->load());
   alignas_object->~atomic();
 
-  ::std::aligned_storage<sizeof(cxx14_llong_atomic),
-                         alignof(cxx14_llong_atomic)>::type storage;
+  // MSVC x86 栈帧只保证 4 字节对齐，不能把 over-aligned（8B）对象放栈上
+  // 后要求地址满足 alignof；改用静态存储验证 aligned_storage 的静态对齐。
+  static ::std::aligned_storage<sizeof(cxx14_llong_atomic),
+                                alignof(cxx14_llong_atomic)>::type storage;
   cxx14_llong_atomic *storage_object =
       new (&storage) cxx14_llong_atomic(31);
   EXPECT_TRUE(is_aligned_to(storage_object, alignof(cxx14_llong_atomic)));

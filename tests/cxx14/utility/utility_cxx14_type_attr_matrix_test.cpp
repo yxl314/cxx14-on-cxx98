@@ -381,9 +381,10 @@ TEST(UtilityTypeAttrMatrix, TypeAttributeParityMatrix)
   EXPECT_EQ((bool)cxx14::is_trivially_destructible<cx_mo>::value,
             (bool)std::is_trivially_destructible<std_mo>::value);
 
-  // 逐项对拍抽样（运行时读值，与静态断言互为印证）
-  EXPECT_EQ((bool)cxx14::is_trivially_copyable<cx_ii>::value,
-            (bool)std::is_trivially_copyable<std_ii>::value);
+  // pair<int,int> 的 C++11+ 拷贝赋值是用户提供（GCC 6.4 口径），故本库
+  // is_trivially_copyable=false；MSVC std::pair 为 true，属宿主实现差异，
+  // 不能作为 parity 断言（B6 边界）。
+  EXPECT_FALSE(cxx14::is_trivially_copyable<cx_ii>::value);
   EXPECT_EQ((bool)cxx14::is_trivial<cx_ii>::value, (bool)std::is_trivial<std_ii>::value);
   EXPECT_EQ((bool)cxx14::is_standard_layout<cx_ri>::value,
             (bool)std::is_standard_layout<std_ri>::value);

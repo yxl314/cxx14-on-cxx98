@@ -176,7 +176,8 @@ TEST(CstddefCxx14TypeAttrs, MaxAlignIsPodLiteralStandardLayoutAndNonPolymorphic)
 	              "derivation must not weaken alignment");
 	static_assert(sizeof(DerivedFromMaxAlign) >= sizeof(CxMaxAlign),
 	              "derived object must at least contain the base");
-	DerivedFromMaxAlign derived = {};
+	// 静态存储保证 over-aligned 对象地址满足 alignof（MSVC x86 栈帧仅 4B 对齐）。
+	static DerivedFromMaxAlign derived = {};
 	EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&derived) % alignof(CxMaxAlign));
 }
 
@@ -368,7 +369,9 @@ TEST(CstddefCxx14TypeAttrs, MaxAlignAggregateInitializationAndValueSemantics)
 	// 注：`max_align_t` 含实现定义 padding（B 类），不可对整对象做 memcmp 值比较
 	// （padding 字节不参与值语义）；这里只观察「平凡拷贝/赋值/数组元素赋值可用」
 	// 与地址对齐、`sizeof` 保持，值语义由上面的 traits 与 constexpr 初始化锁定。
-	CxMaxAlign array[2] = {};
+	// MSVC x86 栈帧只保证 4 字节对齐，over-aligned（max_align_t）局部数组
+	// 地址不一定满足 alignof；用静态存储验证对象/数组元素的静态对齐。
+	static CxMaxAlign array[2] = {};
 	array[1] = full;
 	CxMaxAlign *heap_like = &array[1];
 	*heap_like = copy;
@@ -425,7 +428,7 @@ TEST(CstddefCxx14TypeAttrs, OffsetofHolderAndAlignmentRequirements)
 	              "alignof result type must be std::size_t");
 
 	// 运行期：对象与成员地址对齐、偏移与常量一致。
-	OffsetHolder holder = {};
+	static OffsetHolder holder = {};
 	EXPECT_EQ(0u, offsetof(OffsetHolder, lead));
 	EXPECT_EQ(body_offset, offsetof(OffsetHolder, body));
 	EXPECT_EQ(tail_offset, offsetof(OffsetHolder, tail));
@@ -435,7 +438,7 @@ TEST(CstddefCxx14TypeAttrs, OffsetofHolderAndAlignmentRequirements)
 	EXPECT_EQ(0u, sizeof(OffsetHolder) % alignof(OffsetHolder));
 
 	// 数组中的每个 max_align_t 成员都保持完整对齐（std::max_align_t 亦同）。
-	OffsetHolder holders[4] = {};
+	static OffsetHolder holders[4] = {};
 	for (std::size_t i = 0; i < 4; ++i)
 	{
 		EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&holders[i]) % alignof(CxMaxAlign));
@@ -488,9 +491,9 @@ TEST(CstddefCxx14TypeAttrs, MaxAlignCvQualifiedFormsKeepPodsAndAlignment)
 	static_assert(std::is_trivially_destructible<ConstAlign>::value,
 	              "const max_align_t destruction must be trivial");
 
-	const CxMaxAlign const_obj = {};
-	CxMaxAlign target(const_obj);
-	volatile CxMaxAlign volatile_obj = {};
+	static const CxMaxAlign const_obj = {};
+	static CxMaxAlign target(const_obj);
+	static volatile CxMaxAlign volatile_obj = {};
 	EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&const_obj) % alignof(CxMaxAlign));
 	EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(&target) % alignof(CxMaxAlign));
 	EXPECT_EQ(0u, reinterpret_cast<std::uintptr_t>(
