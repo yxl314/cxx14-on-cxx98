@@ -4,8 +4,10 @@
 
 口径：测试源码 = 测试内容；不得含平台/编译器/语言标准条件分支或探测宏、
 不得按编译器/能力裁剪/分档/注入宏、不得弱化断言、不得用宿主 std 作为被测
-语义的 oracle（非 ``tests/cxx14`` 文件）；``tests/cxx14`` 是 C++14 标准模式
-对拍目录（允许 std 对拍，但同样禁条件分支与测试侧宏）。
+语义的 oracle（非 ``tests/cxx14`` 或 ``tests/conformance`` 文件）；``tests/cxx14``
+是 C++14 标准模式对拍目录；``tests/conformance`` 是 1.1.12 起的 std↔cxx14
+统一对照目录（允许 std 对拍；唯一 ``#if CONFORMANCE_STD`` 切换点固定在
+``tests/conformance/conformance_shim.hpp``，case 内仍禁条件分支与测试侧宏）。
 
 范围：``tests/**/*.cpp`` 与 ``tests/**/*.hpp``（含负向、回归、支持/局部 helper、
 ``tests/support`` 白名单头），以及测试规则文档与测试 CMake：
@@ -13,6 +15,7 @@
   * 集成 ``tests/integration/*_test.cpp``；
   * 回归 ``tests/regression/<模块>/*_test.cpp``；
   * C++14 标准模式 ``tests/cxx14/<模块>/*_test.cpp``；
+  * std↔cxx14 对照 ``tests/conformance/**``（唯一 shim 开关见上）；
   * 负向 ``tests/negative/**/*.cpp``（必须编译失败，独立规格 R7）；
   * 文档/构建规则：``tests/README.md``、``tests/cxx14/README.md``、
     ``tests/CMakeLists.txt``、项目档案 ``tools/gate/profiles/<name>.json``。
@@ -118,6 +121,8 @@ INTEGRATION_DIR = PROF.test("integration_dir", "tests/integration")
 NEGATIVE_DIR = PROF.test("negative_dir", "tests/negative")
 REGRESSION_DIR = PROF.test("regression_dir", "tests/regression")
 STD14_DIR = PROF.test("std14_dir", "tests/cxx14")
+CONFORMANCE_DIR = "tests/conformance"
+CONFORMANCE_SHIM = "tests/conformance/conformance_shim.hpp"
 TESTS_DIR = "tests"
 README_FILES = ("tests/README.md", "tests/cxx14/README.md")
 CMAKE_FILE = "tests/CMakeLists.txt"
@@ -615,12 +620,22 @@ def _report_r2_idents(res, rel, stripped, lines, compat):
                 "禁止平台/编译器/标准探测标识符：%s" % m.group(0))
 
 
+def _conformance_shim_shape_ok(stripped):
+    """conformance shim 唯一允许的条件分支形状：include guard + 一个 CONFORMANCE_STD 开关。"""
+    branches = [l.strip() for l in stripped.splitlines() if BRANCH_RE.match(l)]
+    return branches == ["#ifndef CXX14_CONFORMANCE_SHIM_HPP", "#if CONFORMANCE_STD",
+                        "#else", "#endif", "#endif"]
+
+
 def check_platform_branch(res, rel, stripped):
-    """R2 条件编译分支（仅 include guard 豁免）、pragma、平台/编译器/标准标识符。"""
+    """R2 条件编译分支（仅 include guard 豁免）、pragma/平台/编译器/标准标识符。"""
     lines = stripped.splitlines()
     dirs = [(i + 1, l) for i, l in enumerate(lines) if BRANCH_RE.match(l)]
     compat = rel == R2_COMPAT_ALLOC_HEADER
     if compat and _r2_compat_shape_ok(stripped, lines, dirs):
+        dirs = []
+    shim = rel == CONFORMANCE_SHIM and _conformance_shim_shape_ok(stripped)
+    if shim:
         dirs = []
     if dirs and not _include_guard_ok(stripped):
         _report_r2_dirs(res, rel, dirs)
@@ -1201,6 +1216,11 @@ def _scope_files(root, modules, kind):
     return _walk_cpp(base)
 
 
+def _is_oracle_dir(rel):
+    return (rel.startswith(STD14_DIR + "/")
+            or rel.startswith(CONFORMANCE_DIR + "/"))
+
+
 def _rel_kind(rel):
     """按路径判定测试类别：negative/unit/integration/regression/std14。"""
     prefix = rel + "/"
@@ -1209,6 +1229,8 @@ def _rel_kind(rel):
         return "negative"
     if rel.startswith(STD14_DIR + "/"):
         return "std14"
+    if rel.startswith(CONFORMANCE_DIR + "/"):
+        return "conformance"
     if rel.startswith(REGRESSION_DIR + "/"):
         return "regression"
     if rel.startswith(INTEGRATION_DIR + "/"):
@@ -1233,7 +1255,7 @@ def scan(root, modules=None):
             continue
         raw = read_text(path)
         stripped = strip_code(raw)
-        is_cxx14 = rel.startswith(STD14_DIR + "/")
+        is_cxx14 = _is_oracle_dir(rel)
         is_hpp = rel.endswith(".hpp")
         kind = _rel_kind(rel)
         test_bodies = []

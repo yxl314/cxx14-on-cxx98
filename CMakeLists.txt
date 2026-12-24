@@ -131,6 +131,11 @@ option(CXX14_ENABLE_API_GUARD
 option(CXX14_ENABLE_INFRA_TESTS
        "Register non-public/infra CTest gates (composite/cross/negative/gcc/guards)" OFF)
 
+# std ↔ cxx14 对照测试（tests/conformance/）：仅在现代 C++14 oracle 环境注册；
+# 无 C++14 模式的环境（如 centos6）由 CXX14_STD14_ENABLED 自动跳过。
+option(CXX14_ENABLE_CONFORMANCE
+       "Register std/cxx14 conformance CTest (requires a C++14 std oracle)" ON)
+
 # 覆盖率门禁 CXX14_ENABLE_COVERAGE=ON：测试目标 --coverage -O0 构建并注册
 # ctest -L cxx14_coverage（tools/coverage_report.py --gate）。
 option(CXX14_ENABLE_COVERAGE

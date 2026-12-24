@@ -270,6 +270,13 @@ endif()
 set(CXX14_STD14_TESTS_ENABLED ${CXX14_STD14_ENABLED} CACHE INTERNAL
     "tests/cxx14/ 的 C++14 标准模式测试是否已注册（fake_green_guard 对账用）")
 
+# std ↔ cxx14 对照测试：同一 case 源分别用 C++14 std oracle 与 C++98+cxx14 目标
+# 编译/运行；只在 C++14 语言能力可用的现代环境注册（无 C++14 的 centos6 不注册，
+# 由 docs/验证/1.1.12-three-machine.md 记录 SKIP 口径）。
+if(CXX14_ENABLE_CONFORMANCE AND CXX14_STD14_ENABLED)
+  add_subdirectory(conformance)
+endif()
+
 list(LENGTH CXX14_UNIT_SOURCES _unit_n)
 list(LENGTH CXX14_INTEGRATION_SOURCES _integ_n)
 list(LENGTH CXX14_REGRESSION_SOURCES _regr_n)
