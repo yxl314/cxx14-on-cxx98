@@ -15,6 +15,10 @@
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function for call|no matching constructor|no default constructor|use of deleted function
+
+// 1.1.11 分类：N1（C++14 [expr.new]：`new T()` 要求 T 可访问的默认构造；
+//   thread_local 存储/初始化上下文不改变构造要求；宿主 `thread_local nd* p = new nd();`
+//   两编译器均 no matching constructor / no matching function for call to nd::nd()）。
 #include <cxx14/variadic/variadic.hpp>
 
 struct no_default_target {

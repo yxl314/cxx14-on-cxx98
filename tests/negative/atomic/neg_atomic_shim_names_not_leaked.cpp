@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N2 依据：B 边界：`detail::atomic_builtin_shim` 内部名只允许在 detail 作用域内可见，不承诺公开面。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
 /* 负向测试（1.1.9 A 类公开面；C++14 档）：无 __atomic_* 内建配置下的
  * atomic_builtin_shim 内部 shim 名只允许在 detail::atomic_builtin_shim 内按名

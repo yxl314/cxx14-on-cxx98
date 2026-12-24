@@ -14,6 +14,10 @@
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: unable to deduce|overloaded function type|couldn.t deduce|incompatible initializer|unable to resolve
+
+// 1.1.11 分类：N1（C++14 [over.over]/1：重载函数名取址须由目标类型唯一确定，
+//   无目标类型上下文 ill-formed；宿主 `auto p = &std::vector<int>::begin;` 两编译器
+//   分别报 unable to deduce / incompatible initializer of type '<overloaded function type>'）。
 #include <cxx14/variadic/variadic.hpp>
 
 struct target_probe {

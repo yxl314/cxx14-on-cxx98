@@ -7,6 +7,7 @@
 /* A 类约束：既没有 tag 移动入口、又不可拷贝的类型不能交换（拷贝三交换实例化
  * 需要可访问拷贝构造）。负向证明“两者都没有 -> 编译失败”的契约（不是运行时
  * 跳过）。 */
+// 1.1.11 N1 依据：C++14 `std::swap` 要求 MoveConstructible + MoveAssignable（[utility.swap]；宿主对拍 rc=1）；既无 tag 入口又不可拷贝的类型不可 swap。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: is (private|protected)|within this context|no matching function|no match for|deleted|calling a private constructor
 

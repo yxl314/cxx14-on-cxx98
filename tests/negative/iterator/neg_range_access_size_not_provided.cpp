@@ -4,8 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* C 类（C++17 [iterator.range]）：非成员 size/empty/data 超出 C++14 目标范围，
- * 本库不提供。本用例证明 cxx14::size 名字不存在（负向：真的没有）。 */
+/* N1（C++17 [iterator.range] 非成员 size/empty/data）：C++14 目标基线无
+ * std::size（宿主 std 与 GCC 6.4 在 -std=c++14 同样报 not a member of 'std'），
+ * 本库 C 类不提供 → 锁定 cxx14::size 名字不存在。替代写法：成员 v.size() 或
+ * 迭代器差 c.end() - c.begin()。 */
+// NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>
 #include <vector>
 // NEG-EXPECT: is not a member of|no member named|has not been declared

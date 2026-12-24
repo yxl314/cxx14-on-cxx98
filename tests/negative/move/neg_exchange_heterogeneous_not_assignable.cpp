@@ -10,6 +10,7 @@
  * 无条件拷贝/丢弃赋值结果，本用例将不再失败。 */
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N1 依据：C++14 `std::exchange(target, 5)` 同样失败（`obj = static_cast<U&&>(new_value)` 不可赋值；宿主对拍 rc=1），泛型转发不解救不可赋值目标。
 // NEG-STD: c++14
 // NEG-EXPECT: no match for|no viable overloaded|no matching function
 

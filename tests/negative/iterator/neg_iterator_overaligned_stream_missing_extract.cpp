@@ -4,11 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 负向测试（A 类语义约束；C++14 档）：istream_iterator<T> 的流构造会调用
- * _M_read 执行 `*_M_stream >> _M_value`（N4140 24.6.1.1 / GCC 6.4
- * stream_iterator.h），要求 T 的流提取可用。over-aligned 字面类型不豁免该
- * 要求：无 operator>> 时实例化必须失败。与正向 PinnedRead 流读取用例成对
- * （对齐只影响地址/布局，不改变流提取约束）。
+/* N1（A 类语义约束；[istream.iterator] 24.6.1 / GCC 6.4 stream_iterator.h:121）：
+ * 流构造经 _M_read 执行 `in >> value`，要求 T 的流提取可用；std/GCC 6.4 对
+ * std::istream_iterator 同样报 no match for 'operator>>'。over-aligned 字面
+ * 类型不豁免该要求：无 operator>> 时实例化必须失败。与正向 PinnedRead 流读取
+ * 用例成对（对齐只影响地址/布局，不改变流提取约束）。
  */
 // NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>

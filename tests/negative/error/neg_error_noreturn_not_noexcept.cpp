@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N1 依据：C++14 [except.handle]/[syserr] `rethrow_exception` 为 `[[noreturn]]` 但非 `noexcept`；GCC 6.4 `bits/exception_ptr.h:67` 同形；反命题必败。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 //
 // error · 1.1.8 属性审查（标准属性，C++14 标准模式负向用例）
 //

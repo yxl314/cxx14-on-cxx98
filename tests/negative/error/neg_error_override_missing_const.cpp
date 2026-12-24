@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N1 依据：C++14 [class.virtual] override 缺 const 不覆盖基类虚函数，ill-formed；宿主 std 同拒。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
 // A 类约束（C++14 [class.virtual]/12）：`override` 要求被覆写函数与基类虚函数
 // 签名完全一致。`error_category::name()` 按标准 [syserr.errcat.virtuals]/1 与 GCC 6.4

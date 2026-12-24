@@ -1,3 +1,18 @@
+## 1.1.11（2026-12-24）
+
+> 状态：**已发布（2026-12-24）**。`include/cxx14/version.hpp` = `1.1.11` / `10111`；发布源码提交 `5b1327ae`（三机验证所用源码；验证后仅回填文档/发布记录，不改源码/测试；合并提交与 annotated tag `1.1.11` 精确值见 `git rev-parse '1.1.11^{}'`）；20/20 模块报告归档 `docs/验证/1.1.11/`；三机（`centos6` / `win11` / `macos`）八配置 **8 配置、3754 项次全部通过**（`docs/验证/1.1.11-three-machine.md`）；本机 `cxx14-1111-final` **1096/1096 targets、ctest 522/522 通过（+1 skipped `api_inventory_guard`，44.22 s）**、负向 **473/473（g++）/473/473（clang++）**。
+
+负向测试修订版本：把 `tests/negative/` 从“实现假设的固化”修订为“C++14 属性的反例证据”，全部 20 模块逐条按 N1/N2/N3 分类；本轮**不改库源码、正测、CMake**，只动负向测试、契约、报告与版本号。计划书 `docs/1.1.11计划书.md`、专章 `接口属性审查范围.md` §8、索引 `docs/验证/1.1.11/README.md`。
+
+### 关键结果
+
+- **负向计数**：527 → **473**（删 56 / 增 2，净 -54）；分类 **N1 340 / N2 133 / N3 0**，N3 清零。保留项全部补 C++14 条款/GCC 6.4 锚点/真实诊断或替代写法；删除项均为 N3（锁公开面收缩政策/实现细节/旧分类）。
+- **20/20 模块完成**（container 55→53、smart_ptr 38→34、concurrency 34→27、type_traits 58→56、algorithm 21→16、iterator 17→14、functional 34→28、error 28→24、chrono 30→29、tuple 30→30、atomic 27→25、bitset 14→8、cstddef 10→9、cstdint 12→12、memory 25→24、move 24→23、typeindex 12→10、utility 26→24、variadic 14→10、umbrella-version 18→17）；共享 `tests/negative/cxx14/` 池 30→28。
+- **跨模块**：`functional_hash.hpp` 补 C++98 被 `T&&` 阻断的编译门（`__hash_enabled`），恢复 C++98 单头自足；`whole-program` 负向与 `cxx14` 共享池由 umbrella-version 串行合并契约 `cxx14.md`（314→357 行，A/B 行不变）。
+- **N3 释放/边界**：`atomic` 2 条公开面收缩负向删除（`CXX14_ATOMIC_FLAG_DATA_TYPE`、`atomic_pointer_ops`）；`error` 删 4 条（`uncaught_exception`/`unexpected`/`set_unexpected` 与 `cxx14::string` 公开面）；`umbrella-version` 删 `version_function_not_noexcept`（未 `noexcept` 为当前实现形状，释放为 1.1.12 P0 候选，正测仍锁 `!noexcept` 需 1.1.12 同步）；`cstddef`/`utility`/`typeindex` 等按报告清单。
+- **验证**：本机 1096/1096 targets、ctest 522/522（+1 skipped，44.22 s）、负向 473/473×2；门禁 license 1266/0、test_includes、layer、platform、layout、`git diff --check` 全过。
+- **未执行/说明**：`九机验证报告.md` 保持 1.1.0 快照不更新（仅 1.2.0）；1.1.0–1.1.10 历史轮次未复跑（库/正测/CMake 零改动）。
+
 ## 1.1.10（2026-12-24）
 
 > 状态：已发布（2026-12-24）。`include/cxx14/version.hpp` = `1.1.10` / `10110`；发布源码提交 `cc508d85`（三机验证所用源码提交；验证后仅回填文档/发布记录，不改源码/测试；合并提交与 annotated tag `1.1.10` 精确值见 `git rev-parse '1.1.10^{}'`）；20/20 模块报告归档 `docs/验证/1.1.10/`；三机（`centos6` / `win11` / `macos`）八配置 **8/8 配置通过、3754 项次全过**（`docs/验证/1.1.10-three-machine.md`）；本机 `cxx14-1110-final` **1096/1096 targets、ctest 523/523（全部通过，55.39 s）**、负向 **527/527（g++）/527/527（clang++）**。

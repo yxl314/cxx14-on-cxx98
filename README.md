@@ -1,15 +1,15 @@
 # cxx14_on_cxx98 —— 纯 C++98 的 C++14 标准库子集
 
-[![Version](https://img.shields.io/badge/version-1.1.10-blue.svg)](include/cxx14/version.hpp)
+[![Version](https://img.shields.io/badge/version-1.1.11-blue.svg)](include/cxx14/version.hpp)
 [![C++98](https://img.shields.io/badge/C%2B%2B-98-lightgrey.svg)](docs/test-contract/README.md)
 ![Platforms](https://img.shields.io/badge/platforms-linux%20%7C%20macOS%20%7C%20Windows-brightgreen.svg)
 
 把 GCC 6.4 libstdc++ 的 C++14 设施逐条改造成**纯 C++98**：构建与运行只需要支持 C++98 的编译器，
 不依赖 `<bits/*>`、`_GLIBCXX_*`、`__gnu_cxx::*` 等 libstdc++ 内部头与符号。
 
-> **当前发布：1.1.10（2026-12-24）** —— 类型 / 成员 / 模板属性审查版本，覆盖全部 20 个模块。三机（`centos6` / `win11` / `macos`）八配置严格验证 8/8 配置通过、3754 项次全过，报告见 [docs/验证/1.1.10-three-machine.md](docs/验证/1.1.10-three-machine.md)；本机全量 `cxx14-1110-final` 1096/1096 targets、ctest 523/523 项（全部通过，55.39 s）、负向 527/527（g++）/527/527（clang++）。20 模块审查报告索引见 [docs/验证/1.1.10/README.md](docs/验证/1.1.10/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.9 及更早的严格复验见 `docs/验证/1.1.9-three-machine.md`、`docs/验证/1.1.8-three-machine.md`、`docs/验证/1.1.7-three-machine.md`、`docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
+> **当前发布：1.1.11（2026-12-24）** —— 负向测试修订版本，覆盖全部 20 个模块：负向 527 → 473（N1 340 / N2 133 / N3 0），把 `tests/negative/` 从“实现假设的固化”修订为“C++14 属性的反例证据”；本轮不改库源码/正测/CMake。三机（`centos6` / `win11` / `macos`）八配置严格验证 8 配置、3754 项次全部通过，报告见 [docs/验证/1.1.11-three-machine.md](docs/验证/1.1.11-three-machine.md)；本机 `cxx14-1111-final` 1096/1096 targets、ctest 522/522 通过（+1 skipped `api_inventory_guard`，44.22 s）、负向 473/473（g++）/473/473（clang++）。20 模块报告索引见 [docs/验证/1.1.11/README.md](docs/验证/1.1.11/README.md)，变更见 [CHANGELOG.md](CHANGELOG.md)。1.1.10 及更早的严格复验见 `docs/验证/1.1.10-three-machine.md`、`docs/验证/1.1.9-three-machine.md`、`docs/验证/1.1.8-three-machine.md`、`docs/验证/1.1.7-three-machine.md`、`docs/验证/1.1.6-three-machine.md`、`docs/验证/1.1.5-five-machine.md`，九机快照见根目录 `九机验证报告.md`。
 >
-> **下一版（开发中）：1.1.11（负向测试修订）** —— 1.1.10 已发布（2026-12-24，源码 `cc508d85`，tag `1.1.10`），1.1.11 进行中（把 `tests/negative/` 从“实现假设的固化”修订为“C++14 属性的反例证据”，N1/N2/N3 分类、清除实现假设型负向用例；计划书 [docs/1.1.11计划书.md](docs/1.1.11计划书.md)）；1.1.12（std ↔ cxx14 对照）计划；1.2.0 总收口。当前已发布版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.10` / `10110`）。
+> **下一版（计划）：1.1.12（std ↔ cxx14 对照）** —— 计划书 [docs/1.1.12计划书.md](docs/1.1.12计划书.md)；1.2.0 总收口（九机/全量复验）。当前版本号单一事实源为 `include/cxx14/version.hpp`（`1.1.11` / `10111`）。
 
 能力判定分四类，逐条登记、**不提供假实现**：
 
@@ -144,8 +144,9 @@ docs/                API 差分/模拟分析、测试规范与逐模块契约
 | [docs/API分析/api-comparison/README.md](docs/API分析/api-comparison/README.md) | 逐模块 API 对照表（A/B/C/D） |
 | [docs/test-contract/](docs/test-contract/) | 逐模块契约、证据锚点与覆盖率例外登记 |
 | [docs/接口属性版本路线图.md](docs/接口属性版本路线图.md) | 1.1.1–1.2.0 属性审查路线、任务队列流程与验证口径 |
-| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（1.1.10 已发布：类型 / 成员 / 模板属性，见 §7；1.1.11 负向测试修订进行中；1.1.9 已发布：声明与链接 / ODR，见 §6） |
+| [接口属性审查范围.md](接口属性审查范围.md) | 审查清单与模块写域（1.1.10 已发布：类型 / 成员 / 模板属性，见 §7；1.1.11 负向测试修订已发布，专章见 §8；1.1.9 已发布：声明与链接 / ODR，见 §6） |
 | [docs/验证/README.md](docs/验证/README.md) | 验证报告索引（按版本） |
+| [docs/验证/1.1.11/README.md](docs/验证/1.1.11/README.md) | 1.1.11 负向测试修订报告索引（已发布；20 模块分类/负向计数/契约与未执行声明） |
 | [docs/验证/1.1.10/README.md](docs/验证/1.1.10/README.md) | 1.1.10 模块审查报告索引（20 模块结论/P0/未执行声明） |
 | [docs/验证/1.1.10-three-machine.md](docs/验证/1.1.10-three-machine.md) | 1.1.10 三机严格验证报告（`centos6` / `win11` / `macos`，8 配置） |
 | [docs/验证/1.1.9/README.md](docs/验证/1.1.9/README.md) | 1.1.9 模块审查报告索引（历史快照；20 模块结论/P0/未执行声明） |

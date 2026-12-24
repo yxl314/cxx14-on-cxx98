@@ -17,6 +17,10 @@
 // 回归（同时破坏 `int64_t` 数组/结构成员的自然对齐）。
 // 说明：本断言在正确实现下恒为假，故本 TU 必须编译失败。
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
+// 1.1.11 N1 依据：C++14 [cstdint.syn]/C99 7.18.1.1：int64_t/int32_t 为 64/32 位精确宽度
+// 有符号整型；GCC 6.4 与宿主 ABI 自然对齐 x86_64 为 8/4、i386 为 4/4，int64_t 不弱于
+// int32_t。std:: 对拍：alignof(std::int64_t) < alignof(std::int32_t) 同样 static_assert
+// 失败（g++/clang++ -std=c++14）。对齐排序属实现定义项，按项目基准锁 GCC 6.4（B-10/B-14）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>

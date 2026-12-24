@@ -14,6 +14,7 @@
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function for call|no matching constructor|cannot be default-constructed|no default constructor
+// 1.1.11 N1 依据：C++14 [type.index] 无默认构造，[dcl.stc]/[basic.stc.thread] 的 thread_local 不豁免构造要求；GCC 6.4 同；宿主 std 同拒（探针 s07）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 void neg_typeindex_thread_local_no_default_ctor()

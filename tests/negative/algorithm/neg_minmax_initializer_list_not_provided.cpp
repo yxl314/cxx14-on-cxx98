@@ -4,18 +4,22 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* C 类（C++11 新增 initializer_list 重载）：min/max/minmax 的花括号实参形态
- * 需要 initializer_list（C++98 不可书写/模拟），本库只提供两值版本。
- * 证明三值/initializer_list 形态的名字不存在（不是"提供但语义错误"）。 */
+/* N2（C++98 语言边界，C++11+ 标准设施）：min/max/minmax 的 initializer_list
+ * 重载（[alg.min.max]；GCC 6.4 bits/stl_algo.h:3447/3459/3471）需要花括号实参
+ * 语法，C++98 无 initializer_list 类型、无法书写/模拟；本库只提供两值版本。
+ * 替代写法：两值 min/max/minmax 或手写循环/数组。花括号实参清单下模板推导
+ * 失败（no matching function），证明 initializer_list 重载未提供。
+ * 宿主 std C++14 对照：std::min({a,b,c}) 合法（编译通过）。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
-// NEG-EXPECT: cannot be used as a function|no matching function|no match for|called object type.*is not a function|is not a function or function pointer
+// NEG-STD: c++14
+// NEG-EXPECT: no matching function|no match for
 
 int main()
 {
 	int a = 1, b = 2, c = 3;
-	int v = cxx14::min(a, b, c); // NEG-LINE: initializer_list/三值 min 形态未提供
-	(void)cxx14::max(a, b, c);
-	(void)cxx14::minmax(a, b, c);
+	int v = cxx14::min({a, b, c}); // NEG-LINE: 花括号实参清单（initializer_list 重载）未提供
+	(void)cxx14::max({a, b, c});
+	(void)cxx14::minmax({a, b, c});
 	return v;
 }

@@ -9,6 +9,7 @@
 // 因而 is_trivially_default_constructible 必须为 true。本条反命题
 // static_assert 必须编译失败——防止默认构造回退为用户提供形式。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：C++14 [allocator.tag] 显式默认构造 = default，trivially default constructible；反向断言必败；std C++14 对拍 p24 rc=1；契约 #48。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/memory/memory.hpp>

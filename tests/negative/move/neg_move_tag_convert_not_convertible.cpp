@@ -6,6 +6,7 @@
 
 /* 1.1.9 B 类边界（move）：无继承关系的 tag<Other> 不得转换为 tag<Base>
  * （is_convertible<Other*, Base*> 为假，转换构造应被 SFINAE 删除）。 */
+// 1.1.11 N1 依据：C++14 参照式 `Base&& r(std::move(o))` 对无继承关系类型无匹配（[dcl.init.ref]；宿主对拍 rc=1）；`tag<Other>` 不得转换为 `tag<Base>`（SFINAE 删除）。
 // NEG-STD: c++14
 #include <cxx14/move/move.hpp>
 

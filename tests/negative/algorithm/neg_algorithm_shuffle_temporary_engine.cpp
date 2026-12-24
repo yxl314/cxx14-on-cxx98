@@ -9,6 +9,7 @@
 // 非 const 左值引用 `_UniformRandomNumberGenerator&` —— 临时引擎对象不可绑定，
 // 证明「引擎须非 const 左值」边界真实存在（合法左值引擎语义与 std 一致，见正向
 // 用例 AlgorithmModify.ShuffleEngineContractAndDeterminism）。
+/* N2 依据（1.1.11）：C++14 [alg.random.shuffle] std::shuffle 接受 URBG&&（宿主对拍 std::minstd_rand(1) 通过）；C++98 无转发引用/右值绑定，本库形参为 URNG&；替代写法：具名左值引擎或引擎包装对象；不改库。 */
 #include <cxx14/algorithm/algorithm.hpp>
 #include <cxx14/container/container.hpp>
 

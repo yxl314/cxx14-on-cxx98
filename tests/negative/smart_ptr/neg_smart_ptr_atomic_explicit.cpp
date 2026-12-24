@@ -4,9 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 规格来源：docs/cxx14差分-04-并发套件.md §1.7
-// shared_ptr 的原子面只有非 explicit 版本（atomic_load/store/exchange、compare_exchange_weak/strong 等）；
-// 全部 `*_explicit` 版本随 memory_order 类型一起不提供，任何调用都必须编译失败。
+// 规格来源：C++14 [util.smartptr.shared.atomic] 提供 atomic_load_explicit 等
+// `*_explicit` 函数；本库按单序政策不提供 memory_order 类型与全部 `*_explicit`
+// 版本（C 类）。
+// 1.1.11 判为 N2：C++14 合法接口，但属库政策不提供面（非标准要求拒绝）；
+// 替代写法：非 explicit 形态（恒 seq_cst），如 `cxx14::atomic_load(&p)`。
+// NEG-STD: c++14
 // NEG-EXPECT: is not a member|no member named|no matching function
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

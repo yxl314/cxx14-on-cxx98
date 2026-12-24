@@ -10,6 +10,7 @@
 // 对齐约束：本库实现层 align() 对非 2 的幂是文档化运行时边界（返回空且不改
 // 参数），而标准属性 alignas 的非法对齐仍由编译器在编译期硬错。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：C++14 [dcl.align]/2：alignas 的对齐值必须是 2 的幂（0 或合法对齐值除外）；非 2 的幂 alignas(3) ill-formed；std C++14 对拍 p19 rc=1。
 // NEG-STD: c++14
 // NEG-EXPECT: not a positive power of 2|not a power of 2|requested alignment.*power of 2
 #include <cxx14/memory/memory.hpp>

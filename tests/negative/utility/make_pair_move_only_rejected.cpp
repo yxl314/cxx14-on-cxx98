@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N1 依据：C++14 明确禁止/标准行为；GCC 6.4 与宿主 std（`-std=c++14`）同拒，保留并补依据。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
 // make_pair 的 C++98 近似：形参按值（C++14 是转发引用），因此 move-only 实参
 // 不可用 —— 这是契约里登记的 B 类边界（move-only 用 tag 载体 +

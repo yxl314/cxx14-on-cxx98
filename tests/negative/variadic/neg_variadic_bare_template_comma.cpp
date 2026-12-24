@@ -6,6 +6,10 @@
 
 // 负向测试（预处理固有限制）：CXX14_TYPELIST 的实参含裸模板逗号时计数必然错
 // （预处理器无法区分实参分隔逗号与模板逗号），必须先用 typedef 起别名。
+// 1.1.11 分类：N2（预处理器逗号切分是语言/预处理固有限制：裸模板逗号被当作
+//   宏实参分隔符，C++14 亦不可直接传；库以 typedef 中转替代）。
+//   替代写法：`typedef cxx14::typelist<int, cxx14::null_type> alias;` 后传
+//   `CXX14_TYPELIST(alias)`，或直接写 `cxx14::typelist<...>`。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

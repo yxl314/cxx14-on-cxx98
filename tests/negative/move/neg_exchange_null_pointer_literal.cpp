@@ -11,6 +11,7 @@
  * 吸成默认实参/空指针，本用例将不再失败、NEG-EXPECT 不命中。 */
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N1 依据：C++14 `std::exchange(p, 0)` 同样失败（U 推为 int、无法赋给 int*；GCC 6.4 `bits/move.h:139-148`；宿主对拍 rc=1），0 不冒充空指针常量。
 // NEG-STD: c++14
 // NEG-EXPECT: invalid conversion|incompatible integer|no matching function|no viable conversion
 

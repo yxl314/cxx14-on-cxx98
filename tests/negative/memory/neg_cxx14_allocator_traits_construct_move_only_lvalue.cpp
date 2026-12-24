@@ -8,6 +8,7 @@
 // move-only 类型以左值形式传入时按左值语义走拷贝构造，拷贝被删除必须编译失败——
 // 不得静默改走移动构造（右值形态另有正向用例
 // `tests/cxx14/memory/memory_cxx14_allocator_construct_test.cpp`）。
+// 1.1.11 N1 依据：C++14 [allocator.traits.members] construct 以 forward<Args>(args)... 转发；左值 move-only 实参按左值走删除的拷贝构造，ill-formed；std C++14 对拍 p22 rc=1；契约 #21。
 // NEG-STD: c++14
 // NEG-EXPECT: use of deleted function|call to deleted constructor|deleted function
 #include <cxx14/memory/memory.hpp>

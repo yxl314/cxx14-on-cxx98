@@ -13,6 +13,7 @@
 // OverAligned512），此处锁定工厂组合路径的诚实拒绝；对齐桶归属 type_traits /
 // smart_ptr，本用例只锁 memory 组合面现状，若未来对齐桶扩展需同步复核。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N2 依据：C++14 合法 over-aligned allocate_shared（std 对拍 p20 rc=0），本库 C++98 对齐存储 1..256 桶边界（B-11/§13、跨模块 smart_ptr/type_traits）；替代：对齐 ≤256、堆对象/显式对齐分配器+删除器、或手工 aligned_storage 持有。
 // NEG-STD: c++14
 // NEG-EXPECT: incomplete type|implicit instantiation of undefined template|undefined template
 #include <cxx14/memory/memory.hpp>

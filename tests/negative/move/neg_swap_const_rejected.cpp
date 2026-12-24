@@ -6,6 +6,7 @@
 
 /* A 类约束（[utility.swap]）：const 对象不可交换。cxx14::swap 的泛型重载用
  * enable_if 排除 const/volatile，与 std::swap 一样“无匹配”拒绝。 */
+// 1.1.11 N1 依据：C++14 `std::swap(const T&, const T&)` 同样无匹配（[swappable.requirements]/[utility.swap]；宿主对拍 rc=1），const 对象不可交换。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: no matching function|no match for|cannot bind|discards qualifiers
 

@@ -4,12 +4,14 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// shared_ptr 原子函数不提供 volatile 重载（D 类：C++20 废弃形态不模拟）
+// shared_ptr 原子函数不提供 volatile 重载（1.1.11 由 D 类误判纠正为 N1）
 //
-// 规格来源：docs/cxx14差分-03-智能指针.md §4 / docs/cxx14模拟-03-智能指针.md §4
-// GCC 6.4 的 C++14 面本身只有 `const shared_ptr<T>*` 形参；本库遵循单序政策
-// 只提供非 volatile 重载，因此把 `volatile shared_ptr<T>*` 传进原子自由函数
-// 必须编译失败（volatile 指针无法转换成 `const shared_ptr<T>*`）。
+// 规格来源：C++14 [util.smartptr.shared.atomic] 的原子自由函数只取
+// `const shared_ptr<T>*` / `shared_ptr<T>*`，不含 volatile 重载；
+// GCC 6.4 bits/shared_ptr_atomic.h 与宿主 libstdc++ 5.4/6.4/7/9/11/15 同。
+// volatile shared_ptr<T>* 无法转成 const shared_ptr<T>*，调用必须编译失败。
+// 原注释误称「C++20 废弃形态不模拟」；实际上 C++14 本就不存在 volatile 重载。
+// NEG-STD: c++14
 // NEG-EXPECT: no matching function|invalid conversion|discards qualifiers
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

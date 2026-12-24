@@ -8,6 +8,7 @@
 // 不提供 allocate/address/construct/destroy 等成员；对 allocator<void> 调用
 // allocate 必须编译失败。
 // NEG-EXPECT: no member named|has no member|is not a member
+// 1.1.11 N1 依据：C++14 [default.allocator] 的 allocator<void> 特化只含 pointer/const_pointer/value_type/rebind，无 allocate/deallocate 成员；std C++14 对拍 p10 rc=1；契约 #9。
 #include <cxx14/memory/memory.hpp>
 
 void case_void_allocator_allocate()

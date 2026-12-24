@@ -4,10 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* B 类边界（[reverse.iterator] DR 2188 / C++14 `&(operator*())` 语义）：
- * 当迭代器的 operator* 返回“代理引用值类型”且自定义 operator-> 时，
- * reverse_iterator::operator-> 无法取临时对象地址（实例化即硬错误）。属文档化边界，
- * 本负向用例锁定“C++14 目标语义下确实编译失败”。 */
+/* N1（C++14 [reverse.iterator] 24.5.1.3 operator-> 返回 &(operator*())）：
+ * operator* 返回代理引用值类型且自定义 operator-> 时，无法取临时对象地址 →
+ * 实例化即硬错误（GCC 6.4 bits/stl_iterator.h:174 报 taking address of rvalue）。
+ * 现代 libstdc++ 经 DR 2188（_S_to_pointer）在 C++14 模式接受该形态——属 B/P3
+ * 边界注记：本库按 GCC 6.4/C++14 语义锁定「编译失败」，不做代理迭代器适配；
+ * 替代写法：直接用 (*r).member 或 r.base()->member 取得底层 operator->。 */
+// NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>
 #include <cstddef>
 

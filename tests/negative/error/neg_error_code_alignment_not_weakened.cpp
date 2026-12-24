@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N1 依据：1.1.8 对齐约束：`error_code` 含 `const error_category*`，自然对齐不得弱于指针；反命题必败（B/对齐边界）。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 //
 // error · 1.1.8 属性审查（对齐，C++14 标准模式负向用例）
 //

@@ -18,6 +18,10 @@
 // 说明：本 TU 只用本地 `is_same` 模板（不 include type_traits 模块，不依赖
 // 其它公开头），只 include `<cxx14/cstdint.hpp>`；不引用 CXX14_DETAIL_* 或
 // cxx14::detail::。
+// 1.1.11 N1 依据：C++14 [cstdint.syn] 规定 cstdint 定义与 C 标准相同的类型；C99 7.18.1.1
+// 的 32 位精确宽度有符号整型在目标 ABI（x86_64 LP64）下唯一为 int，GCC 6.4 <cstdint>
+// 以 using ::int32_t 转发宿主 typedef，故 cxx14::int32_t 与 ::int32_t 必同型。std:: 对拍：
+// !is_same<std::int32_t, ::int32_t> 同样 static_assert 失败（g++/clang++）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>

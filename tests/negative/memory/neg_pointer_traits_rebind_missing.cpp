@@ -8,6 +8,7 @@
 // 类模板实例化时，pointer_traits<P>::rebind<U> 必须无匹配（硬错），
 // 不得静默给出错误类型。
 // NEG-EXPECT: no class template named .rebind.|has no member named .rebind.|no member named .rebind.|rebind.*does not refer to a template
+// 1.1.11 N1 依据：C++14 [pointer.traits.types]/5 的 rebind 只来自 P::rebind<U> 或 P 为类模板的 P<U, Args...>；无 rebind 成员的非模板指针无匹配；std C++14 对拍 p12 rc=1；契约 #28。
 #include <cxx14/memory/memory.hpp>
 
 struct NoRebindPtr

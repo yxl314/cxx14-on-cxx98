@@ -15,6 +15,10 @@
 // 并编译通过（COMPILED），从而暴露「指针宽度别名与指针同对齐」契约回归。
 // 说明：本断言在正确实现下恒为假，故本 TU 必须编译失败。
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
+// 1.1.11 N1 依据：C99 7.18.1.4 / C++14 [cstdint.syn]：intptr_t 可承载 void* 转换结果；
+// GCC 6.4/宿主 ABI 下 intptr_t 与 void* 对齐一致（x86_64 均 8、i386 均 4），故不弱于
+// void*。std:: 对拍：alignof(std::intptr_t) < alignof(void*) 同样 static_assert 失败
+// （g++/clang++）。对齐属实现定义项，按项目基准锁 GCC 6.4（B-10/B-14）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>

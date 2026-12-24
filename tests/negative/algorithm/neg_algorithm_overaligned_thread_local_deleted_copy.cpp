@@ -9,6 +9,7 @@
 // 存储期而豁免元素的可构造/可赋值要求：拷贝构造/赋值均被删除且无 tag 搬移
 // 入口的类型必须编译失败；库不得以字节拷贝或伪造入口来“适配”对齐/TLS。
 // 不引用任何内部名。
+// N1 依据（1.1.11）：C++14 [alg.stable_sort]/[basic.stc.thread]；宿主 std::stable_sort 对 deleted-copy+thread_local 类型对拍同样失败。
 // NEG-STD: c++14
 // NEG-EXPECT: use of deleted|deleted function|deleted constructor|no matching constructor|no matching function
 #include <cxx14/algorithm/algorithm.hpp>

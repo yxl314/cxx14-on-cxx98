@@ -13,6 +13,7 @@
 // 堆壳（只存指针）或静默截断对齐值，本用例将不再失败、NEG-EXPECT 不命中。
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N2 依据：C++14 `alignas(512)` 栈对象合法（宿主对拍 rc=0）；本库 `rvalue<T>` 载体 `aligned_storage` 对齐桶上限 256（B 环境边界，§6.5）；替代写法：直接在栈上持有或堆分配（over-aligned 堆路径受 C++14 `new` 限制）。
 // NEG-STD: c++14
 // NEG-EXPECT: incomplete type|implicit instantiation of undefined template|undefined template
 

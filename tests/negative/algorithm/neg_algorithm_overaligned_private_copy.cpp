@@ -11,6 +11,7 @@
 // 本用例会编译通过（COMPILED → FAIL）。正确实现经 placement-new 构造与
 // move/copy 赋值，必须因拷贝构造/赋值不可访问而编译失败。
 // 不引用任何内部名。
+// N1 依据（1.1.11）：C++14 [alg.stable_sort] 元素需可构造/可赋值；宿主 std::stable_sort 对同类 private-copy 类型对拍同样失败。
 // NEG-STD: c++14
 // NEG-EXPECT: is private|within this context|private constructor|cannot access
 #include <cxx14/algorithm/algorithm.hpp>

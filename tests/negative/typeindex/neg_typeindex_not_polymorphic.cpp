@@ -15,6 +15,7 @@
 // 只 include 公开聚合头与标准库；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: not polymorphic
+// 1.1.11 N1 依据：C++14 [expr.dynamic.cast]/6 要求 dynamic_cast<void*> 源类型多态（至少一个虚函数）；[type.index] 不要求虚函数；GCC 6.4 typeindex:52-105 无虚函数；宿主 std 同拒（探针 s05）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

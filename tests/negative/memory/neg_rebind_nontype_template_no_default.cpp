@@ -9,6 +9,7 @@
 // 第二模板形参是非类型且无嵌套 rebind 时不提供默认 → 必须硬错
 // （不能悄悄产出错误类型/伪类型）。
 // NEG-EXPECT: no type named .type.|no class template named .rebind.|invalid use of incomplete type|no member named
+// 1.1.11 N1 依据：C++14 [allocator.traits.types] Note A：A 无嵌套 rebind 时仅当 A 为“全部类型形参”的类模板才按 A<U, Args...> 重绑定；第二形参为非类型模板形参时无默认（ill-formed）；std C++14 对拍 p11 rc=1；契约 #17/#24。
 #include <cxx14/memory/memory.hpp>
 
 template <typename T, int Bucket>

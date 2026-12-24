@@ -6,6 +6,7 @@
 
 /* B 类边界：纯拷贝类型（无 tag 移动构造）没有消费 tag 的入口，
  * `T d(cxx14::move(x))` 编译失败而不会静默拷贝 —— 这类类型请直接传左值。 */
+// 1.1.11 N2 依据：C++14 `T y(std::move(x))` 对纯拷贝类型走拷贝构造合法（宿主对拍 rc=0）；本库 `tag` 消费端要求 tag 构造入口，纯拷贝类型无入口；替代写法：直接传左值拷贝。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no matching constructor
 

@@ -8,6 +8,7 @@
 // 与 GCC 6.4 `std::min(const _Tp&, const _Tp&)`、本库实现一致：两个实参必须
 // 推导出同一个 `_Tp`，不能像 `std::min<int>`（初始值列表形态）那样隐式转换。
 // 混合类型 `cxx14::min(int, long)` 必须编译失败（不是"提供隐式转换"）。
+// N1 依据（1.1.11）：C++14 [alg.min.max] 两值 min/max 要求同一 _Tp（GCC 6.4 bits/stl_algo.h 两值模板）；宿主 std::min(int,long) 对拍同样失败。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function|deduced conflicting types|no match for
 

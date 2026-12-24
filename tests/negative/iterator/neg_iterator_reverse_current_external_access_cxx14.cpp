@@ -4,9 +4,10 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 负向测试（A 类访问控制约束；C++14 档，与 C++98 版同一语义）：与 GCC 6.4
- * bits/stl_iterator.h:97 `protected: Iterator current;` 一致，reverse_iterator::
- * current 只对派生类开放；C++14 严格档下外部访问必须被拒绝。与正向测试
+/* N1（C++14 档；[reverse.iterator] 24.5.1.1：protected: Iterator current 是标准
+ * 成员；GCC 6.4 bits/stl_iterator.h:97 同）：reverse_iterator::current 只对派生
+ * 类开放；std/GCC 6.4 在 C++14 同样报 is protected within this context，C++14
+ * 严格档下外部访问必须被拒绝。与正向测试
  * IteratorCxx14VirtualFinal.DerivedAdaptersReuseProtectedStateAndStreamsStayUsable
  * （FinalReverseAccess 读取 this->current）成对。
  */

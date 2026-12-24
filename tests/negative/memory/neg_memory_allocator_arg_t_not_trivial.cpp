@@ -9,6 +9,7 @@
 // 因而 is_trivial 必须为 true。本条反命题 static_assert 必须编译失败——
 // 防止回退为用户提供默认构造（C++98 载体）而使 triviality 丢失。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：C++14 [allocator.tag] allocator_arg_t 的显式默认构造 = default，类型 trivial；反向断言必败；std C++14 对拍 p23 rc=1；契约 #48（1.1.10 P0-1 回归）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/memory/memory.hpp>

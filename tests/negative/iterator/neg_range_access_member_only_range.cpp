@@ -4,11 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* B 类（[iterator.range] 24.7 边界）：B9 修复后，成员-only range（无嵌套 typedef）
- * 的 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 按 std [iterator.range] 语义
- * 「成员优先」可用；但**成员集合必须与访问器匹配**——只提供 begin() 而没有
- * end() 的 range，对 cxx14::end 仍没有任何可行重载（SFINAE 失败），本库不提供
- * C++20 ranges 的 end 适配（超出 C++14 目标）。 */
+/* N1（[iterator.range] 24.7）：end(c) 要求 c.end() 可调用；只提供 begin() 的
+ * range 对 cxx14::end 没有可行重载（std/GCC 6.4 同样报 no matching function
+ * call to 'end(R&)'）。B9 修复只做「成员优先 + 无成员退数组/容器链」，不做
+ * C++20 ranges 的 end 适配；成员集合必须与访问器匹配。替代写法：为 range 补
+ * end() 成员，或改用 cxx14::begin(r)/数组+长度/容器迭代器范围。 */
+// NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>
 // NEG-EXPECT: no matching function|no type named|no member named|is not a member|has no member
 

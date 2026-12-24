@@ -6,7 +6,13 @@
 
 /* 公开面收缩（1.1.4 报告 C 类 + 1.1.5 异常规范审计）：C++17 的 std::byte
  * 超出 C++14 目标范围，C++98/C++14 均不提供 cxx14::byte（cstddef 契约行 20）。
- * 本负向用例把「不导出 byte」固化为编译失败，防止误把 C++17 名引入公开面。 */
+ * C++14 [support.types]/1 Table 30 的宏/类型清单中没有 byte（C++17 才在
+ * [cstddef.syn] 把 std::byte 加入 <cstddef>，C++14 无该名）；本库按 C++
+ * 14 基线不提供。
+ * N 类：N1（C++17 新增设施，C++14 明确不提供）。本负向用例在 C++14 标准
+ * 模式（`NEG-STD: c++14`）下把「不导出 byte」固化为编译失败，防止误把
+ * C++17 名引入公开面。 */
+// NEG-STD: c++14
 // NEG-EXPECT: no member named|is not a member|has not been declared|does not name a type|not declared in this scope|no type named
 #include <cxx14/cstddef.hpp>
 

@@ -9,9 +9,9 @@
 | 模块 | `container`（聚合头 `#include <cxx14/container/container.hpp>`；move-only 键等需伞头 `<cxx14/cxx14.hpp>`） |
 | 公开头文件（本半区） | `include/cxx14/container/` 下 11 个：map.hpp（1267 行）、multimap.hpp（924 行）、set.hpp（1052 行）、multiset.hpp（1097 行）、unordered_map.hpp（1001 行）、unordered_multimap.hpp（940 行）、unordered_set.hpp（1012 行）、unordered_multiset.hpp（1049 行）、queue.hpp（449 行）、priority_queue.hpp（480 行）、stack.hpp（444 行）；聚合头 `container.hpp`（75 行）另计；实现支撑头 `include/cxx14/detail/container/adaptor_ctor_pass.hpp`（74 行，1.1.9 新增、1.1.10 收口：默认构造私有+友元；适配器分配器扩展构造的 SFINAE 旁路类类型）——行数按 2026-12-24 1.1.10 工作树 `wc -l` 实测 |
 | 标准依据 | [associative] 23.4（[associative.map] / [associative.set] / 表 102 复杂度/异常保证）；[unord] 23.5（表 103）；[container.adaptors] 23.6（[queue] / [priority.queue] / [stack]）；[container.requirements] 通用要求 |
-| 测试目录 | `tests/unit/container/`（**38 个 TU / 420 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 14 TU / 107 TEST（1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST 之外，1.1.10 新增 `assoc_transparent_single_header_test.cpp` 3 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（7 个 TU / 42 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST；1.1.10 新增 `container_cxx14_type_attrs_test.cpp` 10 TEST）；`tests/negative/container/`（55 条负向用例，1.1.9 新增 4 条、1.1.10 新增 5 条 `NEG-STD: c++14`：2 条 `value_compare` 构造面 + 3 条适配器 `{}` 空花括号越权）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/container/`（**38 个 TU / 420 个 TEST**，两半区合计：序列半区 17 TU / 256 TEST + 关联半区 14 TU / 107 TEST（1.1.9 `adapters_ctor_constraints_test.cpp` 12 TEST 之外，1.1.10 新增 `assoc_transparent_single_header_test.cpp` 3 TEST）+ 共享 7 TU / 57 TEST）；`tests/cxx14/container/`（7 个 TU / 42 个 TEST，C++14 标准模式对拍；1.1.9 新增 2-TU 链接/ODR 测试 `container_cxx14_linkage_test.cpp` + `_tu2.cpp` 6 TEST；1.1.10 新增 `container_cxx14_type_attrs_test.cpp` 10 TEST）；`tests/negative/container/`（**53 条负向用例**——1.1.11 修订 55→53：删 2 条 N3，N1 41 / N2 12 / N3 0，见 §15；1.1.9 新增 4 条、1.1.10 新增 5 条 `NEG-STD: c++14`：2 条 `value_compare` 构造面 + 3 条适配器 `{}` 空花括号越权）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9/1.1.10 补记**：契约 50 行（A 36 / B 6 / C 4 / D 4）；`tests/unit/container/` 38 个 TU / 420 TEST；`tests/cxx14/container/` 7 个 TU / 42 TEST；负向 55 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.5 #40-#41 与 §12，负向 #12）；1.1.9 完成声明/链接/ODR 与适配器审查（P0 = 1：适配器分配器扩展构造 `void* = 0` 旁路实参吸收，见 §13 与 §1.3 #43；另修 `priority_queue::swap` 的 ADL 二义（#45）与默认比较器迁回公开 `cxx14::less`（#44）；新增 B #42、A #43-#45、负向 #13 4 条 C++14）；1.1.10 完成类型/成员/模板属性审查（P0 = 3：P0-1 `map`/`multimap::value_compare` 补 GCC 6.4 三别名 `first_argument_type`/`second_argument_type`/`result_type`（#46，1.1.9 报告残留）；P0-2 `vector` 迭代器字面类型/常量构造（序列半区 #137）；P0-3 9 个透明 `<void>` 特化由 `functional/function_objects.hpp` 迁入 `detail/container/functional.hpp` 并单头可达（#47，跨 functional 协作）；另 P0-4 `__adaptor_ctor_pass` 默认构造私有+友元收口 `{}` 空花括号越权（1.1.9 F2，负向 #16；注记于 #43 与 §14）；新增 A #48 类型属性对拍表、B #49 宿主 libstdc++ 15 `standard_layout` 漂移及 B #50 无序容器 `local_iterator` 平凡性边界登记；负向 50→55）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
+| 完成状态 | **1.1.6 当前快照 + 1.1.7/1.1.8/1.1.9/1.1.10/1.1.11 补记**：契约 50 行（A 36 / B 6 / C 4 / D 4，行数不变）；`tests/unit/container/` 38 个 TU / 420 TEST；`tests/cxx14/container/` 7 个 TU / 42 TEST；负向 53 条；1.1.7 已修 unordered 空 final Hasher/KeyEqual/Allocator 的 EBO 硬错误（A-CONTAINER-1.1.7-001，见 §11）；1.1.8 完成标准属性/对齐/TLS 审查（P0 = 0，B 登记见 §1.5 #40-#41 与 §12，负向 #12）；1.1.9 完成声明/链接/ODR 与适配器审查（P0 = 1：适配器分配器扩展构造 `void* = 0` 旁路实参吸收，见 §13 与 §1.3 #43；另修 `priority_queue::swap` 的 ADL 二义（#45）与默认比较器迁回公开 `cxx14::less`（#44）；新增 B #42、A #43-#45、负向 #13 4 条 C++14）；1.1.10 完成类型/成员/模板属性审查（P0 = 3：P0-1 `map`/`multimap::value_compare` 补 GCC 6.4 三别名 `first_argument_type`/`second_argument_type`/`result_type`（#46，1.1.9 报告残留）；P0-2 `vector` 迭代器字面类型/常量构造（序列半区 #137）；P0-3 9 个透明 `<void>` 特化由 `functional/function_objects.hpp` 迁入 `detail/container/functional.hpp` 并单头可达（#47，跨 functional 协作）；另 P0-4 `__adaptor_ctor_pass` 默认构造私有+友元收口 `{}` 空花括号越权（1.1.9 F2，负向 #16；注记于 #43 与 §14）；新增 A #48 类型属性对拍表、B #49 宿主 libstdc++ 15 `standard_layout` 漂移及 B #50 无序容器 `local_iterator` 平凡性边界登记；负向 50→55）；1.1.11 完成负向修订（N1/N2/N3 重分类：55→53，删 2 条 N3，N1 41 / N2 12 / N3 0；关联半区 16 条负向全部保留，分类与替代写法见 §15 与 `docs/验证/1.1.11/container.md`；本半区契约行数不变、库源码零改动）；契约对账 `python3 tools/check_contract_refs.py --repo . --module container`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module container --gate` 输出为准 |
 | A/B/C/D | A 类 36 行、B 类 6 行、C 类 4 行、D 类 4 行（共 50 行） |
 
 ## 1. 接口契约表
@@ -83,6 +83,8 @@
 | 37 | `set` 的 `operator[]` | 从未提供 | C | 不适用（set 无映射语义） | `neg_assoc_set_no_subscript.cpp` |
 | 38 | `priority_queue` 比较运算符 | C++14 无 | C | 比较底层序列（需自行暴露） | `neg_adapter_priority_queue_compare.cpp` |
 
+> **1.1.11 N 类标注**：本表 8 条负向中 N1 = #32–#35、#37、#38（C++17/20 新增设施在 C++14 基线不存在，或 C++14 本无该接口：`insert_or_assign`/`try_emplace`/`merge`/`extract`/`contains`/`set::operator[]`/`priority_queue` 比较；GCC 6.4 与宿主 `-std=c++14` 同样拒绝）；N2 = #31（`initializer_list`：C++98 无该语法；替代：数组 + 迭代器范围插入/逐元素 `insert`）、#36（无序异构查找：C++20 才加透明 hash/eq；替代：有序容器 `is_transparent` 或先转换键类型）。逐条判定见 §15 与 `docs/验证/1.1.11/container.md` §2/§5。
+
 ### 1.5 B 类边界登记（实现继承 / 非标准语义承诺；1.1.8–1.1.9）
 
 > 本库部分实现逐条改造自 GCC 6.4 libstdc++，其中少数前置条件边缘形态与 GCC 实现同源或受本库
@@ -115,7 +117,7 @@
 > **历史记录**：旧 `tests/unit/container/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module container`）。
 
-## 3. 负向测试清单（16 条；全模块 55 条，g++ 15.2 / clang++ 22.1 均 55/55 PASS）
+## 3. 负向测试清单（16 条 / 21 个用例文件；全模块 53 条，g++ 15.2 / clang++ 22.1 均 53/53 PASS；1.1.11 修订：55→53，删 2 条 N3 `neg_container_adaptor_detail_not_exported.cpp`、`neg_container_protected_impl_access.cpp`，见 §15）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 结果 |
 |---|---|---|---|---|
@@ -137,7 +139,7 @@
 | 16 | 适配器分配器扩展构造 `{}` 空花括号越权（1.1.9 F2，1.1.10 收口；3 条 C++14：queue/stack/priority_queue 各 3 种形态） | `neg_cxx14_adapter_queue_empty_brace_pass_argument.cpp`、`neg_cxx14_adapter_stack_empty_brace_pass_argument.cpp`、`neg_cxx14_adapter_priority_queue_empty_brace_pass_argument.cpp` | `private\|no matching function\|no matching constructor\|calling a private\|is private`（pq 另含 `no type named .iterator_category.`） | PASS |
 
 命令：`python3 tools/run_negative_tests.py --repo . --module container --jobs 4`
-（实际结果：`总计 55 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 55/55 PASS；本节关联半区负向 16 条全部 PASS；1.1.9 的 4 条与 1.1.10 的 5 条均为 `NEG-STD: c++14`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
+（实际结果：`总计 53 项，FAIL 0 项`，g++ 15.2 与 clang++ 22.1 均 53/53 PASS；本节关联半区负向 16 条（21 个用例文件）全部 PASS；1.1.9 的 4 条与 1.1.10 的 5 条均为 `NEG-STD: c++14`；1.1.11 修订后 53 = 序列半区 §3 表列 18 + 本节 21 + 1.0.x 遗留 14，详见 §15 与 `docs/验证/1.1.11/container.md`；`test_purity.py --gate` 同一份 NEG-EXPECT 措辞检查 PASS）
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -407,3 +409,18 @@
 
 > 不破坏声明：未改 §1.1–§1.5 既有行号语义（#43 仅更新 F2 注记与负向引用、#27/#28/#29 未动）；仅新增 §1.6 #46-#50、§3 #14-#16、
 > §14 与 §0 计数；1.1.7–1.1.9 既有 A/B/C/D 行零删除。
+
+## 15. 1.1.11 负向测试修订（task-259）
+
+> 依据：`docs/1.1.11计划书.md` §3（N1/N2/N3 判定规则）、`接口属性审查范围.md` §7.6；报告 `docs/验证/1.1.11/container.md`。
+> 范围：`tests/negative/container/` 全 55 条逐条重分类；库源码 `include/**` 零改动。
+
+- **重分类结果**：N1 = 41、N2 = 12、N3 = 2（删除）→ 55→53；N3 清零。分类总表（55 行）见报告 §2；本半区 16 条（21 个用例文件）全部保留。
+- **N3 删除（2 条，均属 1.0.x 遗留、不在本半区 §3 表）**：`neg_container_adaptor_detail_not_exported.cpp`（锁旧内部命名空间名）、`neg_container_protected_impl_access.cpp`（锁内部成员名 `_M_impl`）；理由/去向见报告 §3。
+- **本半区 N1**：§3 #1–#9、#11–#16（16 行中除 #10 外全部）——分配器扩展构造约束/`{}` 越权（1.1.9/1.1.10 P0 修复面）、`priority_queue` 无比较、`set` 无 `operator[]`、C++17/20 新设施（`insert_or_assign`/`try_emplace`/`merge`/`extract`/`contains`）、`value_compare` 保护构造/无默认构造、final 分配器 EBO 基线继承（GCC 6.4 同拒绝）、无序异构查找（C++20）。
+- **本半区 N2**：#10 `map` emplace 9 元（`neg_assoc_map_emplace_9_args.cpp`，B 登记：序列半区 #121 0~8 定长 + 本半区 §6 `container-emplace`（323）；替代：拆成 ≤8 元 + 修改/`insert(value_type)`）；#12 `unordered_*` + `alignof > 256`（`neg_assoc_unordered_set_over_256_align.cpp`，B #40；替代：≤256 对齐、有序容器节点内嵌或 `vector<T*>` 手管存储）。
+- **关联半区 1.1.9/1.1.10 负向全部保留**（#13 4 条、#14-#15 2 条、#16 3 条）；`array` 右值 `get`/右值构造、move-only 裸临时量、`initializer_list`、emplace 9 元等 N2 的 B 登记在 `container-sequences.md` §1.10 #140-#142 与本节 §1.4 #31/#36。
+- **契约同步**：§0 测试目录/完成状态（负向 55→53；行数仍 50 = A 36 / B 6 / C 4 / D 4）；§1.4 N 类注记；§3 标题/运行说明（53 条）；本 §15。
+- **验证**：`run_negative_tests.py --module container` 53/53（g++/clang++）；`check_contract_refs.py --module container` 6 项 PASS；`test_purity.py --gate` 16/16；`git diff --check` 干净；相关 ctest 全绿。真实输出见 `docs/验证/1.1.11/container.md` §7。
+
+> 不破坏声明：未改库源码；§1.1–§1.6 既有 A/B/C/D 行零改动；§3 仅改标题/运行说明，16 条负向行全部保留；仅 §0 计数、§1.4 N 注记与本节 §15 为本轮新增。

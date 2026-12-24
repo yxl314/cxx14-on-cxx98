@@ -15,6 +15,7 @@
 // 不再失败、NEG-EXPECT 不命中。
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N2 依据：C++14 `std::move(const thread_local T&)` 返回 `const T&&`，对可拷贝类型走拷贝构造（宿主对拍 rc=0；不可绑定非 const `T&&` rc=1）；本库 `rvalue<T>` 窃取载体只接受非 const 左值/tag，不做 `const_cast`；替代写法：直接拷贝 `T copy(c_tls)` / 传 `const T&`。
 // NEG-STD: c++14
 // NEG-EXPECT: discards qualifiers|no matching constructor|no matching function|cannot bind|would lose const qualifier
 

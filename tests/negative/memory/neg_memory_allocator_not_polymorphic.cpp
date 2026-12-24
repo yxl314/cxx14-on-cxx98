@@ -9,6 +9,7 @@
 // 动态转换必须被拒绝；本用例防止未来误给公开 memory 类型加虚函数/虚析构。
 // 与 1.1.7 memory 报告「公开面无虚函数、无 override 覆盖点」对拍。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：allocator 非多态（无虚函数），[expr.dynamic.cast]/6 要求源类型多态；std C++14 std::allocator<int> 对拍 p14 rc=1；契约 #14。
 // NEG-STD: c++14
 // NEG-EXPECT: not polymorphic
 #include <cxx14/memory/memory.hpp>

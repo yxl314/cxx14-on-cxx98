@@ -3,6 +3,7 @@
 // 本文件为本仓库原创实现（未改造自 GCC 源码）。按 GNU GPL v3（或更新版本）
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
+// 1.1.11 N2 依据：B #61 边界：cv 限定 rep 的 `duration` 在本库兼容构造器下不可用；C++14 合法但 C++98 载体限制，B 类登记。保留；不改变 NEG-STD/NEG-EXPECT/NEG-LINE。
 
 // 1.1.10 标准属性（类型属性）审查负向证据（C++14）：B #61 边界——cv 限定 rep
 // 的 duration（`duration<const int>` 等）在本库因兼容构造器不依赖 rep 的 cv

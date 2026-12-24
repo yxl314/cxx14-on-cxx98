@@ -8,6 +8,7 @@
  * C++17，超出 C++14 目标范围，本库不提供三参 search(searcher) 重载。
  * 说明：initializer_list 重载（min/max/minmax）同属 C 类，但 C++98 语法无法
  * 书写花括号实参，其"不可表达"本身即证明（契约文件登记）。 */
+/* N1 依据（1.1.11）：C++17 [alg.search] searcher 重载；GCC 6.4 bits/stl_algo.h 无 searcher 形态；宿主 std C++14 三参 search(searcher) 对拍不提供。 */
 #include <cxx14/algorithm/algorithm.hpp>
 // NEG-EXPECT: no matching function|no match for
 

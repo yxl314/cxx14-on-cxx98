@@ -6,6 +6,7 @@
 
 /* C 类（C++17 新增）：clamp 超出 C++14 <algorithm> 目标范围，本库不提供。
  * 证明 cxx14::clamp 名字不存在（不是"提供了但语义错误"）。 */
+/* N1 依据（1.1.11）：C++17 [alg.clamp] 不属 C++14 <algorithm>；GCC 6.4 bits/stl_algo.h 无 clamp；宿主 std C++14 对拍 std::clamp 同名不存在。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 // NEG-EXPECT: is not a member of|no member named

@@ -11,6 +11,7 @@
  * 若未来泛型入口吞下任意 tag 实参，本用例将不再失败。 */
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N1 依据：C++14 `std::exchange` 要求新值可赋给目标（[utility.exchange]；宿主对拍 rc=1）；tag/rvalue 新值被泛型入口排除、错配标签无匹配。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function|no match for|no type named
 

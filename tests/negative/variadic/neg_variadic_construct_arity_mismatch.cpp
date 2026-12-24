@@ -6,6 +6,9 @@
 
 // 负向测试（分派契约）：类型表元数与 apply 实参数必须一致；少传实参
 // 找不到匹配的 apply 重载，必须编译失败（不静默补默认值）。
+// 1.1.11 分类：N1（C++14 [over.match]/[expr.call]：实参多于可行函数形参且无
+//   默认实参 → 无可行函数；宿主 std::pair<int,int>(1,2,3) 两编译器均 no matching）。
+//   apply 元数由类型表键固定，纯属标准调用元数约束，非库特有近似。
 #include <cxx14/variadic/variadic.hpp>
 
 struct NegTwoArgTarget

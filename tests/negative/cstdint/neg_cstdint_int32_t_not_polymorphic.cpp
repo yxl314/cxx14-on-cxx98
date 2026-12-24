@@ -14,6 +14,9 @@
 // 注：源类型是标量而非类，GCC 诊断「source is not a pointer to class」、
 // Clang 诊断「'int' is not a class type」，两者语义均为「源类型不是类类型
 // （因而不可能多态）」；NEG-EXPECT 用语义等价的措辞无关并集。
+// 1.1.11 N1 依据：C++14 [cstdint.syn]/C99 7.18.1.1：int32_t 为整型（非类）；[expr.dynamic.cast]/6
+// 要求源类型为多态类指针，故 dynamic_cast<void*>(&int32_t) 必 ill-formed。GCC 6.4/宿主下
+// int32_t=int；std:: 对拍：对 std::int32_t* 的同一转换同样失败（g++/clang++ -std=c++14）。
 // NEG-STD: c++14
 // NEG-EXPECT: not a pointer to class|not a class type|not polymorphic
 #include <cxx14/cstdint.hpp>

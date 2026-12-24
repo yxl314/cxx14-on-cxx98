@@ -9,6 +9,8 @@
  * 预期编译失败，固化 64 位宏边界值与宿主极限一致（不因宿主宏写成无符号
  * 或扩宽而改变可观察值/符号性——若宏被误定义为 unsigned 则比较告警且
  * 值不变；本断言同时锁定数值边界）。 */
+// 1.1.11 N1 依据：C99 7.18.2.1（C++14 [cstdint.syn] 同）：INT64_MAX 恰为 2^63-1；
+// std:: 对拍：INT64_MAX > 9223372036854775807LL 同样 static_assert 失败（g++/clang++）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>
