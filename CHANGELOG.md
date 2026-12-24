@@ -1,3 +1,19 @@
+## 1.1.12（2026-12-25）
+
+> 状态：**已发布（2026-12-25）**。`include/cxx14/version.hpp` = `1.1.12` / `10112`；发布源码提交 `f3d11942`；20/20 模块报告归档 `docs/验证/1.1.12/`；三机（`centos6` / `win11` / `macos`）八配置全部通过、3760 项次全过（`docs/验证/1.1.12-three-machine.md`）；本机 ctest `523/523`、conformance 50/50、负向 `473/473`（g++/clang++）。
+
+std ↔ cxx14 对照版本：新增 `tests/conformance/` 统一矩阵，同一 case 源文件分别用 C++14 std oracle 与 C++98 + cxx14 目标编译/运行，对拍 ACCEPT/REJECT、运行结果与诊断类别；case 内禁止 `#if` 两套实现。覆盖全部 20 个模块 **50 个 case**（both 48、target-only 2、reject 3）。
+
+### 关键结果
+
+- **`tests/conformance/`**：`conformance_shim.hpp`（唯一 `CONFORMANCE_STD` 切换点）、`runner/run_conformance.py`（两侧编译/运行/对拍/Markdown 报告；reject 诊断类别只记录、不硬失败；MSVC `/std:c++14` 特化）、`cases/<module>/*.cpp`、`CMakeLists.txt`（`CXX14_ENABLE_CONFORMANCE`，仅 `CXX14_STD14_ENABLED` 注册 `cxx14_conformance`，timeout 600）。
+- **矩阵**：both 48、target-only 2（`variadic/typelist_size`、`umbrella-version/version`）、reject 3（`container/reject_emplace_args`、`utility/reject_pair_convert`、`smart_ptr/reject_unique_copy`）；覆盖 algorithm/atomic/bitset/chrono/concurrency/container/cstddef/cstdint/error/functional/iterator/memory/move/smart_ptr/tuple/type_traits/typeindex/umbrella-version/utility/variadic。
+- **MSVC conformance**：runner 的 MSVC 分支加 `/nologo /utf-8`，避免中文代码页 936 下源文件 UTF-8 注释触发 C4819→C2220；win11 MSVC x64/x86 各 **510/510**（conformance 202.92 s / 205.87 s）。
+- **迁移策略**：既有 `tests/cxx14/**` 159 个 C++14 对拍 TU 保留（覆盖更细）；`tests/unit` 292、`tests/regression` 41、`tests/integration` 17、`tests/negative` 473 条保留；conformance reject 只做独立对拍，不替代负向套件。见 `tests/conformance/MIGRATION.md`。
+- **资格**：现代机（本机/win11/macos）全量；centos6 无 C++14 oracle，按设计不注册 conformance（记录 SKIP，不伪造 PASS）。MSVC 无 C++98 模式，两侧均 `/std:c++14`，cxx14 侧仍走 `CONFORMANCE_STD=0` 的库头/命名空间。
+- **版本/测试**：`version.hpp` 1.1.12 / 10112、`umbrella_version_attrs_test.cpp` 断言同步；本机 CMake 重构（`CXX14_ENABLE_CONFORMANCE`）；库/正测/负向/CMake 其余无改动。
+- **未执行/说明**：`九机验证报告.md` 保持 1.1.0 快照不更新（仅 1.2.0）；1.1.0–1.1.11 历史轮次未复跑（库/测试/CMake 除 conformance 注册外无改动）；1.1.11 登记的 R 类释放条目属 1.1.13+ 实现面，不写成 conformance case 伪装覆盖。
+
 ## 1.1.11（2026-12-24）
 
 > 状态：**已发布（2026-12-24）**。`include/cxx14/version.hpp` = `1.1.11` / `10111`；发布源码提交 `5b1327ae`（三机验证所用源码；验证后仅回填文档/发布记录，不改源码/测试；合并提交与 annotated tag `1.1.11` 精确值见 `git rev-parse '1.1.11^{}'`）；20/20 模块报告归档 `docs/验证/1.1.11/`；三机（`centos6` / `win11` / `macos`）八配置 **8 配置、3754 项次全部通过**（`docs/验证/1.1.11-three-machine.md`）；本机 `cxx14-1111-final` **1096/1096 targets、ctest 522/522 通过（+1 skipped `api_inventory_guard`，44.22 s）**、负向 **473/473（g++）/473/473（clang++）**。
