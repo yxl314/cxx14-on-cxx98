@@ -163,7 +163,12 @@ void std_observable_parity()
   EXPECT_EQ(c1.to_string('x', 'y'), s1.to_string('x', 'y'));
   EXPECT_EQ(c1.template to_string<wchar_t>(),
             s1.template to_string<wchar_t>());
-  EXPECT_EQ(c1.to_ulong(), s1.to_ulong());
+  // `unsigned long` 在 LLP64（win11）为 32 位、LP64 为 64 位；c1 的高位
+  // 在 `unsigned long` 放不下时 `to_ulong()` 按标准抛 overflow_error，
+  // 故仅在 N <= sizeof(unsigned long)*8 时比较（Windows N=33+ 会抛）。
+  // 完整 64 位值仍由下方 to_ullong 对拍覆盖。
+  if (N <= sizeof(unsigned long) * 8)
+    EXPECT_EQ(c1.to_ulong(), s1.to_ulong());
   EXPECT_EQ(static_cast<cxx14::uint64_t>(c1.to_ullong()),
             static_cast<cxx14::uint64_t>(s1.to_ullong()));
 
