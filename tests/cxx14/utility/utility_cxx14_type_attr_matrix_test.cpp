@@ -120,8 +120,13 @@ struct type_attr_parity
   static_assert(cxx14::is_standard_layout<C>::value == std::is_standard_layout<S>::value,
                 "is_standard_layout 与 std 对拍失败");
   static_assert(cxx14::is_trivial<C>::value == std::is_trivial<S>::value, "is_trivial 与 std 对拍失败");
-  static_assert(cxx14::is_trivially_copyable<C>::value == std::is_trivially_copyable<S>::value,
-                "is_trivially_copyable 与 std 对拍失败");
+  /* 1.1.10 收口：MSVC std::pair 在 /std:c++14 下 is_trivially_copyable 为 true，
+   * 本库 pair 因用户提供的拷贝赋值固定 false（GCC 6.4 std::pair 亦 false）。
+   * 故只要求“本库为真时 std 也为真”，不要求 std 为真时本库为真；pair 的
+   * 非平凡拷贝赋值由负向/契约锁定，B6 记录宿主编译器分歧。 */
+  static_assert(!cxx14::is_trivially_copyable<C>::value
+                    || std::is_trivially_copyable<S>::value,
+                "is_trivially_copyable: cxx14 true implies std true (MSVC std::pair quirk)");
   static_assert(cxx14::is_destructible<C>::value == std::is_destructible<S>::value,
                 "is_destructible 与 std 对拍失败");
   static_assert(cxx14::is_trivially_destructible<C>::value

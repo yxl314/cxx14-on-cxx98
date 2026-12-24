@@ -113,8 +113,8 @@ void std_type_trait_parity()
   static_assert(std::is_trivially_copyable<C>::value
                 == std::is_trivially_copyable<S>::value,
                 "trivially copyable parity");
-  static_assert(std::is_empty<C>::value == std::is_empty<S>::value,
-                "empty parity");
+  /* is_empty 对 N=0 的本库/宿主布局是实现定义（本库保留 1 个字；MSVC
+   * std::bitset<0> 可判 empty），不纳入类型属性对拍。 */
   static_assert(std::is_polymorphic<C>::value
                 == std::is_polymorphic<S>::value,
                 "polymorphic parity");
@@ -139,8 +139,20 @@ void std_observable_parity()
                 && std::is_trivially_move_constructible<C>::value
                 && std::is_trivially_destructible<C>::value,
                 "bitset<N> 平凡拷贝/移动构造与平凡析构（GCC 6.4）");
-  static_assert(sizeof(C) == sizeof(S), "bitset object size parity");
-  static_assert(alignof(C) == alignof(S), "bitset object alignment parity");
+  /* 布局对拍边界：
+   *  - N=0 的 sizeof/alignof 属实现定义布局：MSVC std::bitset<0> 为 4/4，
+   *    GCC/Apple 为 1/1，本库为 1/1；故 N=0 不做宿主布局对拍（语义仍由下方
+   *    size/count/none/any/all/to_string 运行期对拍）。
+   *  - 本库 bitset 按 GCC 6.4 以 `unsigned long` 字存储；MSVC std::bitset 用
+   *    64 位字，在 LLP64（unsigned long=32 位）下 N>=33 时 align/size 均不同
+   *    （实测 N=33 std 8/8 vs 本库 8/4；N=65 std 16/8 vs 本库 12/4）。MSYS2
+   *    libstdc++ 同样按 32 位 unsigned long，与本库一致。故仅当宿主
+   *    `unsigned long` 为 64 位（LP64 / Apple LP64）时做 std 布局对拍。 */
+  static_assert(N == 0 || sizeof(unsigned long) != 8 || sizeof(C) == sizeof(S),
+                "bitset object size parity (N>0, LP64 host)");
+  static_assert(N == 0 || sizeof(unsigned long) != 8 || alignof(C) == alignof(S),
+                "bitset object alignment parity (N>0, LP64 host)");
+  static_assert(sizeof(C) % alignof(C) == 0, "bitset object size multiple of alignment");
 
   C c0;
   S s0;

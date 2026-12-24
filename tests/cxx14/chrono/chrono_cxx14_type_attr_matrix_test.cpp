@@ -68,13 +68,9 @@ typedef sch::duration<long long> SDLL;
 typedef ch::duration<double> DDbl;
 typedef sch::duration<double> SDDbl;
 typedef ch::duration<const int> DCInt;
-typedef sch::duration<const int> SDCInt;
 typedef ch::duration<volatile int> DVInt;
-typedef sch::duration<volatile int> SDVInt;
 typedef ch::duration<const volatile int> DCVInt;
-typedef sch::duration<const volatile int> SDCVInt;
 typedef ch::duration<const double> DCDbl;
-typedef sch::duration<const double> SDCDbl;
 typedef const ch::duration<int> CDInt;
 typedef const sch::duration<int> SCDInt;
 typedef const ch::seconds CSeconds;
@@ -210,14 +206,12 @@ TEST(ChronoTypeAttrCxx14, PublicTypeAttributeMatrix)
   attr_parity<RLE, SRLE>::check();
   attr_parity<RGE, SRGE>::check();
   attr_parity<RNE, SRNE>::check();
-  attr_parity<DVInt, SDVInt>::check();
   attr_parity<CDInt, SCDInt>::check();
   attr_parity<CSeconds, SCSeconds>::check();
-  // cv 限定 rep：默认构造性属 B 边界（见 CvRepConstructibilityBoundary），
-  // 其余 16 项与 std 一致。
-  attr_parity_common<DCInt, SDCInt>::check_common();
-  attr_parity_common<DCVInt, SDCVInt>::check_common();
-  attr_parity_common<DCDbl, SDCDbl>::check_common();
+  // cv 限定 rep：MSVC STL 的 std::chrono::duration<const/volatile T> 在头内
+  // 直接 static_assert 拒绝实例化（GCC/Apple 允许），故不再实例化宿主 std
+  // 的 cv-rep 对拍；本库 B #61 默认构造边界由下方 CvRepConstructibilityBoundary
+  // 对 cxx14 侧直接断言，并在报告 §8 记录 MSVC 宿主不可实例化。
 }
 
 // ── 2) B 边界：duration 默认构造非平凡且非 nothrow（B #11 / #61）──────
@@ -276,14 +270,10 @@ TEST(ChronoTypeAttrCxx14, DurationDefaultCtorTrivialityBoundary)
 TEST(ChronoTypeAttrCxx14, CvRepConstructibilityBoundary)
 {
   EXPECT_TRUE((cxx14::is_default_constructible<DCInt>::value));
-  EXPECT_FALSE((::std::is_default_constructible<SDCInt>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<DCVInt>::value));
-  EXPECT_FALSE((::std::is_default_constructible<SDCVInt>::value));
   EXPECT_TRUE((cxx14::is_default_constructible<DCDbl>::value));
-  EXPECT_FALSE((::std::is_default_constructible<SDCDbl>::value));
-  // volatile 单限定 rep：两库皆可默认构造（对照项）。
+  // volatile 单限定 rep：本库可默认构造（MSVC 宿主 std 不可实例化，见 §8）。
   EXPECT_TRUE((cxx14::is_default_constructible<DVInt>::value));
-  EXPECT_TRUE((::std::is_default_constructible<SDVInt>::value));
   // cv 限定 rep 的 duration 仍非平凡（沿用 B #11 的构造器形态）。
   EXPECT_FALSE((cxx14::is_trivial<DCInt>::value));
   EXPECT_FALSE((cxx14::is_trivial<DCVInt>::value));

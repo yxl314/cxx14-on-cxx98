@@ -111,8 +111,13 @@ struct target0
 
 struct target8
 {
-  target8(int a1, int a2, int a3, int a4, int a5, int a6, int a7, int a8)
-    : sum(a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8)
+  template <typename A1, typename A2, typename A3, typename A4,
+            typename A5, typename A6, typename A7, typename A8>
+  target8(A1 a1, A2 a2, A3 a3, A4 a4, A5 a5, A6 a6, A7 a7, A8 a8)
+    : sum(static_cast<int>(a1) + static_cast<int>(a2)
+          + static_cast<int>(a3) + static_cast<int>(a4)
+          + static_cast<int>(a5) + static_cast<int>(a6)
+          + static_cast<int>(a7) + static_cast<int>(a8))
   {
   }
   int sum;
@@ -544,7 +549,16 @@ TEST(VariadicCxx14TypeMemberTemplate, ConstructMemberTypedefsAndArities)
     q0->~target0();
     ::operator delete(storage);
   }
-  int a1 = 1, a2 = 2, a3 = 3, a4 = 4, a5 = 5, a6 = 6, a7 = 7, a8 = 8;
+  // tl8 元素依次为 int/char/double/short/long/float/unsigned/bool；实参取
+  // 同型，避免 MSVC /W4 把 int→char/short/float/double 判 C4244（/WX）。
+  int a1 = 1;
+  char a2 = 2;
+  double a3 = 3.0;
+  short a4 = 4;
+  long a5 = 5;
+  float a6 = 6.0f;
+  unsigned a7 = 7;
+  bool a8 = true;
   target8* p8 = cxx14::variadic::construct<target8, tl8>::apply(
     a1, a2, a3, a4, a5, a6, a7, a8);
   EXPECT_EQ(29, p8->sum); // 1+2+3+4+5+6+7+bool(8→1)

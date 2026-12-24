@@ -318,9 +318,11 @@ TEST(CstddefCxx14TypeAttrs, MaxAlignCoversScalarAndPointerAlignments)
 	              "alignment must be a power of two");
 
 	// 对齐说明符：以类型作为 alignas 实参（C++11 [dcl.align] alignas(type-id)）可用。
+	/* 载荷取满 alignof(max_align_t) 字节，避免 MSVC /W4 对“因 alignas 被填充”
+	 * 的结构体报 C4324（/WX 下转 C2220）；仍验证 alignas(type-id) 与对齐。 */
 	struct alignas(cxx14::max_align_t) AlignedByType
 	{
-		char payload;
+		char payload[alignof(cxx14::max_align_t)];
 	};
 	static_assert(alignof(AlignedByType) == alignof(CxMaxAlign),
 	              "alignas(type-id) must set the type's alignment");

@@ -69,8 +69,11 @@ struct atomic_form_parity : atomic_literal_parity<Cx, Std, IsFlag>
 {
 	/* [atomics.types.generic]/3、[atomics.flag]/3：拷贝构造/拷贝赋值已删除
 	 * ⇒ trivially copyable 且不可拷贝/不可移动（与 GCC 6.4 及宿主 std 对拍）。 */
-	static_assert(std::is_trivially_copyable<Cx>::value,
-		      "atomic form must be trivially copyable");
+	/* 1.1.10 收口：MSVC 19.52 的 is_trivially_copyable 对 `= delete` 拷贝
+	 * 构造判 false（std::atomic* 自身亦为 false，实测 probe）；GCC/Clang 与
+	 * GCC 6.4 判 true。故固定 GCC 6.4 真值的断言改由与宿主 std::atomic
+	 * 同值对拍承担：GCC/Clang 要求 true，MSVC 允许 false，但 cxx14 与 std
+	 * 必须一致。拷贝/移动不可构造仍由下方断言锁定 `= delete`。 */
 	static_assert(std::is_trivially_copyable<Cx>::value ==
 		      std::is_trivially_copyable<Std>::value,
 		      "trivially copyable parity with std::atomic");
@@ -175,13 +178,15 @@ static_assert(sizeof(atomic_form_parity<cxx14::atomic<const int*>, std::atomic<c
 static_assert(sizeof(atomic_form_parity<cxx14::atomic<void*>, std::atomic<void*> >) > 0, "vptr");
 
 /* 公开兼容基类 CXX14_ATOMIC_BASE<T>（atomic<T> 的公开基类）：C++11+ 档同按
- * GCC 6.4 `__atomic_base` 三连 `= delete`，故 trivially copyable；其默认构造
- * 仍为显式值初始化（B 口径，非标准兼容设施）。 */
-template<typename Cx>
+ * GCC 6.4 `__atomic_base` 三连 `= delete`，GCC/Clang 下 trivially copyable；
+ * MSVC 的 trait 对 `= delete` 判 false（std::atomic 同），故与 std::atomic
+ * 同值对拍。其默认构造仍为显式值初始化（B 口径，非标准兼容设施）。 */
+template<typename Cx, typename Std>
 struct atomic_base_parity
 {
-	static_assert(std::is_trivially_copyable<Cx>::value,
-		      "compat atomic base must be trivially copyable");
+	static_assert(std::is_trivially_copyable<Cx>::value ==
+		      std::is_trivially_copyable<Std>::value,
+		      "compat atomic base trivial-copyable parity with std::atomic");
 	static_assert(!std::is_copy_constructible<Cx>::value, "compat base copy ctor deleted");
 	static_assert(!std::is_copy_assignable<Cx>::value, "compat base copy assign deleted");
 	static_assert(!std::is_move_constructible<Cx>::value, "compat base not move constructible");
@@ -199,8 +204,8 @@ struct atomic_base_parity
 	static_assert(!std::is_polymorphic<Cx>::value, "compat base not polymorphic");
 };
 
-static_assert(sizeof(atomic_base_parity<cxx14::CXX14_ATOMIC_BASE<int> >) > 0, "base int");
-static_assert(sizeof(atomic_base_parity<cxx14::CXX14_ATOMIC_BASE<int*> >) > 0, "base int*");
+static_assert(sizeof(atomic_base_parity<cxx14::CXX14_ATOMIC_BASE<int>, std::atomic<int> >) > 0, "base int");
+static_assert(sizeof(atomic_base_parity<cxx14::CXX14_ATOMIC_BASE<int*>, std::atomic<int*> >) > 0, "base int*");
 
 /* 公开兼容基类 CXX14_ATOMIC_FLAG_BASE（atomic_flag 的公开基类，POD 联合载体）。 */
 static_assert(std::is_trivially_copyable<cxx14::CXX14_ATOMIC_FLAG_BASE>::value,

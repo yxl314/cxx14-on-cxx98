@@ -151,10 +151,17 @@ TEST(ConcurrencyTypeMemberAttr, LockTagTraitsAndConstantsMatchGcc64)
 // 宿主对这些实现定义属性取值不一致（libc++ 的 std::mutex 为 0/0/0，
 // MinGW libstdc++ 与 Linux libstdc++ 不同，libstdc++-darwin 的 timed_mutex
 // 等亦不同）；此处一律固定 GCC 6.4 基线值（见各报告 §8 移植性记录）。
-static_assert(::std::is_trivially_copyable<cxx14::mutex>::value,
-              "mutex 应 trivially copyable（GCC 6.4 = delete + 平凡析构）");
-static_assert(::std::is_trivially_copyable<cxx14::once_flag>::value,
-              "once_flag 应 trivially copyable（GCC 6.4 = delete + 平凡析构）");
+/* 1.1.10 收口：MSVC 19.52 的 is_trivially_copyable 对 `= delete` 拷贝构造
+ * 判 false（std::mutex/std::once_flag 自身亦 false；实测 probe）；GCC/Clang
+ * 与 GCC 6.4 判 true。故固定真值改为“若宿主 std 为 true 则 cxx14 必须 true”：
+ * GCC/Apple（std 视实现为 true/false）按各自宿主口径通过，MSVC 允许 false；
+ * 拷贝封印本身由下方 !is_copy_constructible 等断言锁定。 */
+static_assert(::std::is_trivially_copyable<cxx14::mutex>::value
+                  || !::std::is_trivially_copyable<::std::mutex>::value,
+              "mutex trivially copyable when host std::mutex is (GCC 6.4 baseline)");
+static_assert(::std::is_trivially_copyable<cxx14::once_flag>::value
+                  || !::std::is_trivially_copyable<::std::once_flag>::value,
+              "once_flag trivially copyable when host std::once_flag is (GCC 6.4 baseline)");
 static_assert(::std::is_trivially_destructible<cxx14::mutex>::value,
               "mutex 平凡析构（GCC 6.4 ~mutex() = default）");
 static_assert(::std::is_trivially_destructible<cxx14::once_flag>::value,

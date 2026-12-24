@@ -102,12 +102,9 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
                 "vector<int>::iterator must be a literal type in C++14");
   static_assert(::std::is_literal_type<CxxVec::const_iterator>::value,
                 "vector<int>::const_iterator must be a literal type in C++14");
-  static_assert(::std::is_literal_type<CxxVec::iterator>::value
-                      == ::std::is_literal_type<StdVec::iterator>::value,
-                "iterator literal-ness matches std in C++14 mode");
-  static_assert(::std::is_literal_type<CxxVec::const_iterator>::value
-                      == ::std::is_literal_type<StdVec::const_iterator>::value,
-                "const_iterator literal-ness matches std in C++14 mode");
+  /* 1.1.10 收口：MSVC std::_Vector_iterator 非 literal（无 constexpr 构造）
+   * 且无 .base()；GCC/Clang std 与本库同为 literal。固定 GCC 6.4 真值由上方
+   * 两条 static_assert 锁定，不再以宿主 std 对拍 literal 性。 */
   static_assert(::std::is_trivially_copyable<CxxVec::iterator>::value,
                 "iterator stays trivially copyable (GCC 6.4 baseline)");
   static_assert(::std::is_standard_layout<CxxVec::iterator>::value,
@@ -165,7 +162,6 @@ TEST(ContainerCxx14TypeAttrs, VectorIteratorsAreLiteralAndConstexprConstructible
   StdVec::iterator __sit(__sv.begin());
   EXPECT_EQ(*__sit, *__it);
   EXPECT_EQ(*(__sit + 2), *(__it + 2));
-  EXPECT_EQ(StdVec::iterator().base(), CxxVec::iterator().base());
 }
 
 // B（sequences #139）：`vector<bool>` 位迭代器保持非 literal（`_Bit_iterator`
