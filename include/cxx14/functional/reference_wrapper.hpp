@@ -75,12 +75,252 @@ namespace detail
 {
 namespace functional
 {
-// _Reference_wrapper_base 在 C++98 下只需
-// 弱结果类型（result_type）传播；嵌套 argument_type 探测依赖表达式 SFINAE，
-// C++98 无该能力，按「不可模拟项」跳过（见 docs/cxx14差分-02-STL.md）。
+// ── 1.1.10（类型/成员属性）：reference_wrapper<T> 的公开嵌套 typedef ──────
+// C++14 [refwrap]/2-4（N4140 20.9.3）强制：
+//   - result_type：T 有弱结果类型（函数类型 → 返回类型；类类型 → 继承
+//     _Weak_result_type 传播嵌套 result_type；PMD 分支属本库 1.1.5/1.1.9 B）；
+//   - argument_type：T 为 1 元函数类型/函数指针/成员函数指针（cv T0*），或
+//     类类型含 argument_type；
+//   - first_argument_type/second_argument_type：T 为 2 元函数类型/函数指针/
+//     成员函数指针（cv T0*, T2），或类类型同时含两者。
+// GCC 6.4 functional:275-425 用 `_GLIBCXX_HAS_NESTED_TYPE`（__void_t 探测）+
+// `_Reference_wrapper_base_impl` 条件继承 unary/binary_function + 函数/指针/
+// 成员函数指针显式特化。本库无 __void_t（C++98 保守档），沿用 result_of.hpp
+// `_Has_result_type_helper` 的 `_Wrap_type<...>` 重载 sizeof 惯用法（C++98 可用）；
+// 显式特化直接给出 typedef（不继承 unary_function/binary_function——本库 D 类
+// 不提供）。此前注释称「嵌套探测依赖表达式 SFINAE、C++98 不可模拟」不成立：
+// 嵌套类型名探测是类型系统 SFINAE，不需要表达式 SFINAE。
 template <typename _Tp>
-struct _Reference_wrapper_base : public _Weak_result_type<_Tp>
+class _Refwrap_has_argument_type
 {
+  template <typename _Up>
+  struct _Wrap_type
+  {
+  };
+
+  template <typename _Up>
+  static char __test(_Wrap_type<typename _Up::argument_type> *);
+
+  template <typename _Up>
+  static char (&__test(...))[2];
+
+ public:
+  static const bool value = sizeof(__test<_Tp>(0)) == sizeof(char);
+};
+
+template <typename _Tp>
+class _Refwrap_has_first_argument_type
+{
+  template <typename _Up>
+  struct _Wrap_type
+  {
+  };
+
+  template <typename _Up>
+  static char __test(_Wrap_type<typename _Up::first_argument_type> *);
+
+  template <typename _Up>
+  static char (&__test(...))[2];
+
+ public:
+  static const bool value = sizeof(__test<_Tp>(0)) == sizeof(char);
+};
+
+template <typename _Tp>
+class _Refwrap_has_second_argument_type
+{
+  template <typename _Up>
+  struct _Wrap_type
+  {
+  };
+
+  template <typename _Up>
+  static char __test(_Wrap_type<typename _Up::second_argument_type> *);
+
+  template <typename _Up>
+  static char (&__test(...))[2];
+
+ public:
+  static const bool value = sizeof(__test<_Tp>(0)) == sizeof(char);
+};
+
+template <bool _Unary, bool _Binary, typename _Tp>
+struct _Reference_wrapper_base_impl : public _Weak_result_type<_Tp>
+{
+};
+
+template <bool _Binary, typename _Tp>
+struct _Reference_wrapper_base_impl<true, _Binary, _Tp>
+    : public _Weak_result_type<_Tp>
+{
+  typedef typename _Tp::argument_type argument_type;
+};
+
+template <bool _Unary, typename _Tp>
+struct _Reference_wrapper_base_impl<_Unary, true, _Tp>
+    : public _Weak_result_type<_Tp>
+{
+  typedef typename _Tp::first_argument_type first_argument_type;
+  typedef typename _Tp::second_argument_type second_argument_type;
+};
+
+template <typename _Tp>
+struct _Reference_wrapper_base_impl<true, true, _Tp>
+    : public _Weak_result_type<_Tp>
+{
+  typedef typename _Tp::argument_type argument_type;
+  typedef typename _Tp::first_argument_type first_argument_type;
+  typedef typename _Tp::second_argument_type second_argument_type;
+};
+
+template <typename _Tp>
+struct _Reference_wrapper_base
+    : public _Reference_wrapper_base_impl<
+          _Refwrap_has_argument_type<_Tp>::value,
+          _Refwrap_has_first_argument_type<_Tp>::value &&
+              _Refwrap_has_second_argument_type<_Tp>::value,
+          _Tp>
+{
+};
+
+// - 1 元函数类型（含 cv 限定形态，GCC 6.4 functional:334-351）
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res(_T1)>
+{
+  typedef _Res result_type;
+  typedef _T1 argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res(_T1) const>
+{
+  typedef _Res result_type;
+  typedef _T1 argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res(_T1) volatile>
+{
+  typedef _Res result_type;
+  typedef _T1 argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res(_T1) const volatile>
+{
+  typedef _Res result_type;
+  typedef _T1 argument_type;
+};
+
+// - 2 元函数类型
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res(_T1, _T2)>
+{
+  typedef _Res result_type;
+  typedef _T1 first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res(_T1, _T2) const>
+{
+  typedef _Res result_type;
+  typedef _T1 first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res(_T1, _T2) volatile>
+{
+  typedef _Res result_type;
+  typedef _T1 first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res(_T1, _T2) const volatile>
+{
+  typedef _Res result_type;
+  typedef _T1 first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+// - 函数指针类型（1 元 / 2 元；GCC 6.4 functional:366-376）
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res (*)(_T1)>
+{
+  typedef _Res result_type;
+  typedef _T1 argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res (*)(_T1, _T2)>
+{
+  typedef _Res result_type;
+  typedef _T1 first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+// - 成员函数指针类型（0 元/1 元 × const/volatile/const volatile；
+//   GCC 6.4 functional:378-417；cv T0* 的 cv 取成员函数 cv）
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res (_T1::*)()>
+{
+  typedef _Res result_type;
+  typedef _T1 *argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res (_T1::*)(_T2)>
+{
+  typedef _Res result_type;
+  typedef _T1 *first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res (_T1::*)() const>
+{
+  typedef _Res result_type;
+  typedef const _T1 *argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res (_T1::*)(_T2) const>
+{
+  typedef _Res result_type;
+  typedef const _T1 *first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res (_T1::*)() volatile>
+{
+  typedef _Res result_type;
+  typedef volatile _T1 *argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res (_T1::*)(_T2) volatile>
+{
+  typedef _Res result_type;
+  typedef volatile _T1 *first_argument_type;
+  typedef _T2 second_argument_type;
+};
+
+template <typename _Res, typename _T1>
+struct _Reference_wrapper_base<_Res (_T1::*)() const volatile>
+{
+  typedef _Res result_type;
+  typedef const volatile _T1 *argument_type;
+};
+
+template <typename _Res, typename _T1, typename _T2>
+struct _Reference_wrapper_base<_Res (_T1::*)(_T2) const volatile>
+{
+  typedef _Res result_type;
+  typedef const volatile _T1 *first_argument_type;
+  typedef _T2 second_argument_type;
 };
 
 // operator() 返回类型：对函数模板参数 _Arg 依赖，避免类实例化时急切求值

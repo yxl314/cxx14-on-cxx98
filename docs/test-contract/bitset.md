@@ -9,10 +9,10 @@
 | 模块 | `bitset`（聚合头 `#include <cxx14/bitset/bitset.hpp>`；伞头亦转出） |
 | 公开头文件 | `include/cxx14/bitset/bitset.hpp`（1494 行）；共 **1** 个公开头（排除 `detail/`；合计 1494 行） |
 | 标准依据 | [template.bitset] 20.6（构造 [bitset.cons]、成员 [bitset.members]、运算符 [bitset.operators]）；LWG 396/434/853（to_string 字符参数/重载族）、DR 693（all）、DR 11（operator[] 无范围检查前置条件） |
-| 测试目录 | `tests/unit/bitset/`（11 个 TU / 95 个 TEST）；`tests/cxx14/bitset/`（9 个 TU / 36 个 TEST，其中 1 个为 2-TU 链接用例的辅助 TU `bitset_cxx14_linkage_test_tu2.cpp`）；`tests/negative/bitset/`（10 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/bitset/`（12 个 TU / 99 个 TEST）；`tests/cxx14/bitset/`（11 个 TU / 42 个 TEST，其中 2 个为 2-TU 用例的辅助 TU：`bitset_cxx14_linkage_test_tu2.cpp`、`bitset_cxx14_type_member_template_test_tu2.cpp`）；`tests/negative/bitset/`（14 条负向用例）；跨模块断言见 `tests/integration/` |
 | 历史缺陷 | `bitset.md`（git 历史归档）的 BUG-BITSET-001（P1，32 位平台 64 位高位静默丢弃）、BUG-BITSET-002（P2，流提取误置 failbit）、BUG-BITSET-003（P2，头内宏泄漏）+ R12 测试形参截断（B8 测试假通过）；逐条映射见 §1.1 |
 | 平台矩阵 | 本机 Linux LP64（`x86_64`，`unsigned long`=64 位）、本机 `-m32` ILP32（`unsigned long`=32 位）实跑；Windows LLP64（MinGW 交叉编译 + 修复任务 win11 实机证据，见 §6） |
-| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 审查交付（§12；报告见 `docs/验证/1.1.8/bitset.md`）**：库实现 0 改动（P0=0）；新增 cxx14 TU 1 个（5 TEST）与负向 3 条（总 8 条）；契约 56 行不变（A 51 / B 5 / C 0 / D 0），另 §1.2 登记 B 类边界 3 行（B1–B3）；**1.1.9 声明与链接复核交付（§13；报告见 `docs/验证/1.1.9/bitset.md`）**：库实现 0 改动（P0=0、P1=0）；新增 2-TU 链接用例 1 个（8 TEST，另含辅助 TU 1 个）与负向 2 条（总 10 条）；契约 56 行不变，§1.2 B 边界 3 行不变；`tests/unit/bitset/` 11 个 TU / 95 TEST；`tests/cxx14/bitset/` 9 个 TU / 36 TEST；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准 |
+| 完成状态 | **1.1.8 标准属性 / 对齐 / TLS 审查交付（§12；报告见 `docs/验证/1.1.8/bitset.md`）**：库实现 0 改动（P0=0）；新增 cxx14 TU 1 个（5 TEST）与负向 3 条（总 8 条）；契约 56 行不变（A 51 / B 5 / C 0 / D 0），另 §1.2 登记 B 类边界 3 行（B1–B3）；**1.1.9 声明与链接复核交付（§13；报告见 `docs/验证/1.1.9/bitset.md`）**：库实现 0 改动（P0=0、P1=0）；新增 2-TU 链接用例 1 个（8 TEST，另含辅助 TU 1 个）与负向 2 条（总 10 条）；契约 56 行不变，§1.2 B 边界 3 行不变；`tests/unit/bitset/` 11 个 TU / 95 TEST；`tests/cxx14/bitset/` 9 个 TU / 36 TEST；负向 10 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module bitset --gate` 输出为准；**1.1.10 类型 / 成员 / 模板属性审查交付（§15；报告见 `docs/验证/1.1.10/bitset.md`）**：库实现 0 改动（P0=0；新增 B4 内部助手/载体差异登记）；新增 cxx14 类型/成员/模板测试 1 个（6 TEST；另辅助 TU 1 个）与 C++98 单元测试 1 个（4 TEST）、负向 4 条（总 14 条）；契约 56 行不变（A 51 / B 5 / C 0 / D 0），§1.2 B 边界 4 行（B1–B4）；`tests/unit/bitset/` 12 个 TU / 99 TEST；`tests/cxx14/bitset/` 11 个 TU / 42 TEST；负向 14 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module bitset` 223 标记 / 17 文件 |
 
 **A/B/C/D 计数**：A 类 51 行、B 类 5 行、C 类 0 行、D 类 0 行（共 56 行）。
 
@@ -123,13 +123,14 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | B1 | 对齐与布局（自然对齐/大小/`reference`/`hash`/over-aligned） | B | [template.bitset] / [basic.align] / [expr.new] | 标准不规定 `bitset<N>` 内存布局，实现定义项锁 GCC 6.4：私有继承 `_Base_bitset<WORDS(N)>`，存储字 `unsigned long _M_w[]`（`third_party/gcc-6.4/include/c++/6/bitset:73-76`、`:746-751`），`_Base_bitset<0>` 无数据成员（:519-520），`reference` 含 `_WordT* _M_wp; size_t _M_bpos;`（:798-803），`hash` 空继承 `__hash_base`（:1561-1568）。故 N≥1 对齐 == `alignof(unsigned long)`、大小 == `ceil(N/字宽)*sizeof(unsigned long)`；`bitset<0>` 1/1；`reference` 对齐 == 指针对齐、大小 == 指针+`size_t`；`hash` 1/1。自然对齐 ≤ `max_align_t` → 非 over-aligned，普通 `operator new` 满足对齐；`alignas(32/64)` 容器/`aligned_storage` 的栈/静态存储对齐由编译器保证。**边界**：C++14 无 aligned-new，over-aligned 堆分配不由库提供/承诺（B 登记）；本机 `unsigned long` LP64=8 / ILP32=4，`-m32` 实跑锁定；`bitset<0>`/`reference`/`hash` 不与宿主 std 对拍（非标准强制布局，GCC 6.4 为唯一基准）；`reference` 取址/类型为既有实现定义项（§7 #6） | `tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp:TEST(BitsetCxx14AlignAttrTls, LayoutAndAlignmentMatchGcc64Baseline)`；`tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp:TEST(BitsetCxx14AlignAttrTls, ReferenceAndHashLayoutFollowGcc64Baseline)`；`tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp:TEST(BitsetCxx14AlignAttrTls, AlignasAlignedStorageAndOperatorNewKeepAlignment)`；负向 §3 #6/#7/#8；报告 `docs/验证/1.1.8/bitset.md` §2 |
 | B2 | 标准属性 `[[noreturn]]` / `[[deprecated]]` / `[[carries_dependency]]` 的公开消费点 | B | [dcl.attr.noreturn] / [dcl.attr.deprecated] / [dcl.attr.depend] | 公开头 `bitset.hpp` **0 消费点**：`[[` 0 命中、`CXX14_NORETURN`/`CXX14_ALIGNAS`/`CXX14_ALIGNOF` 0 命中（`alignas`/`alignof`/`thread_local`/`__thread` 亦 0）；bitset 无 noreturn 声明点（流/转换异常由 `detail::error::__throw_*` 转发的错误层 `[[noreturn]]` 承担，不属 bitset 公开面）、无 deprecated 接口、无 carries_dependency 消费点；**不伪造可选设施**。编译期哨兵：-Werror 下完整调用公开面（未来误加 `[[deprecated]]`/`[[noreturn]]` 会编译失败）；同时验证 include 后用户侧 `[[noreturn]]`/`[[deprecated]]` 拼写仍可用（头内无关键字宏窗口）。用户侧 `[[carries_dependency]]` 在 g++ 严格档会 `-Werror=attributes`，故不放入 -Werror TU 断言（grep 证据见报告 §1） | `tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp:TEST(BitsetCxx14AlignAttrTls, PublicSurfaceIsFullyUsableWithoutStandardAttributeConsumption)`；报告 `docs/验证/1.1.8/bitset.md` §1 |
 | B3 | `thread_local` TLS 载体 | B | [template.bitset] / [basic.stc.thread] / [dcl.stc] | 公开头 `thread_local`/`__thread` **0 命中**；模块无静态数据成员、无函数局部 static 缓存、无内部 TLS 载体（42 处 `static` 全为静态成员函数/静态常量）；标准 [template.bitset] 无 TLS 公开 API → 无缺口需补、**不新增公开 TLS API**。用户侧：C++11+ 可自建 `thread_local cxx14::bitset<N>`（每线程独立实例、默认零初始化、带初值构造每线程首次调用一次、线程间互不串扰，`-pthread` 两编译器实跑）；**C++98 无 `thread_local`**（范围 §5 D；`__thread` 不承载动态初始化对象，B 登记） | `tests/cxx14/bitset/bitset_cxx14_align_attr_tls_test.cpp:TEST(BitsetCxx14AlignAttrTls, ThreadLocalBitsetInstancesArePerThreadAndIsolated)`；报告 `docs/验证/1.1.8/bitset.md` §3 |
+| B4 | 内部助手异常规范、C++98 可用性与构造载体差异（1.1.10 类型/成员/模板属性审查；公开面无差异） | B | [class.mem] / [except.spec] / [temp.bitset] | 公开面属性与 GCC 6.4/宿主 std 对拍一致；差异仅在实现设施：(a) `_Base_bitset<0>::_M_getword(size_t)` 非 const 保持可抛（不标 `noexcept`；1.1.5 §4.2 P2-1 漂移维持；GCC 6.4:557 标 `_GLIBCXX_NOEXCEPT` 却在体内抛 `out_of_range`），仅内部名 `noexcept(...)`=false vs GCC=true；`_Unchecked_*` 在 `bitset<0>` 越界仍与 GCC 一致 terminate。(b) `bitset::_M_do_sanitize()`（private，:758）未标 `noexcept`（GCC 6.4:775 标）；外部不可命名、公开调用方已 `noexcept`，无可观察差异。(c) `_Sanitize_val::_S_do_sanitize_val`（内部助手，:709-722）标 `CXX14_DETAIL_NOEXCEPT` 且 C++98 档亦提供（GCC 6.4:669-683 仅 C++11+ 定义、无 `noexcept`）；系 1.1.5 “内部同源助手同标”与 B#3 值构造 64 位载体所需，仅内部名可观察。(d) `_Base_bitset` 值构造载体 `detail::uint64_t`（GCC 6.4 C++98 为 `unsigned long`、C++11+ 为 `unsigned long long`；B#3 延续） | `tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp:TEST(BitsetTypeMemberTemplate, InternalHelperNoexceptClassificationLocked)`；`tests/unit/bitset/type_member_test.cpp:TEST(BitsetTypeMember, TemplateDefaultsAndPartialSpecializationsInCxx98Mode)`；报告 `docs/验证/1.1.10/bitset.md` §5 |
 
 ## 2. oracle 双标准差分
 
 > **历史记录**：旧 `tests/unit/bitset/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module bitset`）。
 
-## 3. 负向测试清单（10 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
+## 3. 负向测试清单（14 个 TU，每项恰好 1 条 NEG-EXPECT + NEG-LINE，措辞无关）
 
 > C/D 类为 0（C++14 bitset 接口全部提供），负向用例锁定 A 类约束与"禁止的用法"。
 
@@ -145,8 +146,12 @@ C/D 类为 0 的原因：C++14 `std::bitset` 的全部公开接口（含 C++11 �
 | 8 | `bitset<N>::reference` 对齐弱于存储字指针 `unsigned long*`（1.1.8 对齐审查；若代理退化为弱对齐/压缩存储则用例失效） | `neg_bitset_reference_align_not_weaker_than_pointer.cpp` | `(static assertion failed\|static_assert failed\|static_assertion<false>)` | 编译失败 |
 | 9 | `cxx14::bitset<8>::npos`（bitset 无 `npos` 成员；默认实参取 `basic_string::npos`；1.1.9 声明审查） | `neg_bitset_npos_not_member.cpp` | `(not a member of\|no member named\|has no member\|no member)` | 编译失败 |
 | 10 | `_Find_next()` 缺 `prev` 实参（SGI 扩展无默认实参；1.1.9 声明审查） | `neg_bitset_find_next_requires_position.cpp` | `(no matching\|no match\|cannot resolve\|too few arguments\|requires)` | 编译失败 |
+| 11 | 聚合初始化 `bitset<8> b = {1UL, 2UL}`（`bitset` 非聚合且无二参构造；1.1.10 类型属性审查） | `neg_bitset_not_aggregate_cxx14.cpp` | `(no matching\|too many initializers\|excess elements\|could not convert\|cannot convert\|conversion)` | 编译失败 |
+| 12 | `cxx14::bitset<>` 缺 `_Nb` 模板实参（`_Nb` 无默认实参；1.1.10 模板属性审查） | `neg_bitset_template_argument_required.cpp` | `(wrong number of template arguments\|too few template arguments\|template argument)` | 编译失败 |
+| 13 | 外部把 `bitset<8>` 转成私有基类 `_Base_bitset<1>*`（1.1.10 成员/基类访问控制；布局锁 GCC 6.4 私有继承） | `neg_bitset_base_is_private.cpp` | `(inaccessible\|private base\|private member\|not allowed\|cannot cast)` | 编译失败 |
+| 14 | 外部直接构造 `bitset<8>::reference r(b, 0)`（`reference(bitset&, size_t)` 私有；1.1.10 成员访问控制；代理仅由 `operator[]` 产生） | `neg_bitset_reference_private_ctor.cpp` | `(private\|inaccessible\|protected\|cannot access\|within this context)` | 编译失败 |
 
-运行器证据：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++ --jobs 3 --gate` → `总计 5 项：PASS 5`；`--cxx clang++` 同为 `5 项：PASS 5`（1.1.7 实测，见 `docs/验证/1.1.7/bitset.md` §6）。1.1.8 增量后：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++` 与 `--cxx clang++` 均 `8 项，FAIL 0 项`（6/7/8 为 C++14 静态断言哨兵，`NEG-STD: c++14`；见 `docs/验证/1.1.8/bitset.md` §6）。1.1.9 增量后：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++` 与 `--cxx clang++` 均 `10 项，FAIL 0 项`（9/10 为 C++14 声明负向，`NEG-STD: c++14`；见 `docs/验证/1.1.9/bitset.md` §6）。
+运行器证据：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++ --jobs 3 --gate` → `总计 5 项：PASS 5`；`--cxx clang++` 同为 `5 项：PASS 5`（1.1.7 实测，见 `docs/验证/1.1.7/bitset.md` §6）。1.1.8 增量后：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++` 与 `--cxx clang++` 均 `8 项，FAIL 0 项`（6/7/8 为 C++14 静态断言哨兵，`NEG-STD: c++14`；见 `docs/验证/1.1.8/bitset.md` §6）。1.1.9 增量后：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++` 与 `--cxx clang++` 均 `10 项，FAIL 0 项`（9/10 为 C++14 声明负向，`NEG-STD: c++14`；见 `docs/验证/1.1.9/bitset.md` §6）。1.1.10 增量后：`python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++` 与 `--cxx clang++` 均 `14 项，FAIL 0 项`（11–14 为类型/模板/成员访问负向，其中 11 为 `NEG-STD: c++14`；见 `docs/验证/1.1.10/bitset.md` §6）。
 
 ## 4. 覆盖率记录（剔除前 / 剔除后两套数字）
 
@@ -222,6 +227,8 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 
 12. **1.1.9 声明与链接边界**：公开面仅单头 `include/cxx14/bitset/bitset.hpp`（内部 `detail/*.hpp` 不属公开面）；所有公开成员函数为类内定义、自由运算符/流/哈希为 `inline` 函数模板，无 `extern` 定义、无 `extern template`/显式实例化、无静态数据成员、无匿名命名空间、无 `using` 导出；`bitset` 无 `npos` 成员（默认实参取 `basic_string::npos`），SGI 扩展 `_Find_next(pos)` 无默认实参（负向 #9/#10 锁定）；`to_ullong()` 返回 `detail::uint64_t` 与 GCC 6.4 `unsigned long long` 的签名差异沿用 B #29，`bitset(unsigned long long)` 构造载体沿用 B #3；2-TU 地址一致与 `-m32`/x86-64 的 `sizeof(bitset<65>)`/`alignof` 行为见 §13。
 
+13. **1.1.10 类型 / 成员 / 模板属性边界（B4，§1.2）**：公开类型属性与宿主 std 对拍一致（`bitset<0/1/8/32/33/63/64/65/100/128>`、`reference<8>`、`hash<bitset<8>>`/`hash<bitset<0>>` 13 组 × 24 项标准 trait + 聚合性全 SAME；`x86_64` 与 `-m32` 四档；`bitset` 非聚合/非 final/非多态/字面类型、`reference` 非默认可构造且 `reference(bitset&, size_t)` 私有、私有继承 `_Base_bitset`）；公开头无 static/constexpr 数据成员与变量模板；模板面 `bitset<_Nb>` 的 `_Nb` 无默认实参（负向 #12）、`_Sanitize_val<_Nb, bool=(_Nb<64)>` 默认实参与偏特化（内部，正向用例锁）、`to_string` 8 重载族与 `_CharT` 推导与 GCC 6.4 同形；C++14 显式实例化/`extern template`（`bitset<65>`、`hash<bitset<65>>`、`_Base_bitset<2>`、`_Sanitize_val<8>/<64>`、`to_string<wchar_t>` 成员模板）跨 TU 合并与地址一致，C++98 无该设施（B）；内部助手异常规范与 C++98 `_Sanitize_val` 可用性见 B4（不改变公开面）。
+
 ## 8. 验收清单
 
 - [x] `docs/test-contract/bitset.md` 覆盖 `bitset<N>` 全部公开成员/运算符（56 行，A51/B5/C0/D0）
@@ -237,6 +244,7 @@ g++ -m32 build-m32/obj/bitset_64bit_test.o build-m32/obj/gtest-all.o \
 - [x] 1.1.7 属性审查：`include/cxx14/bitset/**` 库实现 0 改动（无 virtual/override/final 可补；新增测试/负向/契约/报告），见 §11 与 `docs/验证/1.1.7/bitset.md`
 - [x] 1.1.8 标准属性 / 对齐 / TLS 审查：`include/cxx14/bitset/**` 库实现 0 改动；新增 cxx14 TU 1 个（5 TEST / 40 `static_assert` / 140 `EXPECT_*`）与负向 3 条（总 8 条）；§1.2 登记 B1–B3、§0/§3/§8/§12 同步；负向 g++/clang++ 均 8/8 PASS；新 TU g++/clang++ 严格档（x64 与 `-m32` 共 4 档）5/5 PASS；`test_purity.py --module bitset --gate` 与 `check_contract_refs.py --repo .` PASS，见 §12 与 `docs/验证/1.1.8/bitset.md`
 - [x] 1.1.9 声明与链接复核：`include/cxx14/bitset/**` 库实现 0 改动（P0=0、P1=0）；新增 2-TU 链接用例（`bitset_cxx14_linkage_test.cpp` + `_tu2.cpp` + 共享头，8 TEST / 41 标记，覆盖 32 个 A/B 行）与负向 2 条（总 10 条，`NEG-STD: c++14`）；§0/§3/§7 #12/§8/§13 同步；负向 g++/clang++ 均 10/10 PASS；cxx14 8 个测试 TU 共 36 TEST、C++98 11 TU 共 95 TEST 两编译器全 PASS；独立 Ninja 构建 `ctest -R bitset` 19/19 PASS；`test_purity.py --module bitset --gate` 与 `check_contract_refs.py --repo . --module bitset` PASS，见 §13 与 `docs/验证/1.1.9/bitset.md`
+- [x] 1.1.10 类型 / 成员 / 模板属性审查：`include/cxx14/bitset/**` 库实现 0 改动（P0=0；新增 B4 内部助手/carrier 差异登记）；新增 cxx14 类型/成员/模板测试 1 个（`bitset_cxx14_type_member_template_test.cpp`，6 TEST，另辅助 TU `bitset_cxx14_type_member_template_test_tu2.cpp`）与 C++98 单元测试 1 个（`type_member_test.cpp`，4 TEST）、负向 4 条（总 14 条）；公开类型属性 13 组对拍全 SAME（`x86_64`+`-m32` 两编译器）；§1.2 B4、§3 11–14、§7 #13、§15 同步；负向 g++/clang++ 均 14/14 PASS；cxx14 9 个测试 TU 共 42 TEST、unit 12 TU 共 99 TEST 两编译器全 PASS；独立 Ninja 构建 `ctest -R bitset` 21/21 PASS；`test_purity.py --module bitset --gate` 与 `check_contract_refs.py --repo . --module bitset`（223 标记 / 17 文件）PASS，见 §15 与 `docs/验证/1.1.10/bitset.md`
 
 ## 9. 1.0.7 A 复审（meta/extensions 组 · bitset 16 A 行）
 
@@ -455,3 +463,85 @@ libstdc++ 不同的具体 FNV-1a/Murmur 数值）。
 - 库实现：无（`include/cxx14/bitset/**` 0 改动）。
 - 新增测试：`tests/cxx14/bitset/bitset_cxx14_linkage_test.cpp`、`bitset_cxx14_linkage_test_tu2.cpp`、`bitset_cxx14_linkage_shared.hpp`；负向 `tests/negative/bitset/neg_bitset_npos_not_member.cpp`、`neg_bitset_find_next_requires_position.cpp`。
 - 文档：本文件（§0/§3/§7 #12/§8/§13）；`docs/验证/1.1.9/bitset.md`。
+
+## 15. 1.1.10 类型 / 成员 / 模板属性审查（task-248，worker w118b-5；契约 56 行不变）
+
+### 15.1 审计口径与结论
+
+1.1.10 复核范围：类型属性（聚合 / 标准布局 / 平凡 / 可析构 / 多态 / 抽象 / final / 字面 / 默认可构造 / 构造 / 赋值 / 转换）、数据成员与变量模板、类级 `final`（复用 1.1.7 配置）、模板属性（默认模板实参、显式实例化 / `extern template`、成员模板 / 偏特化 / 重载族与 SFINAE 边界）。基准：`third_party/gcc-6.4/`（`include/c++/6/bitset`）为唯一实现基准；宿主 std 仅作标准强制可观察语义补充（C++14 档 oracle；`x86_64` 与 `-m32` 两编译器）。
+
+- **P0 = 0**：未发现需改库实现的标准属性 / 成员 / 模板缺陷；公开类型属性、布局、成员签名与模板族与 GCC 6.4 / 宿主 std 一致；1.1.8 / 1.1.9 既有边界（B1–B3、B#3/#29/#53/#54/#56）不变。
+- **P1 = 0**：无新增 P1 缺陷。内部实现设施与 GCC 6.4 的三处差异（`_Base_bitset<0>::_M_getword` 非 const 可抛维持 1.1.5 漂移；`bitset::_M_do_sanitize()` 无 `noexcept`；`_Sanitize_val` 多 `CXX14_DETAIL_NOEXCEPT` 且 C++98 可用）与构造载体 `detail::uint64_t`（B#3）不影响公开面；不改库（避免为内部名破坏 1.1.5 / 1.1.6 口径），登记 §1.2 B4，测试锁定分类。
+- **P2 = 3**：①新增正 / 负向测试（cxx14 1 个 6 TEST + 辅助 TU 1 个；C++98 unit 1 个 4 TEST；负向 4 条）；②契约同步（§0 / §1.2 B4 / §3 11–14 / §7 #13 / §8 / §15）；③本报告。
+- 库实现 `include/cxx14/bitset/**` **0 改动**；未改共享平台头 / 其它模块；未新增公开 API / 宏 / 属性。
+
+### 15.2 类型属性（A 类）
+
+- **公开类型 13 组**（`bitset<0/1/8/32/33/63/64/65/100/128>`、`bitset<8>::reference`、`hash<bitset<8>>`、`hash<bitset<0>>`）对拍 24 项标准 trait + 聚合性（`__is_aggregate` 内建，**仅 scratch 探针**；C++14 无 `std::is_aggregate`；仓库测试不依赖该内建，非聚合由负向 #11 行为锁）：`g++ 15.2.0` / `clang++ 22.1.2` × `x86_64` / `-m32` 全 SAME（`probe_bitset` 13 行 `SAME`；报告 §4）。
+  - 覆盖 trait：`is_standard_layout`、`is_trivial`、`is_trivially_copyable`、`is_trivially_destructible`、`is_empty`、`is_polymorphic`、`is_abstract`、`is_final`、`is_literal_type`、`is_default_constructible`、`is_copy_constructible`、`is_move_constructible`、`is_copy_assignable`、`is_move_assignable`、`is_destructible`、`is_nothrow_destructible`、`is_nothrow_move_constructible`、`is_constructible<C, unsigned long long>`、`is_convertible<unsigned long long, C>`、`is_convertible<C, bool>` 等（对拍基准为宿主 `std::bitset` / `std::hash`，逐项 SAME）。
+  - `bitset`：非聚合（负向 #11 锁 `= {1UL, 2UL}` 不可编译）、非 final、非多态、非字面类型、非空（N≥1；`bitset<0>` 与 std 同为空类）、可默认构造 / 值构造 / 拷贝构造 / 拷贝赋值、不可移动构造 / 不可移动赋值（宿主 std 同）、可平凡析构；11 项 C++14 值构造/可转换矩阵与 std 全同（`probe_members`，`ref`：`def=0 copy=1 assignbool=1 assignref=1 convbool=1`）。
+  - `reference`：非默认可构造（负向 #2 / 1.1.3 既有）、`reference(bitset&, size_t)` 私有（负向 #14）、非多态 / 非 final、可平凡析构、可转换 bool（与 std 同）。
+  - `hash`：空类 1/1、默认可构造 / 拷贝 / 赋值、非多态 / 非 final；`hash<bitset<0>>` 为全特化（GCC 6.4 `bitset:1573` 同）。
+- **布局（GCC 6.4 源基准，1.1.8 B1 延续）**：私有继承 `_Base_bitset<WORDS(N)>`；`x86_64`：`bitset<65>` size 16 / align 8，`reference` 16/8，`hash` 1/1；`-m32`：`bitset<65>` 12/4，`reference` 8/4，`hash` 1/1（与宿主 `std::bitset<65>` 的 16/8、12/4 一致；`m32probe` 4 档实跑）。
+- **内部类型属性（与 GCC 6.4 源同构，供 B4 边界）**：`_Base_bitset<0>` triv=0 / 空 / 1/1；`_Base_bitset<1>` 8/8；`_Base_bitset<2>` 16/8（`x86_64`）；`_Sanitize<0>`/`<1>`、`_Sanitize_val<8>`/`<8,true>`/`<64>`/`<64,true>`/`<65>`、`__check_position<8>`/`<0>`、`__shift_position<8>`/`<0>` 均 triv=1 / 空 / 聚合 / 字面 / 1/1；`base_of<_Base_bitset<1>, bitset<8>>` 与 `base_of<_Base_bitset<2>, bitset<100>>` 均 true、`base_of` 非基类为 false。
+
+### 15.3 数据成员 / 变量模板与成员访问（B 类）
+
+- 公开头 **无 static / constexpr 数据成员、无变量模板、无命名空间级对象**；`grep -c static` = 42，全为静态成员函数 / 类内静态常量（与 1.1.8 记录一致）；存储由 `_Base_bitset<_Nw>::_M_w[_Nw]`（:137）与 `_Base_bitset<1>::_M_w`（:437）承担，`_Base_bitset<0>` 无数据成员（GCC 6.4 `:76`、`:375`、`:519-520` 同）。
+- `bitset` 私有继承 `_Base_bitset<WORDS(N)>`（负向 #13 锁外部转换为 `_Base_bitset<1>*` 编译失败）；`reference` 数据成员 `_M_wp`/`_M_bpos` 私有、`reference(bitset&, size_t)` 私有（负向 #14）；`bitset` 含 `friend struct hash`（C++11+ 与 C++98 均友元；GCC 6.4 C++14 同；C++98 的 `hash` 为本项目扩展，见 #52）。
+- 成员类型与签名对拍：`bitset<8>::reference`、`size()/all()/to_ulong()/test()` 成员指针类型与 std 同；`to_ullong()` 返回 `detail::uint64_t` 与 std `unsigned long long` 不同型（成员指针 `to_ullong` ours=0 / std=1；B #29 既有边界，1.1.10 不调整，`to_string` 返回类型 `std::string`/`std::wstring` 两编译器一致）。
+
+### 15.4 模板属性（C++14 显式实例化 / `extern template` / 偏特化 / 默认实参）
+
+- `bitset<_Nb>` 的 `_Nb` **无默认实参**（负向 #12 锁 `bitset<>`）；`_Sanitize_val<_Nb, bool = (_Nb < 64)>` 默认实参（:707）与偏特化、`_Sanitize<0>`/`__check_position<0>`/`__shift_position<0>` 全特化（内部）保留，正向用例覆盖。
+- `to_string` 8 重载族与 GCC 6.4 `bitset:1189-1248` 同形：6 个模板（`<CharT,Traits,Alloc>`、`<CharT,Traits>`、`<CharT>` × 无参 / `(zero, one='1')`）+ 2 个非模板 `char` 重载；`const char*`/`const wchar_t*` 调用无歧义；`to_string()` 无参调用直选非模板 `std::string` 版本；wchar_t 走模板推导（`probe_inst2` 两编译器 PASS）。
+- `extern template` / 显式实例化（C++14）：主 TU 对 `bitset<65>`、`hash<bitset<65>>`、`_Base_bitset<2>`、`_Sanitize_val<8>`、`_Sanitize_val<64>`、`to_string<wchar_t, char_traits<wchar_t>, allocator<wchar_t>>()`、`to_string<wchar_t, char_traits<wchar_t>>()`、`to_string<wchar_t>()` 声明 `extern template`，TU2 给出显式实例化定义；链接后地址跨 TU 相等（`nm` 弱 `W cxx14::` 87/84 个，强 `T cxx14::` 0 个）；`hash<bitset<0>>` 为全特化，不可显式实例化（设计边界，未纳测试）；C++98 无 `extern template`（B）。
+- 重载族 / SFINAE：`bitset` 的 string/char*/char array 构造族与 `to_string` 族在 C++98/C++14 两档同形；`_CharT` 推导对 `cxx14::detail::uint64_t` 值构造与 `unsigned long long` 无歧义（b2 既有）。
+
+### 15.5 内部助手与既有漂移（B4）
+
+- `_Base_bitset<0>::_M_getword(size_t)` 非 const（:605-609）无 `noexcept`、抛 `__throw_out_of_range`；GCC 6.4:557 标 `_GLIBCXX_NOEXCEPT` 却在体内抛；`_M_getword(size_t) const` 两者均返回 0 / 无抛。`noexcept(_Base_bitset<0>()._M_getword(0))` ours=false / GCC=true 为唯一差异；1.1.5 §4.2 P2-1 已定保持可抛，1.1.10 不重开；`_Unchecked_set/reset/flip/test` 在 `bitset<0>` 上 ours 与 GCC 6.4 均标 `noexcept` → 公开越界行为一致（terminate）。
+- `bitset::_M_do_sanitize()`（private，:758）无 `noexcept`；GCC 6.4:775 有；仅由 `set/reset/flip/<<=/>>=` 等已标 `noexcept` 的公开函数调用，外部不可命名 → 无公开可观察差异。
+- `_Sanitize_val`（:707-723）在 C++98 档也定义（GCC 6.4:667-683 仅 C++11+），因 64 位值构造与 `bitset<65>` 高半字需要全档实现；`_Sanitize_val::_S_do_sanitize_val` 标 `CXX14_DETAIL_NOEXCEPT`（C++98 展开空），GCC 6.4 无 `noexcept`；属 1.1.5 “内部同源助手同标”口径延续。
+- `_Base_bitset` 值构造载体 `detail::uint64_t`（GCC 6.4 C++98 `unsigned long` / C++11+ `unsigned long long`）为 B#3 既有；公开 `bitset(detail::uint64_t)` 在 `noexcept` 与值构造语义上与 std 值构造矩阵对拍一致（`probe_members`）。
+
+### 15.6 测试 / 负向 / 契约对照
+
+- 新增 `tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp`（834 行，6 TEST）+ `bitset_cxx14_type_member_template_test_tu2.cpp`（78 行，辅助 TU；CMake 按 `<stem>_test.cpp` + `<stem>_test_*.cpp` 自动链接）：`PublicTypeTraitsFollowGcc64Baseline`（13 组 × 24 项标准 trait；测试不依赖 `__is_aggregate`，非聚合由负向 #11 锁）、`MemberTypesCvQualificationAndSignatures`（成员类型 / 成员指针 / cv 限定）、`PartialSpecializationsAndDefaultsResolve`（`_Sanitize_val` 默认实参与全/偏特化、`_Base_bitset` 存储）、`InternalHelperNoexceptClassificationLocked`（B4）、`ExplicitInstantiationLinksAcrossTus`（`extern template` + TU2 地址一致）、`TemplateOverloadFamilyAndSfinaeBoundaries`（`to_string` 8 重载族、构造族 SFINAE/偏序）；契约标记 `bitset:1`、`:2`、`:3`、`:52`。
+- 新增 `tests/unit/bitset/type_member_test.cpp`（334 行，c++98 档 4 TEST）：`PublicTypeTraitsFollowGcc64BaselineInCxx98Mode`（cxx14 自有 trait 对拍；C++98 无 `is_final`/`is_literal_type`，亦无聚合 trait）、`TemplateDefaultsAndPartialSpecializationsInCxx98Mode`（`_Sanitize_val`/`to_string`）、`InternalTypeMembersAndRuntimeShape`（`_Base_bitset` 存储/运行期 `bitset<65>` 高半字、`to_ullong`）、`HashAndMemberSignaturesInCxx98Mode`（`hash`/成员签名；C++98 无 `long long` 载体说明）。
+- 新增负向 4 条（`tests/negative/bitset/`）：#11 `neg_bitset_not_aggregate_cxx14.cpp`（`NEG-STD: c++14`，`bitset<8> b = {1UL, 2UL};`）、#12 `neg_bitset_template_argument_required.cpp`、#13 `neg_bitset_base_is_private.cpp`、#14 `neg_bitset_reference_private_ctor.cpp`（§3 表）。
+- 契约同步：§0 计数 / 完成状态、§1.2 B4、§3 负向 10→14、§7 #13、§8 1.1.10 清单、§15（本节）；§1 接口 56 行不变。
+- 既有覆盖复用：1.1.8 `bitset_cxx14_align_attr_tls_test.cpp`（布局/对齐/属性 0 消费/TLS）、1.1.7 `virtual_final`（非多态/非 final/`hash`）、1.1.6 `constexpr`、1.1.9 `linkage`（2-TU / 32 个 A/B 行 / 默认实参）、1.1.5 `noexcept`。
+
+### 15.7 验证（真实执行；本机 Linux `x86_64`，g++ 15.2.0 / clang++ 22.1.2 / cmake 4.2.3，2026-12-24）
+
+| 项 | 命令 | 结果 |
+|---|---|---|
+| 新 C++14 测试 | `g++`/`clang++ -std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include`（+ `src/libs.cpp`、gtest 静态库、`_tu2.cpp` 辅助 TU） | 6 TEST × 2 编译器 全 PASS（0 告警） |
+| 全量 bitset C++14 | 9 个测试 TU（42 TEST）上述严格档两编译器 | 9/9 二进制 rc=0；42/42 两编译器 PASS（含新增 6） |
+| C++98 单元 | `g++`/`clang++ -std=c++98 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`，`tests/unit/bitset` 12 TU（99 TEST） | 12/12 二进制 rc=0；99/99 两编译器 PASS（含新增 4） |
+| 负向 | `python3 tools/run_negative_tests.py --repo . --module bitset --cxx g++`；`--cxx clang++` | 均 `14 项，FAIL 0 项`（新增 4 条计入） |
+| 契约 | `python3 tools/check_contract_refs.py --repo . --module bitset` | 5/5 PASS；A/B 56 行、B 边界 4 行、标记 223 个 / 17 文件 |
+| 纯度 | `python3 tools/test_purity.py --repo . --module bitset --gate` | 16/16 PASS（R1–R16 违规 0） |
+| 测试 include | `python3 tools/check_test_includes.py --repo .` | PASS（1613 条 cxx14 include，允许 21 个头，0 detail；集成后复跑） |
+| 独立 CMake/Ninja | `cmake -S . -B /home/wpx/桌面/tmp/cxx14-1110-build-w118b-5/cmake -G Ninja -DCMAKE_BUILD_TYPE=Release`；`ninja -C … -j2 <bitset 21 targets>`；`ctest --test-dir … -R bitset -j2` | configure rc=0；build rc=0（46 步）；`ctest` **21/21 PASS**（0.09 s；module_bitset=21、public=21、std14=9） |
+| 头矩阵 | 仅 include `bitset.hpp`，g++/clang++ × c++98/11/14/17/20 `-O2 -Werror -pedantic-errors -c` | 10/10 rc=0 |
+| 属性对拍探针 | `/home/wpx/桌面/tmp/cxx14-1110-probe-w118b-5/probe_bitset_*`、`probe_members_*` | 13 组公开类型 13 行 `SAME`；成员/noexcept 28 行 `SAME`（两编译器输出逐行一致） |
+| x64/`-m32` 探针 | `bitset_tmt/m32probe.cpp`，g++/clang++ × x64/`-m32` `-std=c++14` 严格档 | 4/4 build+run rc=0；尺寸见 §15.2 |
+| 显式实例化符号 | `nm -C bitset_cxx14_type_member_template_test_tu2.o` | 弱 `W cxx14::` 87（g++）/ 84（clang++）；强 `T cxx14::` 0 |
+| 许可头 | `python3 tools/check_license_headers.py --repo .` | `total=1290 derived=68 self=1222 bad=0`（集成后复跑） |
+
+未执行声明：未在 MSVC / Windows（LLP64）实机或交叉编译运行；未在 GCC 6.4 / 4.4–5.4 / macOS / ARM 实机运行；`-m32` 仅跑属性/ABI 探针，未跑完整 `-m32` gtest 套件；C++17/20 仅头矩阵编译，未跑完整套件；未跑覆盖率 gate（1.1.10 未要求新增库实现行）；未做三机矩阵（按计划留待打 tag 前）。
+
+### 15.8 残余风险
+
+- 内部 `_Base_bitset<0>::_M_getword` 的 `noexcept` 漂移（1.1.5 P2-1）与 `_M_do_sanitize`/`_Sanitize_val` 的内部属性差异仅对直接命名内部类型的代码可见；若未来要求内部设施与 GCC 6.4 逐字节一致，需同步 1.1.5/1.1.6 口径与契约 B4。
+- `to_ullong` 返回型（B#29）与 `bitset(detail::uint64_t)` 载体（B#3）为既有边界，1.1.10 未改；若未来对齐 C++14 签名需同步 2-TU 探针与契约行。
+- 显式实例化测试依赖 Itanium 弱符号跨 TU 合并（两编译器 x86_64 实测）；MSVC 强符号/COMDAT 行为未验证（属于平台矩阵缺口）。
+- 宿主 std 的 `std::is_literal_type` 在 C++17 起被弃用（1.1.10 探针在 C++14 严格档两编译器无告警）；后续标准升级需改探针。
+
+### 15.9 文件清单
+
+- 库实现：无（`include/cxx14/bitset/**` 0 改动）。
+- 新增测试：`tests/cxx14/bitset/bitset_cxx14_type_member_template_test.cpp`、`bitset_cxx14_type_member_template_test_tu2.cpp`；`tests/unit/bitset/type_member_test.cpp`；负向 `tests/negative/bitset/neg_bitset_not_aggregate_cxx14.cpp`、`neg_bitset_template_argument_required.cpp`、`neg_bitset_base_is_private.cpp`、`neg_bitset_reference_private_ctor.cpp`。
+- 文档：本文件（§0 / §1.2 B4 / §3 / §7 #13 / §8 / §15）；`docs/验证/1.1.10/bitset.md`。

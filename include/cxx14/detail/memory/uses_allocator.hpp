@@ -97,7 +97,16 @@ struct allocator_arg_t
   // 1.1.6：C++14 模式补 CXX14_DETAIL_CONSTEXPR，使 allocator_arg_t 成为 literal
   // type、allocator_arg 可常量求值（对齐 GCC 6.4 / C++14 [allocator.tag]；C++98
   // 模式宏为空，保持原用户构造与 static const 对象，见 docs/验证/1.1.6/memory.md）。
+  // 1.1.10 P0-1（task-251）：C++11+ 档按 GCC 6.4 `bits/uses_allocator.h:46` 改为
+  // `explicit allocator_arg_t() = default;`：默认化但显式 → 仍阻断 `= {}` 复制列表
+  // 初始化（与 std/GCC 6.4 同向），同时恢复 is_trivial / is_trivially_default_constructible
+  // / is_pod（trivial 默认构造 + 平凡拷贝/析构），缺省构造仍为隐式 constexpr/noexcept；
+  // C++98 档无 `= default`，保留原用户构造（非平凡/POD，B 边界不重开）。
+#if CXX14_TT_CXX11
+  explicit allocator_arg_t() = default;
+#else
   explicit CXX14_DETAIL_CONSTEXPR allocator_arg_t() CXX14_DETAIL_NOEXCEPT { }
+#endif
 };
 
 // GCC: constexpr allocator_arg_t allocator_arg = allocator_arg_t();

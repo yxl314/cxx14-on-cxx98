@@ -3521,22 +3521,28 @@ struct constructible1_approx<T, A1, false>
 #endif /* !CXX14_TT_CONSTRUCTIBLE */
 
 /* 平凡默认构造（trivial default ctor）。
- * 精度分档：有 0 元安全内建（CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 且非
- * _0ARG_UNSAFE，即 Clang/MSVC）时内建精确判定；GCC 5+ 的 -std=c++98 档 0 元
- * 内建会实例化隐式默认构造（GCC 5–9 对不可默认构造的类硬错误，GCC 10–13 把
- * const/引用成员类判真），故类/联合改用 __is_trivial 的安全保守判定（代价：
- * 「隐式平凡默认构造 + 用户自定义拷贝赋值」类假阴性，B 类近似），非类仍走
- * 内建。经典集（GCC 4.4–4.9）用 __has_trivial_constructor（假阳性优先）。
+ * 精度分档：
+ * - 有 0 元安全内建（CXX14_TT_TRIVIALLY_CONSTRUCTIBLE 且（非
+ *   _0ARG_UNSAFE 或 C++11+ 标准模式），即 Clang/MSVC 以及 GCC 5+ 的
+ *   -std=c++11/14 档）时内建精确判定（GCC 6.4 标准模式与宿主 std 均由
+ *   __is_trivially_constructible(T) 直接给出精确值）；
+ * - GCC 5+ 的 -std=c++98 档 0 元内建会实例化隐式默认构造（GCC 5–9 对不可
+ *   默认构造的类硬错误，GCC 10–13 把 const/引用成员类判真），故仅 C++98 档
+ *   类/联合改用 __is_trivial 的安全保守判定（代价：「隐式平凡默认构造 + 用户
+ *   自定义拷贝赋值」类假阴性，B 类近似 B40），非类仍走内建；
+ * - 经典集（GCC 4.4–4.9）用 __has_trivial_constructor（假阳性优先）。
  * 另一既有 B 类近似：Clang 的 -std=c++98 档对「含 const 非类成员」类返回真，
  * 与 std C++14 不符（Clang 无安全探针可用），保持内建值并登记。 */
 #if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
-	&& !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
+	&& (!defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE) \
+	    || CXX14_TT_CXX11)
 template <typename T>
 struct trivial_default_ctor_impl : integral_constant<bool, __is_trivially_constructible(T)>
 {
 };
 #elif defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE)
-/* 0 元内建不安全的档位：类/联合用 __is_trivial 安全判定；非类仍用内建。 */
+/* GCC 5+ 的 -std=c++98 档（0 元内建不安全）：类/联合用 __is_trivial 安全
+ * 判定；非类仍用内建。 */
 template <typename T,
           bool = is_class<T>::value || is_union<T>::value>
 struct trivial_default_ctor_unsafe_impl
@@ -4614,9 +4620,12 @@ struct construct_impl_8
 template <typename T>
 struct trivial_construct_impl_0
 #if defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE) \
-	&& !defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE)
+	&& (!defined(CXX14_TT_TRIVIALLY_CONSTRUCTIBLE_0ARG_UNSAFE) \
+	    || CXX14_TT_CXX11)
 	: integral_constant<bool, __is_trivially_constructible(T)>
 #else
+	/* 与 trivial_default_ctor_impl 同条件：标准模式用 0 元内建；GCC 5+ 仅
+	 * 在 C++98 档回落 __is_trivial 保守近似（B40）。 */
 	: trivial_default_ctor_impl<T>
 #endif
 {

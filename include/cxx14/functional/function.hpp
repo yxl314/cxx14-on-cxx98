@@ -3186,6 +3186,10 @@ class function<_Res(_A1)>
 
 public:
   typedef _Res result_type;
+  // 1.1.10（类型/成员属性）：C++14 [func.wrap.func]/2（N4140 20.9.11.2）——
+  // 1 元 function 的 argument_type = T1；GCC 6.4 functional:1835 单一变参模板
+  // 继承 `_Maybe_unary_or_binary_function<_Res, _ArgTypes...>` 经 unary_function 暴露。
+  typedef _A1 argument_type;
 
   function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 
@@ -3395,6 +3399,11 @@ class function<_Res(_A1, _A2)>
 
 public:
   typedef _Res result_type;
+  // 1.1.10（类型/成员属性）：C++14 [func.wrap.func]/2——2 元 function 的
+  // first_argument_type/second_argument_type = T1/T2；GCC 6.4 functional:1835
+  // 经 `_Maybe_unary_or_binary_function`（binary_function 基类）暴露。
+  typedef _A1 first_argument_type;
+  typedef _A2 second_argument_type;
 
   function() CXX14_DETAIL_NOEXCEPT : _Function_base(), _M_invoker(0) { }
 

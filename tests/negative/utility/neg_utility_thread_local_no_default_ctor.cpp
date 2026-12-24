@@ -6,12 +6,12 @@
 //
 // utility · 1.1.8 属性审查（TLS，C++14 标准模式负向用例）
 //
-// 契约点：B3 / K1（TLS 载体不豁免 pair 的元素默认构造要求）。语义：pair 的
-// 默认构造在 C++98 受限实现中无条件声明（C++98 无法表达函数模板默认实参的
-// 约束，已知差异 K1），实例化时要求两个元素可默认构造；thread_local 存储并不
-// 改变该契约——含无默认构造元素的 thread_local pair 不带初始化器时仍须编译
-// 失败。若未来把默认构造改成 SFINAE/删除声明从而让该行编译通过（COMPILED）
-// 或改变 K1 行为，本用例会暴露回归。
+// 契约点：B3 / K1（TLS 载体不豁免 pair 的元素默认构造要求）。语义：C++14 档
+// pair() 默认构造已按 GCC 6.4 `stl_pair.h:211-230` 约束化（BUG-UTILITY-009 修复，
+// 1.1.10），无默认构造元素时无匹配构造；C++98 档仍无条件声明（K1 残留），实例化
+// 时要求两个元素可默认构造。thread_local 存储并不改变该契约——含无默认构造元素
+// 的 thread_local pair 不带初始化器时仍须编译失败。若未来把默认构造改成可用的
+// 无条件声明从而让该行编译通过（COMPILED），本用例会暴露回归。
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function for call|no matching constructor|no default constructor|use of deleted function

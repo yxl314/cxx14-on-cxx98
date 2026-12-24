@@ -7,13 +7,13 @@
 | 项 | 内容 |
 |---|---|
 | 模块 | `iterator`（聚合头 `#include <cxx14/iterator/iterator.hpp>`；**单头模块**） |
-| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2232 行；1.1.9 以 `wc -l` 核正，较 1.1.8 的 2208 行 +24 行为两处 `= default` 拷贝赋值声明及注释；1.1.6/1.1.7 历史报告记 2207）；共 **1** 个公开头（排除 `detail/`；合计 2232 行） |
+| 公开头文件 | `include/cxx14/iterator/iterator.hpp`（2250 行；1.1.10 以 `wc -l` 核正，较 1.1.9 的 2232 行 +18 行为 C++11+ range access decltype 探针/返回类型精确化及注释；1.1.9 较 1.1.8 的 2208 行 +24 行为两处 `= default` 拷贝赋值声明及注释；1.1.6/1.1.7 历史报告记 2207）；共 **1** 个公开头（排除 `detail/`；合计 2250 行） |
 | 标准依据 | [iterator] 24：24.2 迭代器要求/标签、24.4 工具（traits/distance/advance/next/prev）、24.5 预定义迭代器（reverse/insert/move/stream/streambuf）、24.6 流迭代器、24.7 range access |
-| 测试目录 | `tests/unit/iterator/`（15 个 TU / 80 个 TEST）；`tests/cxx14/iterator/`（8 个 TU / 28 个 TEST，含 1.1.9 的 2-TU 链接/ODR 用例与拷贝赋值用例）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（15 条负向用例）；跨模块断言见 `tests/integration/` |
-| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196）+ 1.1.9 声明与链接复核（task-222）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md`，1.1.8 复核报告见 `docs/验证/1.1.8/iterator.md`，1.1.9 复核报告见 `docs/验证/1.1.9/iterator.md` |
-| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196，P0 0 项）+ 1.1.9 声明与链接复核（task-222，P0 1 项：reverse_iterator/ostream_iterator C++14 档显式默认化拷贝赋值，消宿主 -Wdeprecated-copy；新增 2-TU 链接/ODR 用例、拷贝赋值用例与 2 条负向，新增契约行 #41–#44）**：契约 44 行（A 38 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 15 个 TU / 80 TEST；`tests/cxx14/iterator/` 8 个 TU / 28 TEST；回归 2 TU；负向 15 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
+| 测试目录 | `tests/unit/iterator/`（16 个 TU / 82 个 TEST；1.1.10 新增 C++98 成员-only range void/引用用例 1 个 TU / 2 TEST）；`tests/cxx14/iterator/`（10 个 TU / 34 个 TEST，含 1.1.9 的 2-TU 链接/ODR 用例与拷贝赋值用例、1.1.10 的 range 成员返回类型用例 3 TEST 与类型属性用例 3 TEST）；`tests/regression/iterator/`（2 个回归 TU：HUNT-R2-B-01、HUNT-EX-B9/B6）；`tests/negative/iterator/`（17 条负向用例；1.1.10 新增 #16/#17）；跨模块断言见 `tests/integration/` |
+| 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196）+ 1.1.9 声明与链接复核（task-222）+ 1.1.10 类型/成员/模板属性复核（task-242）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/iterator.md`，1.1.7 复核报告见 `docs/验证/1.1.7/iterator.md`，1.1.8 复核报告见 `docs/验证/1.1.8/iterator.md`，1.1.9 复核报告见 `docs/验证/1.1.9/iterator.md`，1.1.10 复核报告见 `docs/验证/1.1.10/iterator.md`；1.1.10 复核（task-242）新增 §15 |
+| 完成状态 | **B9+B6 改进交付（HUNT-EX-B9/B6）+ 1.1.6 属性族复核（task-113）+ 1.1.7 virtual/override/final 属性族复核（task-168）+ 1.1.8 对齐/TLS/标准属性复核（task-196，P0 0 项）+ 1.1.9 声明与链接复核（task-222，P0 1 项：reverse_iterator/ostream_iterator C++14 档显式默认化拷贝赋值，消宿主 -Wdeprecated-copy；新增 2-TU 链接/ODR 用例、拷贝赋值用例与 2 条负向，新增契约行 #41–#44）+ 1.1.10 类型/成员/模板属性复核（task-242，P0 1 项：成员-only range 在成员按值返回 void/不完整类型时的 begin/end/cbegin/cend/rbegin/rend/crbegin/crend 硬错误，改 C++11+ decltype 精确探针 + C++98 逗号兜底；新增契约行 #45–#46、2 条 C++14 负向 #16/#17、C++14 range 成员类型用例 3 TEST + 类型属性用例 3 TEST、C++98 unit 用例 2 TEST）**：契约 46 行（A 40 / B 3 / C 2 / D 1）；`tests/unit/iterator/` 16 个 TU / 82 TEST；`tests/cxx14/iterator/` 10 个 TU / 34 TEST；回归 2 TU；负向 17 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module iterator`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module iterator --gate` 输出为准 |
 
-**A/B/C/D 计数**：A 类 38 行、B 类 3 行、C 类 2 行、D 类 1 行（共 44 行；1.1.9 新增 #41–#44 均 A 类，其中 #44 附 B 类边界注记）。
+**A/B/C/D 计数**：A 类 40 行、B 类 3 行、C 类 2 行、D 类 1 行（共 46 行；1.1.9 新增 #41–#44 均 A 类，其中 #44 附 B 类边界注记；1.1.10 新增 #45–#46 均 A 类，各附 B 类边界注记）。
 
 ## 1. 接口契约表
 
@@ -68,6 +68,10 @@
 | 43 | `using 声明与无隐藏友元依赖（cxx14::size_t/ptrdiff_t 同实体；比较运算符为公开自由模板）` | A | [basic.lookup.qual]、[over.match.oper]、[iterator.requirements] | 仅以 `using ::std::size_t; using ::std::ptrdiff_t;` 两个指定 using 声明引入 cxx14 别名（与 std 同实体，无 `using namespace std`、无其它 std 名泄漏）；`cxx14::operator==` 等比较运算为命名空间作用域 inline 模板（无 hidden friend 依赖、无 friend 声明）；通用算法只经公开成员/自由运算符工作 | C++98 无 `[[...]]`/`= default` 等新语法；host std 互操作边界仍按 #38/#39/#40（B/A）；`using` 泄漏由负向 #15 锁定 | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, ComparisonOperatorTemplatesAreInlineAcrossTUs)`；`cxx14/iterator/iterator_cxx14_linkage_test.cpp:TEST(IteratorLinkage, GenericAlgorithmsUseOnlyPublicIteratorInterface)` | `[x]` |
 | 44 | `迭代器适配器拷贝赋值（reverse_iterator/ostream_iterator；C++11+ 显式默认化）` | A（B：C++98 隐式赋值载体 / 宿主诊断差异） | [reverse.iterator]、[ostream.iterator]、[class.copy.assign] | 同型拷贝赋值保持平凡、noexcept、逐成员语义（复制底层迭代器 / 流指针 + 分隔符串）；C++14 档显式 `operator=(const T&) = default` 消除宿主 GCC>=9/Clang `-Wdeprecated-copy`/`-Wdeprecated-copy-with-user-provided-copy`（`-Werror` 下消费方 `a = b` 编译失败）；1.1.5「拷贝构造非 noexcept」与 1.1.6 非 constexpr 面不变 | C++98 不声明该赋值：隐式逐成员赋值等价（平凡/noexcept/无该诊断）；GCC 6.4 亦为隐式赋值（无告警）；现代 libstdc++ 显式 `= default`；仅 C++11+ 声明（`CXX14_TT_CXX11`） | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_copy_assign_test.cpp:TEST(IteratorCxx14CopyAssign, ReverseIteratorAssignmentIsTrivialAndUsable)`；`...:TEST(IteratorCxx14CopyAssign, OstreamIteratorAssignmentCopiesStreamAndDelimiter)`；`...:TEST(IteratorCxx14CopyAssign, AllAdaptersAreCopyAssignableAndNothrow)` | `[x]` |
 
+| 45 | `begin/end/cbegin/cend/rbegin/rend/crbegin/crend 成员-only range 返回类型精确化（C++11+ decltype；C++98 兼容）` | A（B：C++98 档按值不完整/引用受限） | [iterator.range] 24.7、[expr.type]（decltype/逗号表达式）、[temp.deduct] SFINAE | 无对应嵌套 typedef 的成员-only range：返回类型取成员调用表达式类型，C++11+ 档用 `decltype(成员调用)`——保留引用、void 可探测、按值不完整类型在 decltype/SFINAE 探针中不触发硬错误（实际调用仍需完整类型）；成员返回 void 时 8 访问器可正常调用并回 `void`（comma-expression `(_expr,0)` 语义为 void）；缺成员/缺 typedef 仍 SFINAE 失败（无匹配）；嵌套 typedef 优先规则（#28–#31/B9）不变 | **B 边界（1.1.10）**：C++98 档无 decltype，表达式探测用 `sizeof((_expr, 0))` 逗号改写（void 可探测），返回类型仍用 `CXX14_TYPEOF`（GNU/Clang `__typeof__`）——成员返回引用时按 C 语义剥引用；成员按值返回不完整类型时 sizeof 探针无法成立（无匹配重载）；MSVC 无 C++98 模式（`CXX14_TT_CXX11=1`）走 decltype 档 | 不抛（探测不取值、不调用）；调用期成员异常透传 | O(1) | `cxx14/iterator/iterator_cxx14_range_access_member_types_test.cpp:TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid)`；`...:TEST(IteratorCxx14RangeMemberTypes, ReferenceMemberReturnsKeepReferenceAndValue)`；`...:TEST(IteratorCxx14RangeMemberTypes, NonRangeAndMissingMembersStaySfinaeFriendly)`；`unit/iterator/range_access_member_void_ref_test.cpp:TEST(RangeAccessMemberVoidRef, VoidMemberReturnsAreCallableInCxx98)`；`...:TEST(RangeAccessMemberVoidRef, ReferenceMemberReturnsAreValueUsableInCxx98)` | `[x]` |
+| 46 | `公开类型/适配器类型属性与数据成员属性（对拍 GCC 6.4）` | A（B：主模板 iterator_traits 聚合性/DR2408 SFINAE 既有边界） | [basic.types]、[class]、[class.prop]、[class.mem]、[iterator.traits]、[iterator.requirements] | 5 个标签类型 `is_empty`/`is_trivial`/`is_standard_layout`/`is_literal_type` 为真、非 `final`/非多态/无虚析构；9 个适配器类型 standard-layout、可拷贝构造/赋值、非 `final`/非多态/无虚析构；`reverse_iterator`/`move_iterator` 大小与对齐等于所存迭代器（无 over-aligned/`alignas`）；流/插入适配器对齐 ≤ 自然指针对齐；`istreambuf_iterator` 的 `mutable streambuf_type* _M_sbuf`/`mutable int_type _M_c` 使 const 迭代器的 `operator*() const`/`equal() const` 经 `_M_get() const` 缓存可用；`reverse_iterator::current` 保持 protected（派生可访问、外部拒绝见负向 #9/#10）；无变量模板/静态数据成员/类级 `final`/alignas | **B 边界**：主模板 `iterator_traits<T>` 纯转发无基类（GCC 6.4 C++14 为继承 `__iterator_traits` 的 DR2408 SFINAE-friendly 形态，见 §6-4/负向 #3）→ C++17 `is_aggregate<iterator_traits<vector::iterator>>` 我方=1/GCC 6.4=0（仅 C++17 可观察属性，C++14 目标不承诺）；`istream_iterator` 拷贝构造为隐式平凡/noexcept（1.1.6 结论，GCC 6.4 用户提供非平凡）；`is_literal_type`/`is_final` 的 C 类口径按 1.1.6/1.1.7 既有结论（不提供宿主方言扩展） | 不抛 | O(1) | `cxx14/iterator/iterator_cxx14_type_attributes_test.cpp:TEST(IteratorCxx14TypeAttributes, TagsAreEmptyTrivialStandardLayoutLiteral)`；`...:TEST(IteratorCxx14TypeAttributes, AdaptersKeepValueSemanticsTraits)`；`...:TEST(IteratorCxx14TypeAttributes, MutableCacheMembersKeepConstStreambufIteratorUsable)` | `[x]` |
+
+> 1.1.10 复核（task-242）：公开接口签名/语义无破坏性变更；新增 #45–#46 共 2 行（A 类，各附 B 类边界注记）与 2 条 C++14 负向（#16/#17）；新增 range 成员返回类型用例（3 TEST）、类型属性用例（3 TEST）与 C++98 unit 用例（2 TEST）；P0 1 项（#45）已修，详见 §15 与 `docs/验证/1.1.10/iterator.md`。
 > 1.1.9 复核（task-222）：公开接口签名/语义无破坏性变更；新增 #41–#44 共 4 行（A 类；#44 附 B 类边界注记）与 2 条负向（#14/#15）；2-TU 链接/ODR 用例见 `tests/cxx14/iterator/iterator_cxx14_linkage_test.cpp` + `iterator_cxx14_linkage_test_tu2.cpp`（`<stem>_test_*.cpp` 自动链接，不改 CMake）；P0 1 项（#44）已修，详见 §14 与 `docs/验证/1.1.9/iterator.md`。
 > 1.1.8 复核（task-196）：接口签名/语义/边界未变，本节 40 行定义保持；新增 C++14 对齐/TLS 用例（31 条 `// CONTRACT:` 标记）与 2 条负向，覆盖 #7–#21（#22 除外）、#23/#24、#28–#31、#35–#37、#39/#40，映射见 §13.4；负向清单见 §3 #12/#13。
 
@@ -76,7 +80,7 @@
 > **历史记录**：旧 `tests/unit/iterator/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module iterator`）。
 
-## 3. 负向测试清单（15 条，全部 PASS）
+## 3. 负向测试清单（17 条，全部 PASS）
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关） | 期望 |
 |---|---|---|---|---|
@@ -95,8 +99,10 @@
 | 13 | 1.1.8 对齐/TLS 不豁免流提取要求（C++14）：`alignas(64)` 字面类型无 `operator>>`，`istream_iterator<T>` 流构造必须失败（对齐只影响地址/布局，不改变 [istream.iterator] 可观察约束） | `neg_iterator_overaligned_stream_missing_extract.cpp` | `no match for\|no viable\|invalid operands\|no operator\|cannot convert` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 | 14 | 1.1.9/C 类默认实参边界：`advance(it, n)` 的 n 无默认实参（GCC 6.4 `bits/stl_iterator_base_funcs.h:194` 与 [iterator.operations] 仅 next/prev 默认 `__n=1`）；单参 `cxx14::advance(it)` 必须失败（不擅自添加默认实参） | `neg_iterator_advance_requires_count.cpp` | `no matching function\|too few arguments\|candidate expects\|requires [0-9]+ argument\|not enough arguments` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 | 15 | 1.1.9/A 类可见性：`<cxx14/iterator/iterator.hpp>` 仅以两个指定 using 声明引入 `cxx14::size_t`/`ptrdiff_t`，不得 `using namespace std` 或把其它 std 名漏入全局命名空间（非限定 `iterator_traits` 必须失败） | `neg_iterator_global_std_leak.cpp` | `no template named\|was not declared\|unknown type name\|does not name a type\|no member named\|not a member of\|undeclared identifier` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
+| 16 | 1.1.10/A 类（#45）：成员-only range 的 `begin()/end()` 按值返回**不完整类型**时，`cxx14::begin/end` 在访问器调用处必须编译失败（C++11+ decltype 精确探针下按值不完整类型不可求值；逗号+sizeof 旧探针会假命中后产生另一形态硬错误） | `neg_range_access_member_incomplete_begin.cpp` | `incomplete` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
+| 17 | 1.1.10/A 类（#45）：成员 `rbegin()/rend()` 按值返回**不完整类型**时，`cxx14::rbegin/rend` 同样在访问器调用处编译失败（与 #16 对称，覆盖反向四访问器） | `neg_range_access_member_incomplete_rbegin.cpp` | `incomplete` | 编译失败（`NEG-LINE` 定位；`// NEG-STD: c++14`） |
 
-运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → **15/15 PASS**（g++ 15.2.0 与 clang++ 22.1.2 均 PASS；#12/#13 为 1.1.8 新增，#14/#15 为 1.1.9 新增）。
+运行：`python3 tools/run_negative_tests.py --repo . --module iterator` → **17/17 PASS**（g++ 15.2.0 与 clang++ 22.1.2 均 PASS；#12/#13 为 1.1.8 新增，#14/#15 为 1.1.9 新增，#16/#17 为 1.1.10 新增）。
 
 ## 4. 覆盖率记录（lcov 门禁口径，纯 C++98 单一标准）
 
@@ -203,15 +209,19 @@
 
 14. **迭代器适配器显式默认拷贝赋值（`-Wdeprecated-copy` 修复，1.1.9，A + B 边界）**：`reverse_iterator`/`ostream_iterator` 保留用户提供的同型拷贝构造（1.1.5：拷贝构造非 noexcept、非平凡），C++14 档曾沿用隐式拷贝赋值；宿主 GCC>=9/Clang 的 `-Wdeprecated-copy`（Clang 为 `-Wdeprecated-copy-with-user-provided-copy`）在消费方 `a = b` 且 `-Werror` 时导致编译失败。1.1.9 在 C++11+ 档显式 `operator=(const T&) = default`（`CXX14_TT_CXX11` 守卫）：赋值侧保持平凡/noexcept/逐成员语义（与 GCC 6.4 隐式赋值一致），告警消失；C++98 不声明（隐式赋值等价、无该诊断）。证据：`cxx14/iterator/iterator_cxx14_copy_assign_test.cpp`（3 TEST，两编译器严格档）+ `unit/iterator/special_members_test.cpp`（C++98 ostream 赋值运行用例）+ 负向 #14/#15；详见 §14 与 `docs/验证/1.1.9/iterator.md`。
 
+15. **成员-only range 的返回类型精确化（1.1.10，P0 修复；A + C++98 B 边界）**：1.1.9 及更早，成员-only range 的 8 个访问器（`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`）用 `sizeof(表达式)` 做成员探测、`CXX14_TYPEOF` 取返回类型。C++98 档 `sizeof((*ptr).begin())` 在成员返回 `void` 时 `sizeof(void)` 硬失败（即便调用合法），成员按值返回不完整类型时也无法探测；C++11+ 档 `__typeof__` 按 C 语义剥引用（如 `int*&` → `int*`），且不完整按值返回在探测/返回类型处行为偏离 [iterator.range] 的 `decltype(c.begin())`。1.1.10 改为：C++11+ 档（含 MSVC）成员探测用尾置返回 `decltype(_expr)` 包 `__range_probe_yes_of`（表达式必须是 decltype 直接操作数，见 [expr.call]；任意类型含 void/引用/不完整均恒等命中，非法表达式 SFINAE 落省略号重载），返回类型用 `decltype(成员调用)`——保留引用、void 可探测、按值不完整类型仅在 decltype/SFINAE 探针可用（实际调用仍受标准完整性限制）、GCC 6.4 `bits/range_access.h:39-58` 同形 `decltype`；C++98 档表达式探测改 `sizeof((_expr, 0))` 逗号改写（void 合法），返回类型仍 `CXX14_TYPEOF`（`__typeof__` 剥引用/按值不完整不支持的 B 边界如实登记）。嵌套 typedef 优先规则（§6-13/B9）、数组/valarray 特化、缺成员 SFINAE 均不变。证据：`iterator_cxx14_range_access_member_types_test.cpp`（3 TEST：void/不完整/引用/typedef 优先/非 range SFINAE）、`unit/iterator/range_access_member_void_ref_test.cpp`（C++98 2 TEST）、负向 #16/#17、探针 `edge_probe`/`edge98`/`g64_edge`（GCC 6.4 对拍；详见 §15 与 `docs/验证/1.1.10/iterator.md`）。
+16. **类型/成员/模板属性复核（1.1.10，task-242；A + B 注记）**：逐公开类型对照 GCC 6.4 与 C++14 条款核对 `is_empty`/`is_trivial`/`is_standard_layout`/`is_literal_type`/`is_final`/`is_polymorphic`/`has_virtual_destructor` 与数据成员/访问控制/模板默认实参/SFINAE/偏特化/实例化：5 个标签为空、trivial、standard-layout、literal、非 final/非多态/无虚析构；9 个适配器 standard-layout、可拷贝构造/赋值、非 final/非多态/无虚析构；`reverse_iterator`/`move_iterator` 大小=对齐=`sizeof(int*)`/`alignof(int*)`（单成员，无 `alignas`/over-aligned）；`istreambuf_iterator` 私有 `mutable streambuf_type* _M_sbuf; mutable int_type _M_c;`（GCC 6.4 `bits/streambuf_iterator.h:89/97/98` 同形）使 const 迭代器 `operator*() const`/`equal() const` 经 `_M_get() const` 可用（`iterator.hpp:1681-1758`），`ostream_iterator`/`istream_iterator` 成员为 private；`reverse_iterator::current` protected（GCC 6.4 `bits/stl_iterator.h:97` 同）；无变量模板、无静态数据成员类外定义、无 extern template/显式实例化/`final`/friend/匿名命名空间（1.1.9 复核保持）。**B 注记**：① 主模板 `iterator_traits<T>` 纯转发（DR2408 SFINAE-friendly 为既有 B，见 §6-4）→ C++17 `is_aggregate<iterator_traits<vector::iterator>>` 我方=1 / GCC 6.4=0（GCC 主模板继承 `__iterator_traits`），仅 C++17 可观察属性、C++14 目标不承诺，不改实现；② `istream_iterator` 拷贝构造为隐式平凡/noexcept（1.1.6 结论；GCC 6.4 为用户提供非平凡），1.1.10 不回退；③ `is_literal_type`/`is_final` 的 C 类口径与 1.1.6/1.1.7 既有结论一致。证据：`iterator_cxx14_type_attributes_test.cpp`（3 TEST：标签/适配器 traits、`static_assert`、mutable 缓存运行行为）、探针 `trait_probe`/`aggr_probe`（GCC 6.4 对拍；详见 §15 与报告）。
+
 ## 7. 验收核对清单
 
-- [x] 所有公开接口在本文件有行（44 行：A 38 / B 3 / C 2 / D 1）
+- [x] 所有公开接口在本文件有行（46 行：A 40 / B 3 / C 2 / D 1）
 - [x] 每行有标准条款、语义/边界、测试证据（gtest / 负向 / 回归）
-- [x] `tests/unit/iterator/` 15 个 TU / 80 个 gtest 用例全绿；`tests/cxx14/iterator/` 8 个 TU / 28 个 TEST（1.1.9 复核，两编译器 PASS；历史 2026-12-11 `ctest -L cxx14_module_iterator` 9/9 PASS）
+- [x] `tests/unit/iterator/` 16 个 TU / 82 个 gtest 用例全绿；`tests/cxx14/iterator/` 10 个 TU / 34 个 TEST（1.1.10 复核，两编译器严格档 PASS；`ctest -L cxx14_module_iterator` 28/28 PASS）
 - [x] 回归 `tests/regression/iterator/` 2 个 TU（HUNT-R2-B-01、HUNT-EX-B9/B6）全绿
-- [x] 负向 15/15 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增；#12/#13 为 1.1.8 新增；#14/#15 为 1.1.9 新增）
+- [x] 负向 17/17 PASS（措辞无关正则；#6 已按 B9 修复后的边界更新；#8–#11 为 1.1.7 新增；#12/#13 为 1.1.8 新增；#14/#15 为 1.1.9 新增；#16/#17 为 1.1.10 新增）
 - [x] 1.1.8 对齐/TLS/标准属性复核（task-196）：`iterator.hpp` 零修改（2208 行；无原始存储分配、无 TLS 载体、无标准属性消费点）；新增 C++14 over-aligned/TLS 用例与 2 条负向；多标准头 10/10、i386/64 ABI 探针 4/4、独立 CMake/Ninja 构建 ctest 21/21 PASS；对照见 §13
 - [x] 1.1.9 声明与链接复核（task-222）：`iterator.hpp` +24 行（2232 行；两处 `operator=(const T&) = default`）；2-TU 链接/ODR 用例 1 个目标（4 TEST，含跨 TU 地址一致/默认实参/仅公开接口）；新增 C++14 拷贝赋值用例（3 TEST）与 C++98 unit ostream 赋值用例；负向 15/15（+2）；多标准头 10/10、nm 强符号探针、独立 CMake/Ninja 构建 ctest 见 §14 与 `docs/验证/1.1.9/iterator.md`
+- [x] 1.1.10 类型/成员/模板属性复核（task-242）：`iterator.hpp` +18 行（2250 行；C++11+ range access decltype 精确探针 + C++98 逗号兜底）；新增契约行 #45–#46（A 类+各附 B 注记）、C++14 用例 2 文件 6 TEST、C++98 unit 用例 1 文件 2 TEST、负向 2 条（#16/#17）；两编译器严格档 56/56、负向 17/17、独立 CMake/Ninja ctest 28/28、契约/纯净度/许可/测试 include 门禁 PASS；见 §15 与 `docs/验证/1.1.10/iterator.md`
 - [x] 覆盖率 gate PASS（`coverage_report.py --module iterator --gate` 输出为准）
 - [x] `test_purity.py --module iterator --gate` PASS
 - [x] B9/B6 公开 API 与消费方用法写入 §6-12/§6-13；契约对账
@@ -412,3 +422,54 @@
 - **C++98**：`= default` 不声明；隐式逐成员赋值等价（平凡/noexcept/无 `-Wdeprecated-copy`）；`CXX14_TT_CXX11` 为平台头宏，测试不直接使用（纯度 R14=0）。
 - **宿主诊断差异**：GCC>=9/Clang 警告宿主实现细节；显式默认化后两编译器严格档均 0 告警；不保证其它编译器（未在三机跑）。
 - **并发编辑**：首轮（2026-12-22）期间 `container`/`functional` 等 worker 并发改动曾短暂使 C++98 严格档 unit 编译失败（`detail/container/functional_hash.hpp` 缺 `CXX14_TT_CXX11` 守卫）；对方 18:07:40 修复后本模块 15/15 unit 重跑通过，本模块未碰该文件。2026-12-23 工作区重建后全量重跑，15/15 unit 一次通过、无并发失败。
+
+## 15. 1.1.10 复核：类型/成员/模板属性（task-242；worker `w118b-6`）
+
+- 目标：按 `docs/1.1.10计划书.md` 与 `接口属性审查范围.md` §7，审计 `iterator.hpp` 公开类型/成员/模板属性（数据成员属性、trivial/standard-layout/aggregate、类级 `final`、变量模板、模板参数/默认实参/SFINAE/偏特化/实例化）；P0 修复 + 正负测试，P1 登记 B（适用时），P2 契约/报告。
+- 写域：`include/cxx14/iterator/**`、`tests/{cxx14,unit,negative}/iterator/**`、`docs/test-contract/iterator.md`、`docs/验证/1.1.10/iterator.md`；未改其它模块头与共享平台头。基线 `b591ff97`（1.1.9 发布），工作快照 HEAD `c64f4bf7`，分支 `ver1110/integration`。
+
+### 15.1 审计结论（P0 1 项已修；B/C 见下）
+
+| 序 | 发现 | 等级 | 处置 |
+|---|---|---|---|
+| 1 | 成员-only range 的 8 个访问器（`begin/end/cbegin/cend/rbegin/rend/crbegin/crend`）：C++98 档表达式探针 `sizeof((_expr,0))` 对成员返回 `void` 报 `invalid use of void expression`，使合法调用硬错误（即便 `decltype` 档无法表达；C++11+ 旧实现用 `CXX14_TYPEOF`（`__typeof__`）→ 返回引用按 C 语义剥引用、成员按值返回不完整类型时在探测/返回类型处偏离 [iterator.range] `decltype`） | **P0**（[iterator.range]/[expr.type]/[temp.deduct]；GCC 6.4 可编译） | 已修：C++11+ 档（含 MSVC）探针改尾置返回 `decltype(_expr)` 包 `__range_probe_yes_of`（表达式须为 decltype 直接操作数；void/引用/不完整恒等命中，非法表达式 SFINAE 落 `...` 重载），返回类型用 `decltype(成员调用)`；C++98 档表达式探针改 `sizeof((_expr, 0))` 逗号改写（void 合法），返回类型仍 `CXX14_TYPEOF`（剥引用/按值不完整不支持的 B 边界如实登记） |
+| 2 | 数据成员属性/访问控制/对齐：`reverse_iterator::current` protected 单成员；`move_iterator::current` protected；`istream_iterator` 私有 `_M_stream/_M_value/_M_ok`；`ostream_iterator` 私有 `_M_stream/_M_string`；`istreambuf_iterator` 私有 `mutable streambuf_type* _M_sbuf; mutable int_type _M_c;`（GCC 6.4 同形）——`const` 迭代器 `operator*() const`/`equal() const` 经 `_M_get() const` 缓存可用；`reverse_iterator`/`move_iterator` sizeof=alignof=所存迭代器，无 over-aligned/`alignas` | 无问题（对拍 GCC 6.4 一致） | 增测试锁定（#46）；负向 #9/#10 继续锁定 protected 不可外部访问 |
+| 3 | 类型属性：5 个标签为空/trivial/standard-layout/literal/非 final/非多态/无虚析构；9 个适配器 standard-layout/可拷贝构造赋值/非 final/非多态/无虚析构 | 无问题 | 增测试锁定（#46）；逐项对拍 GCC 6.4 探针（`trait_probe`）一致 |
+| 4 | 模板属性：无变量模板、无静态数据成员、无类级 `final`、无 `extern template`/显式实例化/偏特化新增、无 `friend`/匿名命名空间；默认实参仅 `next/prev(__n=1)` 等既有；SFINAE 仅 range 访问器（与 #6/#28–#31 一致） | 无问题 | 1.1.9 复核结论保持；本轮增 range 成员类型 SFAINE 用例（#45） |
+| 5 | 主模板 `iterator_traits<T>` 纯转发无基类（DR2408 非 SFINAE-friendly）vs GCC 6.4 继承 `__iterator_traits`；仅 C++17 `is_aggregate<iterator_traits<vector::iterator>>` 可观察（我方 1 / GCC 0） | 既有 B（§6-4/#6 负向 #3），非 C++14 目标；1.1.10 不回退 | B 注记写入 §6-16① 与 #46 边界列；不改实现 |
+| 6 | `istream_iterator` 用户拷贝构造缺失导致隐式平凡/noexcept 拷贝构造（GCC 6.4 为用户提供非平凡） | 既有 B（1.1.6 结论） | 不回退；B 注记写入 §6-16② |
+| 7 | `is_literal_type`/`is_final` 等 C 类项宿主方言口径 | 既有 C（1.1.6/1.1.7） | 保持；不新增宿主 trait |
+
+**P0/P1/P2 汇总**：P0=1（已修）；P1=0 新增 B（复核既有 B 2 项并写入注记）；P2=新契约行 #45–#46、3 个正向测试文件（C++14 2 文件 6 TEST、C++98 unit 1 文件 2 TEST）+ 2 条 C++14 负向（#16/#17）、契约与报告同步。
+
+### 15.2 本模块改动（写域内）
+
+- `include/cxx14/iterator/iterator.hpp`：2250 行（较 1.1.9 的 2232 行 +18 行净增；`git diff --stat` 64 行变更）。头注 73–74 行说明 `CXX14_TT_CXX11`/`CXX14_TYPEOF` 在 range access 的两档；range access 章注释 1860–1900 行；`struct __range_probe_yes_of`（1907 行起）；探针宏 `CXX14_ITERATOR_RANGE_PROBE`（1923–1940 行，`#if CXX14_TT_CXX11` decltype 尾置版本 / C++98 `sizeof((_expr, 0))` 版本）；结果宏 `CXX14_ITERATOR_RANGE_RESULT_TYPE`（1934/1946 行）；8 个成员探针与 typedef 链（1950–2029 行）。C++98 语义保持（仅 void 成员由硬错误修正为合法）。
+- 新测试：`tests/cxx14/iterator/iterator_cxx14_range_access_member_types_test.cpp`（3 TEST）、`tests/cxx14/iterator/iterator_cxx14_type_attributes_test.cpp`（3 TEST）、`tests/unit/iterator/range_access_member_void_ref_test.cpp`（C++98，2 TEST）、`tests/negative/iterator/neg_range_access_member_incomplete_begin.cpp`（#16）、`tests/negative/iterator/neg_range_access_member_incomplete_rbegin.cpp`（#17）。
+- 契约：§0 计数/完成状态、§1 #45–#46 与 1.1.10 复核注、§3 增至 17 条、§6 第 15–16 条、§7 清单、本节 §15。
+
+### 15.3 新测试 → 契约行覆盖映射
+
+| 契约行 | 用例/负向 |
+|---|---|
+| #45 | `cxx14/iterator/iterator_cxx14_range_access_member_types_test.cpp:TEST(IteratorCxx14RangeMemberTypes, VoidMemberReturnsAreCallableAndVoid / ReferenceMemberReturnsKeepReferenceAndValue / NonRangeAndMissingMembersStaySfinaeFriendly)`；`unit/iterator/range_access_member_void_ref_test.cpp:TEST(RangeAccessMemberVoidRef, VoidMemberReturnsAreCallableInCxx98 / ReferenceMemberReturnsAreValueUsableInCxx98)`；负向 #16/#17 |
+| #46 | `cxx14/iterator/iterator_cxx14_type_attributes_test.cpp:TEST(IteratorCxx14TypeAttributes, TagsAreEmptyTrivialStandardLayoutLiteral / AdaptersKeepValueSemanticsTraits / MutableCacheMembersKeepConstStreambufIteratorUsable)`（另标 #26/#37） |
+
+### 15.4 真实验证（2026-12-24，本机；独立路径 `/home/wpx/桌面/tmp/cxx14-110-audit-iter`）
+
+- 严格档直编（g++ 15.2.0 / clang++ 22.1.2；C++14 TU：`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include` + googletest 静态库；C++98 unit TU：`-std=c++98` 同严格档）：iterator 模块 cxx14 10 TU / 34 TEST、unit 16 TU / 82 TEST、regression 2 TU / 6 TEST，两编译器共 **56/56 TU PASS**（含新增 4 C++14/unit TU 全绿，0 告警）。
+- 负向：`python3 tools/run_negative_tests.py --repo . --module iterator --cxx g++` = **17/17 PASS**；`--cxx clang++` = **17/17 PASS**（#16/#17 实际 rc=1 且报错行=NEG-LINE，原因 `incomplete`）。
+- 契约：`python3 tools/check_contract_refs.py --repo . --module iterator` = **5/5 PASS**（A/B 接口契约行 43 条：A 40 / B 3；契约标记 208 个 / 18 文件；无幽灵标记）。
+- 纯净度：`python3 tools/test_purity.py --repo . --module iterator --gate` = **16/16 PASS**（R1–R16 全 0）；`check_test_includes.py --repo .` PASS（1555 条 cxx14 include，0 条 detail/细粒度 include）；`check_license_headers.py --repo .` total=1248 bad=0；`layer_guard.py --repo . --gate` PASS（162 头、违规 0）；`platform_guard.py --repo . --gate` 10/10 PASS。
+- 独立 CMake/Ninja：`cmake -S . -B /home/wpx/桌面/tmp/cxx14-1110-build-w118b6 -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCXX14_ENABLE_API_GUARD=ON -DCXX14_ENABLE_INFRA_TESTS=ON -DCXX14_ENABLE_CXX14_TESTS=AUTO` rc=0；构建 28 个 iterator 目标（63 steps）rc=0；`ctest -L cxx14_module_iterator -j2` = **28/28 PASS**（10 cxx14 + 16 unit + 2 regression）。
+- 多标准头：`iterator.hpp` 最小 TU 在 C++98/11/14/17/20 × g++/clang++（`-O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -fsyntax-only`）**10/10 PASS**。
+- ODR/符号探针：新增测试二进制 `nm -C --defined-only`：`cxx14::` 全局强符号（`T/D/B`）=0；g++ type_attributes 二进制仅 8 个匿名命名空间测试辅助函数的局部 `t` 符号（非头文件导出）；`-O0` 最小 TU 的 `cxx14::begin` 为弱符号（g++/clang++ 各 1）——头文件仍全内联/模板，无新增强符号。
+- GCC 6.4 基准对拍（`third_party/gcc-6.4/include/c++/6`，以本机 g++/clang++ 源码级对照与编译探针）：`trait_probe`（标签/适配器/类 5 项属性逐类型对比，仅 `istream_iterator` 拷贝构造既有 B 差异）；`aggr_probe`（C++14 下 GCC 6.4 `iterator_traits` 主模板继承 `__iterator_traits` 而 `is_aggregate` 仅 C++17 可观察，作 B 注记）；`edge_probe`/`edge98`/`g64_edge`（void/引用/不完整成员返回，修复后与 GCC 6.4 可编译性一致；C++98 引用剥除差异归 B 边界）。
+- `git diff --check`：本模块文件 rc=0。
+
+### 15.5 残留风险与边界、未执行声明
+
+- **未执行**：三机真实环境（Win11/MSVC x64/x86、macOS clang、CentOS 6 GCC 4.8）；GCC 6.4 实机编译/运行（仅源码对照 + 宿主编译器编 GCC 6.4 头探针）；覆盖率门禁（`coverage_report.py` 未跑，本轮无新增库接口）；全量 ctest（仅 `-L cxx14_module_iterator`，其余模块由并发 worker/lead 验证）。
+- **C++98 档 B 边界**：成员-only range 成员返回引用时 `CXX14_TYPEOF`（`__typeof__`）按 C 语义剥引用；成员按值返回不完整类型时 `sizeof((_expr,0))` 探针无法成立（无匹配重载）。均不承诺为 C++14 目标；MSVC 无 C++98 模式，走 C++11+ decltype 档（本地未跑 MSVC）。
+- **并发编辑**：工作树同时含其它 1.1.10 worker 的改动（`concurrency/mutex.hpp`、`functional/*`、`detail/container/adaptor_ctor_pass.hpp`、`type_traits` 测试等）；本模块严格档/ctest 全部通过基于快照 HEAD `c64f4bf7` 的共享头；本模块未改这些文件。
+- **既有未决**：主模板 `iterator_traits` 的 DR2408 SFINAE 边界（#6 负向 #3）与 `istream_iterator` 拷贝构造差异（1.1.6）保持不回归，见 §6-16。

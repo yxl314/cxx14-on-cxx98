@@ -132,6 +132,13 @@ template<typename _Key, typename _Tp,
       : comp(__c) { }
 
     public:
+      // 1.1.10 P0：C++14 [map.overview] 的 value_compare 说明与 GCC 6.4
+      // bits/stl_map.h:114-127（经 binary_function 基类）提供三个参数/结果别名；
+      // 本库按 C++14 公开面直接给出 typedef，不引入 binary_function 基类。
+      typedef value_type first_argument_type;
+      typedef value_type second_argument_type;
+      typedef bool result_type;
+
       bool operator()(const value_type& __x, const value_type& __y) const
       { return comp(__x.first, __y.first); }
     };

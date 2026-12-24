@@ -299,6 +299,18 @@ const error_category &generic_category() CXX14_DETAIL_NOEXCEPT;
 
 error_code make_error_code(errc::_enum) CXX14_DETAIL_NOEXCEPT;
 
+/* 1.1.10（P0）：GCC 6.4 `<system_error>:131/196` 提供的是 `make_error_code(errc)`
+   （实参是 scoped enum 类型本身；C++14 的 `errc{}`/`errc()` 值初始化为 0）。
+   本库 `errc` 为 `struct errc { enum _enum {...}; }` 模拟，`errc{}` 是合法聚合
+   值初始化；只提供 `errc::_enum` 重载会使模板构造/赋值体内的
+   `make_error_condition(__e)`/`make_error_code(__e)` 在 `_ErrorConditionEnum = errc`
+   时硬错（`error_condition ec = errc{};`、`ec = errc{}`、`make_error_condition(errc{})`、
+   `make_error_code(errc{})` 全部无法编译），比 GCC 6.4/std 严格。补同形 `errc` 重载：
+   `errc` 为空聚合，唯一可构造值对应参考实现的 `static_cast<int>(errc{}) == 0`，
+   故返回 `(0, generic_category())`。`is_error_code_enum<errc>` 保持 false，
+   `error_code ec = errc{}`/`error_code(errc{})` 仍被拒（与 GCC 6.4/std 一致）。 */
+error_code make_error_code(errc) CXX14_DETAIL_NOEXCEPT;
+
 namespace detail
 {
 namespace error
@@ -401,6 +413,12 @@ inline error_code
 make_error_code(errc::_enum __e) CXX14_DETAIL_NOEXCEPT
 { return error_code(static_cast<int>(__e), generic_category()); }
 
+/* 1.1.10（P0）见前向声明处注释：补 GCC 6.4 `<system_error>:196-197` 的 `errc`
+   重载；`errc` 是空聚合，值初始化值 0。 */
+inline error_code
+make_error_code(errc) CXX14_DETAIL_NOEXCEPT
+{ return error_code(0, generic_category()); }
+
 inline bool
 operator<(const error_code &__lhs, const error_code &__rhs) CXX14_DETAIL_NOEXCEPT
 {
@@ -415,6 +433,9 @@ operator<<(::std::basic_ostream<_CharT, _Traits> &__os, const error_code &__e)
 { return (__os << __e.category().name() << ':' << __e.value()); }
 
 error_condition make_error_condition(errc::_enum) CXX14_DETAIL_NOEXCEPT;
+
+/* 1.1.10（P0）：与 make_error_code(errc) 同因；GCC 6.4 `<system_error>:212/270`。 */
+error_condition make_error_condition(errc) CXX14_DETAIL_NOEXCEPT;
 
 // Portable error identification
 struct error_condition
@@ -477,6 +498,12 @@ struct error_condition
 inline error_condition
 make_error_condition(errc::_enum __e) CXX14_DETAIL_NOEXCEPT
 { return error_condition(static_cast<int>(__e), generic_category()); }
+
+/* 1.1.10（P0）见前向声明处注释：补 GCC 6.4 `<system_error>:270-271` 的 `errc`
+   重载；`errc` 是空聚合，值初始化值 0。 */
+inline error_condition
+make_error_condition(errc) CXX14_DETAIL_NOEXCEPT
+{ return error_condition(0, generic_category()); }
 
 inline bool
 operator<(const error_condition &__lhs,

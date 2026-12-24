@@ -356,9 +356,15 @@ class __normal_iterator
 	typedef typename _Traits::reference reference;
 	typedef typename _Traits::pointer pointer;
 
-	__normal_iterator() : _M_current(_Iterator()) {}
+	// 1.1.10 P0：GCC 6.4 bits/stl_iterator.h:773-778 的 default/explicit 构造
+	// 带 _GLIBCXX_CONSTEXPR（C++11+ 即 constexpr），使 vector<int>::iterator
+	// 为字面类型；转换构造保持非 constexpr（与 GCC 6.4 一致）。
+	CXX14_DETAIL_CONSTEXPR __normal_iterator() : _M_current(_Iterator()) {}
 
-	explicit __normal_iterator(const _Iterator &__i) : _M_current(__i) {}
+	CXX14_DETAIL_CONSTEXPR explicit __normal_iterator(const _Iterator &__i)
+		: _M_current(__i)
+	{
+	}
 
 	// 允许 iterator -> const_iterator 的隐式转换（GCC 同名转换构造）。
 	template <typename _Iter>
@@ -502,9 +508,14 @@ class __normal_iterator<const _Tp *, _Container>
 	typedef typename _Traits::reference reference;
 	typedef typename _Traits::pointer pointer;
 
-	__normal_iterator() : _M_current(0) {}
+	// 1.1.10 P0：与主模板一致，const 指针特化的 default/explicit 构造为
+	// constexpr（GCC 6.4 __normal_iterator 单一类模板，const_iterator 同享）。
+	CXX14_DETAIL_CONSTEXPR __normal_iterator() : _M_current(0) {}
 
-	explicit __normal_iterator(const _Tp *__i) : _M_current(__i) {}
+	CXX14_DETAIL_CONSTEXPR explicit __normal_iterator(const _Tp *__i)
+		: _M_current(__i)
+	{
+	}
 
 	// iterator -> const_iterator 的隐式转换。
 	__normal_iterator(const __normal_iterator<_Tp *, _Container> &__i)

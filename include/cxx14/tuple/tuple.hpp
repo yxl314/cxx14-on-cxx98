@@ -156,10 +156,110 @@ namespace detail
  * 实参 __tuple_ctor_pass() 填充，越权调用里的 0/指针/整数不能转换为空类 ->
  * 重载不可行（与 std 同样拒绝）；约束不满足时 enable_if<false, ...>::type
  * 仍缺失，在模板实参替换阶段 SFINAE 掉（GCC 4.8/15、Clang 的 C++98 档实测，
- * 见 docs/验证/1.1.3/tuple.md）。 */
+ * 见 docs/验证/1.1.3/tuple.md）。
+ *
+ * 1.1.10 P0（task-246）：默认构造显式化。空类默认构造公开时，C++14 下调用
+ * 实参 `{}` 空花括号会值初始化该形参（`tuple<int>(1, {})`、
+ * `tuple_cat(t, {})` 等越权形态被接受）；改为 `explicit __tuple_ctor_pass()` 后
+ * 默认实参处的直接初始化 `detail::__tuple_ctor_pass()` 仍合法，但函数实参
+ * `{}`（复制列表初始化）不参与显式默认构造，越权形态被拒（与 C++14 / GCC 6.4
+ * 的 `tuple(int, ...)` 元数检查、`tuple_cat` 元数检查一致）。 */
 struct __tuple_ctor_pass
 {
+    explicit CXX14_DETAIL_CONSTEXPR __tuple_ctor_pass() {}
 };
+
+#if CXX14_TT_CXX11
+/* 1.1.10 P0（task-246）：tuple 主模板默认构造的 C++14 参与约束。
+   GCC 6.4 <tuple>:555-598 的 `_TC2` 用两个默认模板实参版本约束零参构造：
+   全部元素隐式默认可构造时给隐式版本；全部可默认构造但至少一个仅显式时给
+   explicit 版本（`tuple<NoDef>` / `tuple<int&>` 不再声称可默认构造）。
+   C++98 无函数模板默认模板实参（且旧 Clang 对默认实参实例化错误按硬错处理，
+   见契约 K7-B），故约束仅在 `CXX14_TT_CXX11` 档生效，C++98 档保持无约束
+   默认构造并登记 B 分档。
+
+   隐式默认可构造探针与 GCC 6.4 `__is_implicitly_default_constructible`
+   （type_traits:1365-1403）同形：`__helper<const _Up&>({})` 以 `{}` 复制
+   列表初始化 `const _Up&` 形参，仅隐式默认构造可通过；显式默认构造在替换
+   阶段失败、回落到 `__test(...)`。 */
+struct __tuple_implicit_default_probe
+{
+    template <typename _Up>
+    static void __helper(const _Up &);
+
+    template <typename _Up>
+    static true_type __test(const _Up &,
+                            decltype(__helper<const _Up &>({})) * = 0);
+
+    static false_type __test(...);
+};
+
+template <typename _Tp, bool = is_default_constructible<_Tp>::value>
+struct __tuple_implicitly_default_constructible : false_type
+{
+};
+
+template <typename _Tp>
+struct __tuple_implicitly_default_constructible<_Tp, true>
+    : decltype(__tuple_implicit_default_probe::__test(declval<_Tp>()))
+{
+};
+
+template <typename _T0, typename _T1, typename _T2, typename _T3,
+          typename _T4, typename _T5, typename _T6, typename _T7>
+struct __tuple_all_default_constructible
+    : integral_constant<bool,
+          is_default_constructible<_T0>::value &&
+              is_default_constructible<_T1>::value &&
+              is_default_constructible<_T2>::value &&
+              is_default_constructible<_T3>::value &&
+              is_default_constructible<_T4>::value &&
+              is_default_constructible<_T5>::value &&
+              is_default_constructible<_T6>::value &&
+              is_default_constructible<_T7>::value>
+{
+};
+
+template <typename _T0, typename _T1, typename _T2, typename _T3,
+          typename _T4, typename _T5, typename _T6, typename _T7>
+struct __tuple_all_implicitly_default_constructible
+    : integral_constant<bool,
+          __tuple_implicitly_default_constructible<_T0>::value &&
+              __tuple_implicitly_default_constructible<_T1>::value &&
+              __tuple_implicitly_default_constructible<_T2>::value &&
+              __tuple_implicitly_default_constructible<_T3>::value &&
+              __tuple_implicitly_default_constructible<_T4>::value &&
+              __tuple_implicitly_default_constructible<_T5>::value &&
+              __tuple_implicitly_default_constructible<_T6>::value &&
+              __tuple_implicitly_default_constructible<_T7>::value>
+{
+};
+
+/* 默认构造约束判定包装：以函数模板形参 `_Dummy` 作为依赖源，使类模板实例化
+   时不立即求值 `enable_if`（GCC 6.4 `_TC2<_Dummy>` 同因：零参构造参与约束
+   必须延迟到重载决议/替换时）。 */
+template <typename _Dummy, typename _T0, typename _T1, typename _T2,
+          typename _T3, typename _T4, typename _T5, typename _T6,
+          typename _T7>
+struct __tuple_default_ctor_implicit_ok
+    : __tuple_all_implicitly_default_constructible<
+          _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>
+{
+};
+
+template <typename _Dummy, typename _T0, typename _T1, typename _T2,
+          typename _T3, typename _T4, typename _T5, typename _T6,
+          typename _T7>
+struct __tuple_default_ctor_explicit_ok
+    : integral_constant<
+          bool,
+          __tuple_all_default_constructible<_T0, _T1, _T2, _T3, _T4, _T5,
+                                            _T6, _T7>::value &&
+              !__tuple_all_implicitly_default_constructible<
+                  _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value>
+{
+};
+#endif
 
 /* 形参类型：一般元素 const&，引用元素按引用（C++98 无引用折叠）。
    与变参模块 construct_param / 旧 detail/tuple.hpp 同因同治。 */
@@ -2024,15 +2124,29 @@ public:
     CXX14_DETAIL_CONSTEXPR tuple(const tuple&) = default;
 #endif
     // GCC: constexpr tuple() : _Inherited() { }
-    // HUNT-R2-E-02 边界（B 类）：C++14 默认构造按 is_default_constructible<
-    // _Elements> 约束参与（GCC 6.4 _TC2），C++98 无法表达：
-    //   * 函数模板默认模板实参是 C++11 特性，不能给 tuple() 写 enable_if；
-    //   * 退化为「类类型形参默认实参」时，条件为假的默认实参表达式不合法，
-    //     GCC 在 __is_constructible 探针里按不可行处理，但 Clang 按标准把
-    //     默认实参实例化错误判为**硬错误**（非立即上下文）→ 不可移植。
-    // 故保持无约束默认构造（is_default_constructible<tuple<NoDef>> 仍为 1，
-    // 与 std 的 0 不一致），契约需登记该 B 边界。
+    // 1.1.10 P0（task-246）：C++14 档按 GCC 6.4 <tuple>:555-598 `_TC2` 约束
+    // 默认构造——全部元素隐式默认可构造时隐式版本可用；全部可默认构造但至少
+    // 一个仅显式时 explicit 版本可用（`tuple<NoDef>`/`tuple<int&>` 不再声称
+    // 可默认构造，`tuple<ExplDef> t = {}` 被拒）。旧版 C++14 档无约束默认构造
+    // （is_default_constructible<tuple<NoDef>> 假阳 1）即契约 K7-B；C++98 无
+    // 函数模板默认模板实参，保留无约束单版本并继续登记 B 分档。
+#if CXX14_TT_CXX11
+    template <typename _Dummy = void,
+              typename cxx14::enable_if<
+                  detail::__tuple_default_ctor_implicit_ok<
+                      _Dummy, _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value,
+                  bool>::type = true>
     CXX14_DETAIL_CONSTEXPR tuple() : _Inherited() {}
+
+    template <typename _Dummy = void,
+              typename cxx14::enable_if<
+                  detail::__tuple_default_ctor_explicit_ok<
+                      _Dummy, _T0, _T1, _T2, _T3, _T4, _T5, _T6, _T7>::value,
+                  bool>::type = false>
+    explicit CXX14_DETAIL_CONSTEXPR tuple() : _Inherited() {}
+#else
+    CXX14_DETAIL_CONSTEXPR tuple() : _Inherited() {}
+#endif
 
     // GCC: tuple(_UElements&&... __elements)（1 元转发构造；C++98 入口）
     // 1.1.4：hybrid 逐元素构造（左值首实参，保留引用元素绑定：tuple<int&> t = x）。

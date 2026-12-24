@@ -198,6 +198,35 @@ TEST(ErrorCode, MakeErrorCodeAndConditionFromErrc)
   EXPECT_TRUE(condition == cxx14::error_condition(ENOENT, cxx14::generic_category()));
 }
 
+// CONTRACT: error:21 —— C++98 值初始化 errc() 经 make_error_code/make_error_condition
+//                      重载（1.1.10 P0：与 GCC 6.4 的 errc 重载同形；errc{} 在 C++98
+//                      由 errc() 值初始化等价表达）
+TEST(ErrorCode, ErrcValueInitMakeHelpersCxx98)
+{
+  cxx14::errc zero = cxx14::errc();
+  const cxx14::error_code code = cxx14::make_error_code(zero);
+  EXPECT_EQ(0, code.value());
+  EXPECT_TRUE(&code.category() == &cxx14::generic_category());
+
+  const cxx14::error_condition condition = cxx14::make_error_condition(zero);
+  EXPECT_EQ(0, condition.value());
+  EXPECT_TRUE(&condition.category() == &cxx14::generic_category());
+
+  cxx14::error_condition from_value_init = cxx14::errc();
+  EXPECT_EQ(0, from_value_init.value());
+  EXPECT_TRUE(&from_value_init.category() == &cxx14::generic_category());
+
+  cxx14::error_condition assigned;
+  assigned = cxx14::errc();
+  EXPECT_EQ(0, assigned.value());
+  EXPECT_TRUE(&assigned.category() == &cxx14::generic_category());
+
+  EXPECT_TRUE(cxx14::error_condition(cxx14::errc()) ==
+              cxx14::error_condition(0, cxx14::generic_category()));
+  EXPECT_TRUE(cxx14::error_condition(cxx14::errc::_enum(0)) ==
+              cxx14::error_condition(cxx14::errc()));
+}
+
 // CONTRACT: error:22 —— error_code：默认=0/system；观察器；default_error_condition；
 //                       message 委托类别
 TEST(ErrorCode, ErrorCodeConstructionAndObservers)

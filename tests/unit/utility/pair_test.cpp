@@ -135,7 +135,7 @@ TEST(UtilityPair, Constructors)
 TEST(UtilityPair, TraitsConstraints)
 {
   // 类目标 is_default_constructible / is_constructible 的精确 trait 值在 C++14
-  // 档与本库 public trait 及 std 对拍（tests/cxx14/utility/utility_cxx14_std_parity_test.cpp）；
+  // 档与本库 public trait 及 std 对拍（tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp）；
   // C++98 侧只断言可实例化行为、转换探针与负向约束。
   cxx14::pair<int, host_string> defaulted;
   defaulted = cxx14::pair<int, host_string>(5, "y");
@@ -162,6 +162,16 @@ TEST(UtilityPair, TraitsConstraints)
   // 为 A&，const int& 不能绑定 int&）。
   EXPECT_FALSE((cxx14::is_constructible<
                 cxx14::pair<int&, int>, const int&, int>::value));
+
+  // #2 / K1（C++98 档残留边界）：C++98 无法表达函数模板默认实参约束，pair()
+  // 保持无条件声明；现代 C++98 档以默认构造探针判真，而旧 C++98 编译器
+  // （GCC 4.4 / Clang 3.4）仅以 __is_pod/__has_trivial_constructor 近似而对
+  // 非平凡默认构造的 pair<no_default,int>/pair<int&,int> 判假——两者都无法
+  // 对齐 std=0、C++14 本库=0 的精确值。故 C++98 单元测试不断言该精确 trait
+  // 值（pair<int&,int> 的引用绑定运行期行为由 Constructors/Assignment 覆盖）；
+  // 精确矩阵由 tests/cxx14/utility/utility_cxx14_type_attr_matrix_test.cpp
+  // （default_ctor_parity 对拍 std）与负向
+  // neg_cxx14_pair_default_ctor_no_default_element.cpp 锁定。
 }
 
 // CONTRACT: utility:7

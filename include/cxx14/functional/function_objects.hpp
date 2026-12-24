@@ -24,21 +24,23 @@
 //
 // SPDX-License-Identifier: GPL-3.0-or-later WITH GCC-exception-3.1
 //
-// cxx14/functional/function_objects.hpp —— 函数对象（GCC 6.4 C++14 分支改造）
+// cxx14/functional/function_objects.hpp —— 函数对象入口（GCC 6.4 C++14 分支改造）
 //
 // 来源：third_party/gcc-6.4/include/c++/6/bits/stl_function.h（1130 行），
 // 取 C++14 参考实现语义（C++98 词汇落地）。
 //
-// 与容器支撑层合并：容器模块的 cxx14/detail/container/functional.hpp 已提供
-// 全部普通算术/比较/逻辑/位运算函数对象（容器内部依赖 detail::container::*
-// 名字）；本文件作为函数对象模块的公共入口：
-//   1. 引入容器支撑层；
-//   2. 在 detail::container 上补齐 C++14 的透明函数对象（<void> 特化）：
-//      比较与逻辑运算返回 bool，C++98 无 decltype 无法推导异构算术/位运算
-//      返回类型，故算术/位运算透明特化跳过（见 docs/cxx14差分-02-STL.md）；
-//   3. 提供 less<void> 透明特化；less 主模板自 1.1.9 起统一在
-//      detail/container/functional.hpp 的 cxx14 顶层定义（容器默认比较器、
-//      smart_ptr 的 less 偏特化与公开 cxx14::less 共用同一实体）。
+// 1.1.10 P0（容器单头可达性）：C++14 透明的 9 个 <void> 特化
+// （greater/equal_to/not_equal_to/less_equal/greater_equal/logical_and/
+// logical_or/logical_not 与 less<void>）原在本文件定义，仅包含容器头时
+// `cxx14::less<>` 等会命中主模板并实例化 `const void&` 而硬错误；GCC 6.4
+// 将全部特化放在 bits/stl_function.h（<map> 单头可达）。现统一迁至容器
+// 支撑头 include/cxx14/detail/container/functional.hpp，本文件保留为兼容
+// 入口，仅引入支撑层（全部非透明/透明函数对象、less 主模板与特化）：
+//   1. 容器默认比较器、smart_ptr 的 less 偏特化与公开 cxx14::less 共用
+//      cxx14 顶层同一实体（1.1.9 统一）；
+//   2. 透明比较/逻辑返回 bool（C++98 无 decltype；异构算术/位运算透明
+//      特化仍不提供，见 docs/test-contract/functional.md #58/§1 与
+//      docs/cxx14差分-02-STL.md）。
 //
 // C++17 移除项（negators / pointer_to_* / mem_fun* / binders / unary_function /
 // binary_function）不实现。
@@ -55,151 +57,11 @@
 namespace cxx14
 {
 
-namespace detail
-{
-namespace container
-{
-
-// GCC bits/stl_function.h 第 144 行 __is_transparent（C++14 分支）。
-struct __is_transparent;  // undefined
-
-template <>
-struct greater<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t > __u;
-  }
-};
-
-template <>
-struct equal_to<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t == __u;
-  }
-};
-
-template <>
-struct not_equal_to<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t != __u;
-  }
-};
-
-template <>
-struct less_equal<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t <= __u;
-  }
-};
-
-template <>
-struct greater_equal<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t >= __u;
-  }
-};
-
-template <>
-struct logical_and<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t && __u;
-  }
-};
-
-template <>
-struct logical_or<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t || __u;
-  }
-};
-
-template <>
-struct logical_not<void>
-{
-  typedef __is_transparent is_transparent;
-
-  template <typename _Tp>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t) const
-  {
-    return !__t;
-  }
-};
-
-} // namespace container
-} // namespace detail
-
-// 1.1.5（noexcept/异常规范）：C++14 透明（<void>）重载的异常规范是条件
-// `noexcept(noexcept(expr))`，C++98 无法表达，故保留无规范并登记 B（GCC 6.4
-// bits/stl_function.h:412-493/555-591；比较/逻辑运算可能抛，不可误加 CXX14_DETAIL_NOEXCEPT）。
-// 非透明函数对象（less<T> 等）在 GCC 6.4 亦无 noexcept，本文件保持一致。
-
-// C++14 透明比较（less<void>）：返回 bool（C++98 无 decltype）。
-// less 主模板（`= void` 默认实参）自 1.1.9 起统一在
-// detail/container/functional.hpp 的 cxx14 顶层定义；此处只保留空实参的
-// 透明特化，避免与容器支撑层重复定义（契约 #2）。
-template <>
-struct less<void>
-{
-  typedef detail::container::__is_transparent is_transparent;
-
-  template <typename _Tp, typename _Up>
-  CXX14_DETAIL_CONSTEXPR
-  bool
-  operator()(const _Tp& __t, const _Up& __u) const
-  {
-    return __t < __u;
-  }
-};
+// 函数对象、透明 <void> 特化与 less 主模板/特化均位于容器支撑头
+// include/cxx14/detail/container/functional.hpp（1.1.10 起统一，见文件头），
+// 本文件仅经上方 #include 引入；此处保留 cxx14 命名空间作为兼容入口。
+// 1.1.5 边界保持：透明比较/逻辑运算符返回 bool 且无 noexcept 规范
+// （C++98 无 decltype/条件 noexcept，见 docs/test-contract/functional.md §1）。
 
 } // namespace cxx14
 

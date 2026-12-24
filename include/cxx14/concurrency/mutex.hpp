@@ -110,9 +110,17 @@ class __mutex_base
 #endif
 
  private:
-  // GCC: __mutex_base(const __mutex_base&) = delete;
+  // GCC 6.4 bits/std_mutex.h: `__mutex_base(const __mutex_base&) = delete;`
+  // C++11+ 用 = delete（错误形态与 GCC 6.4 一致，且不破坏 trivially copyable
+  // 语义：私有未定义声明会让 __mutex_base/mutex 的 is_trivially_copyable 假）；
+  // C++98 无 = delete，保留私有未定义声明。
+#if CXX14_TT_CXX11
+  __mutex_base(const __mutex_base &) = delete;
+  __mutex_base &operator=(const __mutex_base &) = delete;
+#else
   __mutex_base(const __mutex_base &);
   __mutex_base &operator=(const __mutex_base &);
+#endif
 };
 
 /// The standard mutex type.
@@ -158,9 +166,15 @@ class mutex : private __mutex_base
   { return &_M_mutex; }
 
  private:
-  // GCC: mutex(const mutex&) = delete;
+  // GCC 6.4 bits/std_mutex.h: `mutex(const mutex&) = delete;`（C++11+ 用
+  // = delete；C++98 保留私有未定义声明）。
+#if CXX14_TT_CXX11
+  mutex(const mutex &) = delete;
+  mutex &operator=(const mutex &) = delete;
+#else
   mutex(const mutex &);
   mutex &operator=(const mutex &);
+#endif
 };
 
 // __recursive_mutex_base（GCC <mutex> C++14 分支）
@@ -419,20 +433,38 @@ class recursive_timed_mutex
 /// Do not acquire ownership of the mutex.
 struct defer_lock_t
 {
+#if CXX14_TT_CXX11
+  // GCC 6.4 bits/std_mutex.h: `explicit defer_lock_t() = default;`（平凡默认构造
+  // → 标签为 trivially copyable/POD/literal，与 GCC 6.4 一致）。
+  explicit defer_lock_t() = default;
+#else
   explicit CXX14_DETAIL_CONSTEXPR defer_lock_t() { }
+#endif
 };
 
 /// Try to acquire ownership of the mutex without blocking.
 struct try_to_lock_t
 {
+#if CXX14_TT_CXX11
+  // GCC 6.4 bits/std_mutex.h: `explicit try_to_lock_t() = default;`（平凡默认构造
+  // → 标签为 trivially copyable/POD/literal，与 GCC 6.4 一致）。
+  explicit try_to_lock_t() = default;
+#else
   explicit CXX14_DETAIL_CONSTEXPR try_to_lock_t() { }
+#endif
 };
 
 /// Assume the calling thread has already obtained mutex ownership
 /// and manage it.
 struct adopt_lock_t
 {
+#if CXX14_TT_CXX11
+  // GCC 6.4 bits/std_mutex.h: `explicit adopt_lock_t() = default;`（平凡默认构造
+  // → 标签为 trivially copyable/POD/literal，与 GCC 6.4 一致）。
+  explicit adopt_lock_t() = default;
+#else
   explicit CXX14_DETAIL_CONSTEXPR adopt_lock_t() { }
+#endif
 };
 
 /// Tag used to prevent a scoped lock from acquiring ownership of a mutex.
@@ -1091,11 +1123,17 @@ struct once_flag
   detail::concurrency::native_cond_t _M_cond;
   int _M_state;
 
-  // C++14 的 deleted 语义（C++98 无 = delete）：私有声明、不提供定义 →
-  // 拷贝/赋值在**编译期**被访问控制拒绝（而非链接期 undefined reference），
-  // 与 std::once_flag 的可观察语义一致（BUG-TW-CONCURRENCY-001）。
+  // GCC 6.4 <mutex>: `once_flag(const once_flag&) = delete;`。C++11+ 用
+  // = delete：错误形态与 GCC 6.4 一致，且 is_trivially_copyable 为真
+  // （私有未定义声明会让 once_flag 的 is_trivially_copyable 假）。
+  // C++98 无 = delete，保留私有未定义声明（BUG-TW-CONCURRENCY-001）。
+#if CXX14_TT_CXX11
+  once_flag(const once_flag &) = delete;
+  once_flag &operator=(const once_flag &) = delete;
+#else
   once_flag(const once_flag &);
   once_flag &operator=(const once_flag &);
+#endif
 
  public:
 #if CXX14_TT_CXX14

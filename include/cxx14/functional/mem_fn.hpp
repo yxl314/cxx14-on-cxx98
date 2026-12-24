@@ -101,6 +101,8 @@ template <typename _Res, typename _Class, typename _Arity, typename _Vararg,
 struct _Mem_fn_traits_base
 {
   typedef _Res __result_type;
+  // 1.1.10（类型/成员属性）：成员函数指针 → 公开嵌套 typedef 所需的类类型。
+  typedef _Class __class;
   typedef _Arity __arity;
   typedef _Vararg __vararg;
   typedef integral_constant<int, _Cv> __cv;
@@ -541,6 +543,77 @@ struct _Mem_fn_traits<_Res (_Class::*)(_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8) c
     : public _Mem_fn_traits_base<_Res, _Class,
           integral_constant<size_t, 8>, false_type, 3,
           _Memfn_arg_list<_A1, _A2, _A3, _A4, _A5, _A6, _A7, _A8> >
+{
+};
+
+// ── 1.1.10（类型/成员属性）：_Mem_fn 的公开嵌套 typedef ───────────────────
+// C++14 [func.memfn]/2-3 强制（N4140 20.9.10）：
+//   - 无参成员函数指针：argument_type = cv T*、result_type = Ret；
+//   - 单参成员函数指针：first_argument_type = cv T*、second_argument_type = T1、
+//     result_type = Ret；
+//   - 其余（多参/变参/成员数据指针）：不要求 argument_type/first_argument_type/
+//     second_argument_type（成员函数 result_type 由 [func.memfn]/1 要求；
+//     成员数据指针无 typedef 要求，本库 result_type 为 1.1.5/1.1.9 登记 B）。
+// GCC 6.4 经 `_Maybe_unary_or_binary_function<_Res, _CV _Class*, _ArgTypes...>`
+// 继承 unary_function/binary_function 暴露同一组 typedef；本库无 unary_function/
+// binary_function（D 类不提供），在此按公开嵌套 typedef 直接还原，按**固定形参数**
+// 判 arity（`(...)` 变参 0 元 → argument_type；`(_A1, ...)` → first/second；≥2 元
+// 仅 result_type），与 GCC 6.4 的 `_ArgTypes...` 列表长度一致。
+template <typename _Class, typename _CvConst>
+struct _Memfn_class_pointer;
+
+template <typename _Class>
+struct _Memfn_class_pointer<_Class, integral_constant<int, 0> >
+{
+  typedef _Class *type;
+};
+
+template <typename _Class>
+struct _Memfn_class_pointer<_Class, integral_constant<int, 1> >
+{
+  typedef const _Class *type;
+};
+
+template <typename _Class>
+struct _Memfn_class_pointer<_Class, integral_constant<int, 2> >
+{
+  typedef volatile _Class *type;
+};
+
+template <typename _Class>
+struct _Memfn_class_pointer<_Class, integral_constant<int, 3> >
+{
+  typedef const volatile _Class *type;
+};
+
+template <typename _Class, typename _Arity, typename _CvConst, typename _Args>
+struct _Memfn_public_typedefs
+{
+};
+
+template <typename _Class, typename _CvConst, typename _Args>
+struct _Memfn_public_typedefs<_Class, integral_constant<size_t, 0>, _CvConst,
+                             _Args>
+{
+  typedef typename _Memfn_class_pointer<_Class, _CvConst>::type argument_type;
+};
+
+template <typename _Class, typename _CvConst, typename _Args>
+struct _Memfn_public_typedefs<_Class, integral_constant<size_t, 1>, _CvConst,
+                             _Args>
+{
+  typedef typename _Memfn_class_pointer<_Class, _CvConst>::type
+      first_argument_type;
+  typedef typename _Args::_1 second_argument_type;
+};
+
+template <typename _MemFunPtr>
+struct _Memfn_typedefs_holder
+    : public _Memfn_public_typedefs<
+          typename _Mem_fn_traits<_MemFunPtr>::__class,
+          typename _Mem_fn_traits<_MemFunPtr>::__arity,
+          typename _Mem_fn_traits<_MemFunPtr>::__cv,
+          typename _Mem_fn_traits<_MemFunPtr>::__args>
 {
 };
 
@@ -1250,7 +1323,7 @@ CXX14_MEMFN_DEFINE_CALLABLE(7)
 // _Mem_fn_base：成员函数指针形态。
 template <typename _MemFunPtr,
           bool __is_mem_fn = is_member_function_pointer<_MemFunPtr>::value>
-class _Mem_fn_base
+class _Mem_fn_base : public _Memfn_typedefs_holder<_MemFunPtr>
 {
   typedef _Mem_fn_traits<_MemFunPtr> _Traits;
 

@@ -41,6 +41,7 @@
 #include <new>
 
 #include <cxx14/type_traits/type_traits.hpp>
+#include <cxx14/detail/platform/compiler/type_traits_language.hpp>
 
 namespace cxx14
 {
@@ -54,7 +55,16 @@ namespace memory
     struct default_delete
     {
       /// Default constructor
+      // 1.1.10 P0：GCC 6.4/标准 [unique.ptr.dltr.dflt] 为
+      // `constexpr default_delete() noexcept = default;`（非用户提供 → trivial）。
+      // C++11+ 档直接 `= default`（与 GCC 6.4 同形，is_trivial/is_pod 一致）；
+      // C++98 无 `= default`，保留空体近似（trivial 默认构造纯 C++98 无法表达，
+      // 登记 B；见 docs/验证/1.1.10/smart_ptr.md）。
+#if CXX14_TT_CXX11
+      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT = default;
+#else
       CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
+#endif
 
       /** @brief Converting constructor.
        *
@@ -90,7 +100,16 @@ namespace memory
     {
     public:
       /// Default constructor
+      // 1.1.10 P0：GCC 6.4/标准 [unique.ptr.dltr.dflt] 为
+      // `constexpr default_delete() noexcept = default;`（非用户提供 → trivial）。
+      // C++11+ 档直接 `= default`（与 GCC 6.4 同形，is_trivial/is_pod 一致）；
+      // C++98 无 `= default`，保留空体近似（trivial 默认构造纯 C++98 无法表达，
+      // 登记 B；见 docs/验证/1.1.10/smart_ptr.md）。
+#if CXX14_TT_CXX11
+      CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT = default;
+#else
       CXX14_DETAIL_CONSTEXPR default_delete() CXX14_DETAIL_NOEXCEPT { }
+#endif
 
       /** @brief Converting constructor.
        *
