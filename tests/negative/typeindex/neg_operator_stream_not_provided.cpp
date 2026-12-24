@@ -10,6 +10,7 @@
  * 非标准扩展，cxx14 诚实地不提供（要输出请先取 name() 再 <<）。
  * 判据：本 TU 必须编译失败，且 error 诊断命中 NEG-EXPECT（措辞无关正则）。
  */
+// 1.1.11 N1 依据：C++14 [type.index] 未规定 operator<<(basic_ostream&, const type_index&)；GCC 6.4 typeindex:52-105 无；宿主 std 同无（探针 s03）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <iostream>

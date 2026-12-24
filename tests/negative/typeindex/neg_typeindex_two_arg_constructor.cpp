@@ -14,6 +14,7 @@
 // 只 include 公开聚合头与标准库；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: no matching function|no matching constructor
+// 1.1.11 N1 依据：C++14 [type.index] 仅单参 type_index(const type_info&)，无两参构造；GCC 6.4 typeindex:52-55 同；宿主 std 同拒（探针 s10）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

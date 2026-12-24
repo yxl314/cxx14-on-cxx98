@@ -16,6 +16,7 @@
 // 只 include 公开聚合头与标准库；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: deleted function|implicitly-deleted|use of deleted
+// 1.1.11 N1 依据：C++14 [type.index.hash] 仅特化 hash<type_index>，cv 限定落主模板（[unord.hash]）；GCC 6.4 typeindex:98 仅前置主模板（不完整），宿主 15 主模板默认构造 deleted；两实现均不可默认构造（探针 s11/s11b）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 void neg_typeindex_hash_const_not_default_constructible()

@@ -15,6 +15,7 @@
 // 只 include 公开聚合头与标准库；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: could not convert|cannot convert|no matching constructor|no matching function
+// 1.1.11 N1 依据：C++14 [type.index] 仅 type_index(const type_info&) 且非聚合，[dcl.init.list] 下 { const type_info* } 无可行构造；GCC 6.4 同；宿主 std 同拒（探针 s09）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

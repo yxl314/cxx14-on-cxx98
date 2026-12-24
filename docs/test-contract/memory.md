@@ -10,7 +10,7 @@
 | 公开头文件 | `include/cxx14/memory/memory.hpp`（96 行）、`include/cxx14/memory/allocator.hpp`（87 行）；共 **2** 个公开头（排除 `detail/`；合计 183 行） |
 | 标准依据 | `[allocator.requirements]` 17.6.3.5（Table 28 + Note A）；`[allocator.traits]` 20.6.8（types/members）；`[default.allocator]` 20.6.9；`[pointer.traits]` 20.6.3；`[specialized.addressof]` 20.6.5；`[ptr.align]` 20.6.6；`[allocator.uses]` 20.6.7（trait/tag）；`[uninitialized.copy]/.fill` 20.6.12/20.6.13；`[expr.new]`（new_allocator 分配失败 bad_alloc） |
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/allocator.h`、`bits/alloc_traits.h`、`bits/ptr_traits.h`、`bits/uses_allocator.h`、`ext/new_allocator.h`、`bits/stl_construct.h`、`bits/stl_uninitialized.h`、`bits/align.h`（vendored 于 `third_party/gcc-6.4/`）；GCC 6.4 参考源码为**唯一统一基准**，宿主 libstdc++/libc++ 仅作标准强制可观察语义补充对照/边界观察，不把宿主实现定义值当基准 |
-| 测试目录 | `tests/unit/memory/`（12 个主 TU + 1 个辅助 TU / 87 个 TEST）；`tests/cxx14/memory/`（C++14 标准模式 9 个主 TU + 1 个辅助 TU / 44 TEST）；`tests/negative/memory/`（25 条负向用例）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/memory/`（12 个主 TU + 1 个辅助 TU / 87 个 TEST）；`tests/cxx14/memory/`（C++14 标准模式 9 个主 TU + 1 个辅助 TU / 44 TEST）；`tests/negative/memory/`（24 条负向用例；1.1.11 删除 1 条 N3）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.7 virtual/override/final 复核（§12）已同步测试计数与新增测试锚点；1.1.8 标准属性/对齐/TLS 复核（§13）已同步测试计数、新增测试/负向锚点与 B 类登记；1.1.9 声明与链接复核（§14；task-231）已同步 P0 修复、2-TU 测试、负向锚点与 B 类登记；1.1.10 标准属性复核（§15；task-251）已同步 P0-1 修复、新正向/负向测试、B 类载体登记与测试计数 |
 | 完成状态 | **本轮测试重写交付 + 1.0.5 B 边界复核 + 1.1.6 constexpr/auto/返回类型复核（§11；task-160 已按当前树实测同步测试计数与 GCC 6.4 基准口径）+ 1.1.7 virtual/override/final 复核（§12；task-177）+ 1.1.8 标准属性/对齐/TLS 复核（§13；task-197）+ 1.1.9 声明与链接复核（§14；task-231）+ 1.1.10 标准属性复核（§15；task-251）**：契约 49 行（A 35 / B 12 / C 1 / D 1）；`tests/unit/memory/` 12 个主 TU + 1 个辅助 TU / 87 TEST；`tests/cxx14/memory/` 9 个主 TU + 1 个辅助 TU / 44 TEST（C++14 标准模式）；负向 25 条；契约对账以 `python3 tools/check_contract_refs.py --repo . --module memory` 输出为准；覆盖率以 `tools/coverage_report.py --module memory --gate` 输出为准 |
 
@@ -91,9 +91,9 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 > **历史记录**：旧 `tests/unit/memory/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module memory`）。
 
-## 3. 负向测试清单（13 条；1.1.7 增至 16 条；1.1.8 增至 20 条；1.1.9 增至 22 条；1.1.10 增至 25 条）
+## 3. 负向测试清单（13 条；1.1.7 增至 16 条；1.1.8 增至 20 条；1.1.9 增至 22 条；1.1.10 增至 25 条；1.1.11 删 N3 后 24 条）
 
-运行：`python3 tools/run_negative_tests.py --repo . --module memory --cxx g++`（`--cxx clang++` 同）→ `总计 25 项：PASS 25，FAIL 0`（1.1.7 基线：16 项，见 §12；1.1.8 新增 4 条见 §13；1.1.9 新增 2 条见 §14；1.1.10 新增 3 条见 §15）。
+运行：`python3 tools/run_negative_tests.py --repo . --module memory --cxx g++`（`--cxx clang++` 同）→ `总计 24 项：PASS 24，FAIL 0`（1.1.7 基线：16 项，见 §12；1.1.8 新增 4 条见 §13；1.1.9 新增 2 条见 §14；1.1.10 新增 3 条见 §15；1.1.11 删 N3 1 条并补 N1/N2 依据，见 §16）。下表为 1.1.11 修订后编号（旧 #17 删除；旧 #18–#25 顺延为 #17–#24）。
 
 | # | 契约点 | 用例文件（`tests/negative/memory/`） | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
@@ -113,15 +113,14 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 | 14 | 1.1.7：memory 公开类型非多态（不可 `dynamic_cast<void*>`，A 约束；C++14 `NEG-STD: c++14`） | `neg_memory_allocator_not_polymorphic.cpp` | `not polymorphic` | 编译失败 |
 | 15 | 1.1.7：成员函数 `override` 无基类虚函数可覆盖被拒绝（A 约束；C++14 `NEG-STD: c++14`） | `neg_memory_override_without_virtual.cpp` | `marked .override.\|does not override` | 编译失败 |
 | 16 | 1.1.7：直接派生 final 分配器被拒绝（A 约束；C++14 `NEG-STD: c++14`） | `neg_memory_final_allocator_derivation.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
-| 17 | 1.1.8：4 个 GC 钩子按 GCC 6.4 保持非 `noexcept`（A 约束；反命题 `static_assert(noexcept(declare_reachable(...)))` 必失败；`NEG-STD: c++14`） | `neg_memory_gc_hook_not_noexcept.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
-| 18 | 1.1.8：`get_pointer_safety()` 为 `noexcept`（A 约束；反命题 `static_assert(!noexcept(get_pointer_safety()))` 必失败；`NEG-STD: c++14`） | `neg_memory_get_pointer_safety_noexcept_revoked.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
-| 19 | 1.1.8：`alignas(N)` 非 2 的幂对齐非法（A 约束；`NEG-STD: c++14`） | `neg_memory_alignas_non_power_of_two.cpp` | `not a positive power of 2\|not a power of 2\|requested alignment.*power of 2` | 编译失败 |
-| 20 | 1.1.8：`allocate_shared<alignas(512)>` 超出 `aligned_storage` 1..256 桶在实例化期硬错（B 边界登记，跨模块 type_traits/smart_ptr；`NEG-STD: c++14`） | `neg_memory_allocate_shared_align_over_256_bucket.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
-| 21 | 1.1.9：`allocator<void>` 无 `construct` 成员（B 边界 #47：标准最小面 vs GCC 6.4 C++11+ 扩展；`NEG-STD: c++14`） | `neg_cxx14_allocator_void_no_construct_member.cpp` | `no member named .construct.\|has no member named .construct.\|is not a member` | 编译失败 |
-| 22 | 1.1.9：move-only 类型以左值传给 `allocator_traits::construct` 按左值语义走删除拷贝必编译失败（A 约束 #21 值类别转发；`NEG-STD: c++14`） | `neg_cxx14_allocator_traits_construct_move_only_lvalue.cpp` | `use of deleted function\|call to deleted constructor\|deleted function` | 编译失败 |
-| 23 | 1.1.10：`allocator_arg_t` 必须保持 trivial（P0-1；反命题 `!is_trivial` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_trivial.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
-| 24 | 1.1.10：`allocator_arg_t` 默认构造必须保持默认化（P0-1；反命题 `!is_trivially_default_constructible` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_trivially_default_constructible.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
-| 25 | 1.1.10：`allocator_arg_t` 必须保持 POD（P0-1；反命题 `!is_pod` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_pod.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 17 | 1.1.8：`get_pointer_safety()` 为 `noexcept`（A 约束；反命题 `static_assert(!noexcept(get_pointer_safety()))` 必失败；`NEG-STD: c++14`） | `neg_memory_get_pointer_safety_noexcept_revoked.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 18 | 1.1.8：`alignas(N)` 非 2 的幂对齐非法（A 约束；`NEG-STD: c++14`） | `neg_memory_alignas_non_power_of_two.cpp` | `not a positive power of 2\|not a power of 2\|requested alignment.*power of 2` | 编译失败 |
+| 19 | 1.1.8：`allocate_shared<alignas(512)>` 超出 `aligned_storage` 1..256 桶在实例化期硬错（B 边界登记，跨模块 type_traits/smart_ptr；`NEG-STD: c++14`） | `neg_memory_allocate_shared_align_over_256_bucket.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
+| 20 | 1.1.9：`allocator<void>` 无 `construct` 成员（B 边界 #47：标准最小面 vs GCC 6.4 C++11+ 扩展；`NEG-STD: c++14`） | `neg_cxx14_allocator_void_no_construct_member.cpp` | `no member named .construct.\|has no member named .construct.\|is not a member` | 编译失败 |
+| 21 | 1.1.9：move-only 类型以左值传给 `allocator_traits::construct` 按左值语义走删除拷贝必编译失败（A 约束 #21 值类别转发；`NEG-STD: c++14`） | `neg_cxx14_allocator_traits_construct_move_only_lvalue.cpp` | `use of deleted function\|call to deleted constructor\|deleted function` | 编译失败 |
+| 22 | 1.1.10：`allocator_arg_t` 必须保持 trivial（P0-1；反命题 `!is_trivial` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_trivial.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 23 | 1.1.10：`allocator_arg_t` 默认构造必须保持默认化（P0-1；反命题 `!is_trivially_default_constructible` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_trivially_default_constructible.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
+| 24 | 1.1.10：`allocator_arg_t` 必须保持 POD（P0-1；反命题 `!is_pod` 必失败；`NEG-STD: c++14`） | `neg_memory_allocator_arg_t_not_pod.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>` | 编译失败 |
 ## 4. 覆盖率记录
 
 > **历史记录**：以下为测试重写前的覆盖率数字（旧测试体系），已失效、不再维护。
@@ -314,3 +313,14 @@ python3 tools/coverage_report.py --build-dir build-cov --module memory --gate
 - **声明/链接/ODR 与纯度**：`uses_allocator.hpp` 仅改默认构造说明与 `= default`（`#if CXX14_TT_CXX11` 内，C++98 分支不动）；无新公开名字、无宏、无平台头改动、无内部名泄漏到测试、无 `extern`/`thread_local`/隐藏友元/默认实参变化；`allocator_arg` 仍为 `static constexpr` 内部链接（与 GCC 6.4 同）。
 - **验证口径**：严格档 C++14 新测试 g++ 15.2.0 / clang++ 22.1.2 均 4/4 PASS；`tests/cxx14/memory/` 9 主 TU 全量两编译器 PASS（44 TEST）；unit 87 TEST（C++98）未改；负向 25/25 两编译器 PASS；`test_purity.py --module memory --gate` PASS；`check_contract_refs.py --module memory` PASS；独立构建 `ctest -R memory` 见报告 §7；红绿证据见报告 §3（修前 `memory_cxx14_type_attrs_test.cpp` 6 条 static_assert 失败 → 修后 4/4 PASS）。
 - **未改**：`include/cxx14/memory/**`、共享平台头 `include/cxx14/detail/platform/**`、`tests/CMakeLists.txt`、`tools/**`、`detail/container/allocator.hpp`、其它模块文件、既有测试与负向 22 条。
+
+## 16. 1.1.11 负向测试修订（task-273，lead）
+
+> 输入：`docs/1.1.11计划书.md` §2/§3、`接口属性审查范围.md` §8、1.1.10 基线 25 条负向。详细分类/依据/验证见 `docs/验证/1.1.11/memory.md`。
+
+- **结论**：25 条 → **24 条**；分类 **N1 22 / N2 2 / N3 1（删除）**；N3 清零。库源码、正测、CMake `include/**` 0 改动。
+- **N3 删除 1 条**：`neg_memory_gc_hook_not_noexcept.cpp`。原反命题 `static_assert(noexcept(cxx14::declare_reachable(...)))` 必失败，锁 GCC 6.4 `memory:147` 对 GC 钩子的“非 noexcept”实现定义异常规范；C++14 标准未强制，按 N3 删除。删除后 `declare_reachable`/`undeclare_reachable` 的公开签名仍由正测 §13 覆盖。
+- **N1 22 条**：保留并补 C++14 依据/`std::` 对拍，含 C++17/C++20 新增名（`align_val_t`、`destroy_at`、`launder`、`to_address`、`uninitialized_*`、`allocate_bytes` 等）、`allocator<void>` 最小面、move-only 左值 `construct`、`alignas` 非 2 的幂、`allocator_arg_t` 三项属性、非多态/final 派生/override 无虚函数/get_pointer_safety noexcept、pointer_traits rebind 与 Note A 等。
+- **N2 2 条**：`neg_allocator_traits_rebind_alloc_not_provided.cpp`（C++14 alias template；C++98 用 `rebind_traits<U>`/`cxx14::__alloc_rebind` 替代）、`neg_memory_allocate_shared_align_over_256_bucket.cpp`（C++14 合法 over-aligned；本库 1..256 对齐桶 B-11/#47 边界）。
+- **验证**：`run_negative_tests.py --module memory --cxx g++` **24/24 PASS**、clang++ **24/24 PASS**；`check_contract_refs.py --module memory` 5/5 PASS；`test_purity.py --module memory --gate` 16/16 PASS；`ctest -R memory` **21/21 PASS**；`git diff --check` rc=0。
+- **未执行**：独立三机（按发布口径统一跑）；1.1.0–1.1.10 历史轮次复跑；库源码/正测/CMake 未改，故不适用。

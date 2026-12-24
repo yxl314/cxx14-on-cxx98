@@ -8,6 +8,7 @@
  * 契约：C++14 标准接口是 name()；raw_name() 是 libstdc++ 的 type_info 扩展，
  * 不是 type_index 成员，cxx14 不转售实现私有扩展。
  */
+// 1.1.11 N1 依据：raw_name() 是 libstdc++ type_info 扩展、非 C++14 接口（[type.info] 仅 name()）；GCC 6.4 typeindex 无；宿主 std::type_index 同无（探针 s04）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

@@ -11,6 +11,9 @@
  * 普通 char」；若误用 char 作为 int8_t 别名则断言变真、编译通过（COMPILED），
  * 从而暴露别名声明的类型属性回归。只用 cxx14 被测语义，不引用 std oracle、
  * 内部名或标准头；在正确实现下本断言恒假，故本 TU 必须编译失败。 */
+// 1.1.11 N1 依据：C++14 [cstdint.syn]/C99 7.18.1.1：精确宽度 8 位有符号整型（int8_t）
+// 不得为普通 char（char 是独立类型，符号性实现定义）；GCC 6.4/宿主 int8_t=signed char。
+// std:: 对拍：std::is_same<std::int8_t, char>::value 为假，其断言同样 static_assert 失败。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>

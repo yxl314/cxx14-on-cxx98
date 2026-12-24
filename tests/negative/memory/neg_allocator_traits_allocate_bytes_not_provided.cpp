@@ -9,6 +9,7 @@
 // （C++14 的 allocator_traits 只有 allocate/deallocate/construct/destroy/
 //  max_size/select_on_container_copy_construction。
 // NEG-EXPECT: is not a member|has no member|no type named|no member named
+// 1.1.11 N1 依据：allocate_bytes/deallocate_bytes/allocate_object/construct_at/destroy_at 是 C++20/23 新增（[allocator.traits.members]），C++14 allocator_traits 无此成员；std C++14 对拍 p09 rc=1；本库 D 类不提供。
 #include <cxx14/memory/memory.hpp>
 
 void case_allocate_bytes()

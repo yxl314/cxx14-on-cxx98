@@ -4,12 +4,12 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 负向测试（A 类：1.1.10/iterator 成员-only range 返回类型精确化）：
- * 成员 begin()/end() 按值返回**不完整类型**时，按标准 [iterator.range]/[expr.type]
- * 该表达式不可求值、返回类型不可确定，cxx14::begin/end 不应当编译通过。
- * 修复前（逗号表达式 + sizeof 探测）此翻译单元可通过编译（随后才在调用处因
- * 不完整类型报错）；修复后（C++11+ decltype 直接探针）在访问器调用处即报错。
- * GCC 6.4 对应实现（third_party/gcc-6.4/.../bits/range_access.h:39）同样编译失败。
+/* N1/A 类（[iterator.range] 24.7 / [expr.call]：按值返回不完整类型不可调用）：
+ * 成员 begin()/end() 按值返回**不完整类型**时，该表达式不可求值、返回类型不可
+ * 确定，cxx14::begin/end 必须编译失败；GCC 6.4 bits/range_access.h:48 报
+ * return type 'struct X' is incomplete，宿主 std::begin 同报 invalid use of
+ * incomplete type。1.1.10 修复前（逗号表达式 + sizeof 探测）会假命中后产生另一
+ * 形态硬错误；修复后（C++11+ decltype 直接探针）在访问器调用处即报错（P0-1）。
  */
 // NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>

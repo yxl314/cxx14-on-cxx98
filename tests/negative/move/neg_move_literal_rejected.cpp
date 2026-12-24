@@ -8,6 +8,7 @@
  * 无法绑定右值，本库不提供 move(T&&) 重载（B 类边界“移动必须显式”的负向面）。
  * std::move(42) 在 C++14 合法，本库明确拒绝；需要搬临时对象时用载体
  * rvalue<T> 或直接构造。 */
+// 1.1.11 N2 依据：C++14 `std::move(42)` 合法（宿主 std 对拍 rc=0），C++98 `T&` 无法绑定右值、本库不提供 `T&&` 入口；替代写法：载体 `rvalue<T>` 或直接构造。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: no matching function|no match for|cannot bind|invalid initialization
 

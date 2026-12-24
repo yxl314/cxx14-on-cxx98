@@ -4,8 +4,13 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// B 类边界（docs/test-contract/smart_ptr.md S14）：make_shared 的变参工厂为 0~8 元
-// 定长重载；9 个实参必须被拒绝。
+// 工厂 B 类边界（docs/test-contract/smart_ptr.md S14）；1.1.11 负向修订：N2（保留）
+// C++14 [util.smartptr.shared.create] 的 make_shared/allocate_shared 为变参模板
+// （实参个数无上限）；本库 C++98 单一口径无变参模板，工厂展开为 0~8 元定长重载
+// （B 类边界），9 个实参必须被拒绝。
+// 替代写法：需要 9 元及以上时拆分构造（≤8 元）或直接显式构造后交给
+// `shared_ptr<Nine>(new Nine(...))`。
+// NEG-STD: c++14
 #include <cxx14/smart_ptr/smart_ptr.hpp>
 
 struct Nine

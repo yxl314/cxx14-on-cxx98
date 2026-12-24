@@ -7,6 +7,7 @@
 // A 类约束（[allocator.requirements]）：allocator_traits<A> 要求 A::value_type；
 // 缺失时必须硬错，不得静默回退到错误类型。
 // NEG-EXPECT: no type named .value_type.|has no member named .value_type.
+// 1.1.11 N1 依据：C++14 [allocator.traits.types] value_type 定义为 A::value_type，缺失即 ill-formed；std C++14 对拍 p13 rc=1；契约 #13。
 #include <cxx14/memory/memory.hpp>
 
 struct NoValueTypeAlloc

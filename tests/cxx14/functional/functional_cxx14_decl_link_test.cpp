@@ -111,6 +111,17 @@ struct is_hash_callable
 	    decltype(probe<_Hash>(0))::value;
 };
 
+// 三个 `static const bool value` 在无优化构建下会被 EXPECT_* 绑定为 const
+// 引用（odr-use）；类内初始化不构成定义，故补类外定义，避免 -O0 链接失败。
+template <typename _Tp>
+const bool has_result_type<_Tp>::value;
+
+template <typename _Tp>
+const bool has_argument_type<_Tp>::value;
+
+template <typename _Hash, typename _Arg>
+const bool is_hash_callable<_Hash, _Arg>::value;
+
 struct PlainClass
 {
 	int value;

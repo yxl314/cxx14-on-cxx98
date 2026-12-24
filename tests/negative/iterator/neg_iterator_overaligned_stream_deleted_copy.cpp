@@ -4,8 +4,9 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 负向测试（A 类语义约束；C++14 档）：istream_iterator 持有 _Tp _M_value
- * （N4140 24.6.1 / GCC 6.4 stream_iterator.h），其复制构造要求 T 可拷贝构造。
+/* N1（A 类语义约束；[istream.iterator] 24.6.1 / GCC 6.4 stream_iterator.h:73）：
+ * istream_iterator 的拷贝构造复制 _M_value，要求 T 可复制构造；std/GCC 6.4 对
+ * std::istream_iterator 同样在删除拷贝构造时报 use of deleted function。
  * over-aligned 或字面类型并不豁免该要求：alignas(64) 字面类型删除拷贝构造后，
  * 复制 istream_iterator 必须被拒绝。与正向 iterator_cxx14_align_tls_test 的
  * PinnedRead 平凡拷贝断言成对（对齐不改变 CopyConstructible 契约）。

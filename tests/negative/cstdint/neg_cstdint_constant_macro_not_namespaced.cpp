@@ -18,6 +18,9 @@
 // 同形先例）。
 // 说明：只 include `<cxx14/cstdint.hpp>`；不引用 CXX14_DETAIL_* 或
 // cxx14::detail::。
+// 1.1.11 N1 依据：C++14 [cstdint.syn] / C99 7.18.2：INT32_C 等为预处理期宏，不是命名
+// 空间实体；宏名不受 `cxx14::` 限定，展开后为非法记号序列。std:: 对拍：
+// std::INT32_C(1) 同样报 expected unqualified-id（g++/clang++ -std=c++14）。
 // NEG-STD: c++14
 // NEG-EXPECT: expected unqualified-id
 #include <cxx14/cstdint.hpp>

@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/typeindex/typeindex.hpp`（133 行）；共 **1** 个公开头（排除 `detail/`；合计 133 行） |
 | 标准依据 | C++14 **[type.index]**（`type_index` 类成员）、**[type.index.hash]**（`hash<type_index>` 返回 `index.hash_code()`）、**[type.info]**（`type_info` 的 `==`/`before`/`name`/`hash_code` 宿主语义） |
 | 兼容性分类来源 | `docs/cxx14兼容说明.md` §6（`type_index` = A；内部链接类型跨 TU = B 边界；`hash_code` 数值不跨实现承诺）、`docs/API分析/18-typeindex.md` |
-| 测试目录 | `tests/unit/typeindex/`（6 个 gtest TU + 3 个辅助 TU / 41 个 TEST：1.1.9 新增 2-TU ODR 1 TU / 4 TEST）；`tests/cxx14/typeindex/`（5 个 C++14 标准模式对拍 TU / 20 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 无多态类证据 + 1.1.8 标准属性/对齐/TLS 证据 + 1.1.10 类型/成员/模板属性矩阵与 SFINAE 边界 1 TU / 5 TEST）；`tests/negative/typeindex/`（12 条负向用例：4 条 C++98 既有 + 8 条 C++14 = 2 条 1.1.7 + 2 条 1.1.8 对齐/TLS + 4 条 1.1.10 构造/模板/cv 边界）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/typeindex/`（6 个 gtest TU + 3 个辅助 TU / 41 个 TEST：1.1.9 新增 2-TU ODR 1 TU / 4 TEST）；`tests/cxx14/typeindex/`（5 个 C++14 标准模式对拍 TU / 20 个 TEST：1.1.5 noexcept + 1.1.6 constexpr/auto/返回类型 + 1.1.7 virtual/override/final 无多态类证据 + 1.1.8 标准属性/对齐/TLS 证据 + 1.1.10 类型/成员/模板属性矩阵与 SFINAE 边界 1 TU / 5 TEST）；`tests/negative/typeindex/`（10 条负向用例：4 条 C++98 既有 + 6 条 C++14 = 1 条 1.1.7 非多态 + 1 条 1.1.8 TLS + 4 条 1.1.10 构造/模板/cv 边界；1.1.11 N3 删除 private 访问/over-aligned 2 条形状锁）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步）+ 1.1.7 virtual/override/final 复核（task-179）+ 1.1.8 标准属性/对齐/TLS 复核（task-202）+ 1.1.10 类型/成员/模板属性复核（task-253）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/typeindex.md`；1.1.7 复核见本文件 §8 与 `docs/验证/1.1.7/typeindex.md`；1.1.8 复核见本文件 §9 与 `docs/验证/1.1.8/typeindex.md`；1.1.10 复核见本文件 §11 与 `docs/验证/1.1.10/typeindex.md` |
-| 完成状态 | **1.1.10 类型/成员/模板属性轮交付（§11）**：审计 `type_index` / `hash<type_index>` 的 C++14 类型属性、成员/访问/布局、模板/SFINAE/ODR 与 cv 边界；P0 = 0、P1 = 0、P2 = 2（新增 1 TU / 5 TEST + 4 条 C++14 负向；B 边界由 7 项扩为 8 项，新增 B8 `hash` 主模板/cv 限定边界）；契约 30 行（A 18 / B 8 / C 2 / D 2）；报告 `docs/验证/1.1.10/typeindex.md`。**1.1.9 声明与链接轮交付（§10）**：审计 typeindex 的 static/inline/friend/using/默认实参、extern "C"/extern template/匿名命名空间、ODR 与静态成员定义、友元/重载；P0 = 0、P1 = 0、P2 = 1（新增 2-TU ODR 证据）；新增 `tests/unit/typeindex/typeindex_odr_link_shared.hpp` + `typeindex_odr_link_test.cpp` + `_tu2.cpp`（1 TU / 4 TEST / 8 `CONTRACT:` 标记 A4/A10/A12/A16/A17/A18/B7）；严格档 g++/clang++ C++98 4/4 PASS；契约 29 行（A 18 / B 7 / C 2 / D 2）；报告 `docs/验证/1.1.9/typeindex.md`。**1.1.8 标准属性/对齐/TLS 轮交付（§9）**：审计 `[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 公开消费点、`alignas`/`alignof`/`aligned_storage`/`max_align_t`/over-aligned/`operator new` 对齐、`thread_local` 公开 API 缺口与内部 TLS 载体（P0 = 0；三项在本模块公开面均无适用/消费点，不伪造可选设施；报告 `docs/验证/1.1.8/typeindex.md`）；新增 `tests/cxx14/typeindex/typeindex_cxx14_attr_align_tls_test.cpp` 1 TU / 5 TEST / 3 `CONTRACT:` 标记（B4/B5/B6）与 `tests/negative/typeindex/` 2 条 C++14 负向；`tests/cxx14/typeindex/` 合计 4 TU / 15 TEST；负向 8 条；契约 26 行（A 16 / B 6 / C 2 / D 2）。**1.1.7 virtual/override/final 轮交付（§8）**：审计 `type_index` / `hash<type_index>` 类层次、虚析构、覆盖、异常规范、访问控制与 RTTI 差异（P0 = 0；无公开多态类/无 override/final 站点/无内部类 final 候选）；新增 `typeindex_cxx14_virtual_final_test.cpp` 1 TU / 4 TEST / 12 `CONTRACT:` 标记与 2 条 C++14 负向。**1.1.6 属性族轮**：审计 constexpr/auto/返回类型（P0 = 0），新增 `typeindex_cxx14_return_type_test.cpp` 1 TU / 3 TEST / 39 `static_assert`。**1.1.5 异常规范轮**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
+| 完成状态 | **1.1.11 负向修订轮交付（§12）**：按 N1/N2/N3 规则复核 12 条，保留 10 条 N1（`before`/`operator<<`/`raw_name`/默认构造/非多态/线程局部无默认构造/花括号指针/两参构造/`hash<const>` 主模板/volatile 成员），删除 2 条 N3 形状锁（private 成员访问、非 over-aligned），负向 10/10 两编译器 PASS；库/正测/CMake 0 改动。**1.1.10 类型/成员/模板属性轮交付（§11）**：审计 `type_index` / `hash<type_index>` 的 C++14 类型属性、成员/访问/布局、模板/SFINAE/ODR 与 cv 边界；P0 = 0、P1 = 0、P2 = 2（新增 1 TU / 5 TEST + 4 条 C++14 负向；B 边界由 7 项扩为 8 项，新增 B8 `hash` 主模板/cv 限定边界）；契约 30 行（A 18 / B 8 / C 2 / D 2）；报告 `docs/验证/1.1.10/typeindex.md`。**1.1.9 声明与链接轮交付（§10）**：审计 typeindex 的 static/inline/friend/using/默认实参、extern "C"/extern template/匿名命名空间、ODR 与静态成员定义、友元/重载；P0 = 0、P1 = 0、P2 = 1（新增 2-TU ODR 证据）；新增 `tests/unit/typeindex/typeindex_odr_link_shared.hpp` + `typeindex_odr_link_test.cpp` + `_tu2.cpp`（1 TU / 4 TEST / 8 `CONTRACT:` 标记 A4/A10/A12/A16/A17/A18/B7）；严格档 g++/clang++ C++98 4/4 PASS；契约 29 行（A 18 / B 7 / C 2 / D 2）；报告 `docs/验证/1.1.9/typeindex.md`。**1.1.8 标准属性/对齐/TLS 轮交付（§9）**：审计 `[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]` 公开消费点、`alignas`/`alignof`/`aligned_storage`/`max_align_t`/over-aligned/`operator new` 对齐、`thread_local` 公开 API 缺口与内部 TLS 载体（P0 = 0；三项在本模块公开面均无适用/消费点，不伪造可选设施；报告 `docs/验证/1.1.8/typeindex.md`）；新增 `tests/cxx14/typeindex/typeindex_cxx14_attr_align_tls_test.cpp` 1 TU / 5 TEST / 3 `CONTRACT:` 标记（B4/B5/B6）与 `tests/negative/typeindex/` 2 条 C++14 负向；`tests/cxx14/typeindex/` 合计 4 TU / 15 TEST；负向 8 条；契约 26 行（A 16 / B 6 / C 2 / D 2）。**1.1.7 virtual/override/final 轮交付（§8）**：审计 `type_index` / `hash<type_index>` 类层次、虚析构、覆盖、异常规范、访问控制与 RTTI 差异（P0 = 0；无公开多态类/无 override/final 站点/无内部类 final 候选）；新增 `typeindex_cxx14_virtual_final_test.cpp` 1 TU / 4 TEST / 12 `CONTRACT:` 标记与 2 条 C++14 负向。**1.1.6 属性族轮**：审计 constexpr/auto/返回类型（P0 = 0），新增 `typeindex_cxx14_return_type_test.cpp` 1 TU / 3 TEST / 39 `static_assert`。**1.1.5 异常规范轮**：契约 23 行（A 16 / B 3 / C 2 / D 2）；`typeindex_cxx14_spec_test.cpp` 1 TU / 3 TEST；契约对账 `python3 tools/check_contract_refs.py --repo . --module typeindex`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module typeindex --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 18 行、B 类 8 行、C 类 2 行、D 类 2 行（共 30 行）。
 
@@ -85,10 +85,10 @@
 > **历史记录**：旧 `tests/unit/typeindex/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module typeindex`）。
 
-## 3. 负向测试清单（12 条）
+## 3. 负向测试清单（10 条）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++`（clang++ 同）
-> 结果：**12/12 PASS**（两编译器；全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；无 detail include、无编译器文案绑定；#5/#6 为 1.1.7 新增 C++14 负向，#7/#8 为 1.1.8 新增 C++14 负向，#9–#12 为 1.1.10 新增 C++14 负向，均带 `NEG-STD: c++14`）。
+> 结果：**10/10 PASS**（两编译器；全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；无 detail include、无编译器文案绑定；1.1.11 按 N1/N2/N3 删除 private 访问、非 over-aligned 2 条 N3 形状锁；余下均为 N1 标准/实现面契约）。
 
 | # | 契约点 | 用例文件 | NEG-EXPECT（措辞无关正则摘要） | 期望 |
 |---|---|---|---|---|
@@ -97,13 +97,11 @@
 | 3 | D1 `raw_name()` 不提供 | `neg_raw_name_not_provided.cpp` | `no member named .raw_name.\|has no member named .raw_name.` | 编译失败 |
 | 4 | D2 默认构造不提供 | `neg_default_constructor_not_provided.cpp` | `no matching function for call\|cannot be default-constructed\|no default constructor\|no matching constructor` | 编译失败 |
 | 5 | 1.1.7 非多态类契约（`type_index` 无虚函数、无虚析构；不可 `dynamic_cast<void*>`） | `neg_typeindex_not_polymorphic.cpp` | `not polymorphic`（`NEG-STD: c++14`） | 编译失败 |
-| 6 | 1.1.7 访问控制（唯一数据成员 `_M_target` 为 private，外部不可读） | `neg_typeindex_private_member_not_accessible.cpp` | `is private\|private within this context\|private member`（`NEG-STD: c++14`） | 编译失败 |
-| 7 | 1.1.8 TLS 不豁免「无默认构造」契约（D2/B4）：`thread_local cxx14::type_index value;` 不带初始化器仍不可编译 | `neg_typeindex_thread_local_no_default_ctor.cpp` | `no matching function for call\|no matching constructor\|cannot be default-constructed\|no default constructor`（`NEG-STD: c++14`） | 编译失败 |
-| 8 | 1.1.8 对齐：`type_index` 非 over-aligned（B6）；`alignof(type_index) > alignof(aligned_probe_32)` 必不成立 | `neg_typeindex_not_overaligned.cpp` | `static assertion failed\|static_assert failed\|static_assertion<false>`（`NEG-STD: c++14`） | 编译失败 |
-| 9 | 1.1.10 A1/A12/A16 构造面：`type_index` 非聚合、无指针构造，`{ &typeid(int) }` 花括号列表不能把 `const type_info*` 折成 `const type_info&` | `neg_typeindex_brace_init_from_pointer.cpp` | `could not convert\|cannot convert\|no matching constructor\|no matching function`（`NEG-STD: c++14`） | 编译失败 |
-| 10 | 1.1.10 A1/A12/A16 模板/SFINAE：`type_index` 无两参/转接构造（非聚合、无可变参构造模板） | `neg_typeindex_two_arg_constructor.cpp` | `no matching function\|no matching constructor`（`NEG-STD: c++14`） | 编译失败 |
-| 11 | 1.1.10 B8 `hash` 主模板/cv 边界：`hash<const type_index>` 落主模板不可默认构造（默认构造删除/无 `operator()`） | `neg_typeindex_hash_const_not_default_constructible.cpp` | `deleted function\|implicitly-deleted\|use of deleted`（`NEG-STD: c++14`） | 编译失败 |
-| 12 | 1.1.10 A10/A11 成员 cv 限定：`name()` 为 const 非 volatile 成员，volatile 对象调用应编译失败 | `neg_typeindex_volatile_member_not_callable.cpp` | `discards qualifiers\|not marked volatile`（`NEG-STD: c++14`） | 编译失败 |
+| 6 | 1.1.8 TLS 不豁免「无默认构造」契约（D2/B4）：`thread_local cxx14::type_index value;` 不带初始化器仍不可编译 | `neg_typeindex_thread_local_no_default_ctor.cpp` | `no matching function for call\|no matching constructor\|cannot be default-constructed\|no default constructor`（`NEG-STD: c++14`） | 编译失败 |
+| 7 | 1.1.10 A1/A12/A16 构造面：`type_index` 非聚合、无指针构造，`{ &typeid(int) }` 花括号列表不能把 `const type_info*` 折成 `const type_info&` | `neg_typeindex_brace_init_from_pointer.cpp` | `could not convert\|cannot convert\|no matching constructor\|no matching function`（`NEG-STD: c++14`） | 编译失败 |
+| 8 | 1.1.10 A1/A12/A16 模板/SFINAE：`type_index` 无两参/转接构造（非聚合、无可变参构造模板） | `neg_typeindex_two_arg_constructor.cpp` | `no matching function\|no matching constructor`（`NEG-STD: c++14`） | 编译失败 |
+| 9 | 1.1.10 B8 `hash` 主模板/cv 边界：`hash<const type_index>` 落主模板不可默认构造（默认构造删除/无 `operator()`） | `neg_typeindex_hash_const_not_default_constructible.cpp` | `deleted function\|implicitly-deleted\|use of deleted`（`NEG-STD: c++14`） | 编译失败 |
+| 10 | 1.1.10 A10/A11 成员 cv 限定：`name()` 为 const 非 volatile 成员，volatile 对象调用应编译失败 | `neg_typeindex_volatile_member_not_callable.cpp` | `discards qualifiers\|not marked volatile`（`NEG-STD: c++14`） | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -136,7 +134,7 @@
 
 - [x] 公开头每个公开名字在契约表有行（`type_index` 成员 A1–A11；`hash<type_index>` A12；容器键 A13–A15；`type_info` 委托 A16；B1–B8 边界（B4 TLS / B5 标准属性零消费点 / B6 对齐与 over-aligned / B7 外部链接身份跨 TU / B8 `hash` 主模板与 cv 限定）；C1/C2/D1/D2 负向）→ **无遗漏/无凑数**
 - [x] A 类无"近似"措辞；B 类边界可复现（B1 动态对拍宿主、B2 只测关系、B3 按 §6 历史注记归档——专用 `-fno-rtti`/混合标准 TU 已随测试重写移除、B8 主模板/`cv` 限定按 GCC 6.4/宿主探针对拍登记）
-- [x] 负向用例 12/12 编译失败且原因正确（`run_negative_tests.py --module typeindex` PASS；4 条 C++98 既有 + 2 条 1.1.7 C++14 非多态/私有访问 + 2 条 1.1.8 C++14 TLS 无默认构造/非 over-aligned + 4 条 1.1.10 C++14 花括号指针/两参构造/`hash<const>` 主模板/volatile 成员）
+- [x] 负向用例 10/10 编译失败且原因正确（`run_negative_tests.py --module typeindex` PASS；4 条 C++98 既有 + 1 条 1.1.7 C++14 非多态 + 1 条 1.1.8 C++14 TLS 无默认构造 + 4 条 1.1.10 C++14 花括号指针/两参构造/`hash<const>` 主模板/volatile 成员；1.1.11 N3 删除私有访问/非 over-aligned 2 条形状锁）
 - [x] 无 detail include / 恒真断言 / 自带 main / 运行时跳过 / 相对 include（`test_purity.py --module typeindex --gate` PASS）
 - [x] `check_contract_refs.py --repo . --module typeindex` PASS（A/B 行标记对账，以命令输出为准）
 - [x] `tests/cxx14/typeindex/typeindex_cxx14_spec_test.cpp`（C++14 标准模式；GLOB 自动注册、标签 `cxx14_public;cxx14_std14;cxx14_module_typeindex`）：10 处 `noexcept` 表达式 + 3 项派生 nothrow trait + 特殊成员/hash 函子 trait 与 `std` 对拍，带 `throw()` 成员指针绑定/调用 3/3 PASS（旧编译器不注册）
@@ -266,3 +264,32 @@
 ### 11.4 未执行声明
 
 - 未在旧编译器（GCC 4.4.7 / Clang 3.4.2）、MSVC、macOS 上运行本新增 TU/负向；未执行三机 8 配置总回归（打 tag 前由 lead 统一执行）；未跑覆盖率门禁；未改 CMake、库头、共享平台头或其他模块；不更新 `九机验证报告.md`。跨平台/三机结论在 1.1.10 发布前由 lead 统一补测。
+
+## 12. 1.1.11 负向测试修订章节（lead，task-275）
+
+### 12.1 口径与分类
+
+- **范围**：`docs/1.1.11计划书.md` N1/N2/N3 规则；`tests/negative/typeindex/` 12 条基线（4 条 C++98 + 8 条 C++14）；1.1.11 不改库、不改正测/CMake；`docs/验证/1.1.11/typeindex.md` 为交付报告。
+- **分类结论**：12 → **10**。N1 10 / N2 0 / N3 2 删除（清零）；负向空池无共享 `tests/negative/cxx14/` 文件，契约/README 无池计数变化。
+- **保留（N1）**：`before`/`operator<<`/`raw_name`/默认构造（C1/C2/D1/D2）；非多态 `dynamic_cast`（1.1.7）；TLS 无默认构造（1.1.8）；花括号指针构造、两参构造、`hash<const type_index>` 主模板、volatile 成员调用（1.1.10）。逐条依据已写入各用例首部注释：C++14 条文、GCC 6.4 公开头/实现范围与宿主 std 探针一致。
+- **删除（N3，形状锁）**：`neg_typeindex_private_member_not_accessible.cpp`（私有成员访问形状）、`neg_typeindex_not_overaligned.cpp`（非 over-aligned 形状）。二者锁定实现形状而非标准公开契约，按 1.1.11 规则删除并清零，不迁移池；其原契约语义（A/B 接口面）仍由 §1 的 B6/访问控制与 1.1.7/1.1.8 正测/报告承担。
+- **无 N2**：typeindex 负向不依赖 1.1.10 类型属性/成员模板近似（无 `has_member` 类 walker 证据），无 on-type 框架改写项；`hash` 主模板负向为直接 deleted/incomplete 行为，保留 N1。
+- **A/B 契约面不变**：A 18 / B 8 / C 2 / D 2 共 30 行；§1 测试证据列与 `// CONTRACT:` 标记未改。
+
+### 12.2 改动清单
+
+- 删 `tests/negative/typeindex/neg_typeindex_not_overaligned.cpp`、`neg_typeindex_private_member_not_accessible.cpp`（2 条 N3）。
+- 保留的 10 条负向文件仅补充 `1.1.11 N1 依据` 注释（不改 `NEG-EXPECT`/`NEG-LINE`、不改 include/断言语义；`git diff` 行级可核）。
+- 本契约：§0 测试目录/完成状态、§3 清单与结果、§7 清单、本节；`docs/验证/1.1.11/typeindex.md` 9 节；README 索引行由 lead 集成回填。
+- 未改：`include/**`、`tests/unit/**`、`tests/cxx14/**`、`tests/integration/**`、`tests/CMakeLists.txt`、其它模块契约。
+
+### 12.3 验证证据（本机 g++ 15.2.0 / clang++ 22.1.2，2026-12-24）
+
+- 负向：`python3 tools/run_negative_tests.py --repo . --module typeindex --cxx g++` → **10/10 PASS、FAIL 0**；`--cxx clang++` 同。
+- 契约：`python3 tools/check_contract_refs.py --repo . --module typeindex` → **5/5 PASS**（A/B 30 行、标记/文件数按工具输出）。
+- 纯度：`python3 tools/test_purity.py --repo . --module typeindex --gate` → 16/16 PASS；`git diff --check` rc=0；许可证头审计 `total=... bad=0`。
+- 未在本轮重跑 unit/cxx14 全量 ctest（未改正测/库头；ctest 由 lead 全量集成验证承担）；三机 8 配置在 1.1.11 发布前统一执行。
+
+### 12.4 未执行声明
+
+- 未在 GCC 4.4.7 / Clang 3.4.2 / MSVC / AppleClang 实机跑本模块负向（由 lead 的 1.1.11 三机轮统一覆盖）；未跑覆盖率门禁；未更新 `九机验证报告.md`。

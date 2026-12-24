@@ -10,7 +10,7 @@
 | 公开头文件 | `include/cxx14/chrono/chrono.hpp`（1292 行）、`include/cxx14/chrono/ratio.hpp`（729 行）；共 **2** 个公开头（排除 `detail/`；合计 2021 行） |
 | 标准依据 | C++14 `[time]` 20.11：`[time.duration]` 20.11.5、`[time.duration.arithmetic]` 20.11.5.3、`[time.duration.cast]` 20.11.5.7、`[time.duration.values]` 20.11.5.9、`[time.point]` 20.11.6、`[time.point.cast]` 20.11.6.9、`[time.clock]` 20.11.7（system_clock/steady_clock/high_resolution_clock）、`[time.ratio]` 20.11.4 与 `[ratio]` 20.4；多实参 `common_type` 见 `[meta.trans.other]`；cppreference `<chrono>`/`<ratio>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/04-chrono.md`（57 项：A43/B12/C2/D0）、`docs/cxx14兼容说明.md` §10 |
-| 测试目录 | `tests/unit/chrono/`（13 个主 TU + 2 个辅助 TU / 98 个 TEST）；`tests/cxx14/chrono/`（8 个 TU / 36 个 TEST）；`tests/negative/chrono/`（30 条负向用例）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
+| 测试目录 | `tests/unit/chrono/`（13 个主 TU + 2 个辅助 TU / 98 个 TEST）；`tests/cxx14/chrono/`（8 个 TU / 36 个 TEST）；`tests/negative/chrono/`（29 条负向用例；1.1.11 删除 1 条 N3 后由 30→29）；跨模块断言见 `tests/integration/`（2 个 TU / 6 个 TEST） |
 | 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步；task-160 按当前树实测同步测试行号/计数与 GCC 6.4 基准口径）+ 1.1.7 virtual/override/final 属性审查（task-171 同步 cxx14 5 TU / 21 TEST、负向 20 条，见 §14）+ 1.1.8 标准属性/对齐/TLS 审查（task-189 同步 cxx14 6 TU / 26 TEST、负向 23 条、契约 59 行 A40/B9/C9/D1，见 §15）+ 1.1.9 声明与链接审查（task-225 同步 cxx14 7 TU / 30 TEST、负向 28 条、B-1..B-3 边界，见 §16）+ 1.1.10 标准属性域审查（task-245 同步 cxx14 8 TU / 36 TEST、unit 13 主 TU / 98 TEST、负向 30 条、契约 61 行 A41/B10/C9/D1，见 §17）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6/1.1.7/1.1.8/1.1.9/1.1.10 复核报告见 `docs/验证/1.1.6/chrono.md`、`docs/验证/1.1.7/chrono.md`、`docs/验证/1.1.8/chrono.md`、`docs/验证/1.1.9/chrono.md`、`docs/验证/1.1.10/chrono.md` |
 | 完成状态 | **1.1.6 constexpr/auto/返回类型交付（§13）+ 1.1.7 virtual/override/final 属性审查（§14；task-171，P0=0、库文件 0 改动）+ 1.1.8 标准属性/对齐/TLS 审查（§15；task-189，P0=0、库文件 0 改动）+ 1.1.9 声明与链接审查（§16；task-225，P0=0、库文件 0 改动；新增 cxx14 1 TU / 4 TEST、负向 5 条、B-1..B-3 登记）+ 1.1.10 标准属性域审查（§17；task-245，P0=0、库文件 0 改动；新增 cxx14 1 TU / 6 TEST、unit 1 主 TU / 5 TEST、负向 2 条、B-1..B-3 登记）**：契约 61 行（A 41 / B 10 / C 9 / D 1）；公开头 `chrono.hpp` 1292 行 / `ratio.hpp` 729 行；`tests/unit/chrono/` 13 个主 TU + 2 个辅助 TU / 98 TEST；`tests/cxx14/chrono/` 8 个 TU / 36 TEST；负向 30 条；契约对账 `python3 tools/check_contract_refs.py --repo . --module chrono`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module chrono --gate` 输出为准 |
 
@@ -225,7 +225,7 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 
 > `neg_duration_mod_float_rep.cpp` 与 `neg_common_type_*` 属登记边界（B/C），拒绝原因不是
 > “本库没实现”，而是 C++98 的 SFINAE/硬错误差异；正则同时接受诊断路径。
-> 1.1.6/1.1.7/1.1.8 复核时 `tests/negative/chrono/` 共 **23 条**负向用例（既有 18 条 + 1.1.7 新增 2 条无多态证据 + 1.1.8 新增 3 条属性/对齐/TLS 证据，见上表 #17/#18、#19–#21）；1.1.9 新增 5 条声明边界（#24–#28），共 **28 条**；1.1.10 新增 2 条类型属性边界（#29/#30），共 **30 条**，全部 `run_negative_tests.py --module chrono` PASS（两编译器，见 §9、§14、§15、§16、§17）。
+> 1.1.6/1.1.7/1.1.8 复核时 `tests/negative/chrono/` 共 **23 条**负向用例（既有 18 条 + 1.1.7 新增 2 条无多态证据 + 1.1.8 新增 3 条属性/对齐/TLS 证据，见上表 #17/#18、#19–#21）；1.1.9 新增 5 条声明边界（#24–#28），共 **28 条**；1.1.10 新增 2 条类型属性边界（#29/#30），共 **30 条**；1.1.11 删除 1 条 N3（`neg_numeric_limits_not_exported.cpp`）后共 **29 条**，全部 `run_negative_tests.py --module chrono` PASS（两编译器，见 §9、§14、§15、§16、§17、§18）。
 > `CXX14_CHRONO_HAS_STEADY_CLOCK=0` 裁剪档、`#error` 型拒绝（`=1` 且无单调源）与
 > `CXX14_DETAIL_POSIX_CLOCK_FORCE_GETTIMEOFDAY` 钩子均属平台/构建配置边界，按铁面测试规范
 > 不进入 `tests/`（不写能力宏/平台宏测试）；`#error` 文本由平台层实现评审保证。
@@ -247,10 +247,10 @@ gcov 只统计真实编译出的行/分支（模板实例化才进分母），�
 ## 6. 完成核对清单
 
 - [x] 公开头逐接口列尽（`chrono.hpp`+`ratio.hpp`，61 行契约：A41/B10/C9/D1；`check_contract_refs.py --module chrono` A/B 行 51 PASS）
-- [x] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例（30 条，`run_negative_tests --module chrono --gate` 30/30 PASS）
+- [x] A 类全部等价验证；B 类边界与已知差异登记并测试；C/D 类负向用例（1.1.11 后 29 条，`run_negative_tests --module chrono --gate` 29/29 PASS）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include —— `test_purity --module chrono --gate` PASS）
 - [x] oracle 双标准差分：历史记录见 §2（测试重写后已移除，当前证据以契约标记对账承担）
-- [x] 负向用例 30 条编译失败且 NEG-EXPECT 命中（30/30 PASS）
+- [x] 负向用例 1.1.11 后 29 条编译失败且 NEG-EXPECT 命中（29/29 PASS）
 - [ ] `coverage_report.py --module chrono --gate` PASS（历史基线；1.1.6 复核未重跑覆盖率，以 lead 集成门禁为准）
 - [x] mutation KILLED 证据（§5.2 历史存档）
 - [x] 六机 ≥4 机编译+运行全绿（§9 历史记录；1.1.6 未重跑六机）
@@ -513,3 +513,14 @@ aggregate / literal / empty / polymorphic / final / constructible / assignable /
   unit 13+2 TU / 98 TEST 两编译器 `-std=c++98` 严格档 5/5；负向 30/30 两编译器；`test_purity --module chrono --gate`
   16/16 PASS；`check_contract_refs --module chrono` 5/5 PASS（51 A/B 行、113 标记/15 文件）；独立 CMake/Ninja
   `ctest -R chrono` **23/23 PASS**；`-m32` 探针 156 项 0 失配（两编译器））。
+
+## 18. 1.1.11 负向测试修订（lead 接续）
+
+> 输入：`docs/1.1.11计划书.md` §2/§3、`接口属性审查范围.md` §8、1.1.10 基线 30 条。详细分类/依据/验证见 `docs/验证/1.1.11/chrono.md`。
+
+- **结论**：30 条 → **29 条**；分类 **N1 24 / N2 5 / N3 1（删除）**；N3 清零。库源码、正测、CMake 0 改动。
+- **N3 删除 1 条**：`neg_numeric_limits_not_exported.cpp`（锁 `cxx14::numeric_limits` 不导出，公开面收缩/政策项，非 C++14 要求；§10 公开面事实保留，取消负向锁定）。
+- **N2 5 条**：`neg_chrono_literals_absent.cpp`（C++14 UDL 设施，C++98 不可表达）、`neg_common_type_nine_durations.cpp`（C++98 变参上限 8）、`neg_cpp17_chrono_absent.cpp`（C++17 扩展不提供）、`neg_chrono_duration_cv_rep_std_boundary.cpp`（B #61）、`neg_duration_mod_float_rep.cpp`（B #51）。
+- **N1 24 条**：时钟 noexcept、非多态/无状态/自然对齐/平凡性形状证据、duration/time_point 构造与转换约束、`duration_cast`/`time_point_cast` 目标约束、ratio 溢出/除零/负分母、跨 clock 运算、隐式窄化、浮点 rep 等；均有 C++14 条款/GCC 6.4 锚点。
+- **验证**：`run_negative_tests.py --module chrono --cxx g++` **29/29 PASS**、clang++ **29/29 PASS**；`check_contract_refs.py --module chrono` 5/5 PASS；`test_purity.py --module chrono --gate` 16/16 PASS；`ctest -R chrono` **23/23 PASS**；`git diff --check` rc=0。
+- **未执行**：独立三机（发布口径统一）；1.1.0–1.1.10 历史轮次；库源码/正测/CMake 零改动。

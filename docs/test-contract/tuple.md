@@ -464,3 +464,14 @@ K16 **定长空源 `tuple_cat(t, {})` 载体边界（1.1.10，`task-246` 登记�
 
 - 未执行：GCC 6.4 实机（仅源码对照）、MSVC/macOS/ARM、`-m32` 实跑（本轮仅 g++/clang++ C++14/C++98 严格档；未做 `-m32 -fsyntax-only`）、coverage 重跑（历史 1.1.8 基线 641/641、216/216；本轮新增分支未重新采集）、全量 ctest/三机验收、ASan/UBSan/TSan（无并发/内存语义改动）。
 - 跨模块：未改共享头/CMake/其它模块；`CXX14_DETAIL_CONSTEXPR`/`CXX14_TT_CXX11` 由平台层（T0 `attributes.hpp`/type_traits）提供，tuple 现有消费点保持；`tuple_cat` 定长/变参近似属 tuple 模块内部实现选择（K16，B）；无跨模块阻断项。
+
+## 18. 1.1.11 负向测试修订（lead 接续）
+
+> 输入：`docs/1.1.11计划书.md` §2/§3、`接口属性审查范围.md` §8、1.1.10 基线 30 条。详细分类/依据/验证见 `docs/验证/1.1.11/tuple.md`。
+
+- **结论**：30 条 → **30 条**（无删除）；分类 **N1 19 / N2 11 / N3 0**；N3 清零。库源码、正测、CMake 0 改动。
+- **N2 11 条**：C++11/17 设施或 C++98 变参/右值边界——`neg_allocator_extended_ctor_not_provided.cpp`、`neg_apply_not_provided.cpp`、`neg_initializer_list_ctor_not_provided.cpp`、`neg_piecewise_pair_ctor_not_provided.cpp`、`neg_arity9_tuple.cpp`、`neg_make_tuple_arity9.cpp`、`neg_forward_as_tuple_rvalue.cpp`、`neg_tuple_cat_rvalue_source.cpp`、`neg_tuple_cat_three_sources.cpp`、`neg_tuple_cat_total_arity9.cpp`、`neg_get_type_on_tag_tuple_not_provided.cpp`；均写替代/边界。
+- **N1 19 条**：`get` 越界/歧义/缺失/空 tuple、`tuple` 元数/引用元素/void/显式构造、`compare` 元数不匹配、`tuple_element` 越界、`final` 继承、EBO 回归、over-aligned 保留、`piecewise_construct`/`tuple_size::value` 只读、`tuple_cat`/默认构造/`{}` 约束 P0 回归等。
+- **N3 0**：逐条核对未发现锁内部名/私有访问/本应支持的合法接口缺口；原 30 条均为标准/载体边界。
+- **验证**：`run_negative_tests.py --module tuple --cxx g++` **30/30 PASS**、clang++ **30/30 PASS**；`check_contract_refs.py --module tuple` 5/5 PASS；`test_purity.py --module tuple --gate` 16/16 PASS；`ctest -R tuple` **30/30 PASS**；`git diff --check` rc=0。
+- **未执行**：独立三机（发布口径统一）；1.1.0–1.1.10 历史轮次；库源码/正测/CMake 零改动。

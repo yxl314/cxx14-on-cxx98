@@ -7,6 +7,8 @@
 // 负向测试（宏契约）：不提供 CXX14_TYPELIST_0 / CXX14_TYPELIST()；空类型表
 // 必须直接写 cxx14::null_type。C++98 无法把"零实参"与"一个空实参"区分，
 // 空调用在语言层必然失败（诚实不可用）。
+// 1.1.11 分类：N2（C++98 预处理无法区分“零实参”与“一个空实参”；0 元宏不提供）。
+//   替代写法：空类型表直接写 `cxx14::null_type`；1~8 元用 `CXX14_TYPELIST(...)`。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 /* C 类（C++17 新增）：sample 超出 C++14 目标范围，本库不提供。 */
+/* N1 依据（1.1.11）：C++17 [alg.random.sample]；GCC 6.4 algorithm/numeric 无 sample；宿主 std C++14 对拍 std::sample 不存在。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 // NEG-EXPECT: is not a member of|no member named

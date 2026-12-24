@@ -8,6 +8,9 @@
  * 表示任何有符号整型值的最大有符号整型；C++14 由其承载 int64_t 的值域。
  * 本题断言「intmax_t 比 int64_t 窄」，预期编译失败，固化 intmax_t 的最大
  * 宽度关系（不可因宿主 ABI 变化而把 intmax_t 缩成 32 位）。 */
+// 1.1.11 N1 依据：C99 7.18.1.5（C++14 [cstdint.syn] 同）：intmax_t 能表示任意有符号
+// 整型值（含 int64_t），故宽度不小于 int64_t。GCC 6.4/宿主 x86_64 二者均 long(8 字节)；
+// std:: 对拍：sizeof(std::intmax_t) < sizeof(std::int64_t) 同样 static_assert 失败。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstdint.hpp>

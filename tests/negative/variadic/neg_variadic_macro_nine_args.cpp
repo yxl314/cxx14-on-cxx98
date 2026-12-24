@@ -6,6 +6,9 @@
 
 // 负向测试（B 类边界：公开变参入口 CXX14_TYPELIST(...) 只支持 1~8 元；
 // 9 元命中显式错误宏，诊断固定含 CXX14_TYPELIST_ARITY，不静默接受）。
+// 1.1.11 分类：N2（C++98 预处理/无变长模板下的宏元数上限 8；B 类边界）。
+//   替代写法：`CXX14_TYPELIST_8(前 8 元)` 后接 `cxx14::typelist<尾元>` / 直接手写
+//   `cxx14::typelist<...>`（类型表无元数上限）；构造侧拆 ≤8 元。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

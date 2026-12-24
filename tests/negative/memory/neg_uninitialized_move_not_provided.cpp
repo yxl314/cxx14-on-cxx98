@@ -6,6 +6,7 @@
 
 // D 类：C++17 std::uninitialized_move 不提供（C++14 只有 copy/copy_n/fill/fill_n）。
 // NEG-EXPECT: is not a member|has not been declared|no member named|no matching
+// 1.1.11 N1 依据：uninitialized_move 是 C++17 新增名（[specialized.construct]），C++14 无此名；std C++14 对拍 p03 rc=1；本库 D 类不提供。
 #include <cxx14/memory/memory.hpp>
 
 void case_uninitialized_move()

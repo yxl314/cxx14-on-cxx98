@@ -4,11 +4,11 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-/* 负向测试（C 类默认实参边界；1.1.9 声明与链接，C++14 档）：
- * [iterator.operations] 与 GCC 6.4 bits/stl_iterator_base_funcs.h 仅 next/prev
- * 带默认实参 `__n = 1`；advance(it, n) 的 n 必须显式给出（无默认实参，否则
- * 与标准声明不一致）。本用例锁定“不擅自为 advance 增加默认实参”的边界：
- * 若误加默认实参，单参调用会编译通过（COMPILED → FAIL）。 */
+/* N1（[iterator.operations] 24.4.4；1.1.9 声明与链接，C++14 档）：
+ * advance(InputIterator&, DistanceType) 无默认实参，仅 next/prev 带 `__n = 1`
+ * （GCC 6.4 bits/stl_iterator_base_funcs.h:194 同）；单参 advance(it) 在
+ * std/GCC 6.4 与 C++14 下均无匹配函数。本用例锁定“不擅自为 advance 增加
+ * 默认实参”的边界：若误加默认实参，单参调用会编译通过（COMPILED → FAIL）。 */
 // NEG-STD: c++14
 #include <cxx14/iterator/iterator.hpp>
 // NEG-EXPECT: no matching function|too few arguments|candidate expects|requires [0-9]+ argument|not enough arguments

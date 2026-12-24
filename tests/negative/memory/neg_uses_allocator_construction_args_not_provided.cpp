@@ -8,6 +8,7 @@
 // （uses-allocator 构造实参选择是 C++20 接口；本库只提供 C++14 的
 // uses_allocator 特征与 allocator_arg 标签）。
 // NEG-EXPECT: is not a member|has not been declared|no member named|no matching
+// 1.1.11 N1 依据：uses_allocator_construction_args 是 C++20 新增名（[allocator.uses.construction]），C++14 无此名；std C++14 对拍 p08 rc=1；本库 D 类不提供。
 #include <cxx14/memory/memory.hpp>
 
 struct UaType

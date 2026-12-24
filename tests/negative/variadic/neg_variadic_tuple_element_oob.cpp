@@ -6,6 +6,9 @@
 
 // 负向测试（查询契约）：tuple_element 的下标必须落在 [0, tuple_size)；
 // 越界没有匹配特化，必须编译失败（对齐标准 tuple_element 越界 ill-formed）。
+// 1.1.11 分类：N1（C++14 [meta]/[tuple.helper] 要求 I < tuple_size<T>；
+//   宿主 std::tuple_element<2, std::tuple<int,char>> 两编译器均触发 static_assert
+//   “tuple index must be in range”；与 GCC 6.4 同口径）。
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

@@ -14,6 +14,10 @@
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 
+// 1.1.11 分类：N1（C++14 [class.static.data]/[dcl.type.cv]：const 静态数据成员
+//   只读，赋值 ill-formed；宿主 `std::tuple_size<std::tuple<int>>::value = 1;`
+//   两编译器均 assignment of read-only variable / cannot assign to variable）。
+
 #include <cxx14/variadic/variadic.hpp>
 
 int main()

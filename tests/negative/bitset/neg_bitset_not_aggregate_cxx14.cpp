@@ -4,10 +4,21 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
-// 1.1.10 类型属性负向：bitset<N> 非聚合类型（用户声明构造函数），不得以
-// 聚合花括号多元素初始化；GCC 6.4 bitset 同样有用户声明构造函数，聚合
-// 初始化不成立（[dcl.init.aggr]）。若未来误删构造函数退化为聚合，本用例
-// 将不再失败、NEG-EXPECT 不命中。
+// 1.1.11 N1 依据复核（1.1.10 起类型属性负向用例；C++14 标准模式）。
+//
+// 契约点：docs/test-contract/bitset.md §3 #11。
+// C++14 依据：[bitset.cons] 要求 `constexpr bitset() noexcept;` 与
+// `constexpr bitset(unsigned long long) noexcept;` 等用户提供构造函数
+// （非拷贝/移动/默认的特殊成员不能默认定义）；[dcl.init.aggr]/1 的聚合
+// 定义要求“无用户提供、显式或继承的构造函数、无私有/保护基类”。GCC 6.4
+// `bitset:746-752` 私有继承 `_Base_bitset` 且有 `private:` 成员与用户声明构造
+//（`:861/:866`），故非聚合，
+// `{1UL, 2UL}` 聚合初始化必须被拒绝；宿主 g++ 15.2.0 / clang++ 22.1.2
+// `-std=c++14` 同拒（`could not convert '{1, 2}' ... to 'std::bitset<8>'` /
+// `no matching constructor for initialization`）。若未来退化为聚合，本用例
+// 通过、NEG-EXPECT 不命中。
+// N 类：N1（C++14 [bitset.cons]/[dcl.init.aggr]/1；GCC 6.4 与宿主 std 均
+// 拒绝）。
 #include <cxx14/bitset/bitset.hpp>
 
 // NEG-STD: c++14

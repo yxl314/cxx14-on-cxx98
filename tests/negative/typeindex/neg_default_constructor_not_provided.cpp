@@ -6,6 +6,7 @@
 
 /* 负向用例：type_index 不提供默认构造（C 类：标准 [type.index] 无默认构造）——只能由
  * const std::type_info& 构造，否则会出现"没有目标类型的空 type_index"这种标准里不存在的状态。 */
+// 1.1.11 N1 依据：C++14 [type.index] 仅 type_index(const type_info&)，无默认构造；GCC 6.4 typeindex:52-55 仅该构造；宿主 std 同无（探针 s02）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 // NEG-EXPECT: no matching function for call|cannot be default-constructed|no default constructor|no matching constructor

@@ -7,6 +7,7 @@
 // D 类：C++20 std::to_address 不提供（C++14 无此接口；pointer_traits 只到
 // pointer_to/rebind，见 pointer_traits 契约）。
 // NEG-EXPECT: is not a member|has not been declared|no member named|no matching
+// 1.1.11 N1 依据：to_address 是 C++20 新增名（[pointer.conversion]），C++14 无此名；std C++14 对拍 p05 rc=1；本库 D 类不提供。
 #include <cxx14/memory/memory.hpp>
 
 void case_to_address()

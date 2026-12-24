@@ -5,16 +5,18 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 
-// 对齐 B 类边界（docs/test-contract/smart_ptr.md S15）：`alignas(512)` 超过
-// aligned_storage 的 1..256 桶上界，make_shared 原地控制块无法保证对齐，必须
-// 以编译错误显式拒绝（对齐靠对齐分配器 `allocate_shared<T>(allocator<T>)`
-// 走 new_allocator 的 over-aligned 分支，S15 正例已验）。
-// 错误源：include/cxx14/detail/platform/support/aligned_buffer.hpp:36
-//   `aligned_storage<sizeof(_Tp), alignment_of<_Tp>::value>::type`
-// → type_traits.hpp:5559 `aligned_storage_impl<512, 512>` 未定义（只有
-// 1/2/4/8/16/32/64/128/256 特化）。C++14 标准未强制此限制；锁 GCC 6.4 口径
-// 的诚实硬失败（GCC 6.4 用 `__attribute__((aligned(512)))` 可编译，但运行时
-// `::new` 不保证超 max_align 对齐；本实现边界已在契约 S15 登记）。
+// 对齐 B 类边界（docs/test-contract/smart_ptr.md S14/S15）；1.1.11 负向修订：N2（保留）
+// `alignas(512)`（C++11 对齐说明符，C++98 不可表达）超过 aligned_storage 的
+// 1..256 桶上界；make_shared 原地控制块 `_M_storage`（aligned_buffer<T>）依赖
+// `aligned_storage<sizeof(T), alignof(T)>` → 无法保证对齐，编译期硬失败。
+// 错误链：aligned_buffer.hpp:36 → type_traits.hpp `aligned_storage_impl<512,512>`
+// 未定义（只有 1/2/4/8/16/32/64/128/256 特化）。
+// 注意：allocate_shared<Over512> 同样经 `_Sp_counted_ptr_inplace` 的 `_M_storage`
+// 硬失败（见 NEG-30），并不存在可绕过桶的 over-aligned 正例；旧注释该句有误，
+// 1.1.11 已更正。
+// 替代写法：需要 >256 对齐元素时改用显式对齐分配器 + `shared_ptr<Over512>(raw, deleter)`
+// （删除器保存自定义对齐分配）或改用 ≤256 对齐；C++14 标准本身不强制 256 上限，
+// 属本库实现边界（锁 GCC 6.4 对齐桶口径的诚实硬失败）。
 // NEG-STD: c++14
 // NEG-EXPECT: incomplete type|implicit instantiation of undefined template|undefined template|invalid application of
 #include <cxx14/smart_ptr/smart_ptr.hpp>

@@ -6,14 +6,16 @@
 
 // neg_smart_ptr_memory_order_arg.cpp —— shared_ptr 原子自由函数不接受 order 实参
 //
-// 规格来源：docs/cxx14差分-04-并发套件.md §1.7 / §3、docs/cxx14模拟-03-智能指针.md §3
-//   （C 类判定：shared_ptr 原子接口的弱序形态不提供）。
-// 单序政策删除了 `memory_order` 类型与全部 `*_explicit` 函数；shared_ptr 的
-// 原子自由函数只有默认（恒 seq_cst）形态：atomic_load(const shared_ptr<T>*)。
-// 传第二个 order 实参必须编译失败——即使调用方自带一个「看起来像 order」的
-// 本地枚举值，也不存在可匹配的重载。
-//
+// 规格来源：C++14 [util.smartptr.shared.atomic]：
+//   shared_ptr<T> atomic_load(const shared_ptr<T>* p);                    // 单形参
+//   shared_ptr<T> atomic_load_explicit(const shared_ptr<T>* p, memory_order mo);
+// 带 memory_order 实参的形态只能是 `*_explicit` 函数；两参 `atomic_load(&p, order)`
+// 在 C++14 与 GCC 6.4 下均无匹配重载（GCC 6.4 bits/shared_ptr_atomic.h 同）。
+// 本库单序政策另删除了 memory_order 类型与 *_explicit 面（C 类，NEG-18），
+// 因此即使调用方自带「看起来像 order」的本地枚举也无可匹配重载。
+// 1.1.11 判为 N1：两参形态非 C++14 atomic_load 合法调用，纯属错误调用。
 // 与 neg_atomic_memory_order_arg.cpp（atomic<T> 成员面）对偶。
+// NEG-STD: c++14
 // NEG-EXPECT: no matching function|too many arguments
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

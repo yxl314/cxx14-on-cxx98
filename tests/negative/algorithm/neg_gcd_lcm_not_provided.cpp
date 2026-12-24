@@ -5,6 +5,7 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 /* C 类（C++17 新增 [numeric.ops]）：gcd/lcm 超出 C++14 目标范围，本库不提供。 */
+/* N1 依据（1.1.11）：C++17 [numeric.ops]；GCC 6.4 bits/stl_numeric.h 无 gcd/lcm（仅 ext/experimental/numeric）；宿主 std C++14 对拍 std::gcd/lcm 不存在。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 // NEG-EXPECT: is not a member of|no member named

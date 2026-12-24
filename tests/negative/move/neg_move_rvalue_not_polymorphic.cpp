@@ -10,6 +10,7 @@
 // 将不再失败、NEG-EXPECT 不命中。
 #include <cxx14/move/move.hpp>
 
+// 1.1.11 N1 依据：C++14 `dynamic_cast` 源类型须多态（[expr.dynamic.cast]/6；宿主非多态类对拍 rc=1）；`rvalue<T>` 公开继承 `tag<T>`、无虚函数（1.1.7 设计），故转换 ill-formed。
 // NEG-STD: c++14
 // NEG-EXPECT: not polymorphic
 

@@ -15,6 +15,7 @@
 // 只 include 公开聚合头与标准库；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14
 // NEG-EXPECT: discards qualifiers|not marked volatile
+// 1.1.11 N1 依据：C++14 [type.index] name()/hash_code() 为 const 非 volatile，[dcl.type.cv] 下 volatile 对象不可调用；GCC 6.4 typeindex:88-95 同；宿主 std 同拒（探针 s12）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

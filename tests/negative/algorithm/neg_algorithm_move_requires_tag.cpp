@@ -7,6 +7,7 @@
 /* B 类边界（docs/cxx14模拟-02-STL.md §3）：算法版 move 用 tag<T> 载体搬运元素，
  * 只支持实现了 tag 移动赋值的类类型；普通可拷贝类类型没有 tag 入口 → 诚实编译
  * 失败（标准 C++14 的 move 对任意类类型合法，本库文档化差异）。 */
+/* N2 依据（1.1.11）：C++14 [alg.move] 对任意可拷贝类合法（宿主 std::move(PlainCopyable) 对拍通过）；C++98 无右值引用/移动重载，本库以显式 tag 为载体（B 边界）；替代写法：可拷贝类型用 copy/赋值，或为类型加 `operator=(const cxx14::tag<T>&)`；不改库。 */
 #include <cxx14/algorithm/algorithm.hpp>
 
 // NEG-EXPECT: no matching function|no match for .operator=|no viable overloaded

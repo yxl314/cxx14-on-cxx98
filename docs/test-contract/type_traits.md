@@ -10,9 +10,9 @@
 | 公开头文件 | `include/cxx14/type_traits/type_traits.hpp`（5744 行）；共 **1** 个公开头（排除 `detail/`；合计 5744 行） |
 | 标准依据 | C++14 `[meta]` 族：[meta.help]/[meta.unary.cat]/[meta.unary.comp]/[meta.unary.prop]/[meta.rel]/[meta.trans.cv/ref/sign/arr/ptr/other]/[meta.enable]；cppreference `<type_traits>` C++14 页面 |
 | 兼容性分类来源 | `docs/API分析/17-type_traits.md`（1.1.8 口径 125 行矩阵：A53/B38/C28/D6；1.1.9 增 B39 后 126 行；1.1.10 增 B40/C29 后本契约 128 行；历史 1.0.8 口径 120 项 A88/B22/C4/D6）、`docs/cxx14兼容说明.md` §5 |
-| 测试目录 | `tests/unit/type_traits/`（16 个主 TU + 2 个辅助 TU `constant_test_tu1.cpp`/`odr_link_test_tu2.cpp` / 106 个 TEST）；`tests/regression/type_traits/`（2 个 TU / 8 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（58 条负向用例）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（19 个主 TU + 2 个 2-TU 辅助 TU / 68 个 TEST + 3 个 helper：`support_strict_checks.hpp`、`support_property_fixtures.hpp`、`support_property_templates.hpp`）；跨模块断言见 `tests/integration/` |
+| 测试目录 | `tests/unit/type_traits/`（16 个主 TU + 2 个辅助 TU `constant_test_tu1.cpp`/`odr_link_test_tu2.cpp` / 106 个 TEST）；`tests/regression/type_traits/`（2 个 TU / 8 个 TEST，锁 C++98 档非回归面）；`tests/negative/type_traits/`（56 条负向用例；1.1.11 删除 2 条 N3 后）；**C++14 标准模式**（`-std=c++14`/MSVC `/std:c++14` 或默认 C++14 模式编译；对拍矩阵同时覆盖 `-std=c++11` 档）精确性对拍见 `tests/cxx14/`（19 个主 TU + 2 个 2-TU 辅助 TU / 68 个 TEST + 3 个 helper：`support_strict_checks.hpp`、`support_property_fixtures.hpp`、`support_property_templates.hpp`）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步 + 1.1.6 属性族复核（counts 同步）：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`）；1.1.6 复核报告见 `docs/验证/1.1.6/type_traits.md`；1.1.7 virtual/override/final 复核见 §12，报告见 `docs/验证/1.1.7/type_traits.md`；1.1.8 标准属性/对齐/TLS 复核见 §13，报告见 `docs/验证/1.1.8/type_traits.md`；1.1.9 声明与链接/ODR 复核见 §14，报告见 `docs/验证/1.1.9/type_traits.md`；1.1.10 类型/成员/模板属性复核见 §15，报告见 `docs/验证/1.1.10/type_traits.md` |
-| 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）+ 1.0.8 B 收口 + 1.1.6 属性族复核（§11）+ 1.1.7 virtual/override/final 复核（§12）+ 1.1.8 标准属性/对齐/TLS 复核（§13）+ 1.1.9 声明与链接/ODR 复核（§14）+ 1.1.10 类型/成员/模板属性复核（§15）**：契约 128 行（A 53 / B 40 / C 29 / D 6）；`tests/unit/type_traits/` 16 个主 TU + 2 个辅助 TU / 106 TEST；回归 `tests/regression/type_traits/` 2 TU / 8 TEST；`tests/cxx14/type_traits/` 19 个主 TU（+2 个 2-TU 辅助 TU）/ 68 TEST；负向 58 条；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；1.1.7 复核：无 P0、源码 0 改动，新增 C++14 正向对拍 1 TU/6 TEST 与 4 条 `NEG-STD: c++14` 负向（见 §12）；1.1.8 复核：**P0=1**（`aligned_union::alignment_value` 缺类外定义，已修复）、P1=0、P2=2，新增 C++14 正向 1 TU/8 TEST 与 5 条 `NEG-STD: c++14` 负向（见 §13）；1.1.9 复核：**P0=0**、**P1=1**（BUG-TT-017：4 个 `cxx14::detail` 探针 `value` 缺类外定义已补，边界 B39）、**P2=2**，新增 C++98 2-TU 正向 1 TU/4 TEST + C++14 2-TU 正向 1 TU/4 TEST 与 2 条 `NEG-STD: c++14` 负向（见 §14）；1.1.10 复核：**P0=1**（BUG-TT-018：GCC 5+ `-std=c++11/14` 档 0 元平凡构造内建被误归保守近似，3 夹具 `is_trivially_*` 相对 std 假阴性，已修；边界 B40/C29）、P1=0、P2=2，新增 C++14 正向 3 TU/9 TEST、C++98 正向 1 TU/5 TEST 与 1 条 `NEG-STD: c++14` 负向（见 §15）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |
+| 完成状态 | **本轮（A1/A2/A3/A4/B5 内建化 + 标准版本分支）+ 1.0.8 B 收口 + 1.1.6 属性族复核（§11）+ 1.1.7 virtual/override/final 复核（§12）+ 1.1.8 标准属性/对齐/TLS 复核（§13）+ 1.1.9 声明与链接/ODR 复核（§14）+ 1.1.10 类型/成员/模板属性复核（§15）**：契约 128 行（A 53 / B 40 / C 29 / D 6）；`tests/unit/type_traits/` 16 个主 TU + 2 个辅助 TU / 106 TEST；回归 `tests/regression/type_traits/` 2 TU / 8 TEST；`tests/cxx14/type_traits/` 19 个主 TU（+2 个 2-TU 辅助 TU）/ 68 TEST；负向 56 条（1.1.11 前 58 条，删 2 条 N3 实现假设负向）；标准模式精确性以 `tests/cxx14/` 对拍为准（见 §9.1）；1.1.7 复核：无 P0、源码 0 改动，新增 C++14 正向对拍 1 TU/6 TEST 与 4 条 `NEG-STD: c++14` 负向（见 §12）；1.1.8 复核：**P0=1**（`aligned_union::alignment_value` 缺类外定义，已修复）、P1=0、P2=2，新增 C++14 正向 1 TU/8 TEST 与 5 条 `NEG-STD: c++14` 负向（见 §13）；1.1.9 复核：**P0=0**、**P1=1**（BUG-TT-017：4 个 `cxx14::detail` 探针 `value` 缺类外定义已补，边界 B39）、**P2=2**，新增 C++98 2-TU 正向 1 TU/4 TEST + C++14 2-TU 正向 1 TU/4 TEST 与 2 条 `NEG-STD: c++14` 负向（见 §14）；1.1.10 复核：**P0=1**（BUG-TT-018：GCC 5+ `-std=c++11/14` 档 0 元平凡构造内建被误归保守近似，3 夹具 `is_trivially_*` 相对 std 假阴性，已修；边界 B40/C29）、P1=0、P2=2，新增 C++14 正向 3 TU/9 TEST、C++98 正向 1 TU/5 TEST 与 1 条 `NEG-STD: c++14` 负向（见 §15）；1.1.11 负向修订（§16）：58 条全量分类 N1 19 / N2 37 / N3 2，N3 清零（删除原 #44/#45），负向 56 条并重编号，契约行不变（A 53 / B 40 / C 29 / D 6，共 128 行）；契约对账 `python3 tools/check_contract_refs.py --repo . --module type_traits`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module type_traits --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 53 行、B 40 行、C 类 29 行、D 类 6 行（共 128 行）；1.1.8 新增 B37/B38（标准属性公开消费点 / TLS）；1.1.9 新增 B39（内部探针 `value` 类外定义 / 内部名 ODR 边界）；1.1.10 新增 B40（C++98 档 0 元平凡构造内建保守近似）与 C29（`is_aggregate` C++14 不提供）。
 
@@ -233,50 +233,46 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 > **历史记录**：旧 `tests/unit/type_traits/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module type_traits`）。
 
-## 3. 负向测试清单（58 条；C/D 类与 B 类禁止用法）
+## 3. 负向测试清单（56 条；C/D 类与 B 类禁止用法；1.1.11 由 58 条重编号）
 
 > 运行：`python3 tools/run_negative_tests.py --repo . --module type_traits`
-> 结果：**58/58 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-24 实测：g++ 15.2.0 全量 58/58、clang++ 22.1.2 全量 58/58，其中 12 条 `NEG-STD: c++14` 两编译器均 PASS）。
-> 1.1.7 补记：本表原漏列 3 个既有负向文件（#44–46）与 4 个 C++14 新增负向（#47–50），已补齐；1.1.8 新增 5 条 C++14 对齐边界负向（#51–55，见 §13）；1.1.9 新增 2 条 C++14 只读静态成员负向（#56–57，见 §14）；1.1.10 新增 1 条 C++14 `is_aggregate` 不提供负向（#58，见 §15）。
+> 结果：**56/56 PASS**（全部编译失败且 error 诊断命中 NEG-EXPECT 措辞无关正则；2026-12-24 1.1.10 实测：g++ 15.2.0 全量 58/58、clang++ 22.1.2 全量 58/58，其中 12 条 `NEG-STD: c++14` 两编译器均 PASS；1.1.11 删除 2 条 N3、重编号后为 **56/56 PASS**，实测见 §16.4）。
+> 1.1.7 补记：本表原漏列 3 个既有负向文件与 4 个 C++14 新增负向，已补齐；1.1.8 新增 5 条 C++14 对齐边界负向（现 #49–53，见 §13）；1.1.9 新增 2 条 C++14 只读静态成员负向（现 #54–55，见 §14）；1.1.10 新增 1 条 C++14 `is_aggregate` 不提供负向（现 #56，见 §15）。**1.1.11 修订**：全量 58 条按 §16.1 规则分类为 N1 19 / N2 37 / N3 2；删除 2 条 N3 实现假设负向（原 #44 `neg_aligned_union_size_value_not_exported.cpp`、原 #45 `neg_constructible_probes_not_exported.cpp`；公开面收缩事实保留于 §7），其余按表序重编号（原 #46–#58 → #44–#56；总数 58→56）；分类、保留依据与删除理由见 §16。
 > 每类证据路径：`tests/negative/type_traits/neg_*.cpp`；NEG-EXPECT 只描述语言语义，
 > 不含编译器标识/诊断排版 token（test_purity 检查）。
 
 | # | 契约点 | 用例文件（`tests/negative/type_traits/`） | NEG-EXPECT（措辞无关正则摘要） | 期望 |
 |---|---|---|---|---|
-| 1–23 | 23 个 `_t` 别名不提供（C） | `neg_alias_*_not_provided.cpp`（23 个） | `does not name a template type\|is not a member\|no member named` | 编译失败 |
-| 24 | `is_null_pointer` 不提供（C） | `neg_is_null_pointer_not_provided.cpp` | `is not a member\|no member named\|does not name a template type` | 编译失败 |
-| 25 | `is_final` 不提供（C） | `neg_is_final_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
-| 26 | `bool_constant` 不提供（C++17） | `neg_bool_constant_not_provided.cpp` | `does not name a template type\|is not a member` | 编译失败 |
-| 27 | `_v` 变量模板不提供（C++17） | `neg_is_same_v_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
-| 28–30 | `is_pod`/`is_literal_type`/`result_of` 不提供（D） | `neg_is_pod_not_provided.cpp` 等 | `is not a member\|does not name a template type` | 编译失败 |
-| 31–33 | `has_trivial_*` 族不提供（D） | `neg_has_trivial_*_not_provided.cpp`（3 个） | 同上 | 编译失败 |
-| 34 | `enable_if<false>` 无 `::type`（B 边界） | `neg_enable_if_false_has_no_type.cpp` | `does not name a type\|no type named .type.` | 编译失败 |
-| 35 | `common_type` 无公共类型硬错误（B 边界） | `neg_common_type_no_common_type.cpp` | `have different types\|incompatible operand types` | 编译失败 |
-| 36 | `common_type` 9 元超上限（B 边界） | `neg_common_type_nine_arguments.cpp` | `wrong number of template arguments\|too many` | 编译失败 |
-| 37 | `aligned_union` 9 元超上限（B 边界） | `neg_aligned_union_nine_arguments.cpp` | 同上 | 编译失败 |
-| 38 | `make_signed<bool>` 拒绝（B 边界） | `neg_make_signed_bool_rejected.cpp` | `does not name a type\|no type named .type.` | 编译失败 |
-| 39 | `make_unsigned<bool>` 拒绝（B 边界） | `neg_make_unsigned_bool_rejected.cpp` | 同上 | 编译失败 |
-| 40 | `underlying_type<非枚举>` 拒绝（B 边界） | `neg_underlying_type_non_enum_rejected.cpp` | `not an enumeration type\|does not name a type` | 编译失败 |
-| 41 | `alignment_of<void>` 拒绝（B 边界，BUG-TT-009） | `neg_alignment_of_void_rejected.cpp` | `is not a member\|invalid\|incomplete` | 编译失败 |
-| 42 | `aligned_storage` 非法对齐 3 拒绝（B 边界） | `neg_aligned_storage_bad_alignment.cpp` | `incomplete type\|does not name a type` | 编译失败 |
-| 43 | `aligned_storage` 超 256 对齐桶拒绝（B 边界） | `neg_aligned_storage_over_bucket.cpp` | 同上 | 编译失败 |
-| 44 | `aligned_union::size_value` 不公开（1.0.3 公开面收缩；1.1.7 补列表行） | `neg_aligned_union_size_value_not_exported.cpp` | `is private\|within this context\|is not a member\|no member named` | 编译失败 |
-| 45 | 构造/转换 SFINAE 探针不在 `cxx14::` 公开（1.0.3；1.1.7 补列表行） | `neg_constructible_probes_not_exported.cpp` | `no template named\|no member named\|is not a member\|has not been declared` | 编译失败 |
-| 46 | `void_t` 不提供（C28；1.1.7 补列表行） | `neg_void_t_not_provided.cpp` | `does not name a template type\|no template named\|is not a member\|no member named\|has not been declared\|expected initializer before\|no type named` | 编译失败 |
-| 47 | C++14 档 `final` 类不可作基类（1.1.7 新增；`NEG-STD: c++14`） | `neg_cxx14_final_class_inheritance_rejected.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
-| 48 | C++14 档 `override` 缺 `const` 限定签名不匹配（1.1.7 新增；`NEG-STD: c++14`） | `neg_cxx14_override_wrong_signature.cpp` | `marked .override.\|does not override\|did not override\|override specifier` | 编译失败 |
-| 49 | C++14 档 `override` 覆盖非虚基类成员（1.1.7 新增；`NEG-STD: c++14`） | `neg_cxx14_override_not_virtual.cpp` | 同上 | 编译失败 |
-| 50 | C++14 档公开 `is_final` 亦不提供（C25；1.1.7 新增；`NEG-STD: c++14`） | `neg_cxx14_is_final_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
-| 51 | C++14 档 `aligned_storage<0, Align>` 零长拒绝（B31；1.1.8 新增；`NEG-STD: c++14`） | `neg_cxx14_aligned_storage_zero_length.cpp` | `negative size\|narrowing\|size of array\|incomplete type\|no type named .type.\|undefined template` | 编译失败 |
-| 52 | C++14 档 `aligned_union<Len>` 0 元实参拒绝（B32；1.1.8 新增；`NEG-STD: c++14`） | `neg_cxx14_aligned_union_zero_arguments.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template\|no type named .type.` | 编译失败 |
-| 53 | C++14 档 `aligned_storage` 对齐桶上限 256（`alignas(512)` 超桶拒绝，B31；1.1.8 新增；`NEG-STD: c++14`） | `neg_cxx14_aligned_storage_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
-| 54 | C++14 档 `aligned_union` 的 over-aligned 实参受 256 桶约束（`alignas(512)` → 拒绝，B32/B31；1.1.8 新增；`NEG-STD: c++14`） | `neg_cxx14_aligned_union_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
-| 55 | C++14 档 `alignment_of<void>` 拒绝（B33；1.1.8 新增；`NEG-STD: c++14`） | `neg_cxx14_alignment_of_void_rejected.cpp` | `is not a member\|no member named\|incomplete type` | 编译失败 |
-
-| 56 | C++14 档 `integral_constant<...>::value` 只读（赋值拒绝，A31；1.1.9 新增；`NEG-STD: c++14`） | `neg_cxx14_integral_constant_value_read_only.cpp` | `assignment of read-only\|cannot assign to variable\|read-only variable` | 编译失败 |
-| 57 | C++14 档 `aligned_union<...>::alignment_value` 只读（赋值拒绝，B32/B39；1.1.9 新增；`NEG-STD: c++14`） | `neg_cxx14_aligned_union_alignment_value_read_only.cpp` | 同上 | 编译失败 |
-
-| 58 | C++14 档公开 `is_aggregate` 不提供（C29；1.1.10 新增；`NEG-STD: c++14`） | `neg_cxx14_is_aggregate_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
+| 1–23 | 23 个 `_t` 别名不提供（C）（N2） | `neg_alias_*_not_provided.cpp`（23 个） | `does not name a template type\|is not a member\|no member named` | 编译失败 |
+| 24 | `is_null_pointer` 不提供（C）（N2） | `neg_is_null_pointer_not_provided.cpp` | `is not a member\|no member named\|does not name a template type` | 编译失败 |
+| 25 | `is_final` 不提供（C）（N2） | `neg_is_final_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
+| 26 | `bool_constant` 不提供（C++17）（N1） | `neg_bool_constant_not_provided.cpp` | `does not name a template type\|is not a member` | 编译失败 |
+| 27 | `_v` 变量模板不提供（C++17）（N1） | `neg_is_same_v_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
+| 28–30 | `is_pod`/`is_literal_type`/`result_of` 不提供（D）（N2） | `neg_is_pod_not_provided.cpp` 等 | `is not a member\|does not name a template type` | 编译失败 |
+| 31–33 | `has_trivial_*` 族不提供（D）（N2） | `neg_has_trivial_*_not_provided.cpp`（3 个） | 同上 | 编译失败 |
+| 34 | `enable_if<false>` 无 `::type`（B 边界）（N1） | `neg_enable_if_false_has_no_type.cpp` | `does not name a type\|no type named .type.` | 编译失败 |
+| 35 | `common_type` 无公共类型硬错误（B 边界）（N1） | `neg_common_type_no_common_type.cpp` | `have different types\|incompatible operand types` | 编译失败 |
+| 36 | `common_type` 9 元超上限（B 边界）（N2） | `neg_common_type_nine_arguments.cpp` | `wrong number of template arguments\|too many` | 编译失败 |
+| 37 | `aligned_union` 9 元超上限（B 边界）（N2） | `neg_aligned_union_nine_arguments.cpp` | 同上 | 编译失败 |
+| 38 | `make_signed<bool>` 拒绝（B 边界）（N1） | `neg_make_signed_bool_rejected.cpp` | `does not name a type\|no type named .type.` | 编译失败 |
+| 39 | `make_unsigned<bool>` 拒绝（B 边界）（N1） | `neg_make_unsigned_bool_rejected.cpp` | 同上 | 编译失败 |
+| 40 | `underlying_type<非枚举>` 拒绝（B 边界）（N1） | `neg_underlying_type_non_enum_rejected.cpp` | `not an enumeration type\|does not name a type` | 编译失败 |
+| 41 | `alignment_of<void>` 拒绝（B 边界，BUG-TT-009）（N1） | `neg_alignment_of_void_rejected.cpp` | `is not a member\|invalid\|incomplete` | 编译失败 |
+| 42 | `aligned_storage` 非法对齐 3 拒绝（B 边界）（N1） | `neg_aligned_storage_bad_alignment.cpp` | `incomplete type\|does not name a type` | 编译失败 |
+| 43 | `aligned_storage` 超 256 对齐桶拒绝（B 边界）（N2） | `neg_aligned_storage_over_bucket.cpp` | 同上 | 编译失败 |
+| 44 | `void_t` 不提供（C28；1.1.7 补列表行）（N1） | `neg_void_t_not_provided.cpp` | `does not name a template type\|no template named\|is not a member\|no member named\|has not been declared\|expected initializer before\|no type named` | 编译失败 |
+| 45 | C++14 档 `final` 类不可作基类（1.1.7 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_final_class_inheritance_rejected.cpp` | `cannot derive from .final.\|is marked .final.` | 编译失败 |
+| 46 | C++14 档 `override` 缺 `const` 限定签名不匹配（1.1.7 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_override_wrong_signature.cpp` | `marked .override.\|does not override\|did not override\|override specifier` | 编译失败 |
+| 47 | C++14 档 `override` 覆盖非虚基类成员（1.1.7 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_override_not_virtual.cpp` | 同上 | 编译失败 |
+| 48 | C++14 档公开 `is_final` 亦不提供（C25；1.1.7 新增；`NEG-STD: c++14`）（N2） | `neg_cxx14_is_final_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
+| 49 | C++14 档 `aligned_storage<0, Align>` 零长拒绝（B31；1.1.8 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_aligned_storage_zero_length.cpp` | `negative size\|narrowing\|size of array\|incomplete type\|no type named .type.\|undefined template` | 编译失败 |
+| 50 | C++14 档 `aligned_union<Len>` 0 元实参拒绝（B32；1.1.8 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_aligned_union_zero_arguments.cpp` | `incomplete type\|implicit instantiation of undefined template\|undefined template\|no type named .type.` | 编译失败 |
+| 51 | C++14 档 `aligned_storage` 对齐桶上限 256（`alignas(512)` 超桶拒绝，B31；1.1.8 新增；`NEG-STD: c++14`）（N2） | `neg_cxx14_aligned_storage_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
+| 52 | C++14 档 `aligned_union` 的 over-aligned 实参受 256 桶约束（`alignas(512)` → 拒绝，B32/B31；1.1.8 新增；`NEG-STD: c++14`）（N2） | `neg_cxx14_aligned_union_over_256_align.cpp` | `incomplete type\|no type named .type.\|implicit instantiation of undefined template\|undefined template` | 编译失败 |
+| 53 | C++14 档 `alignment_of<void>` 拒绝（B33；1.1.8 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_alignment_of_void_rejected.cpp` | `is not a member\|no member named\|incomplete type` | 编译失败 |
+| 54 | C++14 档 `integral_constant<...>::value` 只读（赋值拒绝，A31；1.1.9 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_integral_constant_value_read_only.cpp` | `assignment of read-only\|cannot assign to variable\|read-only variable` | 编译失败 |
+| 55 | C++14 档 `aligned_union<...>::alignment_value` 只读（赋值拒绝，B32/B39；1.1.9 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_aligned_union_alignment_value_read_only.cpp` | 同上 | 编译失败 |
+| 56 | C++14 档公开 `is_aggregate` 不提供（C29；1.1.10 新增；`NEG-STD: c++14`）（N1） | `neg_cxx14_is_aggregate_not_provided.cpp` | `is not a member\|no member named` | 编译失败 |
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -294,9 +290,9 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - [x] A 类全部等价验证（396 项 oracle 双标准差分 + 单元矩阵）；B 类边界与已知差异已登记并测试（§1/§2.1/§4）
 - [x] 每契约簇有 gtest 断言（无恒真、无运行时跳过、无 detail include、无自带 main；`test_purity.py --module type_traits --gate` PASS）
 - [x] **每个 A/B 契约行有签名级编译期探针**（89/89；`conformance_guard --module type_traits --gate` PASS；探针文件禁条件编译）
-- [x] C/D 行负向用例 46 条（含 C28 `void_t`/C29 `is_aggregate`）+ 1.1.7/1.1.8 C++14 边界 9 条 + 1.1.9 C++14 只读静态成员 2 条 + 1.1.10 C++14 `is_aggregate` 不提供 1 条，共 58 条；负向 runner 58/58 PASS
+- [x] C/D 行负向用例 44 条（含 C28 `void_t`/C29 `is_aggregate`）+ 1.1.7/1.1.8 C++14 边界 9 条 + 1.1.9 C++14 只读静态成员 2 条 + 1.1.10 C++14 `is_aggregate` 不提供 1 条，共 56 条（1.1.11 删除 2 条 N3 后）；负向 runner 56/56 PASS
 - [x] oracle 双标准差分 2 组（396 等值 + 4 已知差异双向核对）；`oracle/*_stdref.cpp` 不 include `<cxx14/...>`
-- [x] `tests/negative/type_traits/` 58 条负向用例覆盖 C/D 类与禁止用法/边界；`run_negative_tests.py --module type_traits` 58/58 PASS
+- [x] `tests/negative/type_traits/` 56 条负向用例覆盖 C/D 类与禁止用法/边界（1.1.11 删除 2 条 N3、重编号后）；`run_negative_tests.py --module type_traits` 56/56 PASS
 - [x] 「头文件 0 告警」硬门禁：`unit/type_traits/` 全部测试 TU 在 `-Wall -Wextra -pedantic -Werror` 下编译（CMake 逐 TU `-Werror`，不全局关告警）；gcc 4.4.7/5.4/11/15、clang 3.4/3.8/18/22 矩阵复核 0 告警
 - [x] `coverage_report.py --module type_traits --gate` PASS（line 4/4=100%，branch 0/0；见 §4）
 - [x] 3 条 mutation KILLED 证据（§5）
@@ -304,9 +300,10 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - [x] 报告：`test-rewrite-type_traits.md`（git 历史归档；契约条目/测试数/覆盖率/新发现缺陷/未覆盖项）
 - [x] **本轮 A1/A2/A3/A4/B5 内建化**：C++11/14 标准模式精确性 std 对拍 256 项 × g++/clang × c++11/c++14 **0 差异**（§9.1）；C++98 档非回归 183 项 × g++/clang **0 差异**，并由 `tests/regression/type_traits/hunt_r4_tt_01_test.cpp`（5 TEST）固化
 - [x] **标准版本分支收口**：唯一语言标准守卫文件 `include/cxx14/detail/platform/compiler/type_traits_language.hpp`；`platform_guard.py --gate` / `--selftest` PASS（`tt_language` owner zone 正/负例）；宏白名单按族同步（`cxx14.md` §1 #7 / §7 B-8：g++ 482 / clang 483，五族 = 103 + 75 + 140 + 109 + 55）
-- [x] **1.1.8 标准属性/对齐/TLS 复核（§13）**：P0=1 修复（BUG-TT-016 `aligned_union::alignment_value` 类外定义，`-O0` odr-use 链接回归）；三标准属性公开头 0 消费点、`[[deprecated]]`/`[[carries_dependency]]` 全库 0 消费（不伪造）；TLS 0 公开 API/载体（不新增）；C++14 正向 1 TU/8 TEST + 5 条 C++14 对齐边界负向（§3 #51–55）；负向 55/55（g++/clang++）；契约 125 行；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS（91 A/B 行、182 标记/22 文件）；报告 `docs/验证/1.1.8/type_traits.md`
-- [x] **1.1.9 声明与链接 / ODR 复核（§14）**：P0=0；P1=1 修复（BUG-TT-017：4 个 `cxx14::detail` 探针 `value` 补类外定义，`type_traits.hpp` 5719→5736 行；边界 B39 登记）；静态数据成员/inline/friend/extern/匿名命名空间/using 声明/默认实参 `grep` 审计 0 违规；公开 2-TU ODR 探针 16/16 PASS（pre/post）；C++14 2-TU 正向 1 TU/4 TEST + C++98 2-TU 正向 1 TU/4 TEST；2 条 `NEG-STD: c++14` 只读静态成员负向（§3 #56–57）；负向 57/57（g++/clang++）；契约 126 行（A 53 / B 39 / C 28 / D 6）；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS（A/B 92 行、205 标记/24 文件）；`ctest -R type_traits` 34/34；报告 `docs/验证/1.1.9/type_traits.md`
-- [x] **1.1.10 类型/成员/模板属性复核（§15）**：P0=1 修复（BUG-TT-018：GCC 5+ `-std=c++11/14` 档 `trivial_default_ctor_impl`/`trivial_construct_impl_0` 误走保守近似致 3 夹具假阴性，两处 `#if` 条件补 `|| CXX14_TT_CXX11`，`type_traits.hpp` +18/−9（5736→5744 行）；修复后探针 1174/1174 一致）；C++14 正向 3 TU/9 TEST（平凡构造对拍 5 TEST + 实例化/默认实参/偏特化/显式实例化 4 TEST）、C++98 正向 1 TU/5 TEST；1 条 `NEG-STD: c++14` C29 负向（§3 #58）；负向 58/58（g++/clang++）；契约 128 行（A 53 / B 40 / C 29 / D 6）；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS；独立构建 `ctest -R type_traits` 37/37；报告 `docs/验证/1.1.10/type_traits.md`
+- [x] **1.1.8 标准属性/对齐/TLS 复核（§13）**：P0=1 修复（BUG-TT-016 `aligned_union::alignment_value` 类外定义，`-O0` odr-use 链接回归）；三标准属性公开头 0 消费点、`[[deprecated]]`/`[[carries_dependency]]` 全库 0 消费（不伪造）；TLS 0 公开 API/载体（不新增）；C++14 正向 1 TU/8 TEST + 5 条 C++14 对齐边界负向（现 §3 #49–53，原 #51–55）；负向 55/55（g++/clang++，当时）；契约 125 行；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS（91 A/B 行、182 标记/22 文件）；报告 `docs/验证/1.1.8/type_traits.md`
+- [x] **1.1.9 声明与链接 / ODR 复核（§14）**：P0=0；P1=1 修复（BUG-TT-017：4 个 `cxx14::detail` 探针 `value` 补类外定义，`type_traits.hpp` 5719→5736 行；边界 B39 登记）；静态数据成员/inline/friend/extern/匿名命名空间/using 声明/默认实参 `grep` 审计 0 违规；公开 2-TU ODR 探针 16/16 PASS（pre/post）；C++14 2-TU 正向 1 TU/4 TEST + C++98 2-TU 正向 1 TU/4 TEST；2 条 `NEG-STD: c++14` 只读静态成员负向（现 §3 #54–55，原 #56–57）；负向 57/57（g++/clang++，当时）；契约 126 行（A 53 / B 39 / C 28 / D 6）；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS（A/B 92 行、205 标记/24 文件）；`ctest -R type_traits` 34/34；报告 `docs/验证/1.1.9/type_traits.md`
+- [x] **1.1.10 类型/成员/模板属性复核（§15）**：P0=1 修复（BUG-TT-018：GCC 5+ `-std=c++11/14` 档 `trivial_default_ctor_impl`/`trivial_construct_impl_0` 误走保守近似致 3 夹具假阴性，两处 `#if` 条件补 `|| CXX14_TT_CXX11`，`type_traits.hpp` +18/−9（5736→5744 行）；修复后探针 1174/1174 一致）；C++14 正向 3 TU/9 TEST（平凡构造对拍 5 TEST + 实例化/默认实参/偏特化/显式实例化 4 TEST）、C++98 正向 1 TU/5 TEST；1 条 `NEG-STD: c++14` C29 负向（现 §3 #56，原 #58）；负向 58/58（g++/clang++，当时）；契约 128 行（A 53 / B 40 / C 29 / D 6）；`test_purity` 16 项 0 FAIL、`check_contract_refs` 5 项 PASS；独立构建 `ctest -R type_traits` 37/37；报告 `docs/验证/1.1.10/type_traits.md`
+- [x] **1.1.11 负向测试修订（§16）**：全量 58 条按 §16.1 规则分类 N1 19 / N2 37 / N3 2；N3 清零（删除原 #44 `neg_aligned_union_size_value_not_exported.cpp`、原 #45 `neg_constructible_probes_not_exported.cpp` 两条实现假设负向）；负向 56 条重编号（原 #46–#58 → #44–#56；12 条 `NEG-STD: c++14` 不变）；负向 runner 56/56 PASS（g++ 15.2.0 / clang++ 22.1.2）；契约 128 行不变（A 53 / B 40 / C 29 / D 6）；`test_purity` PASS、`check_contract_refs --module type_traits` PASS；报告 `docs/验证/1.1.11/type_traits.md`
 
 ## 7. C++98 语言/实现边界与标准模式差异汇总
 
@@ -333,11 +330,11 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 | 14 | **A4 标准模式差异**：C++98 档无移动语义，`is_move_*`/`is_nothrow_move_*`/`is_trivially_move_*` 与对应 copy 族同值（「移动即拷贝」）；C++11/14 标准模式按 `T&&` 语义：`is_constructible<T,T&&>` / `is_nothrow_constructible<T,T&&>` / `is_assignable<T&,T&&>` / `is_nothrow_assignable<T&,T&&>`（move-only 类型判真、noexcept move 判真，与 std 同值）。C++98 档无移动语义，移动族一律与 copy 族同值（与编译器是否在 C++98 模式提供 `__is_constructible` 等内建无关——C++98 档不启用 T&& 路径）；无 `__is_constructible`/`__is_assignable` 内建的老编译器（GCC 4.7–5.x）在标准模式下仍回退 C++98 近似（超出五机支持矩阵，登记为边界） | `is_move_constructible`、`is_nothrow_move_constructible`、`is_move_assignable`、`is_nothrow_move_assignable`、`is_trivially_move_*` | C++98 档回归锁定（`hunt_r4_tt_01` 的“移动=拷贝”跨档不变量 + trivial 类型两档均平凡）；标准模式对拍见 §9.1 / `tests/cxx14/` A4 对拍 | 标准版本分支 + `CXX14_TT_CONSTRUCTIBLE`/`_ASSIGNABLE`/`_NOTHROW_*` |
 | 15 | **A2/B5 标准模式差异**：`is_integral<char16_t/char32_t>` 在 C++11/14 标准模式为真（C++98 档类型空间不可拼写），`make_signed/unsigned` 按宽度映射（char16_t→short/unsigned short、char32_t→int/unsigned int）；`integral_constant` 的 `value` 为 `static constexpr`（1.1.6 修复）、转换运算符/`operator()` 在标准模式为 `constexpr`（C++98 档展开为空，非 constexpr 语义，但 `value`/运行期可调用语义不变） | `is_integral`、`is_arithmetic`、`is_fundamental`、`is_scalar`、`make_signed`、`make_unsigned`、`integral_constant` | C++98 档回归锁定（`hunt_r4_tt_01`）；标准模式对拍/常量表达式探针见 §9.1 | `CXX14_TT_CXX11` / `CXX14_TT_CXX11_CONSTEXPR` |
 | 16 | `declval<T>()` 在 C++11/14 标准模式仍返回左值引用（C++98 近似；精确 `T&&` 的 `declval` 会改变全库 SFINAE 面，不在本轮范围）。A3 的析构探针在模块内部使用私有 `detail::tt_declval_rvalue`（声明为 `noexcept` 的 `T&&` 返回）而非公开 `declval` | `declval`（A52） | 公开 `declval` 语义保持不变（单元/契约行不回归）；内部探针仅标准模式编译；1.1.6 复核维持左值近似，精确 `T&&` 需跨模块裁决（见 `docs/验证/1.1.6/type_traits.md` §7） | 本轮范围边界（A52 仍按 C++98 近似交付；1.1.6 维持不扩权） |
-| 18 | **1.1.7 语言边界**：C++98/C++11 档无 `final`/`override` 语言关键字（`CXX14_DETAIL_OVERRIDE`/`CXX14_DETAIL_FINAL` 仅 C++14+ 展开，C++98/C++11 为空）→ final 类/override 签名检查只能在 C++14 档锁定：正向用 `tests/cxx14/type_traits/type_traits_cxx14_virtual_final_test.cpp`，负向用 `NEG-STD: c++14` 用例（§3 #47–50）；C++98 档由 `unit/type_traits/` 与回归锁定 | `is_polymorphic`/`is_abstract`/`has_virtual_destructor` 的 final 类形态；语言边界 | C++14 正向 1 TU/6 TEST/69 编译期断言；C++98 档无 final 语法用例 | `docs/1.1.7计划书.md` §3；T0 `detail/platform/compiler/override_spec.hpp` |
+| 18 | **1.1.7 语言边界**：C++98/C++11 档无 `final`/`override` 语言关键字（`CXX14_DETAIL_OVERRIDE`/`CXX14_DETAIL_FINAL` 仅 C++14+ 展开，C++98/C++11 为空）→ final 类/override 签名检查只能在 C++14 档锁定：正向用 `tests/cxx14/type_traits/type_traits_cxx14_virtual_final_test.cpp`，负向用 `NEG-STD: c++14` 用例（§3 #45–48）；C++98 档由 `unit/type_traits/` 与回归锁定 | `is_polymorphic`/`is_abstract`/`has_virtual_destructor` 的 final 类形态；语言边界 | C++14 正向 1 TU/6 TEST/69 编译期断言；C++98 档无 final 语法用例 | `docs/1.1.7计划书.md` §3；T0 `detail/platform/compiler/override_spec.hpp` |
 | 19 | **1.1.7 复核（B28/B29 既有近似维持）**：`is_polymorphic`/`is_abstract`/`has_virtual_destructor` 在无内建平台恒 false 假阴性近似；C++14 模式下 GCC 4.4+/Clang/MSVC 内建精确，对本库 final 类与 std 逐值一致；C++98 档不硬编码类类型真值（1.1.5 G6 已从 unit 移除，精确性由 C++14 对拍承担） | `is_polymorphic`/`is_abstract`/`has_virtual_destructor` | C++14 对拍 `FinalClassVirtualTraitsMatchStd`（51 条 `STRICT_VALUE_EQ`）；C++98 回归只锁稳定值 | 实现 `type_traits.hpp:3258-3317`；`tests/cxx14/type_traits/type_traits_cxx14_virtual_final_test.cpp` |
-| 20 | **1.1.7 复核（`__is_final` 兼容入口，非公开面）**：`pre47_compat.hpp:33-34` 对 GCC<4.7 定义 `__is_final(_Tp) 0`；T0 `override_spec.hpp:38-42` 的 `CXX14_DETAIL_IS_FINAL` 为库内统一入口（tuple EBO/exception throw_with_nested/hashtable 空 final 节点自适应/smart_ptr）；`type_traits` 本模块 0 处调用、不暴露 `is_final`（C25）。老 GCC 上库内 final 守卫退化为不启用 final 路径，仅影响库内优化/自适应，不改变 type_traits 公开面 | 无（本模块不调用；仅兼容入口存在） | `grep` 源码 0 引用；C++14 负向 #50；GCC<4.7 无实机，登记为源码对照 | T0 `override_spec.hpp`；`pre47_compat.hpp:33-34` |
+| 20 | **1.1.7 复核（`__is_final` 兼容入口，非公开面）**：`pre47_compat.hpp:33-34` 对 GCC<4.7 定义 `__is_final(_Tp) 0`；T0 `override_spec.hpp:38-42` 的 `CXX14_DETAIL_IS_FINAL` 为库内统一入口（tuple EBO/exception throw_with_nested/hashtable 空 final 节点自适应/smart_ptr）；`type_traits` 本模块 0 处调用、不暴露 `is_final`（C25）。老 GCC 上库内 final 守卫退化为不启用 final 路径，仅影响库内优化/自适应，不改变 type_traits 公开面 | 无（本模块不调用；仅兼容入口存在） | `grep` 源码 0 引用；C++14 负向 #48；GCC<4.7 无实机，登记为源码对照 | T0 `override_spec.hpp`；`pre47_compat.hpp:33-34` |
 | 21 | **1.1.7 测试夹具写法边界（非库缺陷）**：严格档 clang 22.1.2 对「final 类内新声明 virtual」报 `-Wunnecessary-virtual-specifier`、对「抽象且 final」类报 `-Wabstract-final-class`（`-Wall -Wextra -Werror` 实测）→ 正向夹具把新虚函数声明在基类、final 类仅以 `override` 覆盖；不构造抽象 final 类（抽象类夹具 `abstract_base`/`abstract_mixed` 均非 final） | C++14 测试夹具（非公开接口） | `type_traits_cxx14_virtual_final_test.cpp` 夹具注释；g++/clang++ 严格档均 0 告警，`-Wsuggest-override` 0 告警 | clang++ 22.1.2 / g++ 15.2.0 实测 |
-| 22 | **1.1.8 对齐存储桶与默认对齐（B31/B32）**：`aligned_storage` 对齐桶仅 1..256——C++14 标准模式 `alignas(512)` 类型如实报告对齐 512（与 std 同），但 `aligned_storage<Len, 512>`/`aligned_union<0, Over512>` 超桶在实例化期拒绝（GCC 6.4 `std::aligned_storage` 任意对齐 `type_traits:2031-2052`，本库为有限桶近似）；`aligned_union<Len>` 0 元实参拒绝（GCC 6.4 为 `static_assert`）；`aligned_storage` 默认对齐 `CXX14_ALIGNOF(long double)`（x86-64=16 与 std 同；i386=4 vs libstdc++ `__aligned_storage_msa`=16，§0 (a)）；`alignment_of<void>` 拒绝（与 C++14 std 硬错误同） | `aligned_storage`、`aligned_union`、`alignment_of` | C++14 负向 #52–55 锁定；正向 `type_traits_cxx14_align_attr_tls_test.cpp`（桶 1..256 共 19 组 + `OverAlignedStorageBucketsUpTo256`）；i386 `-m32` 探针实测默认对齐 4 | `tests/cxx14/type_traits/type_traits_cxx14_align_attr_tls_test.cpp`；g++ 15.2 / clang++ 22.1 `-std=c++14` 与 `-m32` 实测；GCC 6.4 源码对照 |
+| 22 | **1.1.8 对齐存储桶与默认对齐（B31/B32）**：`aligned_storage` 对齐桶仅 1..256——C++14 标准模式 `alignas(512)` 类型如实报告对齐 512（与 std 同），但 `aligned_storage<Len, 512>`/`aligned_union<0, Over512>` 超桶在实例化期拒绝（GCC 6.4 `std::aligned_storage` 任意对齐 `type_traits:2031-2052`，本库为有限桶近似）；`aligned_union<Len>` 0 元实参拒绝（GCC 6.4 为 `static_assert`）；`aligned_storage` 默认对齐 `CXX14_ALIGNOF(long double)`（x86-64=16 与 std 同；i386=4 vs libstdc++ `__aligned_storage_msa`=16，§0 (a)）；`alignment_of<void>` 拒绝（与 C++14 std 硬错误同） | `aligned_storage`、`aligned_union`、`alignment_of` | C++14 负向 #50–53 锁定；正向 `type_traits_cxx14_align_attr_tls_test.cpp`（桶 1..256 共 19 组 + `OverAlignedStorageBucketsUpTo256`）；i386 `-m32` 探针实测默认对齐 4 | `tests/cxx14/type_traits/type_traits_cxx14_align_attr_tls_test.cpp`；g++ 15.2 / clang++ 22.1 `-std=c++14` 与 `-m32` 实测；GCC 6.4 源码对照 |
 | 23 | **1.1.8 标准属性消费面（B37）**：三标准属性（`[[noreturn]]`/`[[deprecated]]`/`[[carries_dependency]]`）在 `include/cxx14/type_traits/**` **0 消费点**；`[[deprecated]]`/`[[carries_dependency]]` 全库公开头 0 消费（不伪造废弃接口/carries_dependency 语义）；对齐三宏在 C++14 档由共享平台头 `attributes.hpp` 映射为标准 `alignas`/`alignof`（GNU/Clang `:58-61`、MSVC `:36-39`），type_traits 消费 `CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT`；`CXX14_NORETURN` 消费点在 error/concurrency 模块（非本模块）；公开 `noexcept` 仅 `integral_constant` 两成员 + `declval`（1.1.6 B-3） | 全部公开面（属性审计） | `grep` 证据（`type_traits.hpp` 三属性 0 命中；全库 `deprecated`/`carries_dependency` 0 命中）；严格档 `-Werror` 正向哨兵 `PublicSurfaceStrictDiagnostics` | `include/cxx14/type_traits/type_traits.hpp:5445-5651`；`include/cxx14/detail/platform/compiler/attributes.hpp:36-39/:58-61`；`cxx14/type_traits/type_traits_cxx14_align_attr_tls_test.cpp` |
 | 24 | **1.1.8 TLS 面（B38）**：无公开 TLS API、`type_traits.hpp` 无内部 TLS 载体（`grep` `thread_local`/`__thread`/`pthread_key`/`FlsAlloc` 0 命中）；不新增公开 TLS API；C++11+ 用户可自建 `thread_local cxx14::aligned_storage` 槽（每线程独立、地址对齐；`ThreadLocalStoragePerThread`）；C++98 无 `thread_local` 关键字（语言边界） | 无 TLS 接口（审计登记） | C++14 正向两线程测试；C++98 档不拼写 `thread_local` | `grep` 证据 + `cxx14/type_traits/type_traits_cxx14_align_attr_tls_test.cpp`；标准 [dcl.stc]/[basic.stc.thread] |
 
@@ -449,7 +446,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 
 - 构造/转换近似的 SFINAE 探针（`constructible1_expr_id`、`copy_construct_probe`、`is_base_of_access_agnostic`、`constructible1_same_source`、`constructible_ref_probe`）移入 `detail::type_traits`；公开 trait 名与语义不变。
 - `aligned_union` 非标准内部尺寸成员降为 private 且改用 `_M_size_value`；标准公开面仅 `type` / `alignment_value`（B32 不变）。`tuple_element<array<...>>` / `tuple_element<tuple<...>>` 的编译期诊断 typedef 改 private + `_` 前缀，不再进入公开面。
-- 负向锁定：`tests/negative/type_traits/neg_constructible_probes_not_exported.cpp`、`neg_aligned_union_size_value_not_exported.cpp`。
+- 负向锁定：`tests/negative/type_traits/neg_constructible_probes_not_exported.cpp`、`neg_aligned_union_size_value_not_exported.cpp`（1.1.11 按 N3 规则删除，见 §16.3；公开面收缩事实仍保留于本节，内部名不属公开契约面）。
 - 对账：`docs/API分析/api-surface/prune-report.md`。
 
 ## 10. 1.0.7 A 复审（meta/extensions 组 · type_traits 123 A 行）
@@ -517,7 +514,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 
 - **范围**：`include/cxx14/type_traits/type_traits.hpp`（5709 行，唯一公开头）+ 只读平台入口 `detail/platform/compiler/type_traits_language.hpp`、`type_traits_probe.hpp`。
 - **关键字/多态站点**：`grep -nE '\bvirtual\b|\boverride\b|\bfinal\b' include/cxx14/type_traits/type_traits.hpp` 仅命中注释 `:5657`（`is_final` 说明），**0 处 `virtual`/`override`/`final` 关键字声明**；`0` 处用户类型派生、`0` 个用户定义析构、`0` 处 `throw(`（仅注释 `:110`、`:138`）；公开多态类 `0` 个、override 站点 `0` 个；`-Wsuggest-override` 0 告警（无虚函数可覆盖）。
-- **`is_final`（C 类，C25）**：维持公开不提供；**C++14 模式亦不提供**。`__is_final` 兼容入口只存在于平台层：`detail/platform/compiler/override_spec.hpp:38-42`（`CXX14_DETAIL_IS_FINAL`，GCC<4.7 回退 0）与 `detail/platform/support/pre47_compat.hpp:33-34`（`#ifndef __is_final` 兜底）；本模块 `__is_final`/`CXX14_DETAIL_IS_FINAL`/`is_final` 公开符号均 0 引用（C++98 与 C++14 负向锁定，§3 #25/#50）。
+- **`is_final`（C 类，C25）**：维持公开不提供；**C++14 模式亦不提供**。`__is_final` 兼容入口只存在于平台层：`detail/platform/compiler/override_spec.hpp:38-42`（`CXX14_DETAIL_IS_FINAL`，GCC<4.7 回退 0）与 `detail/platform/support/pre47_compat.hpp:33-34`（`#ifndef __is_final` 兜底）；本模块 `__is_final`/`CXX14_DETAIL_IS_FINAL`/`is_final` 公开符号均 0 引用（C++98 与 C++14 负向锁定，§3 #25/#48）。
 - **内部 `__is_final` 统一入口**：全库 final 守卫（`tuple.hpp`、`error/exception.hpp`、`detail/container/hashtable_policy.hpp`、`smart_ptr/shared_ptr_base.hpp`）均已走 `CXX14_DETAIL_IS_FINAL`（`grep -rln` 命中 5 文件 = 4 使用方 + 定义头）；本模块无须迁移。
 - **虚 traits（A26 / B28 / B29）**：`is_polymorphic` / `is_abstract` / `has_virtual_destructor` 在 `CXX14_TT_CLASSIC`（GCC 4.4+/Clang/MSVC）走内建 `__is_polymorphic`/`__is_abstract`/`__has_virtual_destructor`（`type_traits.hpp:3269-3287`），cv 先剥离（`:3305-3319`）；无内建平台恒 false 近似（B28/B29 既有边界，§7 #19）。C++14 模式对 final 类/抽象类/非虚析构多态类与 std 逐值一致（57 条 `STRICT_*`）。
 - **异常规范**：公开面 2 个 `integral_constant` 成员 + `declval` 的 noexcept 规格沿用 1.1.6 B-3 修复（`CXX14_TT_CXX11_NOEXCEPT`，C++98 档不引入 `throw()`）；`declval` 返回型仍为左值近似（A52 / §7 #16，B，1.2.0 复议）——1.1.7 未改。
@@ -531,7 +528,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 ### 12.3 正向/负向证据与验证
 
 - 新增正向 TU：`tests/cxx14/type_traits/type_traits_cxx14_virtual_final_test.cpp`（402 行；6 TEST；57 条 `STRICT_VALUE_EQ`/`STRICT_TYPE_EQ` + 12 条 `static_assert` = 69 条编译期断言；3 个 `CONTRACT` 标记：A26/B28/B29，`:286-288`）。覆盖：final 多态/抽象/非多态/空类/联合虚 traits 与关系/变换对拍；`override` 编译期签名检查（返回、参数、const、协变返回指针、虚析构、noexcept）；基类引用/指针/成员函数指针虚派发；多态删除；noexcept 虚函数覆盖与 `declval`/`integral_constant` 异常规范。
-- 新增负向（`NEG-STD: c++14`）：`neg_cxx14_final_class_inheritance_rejected.cpp`（16 行）、`neg_cxx14_override_wrong_signature.cpp`（23 行）、`neg_cxx14_override_not_virtual.cpp`（23 行）、`neg_cxx14_is_final_not_provided.cpp`（15 行）；§3 #47–50。
+- 新增负向（`NEG-STD: c++14`）：`neg_cxx14_final_class_inheritance_rejected.cpp`（16 行）、`neg_cxx14_override_wrong_signature.cpp`（23 行）、`neg_cxx14_override_not_virtual.cpp`（23 行）、`neg_cxx14_is_final_not_provided.cpp`（15 行）；§3 #45–48。
 - 命令与结果（2026-12-21 实测）：
   - 私有构建 `/tmp/cxx14-117-worker1`（Ninja，g++ 15.2.0，`-O2 -Wall -Wextra -Werror -pedantic-errors`，重新 configure 纳入新 TU）：`ctest -R 'cxx14_test_(cxx14|unit|regression)_type_traits_'` → **31/31 PASS**（cxx14 15 + unit 14 + regression 2）。
   - 新 TU 以 clang++ 22.1.2 同严格档独立编译+链接运行 → **6/6 PASS**；`-Wsuggest-override` 在 g++/clang++ 严格档均 0 告警（gtest 以 `-isystem` 引入）。
@@ -555,7 +552,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 - **范围与基线**：`include/cxx14/type_traits/type_traits.hpp`（5719 行，唯一公开头）+ 只读平台入口 `detail/platform/compiler/attributes.hpp`、`type_traits_language.hpp`、`noexcept_spec.hpp`；C++14 参照基准 `third_party/gcc-6.4/include/c++/6/type_traits`（`aligned_storage`/`aligned_union`/`alignment_of` 在 `:2031-2106`），宿主 std 仅作标准强制可观察语义补充；i386 ABI 锁 GCC 6.4 口径 + 本机探针实测。
 - **标准属性（B37）**：`grep -nE '\[\[noreturn\]\]|\[\[deprecated\]\]|\[\[carries_dependency\]\]|CXX14_NORETURN|CXX14_DEPRECATED|CXX14_CARRIES_DEPENDENCY' include/cxx14/type_traits/type_traits.hpp` → **0 命中**；`grep -rnE '\[\[deprecated\]\]|\[\[carries_dependency\]\]|CXX14_DEPRECATED|CXX14_CARRIES_DEPENDENCY' include/cxx14/` → **0 命中**（全库无废弃接口、无 `carries_dependency` 消费点，type_traits 不伪造可选设施）。公开 `noexcept` 消费点仅 3 处（1.1.6 B-3 已登记）：`integral_constant::operator value_type()`（`:139`）、`operator()()`（`:146`）、`declval`（`:2131`，`CXX14_DETAIL_NOEXCEPT`）；`CXX14_NORETURN` 消费点全在 error/concurrency 模块（`error/system_error.hpp:657`、`error/exception.hpp:144/:478/:531`、`concurrency/future.hpp:603/:4907`、`detail/error/throw_helpers.hpp:45-75`），type_traits **0 处**。
 - **对齐（B31/B32/B33）**：共享平台头 `attributes.hpp` 在 C++14 档把 `CXX14_ALIGNAS`/`CXX14_ALIGNOF`/`CXX14_ALIGNOF_DIRECT` 映射为标准 `alignas`/`alignof`（GNU/Clang `:58-61`、MSVC `:36-39`；C++98 走 `__attribute__((aligned(n)))`/i386 ABI 探针 `:63/:102-116`）。type_traits 对齐实现：`alignment_of`（`:5445-5499`；抽象类走 `CXX14_ALIGNOF_DIRECT`，`void`/cv 空特化无 `value`）、`aligned_storage`（`:5510-5560`；桶 1..256，默认对齐 `CXX14_ALIGNOF(long double)`，`CXX14_ALIGNAS(ALIGN) aligner`）、`aligned_union`（`:5563-5651`；1~8 元固定形态，`alignment_value` 为最大值）。
-  - **C++14 严格档实测**（g++ 15.2.0 / clang++ 22.1.2，`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）：`alignment_of` 与 `alignof`/`std::alignment_of` 逐值一致（23 类型，含抽象类、数组、`alignas(64)[3]`）；桶 1..256 的 `aligned_storage` size=round_up(Len,Align)、align=Align、trivial/standard_layout、地址对齐；默认对齐 x86-64=16=std；`alignas(512)` 超 256 桶实例化期拒绝（负向 #53/#54）。
+  - **C++14 严格档实测**（g++ 15.2.0 / clang++ 22.1.2，`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`）：`alignment_of` 与 `alignof`/`std::alignment_of` 逐值一致（23 类型，含抽象类、数组、`alignas(64)[3]`）；桶 1..256 的 `aligned_storage` size=round_up(Len,Align)、align=Align、trivial/standard_layout、地址对齐；默认对齐 x86-64=16=std；`alignas(512)` 超 256 桶实例化期拒绝（负向 #51/#52）。
   - **i386 ABI 探针**（`-m32`）：`sizeof(void*)=4`；g++/clang++ `alignof(long double)=4`；`cxx14::alignment_of<Over512>::value=512` 与 std 同值；`cxx14::aligned_storage<8>::type` 默认对齐=4（`CXX14_ALIGNOF(long double)`）vs libstdc++ `__aligned_storage_msa`=16（既有 B 边界，§0 (a)）；`alignof(max_align_t)` g++=16 / clang++=8。
   - **P0（BUG-TT-016，已修复）**：`aligned_union<Len, T1..T8>::alignment_value` 仅有类内 `static const` 初始化、缺类外定义；`-O0` 下 odr-use（取址/绑定引用）链接报 `undefined reference to cxx14::aligned_union<...>::alignment_value`（g++、clang++ 均复现；`-O2` 被内联掩盖）。按 GCC 6.4 `type_traits:2105-2106` 补类外定义（`static const` 非 constexpr，逐字一致），`type_traits.hpp` +10 行（5709→5719）。修复后新 TU 在 `-O0`/`-O2` 两编译器链接并 8/8 PASS；`nm -C` 可见 `alignment_value` 定义/引用。
 - **TLS（B38）**：`grep -nE 'thread_local|__thread|CXX14_THREAD_LOCAL|pthread_key|FlsAlloc|TlsAlloc' include/cxx14/type_traits/type_traits.hpp` → **0 命中**；本库无公开 TLS API、type_traits 模块内无内部 TLS 载体；**不新增公开 TLS API**。正向证据：C++11+ 用户可自建 `thread_local cxx14::aligned_storage<sizeof(double), alignof(double)>::type` 槽，两线程并发构造/析构各自独立、地址对齐、互不串扰（`ThreadLocalStoragePerThread`）；C++98 档无 `thread_local` 关键字（语言边界，§7 #24）。
@@ -572,7 +569,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 ### 13.3 正向/负向证据与验证
 
 - 新增正向 TU：`tests/cxx14/type_traits/type_traits_cxx14_align_attr_tls_test.cpp`（470 行；8 TEST；14 个 `CONTRACT` 标记：B31/B32/B33/B37/B38；严格档 `-Wall -Wextra -Werror -pedantic-errors` 0 告警）：`PublicSurfaceStrictDiagnostics`（B37）、`AlignmentOfMatchesAlignof`（B33，23 类型对拍 `alignof`/std）、`AlignedStorageBucketsSatisfySizeAndAlignment`（B31，19 组桶 1..256）、`AlignedStorageDefaultAlignmentFollowsLongDouble`（B31）、`AlignedUnionSizeAlignmentAndValue`（B32）、`AlignedUnionAlignmentValueOdrUsable`（B32 P0 回归）、`OverAlignedStorageBucketsUpTo256`（B31/B32，1..256）、`ThreadLocalStoragePerThread`（B38，两线程）。
-- 新增 C++14 负向（`NEG-STD: c++14`；§3 #51–55）：`neg_cxx14_aligned_storage_zero_length.cpp`、`neg_cxx14_aligned_union_zero_arguments.cpp`、`neg_cxx14_aligned_storage_over_256_align.cpp`、`neg_cxx14_aligned_union_over_256_align.cpp`、`neg_cxx14_alignment_of_void_rejected.cpp`。
+- 新增 C++14 负向（`NEG-STD: c++14`；§3 #49–53）：`neg_cxx14_aligned_storage_zero_length.cpp`、`neg_cxx14_aligned_union_zero_arguments.cpp`、`neg_cxx14_aligned_storage_over_256_align.cpp`、`neg_cxx14_aligned_union_over_256_align.cpp`、`neg_cxx14_alignment_of_void_rejected.cpp`。
 - 命令与结果（2026-12-22 实测）：
   - 新 TU 严格档：g++ 15.2.0 / clang++ 22.1.2 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Ithird_party/googletest/include` 编译、链接（gtest 静态库自建 `/tmp/cxx14-118b-1/gt/`）并运行 → **8/8 PASS**；`-O0` 同参数 → **8/8 PASS**（g++ 与 clang++；g++ `-O0` 曾报 `-Wmaybe-uninitialized` 于未初始化 `aligned_storage` 块取址，已改为值初始化 `storage_type block = storage_type();` 消除）。
   - 负向：`python3 tools/run_negative_tests.py --repo . --module type_traits --cxx g++` → **55/55 PASS**；`--cxx clang++` → **55/55 PASS**（5 条新增 `neg_cxx14_aligned*`/`neg_cxx14_alignment_of_void*` 两编译器均 PASS）。
@@ -617,7 +614,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
   - `tests/cxx14/type_traits/type_traits_cxx14_odr_link_test.cpp` + `type_traits_cxx14_odr_link_test_tu2.cpp`（C++14 标准模式；4 TEST；9 个 `CONTRACT` 标记：A05/A27/A30/A31/A50/A51/B30/B32/B33；对拍 `std::` 常量），`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread` 严格档 g++/clang++ 0 告警、4/4 PASS。
   - `tests/unit/type_traits/odr_link_test.cpp` + `odr_link_test_tu2.cpp`（C++98 主交付档；4 TEST；14 个 `CONTRACT` 标记：A05/A27/A30/A31/A50/A51/B30/B32/B33/B39），严格档 g++/clang++ 0 告警、4/4 PASS。
   - 断言面：公开静态成员取址非空且跨 TU 地址一致（`true_type`/`false_type`/`integral_constant<int,7>`/`alignment_of<double>`/`aligned_union<...>::alignment_value`/`is_same`/`is_pointer`/`is_convertible`/`rank`/`extent`）；`const&` 绑定可链接且跨 TU 同址；同值公开 trait 的 `value` 共享 `integral_constant<bool|size_t,V>::value` 实体、异值实体互异。
-- 新增 C++14 负向（`NEG-STD: c++14`；§3 #56–57）：`neg_cxx14_integral_constant_value_read_only.cpp`（赋值 `integral_constant<int,1>::value`）、`neg_cxx14_aligned_union_alignment_value_read_only.cpp`（赋值 `aligned_union<0,int>::alignment_value`）；g++ 报 `assignment of read-only variable ...`、clang++ 报 `cannot assign to variable 'value' with const-qualified type ...`，均 PASS。
+- 新增 C++14 负向（`NEG-STD: c++14`；§3 #54–55）：`neg_cxx14_integral_constant_value_read_only.cpp`（赋值 `integral_constant<int,1>::value`）、`neg_cxx14_aligned_union_alignment_value_read_only.cpp`（赋值 `aligned_union<0,int>::alignment_value`）；g++ 报 `assignment of read-only variable ...`、clang++ 报 `cannot assign to variable 'value' with const-qualified type ...`，均 PASS。
 - 探针矩阵（2026-12-22 实测）：公开 ODR pre/post 16/16 PASS；detail 探针 pre 8/8 LINKFAIL → post 8/8 PASS；MSVC 分支强制宏 pre 4/4 LINKFAIL → post 4/4 PASS。
 - 命令与结果：
   - 严格档新 TU：g++ 15.2.0 / clang++ 22.1.2（`-O2 -Wall -Wextra -Werror -pedantic-errors -pthread`，gtest 1.8.1 自建静态库 `/tmp/cxx14-119b4/tt/gtest_gcc|gtest_clang`）→ 2-TU 测试 8/8 PASS（cxx14 4 + unit 4；两编译器）。
@@ -660,7 +657,7 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
   - `type_traits_cxx14_trivially_default_parity_test.cpp`（5 TEST，12 夹具 × 13 trait `STRICT_VALUE_EQ` 宿主 std 对拍 + 标准强制值 + 0 元形式一致 + SFINAE 分派 + 类型成员）；helper `support_property_fixtures.hpp`/`support_property_templates.hpp`；
   - `type_traits_cxx14_instantiation_test.cpp` + `_tu2.cpp`（4 TEST：显式实例化定义/extern template 跨 TU ODR、0–8 元默认实参、偏特化选择、final 用户类型实例化）。
 - 新增 C++98 正向 `tests/unit/type_traits/trivially_default_parity_test.cpp`（5 TEST，只断言全档稳定值/形式一致与标准强制值，不硬编码 GCC 近似分支）；C++98 严格档 g++/clang++ 0 告警、5/5 PASS。
-- 新增 `NEG-STD: c++14` 负向 `tests/negative/type_traits/neg_cxx14_is_aggregate_not_provided.cpp`（C29；§3 #58）；负向 58/58 PASS（g++/clang++，2026-12-24 实测）。
+- 新增 `NEG-STD: c++14` 负向 `tests/negative/type_traits/neg_cxx14_is_aggregate_not_provided.cpp`（C29；§3 #56，原 #58）；负向 58/58 PASS（g++/clang++，2026-12-24 实测）。
 - 命令与结果（2026-12-24 实测）：
   - 探针：`probe_tt110` 修复前 1174 项 6 失配（3 夹具 × tdc/tc）；修复后 g++ 15.2.0 / clang++ 22.1.2 均 `checks=1174 mismatches=0`；C++98 档 12 夹具矩阵见报告 §4。
   - 严格档新 TU：g++ 15.2.0 / clang++ 22.1.2（`-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread -Iinclude -Itests -isystem third_party/googletest/include`，gtest 1.8.1 自建静态库）→ C++14 3 TU 链接运行 9/9 PASS；C++98 unit 5/5 PASS（两编译器）。
@@ -674,3 +671,80 @@ type_traits.hpp 只用这些平台宏包裹最小区域，不写语言标准守�
 
 - B 类边界：§7 #26、§8 #9（B40：C++98 档 0 元内建保守近似；Clang C++98 判真形态未实机）；C29：`is_aggregate`（C++17）不提供。
 - 跨模块事项：无新增共享问题；1.1.10 复核期间 `interface`/计划/范围文档与其它模块写域未改；`docs/test-contract/cxx14.md` 由 task-236/umbrella 维护，本轮未改。
+
+
+## 16. 1.1.11 负向测试修订（task-262）
+
+> 目的：1.1.11「删除实现假设负向」全量复核。本轮**不改库源码**、不改正测、不改契约 A/B/C/D 行（仍 128 行：A 53 / B 40 / C 29 / D 6）；只对 `tests/negative/type_traits/` 全量 58 条按 N1/N2/N3 逐条分类，删除 N3（实现假设），保留 N1/N2 并同步契约计数/编号/依据。
+> 规则来源：`docs/1.1.11计划书.md` §2.3、`docs/验证/1.1.11/README.md`；先例：`docs/test-contract/concurrency.md` §17（负向重编号 34→27、R 类行）、`docs/test-contract/container.md` §11 行 R 类案例。
+
+### 16.1 分类规则（N1/N2/N3）与判定依据
+
+| 类 | 定义 | 处置 | 本轮判定依据 |
+|---|---|---|---|
+| N1 | C++14 明确禁止（标准 ill-formed / deleted / 无匹配 / 明确不提供） | 保留 | C++14 标准条款（[meta.*]/[class.derived]/[class.virtual]/[dcl.fct.spec] 等）；GCC 6.4 `third_party/gcc-6.4/include/c++/6/type_traits` 对应实现；宿主 std（g++ 15.2.0 / clang++ 22.1.2，`-std=c++14`）行为 |
+| N2 | C++98 语言边界（C++14 合法但纯 C++98 不可表达），或仅 C++11+ 才有的标准设施库明确不提供，或已登记 B 行/文档化实现边界（0~8 定长 arity、对齐桶 1..256 等），且存在替代写法 | 保留 | §7 边界表 + C/D 类行；替代写法见 §16.2 末列 |
+| N3 | 实现假设（旧契约/旧分类/实现细节推导，非标准要求）；锁定内部名/实现细节或本应支持的 C++14 合法接口 | 删除（确有接口缺口转 R 类并另报 lead） | 公开面收缩事实保留于 §7；内部名不属公开契约面（测试层 R14 禁引用 detail）；本模块无 R 类 |
+
+### 16.2 保留清单（56 条：N1 19 / N2 37）
+
+| 新 # | 原 # | 类 | 用例（`tests/negative/type_traits/`） | 判定依据（标准 / GCC 6.4 / 宿主 std）与替代写法 |
+|---|---|---|---|---|
+| 1–23 | 1–23 | N2 | `neg_alias_*_not_provided.cpp`（23 个） | C++14 提供 `_t` 别名模板（[meta.trans.*]），C++98 无 alias template 不可表达（C 类；§7 #1）；替代：`typename X<...>::type`；GCC 6.4 在 C++98 档不提供别名模板 |
+| 24 | 24 | N2 | `neg_is_null_pointer_not_provided.cpp` | C++11/14 标准 trait `is_null_pointer`（[meta.unary.prop]），库 C 类不提供（C++98 目标）；GCC 6.4 `type_traits:561-564` 有、宿主 std C++14 有；替代：`is_same<remove_cv<T>::type, decltype(nullptr)>` |
+| 25 | 25 | N2 | `neg_is_final_not_provided.cpp` | C++14 标准 trait `is_final`（[meta.unary.prop]），库 C25/C 类不提供（C++98 目标）；GCC 6.4 `type_traits:713-716` 有、宿主 std C++14 有；替代：`__is_final` 内建（平台层 `CXX14_DETAIL_IS_FINAL` 为库内入口，非公开）或派生探针 |
+| 26 | 26 | N1 | `neg_bool_constant_not_provided.cpp` | `bool_constant` 为 C++17 设施，C++14 无此名（C 类）；GCC 6.4 C++14 档不提供、宿主 std `-std=c++14` 不提供；替代：`integral_constant<bool, B>` |
+| 27 | 27 | N1 | `neg_is_same_v_not_provided.cpp` | `_v` 变量模板为 C++17 设施，C++14 标准不要求（库 C 类）；GCC 6.4/宿主 std `-std=c++14` 均不提供；替代：`is_same<A,B>::value` |
+| 28–30 | 28–30 | N2 | `neg_is_pod_not_provided.cpp`、`neg_is_literal_type_not_provided.cpp`、`neg_result_of_not_provided.cpp` | C++11/14 标准设施（`is_pod`/`is_literal_type`/`result_of`，[meta.unary.prop]/[meta.trans.other]），库 D 类不提供（C++98 目标）；GCC 6.4 `type_traits:689/:695/:2275-2281` 有、宿主 std C++14 有；替代：`is_trivial && is_standard_layout` / `__is_literal_type` / `decltype` 或 SFINAE 推导 |
+| 31–33 | 31–33 | N2 | `neg_has_trivial_default_constructor_not_provided.cpp`、`neg_has_trivial_copy_constructor_not_provided.cpp`、`neg_has_trivial_copy_assign_not_provided.cpp` | C++11 遗留 trait 族（C++14 标准标记 deprecated，由 `is_trivially_*` 取代），库 D 类不提供；GCC 6.4 `type_traits:1448-1463` 有、宿主 std C++14 有；替代：`is_trivially_default_constructible` / `is_trivially_copy_constructible` / `is_trivially_copy_assignable` |
+| 34 | 34 | N1 | `neg_enable_if_false_has_no_type.cpp` | `enable_if<false,T>` 按 [meta.trans.other]/[meta.enable] 无 `::type`（A/B 语义，A 类等价面）；GCC 6.4 `type_traits:2165-2171` 主模板空、宿主 std 同 |
+| 35 | 35 | N1 | `neg_common_type_no_common_type.cpp` | `common_type<int, void*>` 无公共类型 → 无 `::type`（[meta.trans.other]；LWG 2141 SFINAE 友好）；GCC 6.4 `type_traits:2189-2247` SFINAE 实现无 `type`、宿主 std 报 `no type named .type.`；本库为硬错误（§7 #8 B 边界），负向只锁“无 `type`/使用失败”的可观察结果（NEG-EXPECT 含本库诊断措辞） |
+| 36 | 36 | N2 | `neg_common_type_nine_arguments.cpp` | C++98 无变参模板 → `common_type` 0~8 元定长（B36；§7 #8），9 元超上限；替代：嵌套 `common_type<common_type<A,B>::type, C>`；GCC 6.4 变参 1..8 元以上均可用 |
+| 37 | 37 | N2 | `neg_aligned_union_nine_arguments.cpp` | 同上：`aligned_union` 0~8 元定长（B36），9 元超上限；替代：嵌套 `aligned_union<Len, aligned_union<0, A, B>::type, C>` |
+| 38 | 38 | N1 | `neg_make_signed_bool_rejected.cpp` | `make_signed<bool>` 被标准排除（[meta.trans.other]：T 为整型/枚举且非 bool）；GCC 6.4 `type_traits:1939` 显式特化声明不定义（`::type` 报 incomplete）、宿主 std 同拒 |
+| 39 | 39 | N1 | `neg_make_unsigned_bool_rejected.cpp` | 同上：GCC 6.4 `type_traits:1835` 显式特化声明不定义；宿主 std 同拒 |
+| 40 | 40 | N1 | `neg_underlying_type_non_enum_rejected.cpp` | `underlying_type<T>` 要求 T 为枚举（[meta.trans.other]）；GCC 6.4 `type_traits:2254` `__underlying_type(_Tp)` 内建对非枚举报错、宿主 std 同；B34 边界（无内建时不提供 `::type`，非枚举在探针下不可实例化） |
+| 41 | 41 | N1 | `neg_alignment_of_void_rejected.cpp` | `alignment_of<void>` 违反 [meta.unary.prop]（T 须完整类型/数组；void 不满足）；宿主 std（g++15/clang++22，`-std=c++14`）硬错误（1.1.8 探针实测）、GCC 6.4 `type_traits:1477-1479` 为 `__alignof__(_Tp)`；本库 B33 显式拒绝 |
+| 42 | 42 | N1 | `neg_aligned_storage_bad_alignment.cpp` | `aligned_storage<1, 3>` 的 `Align` 非合法对齐值（[meta.trans.other]：Align 须为某类型的 alignof；3 非 2 的幂）；GCC 6.4 `type_traits:2052-2060` 与宿主 std 均拒绝；B31 边界（非法对齐显式拒绝） |
+| 43 | 43 | N2 | `neg_aligned_storage_over_bucket.cpp` | `aligned_storage<1, 512>`：C++14 合法对齐（`alignas(512)` 类型合法），但本库对齐桶限 1..256（B31）；GCC 6.4 `type_traits:2052-2060` 任意 2^k 对齐；替代：`alignas(512) unsigned char buf[N]` 手工存储或 ≤256 桶 |
+| 44 | 46 | N1 | `neg_void_t_not_provided.cpp` | `void_t` 为 C++17 设施（CWG 1558 DR；C++14 标准不要求，C 类 C28）；GCC 6.4 C++14 档无公开 `std::void_t`（仅内部 `__void_t`）；替代：自实现 `make_void<T...>` 或 `detail` 内部 `__void_t`（非公开） |
+| 45 | 47 | N1 | `neg_cxx14_final_class_inheritance_rejected.cpp` | C++14 [class.derived]：`final` 类不可作基类；GCC 6.4 与宿主 std（`-std=c++14`）同拒；C++98 无 `final` 语法（§7 #18） |
+| 46 | 48 | N1 | `neg_cxx14_override_wrong_signature.cpp` | C++14 [class.virtual]/[dcl.fct.spec]：`override` 须匹配被覆盖虚函数签名；缺 `const` 即 ill-formed；GCC 6.4/宿主 std 同（C++98 无 `override` 关键字） |
+| 47 | 49 | N1 | `neg_cxx14_override_not_virtual.cpp` | C++14 [class.virtual]：`override` 覆盖非虚成员 ill-formed；GCC 6.4/宿主 std 同 |
+| 48 | 50 | N2 | `neg_cxx14_is_final_not_provided.cpp` | C++14 标准 trait `is_final`（C25），库 C++98 目标不提供（含 C++14 档）；GCC 6.4 `type_traits:713-716` 有、宿主 std 有；替代：`__is_final` 内建/派生探针 |
+| 49 | 51 | N1 | `neg_cxx14_aligned_storage_zero_length.cpp` | C++14 [meta.trans.other]：`aligned_storage<Len, Align>` 的 `Len` shall be nonzero；GCC 6.4 以零长数组扩展实现（严格档 `-pedantic-errors` 同拒）、宿主 std 严格档拒；本库显式拒绝（B31） |
+| 50 | 52 | N1 | `neg_cxx14_aligned_union_zero_arguments.cpp` | C++14 [meta.trans.other]：`aligned_union` 至少一个类型；GCC 6.4 `type_traits:2093` `static_assert(sizeof...(_Types) != 0, "At least one type is required")`、宿主 std 同拒；本库拒绝（B32） |
+| 51 | 53 | N2 | `neg_cxx14_aligned_storage_over_256_align.cpp` | C++14 合法 over-aligned（`alignas(512)`）但本库对齐桶限 1..256（B31）；GCC 6.4 任意对齐、宿主 std 支持；替代：手工 `alignas(512)` 存储或 ≤256 桶 |
+| 52 | 54 | N2 | `neg_cxx14_aligned_union_over_256_align.cpp` | 同上：`aligned_union` 的 over-aligned 实参受 256 桶约束（B32/B31）；替代：手工存储/嵌套 ≤256 桶 |
+| 53 | 55 | N1 | `neg_cxx14_alignment_of_void_rejected.cpp` | 同原 #41：`alignment_of<void>` 违 [meta.unary.prop]（B33）；宿主 std 硬错误、GCC 6.4 `__alignof__` 语义 |
+| 54 | 56 | N1 | `neg_cxx14_integral_constant_value_read_only.cpp` | `integral_constant<...>::value` 为 `static constexpr` 只读静态成员（A31；[meta.help]；GCC 6.4 `type_traits:69-88`），赋值 ill-formed；宿主 std 同拒 |
+| 55 | 57 | N1 | `neg_cxx14_aligned_union_alignment_value_read_only.cpp` | `aligned_union<...>::alignment_value` 为只读 `static const` 成员（B32/B39；GCC 6.4 `type_traits:2100` `static const size_t alignment_value`），赋值 ill-formed；宿主 std 同拒 |
+| 56 | 58 | N1 | `neg_cxx14_is_aggregate_not_provided.cpp` | `is_aggregate` 为 C++17 设施（C29；C++14 无此名）；GCC 6.4 C++14 档不提供、宿主 std `-std=c++14` 不提供；替代：`__is_aggregate` 内建（GCC/Clang，C++17 档）或 C++17 编译器 |
+
+### 16.3 删除清单（N3 2 条）
+
+| 原 # | 用例文件（已删除） | 旧锁定内容 | 删除理由 |
+|---|---|---|---|
+| 44 | `neg_aligned_union_size_value_not_exported.cpp` | 1.0.3 公开面收缩：`aligned_union` 内部尺寸成员（`_M_size_value`）不公开 | 内部名/实现细节，非标准成员名、非 C++14 属性；公开面仅 `type`/`alignment_value` 的事实保留在 §7 1.0.3 节与 §1 B32；属 N3「内部名 + 实现细节」（与 container 1.1.11 删除 `neg_container_adaptor_detail_not_exported`/`neg_container_protected_impl_access`、concurrency 删除 `neg_execute_native_thread_routine_not_exported` 同类） |
+| 45 | `neg_constructible_probes_not_exported.cpp` | 1.0.3 公开面收缩：`constructible1_expr_id` 等 5 个构造/转换 SFINAE 内部探针不在 `cxx14::` 公开 | 内部探针名（`detail::type_traits` 命名空间），非标准名、非 C++14 属性；公开面收缩事实保留 §7 1.0.3 节；属 N3 |
+
+> 删除不影响公开契约面：`_t`/`is_null_pointer`/`is_final` 等 C/D 类负向全部保留；公开面收缩事实继续由 §7 1.0.3 节与 §1 B32 记录。删除后内部名不再被负向锁定，属测试层覆盖退让（非公开接口回退），已在 §16.5 登记。
+
+### 16.4 实测与对账（2026-12-24，工作区 `ver1111/integration` @ `40de7fe5`；含其他 worker 并发改动）
+
+- 目录计数：`tests/negative/type_traits/` 58 → **56 个 `.cpp`**（`NEG-STD: c++14` 12 条不变；`NEG-STD: c++98` 44 条 = 56−12）。
+- 负向 runner（g++ 15.2.0）：`python3 tools/run_negative_tests.py --repo . --module type_traits --cxx g++` → **56 项，FAIL 0 项**。
+- 负向 runner（clang++ 22.1.2）：`--cxx clang++` → **56 项，FAIL 0 项**。
+- 契约对账：`python3 tools/check_contract_refs.py --repo . --module type_traits` → 5 项 PASS（A/B 接口契约行 93 条；契约标记 261 个/27 个文件）。
+- 纯净度：`python3 tools/test_purity.py --repo . --module type_traits --gate` → 16 项，FAIL 0 项。
+- 包含粒度：`python3 tools/check_test_includes.py --repo .` → 1627 条 cxx14 include，PASS（0 条细粒度/detail include）。
+- 许可证头：`python3 tools/check_license_headers.py` → total=1303 bad=0。
+- `git diff --check` 通过；库源码（`include/cxx14/type_traits/**`）与正测 0 改动（`git status` 仅契约 + 2 个负向删除）。
+- 未执行：未重跑 CMake/ctest 正测（本模块未改库源码、未改正测、未改 CMake 注册；负向用例改动只影响负向 runner）；未跑六机/八配置；未重跑 1.1.10 C++14 正测（无回归面）。
+
+### 16.5 新发现 / 遗留问题
+
+- **新增 N3 为零**：除上述 2 条 1.0.3 内部名负向外，其余 56 条均能归入 N1（C++14 标准禁止或 C++17 设施未提供）或 N2（C++98 语言边界 / C++11+ 标准设施不提供 / 文档化 B 实现边界），未发现“锁定本应支持的 C++14 合法接口”的其它负向，故无新增 R 类行、无新增接口缺口。
+- **测试覆盖退让登记**：删除 2 条负向后，内部名 `_M_size_value` 与 detail 探针不再由负向用例锁定（R14 本禁测试引用 detail）；公开面收缩事实仍记于 §7 1.0.3 与 §1 B32。建议后续轮次由公开面契约行 + 正测承担，不再以负向锁内部名。
+- **N2 边界维护**：`_t` 别名（23 条）与 C++11+ 标准设施（`is_null_pointer`/`is_final`/`is_pod`/`is_literal_type`/`result_of`/`has_trivial_*` 族）仍为 C++98 目标的 C/D 类边界，其替代写法已写入 §16.2；若未来引入 C++11+ 专属目标模式，需重新评估这些负向。
+- **历史报告不回改**：`docs/验证/1.1.8/type_traits.md`、`1.1.9/type_traits.md`、`1.1.10/type_traits.md` 等历史快照中的旧编号/旧文件名/旧计数（55/57/58 条）保留为当时事实；本契约 §0/§3/§6/§7/§12–§15 的 §3 引用已按新编号同步并标“原 #NN”。

@@ -7,6 +7,7 @@
 /* 负向用例：type_index 不提供 before() 成员（C/D 类：before 属 type_info，
 * C++11 起弃用、C++20 移除；std::type_index 从未提供）。
 * 契约：正确写法是 `a < b`（operator< 已委托 type_info::before）。 */
+// 1.1.11 N1 依据：C++14 [type.index] 未提供 type_index::before()（before 属 type_info，C++11 起弃用、C++20 移除）；GCC 6.4 include/c++/6/typeindex:52-105 无 before；宿主 std::type_index 同无（探针 s01）。
 #include <cxx14/typeindex/typeindex.hpp>
 
 #include <typeinfo>

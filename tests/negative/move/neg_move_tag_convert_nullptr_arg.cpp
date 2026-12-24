@@ -6,6 +6,7 @@
 
 /* 1.1.9 P0（move）：越权第二实参 `(tag<Derived>(d), nullptr)` 不得被默认实参
  * 吸收；C++14 对应式 `Base&& r(std::move(d), nullptr)` 被标准拒绝。 */
+// 1.1.11 N1 依据：C++14 参照式 `Base&& r(std::move(d), nullptr)` 被标准拒绝（[dcl.init.ref]；宿主对拍 rc=1）；指针第二实参不得被默认实参吸收（1.1.9 P0）。
 // NEG-STD: c++14
 #include <cxx14/move/move.hpp>
 

@@ -7,6 +7,7 @@
 /* B 类边界：纯拷贝类型不能用 exchange 的 tag 入口
  * （`exchange(a, cxx14::move(b))`）—— 该入口要求 T 有 tag 移动赋值；纯拷贝
  * 类型请用 `exchange(a, b)` 拷贝入口。 */
+// 1.1.11 N2 依据：C++14 `std::exchange(a, std::move(b))` 对纯拷贝类型可行（宿主对拍 rc=0）；本库 `exchange(T&, const tag<T>&)` 要求 tag 移动赋值；替代写法：拷贝入口 `exchange(a, b)`。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: no matching function|no match for|no viable conversion|cannot convert|no viable overloaded
 

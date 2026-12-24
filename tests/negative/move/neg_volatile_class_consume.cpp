@@ -7,6 +7,7 @@
 /* B 类边界（文档第 4 条/入口 ⑦）：volatile 左值经 move() 返回 volatile T&
  * （no-op），无法绑定到 tag 移动构造/拷贝构造的 const T& 形参，消费端拒绝。
  * 与 C++11 消费 volatile 右值的失败面一致。 */
+// 1.1.11 N1 依据：C++14 `std::move(volatile T&)` 返回 `volatile T&&`，`T y(std::move(vx))` 无法绑定 const T&（[dcl.init.ref]；宿主对拍 rc=1），volatile 结果不可正常消费。
 #include <cxx14/move/move.hpp>
 // NEG-EXPECT: no matching function|no match for|cannot bind|no viable conversion|discards qualifiers|no matching constructor
 

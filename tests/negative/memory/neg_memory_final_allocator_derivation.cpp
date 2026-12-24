@@ -10,6 +10,7 @@
 // 实例化，见 tests/cxx14/memory/memory_cxx14_virtual_final_test.cpp），不得
 // 直接继承它们；直接派生 final 分配器必须被拒绝。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：[class.derived]/1 禁止从 final 类派生；std C++14 对拍 p16 rc=1；契约 #16。
 // NEG-STD: c++14
 // NEG-EXPECT: cannot derive from .final.|is marked .final.
 #include <cxx14/memory/memory.hpp>

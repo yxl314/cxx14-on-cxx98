@@ -9,6 +9,7 @@
 // 用户侧在非虚成员上写 override 必须被拒绝；本用例锁定 C++14 override 语言
 // 约束，并作为「memory 无虚函数覆盖点」的负向对照。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：[class.virtual] 的 override 只能标注覆盖基类虚函数的成员；无基类虚函数即 ill-formed；std C++14 对拍 p15 rc=1；契约 #15。
 // NEG-STD: c++14
 // NEG-EXPECT: marked .override.|does not override
 #include <cxx14/memory/memory.hpp>

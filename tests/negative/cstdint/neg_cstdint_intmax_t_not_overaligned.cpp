@@ -19,6 +19,10 @@
 // 契约回归。
 // 说明：本断言在正确实现下恒为假，故本 TU 必须编译失败。
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
+// 1.1.11 N1 依据：C++14 [support.types]/8：max_align_t 的对齐要求 >= 每个标量类型
+// （intmax_t 为标量整型），故 alignof(intmax_t) > alignof(max_align_t) 必假。GCC 6.4/
+// 宿主 x86_64：intmax_t=long 对齐 8、max_align_t 对齐 16（i386 4/16）；std:: 对拍：
+// alignof(std::intmax_t) > alignof(std::max_align_t) 同样失败（g++/clang++）。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/cstddef.hpp>

@@ -17,6 +17,10 @@
 // 编译器报「与先前声明冲突 / typedef 重定义」，本 TU 必须编译失败。
 // 说明：只 include `<cxx14/cstdint.hpp>`；不引用 CXX14_DETAIL_* 或
 // cxx14::detail::。
+// 1.1.11 N1 依据：C++14 [cstdint.syn]/C99 7.18.1.1（int32_t 为 32 位精确宽度有符号整型，
+// x86_64 LP64 为 int）+ 同一命名空间内以异构类型重声明已有 typedef 名必 ill-formed；
+// GCC 6.4 <cstdint> 已声明该名（using 转发）。std:: 对拍：namespace std { typedef long
+// int32_t; } 同样报 conflicts with a previous declaration（g++/clang++ -std=c++14）。
 // NEG-STD: c++14
 // NEG-EXPECT: conflicts with a previous declaration|typedef redefinition with different types|redefinition of
 #include <cxx14/cstdint.hpp>

@@ -4,15 +4,19 @@
 // 授权，并依 GCC Runtime Library Exception v3.1 授予额外许可；
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 //
-// cstddef · 1.1.8 属性审查（对齐，C++14 标准模式负向用例）
+// cstddef · 1.1.8 属性审查（对齐，C++14 标准模式负向用例；1.1.11 N1 依据复核）
 //
 // 契约点：docs/test-contract/cxx14.md #19（`max_align_t` 对齐不得弱于任何受支持
 // 标量/指针类型；1.1.8 登记为 B-10）。GCC 6.4 x86_64 口径下 `void*` 对齐 8。
-// 语义：`max_align_t` 的对齐保证至少覆盖普通对象指针
-// ——这是 [cstddef.syn] 引入该类型的直接目的之一，也是用户把 `max_align_t`
-// 当作对齐上界做手工分配/对齐载体时的前提。若实现把 `max_align_t` 退化为
-// 弱对齐占位（如 char 对齐），`alignof(cxx14::max_align_t) < alignof(void *)`
-// 会变为真并编译通过（COMPILED），从而暴露对齐保证回归。
+// 语义：C++14 [support.types]/8 要求 `max_align_t` 是 POD 类型且其对齐要求
+// “at least as great as that of every scalar type”；对象指针类型属于标量
+// 类型，故 `alignof(max_align_t) >= alignof(void*)` 是 C++14 强制要求，也是
+// 用户把 `max_align_t` 当作对齐上界做手工分配/对齐载体时的前提。若实现把
+// `max_align_t` 退化为弱对齐占位（如 char 对齐），
+// `alignof(cxx14::max_align_t) < alignof(void *)` 会变为真并编译通过
+// （COMPILED），从而暴露对齐保证回归。
+// N 类：N1（C++14 [support.types]/8；GCC 6.4 x86_64 标量/指针对齐 <= 16，
+// 宿主 `std::max_align_t` 对照亦覆盖）。
 // 说明：本断言在正确实现下恒为假，故本 TU 必须编译失败。
 // 只 include 公开聚合头；不引用 CXX14_DETAIL_* 或 cxx14::detail::。
 // NEG-STD: c++14

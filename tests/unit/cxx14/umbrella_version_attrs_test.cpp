@@ -70,7 +70,7 @@ TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
   EXPECT_TRUE(version == cxx14::smart_ptr_module_version());
 
   // 版本串字面量内容与三元组文本一致（"M.m.p"）。
-  EXPECT_EQ(sizeof(CXX14_VERSION_STRING), sizeof("1" "." "1" "." "10"));
+  EXPECT_EQ(sizeof(CXX14_VERSION_STRING), sizeof("1" "." "1" "." "11"));
 
   // 整数常量表达式：enum 常量与运行期值一致。
   enum
@@ -89,10 +89,10 @@ TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
   EXPECT_EQ(10203, static_cast<int>(encoded));
   EXPECT_EQ(static_cast<int>(CXX14_VERSION), static_cast<int>(encoded_self));
   EXPECT_EQ(1, static_cast<int>(at_least_self));
-  EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 1, 10));
-  EXPECT_FALSE(CXX14_VERSION_ATLEAST(1, 1, 11));
+  EXPECT_TRUE(CXX14_VERSION_ATLEAST(1, 1, 11));
+  EXPECT_FALSE(CXX14_VERSION_ATLEAST(1, 1, 12));
   EXPECT_FALSE(CXX14_VERSION_ATLEAST(CXX14_VERSION_MAJOR + 1, 0, 0));
-  EXPECT_TRUE(current >= 10110);
+  EXPECT_TRUE(current >= 10111);
 
   // 字符串内容逐字符证据（单一事实源三元组；不引 std::strcmp 作 oracle）。
   EXPECT_EQ('1', CXX14_VERSION_STRING[0]);
@@ -100,9 +100,9 @@ TEST(UmbrellaVersionAttrs, VersionFunctionTypeAndMacrosInCxx98)
   EXPECT_EQ('1', CXX14_VERSION_STRING[2]);
   EXPECT_EQ('.', CXX14_VERSION_STRING[3]);
   EXPECT_EQ('1', CXX14_VERSION_STRING[4]);
-  EXPECT_EQ('0', CXX14_VERSION_STRING[5]);
+  EXPECT_EQ('1', CXX14_VERSION_STRING[5]);
   EXPECT_EQ('\0', CXX14_VERSION_STRING[6]);
-  EXPECT_TRUE(std::string(CXX14_VERSION_STRING) == "1" "." "1" "." "10");
+  EXPECT_TRUE(std::string(CXX14_VERSION_STRING) == "1" "." "1" "." "11");
 }
 
 // CONTRACT: cxx14:27 —— 伞头暴露的代表性类型保持各模块契约锁定的类型属性。

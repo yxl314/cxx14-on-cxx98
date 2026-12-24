@@ -10,6 +10,7 @@
 // neg_memory_gc_hook_not_noexcept.cpp 成对锁定「get_pointer_safety noexcept、
 // 4 个 GC 钩子非 noexcept」的 GCC 6.4 异常规范口径。
 // 不引用任何内部名（CXX14_DETAIL_* / cxx14::detail::）。
+// 1.1.11 N1 依据：C++14 [util.dynamic.safety] 的 get_pointer_safety() 声明为 noexcept；std C++14 对拍 p18 rc=1（其 noexcept 为真）；GCC 6.4 <memory>:147 同形。
 // NEG-STD: c++14
 // NEG-EXPECT: static assertion failed|static_assert failed|static_assertion<false>
 #include <cxx14/memory/memory.hpp>

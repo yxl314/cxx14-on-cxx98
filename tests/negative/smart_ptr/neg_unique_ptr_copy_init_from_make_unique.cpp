@@ -5,15 +5,18 @@
 // 条款全文见仓库根目录 COPYING3 与 COPYING.RUNTIME。
 
 // neg_unique_ptr_copy_init_from_make_unique.cpp —— 工厂结果的 copy-init 形态
-// 必须是编译错误（这是 C++98 的固有限制，不是实现缺陷）
+// 在本库 C++98 模拟载体下必须是编译错误（N2 / B 类 B2 载体边界）
 //
-// 规格来源：C++98 8.5/14：copy-initialization 允许至多一次用户定义转换，
-// 但转换得到的 T 纯右值仍要求 T 的拷贝构造可访问（即便拷贝被省略）。
-// unique_ptr 的拷贝构造私有，因此
-//     unique_ptr<X> p = make_unique<X>(...)      // 必须失败
-//     unique_ptr<X> p(make_unique<X>(...));      // 合法（直接初始化）
-//     rvalue<unique_ptr<X> > w = make_unique<X>(); // 合法（存包装）
-// 三种形态在 docs/cxx14兼容说明.md 里有完整矩阵。
+// C++14 标准侧：`unique_ptr<X> p = make_unique<X>(...)` 合法（std::unique_ptr
+// 有真实移动构造；宿主 std -std=c++14 实测接受）。本库以 `cxx14::rvalue<unique_ptr>`
+// 载体模拟移动（B2：不伪造 T&&），`make_unique` 返回该载体；复制初始化从载体
+// 出发落在私有拷贝构造而被拒绝（g++/clang++ 实测），不是 C++14 标准拒绝。
+//     unique_ptr<X> p = make_unique<X>(...);      // 本库拒绝（copy-init 走私有拷贝）
+//     unique_ptr<X> p(make_unique<X>(...));       // 合法（直接初始化，走 tag 载体构造）
+//     unique_ptr<X> p; p = cxx14::move(q);        // 合法（tag 移动赋值）
+// 1.1.11 复核：由原「N1/C++14 明确拒绝」纠正为 N2（B2 载体边界），替代写法见上；
+// 保留 `NEG-STD: c++14` 以固定当前标准档口径。
+// NEG-STD: c++14
 // NEG-EXPECT: private|deleted|no viable conversion|cannot convert
 
 #include <cxx14/smart_ptr/smart_ptr.hpp>

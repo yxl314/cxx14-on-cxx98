@@ -12,7 +12,7 @@
 | 参考实现 | GCC 6.4 libstdc++ C++14 分支：`bits/exception_ptr.h`、`bits/nested_exception.h`、`<system_error>`、`src/system_error.cc`（vendored 于 `third_party/gcc-6.4/`；勘误：实际位置为 `src/` 根下，非 `src/c++11/`）；标准异常层级 `using` 名单对应 `<stdexcept>`/`<new>`/`<typeinfo>` 的 C++98 宿主实体 |
 | 测试目录 | `tests/unit/error/`（13 个 TU + 1 个共享辅助头 / **112 个 TEST**）；`tests/cxx14/error/`（6 个 TU + 1 个辅助 TU / **35 个 TEST**：既有 noexcept 5 + 1.1.6 constexpr/auto/返回类型 4 + 1.1.7 override/final 9 + 1.1.8 标准属性/对齐/TLS 5 + 1.1.9 声明与链接 5 + 1.1.10 类型/成员/模板属性 7）；`tests/negative/error/`（**28** 条负向用例：既有 23 + 1.1.9 默认实参约束 3 + 1.1.10 P0 约束面 2）；跨模块断言见 `tests/integration/` |
 | 契约维护 | 本轮测试重写同步：§1「测试用例/测试证据」列由 `tests/` 中的 `// CONTRACT: <契约文件 stem>:<行号>` 标记回填（格式 `<相对 tests/ 路径>:TEST(Suite, Name)`） |
-| 完成状态 | **C++98 inherited / forwarding 交付（using 别名，非重实现）**：契约 53 行（A 39 / B 6 / C 4 / D 4）+ 边界表 B1–B5；`tests/unit/error/` 13 个 TU + 1 辅助头 / **112 TEST**；`tests/cxx14/error/` 6 个 TU + 1 辅助 TU / **35 TEST**；负向 **28** 条。1.1.6 constexpr / auto / 返回类型复核见 §14（P0 1 项已修）；1.1.7 virtual / override / final 复核见 §15（P0 1 项已修）；1.1.8 标准属性 / 对齐 / TLS 复核见 §16（P0 0 项、B 6 项、C 4 项；ctest 17/17 绿）；1.1.9 声明与链接复核见 §17（P0 1 项已修、P1 0 项、P2 3 项、B1–B3；ctest 22/22、负向 26/26）；1.1.10 类型 / 成员 / 模板属性复核见 §18（P0 1 项已修、P1 0 项、P2 3 项、B4/B5 新登记、B1–B3 沿用、C 4 项沿用；ctest 20/20、负向 28/28、契约 5/5、纯度 16/16 实测）；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
+| 完成状态 | **C++98 inherited / forwarding 交付（using 别名，非重实现）**：契约 53 行（A 39 / B 6 / C 4 / D 4）+ 边界表 B1–B5；`tests/unit/error/` 13 个 TU + 1 辅助头 / **112 TEST**；`tests/cxx14/error/` 6 个 TU + 1 辅助 TU / **35 TEST**；负向 **24** 条（1.1.11 删 4 条 N3 后）。1.1.6 constexpr / auto / 返回类型复核见 §14（P0 1 项已修）；1.1.7 virtual / override / final 复核见 §15（P0 1 项已修）；1.1.8 标准属性 / 对齐 / TLS 复核见 §16（P0 0 项、B 6 项、C 4 项；ctest 17/17 绿）；1.1.9 声明与链接复核见 §17（P0 1 项已修、P1 0 项、P2 3 项、B1–B3；ctest 22/22、负向 26/26）；1.1.10 类型 / 成员 / 模板属性复核见 §18（P0 1 项已修、P1 0 项、P2 3 项、B4/B5 新登记、B1–B3 沿用、C 4 项沿用；ctest 20/20、负向 28/28、契约 5/5、纯度 16/16 实测）；契约对账 `python3 tools/check_contract_refs.py --repo . --module error`（以命令输出为准）；覆盖率以 `tools/coverage_report.py --module error --gate` 输出为准 |
 
 **A/B/C/D 计数**：A 类 39 行、B 类 6 行、C 类 4 行、D 类 4 行（共 53 行）。其中 17 行 A 类为 **C++98 inherited / forwarding**：标准异常层级/辅助名是 C++98 宿主既有实体（`using` 别名，直接转发、不重实现）。**1.0.4 A 合计 = 102（65 inherited-forward + 37 C++14 delta：container 23 + concurrency 12 + bit_not 2）**；C 类 2 行（`get_new_handler`、`type_info::hash_code`）、D 类 1 行（`bad_array_new_length`）。
 
@@ -107,10 +107,12 @@ python3 tools/test_purity.py --repo .
 > **历史记录**：旧 `tests/unit/error/oracle/` 双标准差分资产已随测试重写移除；
 > 本轮契约证据见 §1「测试用例」列的 `// CONTRACT:` 标记对账（`python3 tools/check_contract_refs.py --repo . --module error`）。
 
-## 3. 负向测试清单（C/D 类、被禁止用法与 1.1.8/1.1.9/1.1.10 边界锁定；28 条）
+## 3. 负向测试清单（C/D 类、被禁止用法与 1.1.8/1.1.9/1.1.10 边界锁定；1.1.10 基线 28 条，1.1.11 删 N3 4 条后 24 条）
 
 | # | 契约点 | 用例文件（`tests/negative/error/`） | NEG-EXPECT（措辞无关正则） | 期望 |
 |---|---|---|---|---|
+
+> 1.1.11 说明：下表保留 1.1.10 基线 28 条编号；旧 #1/#2/#3/#16 已按 N3 删除（见 §19），其余行号顺延；当前 24 条 = 旧 #4–#15、#17–#28 顺序。分类与删除依据见 `docs/验证/1.1.11/error.md`。
 | 1 | `uncaught_exception` 不提供（D） | `neg_exception_uncaught_exception.cpp` | `is not a member of\|has not been declared` | 编译失败 |
 | 2 | `unexpected_handler` 不提供（D） | `neg_exception_unexpected.cpp` | 同上 | 编译失败 |
 | 3 | `set_unexpected` 不提供（D） | `neg_exception_set_unexpected.cpp` | 同上 | 编译失败 |
@@ -140,7 +142,7 @@ python3 tools/test_purity.py --repo .
 | 27 | `error_code` 不得借 `errc{}` 值初始化（1.1.10 P0 约束面：`is_error_code_enum<errc>` 为 false，仅 `error_condition` 侧走 errc 重载） | `neg_error_code_errc_brace.cpp` | `conversion from\|no viable conversion\|cannot convert\|no matching constructor` | 编译失败（`NEG-STD: c++14`） |
 | 28 | `error_condition(errc{}, 0)` 越权第二实参不得可行（1.1.10 P0 约束面：新增 errc 重载/模板构造不得被 0/空指针常量/默认构造吸收） | `neg_error_condition_errc_brace_arg.cpp` | `no matching function\|no matching constructor\|no known conversion\|cannot convert` | 编译失败（`NEG-STD: c++14`） |
 
-运行结果：`python3 tools/run_negative_tests.py --repo .`（历史全仓 263 项 PASS，其中 `tests/negative/error/` 16 条：PASS 16）；1.1.7 复核 `--module error` 为 **20 条**：g++ 与 clang++ 各 20/20 PASS（见 §15）；1.1.8 复核 `--module error` 为 **23 条**：g++ 与 clang++ 各 **23/23 PASS**、FAIL 0（含新增 3 条 `NEG-STD: c++14`，见 §16）；1.1.9 复核 `--module error` 为 **26 条**：g++ 与 clang++ 各 **26/26 PASS**、FAIL 0（含新增 3 条，见 §17）；1.1.10 复核 `--module error` 为 **28 条**：g++ 与 clang++ 各 **28/28 PASS**、FAIL 0（含新增 2 条，见 §18）。
+运行结果：`python3 tools/run_negative_tests.py --repo .`（历史全仓 263 项 PASS，其中 `tests/negative/error/` 16 条：PASS 16）；1.1.7 复核 `--module error` 为 **20 条**：g++ 与 clang++ 各 20/20 PASS（见 §15）；1.1.8 复核 `--module error` 为 **23 条**：g++ 与 clang++ 各 **23/23 PASS**、FAIL 0（含新增 3 条 `NEG-STD: c++14`，见 §16）；1.1.9 复核 `--module error` 为 **26 条**：g++ 与 clang++ 各 **26/26 PASS**、FAIL 0（含新增 3 条，见 §17）；1.1.10 复核 `--module error` 为 **28 条**：g++ 与 clang++ 各 **28/28 PASS**、FAIL 0（含新增 2 条，见 §18）；1.1.11 复核 `--module error` 为 **24 条**：g++ 与 clang++ 各 **24/24 PASS**、FAIL 0（删 N3 4 条，见 §19）。
 
 ## 4. 覆盖率记录（公开接口口径）
 
@@ -166,6 +168,7 @@ python3 tools/test_purity.py --repo .
 
 - [x] 1.1.9 声明与链接复核（task-224）：新增 C++98/C++14 各一对 2-TU 测试（`error_linkage_odr_test`、`error_cxx14_link_odr_test`）与 3 条默认实参约束负向（负向合计 26 条）；`ctest -L cxx14_module_error` / `ctest -R error` 22/22、负向 26/26、契约/纯度/许可/守卫门禁实测（§17）
 - [x] 1.1.10 类型 / 成员 / 模板属性复核（task-244）：新增 C++14 `error_cxx14_type_member_attrs_test.cpp`（7 TEST）+ C++98 单元补 1 TEST + 2 条负向（负向合计 28 条）；`ctest -L cxx14_module_error` 20/20、负向 28/28、契约/纯度/许可/守卫门禁实测（§18）
+- [x] 1.1.11 负向测试修订（task-266，lead）：28→24，N1 18/N2 6/N3 4 删；负向 24/24×2、契约 5/5、纯度 16/16、ctest 23/23（§19）
 
 ## 7. 已知缺陷与边界（本模块测试暴露）
 
@@ -497,3 +500,17 @@ $ g++ -std=c++98 -fno-exceptions -I include -fsyntax-only /tmp/noexc_ep.cpp
 - **验证**（本机 g++ 15.2.0 / clang++ 22.1.2 严格档 `-std=c++14 -O2 -Wall -Wextra -Werror -pedantic-errors -pthread`；构建/运行目录 `/home/wpx/桌面/tmp/cxx14-110b-8`、`/home/wpx/桌面/tmp/cxx14-110b-cmake-error`，全部经 `flock /home/wpx/桌面/tmp/cxx14-build.lock`）：新 C++14 测试 **7/7 PASS**（两编译器）；C++98 unit 13 TU **112/112 PASS**、C++14 cxx14 6 TU **35/35 PASS**、regression **1/1 PASS**（两编译器，合计 148）；integration 3 TU **9/9 PASS**；负向 **28/28 PASS**（两编译器，含新 2 条）；独立 Ninja 构建 23 个 error 目标、`ctest -L cxx14_module_error` **20/20 PASS（100%）**；`check_contract_refs.py --module error` **5/5 PASS**（A/B 45 条、B 边界 5 条、标记 238 个/21 文件）；`test_purity.py --module error --gate` **16/16 PASS**；`check_test_includes.py` PASS（1557 条 include，0 违规）；`check_license_headers.py` total=1250 derived=68 self=1182 bad=0；`layer_guard.py` PASS（162 头/654 边/0 违规）；`platform_guard.py` 10/10 PASS；`git diff --check` rc=0。
 - **未执行**：全仓全量 ctest、三机矩阵（GCC 4.4.7 / Clang 3.4 / MSVC）、GCC 6.4 实机、`-fno-exceptions` 重跑、覆盖率门禁、ASan/UBSan/valgrind、`-m32`、链接期 ODR 冲突负向（负向仅 `-c`）；沿用 1.1.8/1.1.9 声明由 lead 统一收口/三机执行。
 - **交接口径**：仅改 error 写域（`system_error.hpp`、3 个测试文件、`docs/test-contract/error.md`、`docs/验证/1.1.10/error.md`）；未改其它模块、未 commit/切分支/推远程。
+
+## 19. 1.1.11 负向测试修订（task-266，lead）
+
+> 输入：`docs/1.1.11计划书.md` §2/§3、`接口属性审查范围.md` §8、1.1.10 基线 28 条。详细分类/依据/验证见 `docs/验证/1.1.11/error.md`。
+
+- **结论**：28 条 → **24 条**；分类 **N1 18 / N2 6 / N3 4（删除）**；N3 清零。库源码、正测、CMake 0 改动。
+- **N3 删除 4 条**：
+  - `neg_exception_uncaught_exception.cpp`（C++98 已有 `std::uncaught_exception`；本库 D 政策不提供，非 C++14 禁止 → 释放测试，D 行保留）;
+  - `neg_exception_unexpected.cpp`、`neg_exception_set_unexpected.cpp`（C++14 仍提供 `unexpected_handler`/`set_unexpected`，本库 D 政策不提供）;
+  - `neg_string_not_exported.cpp`（`cxx14::string` 是公开面收缩政策，非标准名/非 C++14 要求）。
+- **N2 6 条**（C++11+ 标准设施、C++98 不可表达，C/D 类不提供并写替代）：`neg_exception_copy_exception.cpp`、`neg_exception_get_terminate.cpp`、`neg_hash_error_code.cpp`、`neg_error_get_new_handler.cpp`、`neg_error_type_info_hash_code.cpp`、`neg_error_bad_array_new_length.cpp`。
+- **N1 18 条**：`error_category` 抽象/不可拷贝、`error_code`/`error_condition` 转换与构造约束（含 1.1.9/1.1.10 P0 默认实参/errc 约束）、`errc` struct 边界（B）、`override` 三条、`rethrow_exception` 非 noexcept、`error_code` 自然对齐、`thread_local` 抽象 category、`throw_with_nested` final 原样抛出。
+- **验证**：`run_negative_tests.py --module error --cxx g++` **24/24 PASS**、clang++ **24/24 PASS**；`check_contract_refs.py --module error` 5/5 PASS；`test_purity.py --module error --gate` 16/16 PASS；`ctest -R error` **23/23 PASS**；`git diff --check` rc=0。
+- **未执行**：独立三机（发布口径统一）；1.1.0–1.1.10 历史轮次；库源码/正测/CMake 零改动。
